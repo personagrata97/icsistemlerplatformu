@@ -111,9 +111,9 @@ export class IndependenceController {
         return this.independenceService.update(id, req.user, data);
     }
 
-    // Review declaration (admin)
+    // Review declaration (admin / supervisor approve)
     @Put(':id/review')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
     review(@Request() req: any, @Param('id') id: string, @Body() data: any) {
         return this.independenceService.review(id, req.user, data);
     }

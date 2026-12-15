@@ -6,6 +6,7 @@ import StatCard from '@/components/ui/StatCard';
 import Alert from '@/components/ui/Alert';
 import ExecutiveActionCards from '@/components/audit/ExecutiveActionCards';
 import EmptyState from '@/components/ui/EmptyState';
+import { getAuditCode } from '@/lib/audit-utils';
 
 type ExecutiveOverviewProps = {
     stats: any;
@@ -83,7 +84,7 @@ const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                                 <DashboardListItem 
                                     key={audit.id}
                                     href={`/audit/audits/${audit.id}`}
-                                    code={audit.code || audit.auditCode || (typeof audit.id === 'string' ? `#${audit.id.substring(0, 7)}` : `#${audit.id}`)}
+                                    code={getAuditCode(audit)}
                                     title={audit.title || 'İsimsiz Denetim'}
                                     subtitle={[audit.type, audit.department || audit.AuditableUnit?.name || audit.auditableUnit?.name].filter(Boolean).join(' • ') || '-'}
                                     status={audit.status}

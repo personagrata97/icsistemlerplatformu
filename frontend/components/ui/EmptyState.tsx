@@ -167,7 +167,7 @@ export function NoDataState({
             icon={FolderOpen}
             title={`Henüz ${entityName} yok`}
             description={`İlk ${entityName}ınızı ekleyerek başlayın.`}
-            action={onAdd ? { label: `${entityName.charAt(0).toUpperCase() + entityName.slice(1)} Ekle`, onClick: onAdd } : undefined}
+            action={onAdd ? { label: `${entityName.charAt(0).toLocaleUpperCase('tr-TR') + entityName.slice(1)} Ekle`, onClick: onAdd } : undefined}
         />
     );
 }

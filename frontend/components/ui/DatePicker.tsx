@@ -1,6 +1,5 @@
-import FormInput from '@/components/ui/FormInput';
 import React, { useState, useEffect, useRef } from "react"
-import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, format, addMonths, subMonths, isSameMonth, isSameDay, isToday } from "date-fns"
+import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, format, addMonths, subMonths, isSameMonth, isSameDay, isToday, parseISO, isValid } from "date-fns"
 import { tr } from "date-fns/locale"
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react"
 import { clsx } from "clsx"
@@ -9,6 +8,7 @@ import { createPortal } from "react-dom"
 export interface DatePickerProps {
   value: string | undefined // YYYY-MM-DD
   onChange: (date: string) => void
+  label?: string
   placeholder?: string
   className?: string
   error?: boolean
@@ -17,13 +17,15 @@ export interface DatePickerProps {
   required?: boolean
 }
 
-export default function DatePicker({ value, onChange, placeholder = "Tarih seçin...", className, error, disabled, id, required }: DatePickerProps) {
+export default function DatePicker({ value, onChange, label, placeholder = "Tarih seçin...", className, error, disabled, id, required }: DatePickerProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
   const [popupStyle, setPopupStyle] = useState<React.CSSProperties>({})
   
-  const selectedDate = value ? new Date(value) : null
+  const parsedValue = value ? parseISO(value) : null
+  const fallbackDate = value && (!parsedValue || !isValid(parsedValue)) ? new Date(value) : parsedValue
+  const selectedDate = fallbackDate && isValid(fallbackDate) ? fallbackDate : null
   const [currentMonth, setCurrentMonth] = useState(selectedDate || new Date())
   const [mounted, setMounted] = useState(false)
 
@@ -83,18 +85,20 @@ export default function DatePicker({ value, onChange, placeholder = "Tarih seçi
         if (isOpen && containerRef.current) {
             const rect = containerRef.current.getBoundingClientRect()
             
-            // Check if there's enough space below, otherwise render above
+            // Check if there's enough space below, otherwise render above (fixed viewport coordinates)
             const spaceBelow = window.innerHeight - rect.bottom
-            const popupHeight = 350 // Approximate height of the calendar
+            const popupHeight = 350
+            const popupWidth = 288
             
             const top = spaceBelow < popupHeight && rect.top > popupHeight
-                ? rect.top - popupHeight - 8 + window.scrollY
-                : rect.bottom + 8 + window.scrollY;
+                ? Math.max(8, rect.top - popupHeight - 8)
+                : Math.min(window.innerHeight - popupHeight - 8, rect.bottom + 8);
+            const left = Math.max(8, Math.min(rect.left, window.innerWidth - popupWidth - 8));
                 
             setPopupStyle({
                 top: `${top}px`,
-                left: `${rect.left + window.scrollX}px`,
-                width: '288px' // w-72 equivalent
+                left: `${left}px`,
+                width: `${popupWidth}px`
             })
         }
     }
@@ -115,35 +119,51 @@ export default function DatePicker({ value, onChange, placeholder = "Tarih seçi
 
   return (
     <div className="relative w-full" ref={containerRef}>
-      {/* Hidden native input for required validation form submission */}
-      <FormInput 
+      {label && (
+        <label htmlFor={id} className={clsx('block text-xs font-semibold leading-5 mb-1.5', error ? 'text-rose-600' : 'text-slate-700')}>
+          {label}
+          {required && !label.trim().endsWith('*') && <span className="text-rose-500 ml-0.5">*</span>}
+        </label>
+      )}
+      {/* Hidden native input for required validation form submission (pointer-events-none so clicks never get intercepted) */}
+      <input 
         type="text" 
         id={id} 
         value={value || ''} 
         readOnly 
         required={required} 
-        className="absolute opacity-0 w-0 h-0 p-0 m-0 border-0" 
+        className="sr-only pointer-events-none" 
         tabIndex={-1}
+        aria-hidden="true"
       />
 
       <div 
+        role="button"
+        tabIndex={disabled ? -1 : 0}
         onClick={(e) => {
           if (disabled) return;
           e.stopPropagation();
           setIsOpen(!isOpen);
         }}
+        onKeyDown={(e) => {
+          if (disabled) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setIsOpen(!isOpen);
+          }
+        }}
         className={clsx(
-          'flex items-center w-full rounded-xl border px-3.5 py-2.5 text-sm transition-all duration-200 select-none',
+          'flex items-center w-full h-[42px] rounded-xl border px-3.5 text-sm font-medium outline-none focus:outline-none transition-all duration-200 select-none',
           disabled ? 'bg-slate-50 text-slate-400 cursor-not-allowed border-slate-200' : 'bg-white cursor-pointer',
           error
-              ? 'border-rose-300 text-rose-900 hover:border-rose-400'
-              : !disabled && 'border-slate-200 text-slate-900 hover:border-slate-300',
+              ? 'border-rose-300 text-rose-900 hover:border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
+              : !disabled && 'border-slate-200 text-slate-800 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10',
           isOpen && !error && !disabled ? 'border-primary ring-4 ring-primary/10' : '',
           className
         )}
       >
-        <CalendarIcon className={clsx("w-4 h-4 mr-2", disabled ? "text-slate-300" : (error ? "text-rose-400" : "text-slate-400"))} />
-        <span className={clsx("flex-1", !selectedDate && "text-slate-400")}>
+        <CalendarIcon className={clsx("w-4 h-4 mr-2 shrink-0", disabled ? "text-slate-300" : (error ? "text-rose-400" : "text-slate-400"))} />
+        <span className={clsx("flex-1 truncate tabular-nums", !selectedDate && "text-slate-400 font-normal")}>
           {selectedDate ? format(selectedDate, "dd.MM.yyyy", { locale: tr }) : placeholder}
         </span>
       </div>
@@ -153,7 +173,7 @@ export default function DatePicker({ value, onChange, placeholder = "Tarih seçi
             ref={popupRef}
             data-ignore-outside-clicks="true"
             style={popupStyle}
-            className="absolute z-[99999] p-4 rounded-xl bg-white border border-slate-200 shadow-xl animate-in fade-in zoom-in-95 duration-150"
+            className="fixed z-[99999] p-4 rounded-xl bg-white border border-slate-200 shadow-xl animate-in fade-in zoom-in-95 duration-150"
         >
             <div className="flex justify-between items-center mb-4">
                 <button 
@@ -192,9 +212,9 @@ export default function DatePicker({ value, onChange, placeholder = "Tarih seçi
                   let btnClass = "w-8 h-8 mx-auto rounded-lg flex items-center justify-center text-sm transition-all duration-200 "
                   
                   if (isSelected) {
-                    btnClass += "bg-blue-600 text-white font-bold shadow-md shadow-blue-500/30"
+                    btnClass += "bg-primary text-white font-bold shadow-md shadow-primary/30"
                   } else if (isDayToday) {
-                    btnClass += "bg-blue-50 text-blue-600 font-bold hover:bg-blue-100"
+                    btnClass += "bg-primary/10 text-primary font-bold hover:bg-primary/15"
                   } else if (isCurrentMonth) {
                     btnClass += "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                   } else {

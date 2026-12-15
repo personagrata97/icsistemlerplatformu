@@ -1,4 +1,5 @@
 import FormInput from '@/components/ui/FormInput';
+import DatePicker from '@/components/ui/DatePicker';
 import React, { useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import { AlertTriangle, CheckCircle, X, Clock } from 'lucide-react';
@@ -142,11 +143,9 @@ export default function ResolveOverdueModal({
                                 </div>
 
                                 <div className="space-y-3">
-                                    <FormInput
-                                        type="date"
-                                        className="form-input w-full h-11"
+                                    <DatePicker
                                         value={postponeDate}
-                                        onChange={(e) => setPostponeDate(e.target.value)}
+                                        onChange={(date) => setPostponeDate(date)}
                                     />
                                     <Button
                                         onClick={handlePostpone}

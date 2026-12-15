@@ -63,9 +63,10 @@ const AuditInformationGrid: React.FC<AuditInformationGridProps> = ({
     const getAuditorsWithRoles = () => {
         if (auditors.length === 0) return 'Atanmamış';
         return auditors.map(t => {
-            const staff = allStaff.find(s => s.id === t.id || s.name === t.name || s.displayName === t.name);
+            const memberName = t.name || t.displayName || t.user?.displayName || t.user?.name || 'Müfettiş';
+            const staff = allStaff.find(s => s.id === t.id || s.name === memberName || s.displayName === memberName);
             const title = staff?.title || t.role || 'Müfettiş';
-            return `${t.name} (${title})`;
+            return `${memberName} (${title})`;
         }).join(', ');
     };
 

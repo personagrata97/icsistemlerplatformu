@@ -25,16 +25,15 @@ import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import EmptyState from '@/components/ui/EmptyState';
 import Badge from '@/components/ui/Badge';
+import { RISK_PALETTE, normalizeRiskLevel } from '@/lib/risk-colors';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
-// Risk renkleri - Düşük=Sarı, Orta=Turuncu, Yüksek=Kırmızı, Kritik=Bordo
+// Merkezi risk renk paletine (Düşük=Sarı, Orta=Turuncu, Yüksek=Kırmızı, Kritik=Bordo) delege eder
 const getRiskColor = (level: string | undefined) => {
-    if (!level) return { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-300' };
-    const l = level.toLocaleLowerCase('tr-TR');
-    if (l.includes('kritik')) return { bg: 'bg-rose-100', text: 'text-rose-900', border: 'border-rose-500' };
-    if (l.includes('yüksek') || l.includes('yuksek')) return { bg: 'bg-slate-100', text: 'text-red-700', border: 'border-red-500' };
-    if (l.includes('orta')) return { bg: 'bg-orange-100', text: 'text-orange-700', border: 'border-orange-500' };
-    if (l.includes('düşük') || l.includes('dusuk')) return { bg: 'bg-slate-100', text: 'text-yellow-700', border: 'border-yellow-400' };
-    return { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-300' };
+    const norm = normalizeRiskLevel(level);
+    if (!norm) return { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-300' };
+    const p = RISK_PALETTE[norm];
+    return { bg: p.cardLight, text: p.text, border: p.border };
 };
 
 // Süreç, Risk ve Kontrol Matrisi (RKM) Standart Şablon Kütüphanesi
@@ -271,7 +270,7 @@ function UnitRcmPageContent() {
             loadData();
         } catch (e) {
             console.error(e);
-            showToast('Şablon yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(e, 'Şablon yüklenirken hata oluştu'), 'error');
         } finally {
             setImporting(false);
         }
@@ -288,7 +287,7 @@ function UnitRcmPageContent() {
             setProcesses(procs);
         } catch (error) {
             console.error(error);
-            showToast('Veriler yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
@@ -305,7 +304,7 @@ function UnitRcmPageContent() {
             setProcesses(prev => prev.map(p => p.id === procId ? { ...p, risks } : p));
         } catch (e) {
             console.error(e);
-            showToast('Riskler yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(e, 'Riskler yüklenirken hata oluştu'), 'error');
         }
     };
 
@@ -323,7 +322,7 @@ function UnitRcmPageContent() {
             })));
         } catch (e) {
             console.error(e);
-            showToast('Kontroller yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(e, 'Kontroller yüklenirken hata oluştu'), 'error');
         }
     };
 
@@ -336,17 +335,19 @@ function UnitRcmPageContent() {
         setSaving(true);
         try {
             if (isEditing) {
-                await auditApi.updateProcess(formData.id, formData);
+                const { id: _id, unitId: _uid, risks: _r, created_at: _c, updated_at: _u, ...cleanProcessData } = formData;
+                await auditApi.updateProcess(formData.id, cleanProcessData);
                 showToast('Süreç güncellendi', 'success');
             } else {
-                await auditApi.createProcess({ ...formData, unitId });
+                const { id: _id, risks: _r, ...cleanCreateData } = formData;
+                await auditApi.createProcess({ ...cleanCreateData, unitId });
                 showToast('Süreç oluşturuldu', 'success');
             }
             setShowProcessModal(false);
             loadData();
         } catch (e) {
             console.error(e);
-            showToast('Süreç kaydedilirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(e, 'Süreç kaydedilirken hata oluştu'), 'error');
         } finally {
             setSaving(false);
         }
@@ -360,7 +361,7 @@ function UnitRcmPageContent() {
             loadData();
         } catch (e) {
             console.error(e);
-            showToast('Süreç silinirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(e, 'Süreç silinirken hata oluştu'), 'error');
         } finally {
             setDeleteProcessId(null);
         }
@@ -380,10 +381,12 @@ function UnitRcmPageContent() {
         setSaving(true);
         try {
             if (isEditing) {
-                await auditApi.updateRisk(formData.id, formData);
+                const { id: _id, processId: _pid, controls: _ctrl, created_at: _c, updated_at: _u, ...cleanRiskData } = formData;
+                await auditApi.updateRisk(formData.id, cleanRiskData);
                 showToast('Risk güncellendi', 'success');
             } else {
-                await auditApi.createRisk({ ...formData, processId: selectedProcessId });
+                const { id: _id, controls: _ctrl, ...cleanRiskCreate } = formData;
+                await auditApi.createRisk({ ...cleanRiskCreate, processId: selectedProcessId });
                 showToast('Risk oluşturuldu', 'success');
             }
             setShowRiskModal(false);
@@ -393,7 +396,7 @@ function UnitRcmPageContent() {
             }
         } catch (e) {
             console.error(e);
-            showToast('Risk kaydedilirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(e, 'Risk kaydedilirken hata oluştu'), 'error');
         } finally {
             setSaving(false);
         }
@@ -408,7 +411,7 @@ function UnitRcmPageContent() {
             setProcesses(prev => prev.map(p => p.id === deleteRiskProcessId ? { ...p, risks } : p));
         } catch (e) {
             console.error(e);
-            showToast('Risk silinirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(e, 'Risk silinirken hata oluştu'), 'error');
         } finally {
             setDeleteRiskId(null);
             setDeleteRiskProcessId(null);
@@ -440,7 +443,7 @@ function UnitRcmPageContent() {
             }
         } catch (e) {
             console.error(e);
-            showToast('Kontrol kaydedilirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(e, 'Kontrol kaydedilirken hata oluştu'), 'error');
         } finally {
             setSaving(false);
         }
@@ -458,7 +461,7 @@ function UnitRcmPageContent() {
             })));
         } catch (e) {
             console.error(e);
-            showToast('Kontrol silinirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(e, 'Kontrol silinirken hata oluştu'), 'error');
         } finally {
             setDeleteControlId(null);
             setDeleteControlRiskId(null);
@@ -772,7 +775,7 @@ function UnitRcmPageContent() {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Açıklama</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
                         <FormTextarea
                             className="form-input"
                             rows={3}
@@ -855,7 +858,7 @@ function UnitRcmPageContent() {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Açıklama</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
                         <FormTextarea
                             className="form-input"
                             rows={3}
@@ -952,7 +955,7 @@ function UnitRcmPageContent() {
                                     { value: "İç Kontrol", label: "İç Kontrol" },
                                     { value: "Süreç Sahibi", label: "Süreç Sahibi Beyanı" },
                                     { value: "Yasal Düzenleme", label: "Yasal Düzenleme" },
-                                    { value: "COSO", label: "COSO" }
+                                    { value: "Kurumsal Standart", label: "Kurumsal Kontrol Çerçevesi" }
                                 ]}
                             />
                         </div>
@@ -970,7 +973,7 @@ function UnitRcmPageContent() {
                         </div>
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Kontrol Tanımı / Detayı</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kontrol Tanımı / Detayı</label>
                         <FormTextarea
                             className="form-input"
                             rows={4}

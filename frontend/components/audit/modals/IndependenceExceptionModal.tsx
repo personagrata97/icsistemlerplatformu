@@ -83,14 +83,14 @@ export default function IndependenceExceptionModal({ isOpen, onClose, onSubmit }
                         options={[
                             { value: 'financial', label: 'Denetlenen birim veya kişilerle maddi / ticari ilişkim bulunmaktadır.' },
                             { value: 'family', label: 'Denetlenen birimde çalışan yakın akrabam/bağım bulunmaktadır.' },
-                            { value: 'previous', label: 'Son 1 yıl içerisinde denetlenen birimde görev aldım.' },
+                            { value: 'previous', label: 'Son 2 yıl içerisinde denetlenen birimde görev aldım.' },
                             { value: 'other', label: 'Diğer (Bağımsızlığımı zedeleyebilecek farklı bir istisnai durum)' }
                         ]}
                     />
                 </div>
 
                 <div className="form-group mt-4">
-                    <label className="form-label text-sm font-semibold">Detaylı Açıklama *</label>
+                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Detaylı Açıklama *</label>
                     <FormTextarea 
                         className="form-textarea min-h-[120px]" 
                         required 

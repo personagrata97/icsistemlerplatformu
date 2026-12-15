@@ -15,7 +15,7 @@ export function Card({ className, children, ...props }: CardProps) {
 
 export function CardHeader({ className, children, ...props }: CardProps) {
     return (
-        <div className={clsx("p-5 border-b border-slate-100/80 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4", className)} {...props}>
+        <div className={clsx("px-5 py-3.5 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3", className)} {...props}>
             {children}
         </div>
     );
@@ -23,7 +23,7 @@ export function CardHeader({ className, children, ...props }: CardProps) {
 
 export function CardTitle({ className, children, ...props }: CardProps) {
     return (
-        <h3 className={clsx("text-lg font-bold text-slate-800 leading-none", className)} {...props}>
+        <h3 className={clsx("text-[15px] font-bold text-slate-900 tracking-tight leading-snug", className)} {...props}>
             {children}
         </h3>
     );

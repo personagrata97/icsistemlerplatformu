@@ -13,10 +13,13 @@ import Badge from '@/components/ui/Badge';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Alert from '@/components/ui/Alert';
-import { Calendar, CheckSquare, Clock, UserCheck, Users, XCircle, Target, Activity, CheckCircle, AlertTriangle, ArrowRight } from 'lucide-react';
+import SectionHeader from '@/components/ui/SectionHeader';
+import { Calendar, CheckSquare, Clock, UserCheck, Users, XCircle, Target, Activity, CheckCircle, AlertTriangle, ArrowRight, Eye } from 'lucide-react';
 import DateDisplay from '@/components/ui/DateDisplay';
+import { formatDate } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 type ExecutiveTeamProps = {
     pendingLeaves: any[];
@@ -46,8 +49,10 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
     onDataChange
 }) => {
     const { showToast } = useToast();
-    const [approveLeaveId, setApproveLeaveId] = useState<string | null>(null);
-    const [rejectLeaveId, setRejectLeaveId] = useState<string | null>(null);
+    const [reviewLeave, setReviewLeave] = useState<any | null>(null);
+    const [leaveManagerNote, setLeaveManagerNote] = useState('');
+    const [reviewDeclaration, setReviewDeclaration] = useState<any | null>(null);
+    const [rejectLeave, setRejectLeave] = useState<any | null>(null);
     const [rejectReason, setRejectReason] = useState('');
     const [selectedStaffForTimeline, setSelectedStaffForTimeline] = useState<any | null>(null);
 
@@ -85,7 +90,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
             onDataChange();
         } catch (error) {
             console.error(error);
-            showToast('İşlem sırasında bir hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'İşlem sırasında bir hata oluştu.'), 'error');
         } finally {
             setIsProcessing(false);
         }
@@ -101,16 +106,34 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
             if (reassignAuditData.role === 'Gözetmen') {
                 updatePayload.supervisorId = selectedNewStaffIds[0];
             } else {
-                let teamArray = typeof audit.team === 'string' ? JSON.parse(audit.team || '[]') : (audit.team || []);
+                let teamArray: any[] = [];
+                try {
+                    teamArray = typeof audit.team === 'string' ? JSON.parse(audit.team || '[]') : (Array.isArray(audit.team) ? [...audit.team] : []);
+                } catch {
+                    teamArray = [];
+                }
+                const usesObjectEntries = teamArray.some((m: any) => typeof m === 'object' && m !== null);
                 // Çıkar
                 teamArray = teamArray.filter((m: any) => {
-                    const mId = typeof m === 'string' ? m : m.id;
-                    return mId !== reassignAuditData.currentStaffId;
+                    const mId = typeof m === 'string' ? m : m?.id;
+                    return String(mId) !== String(reassignAuditData.currentStaffId);
                 });
-                // Ekle
+                // Ekle (mükerrer kontrolü + veri yapısını koru)
                 for (const newId of selectedNewStaffIds) {
-                    if (!teamArray.includes(newId)) {
-                        teamArray.push(newId);
+                    const alreadyExists = teamArray.some((m: any) => String(typeof m === 'string' ? m : m?.id) === String(newId));
+                    if (!alreadyExists) {
+                        if (usesObjectEntries) {
+                            const staffObj = staffs.find((s: any) => String(s.id) === String(newId) || String(s.userId) === String(newId));
+                            teamArray.push({
+                                id: newId,
+                                name: staffObj?.name || staffObj?.displayName || String(newId),
+                                role: reassignAuditData.role || 'Müfettiş',
+                                email: staffObj?.email || '',
+                                phone: staffObj?.phone || ''
+                            });
+                        } else {
+                            teamArray.push(newId);
+                        }
                     }
                 }
                 updatePayload.team = teamArray;
@@ -125,37 +148,70 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
             onDataChange();
         } catch (error) {
             console.error(error);
-            showToast('İşlem sırasında bir hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'İşlem sırasında bir hata oluştu.'), 'error');
         } finally {
             setIsProcessing(false);
         }
     };
     // -----------------------
 
+    const calcWorkdays = (start?: string, end?: string, fallback?: number) => {
+        if (typeof fallback === 'number' && fallback > 0) return fallback;
+        if (!start || !end) return 0;
+        let count = 0;
+        const cur = new Date(start);
+        cur.setHours(0, 0, 0, 0);
+        const last = new Date(end);
+        last.setHours(0, 0, 0, 0);
+        while (cur <= last) {
+            const d = cur.getDay();
+            if (d !== 0 && d !== 6) count++;
+            cur.setDate(cur.getDate() + 1);
+        }
+        return count;
+    };
+
     const handleApproveLeaveSubmit = async () => {
-        if (!approveLeaveId) return;
+        if (!reviewLeave) return;
+        setIsProcessing(true);
         try {
-            await auditApi.updateStaffLeave(approveLeaveId, { status: 'Onaylandı' });
-            showToast('İzin onaylandı', 'success');
-            setApproveLeaveId(null);
+            await auditApi.updateStaffLeave(reviewLeave.id, {
+                status: 'Onaylandı',
+                ...(leaveManagerNote.trim() ? { managerNote: leaveManagerNote.trim() } : {}),
+            });
+            showToast('İzin talebi onaylandı ve personele bildirildi.', 'success');
+            setReviewLeave(null);
+            setLeaveManagerNote('');
             onDataChange();
         } catch (error) {
             console.error(error);
-            showToast('İşlem başarısız', 'error');
+            showToast(getUserErrorMessage(error, 'İşlem başarısız'), 'error');
+        } finally {
+            setIsProcessing(false);
         }
     };
 
     const handleRejectLeaveSubmit = async () => {
-        if (!rejectLeaveId) return;
+        const target = rejectLeave || reviewLeave;
+        const note = (rejectLeave ? rejectReason : leaveManagerNote).trim();
+        if (!target || !note) {
+            showToast('Reddetme işlemi için yönetici notu / gerekçe yazmalısınız.', 'error');
+            return;
+        }
+        setIsProcessing(true);
         try {
-            await auditApi.updateStaffLeave(rejectLeaveId, { status: 'İptal Edildi', managerNote: rejectReason });
-            showToast('İzin reddedildi ve notunuz personele iletildi', 'success');
-            setRejectLeaveId(null);
+            await auditApi.updateStaffLeave(target.id, { status: 'İptal Edildi', managerNote: note });
+            showToast('İzin talebi reddedildi ve notunuz personele iletildi.', 'success');
+            setRejectLeave(null);
             setRejectReason('');
+            setReviewLeave(null);
+            setLeaveManagerNote('');
             onDataChange();
         } catch (error) {
             console.error(error);
-            showToast('İşlem başarısız', 'error');
+            showToast(getUserErrorMessage(error, 'İşlem başarısız'), 'error');
+        } finally {
+            setIsProcessing(false);
         }
     };
 
@@ -233,7 +289,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                 <EmptyState variant="minimal" icon={Users} title="Kayıt Yok" description="Kadro verisi bulunamadı." />
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto px-1.5 py-1 -mx-1.5 custom-scrollbar">
                                 {staffs.map((staff: any, idx: number) => {
                                     return (
                                         <CapacityCard 
@@ -255,10 +311,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
             </div>
 
             {/* 3. İDARİ VE YASAL ONAYLAR (Inbox) */}
-            <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2 border-b pb-2">
-                <CheckCircle className="text-primary" size={20}/>
-                İdari Onaylar ve Beyanlar
-            </h3>
+            <SectionHeader variant="plain" title="İdari Onaylar ve Beyanlar" icon={CheckCircle} />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <DashboardWidget 
                     widgetType="actions"
@@ -273,22 +326,62 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                 <EmptyState variant="minimal" icon={Calendar} title="Bekleyen İzin Yok" description="Tüm izin talepleri yanıtlandı." />
                             </div>
                         ) : (
-                            pendingLeaves.map((l, i) => (
-                                <DashboardListItem
-                                    key={i}
-                                    title={l.name}
-                                    subtitle={l.type}
-                                    status="Planlandı"
-                                    rightContent={
-                                        <TableActions 
-                                            items={[
-                                                { label: 'Onayla', icon: CheckSquare, onClick: () => setApproveLeaveId(l.id) },
-                                                { label: 'Reddet', icon: XCircle, onClick: () => setRejectLeaveId(l.id) }
-                                            ]}
-                                        />
-                                    }
-                                />
-                            ))
+                            pendingLeaves.map((l, i) => {
+                                const days = calcWorkdays(l.startDate, l.endDate, l.workdays);
+                                const dateRange = l.startDate && l.endDate
+                                    ? `${formatDate(l.startDate)} - ${formatDate(l.endDate)}`
+                                    : 'Tarih belirtilmedi';
+                                const subtitleParts = [
+                                    l.type,
+                                    `${dateRange}${days > 0 ? ` (${days} iş günü)` : ''}`,
+                                    l.proxyUser?.displayName ? `Vekil: ${l.proxyUser.displayName}` : null,
+                                ].filter(Boolean).join(' • ');
+
+                                return (
+                                    <DashboardListItem
+                                        key={l.id || i}
+                                        title={l.name}
+                                        subtitle={subtitleParts}
+                                        status={l.status || 'Beklemede'}
+                                        onClick={() => {
+                                            setReviewLeave(l);
+                                            setLeaveManagerNote('');
+                                        }}
+                                        rightContent={
+                                            <TableActions
+                                                items={[
+                                                    {
+                                                        label: 'Detayı İncele',
+                                                        icon: Eye,
+                                                        onClick: () => {
+                                                            setReviewLeave(l);
+                                                            setLeaveManagerNote('');
+                                                        },
+                                                    },
+                                                    {
+                                                        label: 'Onayla',
+                                                        icon: CheckSquare,
+                                                        variant: 'success',
+                                                        onClick: () => {
+                                                            setReviewLeave(l);
+                                                            setLeaveManagerNote('');
+                                                        },
+                                                    },
+                                                    {
+                                                        label: 'Reddet',
+                                                        icon: XCircle,
+                                                        variant: 'danger',
+                                                        onClick: () => {
+                                                            setRejectLeave(l);
+                                                            setRejectReason('');
+                                                        },
+                                                    },
+                                                ]}
+                                            />
+                                        }
+                                    />
+                                );
+                            })
                         )}
                     </div>
                 </DashboardWidget>
@@ -308,10 +401,16 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                         ) : (
                             pendingDeclarations.map((d, i) => (
                                 <DashboardListItem
-                                    key={i}
+                                    key={d.id || i}
                                     title={d.name}
-                                    subtitle={d.audit?.title || 'Bilinmeyen Denetim'}
-                                    status="Bekliyor"
+                                    subtitle={[
+                                        d.year ? `${d.year}` : null,
+                                        d.declarationType || null,
+                                        d.audit?.title || 'Yıllık Genel Beyan',
+                                        d.hasConflict ? 'Çıkar Çatışması Beyanı Var' : null,
+                                    ].filter(Boolean).join(' • ')}
+                                    status={d.status || 'Bekliyor'}
+                                    onClick={() => setReviewDeclaration(d)}
                                     rightContent={
                                         <div className="text-right flex flex-col items-end">
                                             <span className="text-xs text-slate-400 font-medium">Tarih</span>
@@ -369,7 +468,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                             <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
                                 <EmptyState variant="minimal" icon={Calendar} title="Yaklaşan İzin Yok" description="Önümüzdeki 30 gün için planlı izin bulunmuyor." />
                             </div>
-                        ) : upcomingLeaves.sort((a, b) => a.sDate.getTime() - b.sDate.getTime()).slice(0, 5).map((l, i) => (
+                        ) : [...upcomingLeaves].sort((a, b) => new Date(a.sDate).getTime() - new Date(b.sDate).getTime()).slice(0, 5).map((l, i) => (
                             <DashboardListItem
                                 key={i}
                                 title={l.name}
@@ -387,44 +486,213 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 </DashboardWidget>
             </div>
 
-            {/* İzin Onaylama Teyit Modalı */}
-            <ConfirmModal
-                isOpen={!!approveLeaveId}
-                onClose={() => setApproveLeaveId(null)}
-                onConfirm={handleApproveLeaveSubmit}
-                title="İzin Talebini Onayla"
-                message="Bu izin talebini onaylamak istediğinize emin misiniz? Onaylanan izinler personel kapasitesinden düşülecektir."
-                type="success"
-                confirmText="Onayla"
-            />
-
-            {/* İzin Reddetme ve Gerekçe Modalı */}
+            {/* İzin Talebi Detayı ve Onay/Red Modalı */}
             <Modal
-                isOpen={!!rejectLeaveId}
-                onClose={() => { setRejectLeaveId(null); setRejectReason(''); }}
-                title="İzin Talebini Reddet / İptal Et"
+                isOpen={!!reviewLeave}
+                onClose={() => { setReviewLeave(null); setLeaveManagerNote(''); }}
+                title="İzin Talebi Detayı"
                 size="md"
                 footer={
-                    <div className="flex gap-3 justify-end w-full">
-                        <Button variant="secondary" onClick={() => { setRejectLeaveId(null); setRejectReason(''); }}>İptal</Button>
-                        <Button variant="danger" onClick={handleRejectLeaveSubmit} disabled={!rejectReason.trim()}>Reddet</Button>
+                    <div className="flex flex-wrap gap-2 justify-end w-full">
+                        <Button variant="secondary" onClick={() => { setReviewLeave(null); setLeaveManagerNote(''); }} disabled={isProcessing}>
+                            Vazgeç
+                        </Button>
+                        <Button
+                            variant="danger"
+                            onClick={handleRejectLeaveSubmit}
+                            isLoading={isProcessing}
+                            disabled={!leaveManagerNote.trim()}
+                        >
+                            Reddet
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleApproveLeaveSubmit}
+                            isLoading={isProcessing}
+                        >
+                            Onayla
+                        </Button>
                     </div>
                 }
             >
-                <div className="space-y-4">
-                    <p className="text-sm text-gray-600">
-                        Bu izin talebini reddetmek üzeresiniz. Lütfen personele iletilmek üzere bir ret gerekçesi veya alternatif tarih önerisi yazın.
-                    </p>
-                    <div className="form-group">
-                        <label className="form-label">Ret Gerekçesi / Yönetici Notu <span className="text-red-500">*</span></label>
+                {reviewLeave && (
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">Personel</span>
+                                <span className="font-bold text-slate-900">{reviewLeave.name}</span>
+                                {(reviewLeave.staffTitle || reviewLeave.staffDepartment) && (
+                                    <span className="block text-[11px] text-slate-500 mt-0.5">
+                                        {[reviewLeave.staffTitle, reviewLeave.staffDepartment].filter(Boolean).join(' • ')}
+                                    </span>
+                                )}
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">İzin Türü ve Durum</span>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-bold text-slate-900">{reviewLeave.type}</span>
+                                    <StatusBadge value={reviewLeave.status || 'Beklemede'} size="sm" />
+                                </div>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">Tarih Aralığı</span>
+                                <span className="font-bold text-slate-900 tabular-nums">
+                                    {reviewLeave.startDate ? formatDate(reviewLeave.startDate) : '-'} - {reviewLeave.endDate ? formatDate(reviewLeave.endDate) : '-'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">Süre (İş Günü)</span>
+                                <span className="font-bold text-primary tabular-nums">
+                                    {calcWorkdays(reviewLeave.startDate, reviewLeave.endDate, reviewLeave.workdays)} iş günü
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">Vekil Personel</span>
+                                <span className="font-semibold text-slate-800">
+                                    {reviewLeave.proxyUser?.displayName
+                                        ? `${reviewLeave.proxyUser.displayName}${reviewLeave.proxyUser.title ? ` (${reviewLeave.proxyUser.title})` : ''}`
+                                        : 'Atanmadı'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">Talep Tarihi</span>
+                                <span className="font-semibold text-slate-800 tabular-nums">
+                                    {reviewLeave.createdAt ? formatDate(reviewLeave.createdAt) : '-'}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="p-3.5 bg-white rounded-xl border border-slate-200 text-xs">
+                            <span className="text-slate-500 font-semibold block mb-1">Personel Açıklaması</span>
+                            <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                                {reviewLeave.description?.trim() ? reviewLeave.description : 'Açıklama girilmemiş.'}
+                            </p>
+                        </div>
+
                         <FormTextarea
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all text-sm min-h-[100px]"
-                            placeholder="Örn: Bu tarihlerde Şube denetimindesin, 15-20 Ağustos arası takvimin boş. Bu tarihler için tekrar talep girebilirsin."
+                            label="Yönetici Notu (Ret işleminde zorunlu)"
+                            rows={3}
+                            placeholder="Onay notu veya ret gerekçesi yazabilirsiniz..."
+                            value={leaveManagerNote}
+                            onChange={(e) => setLeaveManagerNote(e.target.value)}
+                        />
+                    </div>
+                )}
+            </Modal>
+
+            {/* İzin Reddetme ve Gerekçe Modalı */}
+            <Modal
+                isOpen={!!rejectLeave}
+                onClose={() => { setRejectLeave(null); setRejectReason(''); }}
+                title="İzin Talebini Reddet"
+                size="md"
+                footer={
+                    <div className="flex gap-3 justify-end w-full">
+                        <Button variant="secondary" onClick={() => { setRejectLeave(null); setRejectReason(''); }} disabled={isProcessing}>Vazgeç</Button>
+                        <Button variant="danger" onClick={handleRejectLeaveSubmit} isLoading={isProcessing} disabled={!rejectReason.trim()}>Reddet</Button>
+                    </div>
+                }
+            >
+                {rejectLeave && (
+                    <div className="space-y-4">
+                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs grid grid-cols-2 gap-2.5">
+                            <div>
+                                <span className="text-slate-500 block">Personel</span>
+                                <span className="font-bold text-slate-900">{rejectLeave.name}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block">İzin Türü</span>
+                                <span className="font-bold text-slate-900">{rejectLeave.type}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block">Tarih Aralığı</span>
+                                <span className="font-bold text-slate-900 tabular-nums">
+                                    {formatDate(rejectLeave.startDate)} - {formatDate(rejectLeave.endDate)}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block">Süre</span>
+                                <span className="font-bold text-primary tabular-nums">
+                                    {calcWorkdays(rejectLeave.startDate, rejectLeave.endDate, rejectLeave.workdays)} iş günü
+                                </span>
+                            </div>
+                        </div>
+                        <FormTextarea
+                            label="Ret Gerekçesi / Yönetici Notu"
+                            required
+                            rows={3}
+                            placeholder="Örn: Bu tarihlerde şube denetimi planlı, alternatif tarih seçebilirsiniz."
                             value={rejectReason}
                             onChange={(e) => setRejectReason(e.target.value)}
                         />
                     </div>
-                </div>
+                )}
+            </Modal>
+
+            {/* Bağımsızlık Beyanı Detay Modalı */}
+            <Modal
+                isOpen={!!reviewDeclaration}
+                onClose={() => setReviewDeclaration(null)}
+                title="Bağımsızlık Beyanı Detayı"
+                size="md"
+                footer={
+                    <div className="flex justify-end w-full">
+                        <Button variant="secondary" onClick={() => setReviewDeclaration(null)}>Kapat</Button>
+                    </div>
+                }
+            >
+                {reviewDeclaration && (
+                    <div className="space-y-4 text-xs">
+                        <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">Personel</span>
+                                <span className="font-bold text-slate-900">{reviewDeclaration.name}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">Durum</span>
+                                <StatusBadge value={reviewDeclaration.status || 'Bekliyor'} size="sm" />
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">Beyan Türü / Yıl</span>
+                                <span className="font-bold text-slate-900">
+                                    {reviewDeclaration.declarationType || 'Yıllık'} ({reviewDeclaration.year || '-'})
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500 block mb-0.5">Kapsam</span>
+                                <span className="font-semibold text-slate-800">
+                                    {reviewDeclaration.audit?.title || 'Yıllık Genel Beyan'}
+                                </span>
+                            </div>
+                        </div>
+                        <div className="p-3.5 bg-white rounded-xl border border-slate-200 space-y-2">
+                            <div className="flex justify-between">
+                                <span className="text-slate-600">Finansal çıkar ilişkisi</span>
+                                <Badge variant={reviewDeclaration.hasFinancialLink ? 'danger' : 'success'} size="sm">
+                                    {reviewDeclaration.hasFinancialLink ? 'Beyan Edildi' : 'Yok'}
+                                </Badge>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-slate-600">İlgili birimde yakın/akraba</span>
+                                <Badge variant={reviewDeclaration.hasFamilyLink ? 'danger' : 'success'} size="sm">
+                                    {reviewDeclaration.hasFamilyLink ? 'Beyan Edildi' : 'Yok'}
+                                </Badge>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-slate-600">Son 2 yılda icrai görev</span>
+                                <Badge variant={reviewDeclaration.hasPreviousRole ? 'danger' : 'success'} size="sm">
+                                    {reviewDeclaration.hasPreviousRole ? 'Beyan Edildi' : 'Yok'}
+                                </Badge>
+                            </div>
+                        </div>
+                        {reviewDeclaration.conflictDetails && (
+                            <div className="p-3.5 bg-amber-50/70 rounded-xl border border-amber-200">
+                                <span className="text-amber-900 font-semibold block mb-1">Personel Açıklaması</span>
+                                <p className="text-amber-950 leading-relaxed whitespace-pre-wrap">{reviewDeclaration.conflictDetails}</p>
+                            </div>
+                        )}
+                    </div>
+                )}
             </Modal>
 
             {/* Kapasite Takvimi ve Çakışma Modalı */}
@@ -487,7 +755,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                                     <DashboardListItem
                                                         key={idx}
                                                         title={
-                                                            <a href={`/audit/detail/${currentAuditId}`} target="_blank" rel="noopener noreferrer" className="group inline-flex items-center font-semibold transition-all duration-200 text-sm text-slate-700 hover:text-primary">
+                                                            <a href={`/audit/audits/${currentAuditId}`} target="_blank" rel="noopener noreferrer" className="group inline-flex items-center font-semibold transition-all duration-200 text-sm text-slate-700 hover:text-primary">
                                                                 <span className="border-b border-transparent group-hover:border-current transition-colors duration-200">
                                                                     {assignment.title}
                                                                 </span>

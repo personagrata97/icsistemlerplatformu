@@ -1,23 +1,27 @@
 'use client';
 import RequireRole from '@/components/auth/RequireRole';
 
-
 import { useState, useEffect } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
-import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import CustomSelect from '@/components/ui/CustomSelect';
-import { Shield, Search, AlertTriangle, Database, RefreshCw } from 'lucide-react';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import { Shield, Search, AlertTriangle, Database } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { sanctionApi } from '@/lib/sanction-api';
 import Link from 'next/link';
 import Pagination from '@/components/ui/Pagination';
+
+function getMatchStatusBadge(durum: string): { value: string; type: 'risk' | 'status' } {
+    if (durum === 'ACIK') return { value: 'Kritik', type: 'risk' };
+    if (durum === 'DOGRULANDI') return { value: 'Kritik', type: 'risk' };
+    if (durum === 'INCELEMEDE') return { value: 'İnceleniyor', type: 'status' };
+    if (durum === 'YANLIS_ESLESME') return { value: 'Yanlış Eşleşme', type: 'status' };
+    return { value: durum || '-', type: 'status' };
+}
 
 function SanctionDashboardPageContent() {
     const { showToast } = useToast();
@@ -25,7 +29,7 @@ function SanctionDashboardPageContent() {
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [listFilter, setListFilter] = useState('ALL');
-    const [stats, setStats] = useState<any>({ totalCustomers: 14250, criticalMatches: 2, inReviewMatches: 1, activeLists: 5 });
+    const [stats, setStats] = useState<any>({ totalCustomers: 0, criticalMatches: 0, inReviewMatches: 0, activeLists: 0 });
     const [matches, setMatches] = useState<any[]>([]);
     const [page, setPage] = useState(1);
     const [pageSize] = useState(10);
@@ -40,19 +44,12 @@ function SanctionDashboardPageContent() {
             ]);
             if (statsRes) setStats(statsRes);
             const items = matchesRes?.items || (Array.isArray(matchesRes) ? matchesRes : []);
-            setTotal(matchesRes?.total || items.length || 0);
-            if (items && items.length > 0) {
-                setMatches(items);
-            } else {
-                // Production fallback dataset if database empty
-                setMatches([
-                    { id: '1', musteriAd: 'Zelımkhan YANDARBIEV', tckn: '***8812', liste: 'MASAK 6415', skor: 100, durum: 'ACIK', tarih: '2026-07-22' },
-                    { id: '2', musteriAd: 'Viktor BOUT', tckn: '***4421', liste: 'OFAC SDN', skor: 96, durum: 'INCELEMEDE', tarih: '2026-07-21' },
-                    { id: '3', musteriAd: 'Ali Demir', tckn: '***9921', liste: 'BM Güvenlik Konseyi', skor: 88, durum: 'YANLIS_ESLESME', tarih: '2026-07-20' },
-                ]);
-            }
-        } catch (e) {
-            showToast('Veriler yüklenirken hata oluştu', 'error');
+            setTotal(matchesRes?.total ?? items.length ?? 0);
+            setMatches(items);
+        } catch (e: any) {
+            showToast(e?.message || 'Veriler yüklenirken hata oluştu', 'error');
+            setMatches([]);
+            setTotal(0);
         } finally {
             setLoading(false);
         }
@@ -62,7 +59,9 @@ function SanctionDashboardPageContent() {
         loadData();
     }, [searchTerm, statusFilter, listFilter, page]);
 
-    const activeFilterCount = (statusFilter !== 'ALL' ? 1 : 0) + (listFilter !== 'ALL' ? 1 : 0);
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm, statusFilter, listFilter]);
 
     return (
         <div className="space-y-6">
@@ -72,10 +71,10 @@ function SanctionDashboardPageContent() {
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Toplam Taranan Portföy" value={stats.totalCustomers?.toLocaleString('tr-TR') || '14,250'} color="blue" icon={<Shield size={20} />} />
-                <StatCard title="Kritik Eşleşme Uyarısı" value={stats.criticalMatches || 2} color="red" icon={<AlertTriangle size={20} />} />
-                <StatCard title="İncelemedeki Kayıtlar" value={stats.inReviewMatches || 1} color="yellow" icon={<Search size={20} />} />
-                <StatCard title="Aktif Yaptırım Listeleri" value={stats.activeLists || 5} color="green" icon={<Database size={20} />} />
+                <StatCard title="Toplam Taranan Portföy" value={(stats.totalCustomers ?? 0).toLocaleString('tr-TR')} color="blue" icon={<Shield size={20} />} />
+                <StatCard title="Kritik Eşleşme Uyarısı" value={stats.criticalMatches ?? 0} color="red" icon={<AlertTriangle size={20} />} />
+                <StatCard title="İncelemedeki Kayıtlar" value={stats.inReviewMatches ?? 0} color="yellow" icon={<Search size={20} />} />
+                <StatCard title="Aktif Yaptırım Listeleri" value={stats.activeLists ?? 0} color="green" icon={<Database size={20} />} />
             </div>
 
             <PageToolbar
@@ -84,38 +83,47 @@ function SanctionDashboardPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 filters={
-                    <FilterDropdown
-                        label="Filtrele"
-                        activeCount={activeFilterCount}
+                    <DataFilterPanel
+                        data={matches}
                         onClear={() => { setStatusFilter('ALL'); setListFilter('ALL'); }}
-                    >
-                        <div>
-                            <label className="form-label mb-1">Durum Filtresi</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Durumlar' },
-                                    { value: 'ACIK', label: 'Kritik Uyarılar' },
+                        fields={[
+                            {
+                                id: 'durum',
+                                label: 'Durum',
+                                accessor: 'durum',
+                                value: statusFilter !== 'ALL' ? [statusFilter] : [],
+                                onChange: (vals) => setStatusFilter(vals[vals.length - 1] || 'ALL'),
+                                isMulti: false,
+                                baseOptions: [
+                                    { value: 'ACIK', label: 'Açık / Kritik Uyarılar' },
                                     { value: 'INCELEMEDE', label: 'İncelemedekiler' },
-                                    { value: 'YANLIS_ESLESME', label: 'Kapatılanlar' },
-                                ]}
-                                value={statusFilter}
-                                onChange={(val) => setStatusFilter(val as string)}
-                            />
-                        </div>
-                        <div>
-                            <label className="form-label mb-1">Yaptırım Listesi</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Listeler' },
+                                    { value: 'DOGRULANDI', label: 'Doğrulandı (Dondurulan)' },
+                                    { value: 'YANLIS_ESLESME', label: 'Yanlış Eşleşme (Kapatılan)' },
+                                ],
+                                labelMap: {
+                                    ACIK: 'Açık / Kritik Uyarılar',
+                                    INCELEMEDE: 'İncelemedekiler',
+                                    DOGRULANDI: 'Doğrulandı (Dondurulan)',
+                                    YANLIS_ESLESME: 'Yanlış Eşleşme (Kapatılan)',
+                                },
+                            },
+                            {
+                                id: 'liste',
+                                label: 'Yaptırım Listesi',
+                                accessor: 'liste',
+                                value: listFilter !== 'ALL' ? [listFilter] : [],
+                                onChange: (vals) => setListFilter(vals[vals.length - 1] || 'ALL'),
+                                isMulti: false,
+                                baseOptions: [
                                     { value: 'MASAK', label: 'MASAK (5549/6415/7262)' },
                                     { value: 'OFAC', label: 'OFAC SDN' },
-                                    { value: 'BM', label: 'BM Güvenlik Konseyi' },
-                                ]}
-                                value={listFilter}
-                                onChange={(val) => setListFilter(val as string)}
-                            />
-                        </div>
-                    </FilterDropdown>
+                                    { value: 'UN', label: 'BM Güvenlik Konseyi' },
+                                    { value: 'EU', label: 'Avrupa Birliği (EU)' },
+                                    { value: 'INTERNAL', label: 'Kurum İçi Kara Liste' },
+                                ],
+                            },
+                        ]}
+                    />
                 }
                 rightActions={
                     <div className="flex gap-2">
@@ -127,14 +135,17 @@ function SanctionDashboardPageContent() {
             />
 
             <DataTable
+                loading={loading}
+                paginated={false}
                 columns={[
                     { key: 'musteriAd', header: 'Müşteri Ad Soyad', sortable: true },
-                    { key: 'tckn', header: 'TCKN / Kimlik', width: '120px' },
-                    { key: 'liste', header: 'Hedef Yaptırım Listesi' },
+                    { key: 'tckn', header: 'TCKN / Kimlik', width: '110px' },
+                    { key: 'liste', header: 'Yaptırım Listesi' },
                     {
                         key: 'skor',
-                        header: 'Eşleşme Skoru',
-                        width: '130px',
+                        header: 'Skor',
+                        width: '96px',
+                        align: 'center',
                         render: (item: any) => (
                             <StatusBadge value={item.skor >= 95 ? 'KRİTİK' : 'ORTA'} type="risk" />
                         )
@@ -143,32 +154,32 @@ function SanctionDashboardPageContent() {
                         key: 'durum',
                         header: 'Durum',
                         width: '140px',
-                        render: (item: any) => (
-                            <StatusBadge
-                                value={item.durum === 'ACIK' ? 'Kritik' : item.durum === 'INCELEMEDE' ? 'İnceleniyor' : 'Kapatıldı'}
-                                type={item.durum === 'ACIK' ? 'risk' : 'status'}
-                            />
-                        )
+                        render: (item: any) => {
+                            const badge = getMatchStatusBadge(item.durum);
+                            return <StatusBadge value={item.durum === 'DOGRULANDI' ? 'Doğrulandı' : badge.value} type={badge.type} />;
+                        }
                     },
-                    { key: 'tarih', header: 'Tespit Tarihi', width: '150px' },
+                    { key: 'tarih', header: 'Tarih', type: 'date', width: '105px' },
                     {
                         key: 'action',
                         header: 'İşlem',
-                        width: '150px',
+                        width: '100px',
                         align: 'center',
-                        render: (item: any) => (
+                        render: () => (
                             <Link href="/sanction/results">
-                                <Button size="sm" variant="secondary">İncele & Karar</Button>
+                                <Button size="sm" variant="secondary" className="whitespace-nowrap">İncele</Button>
                             </Link>
                         )
                     }
                 ]}
                 data={matches}
+                searchTerm={searchTerm}
+                onClearFilters={() => { setSearchTerm(''); setStatusFilter('ALL'); setListFilter('ALL'); }}
                 rowKey="id"
             />
             <Pagination
                 currentPage={page}
-                totalItems={total || matches.length}
+                totalItems={total}
                 itemsPerPage={pageSize}
                 onPageChange={setPage}
             />
@@ -176,10 +187,9 @@ function SanctionDashboardPageContent() {
     );
 }
 
-
 export default function SanctionDashboardPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <SanctionDashboardPageContent />
         </RequireRole>
     );

@@ -10,9 +10,17 @@ export interface SectionCardProps {
     children?: React.ReactNode;
     collapsible?: boolean;
     defaultOpen?: boolean;
+    compact?: boolean;
+    /** Gövde padding'ini kaldırır (içine DataTable / liste gömülecekse) */
+    noPadding?: boolean;
     className?: string;
+    bodyClassName?: string;
 }
 
+/**
+ * Merkezi kart bileşeni. Başlık ölçüleri SectionHeader ile birebir aynıdır:
+ * px-5 py-3.5 • w-8 h-8 ikon kutusu • text-[15px] font-bold başlık • text-xs alt başlık.
+ */
 export const SectionCard: React.FC<SectionCardProps> = ({
     title,
     subtitle,
@@ -21,44 +29,45 @@ export const SectionCard: React.FC<SectionCardProps> = ({
     children,
     collapsible = false,
     defaultOpen = true,
+    compact = false,
+    noPadding = false,
     className = '',
+    bodyClassName = '',
 }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
 
     const toggleOpen = () => {
-        if (collapsible) {
-            setIsOpen(!isOpen);
-        }
+        if (collapsible) setIsOpen(!isOpen);
     };
 
     return (
-        <div className={`bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden ${className}`}>
+        <div className={`bg-white border border-slate-200 rounded-xl shadow-xs ${compact ? 'overflow-visible' : 'overflow-hidden'} ${className}`}>
             <div
-                className={`flex items-center justify-between px-6 py-4 border-b border-slate-100 ${
-                    collapsible ? 'cursor-pointer select-none hover:bg-slate-50/50 transition-colors' : ''
+                className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-100 ${compact ? 'bg-slate-50/60 rounded-t-xl' : 'bg-white'} ${
+                    collapsible ? 'cursor-pointer select-none hover:bg-slate-50/80 transition-colors' : ''
                 }`}
                 onClick={toggleOpen}
             >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 flex-1 min-w-[240px]">
                     {icon && (
-                        <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-600 shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/15 flex items-center justify-center text-primary shrink-0 [&>svg]:w-4 [&>svg]:h-4">
                             {icon}
                         </div>
                     )}
                     <div className="min-w-0">
-                        <h3 className="text-base font-semibold text-slate-900 truncate leading-tight">
+                        <h3 className="text-[15px] font-bold text-slate-900 tracking-tight leading-snug">
                             {title}
                         </h3>
                         {subtitle && (
-                            <p className="text-xs text-slate-500 mt-0.5 truncate">
+                            <p className="text-xs text-slate-500 font-medium mt-0.5 leading-relaxed">
                                 {subtitle}
                             </p>
                         )}
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0 ml-4" onClick={(e) => e.stopPropagation()}>
-                    {actions && <div className="flex items-center gap-2">{actions}</div>}
+                <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full" onClick={(e) => e.stopPropagation()}>
+                    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
                     {collapsible && (
                         <button
                             type="button"
@@ -72,7 +81,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
             </div>
 
             {(!collapsible || isOpen) && children && (
-                <div className="p-6">{children}</div>
+                <div className={`${noPadding ? '' : compact ? 'p-4' : 'p-5'} ${bodyClassName}`}>{children}</div>
             )}
         </div>
     );

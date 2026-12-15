@@ -2,27 +2,26 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { checkRole, ROLES } from '@/lib/auth-constants';
 import RiskSidebar from './RiskSidebar';
-import AuditHeader from '@/components/audit/AuditHeader';
-import '@/app/audit/audit-globals.css';
+import ModuleHeader from '@/components/shared/ModuleHeader';
+import '@/app/platform-shell.css';
 import DevRoleSwitcher from '../DevRoleSwitcher';
 import { useRiskTitle } from '@/context/RiskTitleContext';
 
 /**
- * RiskLayout — AuditLayout ile birebir aynı yapı.
- * Aynı CSS sınıfları, aynı header bileşeni, aynı sidebar wrapper.
+ * RiskLayout — Platform genelindeki ortak shell tasarımı.
  */
 export default function RiskLayout({ children }: { children: React.ReactNode }) {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const { hasRole } = useAuth();
     const { title, subtitle } = useRiskTitle();
 
-    // Risk yöneticileri ve analistleri sidebar'ı görür
-    const isRiskAdmin = hasRole('ADMIN') || hasRole('SYSTEM_ADMIN');
-    const isRiskStaff = isRiskAdmin || hasRole('RISK_MANAGER') || hasRole('RISK_ANALYST');
-    const isExecutive = isRiskAdmin || hasRole('EXECUTIVE');
-
-    const showSidebar = isRiskStaff || isExecutive;
+    // Risk personeli, birim kullanıcıları ve yöneticiler sidebar'ı görür
+    const showSidebar =
+        checkRole(hasRole, ROLES.RISK_ALL) ||
+        checkRole(hasRole, ROLES.UNIT) ||
+        hasRole('EXECUTIVE');
 
     return (
         <div id="app" className="app-container">
@@ -33,7 +32,7 @@ export default function RiskLayout({ children }: { children: React.ReactNode }) 
                     </div>
                 )}
                 <main className="main-content">
-                    <AuditHeader
+                    <ModuleHeader
                         title={title}
                         subtitle={subtitle}
                         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}

@@ -26,6 +26,7 @@ import ExecutiveTeam from '@/components/audit/executive/ExecutiveTeam';
 import EmptyState from '@/components/ui/EmptyState';
 import { useExecutiveCalculations } from '@/hooks/useExecutiveCalculations';
 import { AccessDenied } from '@/components/audit/AuditLogComponents';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function ExecutiveDashboardContent() {
     const router = useRouter();
@@ -73,7 +74,7 @@ function ExecutiveDashboardContent() {
             setLastUpdate(formatDateTime(new Date()));
         } catch (error) {
             console.error('Yönetici paneli veri yükleme hatası:', error);
-            showToast('Veriler yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu'), 'error');
         } finally {
             if (showOverlay) setLoading(false);
         }
@@ -91,13 +92,24 @@ function ExecutiveDashboardContent() {
             if (pendingItems.length <= 1) setShowPendingModal(false);
         } catch (error) {
             console.error(error);
-            showToast('İşlem başarısız', 'error');
+            showToast(getUserErrorMessage(error, 'İşlem başarısız'), 'error');
         }
     };
 
-    const handleRejectDelete = async () => {
-        // İptal logici
-        setShowPendingModal(false);
+    const handleRejectDelete = async (id: string, type: 'Audit' | 'Finding') => {
+        try {
+            if (type === 'Audit') {
+                await auditApi.rejectDeleteAudit(id);
+            } else {
+                await auditApi.rejectDeleteFinding(id);
+            }
+            showToast('Silme talebi reddedildi ve kayıt geri alındı', 'success');
+            loadData();
+            if (pendingItems.length <= 1) setShowPendingModal(false);
+        } catch (error) {
+            console.error(error);
+            showToast(getUserErrorMessage(error, 'Silme talebi reddedilirken hata oluştu'), 'error');
+        }
     };
 
     const {
@@ -203,7 +215,7 @@ function ExecutiveDashboardContent() {
 
 export default function ExecutiveDashboard() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['AUDIT_MANAGER', 'KURUL_BASKANI', 'AUDIT_ADMIN', 'ADMIN', 'SUPER_ADMIN']}>
             <ExecutiveDashboardContent />
         </RequireRole>
     );

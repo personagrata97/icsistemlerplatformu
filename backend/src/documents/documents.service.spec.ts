@@ -57,4 +57,34 @@ describe('DocumentsService Security', () => {
 
         await expect(service.serveFile('doc-private', 'view', unauthorizedUser)).rejects.toThrow(ForbiddenException);
     });
+
+    it('should sanitize dangerous XSS vectors in DOCX HTML preview', () => {
+        const dirty = '<p>Merhaba</p><script>alert(1)</script><img src="x" onerror="alert(2)" /><a href="javascript:evil()">Link</a>';
+        const clean = (service as any).sanitizePreviewHtml(dirty);
+        expect(clean).toContain('<p>Merhaba</p>');
+        expect(clean).not.toContain('<script');
+        expect(clean).not.toContain('onerror');
+        expect(clean).not.toContain('javascript:');
+    });
+
+    it('should repair Latin-1 mojibake Turkish filenames and normalize uploadedAt dates', () => {
+        const mojibake = Buffer.from('İç Denetim Metodolojisi Prosedürü.docx', 'utf8').toString('latin1');
+        const normalized = (service as any).normalizeDoc({
+            id: 'd1',
+            title: mojibake,
+            fileName: mojibake,
+            uploadedAt: new Date('2026-11-16T10:00:00.000Z'),
+        });
+        expect(normalized.fileName).toBe('İç Denetim Metodolojisi Prosedürü.docx');
+        expect(normalized.createdAt).toEqual(new Date('2026-11-16T10:00:00.000Z'));
+        expect(normalized.uploadDate).toEqual(new Date('2026-11-16T10:00:00.000Z'));
+    });
+
+    it('should authorize all Teftiş Kurulu Müdürlüğü roles while blocking AUDITEE', () => {
+        expect((service as any).hasAuditAccess({ roles: ['MUFETTIS'] })).toBe(true);
+        expect((service as any).hasAuditAccess({ roles: ['KURUL_BASKANI'] })).toBe(true);
+        expect((service as any).hasAuditAccess({ roles: ['GOZETIM_SORUMLUSU'] })).toBe(true);
+        expect((service as any).hasAuditAccess({ roles: ['SUPER_ADMIN'] })).toBe(true);
+        expect((service as any).hasAuditAccess({ roles: ['AUDITEE'], username: 'birim1' })).toBe(false);
+    });
 });

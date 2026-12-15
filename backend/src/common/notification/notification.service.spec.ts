@@ -52,6 +52,7 @@ describe('NotificationService', () => {
           type: 'info',
           category: 'SİSTEM',
           link: undefined,
+          module: 'audit',
         },
       });
       expect(result.id).toBe('notif-1');
@@ -78,6 +79,7 @@ describe('NotificationService', () => {
           type: 'success',
           category: 'UYARI',
           link: '/alerts/1',
+          module: 'audit',
         },
       });
     });
@@ -112,16 +114,28 @@ describe('NotificationService', () => {
   });
 
   describe('markAsRead', () => {
-    it('should call update to set isRead true', async () => {
+    it('should call update to set isRead true when userId omitted', async () => {
       mockPrisma.notification.update.mockResolvedValue({ id: 'notif-1', isRead: true });
 
-      const result = await service.markAsRead('notif-1');
+      const result: any = await service.markAsRead('notif-1');
 
       expect(prisma.notification.update).toHaveBeenCalledWith({
         where: { id: 'notif-1' },
         data: { isRead: true },
       });
       expect(result.isRead).toBe(true);
+    });
+
+    it('should scope updateMany by userId to prevent IDOR when userId provided', async () => {
+      mockPrisma.notification.updateMany.mockResolvedValue({ count: 1 });
+
+      const result: any = await service.markAsRead('notif-1', 'user-123');
+
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+        where: { id: 'notif-1', userId: 'user-123' },
+        data: { isRead: true },
+      });
+      expect(result.count).toBe(1);
     });
   });
 

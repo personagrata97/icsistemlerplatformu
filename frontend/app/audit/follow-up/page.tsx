@@ -1,7 +1,8 @@
 'use client';
 import RefreshButton from '@/components/ui/RefreshButton';
 import PageHeader from '@/components/ui/PageHeader';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import FormTextarea from '@/components/ui/FormTextarea';
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
@@ -18,7 +19,7 @@ import Modal from '@/components/ui/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import LoadingState from '@/components/ui/LoadingState';
-import { CheckCircle2, Clock, AlertTriangle, FileCheck, ShieldCheck, Download, List, FileSignature, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Clock, AlertTriangle, FileCheck, ShieldCheck, Download, List, FileSignature, RefreshCw, ExternalLink } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { formatDate } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
@@ -27,7 +28,9 @@ function FollowUpPageContent() {
     const router = useRouter();
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [selectedAction, setSelectedAction] = useState<any>(null);
+    const [rejectionNote, setRejectionNote] = useState('');
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -44,7 +47,7 @@ function FollowUpPageContent() {
             setTotalItems(data?.total ?? items.length);
         } catch (error) {
             console.error('Aksiyonlar çekilemedi:', error);
-            showToast('Aksiyon takibi verileri yüklenemedi', 'error');
+            showToast(getUserErrorMessage(error, 'Aksiyon takibi verileri yüklenemedi.'), 'error');
             setActions([]);
             setTotalItems(0);
         } finally {
@@ -60,20 +63,20 @@ function FollowUpPageContent() {
         if (!selectedAction) return;
         setSubmitting(true);
         try {
-            // Eğer aksiyonda evidence kaydı varsa onu onayla, yoksa aksiyonu TAMAMLANDI yap
             const evidence = selectedAction.evidences && selectedAction.evidences[0];
             if (evidence && evidence.id) {
                 await auditApi.approveFollowUpEvidence(evidence.id, { onayDurumu: 'ONAYLANDI' });
             } else {
                 await auditApi.updateFollowUpStatus(selectedAction.id, 'TAMAMLANDI');
             }
-            showToast('Aksiyon kanıtı onaylandı. Bulgu kapatıldı.', 'success');
+            showToast('Aksiyon kanıtı onaylandı ve bulgu kapatıldı.', 'success');
             setIsConfirmOpen(false);
             setSelectedAction(null);
+            setRejectionNote('');
             await fetchActions();
         } catch (error) {
             console.error('Onaylama hatası:', error);
-            showToast('Aksiyon kanıtı onaylanırken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Aksiyon kanıtı onaylanırken hata oluştu.'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -83,34 +86,46 @@ function FollowUpPageContent() {
         if (!selectedAction) return;
         const evidence = selectedAction.evidences && selectedAction.evidences[0];
         if (!evidence || !evidence.id) {
-            showToast('Reddedilecek kanıt bulunamadı.', 'info');
+            showToast('Reddedilecek kanıt belgesi bulunamadı.', 'warning');
+            return;
+        }
+        if (!rejectionNote.trim()) {
+            showToast('Lütfen revizyon veya red gerekçesini giriniz.', 'warning');
             return;
         }
         setSubmitting(true);
         try {
-            await auditApi.approveFollowUpEvidence(evidence.id, { onayDurumu: 'REDDEDILDI', redGerekce: 'Kanıt yetersiz görüldü.' });
-            showToast('Kanıt reddedildi, revizyon isteği birime iletildi.', 'info');
+            await auditApi.approveFollowUpEvidence(evidence.id, { onayDurumu: 'REDDEDILDI', redGerekce: rejectionNote.trim() });
+            showToast('Kanıt reddedildi ve revizyon talebi birime iletildi.', 'info');
             setSelectedAction(null);
+            setRejectionNote('');
             await fetchActions();
         } catch (error) {
             console.error('Red hatası:', error);
-            showToast('İşlem başarısız.', 'error');
+            showToast(getUserErrorMessage(error, 'İşlem sırasında hata oluştu.'), 'error');
         } finally {
             setSubmitting(false);
         }
     };
 
     const filteredFollowUps = actions.filter((item: any) => {
+        if (statusFilter.length > 0) {
+            const isOverdue = new Date(item.terminTarihi) < new Date() && item.durum !== 'TAMAMLANDI' && item.durum !== 'KAPATILDI';
+            const matches = statusFilter.some((f) => (f === 'GECIKMIS' ? isOverdue : item.durum === f));
+            if (!matches) return false;
+        }
+
         const konu = item.aksiyonTanimi || item.finding?.title || '';
         const id = item.id || '';
         const birim = item.sorumlu?.department || item.finding?.department || '';
         const sorumlu = item.sorumlu?.displayName || '';
-        const query = searchTerm.toLowerCase();
+        const query = searchTerm.toLocaleLowerCase('tr-TR');
 
-        return konu.toLowerCase().includes(query) ||
-            id.toLowerCase().includes(query) ||
-            birim.toLowerCase().includes(query) ||
-            sorumlu.toLowerCase().includes(query);
+        return !query ||
+            konu.toLocaleLowerCase('tr-TR').includes(query) ||
+            id.toLocaleLowerCase('tr-TR').includes(query) ||
+            birim.toLocaleLowerCase('tr-TR').includes(query) ||
+            sorumlu.toLocaleLowerCase('tr-TR').includes(query);
     });
 
     const navTabs = [
@@ -125,7 +140,7 @@ function FollowUpPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Bulgu Takip (Follow-Up)" subtitle="Kesinleşmiş bulguların aksiyon vadeleri ve kapatma doğrulamaları" />
+            <PageHeader title="Aksiyon Takip ve Doğrulama" subtitle="Kesinleşmiş bulguların aksiyon vadeleri, kanıt incelemeleri ve kapanış doğrulamaları." />
             {/* Top Navigation Tabs */}
             <div className="mb-6">
                 <PageToolbar
@@ -147,28 +162,28 @@ function FollowUpPageContent() {
                     value={actions.length}
                     icon={Clock}
                     color="blue"
-                    infoTooltip="Saha çalışması bitip aksiyon takibine alınan tüm bulgu aksiyonları"
+                    infoTooltip="Saha çalışması tamamlanıp aksiyon takibine alınan toplam bulgu aksiyonu sayısı."
                 />
                 <StatCard
                     title="Onay Bekleyen Kanıtlar"
                     value={pendingEvidences}
                     icon={FileCheck}
                     color="amber"
-                    infoTooltip="Birim tarafından tamamlanıp müfettiş onayına gönderilenler"
+                    infoTooltip="Birim tarafından tamamlanıp müfettiş doğrulamasına sunulan kanıtlar."
                 />
                 <StatCard
                     title="Gecikmiş Aksiyonlar"
                     value={overdueActions}
                     icon={AlertTriangle}
                     color="red"
-                    infoTooltip="Termin süresi aşıldığı halde kanıt yüklenmeyen aksiyonlar"
+                    infoTooltip="Termin süresi aşıldığı halde kapanışı tamamlanmayan aksiyonlar."
                 />
                 <StatCard
                     title="Kapanan Aksiyonlar"
                     value={completedActions}
                     icon={CheckCircle2}
                     color="emerald"
-                    infoTooltip="Müfettiş onayıyla kapatılan toplam aksiyon sayısı"
+                    infoTooltip="Müfettiş doğrulamasıyla kapatılan toplam aksiyon sayısı."
                 />
             </div>
 
@@ -176,13 +191,40 @@ function FollowUpPageContent() {
                 searchPlaceholder="Aksiyon kodu, birim veya konu ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
+                filters={
+                    <DataFilterPanel
+                        data={actions}
+                        onClear={() => { setStatusFilter([]); setSearchTerm(''); }}
+                        fields={[
+                            {
+                                id: 'durum',
+                                label: 'Durum',
+                                accessor: 'durum',
+                                value: statusFilter,
+                                onChange: setStatusFilter,
+                                baseOptions: [
+                                    { value: 'ACIK', label: 'Açık' },
+                                    { value: 'KANIT_BEKLENIYOR', label: 'Kanıt Bekleniyor' },
+                                    { value: 'GECIKMIS', label: 'Gecikmiş Aksiyonlar' },
+                                    { value: 'TAMAMLANDI', label: 'Tamamlandı' },
+                                ],
+                                labelMap: {
+                                    ACIK: 'Açık',
+                                    KANIT_BEKLENIYOR: 'Kanıt Bekleniyor',
+                                    GECIKMIS: 'Gecikmiş Aksiyonlar',
+                                    TAMAMLANDI: 'Tamamlandı',
+                                },
+                            },
+                        ]}
+                    />
+                }
                 rightActions={
                     <RefreshButton onClick={fetchActions} />
                 }
             />
 
             {loading ? (
-                <LoadingState message="Gerçek aksiyon takibi verileri veritabanından çekiliyor..." />
+                <LoadingState message="Aksiyon takip verileri yükleniyor..." />
             ) : (
                 <DataTable
                     columns={[
@@ -194,13 +236,13 @@ function FollowUpPageContent() {
                         },
                         {
                             key: 'konu',
-                            header: 'Aksiyon Adı & Birim',
+                            header: 'Aksiyon Adı ve Birim',
                             sortable: true,
                             render: (item: any) => (
                                 <div>
                                     <div className="font-bold text-gray-900 text-sm">{item.aksiyonTanimi || item.finding?.title}</div>
                                     <div className="text-xs text-gray-500 mt-1">
-                                        Bulgu: {item.finding?.code || item.findingId} • Sorumlu: {item.sorumlu?.displayName || 'TANIMSIZ'}
+                                        Bulgu: {item.finding?.code || item.findingId} • Sorumlu: {item.sorumlu?.displayName || 'Belirtilmemiş'}
                                     </div>
                                 </div>
                             )
@@ -212,11 +254,16 @@ function FollowUpPageContent() {
                             render: (item: any) => {
                                 const termin = new Date(item.terminTarihi);
                                 const diffDays = Math.ceil((termin.getTime() - new Date().getTime()) / (1000 * 3600 * 24));
+                                const isDone = item.durum === 'TAMAMLANDI' || item.durum === 'KAPATILDI';
                                 return (
-                                    <div className="text-xs text-gray-700 font-mono">
+                                    <div className="text-xs text-gray-700 tabular-nums">
                                         <div>{formatDate(item.terminTarihi)}</div>
-                                        <div className={`text-[10px] font-bold ${diffDays < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
-                                            <DurationText days={Math.abs(diffDays)} mode="remaining" />
+                                        <div className="mt-0.5">
+                                            {isDone ? (
+                                                <span className="text-[10px] font-bold text-emerald-700">Tamamlandı</span>
+                                            ) : (
+                                                <DurationText days={diffDays} mode="remaining" />
+                                            )}
                                         </div>
                                     </div>
                                 );
@@ -234,15 +281,15 @@ function FollowUpPageContent() {
                             width: '150px',
                             align: 'center',
                             render: (item: any) => (
-                                <Button size="sm" variant="secondary" onClick={() => setSelectedAction(item)}>
-                                    İncele & Kapat
+                                <Button size="sm" variant="secondary" onClick={() => { setSelectedAction(item); setRejectionNote(''); }}>
+                                    İncele ve Kapat
                                 </Button>
                             )
                         }
                     ]}
                     data={filteredFollowUps}
                     searchTerm={searchTerm}
-                    onClearFilters={() => setSearchTerm('')}
+                    onClearFilters={() => { setSearchTerm(''); setStatusFilter([]); }}
                     rowKey="id"
                     paginated={true}
                     manualPagination={true}
@@ -256,7 +303,7 @@ function FollowUpPageContent() {
             {selectedAction && (
                 <Modal
                     isOpen={!!selectedAction}
-                    onClose={() => setSelectedAction(null)}
+                    onClose={() => { setSelectedAction(null); setRejectionNote(''); }}
                     title={`Aksiyon Kanıt İnceleme ve Kapanış — ${selectedAction.id}`}
                     size="md"
                     footer={
@@ -271,10 +318,22 @@ function FollowUpPageContent() {
                     }
                 >
                     <div className="space-y-4 text-xs text-gray-700">
-                        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1">
-                            <div className="font-bold text-gray-900 text-sm">{selectedAction.aksiyonTanimi || selectedAction.finding?.title}</div>
-                            <div><strong>Sorumlu:</strong> {selectedAction.sorumlu?.displayName || 'TANIMSIZ'}</div>
-                            <div><strong>Termin:</strong> {formatDate(selectedAction.terminTarihi)}</div>
+                        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start justify-between gap-3">
+                            <div className="space-y-1">
+                                <div className="font-bold text-gray-900 text-sm">{selectedAction.aksiyonTanimi || selectedAction.finding?.title}</div>
+                                <div><strong>Sorumlu:</strong> {selectedAction.sorumlu?.displayName || 'Belirtilmemiş'}</div>
+                                <div><strong>Termin Tarihi:</strong> {formatDate(selectedAction.terminTarihi)}</div>
+                            </div>
+                            {selectedAction.findingId && (
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    leftIcon={<ExternalLink size={13} />}
+                                    onClick={() => router.push(`/audit/findings/${selectedAction.findingId}`)}
+                                >
+                                    Bulguya Git
+                                </Button>
+                            )}
                         </div>
 
                         {selectedAction.evidences && selectedAction.evidences.length > 0 ? (
@@ -294,10 +353,20 @@ function FollowUpPageContent() {
                                 ))}
                             </div>
                         ) : (
-                            <div className="p-3 bg-amber-50 text-amber-900 rounded-xl">
+                            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl">
                                 Henüz kanıt belgesi yüklenmemiştir. Aksiyon takibi devam etmektedir.
                             </div>
                         )}
+
+                        <div className="space-y-1">
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Revizyon / Değerlendirme Notu:</label>
+                            <FormTextarea
+                                rows={3}
+                                placeholder="Revizyon talep edilecekse eksik görülen hususları belirtiniz..."
+                                value={rejectionNote}
+                                onChange={(e) => setRejectionNote(e.target.value)}
+                            />
+                        </div>
                     </div>
                 </Modal>
             )}
@@ -317,6 +386,7 @@ function FollowUpPageContent() {
 }
 
 import RequireRole from '@/components/auth/RequireRole';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function FollowUpPage() {
     return (

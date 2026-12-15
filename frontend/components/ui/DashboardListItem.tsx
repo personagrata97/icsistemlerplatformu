@@ -6,6 +6,7 @@ import OverflowTooltip from '@/components/ui/OverflowTooltip';
 
 export interface DashboardListItemProps {
     href?: string;
+    onClick?: () => void;
     code?: string;
     icon?: React.ReactNode;
     title: React.ReactNode;
@@ -17,6 +18,7 @@ export interface DashboardListItemProps {
 
 export default function DashboardListItem({ 
     href, 
+    onClick,
     code, 
     icon,
     title, 
@@ -25,8 +27,12 @@ export default function DashboardListItem({
     rightContent,
     className = ''
 }: DashboardListItemProps) {
+    const hasLeftSlot = Boolean(code || icon);
     const Content = (
-        <div className={`flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg hover:border-emerald-300 hover:shadow-sm transition-all group ${className}`}>
+        <div
+            onClick={onClick}
+            className={`flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg hover:border-emerald-300 hover:shadow-sm transition-all group ${onClick ? 'cursor-pointer' : ''} ${className}`}
+        >
             <div className="flex items-center gap-4 min-w-0 flex-1">
                 {code ? (
                     <div className="w-[110px] shrink-0 overflow-hidden">
@@ -37,18 +43,21 @@ export default function DashboardListItem({
                         {icon}
                     </div>
                 ) : null}
-                <div className="flex flex-col min-w-0 flex-1 border-l border-gray-100 pl-4 py-0.5">
+                <div className={`flex flex-col min-w-0 flex-1 py-0.5 ${hasLeftSlot ? 'border-l border-gray-100 pl-4' : 'pl-1'}`}>
                     <OverflowTooltip content={title} className="text-sm text-gray-700 font-medium group-hover:text-emerald-600 transition-colors">
                         {title}
                     </OverflowTooltip>
                     {subtitle && (
-                        <OverflowTooltip content={subtitle} className="text-xs text-gray-400 mt-0.5">
+                        <OverflowTooltip content={subtitle} className="text-xs text-gray-500 mt-0.5">
                             {subtitle}
                         </OverflowTooltip>
                     )}
                 </div>
             </div>
-            <div className="flex items-center gap-3 shrink-0 ml-3">
+            <div
+                className="flex items-center gap-3 shrink-0 ml-3"
+                onClick={onClick ? (e) => e.stopPropagation() : undefined}
+            >
                 {rightContent}
                 {status && <StatusBadge value={status} />}
             </div>

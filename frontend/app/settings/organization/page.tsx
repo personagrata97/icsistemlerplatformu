@@ -17,6 +17,8 @@ import Tooltip from '@/components/ui/Tooltip';
 import EmptyState from '@/components/ui/EmptyState';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
+import SectionCard from '@/components/ui/SectionCard';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 // Utility for tree manipulation
 const generateId = () => Math.random().toString(36).substring(2, 9);
@@ -62,12 +64,13 @@ function OrganizationSettingsPageContent() {
         setIsLoading(true);
         try {
             const data = await organizationApi.getTree();
-            setHierarchy(data || []);
+            const safeData = Array.isArray(data) ? data : [];
+            setHierarchy(safeData);
             // Expand all root nodes initially
-            const rootIds = data.map((node: any) => node.id);
+            const rootIds = safeData.map((node: any) => node.id);
             setExpandedNodes(new Set(rootIds));
         } catch (error) {
-            showToast('Organizasyon yapısı yüklenemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Organizasyon yapısı yüklenemedi.'), 'error');
         } finally {
             setIsLoading(false);
         }
@@ -132,7 +135,7 @@ function OrganizationSettingsPageContent() {
                 showToast('Birim başarıyla silindi.', 'success');
                 fetchHierarchy();
             } catch (err) {
-                showToast('Birim silinemedi.', 'error');
+                showToast(getUserErrorMessage(err, 'Birim silinemedi.'), 'error');
             } finally {
                 setDeleteConfirm(null);
             }
@@ -191,6 +194,7 @@ function OrganizationSettingsPageContent() {
                                 <div className="flex items-center gap-3">
                                     {hasChildren ? (
                                         <button
+                                            type="button"
                                             className="w-6 h-6 flex items-center justify-center rounded-md bg-gray-50 text-gray-500 hover:bg-gray-200 hover:text-gray-900 transition-colors"
                                         >
                                             {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -201,12 +205,17 @@ function OrganizationSettingsPageContent() {
                                     <div className="flex flex-col">
                                         <div className="flex items-center gap-2">
                                             <Network size={16} className={level === 0 ? "text-primary" : "text-gray-400"} />
-                                            <span className={`font-medium ${level === 0 ? "text-gray-900" : "text-gray-700"}`}>
+                                            <span className={`font-medium ${node.isActive === false ? 'text-gray-400 line-through' : level === 0 ? 'text-gray-900' : 'text-gray-700'}`}>
                                                 {node.name}
                                             </span>
                                             <span className="text-[10px] font-semibold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">
                                                 {node.type}
                                             </span>
+                                            {node.isActive === false && (
+                                                <span className="text-[10px] font-semibold bg-red-50 text-red-600 px-2 py-0.5 rounded-full">
+                                                    Pasif
+                                                </span>
+                                            )}
                                         </div>
                                         {node.manager && (
                                             <div className="text-xs text-gray-500 ml-6 flex gap-3 mt-1">
@@ -273,21 +282,13 @@ function OrganizationSettingsPageContent() {
                 }
             />
 
-            <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
-                <div className="flex justify-between items-center mb-6 pb-6 border-b border-gray-100">
-                    <div>
-                        <h2 className="text-lg font-bold text-gray-900">Kurumsal Hiyerarşi Modeli</h2>
-                        <p className="text-sm text-gray-500 mt-1">Sistemdeki yetki devirleri, mutabakatlar ve kullanıcı atamaları bu ağaca göre çalışır.</p>
-                    </div>
-                    <Button
-                        leftIcon={<Plus size={18} />}
-                        onClick={handleCreateRoot}
-                    >
-                        Ana (Kök) Birim Ekle
-                    </Button>
-                </div>
-
-                <div className="bg-gray-50/50 rounded-2xl p-6 border border-gray-100/50">
+            <SectionCard
+                title="Kurumsal Hiyerarşi Modeli"
+                subtitle="Sistemdeki yetki devirleri, mutabakatlar ve kullanıcı atamaları bu ağaca göre çalışır."
+                icon={<Network size={16} />}
+                compact
+            >
+                <div className="bg-gray-50/50 rounded-xl p-5 border border-gray-100">
                     {isLoading ? (
                         <LoadingState message="Organizasyon yapısı yükleniyor..." />
                     ) : hierarchy.length === 0 ? (
@@ -304,7 +305,7 @@ function OrganizationSettingsPageContent() {
                         renderTree(hierarchy)
                     )}
                 </div>
-            </div>
+            </SectionCard>
 
             {/* Modal */}
             <Modal
@@ -337,8 +338,10 @@ function OrganizationSettingsPageContent() {
                                 onChange={(val) => setFormData({ ...formData, type: String(val) })}
                                 options={[
                                     { value: 'Genel Müdürlük', label: 'Genel Müdürlük' },
+                                    { value: 'Direktörlük', label: 'Direktörlük' },
                                     { value: 'Departman', label: 'Departman' },
                                     { value: 'Müdürlük', label: 'Müdürlük' },
+                                    { value: 'Birim', label: 'Birim' },
                                     { value: 'Şube', label: 'Şube' },
                                     { value: 'Servis', label: 'Servis' }
                                 ]}

@@ -16,7 +16,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
 import TableActions from '@/components/ui/TableActions';
 import PageHeader from '@/components/ui/PageHeader';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import EmptyState from '@/components/ui/EmptyState';
 import { formatDate, getPhotoUrl } from '@/lib/audit-utils';
 import { useAuth } from '@/context/AuthContext';
@@ -25,6 +25,7 @@ import Badge from '@/components/ui/Badge';
 import { Lock } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
 import StaffTabs from '@/components/audit/staff/StaffTabs';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 const normalizeName = (name: string) => {
     return name.toLowerCase()
@@ -51,7 +52,7 @@ function CpePageContent() {
         const userName = user?.displayName || (user as any)?.name || user?.username || '';
         const normUser = normalizeName(userName);
         const normStaff = normalizeName(row.name || '');
-        return isIdMatch || Boolean(normUser && normStaff && (normUser.includes(normStaff) || normStaff.includes(normUser)));
+        return isIdMatch || Boolean(normUser && normStaff && normUser === normStaff);
     };
 
     const { showToast } = useToast();
@@ -85,7 +86,7 @@ function CpePageContent() {
             setStats(data?.items || (Array.isArray(data) ? data : []));
         } catch (error) {
             console.error('Eğitim verisi yüklenemedi:', error);
-            showToast('Eğitim verileri alınırken bir hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Eğitim verileri alınırken bir hata oluştu.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -270,15 +271,16 @@ function CpePageContent() {
             </div>
 
             <PageToolbar
-                searchPlaceholder="Personel veya ünvan ara..."
+                searchPlaceholder="Personel veya unvan ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 showExportButton={true}
                 onExportClick={() => auditApi.exportToExcel(stats, 'Egitim_Raporu')}
                 filters={
-                    <FilterDropdown
-                        activeCount={(selectedYear !== currentYear.toString() ? 1 : 0) + (selectedTitleFilter.length > 0 ? 1 : 0) + (selectedStaffFilter.length > 0 ? 1 : 0) + (cpeFilterMode ? 1 : 0)}
+                    <DataFilterPanel
+                        data={stats}
+                        extraActiveCount={selectedYear !== currentYear.toString() ? 1 : 0}
                         onClear={() => {
                             setSelectedYear(currentYear.toString());
                             setSelectedTitleFilter([]);
@@ -286,41 +288,52 @@ function CpePageContent() {
                             setCpeFilterMode('');
                             setSearchTerm('');
                         }}
-                    >
-                        <CustomSelect
-                            label="Personel Filtresi"
-                            options={stats.map(s => ({ value: s.id, label: s.name }))}
-                            value={selectedStaffFilter}
-                            onChange={(val) => setSelectedStaffFilter(val as string[])}
-                            isMulti
-                            showSearch
-                            placeholder="Personel seçiniz..."
-                        />
-                        <CustomSelect
-                            label="Rapor Yılı"
-                            options={yearOptions}
-                            value={selectedYear}
-                            onChange={(val) => setSelectedYear(val as string)}
-                        />
-                        <CustomSelect
-                            label="Ünvan"
-                            options={TITLES.map(t => ({ value: t, label: t }))}
-                            value={selectedTitleFilter}
-                            onChange={(val) => setSelectedTitleFilter(val as string[])}
-                            isMulti
-                            placeholder="Ünvan seçiniz..."
-                        />
-                        <CustomSelect
-                            label="Eğitim Durumu"
-                            placeholder="Tüm Durumlar"
-                            options={[
-                                { value: 'above_avg', label: 'Ortalama Üzeri' },
-                                { value: 'below_target', label: 'Hedef Altı (<40 Saat)' }
-                            ]}
-                            value={cpeFilterMode}
-                            onChange={(val) => setCpeFilterMode(val as any)}
-                        />
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'staff',
+                                label: 'Personel Filtresi',
+                                accessor: (s) => String(s.id),
+                                labelMap: Object.fromEntries(stats.map(s => [String(s.id), s.name])),
+                                placeholder: 'Personel seçiniz...',
+                                value: selectedStaffFilter,
+                                onChange: setSelectedStaffFilter,
+                            },
+                            {
+                                id: 'title',
+                                label: 'Unvan',
+                                accessor: 'title',
+                                baseOptions: TITLES.map(t => ({ value: t, label: t })),
+                                placeholder: 'Unvan seçiniz...',
+                                value: selectedTitleFilter,
+                                onChange: setSelectedTitleFilter,
+                            },
+                            {
+                                id: 'cpeStatus',
+                                label: 'Eğitim Durumu',
+                                accessor: (row) => (row.totalHours < 40 ? 'below_target' : row.totalHours >= parseFloat(avgCpe) ? 'above_avg' : 'other'),
+                                baseOptions: [
+                                    { value: 'above_avg', label: 'Ortalama Üzeri' },
+                                    { value: 'below_target', label: 'Hedef Altı (<40 Saat)' },
+                                ],
+                                labelMap: {
+                                    above_avg: 'Ortalama Üzeri',
+                                    below_target: 'Hedef Altı (<40 Saat)',
+                                    other: 'Hedef Üstü',
+                                },
+                                isMulti: false,
+                                value: cpeFilterMode && cpeFilterMode !== 'all' ? [cpeFilterMode] : [],
+                                onChange: (val) => setCpeFilterMode(val[0] || ''),
+                            },
+                        ]}
+                        extraContent={
+                            <CustomSelect
+                                label="Rapor Yılı"
+                                options={yearOptions}
+                                value={selectedYear}
+                                onChange={(val) => setSelectedYear(val as string)}
+                            />
+                        }
+                    />
                 }
             />
 
@@ -333,9 +346,10 @@ function CpePageContent() {
                 itemsPerPage={15}
                 itemUnit="personel"
                 searchTerm={searchTerm}
+                hasActiveFilters={Boolean(selectedYear !== currentYear.toString() || selectedTitleFilter.length > 0 || selectedStaffFilter.length > 0 || (cpeFilterMode && cpeFilterMode !== 'all'))}
                 onClearFilters={() => {
                     setSearchTerm('');
-                    setCpeFilterMode('all');
+                    setCpeFilterMode('');
                     setSelectedTitleFilter([]);
                     setSelectedStaffFilter([]);
                     setSelectedYear(currentYear.toString());
@@ -366,14 +380,22 @@ function CpePageContent() {
                             <div className="flex items-center gap-3">
                                 <div className="w-12 h-12 rounded-full bg-white border-2 border-primary/20 flex items-center justify-center text-primary font-bold text-xl shadow-sm overflow-hidden shrink-0">
                                     {getPhotoUrl(selectedStaff.photoUrl) ? (
-                                        <img src={getPhotoUrl(selectedStaff.photoUrl)!} alt={selectedStaff.name} className="w-full h-full object-cover" />
+                                        <img
+                                            src={getPhotoUrl(selectedStaff.photoUrl)!}
+                                            alt={selectedStaff.name || selectedStaff.displayName || `${selectedStaff.firstName || ''} ${selectedStaff.lastName || ''}`.trim() || 'Personel'}
+                                            className="w-full h-full object-cover"
+                                        />
                                     ) : (
-                                        selectedStaff.name.substring(0, 2).toUpperCase()
+                                        (selectedStaff.name || selectedStaff.displayName || `${selectedStaff.firstName || ''} ${selectedStaff.lastName || ''}`.trim() || 'PE')
+                                            .substring(0, 2)
+                                            .toLocaleUpperCase('tr-TR')
                                     )}
                                 </div>
                                 <div>
-                                    <div className="font-bold text-gray-900 text-lg">{selectedStaff.name}</div>
-                                    <div className="text-sm text-gray-500">{selectedStaff.title}</div>
+                                    <div className="font-bold text-gray-900 text-lg">
+                                        {selectedStaff.name || selectedStaff.displayName || `${selectedStaff.firstName || ''} ${selectedStaff.lastName || ''}`.trim() || 'Personel'}
+                                    </div>
+                                    <div className="text-sm text-gray-500">{selectedStaff.title || '-'}</div>
                                 </div>
                             </div>
                             <div className="shrink-0 flex items-center gap-2">
@@ -398,7 +420,7 @@ function CpePageContent() {
                                     icon={Clock}
                                 />
                             ) : (
-                                <div className="space-y-3 max-h-[50vh] overflow-y-auto custom-scrollbar pr-1">
+                                <div className="space-y-3 max-h-[50vh] overflow-y-auto custom-scrollbar px-1.5 py-1 -mx-1.5">
                                     {selectedStaff.trainings.map((t: any, idx: number) => (
                                         <div key={idx} className="flex justify-between items-center p-4 bg-white border border-gray-100 rounded-xl shadow-sm hover:border-primary/30 transition-colors">
                                             <div>

@@ -59,7 +59,7 @@ export default function IndependenceActionButtons({
         <div className="flex items-center justify-center gap-2" onClick={e => e.stopPropagation()}>
             {hasRisk && (
                 <Tooltip content="Bağımsızlık İhlali veya Risk">
-                    <div className="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] uppercase font-bold flex items-center gap-1.5 cursor-help">
+                    <div className="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold flex items-center gap-1.5 cursor-help">
                         <AlertTriangle size={12} />
                         Risk
                     </div>

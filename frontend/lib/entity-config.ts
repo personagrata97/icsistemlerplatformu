@@ -55,16 +55,16 @@ export const ENTITY_CONFIG: Record<EntityType, EntityConfig> = {
 };
 
 export const getColorClasses = (color: EntityColor) => {
-    const map: Record<EntityColor, { bg: string, text: string, border: string }> = {
-        primary: { bg: 'bg-primary/10', text: 'text-primary', border: 'border-primary/20' },
-        emerald: { bg: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-200' },
-        indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600', border: 'border-indigo-200' },
-        orange: { bg: 'bg-orange-50', text: 'text-orange-600', border: 'border-orange-200' },
-        purple: { bg: 'bg-purple-50', text: 'text-purple-600', border: 'border-purple-200' },
-        blue: { bg: 'bg-blue-50', text: 'text-blue-600', border: 'border-blue-200' },
-        red: { bg: 'bg-red-50', text: 'text-red-600', border: 'border-red-200' },
-        slate: { bg: 'bg-slate-50', text: 'text-slate-600', border: 'border-slate-200' },
-        cyan: { bg: 'bg-cyan-50', text: 'text-cyan-600', border: 'border-cyan-200' }
+    const map: Record<EntityColor, { bg: string, text: string, border: string, solidBg: string }> = {
+        primary: { bg: 'bg-primary/10', text: 'text-primary', border: 'border-primary/20', solidBg: 'bg-primary' },
+        emerald: { bg: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-200', solidBg: 'bg-emerald-600' },
+        indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600', border: 'border-indigo-200', solidBg: 'bg-indigo-600' },
+        orange: { bg: 'bg-orange-50', text: 'text-orange-600', border: 'border-orange-200', solidBg: 'bg-orange-600' },
+        purple: { bg: 'bg-purple-50', text: 'text-purple-600', border: 'border-purple-200', solidBg: 'bg-purple-600' },
+        blue: { bg: 'bg-blue-50', text: 'text-blue-600', border: 'border-blue-200', solidBg: 'bg-blue-600' },
+        red: { bg: 'bg-red-50', text: 'text-red-600', border: 'border-red-200', solidBg: 'bg-red-600' },
+        slate: { bg: 'bg-slate-50', text: 'text-slate-600', border: 'border-slate-200', solidBg: 'bg-slate-600' },
+        cyan: { bg: 'bg-cyan-50', text: 'text-cyan-600', border: 'border-cyan-200', solidBg: 'bg-cyan-600' }
     };
     return map[color];
 };

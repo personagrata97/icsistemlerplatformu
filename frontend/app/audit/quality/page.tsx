@@ -8,8 +8,10 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import LoadingState from '@/components/ui/LoadingState';
+import Alert from '@/components/ui/Alert';
 import ConfirmModal from '@/components/ConfirmModal';
 import PageHeader from '@/components/ui/PageHeader';
+import SectionHeader from '@/components/ui/SectionHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Modal from '@/components/ui/Modal';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -27,7 +29,8 @@ import DatePicker from '@/components/ui/DatePicker';
 import { clsx } from 'clsx';
 import { formatDate } from '@/lib/audit-utils';
 import { NoResultsState } from '@/components/ui/EmptyState';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import { buildFilterOptions } from '@/lib/filter-utils';
 import FormInput from "@/components/ui/FormInput";
 import FormTextarea from '@/components/ui/FormTextarea';
 import RequireRole from '@/components/auth/RequireRole';
@@ -35,6 +38,7 @@ import { useAuth } from '@/context/AuthContext';
 import { checkRole, ROLES } from '@/lib/auth-constants';
 import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import QualityFileReviewsTab from '@/components/audit/quality/QualityFileReviewsTab';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 // ======================== INTERFACES ========================
 
@@ -116,10 +120,6 @@ function QualityAssurancePageContent() {
     const isSupervisor = hasRole('AUDIT_SUPERVISOR');
     const isAuditor = isManager || isInspector || isSupervisor;
     const isUnit = checkRole(hasRole, ROLES.UNIT);
-
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
 
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
@@ -205,7 +205,7 @@ function QualityAssurancePageContent() {
             setStats(statsData);
         } catch (error) {
             console.error('Kalite verisi yükleme hatası:', error);
-            showToast('Veriler yüklenirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu.'), 'error');
         } finally {
             if (showOverlay) setLoading(false);
         }
@@ -294,21 +294,20 @@ function QualityAssurancePageContent() {
 
     const openEditAction = (action: QualityAction) => {
         setEditingAction(action);
-        setActionForm({ title: action.title, description: action.description || '', responsible: action.responsible || '', status: action.status, priority: action.priority || 'Orta', dueDate: action.dueDate?.split('T')[0] || '', assessmentId: action.assessmentId || '' });
+        setActionForm({ title: action.title, description: action.description || '', responsible: (action as any).assignee || action.responsible || '', status: action.status, priority: action.priority || 'Orta', dueDate: action.dueDate?.split('T')[0] || '', assessmentId: action.assessmentId || '' });
         setShowActionModal(true);
     };
 
     const handleSaveAction = async () => {
         try {
+            const { responsible, assessmentId, ...restAction } = actionForm;
             const payload: any = {
-                ...actionForm,
+                ...restAction,
+                assignee: responsible || 'Atanmadı',
                 dueDate: actionForm.dueDate ? new Date(actionForm.dueDate) : undefined,
             };
-            if (actionForm.assessmentId) {
-                payload.assessment = { connect: { id: actionForm.assessmentId } };
-                delete payload.assessmentId;
-            } else {
-                delete payload.assessmentId;
+            if (assessmentId) {
+                payload.assessment = { connect: { id: assessmentId } };
             }
             if (editingAction) {
                 await auditApi.updateQualityAction(editingAction.id, payload);
@@ -342,7 +341,7 @@ function QualityAssurancePageContent() {
 
     const filteredMetrics = useMemo(() =>
         metrics.filter(m => {
-            const matchesTerm = m.name.toLowerCase().includes(searchTerm.toLowerCase()) || m.category.toLowerCase().includes(searchTerm.toLowerCase());
+            const matchesTerm = (m.name || '').toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR')) || (m.category || '').toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'));
             const matchesCategory = filterCategory.length === 0 || filterCategory.includes(m.category);
             const matchesStatus = filterStatus.length === 0 || filterStatus.includes(m.status);
             return matchesTerm && matchesCategory && matchesStatus;
@@ -370,6 +369,10 @@ function QualityAssurancePageContent() {
     , [actions, searchTerm, filterPriority, filterStatus]);
 
     // ======================== RENDER ========================
+
+    if (isUnit && !isAuditor) {
+        return <AccessDenied />;
+    }
 
     if (loading) {
         return <div className="flex justify-center p-12"><LoadingState message="Kalite güvence verileri yükleniyor..." /></div>;
@@ -417,7 +420,7 @@ function QualityAssurancePageContent() {
             />
 
             {/* 2. Stat Cards (her zaman görünür) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4 mb-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-2">
                 <StatCard title="İyi Performans" value={metrics.filter(m => m.status === 'İyi').length} color="green" icon={<CheckCircle size={20} />}
                     infoTooltip="Hedefine ulaşan veya hedefini aşan metriklerin sayısıdır."
                     onClick={() => { setActiveTab('metrics'); setFilterStatus(['İyi']); setFilterCategory([]); }}
@@ -439,7 +442,7 @@ function QualityAssurancePageContent() {
                     className={`transition-all hover:scale-[1.02] cursor-pointer ${activeTab === 'assessments' && filterType.includes('İç') ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/30' : ''}`}
                 />
                 <StatCard title="Dış Değerlendirme" value={assessments.filter(a => a.type === 'Dış').length} color="purple" icon={<Shield size={20} />}
-                    infoTooltip="Bağımsız dış denetçiler tarafından (EQA vb.) yapılan kalite değerlendirmelerinin sayısı."
+                    infoTooltip="Bağımsız dış değerlendiriciler tarafından yapılan kalite değerlendirmelerinin sayısı."
                     onClick={() => { setActiveTab('assessments'); setFilterType(['Dış']); setFilterResult([]); }}
                     className={`transition-all hover:scale-[1.02] cursor-pointer ${activeTab === 'assessments' && filterType.includes('Dış') ? 'ring-2 ring-purple-500 scale-[1.02] bg-purple-50/30' : ''}`}
                 />
@@ -455,32 +458,29 @@ function QualityAssurancePageContent() {
                 />
             </div>
 
-            {/* 3. EQA Bannerları */}
+            {/* 3. Dış Değerlendirme Bannerları */}
             {eqaInfo.status === 'OVERDUE' && (
-                <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl shadow-sm animate-pulse">
-                    <div className="flex items-center gap-3">
-                        <AlertTriangle className="text-red-600 shrink-0" size={24} />
-                        <div>
-                            <h4 className="font-bold text-red-800">Dış Değerlendirme (EQA) Süresi Doldu!</h4>
-                            <p className="text-sm text-red-700">Zorunlu 5 yıllık dış değerlendirme süresi <strong>{eqaInfo.daysLeft} gün</strong> önce dolmuştur.</p>
-                        </div>
-                    </div>
-                </div>
+                <Alert
+                    variant="error"
+                    title="Dış Değerlendirme Süresi Doldu!"
+                    description={
+                        <>Zorunlu 5 yıllık dış değerlendirme süresi <strong>{eqaInfo.daysLeft} gün</strong> önce dolmuştur.</>
+                    }
+                />
             )}
             {eqaInfo.status === 'APPROACHING' && (
-                <div className="bg-orange-50 border-l-4 border-orange-500 p-4 rounded-r-xl shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <Calendar className="text-orange-600 shrink-0" size={24} />
-                        <div>
-                            <h4 className="font-bold text-orange-800">Dış Değerlendirme (EQA) Yaklaşıyor</h4>
-                            <p className="text-sm text-orange-700">Bir sonraki zorunlu dış değerlendirmeye <strong>{eqaInfo.daysLeft} gün</strong> kaldı. (Planlanan: {eqaInfo.nextDate?.toLocaleDateString('tr-TR')})</p>
-                        </div>
-                    </div>
-                </div>
+                <Alert
+                    variant="warning"
+                    icon={<Calendar size={20} />}
+                    title="Dış Değerlendirme Yaklaşıyor"
+                    description={
+                        <>Bir sonraki zorunlu dış değerlendirmeye <strong>{eqaInfo.daysLeft} gün</strong> kaldı. (Planlanan: {eqaInfo.nextDate?.toLocaleDateString('tr-TR')})</>
+                    }
+                />
             )}
 
-            {/* 4. Toolbar — sadece aranacak içerik olan sekmelerde göster */}
-            {activeTab !== 'overview' && (
+            {/* 4. Toolbar — sadece aranacak/filtrelenecek liste sekmelerinde göster */}
+            {activeTab !== 'overview' && activeTab !== 'file_reviews' && (
                 <PageToolbar
                     searchPlaceholder={
                         activeTab === 'metrics' ? "Metrik adı veya kategorisinde ara..." :
@@ -496,12 +496,8 @@ function QualityAssurancePageContent() {
                     showExportButton={activeTab !== 'overview'}
                     onExportClick={handleExport}
                     filters={
-                        <FilterDropdown
-                            activeCount={
-                                activeTab === 'metrics' ? filterCategory.length + filterStatus.length :
-                                activeTab === 'assessments' ? filterType.length + filterResult.length :
-                                filterPriority.length + filterStatus.length
-                            }
+                        <DataFilterPanel<any>
+                            data={activeTab === 'metrics' ? metrics : activeTab === 'assessments' ? assessments : actions}
                             onClear={() => {
                                 setSearchTerm('');
                                 setFilterCategory([]);
@@ -510,111 +506,93 @@ function QualityAssurancePageContent() {
                                 setFilterResult([]);
                                 setFilterPriority([]);
                             }}
-                        >
-                            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
-                                {activeTab === 'metrics' && (
-                                    <>
-                                        <div>
-                                            <CustomSelect
-                                                label="Kategori"
-                                                value={filterCategory}
-                                                onChange={(val) => setFilterCategory(val as string[])}
-                                                placeholder="Tümü"
-                                                isMulti
-                                                options={[
-                                                    { value: 'Performans', label: 'Performans' },
-                                                    { value: 'Kalite', label: 'Kalite' },
-                                                    { value: 'Uyum', label: 'Uyum' },
-                                                    { value: 'Verimlilik', label: 'Verimlilik' },
-                                                    { value: 'Etkinlik', label: 'Etkinlik' },
-                                                    { value: 'Risk', label: 'Risk' }
-                                                ]}
-                                            />
-                                        </div>
-                                        <div>
-                                            <CustomSelect
-                                                label="Durum"
-                                                value={filterStatus}
-                                                onChange={(val) => setFilterStatus(val as string[])}
-                                                placeholder="Tümü"
-                                                isMulti
-                                                options={[
-                                                    { value: 'İyi', label: 'İyi' },
-                                                    { value: 'Uyarı', label: 'Uyarı' },
-                                                    { value: 'Kritik', label: 'Kritik' }
-                                                ]}
-                                            />
-                                        </div>
-                                    </>
-                                )}
-
-                                {activeTab === 'assessments' && (
-                                    <>
-                                        <div>
-                                            <CustomSelect
-                                                label="Değerlendirme Türü"
-                                                value={filterType}
-                                                onChange={(val) => setFilterType(val as string[])}
-                                                placeholder="Tümü"
-                                                isMulti
-                                                options={[
-                                                    { value: 'İç', label: 'İç Değerlendirme' },
-                                                    { value: 'Dış', label: 'Dış Değerlendirme' }
-                                                ]}
-                                            />
-                                        </div>
-                                        <div>
-                                            <CustomSelect
-                                                label="Uyum Sonucu"
-                                                value={filterResult}
-                                                onChange={(val) => setFilterResult(val as string[])}
-                                                placeholder="Tümü"
-                                                isMulti
-                                                options={[
-                                                    { value: 'Uyumlu', label: 'Uyumlu' },
-                                                    { value: 'Kısmen Uyumlu', label: 'Kısmen Uyumlu' },
-                                                    { value: 'Uyumsuz', label: 'Uyumsuz' }
-                                                ]}
-                                            />
-                                        </div>
-                                    </>
-                                )}
-
-                                {activeTab === 'actions' && (
-                                    <>
-                                        <div>
-                                            <CustomSelect
-                                                label="Öncelik Seviyesi"
-                                                value={filterPriority}
-                                                onChange={(val) => setFilterPriority(val as string[])}
-                                                placeholder="Tümü"
-                                                isMulti
-                                                options={[
-                                                    { value: 'Yüksek', label: 'Yüksek' },
-                                                    { value: 'Orta', label: 'Orta' },
-                                                    { value: 'Düşük', label: 'Düşük' }
-                                                ]}
-                                            />
-                                        </div>
-                                        <div>
-                                            <CustomSelect
-                                                label="Aksiyon Durumu"
-                                                value={filterStatus}
-                                                onChange={(val) => setFilterStatus(val as string[])}
-                                                placeholder="Tümü"
-                                                isMulti
-                                                options={[
-                                                    { value: 'Açık', label: 'Açık' },
-                                                    { value: 'Devam Ediyor', label: 'Devam Ediyor' },
-                                                    { value: 'Tamamlandı', label: 'Tamamlandı' },
-                                                    { value: 'Gecikmiş', label: 'Gecikmiş' }
-                                                ]}
-                                            />
-                                        </div>
-                                    </>
-                                )}
-                            </div>
-                        </FilterDropdown>
+                            fields={
+                                activeTab === 'metrics'
+                                    ? [
+                                        {
+                                            id: 'category',
+                                            label: 'Kategori',
+                                            accessor: 'category',
+                                            value: filterCategory,
+                                            onChange: setFilterCategory,
+                                            baseOptions: [
+                                                { value: 'Performans', label: 'Performans' },
+                                                { value: 'Kalite', label: 'Kalite' },
+                                                { value: 'Uyum', label: 'Uyum' },
+                                                { value: 'Verimlilik', label: 'Verimlilik' },
+                                                { value: 'Etkinlik', label: 'Etkinlik' },
+                                                { value: 'Risk', label: 'Risk' }
+                                            ]
+                                        },
+                                        {
+                                            id: 'status',
+                                            label: 'Durum',
+                                            accessor: 'status',
+                                            value: filterStatus,
+                                            onChange: setFilterStatus,
+                                            baseOptions: [
+                                                { value: 'İyi', label: 'İyi' },
+                                                { value: 'Uyarı', label: 'Uyarı' },
+                                                { value: 'Kritik', label: 'Kritik' }
+                                            ]
+                                        }
+                                    ]
+                                    : activeTab === 'assessments'
+                                    ? [
+                                        {
+                                            id: 'type',
+                                            label: 'Değerlendirme Türü',
+                                            accessor: 'type',
+                                            value: filterType,
+                                            onChange: setFilterType,
+                                            baseOptions: [
+                                                { value: 'İç', label: 'İç Değerlendirme' },
+                                                { value: 'Dış', label: 'Dış Değerlendirme' }
+                                            ],
+                                            labelMap: { 'İç': 'İç Değerlendirme', 'Dış': 'Dış Değerlendirme' }
+                                        },
+                                        {
+                                            id: 'result',
+                                            label: 'Uyum Sonucu',
+                                            accessor: 'result',
+                                            value: filterResult,
+                                            onChange: setFilterResult,
+                                            baseOptions: [
+                                                { value: 'Uyumlu', label: 'Uyumlu' },
+                                                { value: 'Kısmen Uyumlu', label: 'Kısmen Uyumlu' },
+                                                { value: 'Uyumsuz', label: 'Uyumsuz' }
+                                            ]
+                                        }
+                                    ]
+                                    : [
+                                        {
+                                            id: 'priority',
+                                            label: 'Öncelik Seviyesi',
+                                            accessor: 'priority',
+                                            value: filterPriority,
+                                            onChange: setFilterPriority,
+                                            baseOptions: [
+                                                { value: 'Yüksek', label: 'Yüksek' },
+                                                { value: 'Orta', label: 'Orta' },
+                                                { value: 'Düşük', label: 'Düşük' }
+                                            ]
+                                        },
+                                        {
+                                            id: 'actionStatus',
+                                            label: 'Aksiyon Durumu',
+                                            accessor: 'status',
+                                            value: filterStatus,
+                                            onChange: setFilterStatus,
+                                            baseOptions: [
+                                                { value: 'Açık', label: 'Açık' },
+                                                { value: 'Devam Ediyor', label: 'Devam Ediyor' },
+                                                { value: 'Tamamlandı', label: 'Tamamlandı' },
+                                                { value: 'Gecikmiş', label: 'Gecikmiş' }
+                                            ]
+                                        }
+                                    ]
+                            }
+                        />
                     }
                 />
             )}
@@ -629,11 +607,14 @@ function QualityAssurancePageContent() {
                 <div className="space-y-6">
 
                     {/* Uyum Kontrol Listesi */}
-                    <div className="card">
-                        <h3 className="font-semibold flex items-center gap-2 mb-4">
-                            <Shield size={20} className="text-primary" />
-                            Kalite Uyum Durumu
-                        </h3>
+                    <div className="card !p-0 overflow-hidden">
+                        <SectionHeader
+                            title="Kalite Uyum Durumu"
+                            subtitle="Uluslararası İç Denetim Standartları (IIA) kalite güvence uyum özeti"
+                            icon={Shield}
+                            className="!mb-0 px-6 py-4 border-b border-gray-100 bg-white"
+                        />
+                        <div className="p-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="p-4 border rounded-lg bg-white">
                                 <div className="flex items-center gap-3 mb-2">
@@ -682,9 +663,10 @@ function QualityAssurancePageContent() {
                                 <p className="text-sm text-gray-500">
                                     {eqaInfo.status === 'NOT_FOUND' ? 'Henüz dış değerlendirme kaydı bulunmamaktadır.' :
                                      eqaInfo.status === 'OVERDUE' ? `KRİTİK: Süre doldu! (Hedef: ${eqaInfo.nextDate?.toLocaleDateString('tr-TR')})` :
-                                     `Sonraki dış değerlendirme: ${eqaInfo.nextDate?.toLocaleDateString('tr-TR')} ($<DurationText days={eqaInfo.daysLeft} mode="remaining" />)`}
+                                     `Sonraki dış değerlendirme: ${eqaInfo.nextDate?.toLocaleDateString('tr-TR')} (${eqaInfo.daysLeft} Gün Kaldı)`}
                                 </p>
                             </div>
+                        </div>
                         </div>
                     </div>
 
@@ -715,20 +697,21 @@ function QualityAssurancePageContent() {
 
             {/* ==================== TAB: PERFORMANS METRİKLERİ ==================== */}
             {activeTab === 'metrics' && (
-                <div className="card">
-                    <div className="flex items-center justify-between mb-4">
-                        <h3 className="font-semibold flex items-center gap-2">
-                            <BarChart3 size={20} className="text-primary" />
-                            Performans Metrikleri (KPI)
-                        </h3>
-                    </div>
+                <div className="card !p-0 overflow-hidden">
+                    <SectionHeader
+                        title="Performans Metrikleri (KPI)"
+                        subtitle="Otomatik hesaplanan ve manuel izlenen kalite güvence performans göstergeleri"
+                        icon={BarChart3}
+                        className="!mb-0 px-6 py-4 border-b border-gray-100 bg-white"
+                    />
+                    <div className="p-6">
 
                     {/* IIA: Otomatik Hesaplanan Metrikler */}
                     {filteredMetrics.some(m => m.isAutoCalculated) && (
                         <>
                             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-teal-200">
                                 <Activity size={16} className="text-teal-600" />
-                                <h4 className="text-sm font-bold text-teal-700 uppercase tracking-wider">Otomatik Hesaplanan Metrikler</h4>
+                                <h4 className="text-sm font-bold text-teal-700">Otomatik Hesaplanan Metrikler</h4>
                                 <span className="text-[10px] bg-teal-100 text-teal-700 px-2 py-0.5 rounded-full font-semibold">Sistem tarafından</span>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
@@ -762,7 +745,7 @@ function QualityAssurancePageContent() {
                         <>
                             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
                                 <Target size={16} className="text-gray-600" />
-                                <h4 className="text-sm font-bold text-gray-600 uppercase tracking-wider">Manuel Metrikler</h4>
+                                <h4 className="text-sm font-bold text-gray-600">Manuel Metrikler</h4>
                                 <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-semibold">Kullanıcı girişi</span>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -801,25 +784,22 @@ function QualityAssurancePageContent() {
                             <NoResultsState searchTerm={searchTerm} onClear={() => setSearchTerm('')} />
                         </div>
                     )}
+                    </div>
                 </div>
             )}
 
             {/* ==================== TAB: DEĞERLENDİRMELER ==================== */}
             {activeTab === 'assessments' && (
-                <div className="card">
-                    <div className="flex items-center justify-between mb-4">
-                        <h3 className="font-semibold flex items-center gap-2">
-                            <ClipboardCheck size={20} className="text-primary" />
-                            Değerlendirme Geçmişi
-                        </h3>
-                    </div>
-                    <DataTable
-                        columns={[
+                <DataTable
+                    title="Değerlendirme Geçmişi"
+                    description="İç ve dış kalite değerlendirme kayıtları ile uyum skorları"
+                    icon={ClipboardCheck}
+                    columns={[
                             {
                                 key: 'type', header: 'Tür',
             sortable: true, width: '150px',
                                 render: (a: any) => (
-                                    <span className={clsx("text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border",
+                                    <span className={clsx("text-[10px] font-black px-2.5 py-1 rounded-lg border",
                                         a.type === 'İç' ? "bg-blue-50 text-blue-600 border-blue-100" : "bg-purple-50 text-purple-600 border-purple-100"
                                     )}>{a.type} Değerlendirme</span>
                                 )
@@ -877,7 +857,6 @@ function QualityAssurancePageContent() {
                         onClearFilters={() => setSearchTerm('')}
                         searchTerm={searchTerm}
                     />
-                </div>
             )}
 
             {/* ==================== TAB: İYİLEŞTİRME PLANLARI ==================== */}
@@ -885,6 +864,7 @@ function QualityAssurancePageContent() {
                 <DataTable
                     title="İyileştirme Planları"
                     description="Değerlendirmelerden kaynaklanan aksiyon ve iyileştirme planları takibi"
+                    icon={ListChecks}
                     columns={[
                         { key: 'title', header: 'Aksiyon Başlığı',
             sortable: true, render: (a: any) => <div className="cell-title">{a.title}</div> },
@@ -894,11 +874,7 @@ function QualityAssurancePageContent() {
                             key: 'priority', header: 'Öncelik',
             sortable: true, width: '120px', align: 'center',
                             render: (a: any) => (
-                                <span className={clsx("text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded border",
-                                    a.priority === 'Yüksek' ? "bg-red-50 text-red-600 border-red-100" :
-                                    a.priority === 'Orta' ? "bg-yellow-50 text-yellow-600 border-yellow-100" :
-                                    "bg-green-50 text-green-600 border-green-100"
-                                )}>{a.priority || 'Orta'}</span>
+                                <StatusBadge type="priority" value={a.priority || 'Orta'} size="sm" />
                             )
                         },
                         {
@@ -966,20 +942,14 @@ function QualityAssurancePageContent() {
             <Modal isOpen={showMetricModal} onClose={() => setShowMetricModal(false)} title={editingMetric ? 'Metrik Güncelle' : 'Yeni Metrik Ekle'}
                 footer={<div className="flex justify-end w-full"><Button onClick={handleSaveMetric}>Kaydet</Button></div>}>
                 <div className="space-y-4">
-                    <div className="form-group">
-                        <label className="form-label">Metrik Adı</label>
-                        <FormInput type="text" className="form-input" value={metricForm.name} onChange={e => setMetricForm({ ...metricForm, name: e.target.value })} placeholder="Örn: Denetim Planına Uyum" />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <FormInput label="Metrik Adı" type="text" value={metricForm.name} onChange={e => setMetricForm({ ...metricForm, name: e.target.value })} placeholder="Örn: Denetim Planına Uyum" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <CustomSelect label="Kategori" value={metricForm.category} onChange={(val) => setMetricForm({ ...metricForm, category: val as string })} options={[{ value: 'Performans', label: 'Performans' }, { value: 'Kalite', label: 'Kalite' }, { value: 'Uyum', label: 'Uyum' }, { value: 'Verimlilik', label: 'Verimlilik' }, { value: 'Etkinlik', label: 'Etkinlik' }, { value: 'Risk', label: 'Risk' }]} />
-                        <div className="form-group">
-                            <label className="form-label">Birim</label>
-                            <FormInput type="text" className="form-input" value={metricForm.unit} onChange={e => setMetricForm({ ...metricForm, unit: e.target.value })} placeholder="%, Gün, Adet" />
-                        </div>
+                        <FormInput label="Birim" type="text" value={metricForm.unit} onChange={e => setMetricForm({ ...metricForm, unit: e.target.value })} placeholder="%, Gün, Adet" />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="form-group"><label className="form-label">Hedef</label><FormInput type="number" className="form-input" value={metricForm.target} onChange={e => setMetricForm({ ...metricForm, target: Number(e.target.value) })} /></div>
-                        <div className="form-group"><label className="form-label">Gerçekleşen</label><FormInput type="number" className="form-input" value={metricForm.actual} onChange={e => setMetricForm({ ...metricForm, actual: Number(e.target.value) })} /></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormInput label="Hedef" type="number" value={metricForm.target} onChange={e => setMetricForm({ ...metricForm, target: Number(e.target.value) })} />
+                        <FormInput label="Gerçekleşen" type="number" value={metricForm.actual} onChange={e => setMetricForm({ ...metricForm, actual: Number(e.target.value) })} />
                     </div>
                 </div>
             </Modal>
@@ -988,32 +958,32 @@ function QualityAssurancePageContent() {
             <Modal isOpen={showAssessmentModal} onClose={() => setShowAssessmentModal(false)} title={editingAssessment ? 'Değerlendirme Güncelle' : 'Yeni Değerlendirme Ekle'}
                 footer={<div className="flex justify-end w-full"><Button onClick={handleSaveAssessment}>Kaydet</Button></div>}>
                 <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <CustomSelect label="Tür" value={assessmentForm.type} onChange={(val) => setAssessmentForm({ ...assessmentForm, type: val as any })} options={[{ value: 'İç', label: 'İç Değerlendirme' }, { value: 'Dış', label: 'Dış Değerlendirme' }]} />
-                        <div className="form-group"><label className="form-label">Tarih</label><DatePicker value={assessmentForm.date} onChange={val => setAssessmentForm({ ...assessmentForm, date: val })} /></div>
+                        <DatePicker label="Tarih" value={assessmentForm.date} onChange={val => setAssessmentForm({ ...assessmentForm, date: val })} />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="form-group"><label className="form-label">Değerlendirici Kişi/Kurum</label><FormInput type="text" className="form-input" value={assessmentForm.assessor} onChange={e => setAssessmentForm({ ...assessmentForm, assessor: e.target.value })} placeholder="Örn: Denetim Komitesi / ABC Firması" /></div>
-                        <div className="form-group"><label className="form-label">Bağlı Olduğu Kurum (Varsa)</label><FormInput type="text" className="form-input" value={assessmentForm.assessorOrg} onChange={e => setAssessmentForm({ ...assessmentForm, assessorOrg: e.target.value })} /></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormInput label="Değerlendirici Kişi/Kurum" type="text" value={assessmentForm.assessor} onChange={e => setAssessmentForm({ ...assessmentForm, assessor: e.target.value })} placeholder="Örn: Denetim Komitesi / ABC Firması" />
+                        <FormInput label="Bağlı Olduğu Kurum (Varsa)" type="text" value={assessmentForm.assessorOrg} onChange={e => setAssessmentForm({ ...assessmentForm, assessorOrg: e.target.value })} />
                     </div>
 
                     {assessmentForm.type === 'Dış' && (
-                        <div className="bg-purple-50 p-4 rounded-lg border border-purple-100 space-y-4 mb-4">
+                        <div className="bg-purple-50 p-4 rounded-xl border border-purple-100 space-y-4">
                             <h4 className="text-sm font-semibold text-purple-800">Dış Değerlendirici Yetkinlik Bilgileri</h4>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="form-group"><label className="form-label">Ünvanı</label><FormInput type="text" className="form-input" value={assessmentForm.assessorTitle} onChange={e => setAssessmentForm({ ...assessmentForm, assessorTitle: e.target.value })} /></div>
-                                <div className="form-group"><label className="form-label">Sertifikaları</label><FormInput type="text" className="form-input" value={assessmentForm.assessorCertifications} onChange={e => setAssessmentForm({ ...assessmentForm, assessorCertifications: e.target.value })} placeholder="Örn: CIA, CISA, CRMA" /></div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <FormInput label="Unvanı" type="text" value={assessmentForm.assessorTitle} onChange={e => setAssessmentForm({ ...assessmentForm, assessorTitle: e.target.value })} />
+                                <FormInput label="Sertifikaları" type="text" value={assessmentForm.assessorCertifications} onChange={e => setAssessmentForm({ ...assessmentForm, assessorCertifications: e.target.value })} placeholder="Örn: CIA, CISA, CRMA" />
                             </div>
-                            <div className="form-group"><label className="form-label">Mesleki Deneyim Özeti</label><FormTextarea className="form-input h-16" value={assessmentForm.assessorExperience} onChange={e => setAssessmentForm({ ...assessmentForm, assessorExperience: e.target.value })} /></div>
+                            <FormTextarea label="Mesleki Deneyim Özeti" rows={2} value={assessmentForm.assessorExperience} onChange={e => setAssessmentForm({ ...assessmentForm, assessorExperience: e.target.value })} />
                         </div>
                     )}
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <CustomSelect label="Sonuç" value={assessmentForm.result} onChange={(val) => setAssessmentForm({ ...assessmentForm, result: val as any })} options={[{ value: 'Uyumlu', label: 'Uyumlu' }, { value: 'Kısmen Uyumlu', label: 'Kısmen Uyumlu' }, { value: 'Uyumsuz', label: 'Uyumsuz' }]} />
-                        <div className="form-group"><label className="form-label">Puan (%)</label><FormInput type="number" className="form-input" value={assessmentForm.score} onChange={e => setAssessmentForm({ ...assessmentForm, score: Number(e.target.value) })} /></div>
+                        <FormInput label="Puan (%)" type="number" value={assessmentForm.score} onChange={e => setAssessmentForm({ ...assessmentForm, score: Number(e.target.value) })} />
                     </div>
-                    <div className="form-group"><label className="form-label">Temel Bulgular</label><FormTextarea className="form-input h-20" value={assessmentForm.findings} onChange={e => setAssessmentForm({ ...assessmentForm, findings: e.target.value })} /></div>
-                    <div className="form-group"><label className="form-label">Sonraki Planlanan Tarih</label><DatePicker value={assessmentForm.nextDueDate} onChange={val => setAssessmentForm({ ...assessmentForm, nextDueDate: val })} /></div>
+                    <FormTextarea label="Temel Bulgular" rows={3} value={assessmentForm.findings} onChange={e => setAssessmentForm({ ...assessmentForm, findings: e.target.value })} />
+                    <DatePicker label="Sonraki Planlanan Tarih" value={assessmentForm.nextDueDate} onChange={val => setAssessmentForm({ ...assessmentForm, nextDueDate: val })} />
                 </div>
             </Modal>
 
@@ -1021,13 +991,13 @@ function QualityAssurancePageContent() {
             <Modal isOpen={showActionModal} onClose={() => setShowActionModal(false)} title={editingAction ? 'Aksiyon Güncelle' : 'Yeni İyileştirme Aksiyonu'}
                 footer={<div className="flex justify-end w-full"><Button onClick={handleSaveAction}>Kaydet</Button></div>}>
                 <div className="space-y-4">
-                    <div className="form-group"><label className="form-label">Aksiyon Başlığı</label><FormInput type="text" className="form-input" value={actionForm.title} onChange={e => setActionForm({ ...actionForm, title: e.target.value })} placeholder="Örn: Denetim prosedürlerini güncelle" /></div>
-                    <div className="form-group"><label className="form-label">Açıklama</label><FormTextarea className="form-input h-20" value={actionForm.description} onChange={e => setActionForm({ ...actionForm, description: e.target.value })} /></div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="form-group"><label className="form-label">Sorumlu</label><FormInput type="text" className="form-input" value={actionForm.responsible} onChange={e => setActionForm({ ...actionForm, responsible: e.target.value })} /></div>
-                        <div className="form-group"><label className="form-label">Son Tarih</label><DatePicker value={actionForm.dueDate} onChange={val => setActionForm({ ...actionForm, dueDate: val })} /></div>
+                    <FormInput label="Aksiyon Başlığı" type="text" value={actionForm.title} onChange={e => setActionForm({ ...actionForm, title: e.target.value })} placeholder="Örn: Denetim prosedürlerini güncelle" />
+                    <FormTextarea label="Açıklama" rows={3} value={actionForm.description} onChange={e => setActionForm({ ...actionForm, description: e.target.value })} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormInput label="Sorumlu" type="text" value={actionForm.responsible} onChange={e => setActionForm({ ...actionForm, responsible: e.target.value })} />
+                        <DatePicker label="Son Tarih" value={actionForm.dueDate} onChange={val => setActionForm({ ...actionForm, dueDate: val })} />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <CustomSelect label="Durum" value={actionForm.status} onChange={(val) => setActionForm({ ...actionForm, status: val as string })} options={[{ value: 'Açık', label: 'Açık' }, { value: 'Devam Ediyor', label: 'Devam Ediyor' }, { value: 'Tamamlandı', label: 'Tamamlandı' }]} />
                         <CustomSelect label="Öncelik" value={actionForm.priority} onChange={(val) => setActionForm({ ...actionForm, priority: val as string })} options={[{ value: 'Düşük', label: 'Düşük' }, { value: 'Orta', label: 'Orta' }, { value: 'Yüksek', label: 'Yüksek' }]} />
                     </div>

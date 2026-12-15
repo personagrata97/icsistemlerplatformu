@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ControlService } from './control.service';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../audit/audit-log.service';
+import { NotificationService } from '../common/notification/notification.service';
 import { NotFoundException } from '@nestjs/common';
 
 describe('ControlService - Kontrol Testleri, Otomatik Eksiklik & Mutabakat Akışı', () => {
@@ -43,12 +44,19 @@ describe('ControlService - Kontrol Testleri, Otomatik Eksiklik & Mutabakat Akı�
         createLog: jest.fn().mockResolvedValue({}),
     };
 
+    const mockNotificationService = {
+        create: jest.fn().mockResolvedValue({}),
+        notifyByRole: jest.fn().mockResolvedValue(undefined),
+        notifyByDepartment: jest.fn().mockResolvedValue(undefined),
+    };
+
     beforeEach(async () => {
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 ControlService,
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: AuditLogService, useValue: mockAuditLogService },
+                { provide: NotificationService, useValue: mockNotificationService },
             ],
         }).compile();
 
@@ -302,6 +310,12 @@ describe('ControlService - Kontrol Testleri, Otomatik Eksiklik & Mutabakat Akı�
         });
 
         it('Adım 5: Kanıt Onaylanıp Eksikliğin Kapatılması — kanıt ONAYLANDI ise durumu "Kapalı" yapmalıdır', async () => {
+            mockPrisma.controlActionEvidence.findUnique.mockResolvedValue({
+                id: 'evid-100',
+                deficiencyId: 'def-500',
+                uploadedById: 'user-unit-lead',
+                deficiency: mockDeficiency,
+            });
             mockPrisma.controlActionEvidence.update.mockResolvedValue({
                 id: 'evid-100',
                 deficiencyId: 'def-500',

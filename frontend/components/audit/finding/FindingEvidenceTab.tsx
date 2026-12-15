@@ -11,9 +11,15 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PersonCell from '@/components/ui/PersonCell';
+import Modal from '@/components/ui/Modal';
+import SectionHeader from '@/components/ui/SectionHeader';
+import LoadingState from '@/components/ui/LoadingState';
 import { auditApi } from '@/lib/audit-api';
+import { formatDate } from '@/lib/audit-utils';
 import { useAuth } from '@/context/AuthContext';
+import { checkRole, ROLES } from '@/lib/auth-constants';
 import { useToast } from '@/components/Toast';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface FindingEvidenceTabProps {
     findingId: string;
@@ -21,8 +27,9 @@ interface FindingEvidenceTabProps {
 }
 
 export default function FindingEvidenceTab({ findingId, findingTitle }: FindingEvidenceTabProps) {
-    const { user } = useAuth();
+    const { user, hasRole } = useAuth();
     const { showToast } = useToast();
+    const isUnit = checkRole(hasRole, ROLES.UNIT) && !checkRole(hasRole, ROLES.AUDITOR_ALL);
 
     const [loading, setLoading] = useState(true);
     const [chainData, setChainData] = useState<any | null>(null);
@@ -69,7 +76,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             setCompanyDocs(Array.isArray(docs) ? docs : []);
         } catch (error) {
             console.error('Failed to load evidence data:', error);
-            showToast('Kanıt verileri yüklenirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Kanıt verileri yüklenirken hata oluştu.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -188,10 +195,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
 
     if (loading) {
         return (
-            <div className="p-8 text-center text-slate-500 flex items-center justify-center gap-2">
-                <RefreshCw className="animate-spin text-teal-600" size={18} />
-                <span className="text-xs font-medium">Kanıt ve doküman izlenebilirlik verileri yükleniyor...</span>
-            </div>
+            <LoadingState message="Kanıt ve doküman izlenebilirlik verileri yükleniyor..." />
         );
     }
 
@@ -202,30 +206,30 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
     return (
         <div className="space-y-6">
             {/* Header & Actions */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                <div>
-                    <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                        <FileCheck size={18} className="text-teal-600" />
-                        Kanıt İzlenebilirliği ve Mevzuat Atıfları
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                        IIA Standartları gereği bu bulguya bağlı doğrulama kanıtları ve şirket içi mevzuat doküman atıfları.
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => setShowLinkDocModal(true)} leftIcon={<Link size={14} />}>
-                        Doküman Atıfı Ekle
-                    </Button>
-                    <Button variant="primary" size="sm" onClick={() => setShowAddModal(true)} leftIcon={<Plus size={14} />}>
-                        Yeni Kanıt Yükle
-                    </Button>
-                </div>
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                <SectionHeader
+                    title="Kanıt İzlenebilirliği ve Mevzuat Atıfları"
+                    subtitle="İç denetim metodolojisi ve kalite standartları gereği bu bulguya bağlı doğrulama kanıtları ve şirket içi mevzuat doküman atıfları."
+                    icon={FileCheck}
+                    rightContent={
+                        <div className="flex items-center gap-2">
+                            {!isUnit && (
+                                <Button variant="secondary" size="sm" onClick={() => setShowLinkDocModal(true)} leftIcon={<Link size={14} />}>
+                                    Doküman Atıfı Ekle
+                                </Button>
+                            )}
+                            <Button variant="primary" size="sm" onClick={() => setShowAddModal(true)} leftIcon={<Plus size={14} />}>
+                                Yeni Kanıt Yükle
+                            </Button>
+                        </div>
+                    }
+                />
             </div>
 
             {/* Linked Company Documents */}
             {docReferences.length > 0 && (
                 <div className="bg-gradient-to-r from-slate-50 to-blue-50/30 rounded-xl border border-slate-200 p-4 space-y-3">
-                    <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <Link size={14} className="text-blue-600" />
                         Atıf Yapılan Şirket İçi Mevzuat Dokümanları ({docReferences.length})
                     </h4>
@@ -315,7 +319,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                                                 {ev.eldeEdilmeYontemi && (
                                                     <span><strong>Yöntem:</strong> {ev.eldeEdilmeYontemi}</span>
                                                 )}
-                                                <span><strong>Tarih:</strong> {new Date(ev.eldeEdilmeTarihi || ev.createdAt).toLocaleDateString('tr-TR')}</span>
+                                                <span><strong>Tarih:</strong> {formatDate(ev.eldeEdilmeTarihi || ev.createdAt)}</span>
                                             </div>
 
                                             {ev.gecersizMi && (
@@ -332,14 +336,14 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                                                 <PersonCell name={ev.yukleyen?.displayName || 'Müfettiş'} title={ev.yukleyen?.title} size="sm" />
                                             </div>
 
-                                            {!ev.gecersizMi && (
+                                            {!ev.gecersizMi && !isUnit && (
                                                 <div className="flex items-center gap-2 mt-1">
                                                     {!ev.dogrulandiMi && (
                                                         <Button
                                                             size="sm"
                                                             variant="secondary"
                                                             disabled={isUploader}
-                                                            title={isUploader ? 'Yükleyen kendi kanıtını doğrulayamaz' : undefined}
+                                                            title={isUploader ? 'Yükleyen kendi kanıtını doğrulayamaz.' : undefined}
                                                             onClick={() => handleVerify(ev.id, ev.yukleyenId)}
                                                             leftIcon={<CheckCircle size={12} />}
                                                         >
@@ -350,6 +354,8 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                                                     <Button
                                                         size="sm"
                                                         variant="ghost"
+                                                        disabled={isUploader}
+                                                        title={isUploader ? '4-Göz Prensibi: Yükleyen kendi kanıtını geçersiz kılamaz.' : undefined}
                                                         className="text-red-600 hover:bg-red-50"
                                                         onClick={() => {
                                                             setTargetEvidenceId(ev.id);
@@ -363,7 +369,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
 
                                             {ev.dogrulandiMi && ev.dogrulayan && (
                                                 <div className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-100 text-right">
-                                                    Doğrulayan: {ev.dogrulayan.displayName} ({new Date(ev.dogrulamaTarihi).toLocaleDateString('tr-TR')})
+                                                    Doğrulayan: {ev.dogrulayan.displayName} ({formatDate(ev.dogrulamaTarihi)})
                                                 </div>
                                             )}
                                         </div>
@@ -386,7 +392,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                     {/* Program Step Evidences */}
                     {programStepEvidences.length > 0 && (
                         <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                            <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                            <h5 className="text-xs font-bold text-slate-700">
                                 Denetim Programı Test Adımı Kanıtları ({programStepEvidences.length})
                             </h5>
                             <div className="space-y-2">
@@ -407,7 +413,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                     {/* Action Evidences */}
                     {actionEvidences.length > 0 && (
                         <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                            <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                            <h5 className="text-xs font-bold text-slate-700">
                                 Aksiyon Kapatma Kanıtları ({actionEvidences.length})
                             </h5>
                             <div className="space-y-2">
@@ -428,190 +434,173 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             )}
 
             {/* Add Evidence Modal */}
-            {showAddModal && (
-                <div className="modal-overlay open" onClick={() => setShowAddModal(false)}>
-                    <div className="modal max-w-lg" onClick={e => e.stopPropagation()}>
-                        <div className="px-6 py-4 border-b flex justify-between items-center bg-slate-50">
-                            <h3 className="text-base font-bold text-slate-800">Yeni Kanıt Kaydı Yükle</h3>
-                            <button onClick={() => setShowAddModal(false)} className="p-1.5 hover:bg-slate-200 rounded-full">
-                                <X size={18} />
-                            </button>
+            <Modal
+                isOpen={showAddModal}
+                onClose={() => setShowAddModal(false)}
+                title="Yeni Kanıt Kaydı Yükle"
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => setShowAddModal(false)}>
+                            İptal
+                        </Button>
+                        <Button variant="primary" onClick={handleAttachEvidence} disabled={isSubmitting}>
+                            {isSubmitting ? 'Kaydediliyor...' : 'Kanıtı Kaydet'}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Kanıt Adı / Tanımı *
+                        </label>
+                        <FormInput
+                            type="text"
+                            value={ad}
+                            onChange={e => setAd(e.target.value)}
+                            placeholder="Örn: 2026 2. Çeyrek Tahsisat ve Teslimat Komitesi Karar Tutanağı"
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                                Kanıt Türü *
+                            </label>
+                            <CustomSelect
+                                value={kanitTuru}
+                                onChange={val => setKanitTuru(val as string)}
+                                options={[
+                                    { value: 'Belge', label: 'Belge / Doküman' },
+                                    { value: 'Ekran Görüntüsü', label: 'Ekran Görüntüsü' },
+                                    { value: 'Sistem Çıktısı', label: 'Sistem Çıktısı / Log' },
+                                    { value: 'Mülakat Notu', label: 'Mülakat / İfade Notu' },
+                                    { value: 'Fotoğraf', label: 'Fotoğraf' },
+                                    { value: 'Video', label: 'Video Kaydı' }
+                                ]}
+                            />
                         </div>
-                        <div className="p-6 space-y-4">
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Kanıt Adı / Tanımı *
-                                </label>
-                                <FormInput
-                                    type="text"
-                                    value={ad}
-                                    onChange={e => setAd(e.target.value)}
-                                    placeholder="Örn: 2026 Q2 Kredi Komitesi Karar Tutanağı"
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                        Kanıt Türü *
-                                    </label>
-                                    <CustomSelect
-                                        value={kanitTuru}
-                                        onChange={val => setKanitTuru(val as string)}
-                                        options={[
-                                            { value: 'Belge', label: 'Belge / Doküman' },
-                                            { value: 'Ekran Görüntüsü', label: 'Ekran Görüntüsü' },
-                                            { value: 'Sistem Çıktısı', label: 'Sistem Çıktısı / Log' },
-                                            { value: 'Mülakat Notu', label: 'Mülakat / İfade Notu' },
-                                            { value: 'Fotoğraf', label: 'Fotoğraf' },
-                                            { value: 'Video', label: 'Video Kaydı' }
-                                        ]}
-                                    />
-                                </div>
-                                <div>
-                                    <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                        Kanıtın Kaynağı (Birim/Kişi)
-                                    </label>
-                                    <FormInput
-                                        type="text"
-                                        value={kaynagi}
-                                        onChange={e => setKaynagi(e.target.value)}
-                                        placeholder="Örn: Kredi Operasyon Bm."
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Elde Edilme Yöntemi
-                                </label>
-                                <FormInput
-                                    type="text"
-                                    value={eldeEdilmeYontemi}
-                                    onChange={e => setEldeEdilmeYontemi(e.target.value)}
-                                    placeholder="Örn: Yerinde İnceleme / Sistem Sorgusu"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Açıklama / Detay
-                                </label>
-                                <FormTextarea
-                                    rows={3}
-                                    value={aciklama}
-                                    onChange={e => setAciklama(e.target.value)}
-                                    placeholder="Kanıtın bulguyu nasıl desteklediğine dair notlar..."
-                                />
-                            </div>
-
-                            <div className="flex justify-end gap-3 pt-4 border-t">
-                                <Button variant="secondary" onClick={() => setShowAddModal(false)}>
-                                    İptal
-                                </Button>
-                                <Button variant="primary" onClick={handleAttachEvidence} disabled={isSubmitting}>
-                                    {isSubmitting ? 'Kaydediliyor...' : 'Kanıtı Kaydet'}
-                                </Button>
-                            </div>
+                        <div>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                                Kanıtın Kaynağı (Birim/Kişi)
+                            </label>
+                            <FormInput
+                                type="text"
+                                value={kaynagi}
+                                onChange={e => setKaynagi(e.target.value)}
+                                placeholder="Örn: Tahsisat ve Teslimat Operasyon Müdürlüğü"
+                            />
                         </div>
                     </div>
+
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Elde Edilme Yöntemi
+                        </label>
+                        <FormInput
+                            type="text"
+                            value={eldeEdilmeYontemi}
+                            onChange={e => setEldeEdilmeYontemi(e.target.value)}
+                            placeholder="Örn: Yerinde İnceleme / Sistem Sorgusu"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Açıklama / Detay
+                        </label>
+                        <FormTextarea
+                            rows={3}
+                            value={aciklama}
+                            onChange={e => setAciklama(e.target.value)}
+                            placeholder="Kanıtın bulguyu nasıl desteklediğine dair notlar..."
+                        />
+                    </div>
                 </div>
-            )}
+            </Modal>
 
             {/* Invalidate Evidence Modal */}
-            {showInvalidateModal && (
-                <div className="modal-overlay open" onClick={() => setShowInvalidateModal(false)}>
-                    <div className="modal max-w-md" onClick={e => e.stopPropagation()}>
-                        <div className="px-6 py-4 border-b flex justify-between items-center bg-red-50">
-                            <h3 className="text-base font-bold text-red-800 flex items-center gap-2">
-                                <Ban size={18} />
-                                Kanıtı Geçersiz Kıl
-                            </h3>
-                            <button onClick={() => setShowInvalidateModal(false)} className="p-1.5 hover:bg-red-200 rounded-full">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <p className="text-xs text-slate-600">
-                                IIA standartları ve veri bütünlüğü gereğince kanıtlar silinemez. Yalnızca gerekçe belirtilerek <strong>Geçersiz</strong> olarak işaretlenebilir.
-                            </p>
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Geçersiz Kılma Gerekçesi *
-                                </label>
-                                <FormTextarea
-                                    rows={3}
-                                    value={gerekce}
-                                    onChange={e => setGerekce(e.target.value)}
-                                    placeholder="Örn: Hatalı tarihe ait ekstre yüklenmiş, yeni ekstre ile güncellenecektir..."
-                                />
-                            </div>
-                            <div className="flex justify-end gap-3 pt-4 border-t">
-                                <Button variant="secondary" onClick={() => setShowInvalidateModal(false)}>
-                                    İptal
-                                </Button>
-                                <Button variant="danger" onClick={handleInvalidate} disabled={isSubmitting}>
-                                    {isSubmitting ? 'İşleniyor...' : 'Geçersiz Kıl'}
-                                </Button>
-                            </div>
-                        </div>
+            <Modal
+                isOpen={showInvalidateModal}
+                onClose={() => setShowInvalidateModal(false)}
+                title="Kanıtı Geçersiz Kıl"
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => setShowInvalidateModal(false)}>
+                            İptal
+                        </Button>
+                        <Button variant="danger" onClick={handleInvalidate} disabled={isSubmitting}>
+                            {isSubmitting ? 'İşleniyor...' : 'Geçersiz Kıl'}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800">
+                        İç denetim metodolojisi ve veri bütünlüğü ilkeleri gereğince kanıtlar silinemez; yalnızca gerekçe belirtilerek <strong>Geçersiz</strong> olarak işaretlenebilir.
+                    </div>
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Geçersiz Kılma Gerekçesi *
+                        </label>
+                        <FormTextarea
+                            rows={3}
+                            value={gerekce}
+                            onChange={e => setGerekce(e.target.value)}
+                            placeholder="Örn: Hatalı tarihe ait tahsisat listesi yüklenmiş, güncel liste ile değiştirilecektir..."
+                        />
                     </div>
                 </div>
-            )}
+            </Modal>
 
             {/* Link Company Document Modal */}
-            {showLinkDocModal && (
-                <div className="modal-overlay open" onClick={() => setShowLinkDocModal(false)}>
-                    <div className="modal max-w-lg" onClick={e => e.stopPropagation()}>
-                        <div className="px-6 py-4 border-b flex justify-between items-center bg-slate-50">
-                            <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                                <Link size={18} className="text-blue-600" />
-                                Şirket Dokümanı / Mevzuat Atıfı Ekle
-                            </h3>
-                            <button onClick={() => setShowLinkDocModal(false)} className="p-1.5 hover:bg-slate-200 rounded-full">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    İlgili Şirket Dokümanı *
-                                </label>
-                                <CustomSelect
-                                    value={selectedDocId}
-                                    onChange={val => setSelectedDocId(val as string)}
-                                    options={companyDocs.map(d => ({
-                                        value: d.id,
-                                        label: `${d.kod} - ${d.ad} (v${d.versiyon})`
-                                    }))}
-                                    placeholder="Şirket içi mevzuat / doküman seçiniz..."
-                                />
-                            </div>
+            <Modal
+                isOpen={showLinkDocModal}
+                onClose={() => setShowLinkDocModal(false)}
+                title="Şirket Dokümanı ve Mevzuat Atıfı Ekle"
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => setShowLinkDocModal(false)}>
+                            İptal
+                        </Button>
+                        <Button variant="primary" onClick={handleLinkDoc} disabled={isSubmitting}>
+                            {isSubmitting ? 'Ekleniyor...' : 'Atıf Ekle'}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            İlgili Şirket Dokümanı *
+                        </label>
+                        <CustomSelect
+                            value={selectedDocId}
+                            onChange={val => setSelectedDocId(val as string)}
+                            options={companyDocs.map(d => ({
+                                value: d.id,
+                                label: `${d.kod} - ${d.ad} (v${d.versiyon})`
+                            }))}
+                            placeholder="Şirket içi mevzuat veya doküman seçiniz..."
+                        />
+                    </div>
 
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Atıf Yapılan Madde / İhlal Notu
-                                </label>
-                                <FormInput
-                                    type="text"
-                                    value={docAtifAciklama}
-                                    onChange={e => setDocAtifAciklama(e.target.value)}
-                                    placeholder="Örn: Madde 14/B - Kredi Komitesi Onay Limiti İhlali"
-                                />
-                            </div>
-
-                            <div className="flex justify-end gap-3 pt-4 border-t">
-                                <Button variant="secondary" onClick={() => setShowLinkDocModal(false)}>
-                                    İptal
-                                </Button>
-                                <Button variant="primary" onClick={handleLinkDoc} disabled={isSubmitting}>
-                                    {isSubmitting ? 'Ekleniyor...' : 'Atıf Ekle'}
-                                </Button>
-                            </div>
-                        </div>
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Atıf Yapılan Madde / İhlal Notu
+                        </label>
+                        <FormInput
+                            type="text"
+                            value={docAtifAciklama}
+                            onChange={e => setDocAtifAciklama(e.target.value)}
+                            placeholder="Örn: Madde 14/B - Tahsisat Komitesi Onay Limiti İhlali"
+                        />
                     </div>
                 </div>
-            )}
+            </Modal>
         </div>
     );
 }

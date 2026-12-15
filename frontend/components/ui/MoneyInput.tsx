@@ -13,7 +13,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(
                 type="number"
                 step="0.01"
                 leftIcon={<span className="font-bold text-slate-400">{currency}</span>}
-                inputClassName="font-mono"
+                inputClassName="tabular-nums"
                 {...props}
             />
         );

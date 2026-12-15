@@ -2,6 +2,7 @@ import { CheckCircle, Calendar } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
+import StructuredText from '@/components/ui/StructuredText';
 import { formatDate } from '@/lib/audit-utils';
 
 interface FollowUpItem {
@@ -76,10 +77,10 @@ export default function FollowUpDetailModal({ isOpen, onClose, item, onComplete,
                 
                 {item.notes && (
                     <div className="mt-4 border-t pt-4 border-slate-100">
-                        <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">Açıklama / Notlar</label>
-                        <p className="text-sm text-gray-700 bg-white p-3 rounded-lg border border-gray-200 whitespace-pre-wrap">
-                            {item.notes}
-                        </p>
+                        <label className="text-xs font-semibold text-gray-500 mb-2 block">Açıklama / Notlar</label>
+                        <div className="bg-white p-3 rounded-lg border border-gray-200">
+                            <StructuredText text={item.notes} />
+                        </div>
                     </div>
                 )}
             </div>

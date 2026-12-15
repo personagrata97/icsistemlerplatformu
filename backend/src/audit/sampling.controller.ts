@@ -17,11 +17,12 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { SamplingService } from './sampling.service';
 
 @Controller('audit/sampling')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard, IndependenceGuard)
 export class SamplingController {
     constructor(private readonly samplingService: SamplingService) { }
 
@@ -87,7 +88,16 @@ export class SamplingController {
     @Post('from-database')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async generateSampleFromDatabase(
-        @Body() params: { auditId: string; method?: string; sampleSize?: number; statusFilter?: string },
+        @Body() params: {
+            auditId: string;
+            sourceTable?: string;
+            method?: string;
+            sampleSize?: number;
+            statusFilter?: string;
+            ruleId?: string;
+            periodMode?: 'AUTO' | 'PRE_2025' | 'POST_2025';
+            onlyViolations?: boolean;
+        },
         @Request() req: any
     ) {
         return this.samplingService.generateSampleFromDatabase(params, req.user);

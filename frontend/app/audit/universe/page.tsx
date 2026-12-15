@@ -8,12 +8,14 @@ import { createPortal } from 'react-dom';
 import { Building, Users, MapPin, Plus, ChevronDown, ChevronRight, Edit2, Trash2, Download, AlertTriangle, CheckCircle, Shield, TrendingUp, Calendar, FileText, Briefcase, Scale, Activity, Upload, Table, LayoutGrid, GitBranch, Maximize } from 'lucide-react';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import PageHeader from '@/components/ui/PageHeader';
+import { SectionCard } from '@/components/ui/SectionCard';
 import LoadingState from '@/components/ui/LoadingState';
 import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 
 import { auditApi } from '@/lib/audit-api';
+import { getRiskCardLightClass } from '@/lib/risk-colors';
 import Modal from '@/components/ui/Modal';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import RefreshButton from '@/components/ui/RefreshButton';
@@ -32,7 +34,7 @@ import StatCard from '@/components/ui/StatCard';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Checkbox from '@/components/ui/Checkbox';
 import { AuditStaff } from '@/lib/audit-api';
 import UnitScorecardModal from '@/components/audit/UnitScorecardModal';
@@ -231,10 +233,9 @@ const INITIAL_UNIT: NewUnitType = {
 const TreeNode = ({ node, units, level, canManage, onEdit, onDelete, onViewRCM, onAdd, onViewScorecard }: { node: any, units: AuditableUnit[], level: number, canManage: boolean, onEdit: (unit: AuditableUnit) => void, onDelete: (unitId: string) => void, onViewRCM: (unitId: string) => void, onAdd: () => void, onViewScorecard: (unitName: string) => void }) => {
     const [isOpen, setIsOpen] = useState(level < 1);
     const matchingUnits = units.filter(u =>
+        (node.unitType && u.type === node.unitType) ||
         u.name === node.title ||
-        (u.parentId === node.title) ||
-        (u.type === "Birim" && (u.description || '').includes(node.title)) ||
-        (u.type === "Süreç" && (u.description || '').includes(node.title))
+        (u.parentId === node.title)
     );
     const hasChildren = node.children && node.children.length > 0;
     const hasUnits = matchingUnits.length > 0;
@@ -268,13 +269,15 @@ const TreeNode = ({ node, units, level, canManage, onEdit, onDelete, onViewRCM, 
 
                 {canManage && (
                     <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                        <button
-                            title="Birim Ekle"
-                            onClick={onAdd}
-                            className="p-1 text-emerald-600 hover:bg-emerald-50 rounded transition-colors"
-                        >
-                            <Plus size={16} />
-                        </button>
+                        <Tooltip content="Birim Ekle">
+                            <button
+                                aria-label="Birim Ekle"
+                                onClick={onAdd}
+                                className="p-1 text-emerald-600 hover:bg-emerald-50 rounded transition-colors"
+                            >
+                                <Plus size={16} />
+                            </button>
+                        </Tooltip>
                     </div>
                 )}
             </div>
@@ -346,17 +349,10 @@ const OrganizationTree = ({ hierarchy, units, canManage, onEdit, onDelete, onVie
     );
 };
 
-const getRiskCardClass = (riskLevel: string) => {
-    switch (riskLevel) {
-        case 'Kritik': return 'border-rose-900 bg-rose-50';
-        case 'Yüksek': return 'border-red-600 bg-red-50';
-        case 'Orta': return 'border-orange-500 bg-orange-50';
-        case 'Düşük': return 'border-yellow-400 bg-yellow-50';
-        default: return 'border-gray-300 bg-gray-50';
-    }
-};
+const getRiskCardClass = (riskLevel: string) => getRiskCardLightClass(riskLevel);
 
 import { AccessDenied } from '@/components/audit/AuditLogComponents';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function AuditUniversePageContent() {
     const router = useRouter();
@@ -367,11 +363,6 @@ function AuditUniversePageContent() {
     const isSupervisor = hasRole('AUDIT_SUPERVISOR');
     const isAuditor = isManager || isInspector || isSupervisor;
     const isUnit = checkRole(hasRole, ROLES.UNIT);
-
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
-
     const canManage = checkRole(hasRole, ROLES.UNIVERSE_MANAGER);
 
     const [loading, setLoading] = useState(true);
@@ -406,11 +397,10 @@ function AuditUniversePageContent() {
     const itemsPerPage = 10;
 
     // Real-world dynamic states for Document Upload and process matrix
-    const [uploadedFiles, setUploadedFiles] = useState<any[]>([
-        { id: '1', name: 'Birim_Organizasyon_Semasi_2026.pdf', size: '1.2 MB', uploadedBy: 'Sistem Yöneticisi', uploadedAt: '12.01.2026' },
-        { id: '2', name: 'Is_Akis_Surec_Tanımları.docx', size: '2.4 MB', uploadedBy: 'Sistem Yöneticisi', uploadedAt: '15.02.2026' }
-    ]);
+    const [uploadedFiles, setUploadedFiles] = useState<any[]>([]);
     const [customRcmRows, setCustomRcmRows] = useState<any[]>([]);
+    const [combinedAssurance, setCombinedAssurance] = useState<any>(null);
+    const [showCombinedAssurance, setShowCombinedAssurance] = useState(false);
 
     const handleFileUpload = (files: FileList | null) => {
         if (!files || files.length === 0) return;
@@ -456,7 +446,7 @@ function AuditUniversePageContent() {
             showToast('Dışa aktarılacak veri bulunamadı', 'warning');
             return;
         }
-        const headers = ['Surec / Alt Surec', 'Risk Tanimi', 'Dogal Risk', 'Kontrol Tanimi', 'Kontrol Turu', 'Kontrol Etkinligi', 'Son Test Sonucu', 'Denetim Referansi', 'Artik Risk'];
+        const headers = ['Süreç / Alt Süreç', 'Risk Tanımı', 'Doğal Risk', 'Kontrol Tanımı', 'Kontrol Türü', 'Kontrol Etkinliği', 'Son Test Sonucu', 'Denetim Referansı', 'Artık Risk'];
         const rows = rcmData.map(row => [
             row.processName || '-',
             row.riskName || '-',
@@ -507,16 +497,18 @@ function AuditUniversePageContent() {
     const loadData = async (showOverlay = true) => {
         if (showOverlay) setLoading(true);
         try {
-            const [data, staffData] = await Promise.all([
-                auditApi.getAuditableUnits(),
-                auditApi.getStaff()
+            const [data, staffData, assuranceData] = await Promise.all([
+                auditApi.getAuditableUnits(false),
+                auditApi.getStaff(),
+                isAuditor ? auditApi.getCombinedAssuranceSignals().catch(() => null) : Promise.resolve(null),
             ]);
             setUnits(data?.items || (Array.isArray(data) ? data : []));
             setStaffList(staffData?.items || (Array.isArray(staffData) ? staffData : []));
+            if (assuranceData) setCombinedAssurance(assuranceData);
         } catch (error) {
             console.error('Birim listesi yükleme hatası:', error);
             setUnits([]);
-            showToast('Denetim evreni yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Denetim evreni yüklenirken hata oluştu'), 'error');
         } finally {
             if (showOverlay) setLoading(false);
         }
@@ -700,7 +692,7 @@ function AuditUniversePageContent() {
             handleCloseModal();
         } catch (error) {
             console.error('Birim kaydetme hatası:', error);
-            showToast('Birim kaydedilirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Birim kaydedilirken hata oluştu'), 'error');
         } finally {
             setSaving(false);
         }
@@ -719,7 +711,7 @@ function AuditUniversePageContent() {
                 showToast('Birim silindi', 'success');
             } catch (error) {
                 console.error('Birim silme hatası:', error);
-                showToast('Birim silinirken hata oluştu', 'error');
+                showToast(getUserErrorMessage(error, 'Birim silinirken hata oluştu'), 'error');
             } finally {
                 setDeleteConfirmId(null);
             }
@@ -754,6 +746,39 @@ function AuditUniversePageContent() {
         mandatoryCount: statsTotal.filter(u => u.mandatoryAudit).length
     }), [statsTotal]);
 
+    const coverageSortedUnits = useMemo(() => {
+        return [...filteredUnits].sort((a, b) => {
+            const now2 = new Date();
+            const aOver = !a.lastAuditDate || (a.nextAuditDate ? new Date(a.nextAuditDate) < now2 : true);
+            const bOver = !b.lastAuditDate || (b.nextAuditDate ? new Date(b.nextAuditDate) < now2 : true);
+            if (aOver !== bOver) return aOver ? -1 : 1;
+            return (b.riskScore || 0) - (a.riskScore || 0);
+        });
+    }, [filteredUnits]);
+
+    const organizationHierarchy = useMemo(() => [
+        {
+            id: 'org-genel-mudurluk',
+            title: 'Genel Müdürlük ve Merkez Birimleri',
+            children: [
+                { id: 'org-departman', title: 'Direktörlük ve Müdürlükler', unitType: 'Departman', children: [] },
+                { id: 'org-birim', title: 'Operasyonel Birimler ve Servisler', unitType: 'Birim', children: [] },
+                { id: 'org-surec', title: 'Tasarruf Finansman Ana Süreçleri', unitType: 'Süreç', children: [] },
+            ]
+        },
+        {
+            id: 'org-sube-agi',
+            title: 'Şube Ağı ve Saha Teşkilatı',
+            children: [
+                { id: 'org-sube', title: 'Bölge ve Şube Müdürlükleri', unitType: 'Şube', children: [] },
+            ]
+        }
+    ], []);
+
+    if (isUnit && !isAuditor) {
+        return <AccessDenied />;
+    }
+
     if (loading) {
         return (
             <div className="flex justify-center p-12">
@@ -765,9 +790,9 @@ function AuditUniversePageContent() {
     const modalTabs = [
         { name: 'Temel Bilgiler', icon: Building },
         { name: 'Risk Değerlendirmesi', icon: AlertTriangle },
-        { name: 'Mevzuat & Strateji', icon: Scale },
+        { name: 'Mevzuat ve Strateji', icon: Scale },
         { name: 'Denetim Geçmişi', icon: Calendar },
-        { name: 'Doküman & Notlar', icon: FileText },
+        { name: 'Doküman ve Notlar', icon: FileText },
         { name: 'Kontrol Matrisi', icon: Shield }
     ];
 
@@ -788,7 +813,7 @@ function AuditUniversePageContent() {
             {/* Sayfa Başlığı */}
             <PageHeader
                 title="Denetim Evreni"
-                subtitle="Denetlenebilir birimler, süreçler ve risk envanteri"
+                subtitle="Denetlenebilir birimler, süreçler ve risk envanteri."
             />
 
             {/* Görünüm Modu Seçimi */}
@@ -800,6 +825,7 @@ function AuditUniversePageContent() {
                         { id: 'table', label: 'Tablo', icon: Table },
                         { id: 'heatmap', label: 'Isı Haritası', icon: Activity },
                         { id: 'grouped', label: 'Kartlar', icon: LayoutGrid },
+                        { id: 'coverage', label: 'Kapsam Analizi', icon: Shield },
                         { id: 'tree', label: 'Ağaç Modu', icon: GitBranch },
                         { id: 'matrix', label: 'Risk Matrisi', icon: Maximize },
                     ]}
@@ -884,11 +910,114 @@ function AuditUniversePageContent() {
                     color="indigo"
                     icon={<Shield size={20} />}
                     subtext="Yasal Zorunluluk"
-                    infoTooltip="BDDK, SPK vb. resmi otoriteler tarafından belirli periyotlarla zorunlu olarak denetlenmesi gereken birim/süreçlerin sayısıdır."
+                    infoTooltip="Yasal mevzuat ve düzenleyici otoriteler tarafından belirli periyotlarla zorunlu olarak denetlenmesi gereken birim ve süreçlerin sayısıdır."
                     onClick={toggleMandatoryFilter}
                     className={`transition-all hover:scale-[1.02] ${filterMandatory === 'Evet' ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
             </div>
+
+            {/* IIA 2024 Standart 9.5 — Birleşik Güvence (2. Hat Salt-Okunur Sinyalleri) */}
+            {isAuditor && combinedAssurance && (
+                <div className="mb-5 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50/80 cursor-pointer hover:bg-slate-100/70 transition-colors"
+                        onClick={() => setShowCombinedAssurance(prev => !prev)}
+                    >
+                        <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200">
+                                <Shield size={16} />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm font-semibold text-slate-800">
+                                        Birleşik Güvence — 2. Hat Risk & Kontrol Sinyalleri
+                                    </span>
+                                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        Salt-Okunur • IIA 2024
+                                    </span>
+                                </div>
+                                <p className="text-xs text-slate-500">
+                                    Risk odaklı denetim planlaması için İç Kontrol, Risk Yönetimi ve Uyum Birimi açık sinyal özeti (kişisel veri içermez)
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
+                                İç Kontrol Eksikliği: <strong>{combinedAssurance.summary?.openCriticalHighControlDeficiencies ?? 0}</strong>
+                            </span>
+                            <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200">
+                                Risk Eşik Uyarısı: <strong>{combinedAssurance.summary?.openRedYellowRiskAlerts ?? 0}</strong>
+                            </span>
+                            <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 border border-purple-200">
+                                Yaptırım / EDD: <strong>{combinedAssurance.summary?.confirmedSanctionMatches ?? 0}</strong> / <strong>{combinedAssurance.summary?.pendingUpperApprovalEdd ?? 0}</strong>
+                            </span>
+                            {showCombinedAssurance ? <ChevronDown size={16} className="text-slate-500" /> : <ChevronRight size={16} className="text-slate-500" />}
+                        </div>
+                    </div>
+
+                    {showCombinedAssurance && (
+                        <div className="p-4 border-t border-slate-200 grid grid-cols-1 lg:grid-cols-2 gap-4 bg-white">
+                            <div className="rounded-lg border border-slate-200 p-3">
+                                <div className="flex items-center justify-between mb-2">
+                                    <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
+                                        İç Kontrol ve Uyum Müdürlüğü — Açık Kritik/Yüksek Eksiklikler
+                                    </h4>
+                                    <span className="text-xs text-slate-500">{combinedAssurance.controlSignals?.length || 0} kayıt</span>
+                                </div>
+                                {!combinedAssurance.controlSignals?.length ? (
+                                    <p className="text-xs text-slate-400 py-3 text-center">Açık kritik veya yüksek kontrol eksikliği bulunmuyor.</p>
+                                ) : (
+                                    <div className="space-y-2 max-h-56 overflow-y-auto px-1 py-0.5 -mx-1">
+                                        {combinedAssurance.controlSignals.map((sig: any) => (
+                                            <div key={sig.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs">
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <CodeBadge code={sig.code} className="shrink-0" />
+                                                        <span className="font-medium text-slate-800 truncate">{sig.title}</span>
+                                                    </div>
+                                                    <div className="text-[11px] text-slate-500 mt-0.5">
+                                                        Birim: {sig.department} • Durum: {sig.status}
+                                                    </div>
+                                                </div>
+                                                <StatusBadge value={sig.severity} type="risk" size="sm" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="rounded-lg border border-slate-200 p-3">
+                                <div className="flex items-center justify-between mb-2">
+                                    <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
+                                        Risk Yönetimi Müdürlüğü — Açık Kırmızı/Sarı Eşik Uyarıları
+                                    </h4>
+                                    <span className="text-xs text-slate-500">{combinedAssurance.riskSignals?.length || 0} kayıt</span>
+                                </div>
+                                {!combinedAssurance.riskSignals?.length ? (
+                                    <p className="text-xs text-slate-400 py-3 text-center">Açık kırmızı veya sarı risk eşik uyarısı bulunmuyor.</p>
+                                ) : (
+                                    <div className="space-y-2 max-h-56 overflow-y-auto px-1 py-0.5 -mx-1">
+                                        {combinedAssurance.riskSignals.map((sig: any) => (
+                                            <div key={sig.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs">
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <CodeBadge code={sig.code} className="shrink-0" />
+                                                        <span className="font-medium text-slate-800 truncate">{sig.title}</span>
+                                                    </div>
+                                                    <div className="text-[11px] text-slate-500 mt-0.5">
+                                                        Tarih: {formatDate(sig.date)} • Durum: {sig.status}
+                                                    </div>
+                                                </div>
+                                                <StatusBadge value={sig.severity} type="risk" size="sm" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Standart Araç Çubuğu */}
             <PageToolbar
@@ -911,59 +1040,63 @@ function AuditUniversePageContent() {
                     </Button>
                 }
                 filters={
-                    <FilterDropdown
-                        activeCount={filterType.length + filterRisk.length + (filterStatus ? 1 : 0) + (filterMandatory ? 1 : 0) + (filterOpenFindings ? 1 : 0) + (filterPendingAudits ? 1 : 0)}
+                    <DataFilterPanel
+                        data={units}
+                        extraActiveCount={(filterOpenFindings ? 1 : 0) + (filterPendingAudits ? 1 : 0)}
                         onClear={() => { setFilterType([]); setFilterRisk([]); setFilterStatus(''); setFilterMandatory(''); setFilterOpenFindings(false); setFilterPendingAudits(false); }}
-                    >
-                        <CustomSelect
-                            label="Birim Türü"
-                            value={filterType}
-                            onChange={(val) => setFilterType(val as string[])}
-                            placeholder="Tümü"
-                            isMulti
-                            options={[
-                                { value: "Şube", label: "Şube" },
-                                { value: "Birim", label: "Birim" },
-                                { value: "Süreç", label: "Süreç" },
-                                { value: "Departman", label: "Departman" }
-                            ]}
-                        />
-                        <CustomSelect
-                            label="Risk Seviyesi"
-                            value={filterRisk}
-                            onChange={(val) => setFilterRisk(val as string[])}
-                            placeholder="Tümü"
-                            isMulti
-                            options={[
-                                { value: "Kritik", label: "Kritik" },
-                                { value: "Yüksek", label: "Yüksek" },
-                                { value: "Orta", label: "Orta" },
-                                { value: "Düşük", label: "Düşük" }
-                            ]}
-                        />
-                        <CustomSelect
-                            label="Durum"
-                            value={filterStatus}
-                            onChange={(val) => setFilterStatus(val as string)}
-                            placeholder="Tümü"
-                            options={[
-                                { value: "", label: "Tümü" },
-                                { value: "Aktif", label: "Aktif" },
-                                { value: "Pasif", label: "Pasif" }
-                            ]}
-                        />
-                        <CustomSelect
-                            label="Zorunlu Denetim"
-                            value={filterMandatory}
-                            onChange={(val) => setFilterMandatory(val as string)}
-                            placeholder="Tümü"
-                            options={[
-                                { value: "", label: "Tümü" },
-                                { value: "Evet", label: "Evet" },
-                                { value: "Hayır", label: "Hayır" }
-                            ]}
-                        />
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'type',
+                                label: 'Birim Türü',
+                                accessor: 'type',
+                                value: filterType,
+                                onChange: setFilterType,
+                                baseOptions: [
+                                    { value: 'Şube', label: 'Şube' },
+                                    { value: 'Birim', label: 'Birim' },
+                                    { value: 'Süreç', label: 'Süreç' },
+                                    { value: 'Departman', label: 'Departman' },
+                                ],
+                            },
+                            {
+                                id: 'riskLevel',
+                                label: 'Risk Seviyesi',
+                                accessor: 'riskLevel',
+                                value: filterRisk,
+                                onChange: setFilterRisk,
+                                baseOptions: [
+                                    { value: 'Kritik', label: 'Kritik' },
+                                    { value: 'Yüksek', label: 'Yüksek' },
+                                    { value: 'Orta', label: 'Orta' },
+                                    { value: 'Düşük', label: 'Düşük' },
+                                ],
+                            },
+                            {
+                                id: 'status',
+                                label: 'Durum',
+                                accessor: (u: any) => u.status || 'Aktif',
+                                value: filterStatus ? [filterStatus] : [],
+                                onChange: (vals) => setFilterStatus(vals[vals.length - 1] || ''),
+                                isMulti: false,
+                                baseOptions: [
+                                    { value: 'Aktif', label: 'Aktif' },
+                                    { value: 'Pasif', label: 'Pasif' },
+                                ],
+                            },
+                            {
+                                id: 'mandatoryAudit',
+                                label: 'Zorunlu Denetim',
+                                accessor: (u: any) => (u.mandatoryAudit ? 'Evet' : 'Hayır'),
+                                value: filterMandatory ? [filterMandatory] : [],
+                                onChange: (vals) => setFilterMandatory(vals[vals.length - 1] || ''),
+                                isMulti: false,
+                                baseOptions: [
+                                    { value: 'Evet', label: 'Evet' },
+                                    { value: 'Hayır', label: 'Hayır' },
+                                ],
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -1025,7 +1158,7 @@ function AuditUniversePageContent() {
                                 <div className="flex flex-col items-center">
                                     <div className="cell-title">{unit.name}</div>
                                     {unit.mandatoryAudit && (
-                                        <Badge variant="primary" size="sm" className="mt-0.5 gap-1 uppercase">
+                                        <Badge variant="primary" size="sm" className="mt-0.5 gap-1">
                                             <Shield size={10} /> Zorunlu
                                         </Badge>
                                     )}
@@ -1249,16 +1382,14 @@ function AuditUniversePageContent() {
                                     header: 'İşlemler',
                                     width: '180px',
                                     render: (unit: AuditableUnit) => {
-                                        const { hasRole: localHasRole } = useAuth();
-                                        const localCanManage = checkRole(localHasRole, ROLES.UNIVERSE_MANAGER);
-                                        
-                                        const items = [
-                                            { label: 'RCM', icon: Shield, onClick: () => router.push(`/audit/universe/${unit.id}`) }
+                                        const items: any[] = [
+                                            { label: 'RCM', icon: Shield, onClick: () => router.push(`/audit/universe/${unit.id}`) },
+                                            { label: 'Karne', icon: ActivitySquare, onClick: () => setScorecardModal({ isOpen: true, unitName: unit.name }) }
                                         ];
 
-                                        if (localCanManage) {
+                                        if (canManage) {
                                             items.push({ label: 'Düzenle', icon: Edit2, onClick: () => handleOpenEditModal(unit, { stopPropagation: () => {} } as any) });
-                                            items.push({ label: 'Sil', icon: Trash2, variant: 'danger', onClick: () => handleDeleteClick(unit.id, { stopPropagation: () => {} } as any) } as any);
+                                            items.push({ label: 'Sil', icon: Trash2, variant: 'danger', onClick: () => handleDeleteClick(unit.id, { stopPropagation: () => {} } as any) });
                                         }
 
                                         return (
@@ -1269,15 +1400,7 @@ function AuditUniversePageContent() {
                                     }
                                 }
                             ]}
-                        data={useMemo(() => {
-                            return [...filteredUnits].sort((a, b) => {
-                                const now2 = new Date();
-                                const aOver = !a.lastAuditDate || (a.nextAuditDate ? new Date(a.nextAuditDate) < now2 : true);
-                                const bOver = !b.lastAuditDate || (b.nextAuditDate ? new Date(b.nextAuditDate) < now2 : true);
-                                if (aOver !== bOver) return aOver ? -1 : 1;
-                                return (b.riskScore || 0) - (a.riskScore || 0);
-                            });
-                        }, [filteredUnits])}
+                        data={coverageSortedUnits}
                         loading={loading}
                         rowKey="id"
                         className="shadow-sm border border-gray-100"
@@ -1286,13 +1409,14 @@ function AuditUniversePageContent() {
             ) : viewMode === 'tree' ? (
                 /* Tree View - Organizasyon Ağacı */
                 <div className="space-y-4">
-                    <div className="card bg-white border border-gray-100 shadow-sm p-4">
-                        <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-4 pb-3 border-b border-gray-100">
-                            <Building className="text-primary" size={20} /> Organizasyon Ağacı & Risk Haritası
-                        </h3>
+                    <SectionCard
+                        title="Organizasyon Ağacı ve Risk Haritası"
+                        icon={<Building size={16} />}
+                        bodyClassName="p-4"
+                    >
                         <div className="overflow-x-auto pb-4 custom-scrollbar max-h-[700px]">
                             <OrganizationTree
-                                hierarchy={[]}
+                                hierarchy={organizationHierarchy}
                                 units={filteredUnits}
                                 canManage={canManage}
                                 onEdit={(unit) => handleOpenEditModal(unit, { stopPropagation: () => {} } as any)}
@@ -1302,7 +1426,7 @@ function AuditUniversePageContent() {
                                 onViewScorecard={(unitName) => setScorecardModal({ isOpen: true, unitName })}
                             />
                         </div>
-                    </div>
+                    </SectionCard>
                 </div>
             ) : (
                 /* Kart Görünümü */
@@ -1684,23 +1808,23 @@ function AuditUniversePageContent() {
                                             </div>
                                         </div>
 
-                                        {/* Tarihsel Risk Skoru Takibi */}
-                                        <div className="p-4 bg-white border border-gray-100 rounded-xl shadow-sm mt-4">
-                                            <h4 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2">
-                                                <TrendingUp size={16} className="text-primary" /> Tarihsel Risk Skoru Takibi
-                                            </h4>
+                                        {/* Güncel Risk Özeti */}
+                                        <div className="p-4 bg-white border border-gray-100 rounded-xl shadow-sm mt-4 space-y-3">
+                                            <div className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                                                <TrendingUp size={16} className="text-primary" /> Risk ve Denetim Döngüsü Özeti
+                                            </div>
                                             <div className="grid grid-cols-3 gap-3">
                                                 {[
-                                                    { year: '2024', score: Math.max(10, Math.min(100, Math.round((newUnit.riskScore || 50) - 12))), color: 'bg-emerald-500' },
-                                                    { year: '2025', score: Math.max(10, Math.min(100, Math.round((newUnit.riskScore || 50) - 6))), color: 'bg-amber-500' },
-                                                    { year: '2026 (Güncel)', score: Math.max(10, Math.min(100, Math.round(newUnit.riskScore || 50))), color: 'bg-primary' }
-                                                ].map((trend, idx) => (
+                                                    { label: 'Doğal Risk', score: Math.max(0, Math.min(100, Math.round(newUnit.riskScore || 0))), color: 'bg-primary' },
+                                                    { label: 'Artık Risk', score: Math.max(0, Math.min(100, Math.round(calculateResidualRisk(newUnit)))), color: 'bg-amber-500' },
+                                                    { label: 'Kontrol Etkisi', score: Math.max(0, Math.min(100, Math.round((newUnit.riskScore || 0) - calculateResidualRisk(newUnit)))), color: 'bg-emerald-500' }
+                                                ].map((item, idx) => (
                                                     <div key={idx} className="bg-gray-50/50 p-3 rounded-lg border border-gray-100 flex flex-col items-center">
-                                                        <span className="text-xs text-gray-500 font-bold">{trend.year}</span>
+                                                        <span className="text-xs text-gray-500 font-bold">{item.label}</span>
                                                         <div className="w-full bg-gray-200 h-2 rounded-full my-2 overflow-hidden">
-                                                            <div className={`h-full ${trend.color}`} style={{ width: `${trend.score}%` }} />
+                                                            <div className={`h-full ${item.color}`} style={{ width: `${item.score}%` }} />
                                                         </div>
-                                                        <span className="text-sm font-black text-gray-700">{trend.score}/100</span>
+                                                        <span className="text-sm font-black text-gray-700">{item.score}/100</span>
                                                     </div>
                                                 ))}
                                             </div>
@@ -1720,7 +1844,7 @@ function AuditUniversePageContent() {
                                                 value={newUnit.regulations ? newUnit.regulations.split(',').map((s: string) => s.trim()).filter(Boolean) : []}
                                                 onChange={(val) => setNewUnit({ ...newUnit, regulations: Array.isArray(val) ? val.join(', ') : val })}
                                                 options={[]}
-                                                placeholder="Örn: Yasal Mevzuat, SPK, KVKK (Yazıp Enter'a basın)"
+                                                placeholder="Örn: Tasarruf Finansman Mevzuatı, KVKK, İç Yönerge (Yazıp Enter'a basın)"
                                             />
                                         </div>
                                         <div className="flex items-center gap-3 mt-4">
@@ -1740,7 +1864,7 @@ function AuditUniversePageContent() {
                                                 value={newUnit.requiredExpertise ? newUnit.requiredExpertise.split(',').map((s: string) => s.trim()).filter(Boolean) : []}
                                                 onChange={(val) => setNewUnit({ ...newUnit, requiredExpertise: Array.isArray(val) ? val.join(', ') : val })}
                                                 options={[]}
-                                                placeholder="Örn: IT, Finans, Hukuk (Yazıp Enter'a basın)"
+                                                placeholder="Örn: Bilgi Sistemleri, Tasarruf Finansman, Tahsisat, Hukuk (Yazıp Enter'a basın)"
                                             />
                                         </div>
                                     </div>
@@ -1799,9 +1923,9 @@ function AuditUniversePageContent() {
 
                                         {/* Ek Dokümanlar ve Dosya Yönetimi */}
                                         <div className="p-5 rounded-xl border border-gray-200 bg-white shadow-sm space-y-4">
-                                            <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                                            <div className="text-sm font-semibold text-gray-700 flex items-center gap-2">
                                                 <Upload size={16} className="text-primary" /> Ek Dokümanlar ve Referans Dosyalar
-                                            </h4>
+                                            </div>
                                             <FileUpload
                                                 onFileSelect={handleFileUpload}
                                                 description="Birimle ilgili organizasyon şeması, süreç haritaları veya diğer destekleyici evrakları buraya sürükleyin."
@@ -1863,6 +1987,8 @@ function AuditUniversePageContent() {
                                     <div className="space-y-4">
                                         <DataTable
                                             title="Süreç, Risk & Kontrol Matrisi (RCM)"
+                                            description="Denetim evrenine bağlı süreç, risk ve kontrol eşleştirmeleri"
+                                            icon={Shield}
                                             rightElement={
                                                 <>
                                                     <Button

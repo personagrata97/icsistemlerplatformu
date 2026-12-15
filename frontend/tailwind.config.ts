@@ -5,6 +5,7 @@ const config: Config = {
         './pages/**/*.{js,ts,jsx,tsx,mdx}',
         './components/**/*.{js,ts,jsx,tsx,mdx}',
         './app/**/*.{js,ts,jsx,tsx,mdx}',
+        './lib/**/*.{js,ts,jsx,tsx,mdx}',
     ],
     theme: {
         extend: {
@@ -33,6 +34,8 @@ const config: Config = {
             },
             fontFamily: {
                 sans: ['var(--font-poppins)', 'sans-serif'],
+                mono: ['var(--font-poppins)', 'sans-serif'],
+                serif: ['var(--font-poppins)', 'sans-serif'],
             },
         },
     },

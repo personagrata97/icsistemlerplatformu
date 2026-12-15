@@ -55,14 +55,14 @@ export default function ExtensionModal({
                     </div>
                     <div className="flex justify-between pt-1">
                         <span className="font-semibold text-gray-500">Mevcut Aksiyon Tarihi:</span>
-                        <span className="font-mono font-medium text-gray-800 bg-white px-2 py-0.5 rounded border border-gray-200">
+                        <span className="tabular-nums font-medium text-gray-800 bg-white px-2 py-0.5 rounded border border-gray-200">
                             {formatDate(finding.dueDate)}
                         </span>
                     </div>
                 </div>
 
                 <div>
-                    <label className="text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-2">
+                    <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                         <Calendar size={16} className="text-primary" />
                         Yeni İstenen Aksiyon Tarihi *
                     </label>

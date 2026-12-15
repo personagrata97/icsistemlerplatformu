@@ -19,19 +19,21 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import TableActions from '@/components/ui/TableActions';
 import PersonCell from '@/components/ui/PersonCell';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
+import { checkRole } from '@/lib/auth-constants';
 import { riskApi } from '@/lib/risk-api';
 import {
     Activity, Clock, CheckCircle2, AlertTriangle, ShieldCheck,
     RefreshCw, Upload, FileText
 } from 'lucide-react';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function RiskActionsPage() {
     return (
-        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICI', 'ADMIN', 'SUPER_ADMIN', 'BIRIM_KULLANICISI']}>
+        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'BIRIM_KULLANICISI', 'AUDIT_UNIT']}>
             <RiskActionsContent />
         </RequireRole>
     );
@@ -39,7 +41,8 @@ export default function RiskActionsPage() {
 
 function RiskActionsContent() {
     const { showToast } = useToast();
-    const { user } = useAuth();
+    const { user, hasRole } = useAuth();
+    const isRiskStaff = checkRole(hasRole, ['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
@@ -68,11 +71,11 @@ function RiskActionsContent() {
     const loadActions = async () => {
         setLoading(true);
         try {
-            const data = await riskApi.getActions();
+            const data = await riskApi.getActions({ page: 1, pageSize: 500 });
             setActionsList(Array.isArray(data) ? data : (data?.items || []));
         } catch (error) {
             console.error('Risk aksiyonları yükleme hatası:', error);
-            showToast('Risk aksiyon verileri yüklenirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Risk aksiyon verileri yüklenirken hata oluştu.'), 'error');
             setActionsList([]);
         } finally {
             setLoading(false);
@@ -82,6 +85,10 @@ function RiskActionsContent() {
     useEffect(() => {
         loadActions();
     }, []);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, selectedStatus]);
 
     const handleUploadEvidence = async () => {
         if (!selectedAction || !evidenceFileName.trim() || !evidenceDesc.trim()) {
@@ -98,7 +105,7 @@ function RiskActionsContent() {
             setEvidenceFilePath('');
             await loadActions();
         } catch (error) {
-            showToast('Kanıt belgesi yüklenemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Kanıt belgesi yüklenemedi.'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -138,9 +145,9 @@ function RiskActionsContent() {
     const filtered = actionsList.filter((a: any) => {
         const desc = a.aksiyonTanimi || '';
         const unit = a.sorumluBirimId || '';
-        const q = searchTerm.toLowerCase();
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
 
-        const matchesSearch = desc.toLowerCase().includes(q) || unit.toLowerCase().includes(q);
+        const matchesSearch = desc.toLocaleLowerCase('tr-TR').includes(q) || unit.toLocaleLowerCase('tr-TR').includes(q);
         const matchesStatus = selectedStatus.length === 0 || selectedStatus.includes(a.durum);
 
         return matchesSearch && matchesStatus;
@@ -190,7 +197,7 @@ function RiskActionsContent() {
             key: 'terminTarihi',
             header: 'Termin Tarihi',
             sortable: true,
-            render: (row: any) => row.terminTarihi ? <DateDisplay date={row.terminTarihi} /> : <span className="text-slate-400 font-mono text-xs">-</span>
+            render: (row: any) => row.terminTarihi ? <DateDisplay date={row.terminTarihi} /> : <span className="text-slate-400 text-xs">-</span>
         },
         {
             key: 'actions',
@@ -254,27 +261,27 @@ function RiskActionsContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadActions}
                 filters={
-                    <FilterDropdown
+                    <DataFilterPanel
+                        data={actionsList}
                         label="Filtrele"
-                        activeCount={selectedStatus.length}
                         onClear={clearFilters}
-                    >
-                        <div className="space-y-4 min-w-[220px]">
-                            <CustomSelect
-                                label="Aksiyon Durumu"
-                                placeholder="Tümü"
-                                isMulti
-                                value={selectedStatus}
-                                onChange={(val) => setSelectedStatus(val as string[])}
-                                options={[
+                        fields={[
+                            {
+                                id: 'durum',
+                                label: 'Aksiyon Durumu',
+                                accessor: 'durum',
+                                value: selectedStatus,
+                                onChange: setSelectedStatus,
+                                baseOptions: [
                                     { value: 'Planlandı', label: 'Planlandı' },
                                     { value: 'Devam', label: 'Devam Ediyor' },
                                     { value: 'Tamamlandı', label: 'Tamamlandı' },
-                                    { value: 'Gecikmiş', label: 'Gecikmiş' }
-                                ]}
-                            />
-                        </div>
-                    </FilterDropdown>
+                                    { value: 'Gecikmiş', label: 'Gecikmiş' },
+                                ],
+                                labelMap: { Devam: 'Devam Ediyor' },
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -292,7 +299,11 @@ function RiskActionsContent() {
                         data={paginatedItems}
                         columns={columns}
                         loading={loading}
+                        paginated={false}
                         rowKey="id"
+                        searchTerm={searchTerm}
+                        hasActiveFilters={isFiltered}
+                        onClearFilters={clearFilters}
                         onRowClick={(row) => { setSelectedAction(row); setShowDetailModal(true); }}
                     />
                     <Pagination
@@ -327,7 +338,7 @@ function RiskActionsContent() {
                         {/* Evidence List & Approval */}
                         {selectedAction.evidences && selectedAction.evidences.length > 0 ? (
                             <div className="space-y-3 pt-4 border-t">
-                                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Yüklenen Aksiyon Kanıt Belgeleri</h4>
+                                <h4 className="text-xs font-bold text-slate-700">Yüklenen Aksiyon Kanıt Belgeleri</h4>
                                 <div className="space-y-2">
                                     {selectedAction.evidences.map((ev: any) => (
                                         <div key={ev.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
@@ -339,7 +350,7 @@ function RiskActionsContent() {
                                                     <span>• Durum: <StatusBadge type="status" value={ev.onayDurumu} /></span>
                                                 </div>
                                             </div>
-                                            {ev.onayDurumu === 'BEKLEMEDE' && (
+                                            {isRiskStaff && ev.onayDurumu === 'BEKLEMEDE' && (
                                                 <Button size="sm" variant="secondary" onClick={() => { setSelectedEvidence(ev); setShowApprovalModal(true); }}>
                                                     Değerlendir
                                                 </Button>
@@ -373,7 +384,7 @@ function RiskActionsContent() {
                 >
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Dosya Adı / Kodu *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Adı / Kodu *</label>
                             <FormInput
                                 type="text"
                                 value={evidenceFileName}
@@ -383,7 +394,7 @@ function RiskActionsContent() {
                         </div>
 
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Açıklama *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama *</label>
                             <FormTextarea
                                 value={evidenceDesc}
                                 onChange={(e) => setEvidenceDesc(e.target.value)}
@@ -393,7 +404,7 @@ function RiskActionsContent() {
                         </div>
 
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Dosya Yolu</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Yolu</label>
                             <FormInput
                                 type="text"
                                 value={evidenceFilePath}
@@ -436,7 +447,7 @@ function RiskActionsContent() {
                         )}
 
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Değerlendirme Kararı *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Değerlendirme Kararı *</label>
                             <CustomSelect
                                 value={approvalStatus}
                                 onChange={(val) => setApprovalStatus(val as any)}
@@ -449,7 +460,7 @@ function RiskActionsContent() {
 
                         {approvalStatus === 'REDDEDILDI' && (
                             <div>
-                                <label className="text-xs font-medium text-slate-700 block mb-1">Red Gerekçesi *</label>
+                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Red Gerekçesi *</label>
                                 <FormTextarea
                                     value={rejectionReason}
                                     onChange={(e) => setRejectionReason(e.target.value)}

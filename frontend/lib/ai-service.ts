@@ -1,4 +1,5 @@
 import { getHeaders } from './audit-api';
+import { API_BASE_URL as PHAROS_API_URL } from './config';
 
 export const AI_MODELS = {
     default: 'qwen2.5:32b',
@@ -34,7 +35,6 @@ export interface AiAnalysisResult {
 
 export async function checkAuditronStatus(): Promise<boolean> {
     try {
-        const PHAROS_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
         const response = await fetch(`${PHAROS_API_URL}/pharos/status`, {
             method: 'GET',
             headers: getHeaders() as any,
@@ -51,7 +51,6 @@ export async function checkAuditronStatus(): Promise<boolean> {
 
 export async function analyzeWithAuditron(findingData: any): Promise<AiAnalysisResult | null> {
     try {
-        const PHAROS_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
         const response = await fetch(`${PHAROS_API_URL}/pharos/enhance`, {
             method: 'POST',
             headers: { ...getHeaders(), 'Content-Type': 'application/json' } as any,

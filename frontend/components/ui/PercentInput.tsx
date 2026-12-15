@@ -11,7 +11,7 @@ export const PercentInput = forwardRef<HTMLInputElement, PercentInputProps>(
                 type="number"
                 step="0.1"
                 leftIcon={<span className="font-bold text-slate-400">%</span>}
-                inputClassName="font-mono"
+                inputClassName="tabular-nums"
                 {...props}
             />
         );

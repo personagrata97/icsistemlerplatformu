@@ -16,7 +16,7 @@ function ControlDeficienciesPageContent() {
 
 export default function ControlDeficienciesPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'AUDIT_ADMIN', 'CONTROL_ADMIN', 'CONTROL_OFFICER', 'CONTROL_MANAGER', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['ADMIN', 'CONTROL_ADMIN', 'CONTROL_OFFICER', 'CONTROL_MANAGER', 'COMPLIANCE_ADMIN', 'KONTROL_UZMANI', 'KONTROL_YONETICISI', 'BIRIM_KULLANICISI', 'SUPER_ADMIN']}>
             <ControlDeficienciesPageContent />
         </RequireRole>
     );

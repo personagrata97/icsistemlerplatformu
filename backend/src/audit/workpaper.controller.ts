@@ -3,10 +3,11 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { WorkpaperService } from './workpaper.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('audit/workpapers')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard, IndependenceGuard)
 export class WorkpaperController {
     constructor(private service: WorkpaperService) { }
 
@@ -99,22 +100,22 @@ export class WorkpaperController {
     // Gözden Geçirme Onayı (Sign-off)
     @Put(':id/sign-off')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
-    async signOff(@Param('id') id: string, @Request() req) {
-        return this.service.signOffWorkpaper(id, req.user.userId, 'REVIEWER');
+    async signOff(@Param('id') id: string, @Request() req: any) {
+        return this.service.signOffWorkpaper(id, req.user.id || req.user.userId, 'REVIEWER', req.user);
     }
 
     // Süpervizör Onayı (Supervisor Approve)
     @Put(':id/supervisor-approve')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
-    async supervisorApprove(@Param('id') id: string, @Request() req) {
-        return this.service.signOffWorkpaper(id, req.user.userId, 'SUPERVISOR');
+    async supervisorApprove(@Param('id') id: string, @Request() req: any) {
+        return this.service.signOffWorkpaper(id, req.user.id || req.user.userId, 'SUPERVISOR', req.user);
     }
 
     // Revizyon Talebi (Geri Gönder)
     @Put(':id/revision')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
-    async requestRevision(@Param('id') id: string, @Body() body: { revisionNotes: string }, @Request() req) {
-        return this.service.requestRevision(id, req.user.userId, body.revisionNotes);
+    async requestRevision(@Param('id') id: string, @Body() body: { revisionNotes: string }, @Request() req: any) {
+        return this.service.requestRevision(id, req.user.id || req.user.userId, body.revisionNotes, req.user);
     }
 
     // Silme (Korumalı)

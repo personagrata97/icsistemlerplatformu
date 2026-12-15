@@ -14,19 +14,35 @@ export class OrganizationService implements OnModuleInit {
 
     private async seedInitialOrgUnits() {
         const count = await this.prisma.orgUnit.count();
-        if (count > 0) return;
+        if (count > 0) {
+            const icKontrol = await this.prisma.orgUnit.findFirst({ where: { code: 'IC_KONTROL' } });
+            if (icKontrol) {
+                const uyumExists = await this.prisma.orgUnit.findFirst({ where: { code: 'UYUM_BIRIMI' } });
+                if (!uyumExists) {
+                    await this.prisma.orgUnit.create({
+                        data: { code: 'UYUM_BIRIMI', name: 'Uyum Birimi', type: 'Birim', parentId: icKontrol.id, level: 3, sortOrder: 1 }
+                    });
+                }
+            }
+            return;
+        }
 
         this.logger.log('Seeding initial OrgUnits...');
         const yk = await this.prisma.orgUnit.create({
             data: { code: 'YK', name: 'Yönetim Kurulu', type: 'Genel Müdürlük', level: 1, sortOrder: 1 }
         });
 
-        await this.prisma.orgUnit.createMany({
-            data: [
-                { code: 'TEFTIS', name: 'Teftiş Kurulu Müdürlüğü', type: 'Müdürlük', parentId: yk.id, level: 2, sortOrder: 1 },
-                { code: 'IC_KONTROL', name: 'İç Kontrol ve Uyum Müdürlüğü', type: 'Müdürlük', parentId: yk.id, level: 2, sortOrder: 2 },
-                { code: 'RISK_YONETIMI', name: 'Risk Yönetimi Müdürlüğü', type: 'Müdürlük', parentId: yk.id, level: 2, sortOrder: 3 },
-            ]
+        await this.prisma.orgUnit.create({
+            data: { code: 'TEFTIS', name: 'Teftiş Kurulu Müdürlüğü', type: 'Müdürlük', parentId: yk.id, level: 2, sortOrder: 1 }
+        });
+        const icKontrol = await this.prisma.orgUnit.create({
+            data: { code: 'IC_KONTROL', name: 'İç Kontrol ve Uyum Müdürlüğü', type: 'Müdürlük', parentId: yk.id, level: 2, sortOrder: 2 }
+        });
+        await this.prisma.orgUnit.create({
+            data: { code: 'UYUM_BIRIMI', name: 'Uyum Birimi', type: 'Birim', parentId: icKontrol.id, level: 3, sortOrder: 1 }
+        });
+        await this.prisma.orgUnit.create({
+            data: { code: 'RISK_YONETIMI', name: 'Risk Yönetimi Müdürlüğü', type: 'Müdürlük', parentId: yk.id, level: 2, sortOrder: 3 }
         });
 
         const gm = await this.prisma.orgUnit.create({
@@ -70,17 +86,35 @@ export class OrganizationService implements OnModuleInit {
     }
 
     private async seedInitialJobTitles() {
+        const auditTitles = [
+            { name: 'Müfettiş Yardımcısı', module: 'audit', cadre: 1 },
+            { name: 'Yetkili Müfettiş Yardımcısı', module: 'audit', cadre: 2 },
+            { name: 'Müfettiş', module: 'audit', cadre: 3 },
+            { name: 'Kıdemli Müfettiş', module: 'audit', cadre: 4 },
+            { name: 'Başmüfettiş', module: 'audit', cadre: 5 },
+            { name: 'Teftiş Kurulu Müdürü', module: 'audit', cadre: 6 },
+        ];
+
+        for (const t of auditTitles) {
+            const exists = await this.prisma.jobTitle.findFirst({
+                where: { name: t.name, module: 'audit' }
+            });
+            if (!exists) {
+                await this.prisma.jobTitle.create({ data: t });
+            } else {
+                await this.prisma.jobTitle.update({
+                    where: { id: exists.id },
+                    data: { cadre: t.cadre, isActive: true }
+                });
+            }
+        }
+
         const count = await this.prisma.jobTitle.count();
-        if (count > 0) return;
+        if (count > 6) return;
 
         this.logger.log('Seeding initial JobTitles...');
         await this.prisma.jobTitle.createMany({
             data: [
-                // Audit
-                { name: 'Müfettiş Yardımcısı', module: 'audit', cadre: 1 },
-                { name: 'Müfettiş', module: 'audit', cadre: 2 },
-                { name: 'Başmüfettiş', module: 'audit', cadre: 3 },
-                { name: 'Teftiş Kurulu Müdürü', module: 'audit', cadre: 4 },
                 // Control
                 { name: 'Denetçi Yardımcısı', module: 'control', cadre: 1 },
                 { name: 'Yetkili Denetçi Yardımcısı', module: 'control', cadre: 2 },

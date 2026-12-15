@@ -18,6 +18,7 @@ import Switch from '@/components/ui/Switch';
 import { formatDate, formatDateTime, DISCIPLINARY_ACTIONS, renderSmartText, formatLogDetails } from '@/lib/audit-utils';
 import StaffMultiSelect from '@/components/audit/StaffMultiSelect';
 import EvidenceList from '@/components/audit/ethics/EvidenceList';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface EthicsReport {
     id: string;
@@ -125,9 +126,18 @@ export default function ViewEthicsReportModal({
     // Communication states
     const [message, setMessage] = useState('');
 
-    const isCurrentUserAssignee = fullReport?.assigneeId === user?.id;
-    const isConflictDeclared = fullReport?.assigneeConflictDeclared;
-    const isConflictRequiredAndNotDeclared = isCurrentUserAssignee && !isConflictDeclared;
+    const activeReport = fullReport || report;
+    const isCurrentUserAssignee = activeReport?.assigneeId === user?.id;
+    const isConflictDeclared = !!activeReport?.assigneeConflictDeclared;
+    const isConflictRequiredAndNotDeclared = loading || (isCurrentUserAssignee && !isConflictDeclared);
+    const canManageEthics =
+        hasRole('ADMIN') ||
+        hasRole('SUPER_ADMIN') ||
+        hasRole('AUDIT_ADMIN') ||
+        hasRole('AUDIT_MANAGER') ||
+        hasRole('KURUL_BASKANI') ||
+        hasRole('ETHICS_OFFICER') ||
+        hasRole('BOARD_CHAIRMAN');
 
     useEffect(() => {
         if (isOpen && report?.id) {
@@ -184,28 +194,34 @@ export default function ViewEthicsReportModal({
     const loadFindings = async () => {
         try {
             const data = await auditApi.getFindings();
-            setFindings(data.filter((f: any) => f.status === 'Açık'));
+            const list = Array.isArray(data) ? data : (data?.items || data?.data || []);
+            setFindings(list.filter((f: any) => f.status === 'Açık'));
         } catch (error) {
             console.error('Failed to load findings', error);
+            setFindings([]);
         }
     };
 
     const loadAudits = async () => {
         try {
             const data = await auditApi.getAudits();
+            const list = Array.isArray(data) ? data : (data?.items || data?.data || []);
             // Filter to investigation/review type audits
-            setAudits(data.filter((a: any) => ['Soruşturma', 'İnceleme', 'Süreç Denetimi', 'Şube Denetimi'].includes(a.type)));
+            setAudits(list.filter((a: any) => ['Soruşturma', 'İnceleme', 'Süreç Denetimi', 'Şube Denetimi'].includes(a.type)));
         } catch (error) {
             console.error('Failed to load audits', error);
+            setAudits([]);
         }
     };
 
     const loadStaff = async () => {
         try {
             const data = await auditApi.getStaff();
-            setStaff(data);
+            const list = Array.isArray(data) ? data : (data?.items || data?.data || []);
+            setStaff(list);
         } catch (error) {
             console.error('Failed to load staff', error);
+            setStaff([]);
         }
     };
 
@@ -357,7 +373,7 @@ export default function ViewEthicsReportModal({
                         <Button onClick={onClose} variant="secondary">İptal</Button>
                         <Button
                             onClick={handleClose}
-                            disabled={processing || !outcome || !closingSummary.trim()}
+                            disabled={processing || isConflictRequiredAndNotDeclared || !outcome || !closingSummary.trim()}
                             variant="primary"
                             className="px-6 hover:bg-green-700 bg-green-600 border-none shadow-green-900/10"
                             isLoading={processing}
@@ -380,19 +396,20 @@ export default function ViewEthicsReportModal({
                 ) : (
                     <div className="flex justify-end gap-3 w-full">
                         {/* Manager Reassign Button */}
-                        {(report.status === 'Yeni' || report.status === 'İnceleniyor') && (
+                        {canManageEthics && (activeReport?.status === 'Yeni' || activeReport?.status === 'İnceleniyor') && (
                             <Button
                                 onClick={() => setActiveTab('assignment')}
                                 variant="primary"
                                 className="bg-green-600 hover:bg-green-700 border-none text-white gap-2 px-4 shadow-sm"
                             >
-                                {report.status === 'Yeni' ? 'Müfettiş Ata' : 'Görevi Devret'}
+                                {activeReport?.status === 'Yeni' ? 'Müfettiş Ata' : 'Görevi Devret'}
                             </Button>
                         )}
-                        {report.status === 'Yeni' && (
+                        {canManageEthics && activeReport?.status === 'Yeni' && (
                             <Button
+                                disabled={isConflictRequiredAndNotDeclared}
                                 onClick={() => {
-                                    onStatusChange(report, 'İnceleniyor');
+                                    onStatusChange(activeReport, 'İnceleniyor');
                                     onClose();
                                 }}
                                 className="bg-blue-600 hover:bg-blue-700 text-white px-6 shadow-sm border-none"
@@ -400,8 +417,9 @@ export default function ViewEthicsReportModal({
                                 İncelemeye Al
                             </Button>
                         )}
-                        {report.status === 'İnceleniyor' && (
+                        {activeReport?.status === 'İnceleniyor' && (canManageEthics || isCurrentUserAssignee) && (
                             <Button
+                                disabled={isConflictRequiredAndNotDeclared}
                                 onClick={() => setActiveTab('close')}
                                 className="bg-green-600 hover:bg-green-700 text-white px-6 shadow-sm"
                             >
@@ -419,9 +437,9 @@ export default function ViewEthicsReportModal({
                         { id: 'details', label: 'Detaylar', icon: FileText },
                         { id: 'history', label: 'Süreç Geçmişi', icon: History },
                         { id: 'messages', label: 'Mesajlar', icon: MessageSquare },
-                        ...((report.status === 'Yeni' || report.status === 'İnceleniyor') ? [{ id: 'assignment', label: 'Atama', icon: UserPlus }] : []),
-                        ...(report.status !== 'Yeni' || fullReport?.investigationNotes?.length > 0 ? [{ id: 'investigation', label: 'İnceleme Notları', icon: Briefcase }] : []),
-                        ...(report.status === 'İnceleniyor' ? [{ id: 'close', label: 'Kapatma', icon: CheckCircle }] : [])
+                        ...(canManageEthics && (activeReport?.status === 'Yeni' || activeReport?.status === 'İnceleniyor') ? [{ id: 'assignment', label: 'Atama', icon: UserPlus }] : []),
+                        ...(activeReport?.status !== 'Yeni' || fullReport?.investigationNotes?.length > 0 ? [{ id: 'investigation', label: 'İnceleme Notları', icon: Briefcase }] : []),
+                        ...((canManageEthics || isCurrentUserAssignee) && activeReport?.status === 'İnceleniyor' ? [{ id: 'close', label: 'Kapatma', icon: CheckCircle }] : [])
                     ]}
                     activeTab={activeTab}
                     onChange={setActiveTab}
@@ -455,7 +473,7 @@ export default function ViewEthicsReportModal({
                                         <Button
                                             onClick={handleDeclareConflict}
                                             isLoading={processing}
-                                            className="bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs uppercase tracking-widest px-6 py-3 rounded-xl shadow-md shadow-red-600/10 flex items-center gap-2"
+                                            className="bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs px-6 py-3 rounded-xl shadow-md shadow-red-600/10 flex items-center gap-2"
                                         >
                                             <ShieldCheck size={16} />
                                             Çıkar Çatışması Bulunmadığını Beyan Et ve Başla
@@ -478,17 +496,17 @@ export default function ViewEthicsReportModal({
                         {/* Compact Header Grid - Row 1 */}
                         <div className="grid grid-cols-12 gap-3 mb-3">
                             <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 col-span-3">
-                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Şikayet Konusu</span>
+                                <span className="text-[10px] font-bold text-gray-400 block mb-1">Şikayet Konusu</span>
                                 <span className="font-bold text-slate-800 text-sm block truncate" title={r.type}>
                                     {r.type || 'Belirtilmemiş'}
                                 </span>
                             </div>
                             <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 col-span-2">
-                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Kaynak</span>
+                                <span className="text-[10px] font-bold text-gray-400 block mb-1">Kaynak</span>
                                 <span className="font-bold text-gray-700 text-sm">{sourceMap[r.source] || r.source}</span>
                             </div>
                             <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 col-span-3">
-                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Tarih</span>
+                                <span className="text-[10px] font-bold text-gray-400 block mb-1">Tarih</span>
                                 <span className="font-bold text-gray-700 text-sm flex flex-col">
                                     <span>{formatDate(r.created_at || r.date)}</span>
                                     <span className="text-[10px] text-gray-400 font-medium">
@@ -498,7 +516,7 @@ export default function ViewEthicsReportModal({
                             </div>
                             <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 col-span-4 flex flex-col justify-between overflow-hidden">
                                 <div>
-                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Bildiren</span>
+                                    <span className="text-[10px] font-bold text-gray-400 block mb-1">Bildiren</span>
                                     <span className="font-bold text-gray-700 text-sm block">
                                         {r.anonymous ? 'Anonim' : (r.name || r.reporterName || r.reporter?.displayName || 'Belirtilmemiş')}
                                     </span>
@@ -546,7 +564,7 @@ export default function ViewEthicsReportModal({
  
                         {/* Compact Header Grid - Row 2 (Full Width) */}
                         <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 mb-6 w-full">
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">İnceleme Sorumlusu</span>
+                            <span className="text-[10px] font-bold text-gray-400 block mb-1">İnceleme Sorumlusu</span>
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
                                 <div>
                                     <span className="font-bold text-primary text-sm block">
@@ -568,13 +586,13 @@ export default function ViewEthicsReportModal({
                         </div>
 
                         {report.investigationOutcome && (
-                            <div className="mb-6 border border-orange-100 bg-orange-50/30 p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="mb-6 border border-amber-200 bg-amber-50/40 p-4 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
                                 <div>
-                                    <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest block mb-1">İnceleme Sonucu</span>
-                                    <span className="font-black text-orange-700 text-lg">{report.investigationOutcome}</span>
+                                    <span className="text-xs font-semibold text-amber-700 block mb-1">İnceleme Sonucu</span>
+                                    <span className="font-bold text-amber-900 text-base">{report.investigationOutcome}</span>
                                 </div>
                                 {report.disciplinaryAction && (
-                                    <span className="text-xs bg-red-100 text-red-700 px-3 py-1.5 rounded-lg font-bold uppercase border border-red-200 shadow-sm">
+                                    <span className="text-xs bg-red-100 text-red-700 px-3 py-1.5 rounded-lg font-semibold border border-red-200 shadow-sm">
                                         Disiplin İşlemi Uygulandı
                                     </span>
                                 )}
@@ -585,7 +603,7 @@ export default function ViewEthicsReportModal({
                         {((report.linkedAudits && report.linkedAudits.length > 0) || report.linkedAuditId) && (
                             <div className="mb-6 animate-in fade-in slide-in-from-left-4 duration-500">
                                 <div className="flex items-center gap-3 mb-3">
-                                    <span className="text-xs font-bold text-gray-700 uppercase tracking-wider bg-gray-100 px-3 py-1 rounded-md">İLGİLİ DENETİMLER / RAPORLAR</span>
+                                    <span className="text-xs font-semibold text-gray-700 bg-gray-100 px-3 py-1 rounded-md">İlgili Denetimler ve Raporlar</span>
                                     <div className="h-px bg-gray-100 flex-1"></div>
                                 </div>
 
@@ -603,7 +621,7 @@ export default function ViewEthicsReportModal({
                                                         <Briefcase size={16} />
                                                     </div>
                                                     <div>
-                                                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">BAĞLI DENETİM</span>
+                                                        <span className="text-[10px] font-bold text-gray-400 block">BAĞLI DENETİM</span>
                                                         <span className="font-bold text-gray-900 text-sm">
                                                             {audit.code || 'Kod Yok'} - {audit.title || 'Başlık Yok'}
                                                         </span>
@@ -626,7 +644,7 @@ export default function ViewEthicsReportModal({
                                                         <Briefcase size={16} />
                                                     </div>
                                                     <div>
-                                                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">BAĞLI DENETİM (ESKİ)</span>
+                                                        <span className="text-[10px] font-bold text-gray-400 block">BAĞLI DENETİM (ESKİ)</span>
                                                         <span className="font-bold text-gray-900 text-sm">
                                                             {audits.find(a => a.id === report.linkedAuditId)?.title || 'Denetim Detayı'}
                                                         </span>
@@ -643,7 +661,7 @@ export default function ViewEthicsReportModal({
                         )}
                         <div className="mb-8">
                             <div className="flex items-center gap-3 mb-3">
-                                <span className="text-xs font-black text-gray-900 uppercase tracking-widest bg-gray-100 px-3 py-1 rounded-md">BİLDİRİM DETAYI</span>
+                                <span className="text-xs font-black text-gray-900 bg-gray-100 px-3 py-1 rounded-md">BİLDİRİM DETAYI</span>
                                 <div className="h-px bg-gray-100 flex-1"></div>
                             </div>
                             <div className="bg-white border border-gray-200 rounded-2xl p-6 text-gray-700 leading-relaxed shadow-sm min-h-[200px] text-base whitespace-pre-wrap">
@@ -655,7 +673,7 @@ export default function ViewEthicsReportModal({
                         {report.linkedFindingId && (
                             <div className="mb-6 animate-in fade-in slide-in-from-left-4 duration-500">
                                 <div className="flex items-center gap-3 mb-3">
-                                    <span className="text-xs font-bold text-gray-700 uppercase tracking-wider bg-gray-100 px-3 py-1 rounded-md">İLGİLİ DENETİM BULGUSU</span>
+                                    <span className="text-xs font-bold text-gray-700 bg-gray-100 px-3 py-1 rounded-md">İLGİLİ DENETİM BULGUSU</span>
                                     <div className="h-px bg-gray-100 flex-1"></div>
                                 </div>
                                 <div
@@ -667,7 +685,7 @@ export default function ViewEthicsReportModal({
                                             <FileText size={16} />
                                         </div>
                                         <div>
-                                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">BAĞLI BULGU</span>
+                                            <span className="text-[10px] font-bold text-gray-400 block">BAĞLI BULGU</span>
                                             <span className="font-bold text-gray-900 text-sm">Bulgu ID: {report.linkedFindingId}</span>
                                         </div>
                                     </div>
@@ -683,7 +701,7 @@ export default function ViewEthicsReportModal({
                             <div className="mb-6 p-4 rounded-2xl border border-red-100 bg-red-50/20">
                                 <div className="flex items-center gap-2 mb-2 text-red-700">
                                     <ShieldCheck size={18} />
-                                    <span className="text-sm font-bold uppercase tracking-tight">Disiplin İşlemi Detayı</span>
+                                    <span className="text-sm font-bold tracking-tight">Disiplin İşlemi Detayı</span>
                                 </div>
                                 <div className="text-sm text-gray-700 italic border-l-2 border-red-200 pl-4 py-1">
                                     {report.disciplinaryActionDetails || 'Açıklama girilmemiş.'}
@@ -748,7 +766,7 @@ export default function ViewEthicsReportModal({
                             <Button
                                 onClick={() => setActiveTab('details')}
                                 variant="secondary"
-                                className="text-xs font-bold uppercase tracking-wider px-4 border-gray-300 hover:bg-gray-100"
+                                className="text-xs font-bold px-4 border-gray-300 hover:bg-gray-100"
                             >
                                 Beyan Sayfasına Git
                             </Button>
@@ -761,7 +779,7 @@ export default function ViewEthicsReportModal({
                                         <div key={msg.id} className={`flex flex-col ${msg.isFromReporter ? 'items-start' : 'items-end'}`}>
                                             <div className={`max-w-[85%] px-4 py-3 rounded-2xl shadow-sm ${msg.isFromReporter ? 'bg-white text-gray-800 rounded-tl-none border border-gray-100' : 'bg-primary text-white rounded-tr-none'}`}>
                                                 <p className="text-sm leading-relaxed">{msg.content}</p>
-                                                <p className={`text-[10px] mt-1.5 font-bold uppercase tracking-widest opacity-70 ${msg.isFromReporter ? 'text-primary' : 'text-white'}`}>
+                                                <p className={`text-[10px] mt-1.5 font-bold opacity-70 ${msg.isFromReporter ? 'text-primary' : 'text-white'}`}>
                                                     {msg.isFromReporter ? 'Bildirim Sahibi' : (msg.sender?.displayName || 'Teftiş Kurulu')} • {formatDateTime(msg.created_at)}
                                                 </p>
                                             </div>
@@ -835,7 +853,7 @@ export default function ViewEthicsReportModal({
                             <Button
                                 onClick={() => setActiveTab('details')}
                                 variant="secondary"
-                                className="text-xs font-bold uppercase tracking-wider px-4 border-gray-300 hover:bg-gray-100"
+                                className="text-xs font-bold px-4 border-gray-300 hover:bg-gray-100"
                             >
                                 Beyan Sayfasına Git
                             </Button>
@@ -848,7 +866,7 @@ export default function ViewEthicsReportModal({
                             </div>
 
                             {/* Notes History */}
-                            <div className="flex-1 overflow-y-auto space-y-3 mb-3 custom-scrollbar">
+                            <div className="flex-1 overflow-y-auto space-y-3 mb-3 px-1.5 py-1 -mx-1.5 custom-scrollbar">
                                 {fullReport?.investigationNotes && fullReport.investigationNotes.length > 0 ? (
                                     fullReport.investigationNotes.map((note: any, idx: number) => (
                                         <div key={note.id || idx} className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
@@ -909,13 +927,13 @@ export default function ViewEthicsReportModal({
                                             loadFullData();
                                         } catch (err) {
                                             console.error(err);
-                                            showToast('Not eklenemedi', 'error');
+                                            showToast(getUserErrorMessage(err, 'Not eklenemedi'), 'error');
                                         } finally {
                                             setProcessing(false);
                                         }
                                     }}
                                     isLoading={processing}
-                                    className="h-12 px-4 rounded-lg flex items-center gap-2 shadow-sm font-extrabold text-[10px] uppercase tracking-wider shrink-0"
+                                    className="h-12 px-4 rounded-lg flex items-center gap-2 shadow-sm font-extrabold text-[10px] shrink-0"
                                 >
                                     Not Ekle
                                 </Button>
@@ -938,7 +956,7 @@ export default function ViewEthicsReportModal({
                             <Button
                                 onClick={() => setActiveTab('details')}
                                 variant="secondary"
-                                className="text-xs font-bold uppercase tracking-wider px-4 border-gray-300 hover:bg-gray-100"
+                                className="text-xs font-bold px-4 border-gray-300 hover:bg-gray-100"
                             >
                                 Beyan Sayfasına Git
                             </Button>
@@ -993,7 +1011,7 @@ export default function ViewEthicsReportModal({
                                 />
 
                                 <div>
-                                    <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wide">Kapanış Özeti *</label>
+                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kapanış Özeti *</label>
                                     <FormTextarea
                                         value={closingSummary}
                                         onChange={(e) => setClosingSummary(e.target.value)}
@@ -1025,7 +1043,7 @@ export default function ViewEthicsReportModal({
                                                     placeholder="Seçiniz..."
                                                 />
                                                 <div>
-                                                    <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wide">Karar No / Referans</label>
+                                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Karar No / Referans</label>
                                                     <FormInput
                                                         type="text"
                                                         value={disciplinaryActionDetails.split('|')[1] || ''}
@@ -1040,7 +1058,7 @@ export default function ViewEthicsReportModal({
                                                 </div>
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wide">Açıklama</label>
+                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
                                                 <FormTextarea
                                                     value={disciplinaryActionDetails.split('|')[2] || ''}
                                                     onChange={(e) => {

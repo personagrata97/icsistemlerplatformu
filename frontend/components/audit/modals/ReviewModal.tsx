@@ -58,7 +58,7 @@ export default function ReviewModal({
         >
             <div className="space-y-4">
                 <div className="bg-amber-50 border border-amber-100 rounded-lg p-4 text-sm text-amber-800 space-y-1 shadow-inner">
-                    <div className="flex items-center gap-2 font-bold uppercase tracking-tight text-[10px] text-amber-600 mb-1">
+                    <div className="flex items-center gap-2 font-bold tracking-tight text-[10px] text-amber-600 mb-1">
                         <AlertTriangle size={12} /> İade Edilen Kayıt Bilgisi
                     </div>
                     <div><strong>Bulgu No:</strong> <CodeBadge code={finding.code} size="sm" variant="secondary" /></div>

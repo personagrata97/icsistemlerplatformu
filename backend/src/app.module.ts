@@ -23,6 +23,7 @@ import { AdminModule } from './admin/admin.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { EmailModule } from './email/email.module';
 import { OrganizationModule } from './organization/organization.module';
+import { ProfileModule } from './profile/profile.module';
 import { NotificationModule } from './common/notification/notification.module';
 import { HealthController } from './health.controller';
 
@@ -54,6 +55,7 @@ import { HealthController } from './health.controller';
         AdminModule,
         EmailModule,
         OrganizationModule,
+        ProfileModule,
     ],
     controllers: [HealthController],
     providers: [

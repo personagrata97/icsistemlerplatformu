@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import LoadingState from '@/components/ui/LoadingState';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import StatCard from '@/components/ui/StatCard';
@@ -27,6 +26,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import EmptyState from '@/components/ui/EmptyState';
 import EntityIcon from '@/components/ui/EntityIcon';
 import DashboardWidget from '@/components/ui/DashboardWidget';
+import Checkbox from '@/components/ui/Checkbox';
 import { EntityType, ENTITY_CONFIG, getColorClasses } from '@/lib/entity-config';
 
 // Resmi Kurum Raporlama Türleri
@@ -77,12 +77,15 @@ const REPORT_TYPES = [
 
 interface ReportHistory {
     id: string;
+    title?: string;
     type: string;
     period: string;
     generatedAt: string;
     generatedBy: string;
-    status: 'Taslak' | 'Onaylandı' | 'Gönderildi';
-    fileSize?: string;
+    status: string;
+    fileSize?: number | string;
+    isDeleted?: boolean;
+    downloadFileName?: string;
 }
 
 import { useAuth } from '@/context/AuthContext';
@@ -99,10 +102,6 @@ function OfficialReportingPageContent() {
     const isAuditor = isInspector || isSupervisor || isManager;
     const isUnit = checkRole(hasRole, ROLES.UNIT);
 
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
-
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState<any>(null);
     const [selectedPeriod, setSelectedPeriod] = useState(new Date().getFullYear().toString());
@@ -111,18 +110,24 @@ function OfficialReportingPageContent() {
     const [sortCol, setSortCol] = useState('generatedAt');
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
     const [deleteReportId, setDeleteReportId] = useState<string | null>(null);
+    const [showDeleted, setShowDeleted] = useState(false);
 
     const [page, setPage] = useState(1);
     const [totalItems, setTotalItems] = useState(0);
 
     useEffect(() => {
+        if (isUnit && !isAuditor) return;
         loadStats(true);
         loadReportHistory();
-    }, [page]);
+    }, [page, showDeleted, isUnit, isAuditor]);
+
+    if (isUnit && !isAuditor) {
+        return <AccessDenied />;
+    }
 
     const loadReportHistory = async () => {
         try {
-            const data = await auditApi.getGeneratedReports({ page, pageSize: 10 });
+            const data = await auditApi.getGeneratedReports({ page, pageSize: 10, includeDeleted: showDeleted ? 'true' : 'false' });
             const items = data?.items || (Array.isArray(data) ? data : []);
             setReportHistory(items);
             setTotalItems(data?.total ?? items.length);
@@ -167,9 +172,11 @@ function OfficialReportingPageContent() {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = report.id + '.pdf'; // Ideally use real filename but this is a fallback
+            const fallbackName = `${(report.title || `${report.type}${report.period ? ` - ${report.period}` : ''}` || 'Rapor').replace(/[\\/:*?"<>|]+/g, ' - ').trim()}.pdf`;
+            a.download = report.downloadFileName || fallbackName;
             document.body.appendChild(a);
             a.click();
+            a.remove();
             window.URL.revokeObjectURL(url);
         } catch (error: any) {
             showToast(error.message || 'Rapor indirilirken hata oluştu.', 'error');
@@ -184,11 +191,21 @@ function OfficialReportingPageContent() {
         if (!deleteReportId) return;
         try {
             await auditApi.deleteReport(deleteReportId);
-            showToast('Rapor başarıyla silindi.', 'success');
+            showToast('Rapor çöp kutusuna taşındı. İstediğiniz zaman geri yükleyebilirsiniz.', 'success');
             loadReportHistory();
             setDeleteReportId(null);
         } catch (error: any) {
-            showToast(error.message || 'Rapor silinirken hata oluştu.', 'error');
+            showToast(error.message || 'Rapor arşivlenirken hata oluştu.', 'error');
+        }
+    };
+
+    const handleRestoreReport = async (id: string) => {
+        try {
+            await auditApi.restoreReport(id);
+            showToast('Rapor başarıyla geri yüklendi.', 'success');
+            loadReportHistory();
+        } catch (error: any) {
+            showToast(error.message || 'Rapor geri yüklenemedi.', 'error');
         }
     };
 
@@ -272,7 +289,7 @@ function OfficialReportingPageContent() {
                 widgetType="reports"
                 title="Mevzuat Uyumlu Rapor Şablonları"
                 subtitle="Resmi düzenlemelere uygun standart rapor formatları"
-                infoTooltip="BDDK, SPK, KVKK ve TCMB gibi düzenleyici kurumların standartlarına uygun otomatik olarak oluşturulabilen resmi rapor şablonlarını listeler."
+                infoTooltip="Yasal mevzuat ve düzenleyici otoritelerin standartlarına uygun otomatik olarak oluşturulabilen resmi rapor şablonlarını listeler."
                 className="mb-8"
             >
 
@@ -320,8 +337,15 @@ function OfficialReportingPageContent() {
             <DashboardWidget
                 widgetType="activities"
                 title="Rapor Geçmişi"
-                subtitle="Oluşturulan ve gönderilen raporlar"
+                subtitle="Oluşturulan ve arşivlenen raporlar"
             >
+                <div className="flex justify-end mb-3">
+                    <Checkbox
+                        label="Silinen Raporları Göster"
+                        checked={showDeleted}
+                        onChange={(checked) => { setShowDeleted(checked); setPage(1); }}
+                    />
+                </div>
 
                 <DataTable
                     data={reportHistory}
@@ -380,11 +404,15 @@ function OfficialReportingPageContent() {
                             key: 'actions',
                             header: 'İşlemler',
                             align: 'center',
-                            width: '180px',
+                            width: '210px',
                             render: (report: any) => (
                                 <div className="flex justify-center gap-1" onClick={(e) => e.stopPropagation()}>
                                     <Button variant="secondary" size="sm" onClick={() => handleDownload(report)} className="px-3 whitespace-nowrap">İndir</Button>
-                                    <Button variant="danger" size="sm" onClick={() => handleDeleteReport(report.id)} className="px-3">Sil</Button>
+                                    {report.isDeleted ? (
+                                        <Button variant="primary" size="sm" onClick={() => handleRestoreReport(report.id)} className="px-3 whitespace-nowrap">Geri Yükle</Button>
+                                    ) : (
+                                        <Button variant="danger" size="sm" onClick={() => handleDeleteReport(report.id)} className="px-3">Sil</Button>
+                                    )}
                                 </div>
                             )
                         }
@@ -411,9 +439,9 @@ function OfficialReportingPageContent() {
                 isOpen={!!deleteReportId}
                 onClose={() => setDeleteReportId(null)}
                 onConfirm={confirmDeleteReport}
-                title="Raporu Sil"
-                message="Bu rapor kaydını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                confirmText="Evet, Sil"
+                title="Raporu Çöp Kutusuna Taşı"
+                message="Bu rapor kaydı arşivlenecek (silinen raporlara taşınacak). İhtiyaç halinde 'Silinen Raporları Göster' seçeneğinden istediğiniz zaman geri yükleyebilirsiniz."
+                confirmText="Evet, Arşive Taşı"
                 type="danger"
             />
         </div>

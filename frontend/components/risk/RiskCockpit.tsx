@@ -1,12 +1,14 @@
+'use client';
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, TrendingUp, Download, ShieldCheck, RefreshCw } from 'lucide-react';
+import { AlertTriangle, TrendingUp, Download, RefreshCw } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import LoadingState from '@/components/ui/LoadingState';
 import Button from '@/components/ui/Button';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+import { API_BASE_URL } from '@/lib/config';
+import { useToast } from '@/components/Toast';
 
 export default function ExecutiveRiskCockpit() {
+    const { showToast } = useToast();
     const [riskData, setRiskData] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -17,11 +19,11 @@ export default function ExecutiveRiskCockpit() {
     const loadData = async () => {
         setLoading(true);
         try {
-            // Sadece Baz senaryo kpi verilerini çeker (Otonom Traffic Light Raporu)
             const response = await apiClient.getRiskSummary('BAZ');
             setRiskData(response.ozet || []);
-        } catch (error) {
+        } catch (error: any) {
             console.error('Risk verisi çekilemedi:', error);
+            showToast(error?.message || 'Risk kokpiti verileri yüklenemedi.', 'error');
         } finally {
             setLoading(false);
         }
@@ -29,24 +31,27 @@ export default function ExecutiveRiskCockpit() {
 
     const handleExportBddk = async (type: 'lyo' | 'npl') => {
         try {
-            const response = await fetch(`${API_BASE}/risk/bddk-export/${type}`);
+            const token = typeof window !== 'undefined' ? (localStorage.getItem('access_token') || localStorage.getItem('token')) : null;
+            const response = await fetch(`${API_BASE_URL}/risk/bddk-export/${type}`, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+            });
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({}));
+                throw new Error(err.message || `Rapor alınamadı (HTTP ${response.status})`);
+            }
             const data = await response.json();
-            
-            // JSON verisini ekranda alert ile veya console ile gösterelim MVP için
-            console.log(`BDDK BVTS Export (${type}):`, data);
-            alert(`${type.toUpperCase()} BVTS raporu başarıyla üretildi. (Konsol'u kontrol edin)`);
-        } catch (error) {
-            alert('Rapor üretilirken hata oluştu.');
-        }
-    };
-
-    const handleMasakScan = async () => {
-        try {
-            const response = await fetch(`${API_BASE}/sanction/masak/scan`);
-            const data = await response.json();
-            alert(`MASAK ŞİB Taraması Tamamlandı.\nTespit Edilen Şüpheli İşlem: ${data.tespit_edilen_supheli_islem_sayisi}`);
-        } catch (error) {
-            alert('MASAK taramasında hata.');
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `BDDK_${type.toUpperCase()}_Raporu_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+            showToast(`${type.toUpperCase()} uyum raporu indirildi.`, 'success');
+        } catch (error: any) {
+            showToast(error?.message || 'Rapor üretilirken hata oluştu.', 'error');
         }
     };
 
@@ -57,25 +62,25 @@ export default function ExecutiveRiskCockpit() {
             <div className="flex items-center justify-between">
                 <div>
                     <h3 className="text-xl font-bold text-gray-900">Yönetim Kurulu Risk Kokpiti</h3>
-                    <p className="text-sm text-gray-500">Otonom Traffic Light Raporu ve Uyum Bildirimleri</p>
+                    <p className="text-sm text-gray-500">Otonom Erken Uyarı Raporu ve BDDK Uyum Cetvelleri</p>
                 </div>
                 <div className="flex gap-2">
                     <Button variant="secondary" onClick={() => handleExportBddk('lyo')}>
                         <span className="flex items-center gap-2">
                             <Download size={16} />
-                            BVTS LYO
+                            LYO Raporu
                         </span>
                     </Button>
                     <Button variant="secondary" onClick={() => handleExportBddk('npl')}>
                         <span className="flex items-center gap-2">
                             <Download size={16} />
-                            BVTS NPL
+                            TGA Raporu
                         </span>
                     </Button>
-                    <Button variant="danger" onClick={handleMasakScan}>
+                    <Button variant="outline" onClick={loadData}>
                         <span className="flex items-center gap-2">
-                            <ShieldCheck size={16} />
-                            MASAK ŞİB Tara
+                            <RefreshCw size={16} />
+                            Yenile
                         </span>
                     </Button>
                 </div>

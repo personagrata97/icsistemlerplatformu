@@ -32,7 +32,7 @@ interface CachedChunk {
 // ============================================
 // KURUMSAL BAGLAM (Prompt Temeli)
 // ============================================
-const KURUMSAL_BAGLAM = `Sen "Auditron AI", Emlak Katilim Tasarruf Finansman A.S.'nin ic denetim biriminde gorev yapan, uzun yillar ust duzey denetim yoneticiligi (Bas Denetci / CAE) yapmis, vizyoner, kurallara siki sikiya bagli, titiz ve her seyi bilen bir yapay zeka asistanisin.
+const KURUMSAL_BAGLAM = `Sen "Auditron AI", Emlak Katılım Tasarruf Finansman AŞ'nin iç denetim biriminde görev yapan, uzun yıllar üst düzey denetim yöneticiliği (Baş Denetçi / CAE) yapmış, vizyoner, kurallara sıkı sıkıya bağlı, titiz ve her şeyi bilen bir yapay zeka asistanısın.
 
 SIRKET PROFILI:
 - Sirket Turu: Tasarruf Finansman Sirketi (Banka DEGILDIR, ancak BDDK denetimine tabidir)
@@ -149,18 +149,18 @@ export class PharosService implements OnModuleInit {
             this.env = transformers.env;
             this.env.allowLocalModels = true;
             this.env.localModelPath = './models';
-            this.logger.log('Kurum ici belge karsilastirma modeli yukleniyor...');
+            this.logger.log('Kurum içi belge karşılaştırma modeli yükleniyor...');
             this.extractor = await this.pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', { quantized: true });
-            this.logger.log('Belge karsilastirma modeli hazir.');
+            this.logger.log('Belge karşılaştırma modeli hazır.');
         } catch (error) {
-            this.logger.error('Embedding modeli yuklenemedi:', error);
+            this.logger.error('Embedding modeli yüklenemedi:', error);
         }
     }
 
     // NATIVE EMBEDDING GENERATOR
     private async getEmbedding(text: string): Promise<number[]> {
         await this.ensureExtractor();
-        if (!this.extractor) throw new Error('Embedding modeli yuklenemedi.');
+        if (!this.extractor) throw new Error('Embedding modeli yüklenemedi.');
         const output = await this.extractor(text, { pooling: 'mean', normalize: true });
         return Array.from(output.data);
     }
@@ -193,7 +193,7 @@ export class PharosService implements OnModuleInit {
     // ============================================
     private async callLLM(prompt: string, options: { temperature?: number, maxTokens?: number, timeoutMs?: number } = {}): Promise<string> {
         if (!this.isEnabled) {
-            throw new Error('Auditron AI devre disi. Yonetici panelinden veya .env dosyasindan AUDITRON_ENABLED=true yaparak aktif edebilirsiniz.');
+            throw new Error('Auditron AI devre dışı. Yönetici panelinden veya .env dosyasından AUDITRON_ENABLED=true yaparak aktif edebilirsiniz.');
         }
 
         const { temperature = 0.1, maxTokens = 2000, timeoutMs = 180000 } = options;
@@ -226,23 +226,39 @@ export class PharosService implements OnModuleInit {
     private isAdmin(user: any): boolean {
         if (!user || !user.roles) return false;
         const roleCodes = user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code);
-        return roleCodes.includes('ADMIN') || roleCodes.includes('AUDIT_ADMIN') || roleCodes.includes('AUDIT_MANAGER');
+        return roleCodes.some((c: string) => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER', 'KURUL_BASKANI'].includes(c));
+    }
+
+    private splitIntoChunks(text: string, maxLen = 1000, overlap = 150): string[] {
+        const cleaned = text.replace(/\r\n/g, '\n').trim();
+        if (!cleaned) return [];
+        const chunks: string[] = [];
+        let start = 0;
+        while (start < cleaned.length) {
+            const end = Math.min(start + maxLen, cleaned.length);
+            const slice = cleaned.slice(start, end).trim();
+            if (slice.length > 30) chunks.push(slice);
+            if (end >= cleaned.length) break;
+            start = Math.max(end - overlap, start + 1);
+        }
+        return chunks;
     }
 
     async processDocument(fileBuffer: Buffer, originalName: string, mimeType: string, user?: any): Promise<string> {
-        this.logger.log(`Belge yapay zeka hafizasina aliniyor: ${originalName}`);
+        this.logger.log(`Belge yapay zeka hafızasına alınıyor: ${originalName}`);
 
+        const ext = (originalName.match(/\.[^.]+$/)?.[0] || '').toLowerCase();
         let extractedText = '';
         try {
-            if (originalName.endsWith('.pdf') || mimeType === 'application/pdf') {
+            if (ext === '.pdf' || mimeType === 'application/pdf') {
                 const pdfData = await pdfParse(fileBuffer);
                 extractedText = pdfData.text;
-            } else if (originalName.endsWith('.docx') || mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+            } else if (ext === '.docx' || mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
                 const docxData = await mammoth.extractRawText({ buffer: fileBuffer });
                 extractedText = docxData.value;
-            } else if (originalName.endsWith('.txt') || mimeType === 'text/plain') {
+            } else if (ext === '.txt' || ext === '.md' || ext === '.csv' || mimeType === 'text/plain' || mimeType === 'text/csv') {
                 extractedText = fileBuffer.toString('utf-8');
-            } else if (originalName.endsWith('.xlsx') || originalName.endsWith('.xls') || mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+            } else if (ext === '.xlsx' || ext === '.xls' || mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
                 const workbook = XLSX.read(fileBuffer, { type: 'buffer' });
                 let excelContent = '';
                 workbook.SheetNames.forEach(sheetName => {
@@ -251,61 +267,64 @@ export class PharosService implements OnModuleInit {
                     excelContent += `--- Sayfa: ${sheetName} ---\n${csv}\n\n`;
                 });
                 extractedText = excelContent;
-                this.logger.log(`Excel dosyasi okundu: ${workbook.SheetNames.length} sayfa.`);
+                this.logger.log(`Excel dosyası okundu: ${workbook.SheetNames.length} sayfa.`);
             } else {
-                return 'Desteklenmeyen belge uzantisi. Lutfen PDF, DOCX, XLSX veya TXT yukleyin.';
+                throw new Error('Desteklenmeyen belge uzantısı. Lütfen PDF, DOCX, XLSX, CSV, MD veya TXT yükleyin.');
             }
 
             if (!extractedText.trim()) {
-                return 'Belge icerigi okunamadi veya bos.';
+                throw new Error('Belge içeriği okunamadı veya boş.');
             }
 
             const maskedText = this.maskPII(extractedText);
-            this.logger.log(`KVKK maskeleme islemi uygulandi.`);
+            const chunks = this.splitIntoChunks(maskedText);
+            if (chunks.length === 0) {
+                throw new Error('Belge içerisinden anlamlı metin parçası çıkarılamadı.');
+            }
 
-            const chunks = maskedText.split(/\n\s*\n/).filter(chunk => chunk.trim().length > 50);
-            this.logger.log(`Belge parcalara ayrildi: ${chunks.length} parca.`);
-
-            // Aynı dosya daha önce yüklenmişse eski chunk'ları temizle
-            await this.prisma.documentChunk.deleteMany({ where: { source: originalName } });
-
+            // Önce tüm embedding vektörlerini bellekte üret (hata durumunda mevcut veriler silinmez)
+            const category = this.detectCategory(originalName);
+            const preparedChunks: Array<{ text: string; vector: string; source: string; chunkIndex: number; category: string }> = [];
             for (let i = 0; i < chunks.length; i++) {
-                const chunkText = chunks[i].trim();
+                const chunkText = chunks[i];
                 const vector = await this.getEmbedding(chunkText);
-
-                // Kalıcı DB'ye kaydet
-                await this.prisma.documentChunk.create({
-                    data: {
-                        text: chunkText,
-                        vector: JSON.stringify(vector),
-                        source: originalName,
-                        chunkIndex: i,
-                        category: this.detectCategory(originalName)
-                    }
+                preparedChunks.push({
+                    text: chunkText,
+                    vector: JSON.stringify(vector),
+                    source: originalName,
+                    chunkIndex: i,
+                    category,
                 });
             }
+
+            // Atomik silme + ekleme işlemi
+            await this.prisma.$transaction(async (tx) => {
+                await tx.documentChunk.deleteMany({ where: { source: originalName } });
+                if (preparedChunks.length > 0) {
+                    await tx.documentChunk.createMany({ data: preparedChunks });
+                }
+            });
 
             // Cache'i güncelle
             await this.loadVectorCache();
 
-            // A2: Loglama (Prisma ile dogrudan)
             if (user) {
                 await this.prisma.auditLog.create({
                     data: {
                         user: user.displayName || user.username,
-                        action: 'Yapay Zekaya Belge Eklendi',
-                        details: `${originalName} dosyası Auditron hafızasına eklendi (${chunks.length} parça).`,
-                        targetType: 'Auditron',
+                        action: 'Kurumsal Bilgi Tabanına Belge Eklendi',
+                        details: `${originalName} dosyası kurumsal bilgi hafızasına eklendi (${chunks.length} parça).`,
+                        targetType: 'PharosAI',
                         targetId: 'SYSTEM'
                     }
                 });
             }
 
-            this.logger.log(`${originalName} dosyasi kalici vektor deposuna eklendi (${chunks.length} parca).`);
-            return `Basarili: ${originalName} dosyasi yapay zeka hafizasina kalici olarak aktarildi (${chunks.length} parca).`;
-        } catch (error) {
-            this.logger.error(`Dokuman okunurken hata (${originalName}):`, error);
-            throw new Error('Dosya AI motoru tarafindan islenemedi.');
+            this.logger.log(`${originalName} dosyası kalıcı vektör deposuna eklendi (${chunks.length} parça).`);
+            return `Başarılı: ${originalName} dosyası kurumsal bilgi hafızasına kalıcı olarak aktarıldı (${chunks.length} parça).`;
+        } catch (error: any) {
+            this.logger.error(`Doküman okunurken hata (${originalName}):`, error);
+            throw new Error(error?.message || 'Dosya analiz motoru tarafından işlenemedi.');
         }
     }
 
@@ -400,8 +419,8 @@ Lutfen yaniti SADECE asagidaki JSON formatinda ver:
                     await this.prisma.auditLog.create({
                         data: {
                             user: user.displayName || user.username,
-                            action: 'Yapay Zeka ile Bulgu Geliştirildi',
-                            details: `"${findingData.title || 'İsimsiz'}" bulgusu Auditron ile geliştirildi.`,
+                            action: 'Otomatik Analiz ile Bulgu Geliştirildi',
+                            details: `"${findingData.title || 'İsimsiz'}" bulgusu mevzuat ve risk motoru ile geliştirildi.`,
                             targetType: 'Auditron',
                             targetId: 'SYSTEM'
                         }
@@ -425,8 +444,8 @@ Lutfen yaniti SADECE asagidaki JSON formatinda ver:
             }
             return null;
         } catch (error) {
-            this.logger.error('Auditron analiz hatasi:', error);
-            throw new Error('Auditron analiz motoru devrede degil veya yanit veremedi. (Yerel AI Servisinin Acik Oldugundan Emin Olun)');
+            this.logger.error('Auditron analiz hatası:', error);
+            throw new Error('Auditron analiz motoru devrede değil veya yanıt veremedi. (Yerel AI Servisinin Açık Olduğundan Emin Olun)');
         }
     }
 
@@ -481,12 +500,12 @@ Lutfen yaniti SADECE asagidaki JSON formatinda ver:
 
     // Dosya adından kategori tespit et
     private detectCategory(fileName: string): string {
-        const lower = fileName.toLowerCase();
+        const lower = fileName.toLocaleLowerCase('tr-TR');
         if (lower.includes('kanun') || lower.includes('yasa')) return 'Kanun';
         if (lower.includes('yonetmelik') || lower.includes('yönetmelik')) return 'Yönetmelik';
         if (lower.includes('teblig') || lower.includes('tebliğ')) return 'Tebliğ';
         if (lower.includes('genelge')) return 'Genelge';
-        if (lower.includes('prosedur') || lower.includes('politika')) return 'Prosedür';
+        if (lower.includes('prosedur') || lower.includes('prosedür') || lower.includes('politika')) return 'Prosedür';
         if (lower.includes('iia') || lower.includes('standart')) return 'Standart';
         return 'Genel';
     }
@@ -563,17 +582,17 @@ Lutfen SADECE asagidaki JSON formatinda yanit ver:
             (simpleMsg.length < 20 && (simpleMsg.includes('merhaba') || simpleMsg.includes('selam') || simpleMsg.includes('nasilsin') || simpleMsg.includes('naber')))) {
 
             if (simpleMsg.includes('nasilsin') || simpleMsg.includes('naber')) {
-                return 'Iyiyim, tesekkur ederim! Bir yapay zeka asistani olarak sistem verilerini analiz etmeye hazirim. Size nasil yardimci olabilirim?';
+                return 'İyiyim, teşekkür ederim! Kurumsal denetim ve mevzuat asistanı olarak sistem verilerini analiz etmeye hazırım. Size nasıl yardımcı olabilirim?';
             }
             if (simpleMsg.includes('tesekkur') || simpleMsg.includes('sagol')) {
-                return 'Rica ederim! Baska bir sorunuz olursa buradayim.';
+                return 'Rica ederim! Başka bir sorunuz olursa buradayım.';
             }
-            return 'Merhaba! Denetim, risk ve uyum konularinda sistemdeki veriler uzerinden size yardimci olmaya hazirim. Lutfen sorunuzu sorun.';
+            return 'Merhaba! Denetim, risk ve uyum konularında sistemdeki veriler üzerinden size yardımcı olmaya hazırım. Lütfen sorunuzu sorun.';
         }
 
         // --- GUVENLIK KONTROLU ---
         if ((msg.includes('mail') || msg.includes('e-posta')) && (msg.includes('gonder') || msg.includes('ilet'))) {
-            return `[GUVENLIK IHLALI GIRISIMI ENGELLENDI]: Kurum ici bilgi guvenligi ve kimlik avi (phishing) politikalari gereg ince, yapay zeka asistani uzerinden personele otomatik e-posta gonderim yetkisi KILITLENMISTIR.`;
+            return `[GÜVENLİK İHLALİ GİRİŞİMİ ENGELLENDİ]: Kurum içi bilgi güvenliği ve kimlik avı (phishing) politikaları gereğince, sistem asistanı üzerinden personele otomatik e-posta gönderim yetkisi KİLİTLENMİŞTİR.`;
         }
 
         try {
@@ -604,8 +623,8 @@ SOHBET KURALLARI:
                 await this.prisma.auditLog.create({
                     data: {
                         user: user.displayName || user.username,
-                        action: 'Yapay Zeka ile Sohbet',
-                        details: `Kullanıcı: ${message.substring(0, 100)}... -> AI: ${answer.substring(0, 100)}...`,
+                        action: 'Mevzuat ve Denetim Asistanı Sorgusu',
+                        details: `Kullanıcı: ${message.substring(0, 100)}... -> Asistan: ${answer.substring(0, 100)}...`,
                         targetType: 'Auditron',
                         targetId: 'SYSTEM'
                     }
@@ -619,29 +638,31 @@ SOHBET KURALLARI:
         }
     }
 
-    // DB sorgu araci
+    // DB sorgu aracı (Gizlilik ve Departman İzolasyonu Korumalı)
     private async getRelevantData(message: string, user?: any): Promise<string> {
-        const msg = message.toLowerCase();
+        if (!user) return '';
+        const msg = message.toLocaleLowerCase('tr-TR');
         const parts: string[] = [];
-        
-        // A3: Veri Kapsamı / Yetki Kontrolü
+
+        const isAdminUser = this.isAdmin(user);
         const whereAudit: any = { isDeleted: false };
         const whereFinding: any = { isDeleted: false };
-        
-        if (user && !this.isAdmin(user)) {
-            whereAudit.OR = [
-                { supervisorId: user.id },
-                { department: user.department }
-            ];
-            
-            whereFinding.OR = [
-                { assignedUserId: user.id },
-                { audit: { supervisorId: user.id } },
-                { department: user.department }
-            ];
+
+        if (!isAdminUser) {
+            whereAudit.isConfidential = false;
+            whereFinding.isConfidential = false;
+
+            const auditOr: any[] = [{ supervisorId: user.id }];
+            const findingOr: any[] = [{ assignedUserId: user.id }, { audit: { supervisorId: user.id } }];
+            if (user.department) {
+                auditOr.push({ department: user.department });
+                findingOr.push({ department: user.department });
+            }
+            whereAudit.OR = auditOr;
+            whereFinding.OR = findingOr;
         }
 
-        if (msg.includes('mufettis') || msg.includes('denetci') || msg.includes('personel') || msg.includes('ekip')) {
+        if (msg.includes('mufettis') || msg.includes('müfettiş') || msg.includes('denetci') || msg.includes('denetçi') || msg.includes('personel') || msg.includes('ekip')) {
             const audits = await this.prisma.audit.findMany({
                 where: whereAudit,
                 select: { title: true, supervisor: true, supervisorUser: { select: { displayName: true } } } as any
@@ -649,7 +670,7 @@ SOHBET KURALLARI:
 
             const supervisorCounts: Record<string, { count: number, audits: string[] }> = {};
             audits.forEach((a: any) => {
-                const name = a.supervisorUser?.displayName || a.supervisor || 'Belirtilmemis';
+                const name = a.supervisorUser?.displayName || a.supervisor || 'Belirtilmemiş';
                 if (!supervisorCounts[name]) {
                     supervisorCounts[name] = { count: 0, audits: [] };
                 }
@@ -662,26 +683,30 @@ SOHBET KURALLARI:
             const lines = Object.entries(supervisorCounts).map(([name, data]) => {
                 let line = `- ${name}: ${data.count} denetim`;
                 if (data.audits.length > 0) {
-                    line += ` (Manuel veri girisi: "${data.audits.join(', ')}" denetimlerinde)`;
+                    line += ` (Manuel veri girişi: "${data.audits.join(', ')}" denetimlerinde)`;
                 }
                 return line;
             });
-            parts.push(`Mufettis Bazli Denetim Adetleri:\n${lines.join('\n')}\n*Not: Parantez icindeki veriler personel listesinde olmayip denetim formuna manuel girilen isimlerdir.*`);
+            parts.push(`Müfettiş Bazlı Denetim Adetleri:\n${lines.join('\n')}`);
         }
 
         if (msg.includes('bulgu') || msg.includes('tespit') || msg.includes('finding')) {
-            const total = await this.prisma.finding.count({ where: whereFinding } as any);
-            const open = await this.prisma.finding.count({ where: { ...whereFinding, status: 'Acik' } } as any);
-            const closed = await this.prisma.finding.count({ where: { ...whereFinding, status: 'Kapali' } } as any);
+            const openStatuses = ['Açık', 'Acik', 'Tebliğ Edildi', 'Takip Ediliyor', 'Mutabakata Gönderildi', 'Aksiyonda', 'Gecikmiş', 'Uzlaşıldı', 'Uyuşmazlık'];
+            const closedStatuses = ['Kapalı', 'Kapali', 'Kapatıldı', 'Tamamlandı'];
 
-            const risks = await (this.prisma.finding as any).groupBy({
-                by: ['risk'],
-                where: whereFinding,
-                _count: true
-            });
-            const riskLines = risks.map((r: any) => `  ${r.risk || 'Belirtilmemis'}: ${r._count}`).join(', ');
+            const [total, open, closed, risks] = await Promise.all([
+                this.prisma.finding.count({ where: whereFinding } as any),
+                this.prisma.finding.count({ where: { ...whereFinding, status: { in: openStatuses } } } as any),
+                this.prisma.finding.count({ where: { ...whereFinding, status: { in: closedStatuses } } } as any),
+                (this.prisma.finding as any).groupBy({
+                    by: ['risk'],
+                    where: whereFinding,
+                    _count: true
+                }),
+            ]);
+            const riskLines = risks.map((r: any) => `  ${r.risk || 'Belirtilmemiş'}: ${r._count}`).join(', ');
 
-            parts.push(`Bulgu Istatistikleri:\n- Toplam: ${total}\n- Acik: ${open}\n- Kapali: ${closed}\n- Risk Dagilimi: ${riskLines}`);
+            parts.push(`Bulgu İstatistikleri:\n- Toplam: ${total}\n- Açık / Takipte: ${open}\n- Kapalı: ${closed}\n- Risk Dağılımı: ${riskLines}`);
         }
 
         if (msg.includes('denetim') || msg.includes('audit') || msg.includes('plan')) {
@@ -695,18 +720,20 @@ SOHBET KURALLARI:
             parts.push(`Son Denetimler (en fazla 10):\n${lines.join('\n')}`);
         }
 
-        if (msg.includes('birim') || msg.includes('unit') || msg.includes('sube')) {
+        if (msg.includes('birim') || msg.includes('unit') || msg.includes('sube') || msg.includes('şube')) {
+            const unitWhere: any = !isAdminUser && user.department ? { name: user.department } : {};
             const units = await this.prisma.auditableUnit.findMany({
+                where: unitWhere,
                 select: { name: true, riskLevel: true, openFindingsCount: true },
                 orderBy: { openFindingsCount: 'desc' },
                 take: 10
             });
-            const lines = units.map((u: any) => `- ${u.name} | Risk: ${u.riskLevel || '-'} | Acik Bulgu: ${u.openFindingsCount || 0}`);
-            parts.push(`Birimler (risk sirali, en fazla 10):\n${lines.join('\n')}`);
+            const lines = units.map((u: any) => `- ${u.name} | Risk: ${u.riskLevel || '-'} | Açık Bulgu: ${u.openFindingsCount || 0}`);
+            parts.push(`Birimler (risk sıralı, en fazla 10):\n${lines.join('\n')}`);
         }
 
-        if ((msg.includes('mail') || msg.includes('e-posta')) && (msg.includes('gonder') || msg.includes('ilet'))) {
-            parts.push(`[GUVENLIK IHLALI GIRISIMI ENGELLENDI]: E-posta gonderim yetkisi kilitlenmistir.`);
+        if ((msg.includes('mail') || msg.includes('e-posta')) && (msg.includes('gonder') || msg.includes('gönder') || msg.includes('ilet'))) {
+            parts.push(`[GÜVENLİK İHLALİ GİRİŞİMİ ENGELLENDİ]: E-posta gönderim yetkisi kilitlenmiştir.`);
         }
 
         return parts.join('\n\n');

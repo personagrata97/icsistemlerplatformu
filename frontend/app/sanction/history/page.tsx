@@ -8,8 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import CustomSelect from '@/components/ui/CustomSelect';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { Clock, Activity, ShieldCheck, ShieldAlert, User } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/Toast';
@@ -19,7 +18,7 @@ import Pagination from '@/components/ui/Pagination';
 function SanctionHistoryPageContent() {
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
-    const [triggerFilter, setTriggerFilter] = useState('ALL');
+    const [triggerFilter, setTriggerFilter] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
     const [history, setHistory] = useState<any[]>([]);
     const [page, setPage] = useState(1);
@@ -29,12 +28,13 @@ function SanctionHistoryPageContent() {
     const loadData = async () => {
         setLoading(true);
         try {
-            const data = await sanctionApi.getHistory({ page, pageSize });
+            const trigger = triggerFilter.length === 1 ? triggerFilter[0] : undefined;
+            const data = await sanctionApi.getHistory({ page, pageSize, search: searchTerm || undefined, trigger });
             const items = data?.items || (Array.isArray(data) ? data : []);
             setHistory(items);
-            setTotal(data?.total || items.length || 0);
-        } catch (e) {
-            showToast('Geçmiş verileri yüklenemedi', 'error');
+            setTotal(data?.total ?? items.length ?? 0);
+        } catch (e: any) {
+            showToast(e?.message || 'Geçmiş verileri yüklenemedi', 'error');
             setHistory([]);
             setTotal(0);
         } finally {
@@ -46,9 +46,18 @@ function SanctionHistoryPageContent() {
         loadData();
     }, [searchTerm, triggerFilter, page]);
 
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm, triggerFilter]);
+
     const filteredHistory = history.filter(h => {
-        if (triggerFilter !== 'ALL' && !h.tetikleyici.includes(triggerFilter)) return false;
-        if (searchTerm && !h.tetikleyici.toLowerCase().includes(searchTerm.toLowerCase()) && !h.calistiran.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+        const tetik = String(h.tetikleyici || '').toUpperCase();
+        const calistiran = String(h.calistiran || '');
+        if (triggerFilter.length > 0 && !triggerFilter.some(f => tetik.includes(f.toUpperCase()))) return false;
+        if (searchTerm) {
+            const q = searchTerm.toLocaleLowerCase('tr-TR');
+            if (!String(h.tetikleyici || '').toLocaleLowerCase('tr-TR').includes(q) && !calistiran.toLocaleLowerCase('tr-TR').includes(q)) return false;
+        }
         return true;
     });
 
@@ -61,25 +70,38 @@ function SanctionHistoryPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 filters={
-                    <FilterDropdown
+                    <DataFilterPanel
+                        data={history}
                         label="Filtrele"
-                        activeCount={triggerFilter !== 'ALL' ? 1 : 0}
-                        onClear={() => setTriggerFilter('ALL')}
-                    >
-                        <div>
-                            <label className="form-label mb-1">Tetikleyici Türü</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Tetikleyiciler' },
-                                    { value: 'PERİYODİK', label: 'Periyodik Otomatik Portföy' },
-                                    { value: 'ANLIK', label: 'Anlık Manuel Tarama' },
-                                    { value: 'YENİ MÜŞTERİ', label: 'Yeni Müşteri Entegrasyonu' },
-                                ]}
-                                value={triggerFilter}
-                                onChange={(val) => setTriggerFilter(val as string)}
-                            />
-                        </div>
-                    </FilterDropdown>
+                        onClear={() => {
+                            setTriggerFilter([]);
+                            setSearchTerm('');
+                        }}
+                        fields={[
+                            {
+                                id: 'tetikleyici',
+                                label: 'Tetikleyici Türü',
+                                placeholder: 'Tüm Tetikleyiciler',
+                                accessor: 'tetikleyici',
+                                value: triggerFilter,
+                                onChange: setTriggerFilter,
+                                baseOptions: [
+                                    { value: 'PERIYODIK', label: 'Periyodik Otomatik Portföy' },
+                                    { value: 'MANUEL', label: 'Anlık Manuel Tarama' },
+                                    { value: 'PEP_KONTROL', label: 'PEP Kontrolü' },
+                                    { value: 'YENI_MUSTERI', label: 'Yeni Müşteri Entegrasyonu' },
+                                    { value: 'LISTE_GUNCELLEME', label: 'Liste Güncelleme Taraması' },
+                                ],
+                                labelMap: {
+                                    PERIYODIK: 'Periyodik Otomatik Portföy',
+                                    MANUEL: 'Anlık Manuel Tarama',
+                                    PEP_KONTROL: 'PEP Kontrolü',
+                                    YENI_MUSTERI: 'Yeni Müşteri Entegrasyonu',
+                                    LISTE_GUNCELLEME: 'Liste Güncelleme Taraması',
+                                }
+                            }
+                        ]}
+                    />
                 }
             />
 
@@ -104,7 +126,7 @@ function SanctionHistoryPageContent() {
                         width: '140px',
                         align: 'right',
                         render: (item: any) => (
-                            <span className="font-mono text-xs font-bold text-gray-800 bg-gray-100 px-2.5 py-1 rounded">
+                            <span className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 px-2.5 py-1 rounded">
                                 {item.taranan?.toLocaleString('tr-TR')}
                             </span>
                         )
@@ -123,7 +145,7 @@ function SanctionHistoryPageContent() {
                         header: 'Zaman Damgası',
                         width: '160px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 font-mono">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
                                 <Clock size={13} className="text-gray-400" />
                                 <span>{item.baslangic}</span>
                             </div>
@@ -134,7 +156,7 @@ function SanctionHistoryPageContent() {
                         header: 'İşlem Süresi',
                         width: '110px',
                         render: (item: any) => (
-                            <span className="font-mono text-xs text-gray-500">{item.sure}</span>
+                            <span className="tabular-nums text-xs text-gray-500">{item.sure}</span>
                         )
                     },
                     {
@@ -150,11 +172,16 @@ function SanctionHistoryPageContent() {
                     }
                 ]}
                 data={filteredHistory}
+                loading={loading}
+                paginated={false}
                 rowKey="id"
+                searchTerm={searchTerm}
+                hasActiveFilters={Boolean(searchTerm.trim() || triggerFilter.length > 0)}
+                onClearFilters={() => { setTriggerFilter([]); setSearchTerm(''); }}
             />
             <Pagination
                 currentPage={page}
-                totalItems={total || filteredHistory.length}
+                totalItems={total}
                 itemsPerPage={pageSize}
                 onPageChange={setPage}
             />
@@ -165,7 +192,7 @@ function SanctionHistoryPageContent() {
 
 export default function SanctionHistoryPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <SanctionHistoryPageContent />
         </RequireRole>
     );

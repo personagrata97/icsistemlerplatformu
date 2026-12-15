@@ -32,7 +32,7 @@ describe('Risk Engine Calculators - Mevzuat Sınır & Eşik Testleri (Boundary S
     // ─── 1. TOPLAM FİNANSMAN LİMİTİ (%200 SINIRI & %170 ERKEN UYARI) ───────────
     describe('FinancingLimitCalculator (Yasal Limit %200, Erken Uyarı %170)', () => {
         it('Sınırın altı (%169): GREEN dönmelidir', async () => {
-            // Taban Tutar (Fon Havuzu 100M + Özkaynak 0) = 100M
+            // Taban Tutar (Fon Havuzu 100M + Öz Kaynak 0) = 100M
             // Sağlanan Finansman = 169M -> Kullanım Oranı %169
             mockPrisma.sozlesme.findMany.mockImplementation(({ where }: any) => {
                 if (where?.teslim_tarihi_gerceklesen) {
@@ -109,10 +109,10 @@ describe('Risk Engine Calculators - Mevzuat Sınır & Eşik Testleri (Boundary S
         });
     });
 
-    // ─── 2. ÖZKAYNAK YETERLİLİK ORANI (ASGARİ %3 SINIRI & %5 ERKEN UYARI) ──────
+    // ─── 2. ÖZ KAYNAK YETERLİLİK ORANI (ASGARİ %3 SINIRI & %5 ERKEN UYARI) ──────
     describe('EquityRatioCalculator (Asgari Sınır %3, Erken Uyarı %5)', () => {
         it('Yasal sınır altı (%2.9): RED (YASAL İHLAL) dönmelidir', async () => {
-            // Toplam Sözleşme = 100M, Özkaynak = 2.9M -> Oran %2.9
+            // Toplam Sözleşme = 100M, Öz Kaynak = 2.9M -> Oran %2.9
             mockPrisma.sozlesme.findMany.mockResolvedValue([
                 { toplam_tutar: '100000000' }
             ]);
@@ -165,16 +165,18 @@ describe('Risk Engine Calculators - Mevzuat Sınır & Eşik Testleri (Boundary S
     // ─── 3. DIŞ MALİ YÜKÜMLÜLÜK ORANI (%30 ÜST SINIRI & %25 ERKEN UYARI) ──────
     describe('FinancialLiabilityCalculator (%30 Üst Sınır)', () => {
         it('Sınırın altı (%24.9): GREEN dönmelidir', async () => {
-            // Özkaynak = 100M. Dış borçlama = toplamFinansman * 0.15.
-            // Portföy = 166M -> Dış Borç = 24.9M -> Borç/Özkaynak = %24.9
+            // Öz Kaynak = 100M. Gerçek kısa vadeli dış yükümlülük = 24.9M -> Borç/Öz Kaynak = %24.9
             mockPrisma.sozlesme.findMany.mockResolvedValue([
                 { toplam_tutar: '166000000', durum: 'AKTIF' }
             ]);
+            mockPrisma.likiditePozisyonu.findFirst.mockResolvedValue({
+                kisa_vadeli_yukumluluk: '24900000',
+            });
 
             const calc = new FinancialLiabilityCalculator(mockPrisma);
             const result = await calc.calculate();
 
-            expect(result.deger).toBeLessThan(25);
+            expect(result.deger).toBeCloseTo(24.9, 1);
             expect(result.risk_seviyesi).toBe('GREEN');
         });
 
@@ -182,6 +184,9 @@ describe('Risk Engine Calculators - Mevzuat Sınır & Eşik Testleri (Boundary S
             mockPrisma.sozlesme.findMany.mockResolvedValue([
                 { toplam_tutar: '199000000', durum: 'AKTIF' }
             ]);
+            mockPrisma.likiditePozisyonu.findFirst.mockResolvedValue({
+                kisa_vadeli_yukumluluk: '29900000',
+            });
 
             const calc = new FinancialLiabilityCalculator(mockPrisma);
             const result = await calc.calculate();
@@ -195,6 +200,9 @@ describe('Risk Engine Calculators - Mevzuat Sınır & Eşik Testleri (Boundary S
             mockPrisma.sozlesme.findMany.mockResolvedValue([
                 { toplam_tutar: '201000000', durum: 'AKTIF' }
             ]);
+            mockPrisma.likiditePozisyonu.findFirst.mockResolvedValue({
+                kisa_vadeli_yukumluluk: '30100000',
+            });
 
             const calc = new FinancialLiabilityCalculator(mockPrisma);
             const result = await calc.calculate();

@@ -1,6 +1,8 @@
 'use client';
 
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
+import { BarChart3 } from 'lucide-react';
+import SectionCard from '@/components/ui/SectionCard';
 
 interface LiquidityStressChartProps {
     data: Array<{
@@ -30,8 +32,11 @@ export default function LiquidityStressChart({ data }: LiquidityStressChartProps
     };
 
     return (
-        <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Likidite Stres Testi (LCR)</h3>
+        <SectionCard
+            title="Likidite Stres Testi (LCR)"
+            icon={<BarChart3 size={16} />}
+            compact
+        >
             <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={formattedData}>
@@ -54,6 +59,6 @@ export default function LiquidityStressChart({ data }: LiquidityStressChartProps
             <div className="mt-4 text-sm text-gray-500">
                 <p>* LCR {'>'} 1.0 olması beklenir (Yeşil bölge).</p>
             </div>
-        </div>
+        </SectionCard>
     );
 }

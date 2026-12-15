@@ -11,6 +11,10 @@ import { ForbiddenException, ConflictException } from '@nestjs/common';
 import * as fs from 'fs';
 
 jest.mock('fs');
+jest.mock('bcrypt', () => ({
+    compare: jest.fn(),
+    hash: jest.fn(),
+}));
 
 describe('AuditService Core Logic & Controls', () => {
     let service: AuditService;
@@ -31,9 +35,14 @@ describe('AuditService Core Logic & Controls', () => {
         },
         finding: {
             count: jest.fn(),
+            findUnique: jest.fn(),
         },
         auditWorkpaper: {
             count: jest.fn(),
+        },
+        auditTeamMember: {
+            findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }),
+            findMany: jest.fn().mockResolvedValue([{ userId: 'user-admin-1' }]),
         },
     };
 
@@ -131,12 +140,30 @@ describe('AuditService Core Logic & Controls', () => {
     });
 
     describe('Audit Reporting Verification', () => {
-        it('should block transition to Raporlandı if no approved findings exist', async () => {
+        it('should block transition to Raporlandı if unapproved/draft findings exist', async () => {
             mockPrisma.audit.findUnique.mockResolvedValue({ id: 'a1', status: 'Devam Ediyor' });
-            mockPrisma.finding.count.mockResolvedValue(0);
+            mockPrisma.finding.count.mockResolvedValue(2);
 
             await expect(service.updateAudit('a1', { status: 'Raporlandı', statusJustification: 'Test' }, mockUser))
-                .rejects.toThrow('en az bir onaylanmış bulgu gereklidir');
+                .rejects.toThrow('onaylanmamış');
+        });
+    });
+
+    describe('Finding Evidence IDOR & Path Traversal Protection', () => {
+        it('should block directory traversal attempts in getFindingEvidencePath', async () => {
+            await expect(service.getFindingEvidencePath('f1', '../secret.pdf'))
+                .rejects.toThrow(ForbiddenException);
+        });
+
+        it('should block cross-finding IDOR when evidence belongs to a different finding', async () => {
+            mockPrisma.finding.findUnique.mockResolvedValue({
+                id: 'f1',
+                conciliation: { evidencePath: 'f1_123_legit.pdf' },
+                evidence: null,
+                followUps: [],
+            });
+            await expect(service.getFindingEvidencePath('f1', 'f2_999_other_finding.pdf'))
+                .rejects.toThrow(ForbiddenException);
         });
     });
 });

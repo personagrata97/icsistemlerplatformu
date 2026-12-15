@@ -14,17 +14,18 @@ import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { riskApi } from '@/lib/risk-api';
 import {
     Layers, Shield, RefreshCw, BarChart2
 } from 'lucide-react';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function RiskInventoryPage() {
     return (
-        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICI', 'ADMIN', 'SUPER_ADMIN', 'BIRIM_KULLANICISI']}>
+        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'BIRIM_KULLANICISI', 'AUDIT_UNIT']}>
             <RiskInventoryContent />
         </RequireRole>
     );
@@ -46,10 +47,10 @@ function RiskInventoryContent() {
         setLoading(true);
         try {
             const data = await riskApi.getKpis();
-            setKpiList(Array.isArray(data) ? data : (data?.items || []));
+            setKpiList(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error('Risk envanteri yükleme hatası:', error);
-            showToast('Risk envanteri verileri yüklenirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Risk envanteri verileri yüklenirken hata oluştu.'), 'error');
             setKpiList([]);
         } finally {
             setLoading(false);
@@ -60,6 +61,10 @@ function RiskInventoryContent() {
         loadKpis();
     }, []);
 
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, selectedCategory]);
+
     const clearFilters = () => {
         setSearchTerm('');
         setSelectedCategory([]);
@@ -69,9 +74,9 @@ function RiskInventoryContent() {
         const name = k.kpi_adi || k.name || '';
         const code = k.kpi_kodu || k.code || '';
         const category = k.kategori || k.category || '';
-        const q = searchTerm.toLowerCase();
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
 
-        const matchesSearch = name.toLowerCase().includes(q) || code.toLowerCase().includes(q);
+        const matchesSearch = name.toLocaleLowerCase('tr-TR').includes(q) || code.toLocaleLowerCase('tr-TR').includes(q);
         const matchesCategory = selectedCategory.length === 0 || selectedCategory.includes(category);
 
         return matchesSearch && matchesCategory;
@@ -116,7 +121,7 @@ function RiskInventoryContent() {
             header: 'Eşik Değer',
             sortable: true,
             render: (row: any) => (
-                <span className="font-mono text-xs font-bold text-slate-800">{row.esik_deger || row.threshold || '-'}</span>
+                <span className="tabular-nums text-xs font-bold text-slate-800">{row.esik_deger || row.threshold || '-'}</span>
             )
         },
         {
@@ -166,27 +171,26 @@ function RiskInventoryContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadKpis}
                 filters={
-                    <FilterDropdown
+                    <DataFilterPanel
+                        data={kpiList}
                         label="Filtrele"
-                        activeCount={selectedCategory.length}
                         onClear={clearFilters}
-                    >
-                        <div className="space-y-4 min-w-[220px]">
-                            <CustomSelect
-                                label="Kategori"
-                                placeholder="Tümü"
-                                isMulti
-                                value={selectedCategory}
-                                onChange={(val) => setSelectedCategory(val as string[])}
-                                options={[
+                        fields={[
+                            {
+                                id: 'kategori',
+                                label: 'Kategori',
+                                accessor: (k: any) => k.kategori || k.category || '',
+                                value: selectedCategory,
+                                onChange: setSelectedCategory,
+                                baseOptions: [
                                     { value: 'Likidite', label: 'Likidite Riskleri' },
                                     { value: 'Piyasa', label: 'Piyasa & Faiz Riski' },
                                     { value: 'Kredi', label: 'Kredi Riski' },
-                                    { value: 'Operasyonel', label: 'Operasyonel Risk' }
-                                ]}
-                            />
-                        </div>
-                    </FilterDropdown>
+                                    { value: 'Operasyonel', label: 'Operasyonel Risk' },
+                                ],
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -204,7 +208,11 @@ function RiskInventoryContent() {
                         data={paginatedItems}
                         columns={columns}
                         loading={loading}
+                        paginated={false}
                         rowKey="kpi_kodu"
+                        searchTerm={searchTerm}
+                        hasActiveFilters={isFiltered}
+                        onClearFilters={clearFilters}
                     />
                     <Pagination
                         currentPage={currentPage}

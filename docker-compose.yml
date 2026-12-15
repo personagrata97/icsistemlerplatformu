@@ -1,23 +1,25 @@
-version: '3.8'
+# ==============================================================================
+# Emlak Katılım Tasarruf Finansman A.Ş. — İç Sistemler Platformu
+# Kurumsal Üretim Docker Compose Yapılandırması
+# Kullanım: cp .env.example .env (sırları doldurun) -> docker compose up -d --build
+# ==============================================================================
 
 services:
   # ===========================================
-  # PostgreSQL Veritabanı
+  # PostgreSQL 15 Veritabanı
   # ===========================================
   postgres:
     image: postgres:15-alpine
     container_name: icsistemler_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: icsistemler
-      POSTGRES_PASSWORD: icsistemler_secure_2026
-      POSTGRES_DB: icsistemler_db
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${POSTGRES_USER:-icsistemler}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD ortam degiskeni .env icinde tanimlanmalidir}
+      POSTGRES_DB: ${POSTGRES_DB:-icsistemler_db}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U icsistemler -d icsistemler_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-icsistemler} -d ${POSTGRES_DB:-icsistemler_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -29,24 +31,46 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        DB_PROVIDER: postgresql
     container_name: icsistemler_backend
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: "postgresql://icsistemler:icsistemler_secure_2026@postgres:5432/icsistemler_db?schema=public"
-      JWT_SECRET: "${JWT_SECRET:-icsistemler-jwt-secret-production-degistir}"
-      JWT_ACCESS_EXPIRATION: "15m"
-      JWT_REFRESH_EXPIRATION: "7d"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-icsistemler}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD zorunludur}@postgres:5432/${POSTGRES_DB:-icsistemler_db}?schema=public"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET ortam degiskeni .env icinde tanimlanmalidir}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY ortam degiskeni .env icinde tanimlanmalidir}
+      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-15m}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-7d}
       NODE_ENV: production
       PORT: 3001
-      CORS_ORIGIN: "http://localhost:3010,http://localhost:3000"
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3010}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      LDAP_ENABLED: ${LDAP_ENABLED:-false}
+      LDAP_URL: ${LDAP_URL:-}
+      LDAP_BASE_DN: ${LDAP_BASE_DN:-}
+      LDAP_BIND_DN: ${LDAP_BIND_DN:-}
+      LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:-}
+      OLLAMA_HOST: ${OLLAMA_HOST:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:32b}
     ports:
       - "3001:3001"
     volumes:
       - uploads_data:/app/uploads
       - private_uploads_data:/app/private_uploads
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3001/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
 
   # ===========================================
   # Next.js Frontend
@@ -55,12 +79,17 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001/api/v1}
+        NEXT_PUBLIC_ETHICS_URL: ${NEXT_PUBLIC_ETHICS_URL:-}
+        NEXT_PUBLIC_ETHICS_HOST: ${NEXT_PUBLIC_ETHICS_HOST:-etik.emlakkatilimtfs.com.tr}
     container_name: icsistemler_frontend
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     environment:
-      NEXT_PUBLIC_API_URL: "http://localhost:3001/api/v1"
+      INTERNAL_API_URL: "http://backend:3001"
       NODE_ENV: production
     ports:
       - "3010:3000"

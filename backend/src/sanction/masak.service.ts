@@ -26,9 +26,11 @@ export class MasakService {
                     gte: 500000, 
                 },
             },
+            orderBy: { tarih: 'desc' },
+            take: 500,
             include: {
                 sozlesme: {
-                    include: { musteri: true }
+                    include: { musteri: { select: { ad_soyad: true } } }
                 }
             }
         });
@@ -36,17 +38,18 @@ export class MasakService {
         const raporListesi = [];
 
         for (const islem of supheliIslemler) {
+            const musteriAdi = islem.sozlesme?.musteri?.ad_soyad || 'Bilinmeyen Müşteri';
             raporListesi.push({
                 hareket_id: islem.hareket_id,
                 tarih: islem.tarih,
-                tutar: Number(islem.tutar),
+                tutar: Number(islem.tutar) || 0,
                 tip: islem.tip,
-                musteri: islem.sozlesme.musteri.ad_soyad,
+                musteri: musteriAdi,
                 risk_skoru: 'YUKSEK',
                 aciklama: 'Tek seferde yüksek montanlı ödeme tespiti (ŞİB Adayı)'
             });
             
-            this.logger.warn(`MASAK ŞİB ADAYI TESPİT EDİLDİ: ${islem.sozlesme.musteri.ad_soyad} - ${Number(islem.tutar)} TL`);
+            this.logger.warn(`MASAK ŞİB ADAYI TESPİT EDİLDİ: Hareket=${islem.hareket_id} - ${Number(islem.tutar) || 0} TL`);
         }
 
         return {

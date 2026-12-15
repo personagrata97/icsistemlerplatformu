@@ -1,19 +1,21 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
+import Checkbox from '@/components/ui/Checkbox';
 
 import React from 'react';
 import LoadingSpinner from './LoadingSpinner';
 import LoadingState from './LoadingState';
 import EmptyState, { NoResultsState } from './EmptyState';
 import Pagination, { usePagination } from './Pagination';
-import { LucideIcon, Calendar, Clock, User as UserIcon, Mail, Phone, Info } from 'lucide-react';
-import { formatDate, formatDateTime, getPhotoUrl } from '@/lib/audit-utils';
+import { LucideIcon, Calendar, Clock, User as UserIcon, Mail, Phone, Info, LayoutList } from 'lucide-react';
+import { formatDate, formatDateTime, getPhotoUrl } from '@/lib/format-utils';
 import DateDisplay from './DateDisplay';
 import CodeBadge from './CodeBadge';
 import StatusBadge from './StatusBadge';
 import PersonCell from './PersonCell';
 import OverflowTooltip from './OverflowTooltip';
 import Tooltip from './Tooltip';
+import SectionHeader from './SectionHeader';
 
 export interface Column<T> {
     key: string;
@@ -24,6 +26,7 @@ export interface Column<T> {
     render?: (item: T, index: number) => React.ReactNode;
     sortable?: boolean;
     infoTooltip?: string;
+    wrapHeader?: boolean;
 }
 
 interface DataTableProps<T> {
@@ -61,6 +64,7 @@ interface DataTableProps<T> {
     // Header
     title?: string;
     description?: string;
+    icon?: LucideIcon;
     rightElement?: React.ReactNode;
     onClearFilters?: () => void;
     searchTerm?: string;
@@ -96,6 +100,7 @@ export default function DataTable<T>({
     onSort,
     title,
     description,
+    icon,
     rightElement,
     onClearFilters,
     searchTerm,
@@ -126,11 +131,13 @@ export default function DataTable<T>({
         }
     };
 
+    const safeData = React.useMemo(() => (Array.isArray(data) ? data : []), [data]);
+
     // Derived sorted data
     const sortedData = React.useMemo(() => {
-        if (onSort || !internalSortCol || !internalSortDir) return data;
+        if (onSort || !internalSortCol || !internalSortDir) return safeData;
 
-        return [...data].sort((a, b) => {
+        return [...safeData].sort((a, b) => {
             const aVal = (a as any)[internalSortCol];
             const bVal = (b as any)[internalSortCol];
 
@@ -148,7 +155,7 @@ export default function DataTable<T>({
             const comparison = aVal > bVal ? 1 : -1;
             return internalSortDir === 'asc' ? comparison : -comparison;
         });
-    }, [data, internalSortCol, internalSortDir, onSort]);
+    }, [safeData, internalSortCol, internalSortDir, onSort]);
 
     // Client-side pagination hook using potentially sorted data
     const clientPagination = usePagination(sortedData.length, itemsPerPage);
@@ -203,8 +210,11 @@ export default function DataTable<T>({
         const val = (item as any)[col.key];
 
         if (col.type === 'code') {
+            if (val === null || val === undefined || String(val).trim() === '' || String(val).trim() === '-') {
+                return <span className="text-gray-300">-</span>;
+            }
             const alignClass = col.align === 'left' ? 'mr-auto' : col.align === 'right' ? 'ml-auto' : 'mx-auto';
-            return <CodeBadge code={String(val ?? '-')} className={alignClass} />;
+            return <CodeBadge code={String(val)} className={alignClass} />;
         }
 
         if (val === null || val === undefined || val === '') return <span className="text-gray-300">-</span>;
@@ -227,11 +237,11 @@ export default function DataTable<T>({
                     </div>
                 );
             case 'currency':
-                return <span className="font-mono font-medium">{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(Number(val))}</span>;
+                return <span className="tabular-nums font-medium">{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(Number(val))}</span>;
             case 'number':
-                return <span className="font-mono">{Number(val).toLocaleString('tr-TR')}</span>;
+                return <span className="tabular-nums">{Number(val).toLocaleString('tr-TR')}</span>;
             case 'percentage':
-                return <span className="font-mono">%{Number(val).toLocaleString('tr-TR')}</span>;
+                return <span className="tabular-nums">%{Number(val).toLocaleString('tr-TR')}</span>;
             case 'status':
                 return <StatusBadge type="status" value={String(val)} />;
             case 'risk':
@@ -263,7 +273,7 @@ export default function DataTable<T>({
                     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
                 };
                 return (
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-slate-100/80 text-slate-700 border border-slate-200/60 shadow-xs">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs tabular-nums font-semibold bg-slate-100/80 text-slate-700 border border-slate-200/60 shadow-xs">
                         {formatSize(sizeVal)}
                     </span>
                 );
@@ -291,7 +301,7 @@ export default function DataTable<T>({
     const handleSelectAll = () => {
         if (!onSelectionChange) return;
 
-        const allKeys = data.map(item => getRowKey(item));
+        const allKeys = safeData.map(item => getRowKey(item));
         const allSelected = allKeys.every(key => selectedKeys.has(key));
 
         if (allSelected) {
@@ -313,8 +323,8 @@ export default function DataTable<T>({
         onSelectionChange(newSelection);
     };
 
-    const allSelected = data.length > 0 && data.every(item => selectedKeys.has(getRowKey(item)));
-    const someSelected = data.some(item => selectedKeys.has(getRowKey(item))) && !allSelected;
+    const allSelected = safeData.length > 0 && safeData.every(item => selectedKeys.has(getRowKey(item)));
+    const someSelected = safeData.some(item => selectedKeys.has(getRowKey(item))) && !allSelected;
 
     if (loading) {
         return (
@@ -325,24 +335,25 @@ export default function DataTable<T>({
         );
     }
 
-    if (data.length === 0) {
+    const renderTableHeader = () => {
+        if (!title && !rightElement) return null;
+        return (
+            <SectionHeader
+                title={title}
+                subtitle={description}
+                icon={icon || emptyIcon || LayoutList}
+                rightContent={rightElement}
+                className="!mb-0"
+            />
+        );
+    };
+
+    if (safeData.length === 0) {
         const isFiltered = Boolean(hasActiveFilters || (searchTerm && searchTerm.trim() !== ''));
         if (isFiltered && onClearFilters) {
             return (
                 <div className={`card !p-0 overflow-hidden ${className}`}>
-                    {(title || rightElement) && (
-                        <div className="px-6 py-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-white">
-                            <div className="flex items-center gap-2">
-                                {title && <h3 className="text-base font-black text-slate-900 tracking-tight">{title}</h3>}
-                                {description && <p className="text-xs text-slate-500 font-medium mt-1">{description}</p>}
-                            </div>
-                            {rightElement && (
-                                <div className="flex items-center gap-2">
-                                    {rightElement}
-                                </div>
-                            )}
-                        </div>
-                    )}
+                    {renderTableHeader()}
                     <NoResultsState 
                         searchTerm={searchTerm} 
                         onClear={onClearFilters} 
@@ -352,19 +363,7 @@ export default function DataTable<T>({
         }
         return (
             <div className={`card !p-0 overflow-hidden ${className}`}>
-                {(title || rightElement) && (
-                    <div className="px-6 py-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-white">
-                        <div className="flex items-center gap-2">
-                            {title && <h3 className="text-base font-black text-slate-900 tracking-tight">{title}</h3>}
-                            {description && <p className="text-xs text-slate-500 font-medium mt-1">{description}</p>}
-                        </div>
-                        {rightElement && (
-                            <div className="flex items-center gap-2">
-                                {rightElement}
-                            </div>
-                        )}
-                    </div>
-                )}
+                {renderTableHeader()}
                 <div className="p-8">
                     <EmptyState
                         icon={emptyIcon}
@@ -379,41 +378,27 @@ export default function DataTable<T>({
 
     return (
         <div className={`card !p-0 overflow-hidden ${className}`}>
-            {(title || rightElement) && (
-                <div className="px-6 py-5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 bg-white">
-                    <div>
-                        {title && <h3 className="text-base font-black text-slate-900 tracking-tight">{title}</h3>}
-                        {description && <p className="text-xs text-slate-500 font-medium mt-1">{description}</p>}
-                    </div>
-                    {rightElement && (
-                        <div className="flex items-center gap-2">
-                            {rightElement}
-                        </div>
-                    )}
-                </div>
-            )}
+            {renderTableHeader()}
             <div className="overflow-x-auto">
                 <table className="data-table">
                     <thead className={`${stickyHeader ? 'sticky top-0 z-10' : ''}`}>
                         <tr>
                             {selectable && (
                                 <th className="tbl-header w-12 !p-0">
-                                    <FormInput
-                                        type="checkbox"
-                                        checked={allSelected}
-                                        ref={(el) => {
-                                            if (el) el.indeterminate = someSelected;
-                                        }}
-                                        onChange={handleSelectAll}
-                                        className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary/20"
-                                    />
+                                    <div className="flex items-center justify-center">
+                                        <Checkbox
+                                            checked={allSelected}
+                                            indeterminate={someSelected}
+                                            onChange={() => handleSelectAll()}
+                                        />
+                                    </div>
                                 </th>
                             )}
                             {columns.map((col) => (
                                 <th
                                     key={col.key}
                                     style={{ width: col.width }}
-                                    className={`tbl-header ${col.align === 'right' ? '!text-right' : col.align === 'left' ? '!text-left' : '!text-center'} ${col.sortable ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
+                                    className={`tbl-header ${col.align === 'right' ? '!text-right' : col.align === 'left' ? '!text-left' : '!text-center'} ${col.wrapHeader ? '!whitespace-normal leading-tight' : ''} ${col.sortable ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
                                     onClick={() => col.sortable && handleSort(col.key)}
                                 >
                                     <div className={`flex items-center gap-1 ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>
@@ -453,13 +438,13 @@ export default function DataTable<T>({
                                 >
                                     {selectable && (
                                         <td className="!py-0">
-                                            <FormInput
-                                                type="checkbox"
-                                                checked={isSelected}
-                                                onChange={() => handleSelectRow(key)}
-                                                onClick={(e) => e.stopPropagation()}
-                                                className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary/20"
-                                            />
+                                            <div className="flex items-center justify-center">
+                                                <Checkbox
+                                                    checked={isSelected}
+                                                    onChange={() => handleSelectRow(key)}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                />
+                                            </div>
                                         </td>
                                     )}
                                     {columns.map((col) => {

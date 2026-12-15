@@ -88,27 +88,40 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, trackingC
                             
                             const filename = file.fileUrl ? file.fileUrl.replace(/\\/g, '/').split('/').pop() : '';
                             
-                            // Build secure URL
-                            let url = '#';
+                            // Build secure endpoint URL without leaking JWT in query string
+                            let endpointUrl = '';
                             if (filename) {
-                                url = `/api/v1/secure-files/ethics/${filename}`;
-                                const queryParams: string[] = [];
-                                
+                                endpointUrl = `/api/v1/secure-files/ethics/${encodeURIComponent(filename)}`;
                                 if (trackingCode) {
-                                    queryParams.push(`trackingCode=${trackingCode}`);
-                                }
-                                
-                                if (typeof window !== 'undefined') {
-                                    const token = localStorage.getItem('token');
-                                    if (token) {
-                                        queryParams.push(`token=${token}`);
-                                    }
-                                }
-                                
-                                if (queryParams.length > 0) {
-                                    url += `?${queryParams.join('&')}`;
+                                    endpointUrl += `?trackingCode=${encodeURIComponent(trackingCode)}`;
                                 }
                             }
+
+                            const openEvidenceBlob = async (mode: 'view' | 'download') => {
+                                if (!endpointUrl) return;
+                                try {
+                                    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+                                    const res = await fetch(endpointUrl, {
+                                        headers: token ? { Authorization: `Bearer ${token}` } : {}
+                                    });
+                                    if (!res.ok) throw new Error('Kanıt dosyasına erişilemedi');
+                                    const blob = await res.blob();
+                                    const blobUrl = window.URL.createObjectURL(blob);
+                                    if (mode === 'view') {
+                                        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+                                    } else {
+                                        const link = document.createElement('a');
+                                        link.href = blobUrl;
+                                        link.download = name;
+                                        document.body.appendChild(link);
+                                        link.click();
+                                        document.body.removeChild(link);
+                                    }
+                                    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+                                } catch (err) {
+                                    console.error('Ethics evidence open error:', err);
+                                }
+                            };
  
                             const extension = (name.split('.').pop() || '').toLowerCase();
                             
@@ -134,7 +147,7 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, trackingC
  
                             return (
                                 <li key={i} className="flex items-center gap-2 text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100 shadow-sm hover:border-slate-200 transition-all hover:shadow-md">
-                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black uppercase shrink-0 border ${getBadgeStyle(extension)}`}>
+                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 border ${getBadgeStyle(extension)}`}>
                                         {extension || 'FILE'}
                                     </div>
                                     <div className="flex-1 min-w-0">
@@ -148,19 +161,12 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, trackingC
                                                 {
                                                     label: 'Görüntüle',
                                                     icon: <Eye size={14} />,
-                                                    onClick: () => window.open(url, '_blank')
+                                                    onClick: () => openEvidenceBlob('view')
                                                 },
                                                 {
                                                     label: 'İndir',
                                                     icon: <Download size={14} />,
-                                                    onClick: () => {
-                                                        const link = document.createElement('a');
-                                                        link.href = url;
-                                                        link.download = name;
-                                                        document.body.appendChild(link);
-                                                        link.click();
-                                                        document.body.removeChild(link);
-                                                    }
+                                                    onClick: () => openEvidenceBlob('download')
                                                 }
                                             ]}
                                         />

@@ -1,4 +1,5 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+import { API_BASE_URL } from './config';
+import { parseApiError } from './error-utils';
 
 const getHeaders = (customHeaders: HeadersInit = {}): HeadersInit => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
@@ -14,7 +15,7 @@ export const apiClient = {
         const res = await fetch(`${API_BASE_URL}/risk/summary?senaryo=${scenarioCode}`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to fetch risk summary');
+        if (!res.ok) throw await parseApiError(res, 'Risk özeti yüklenemedi.');
         return res.json();
     },
 
@@ -24,7 +25,7 @@ export const apiClient = {
             headers: getHeaders(),
             body: JSON.stringify({}),
         });
-        if (!res.ok) throw new Error('Failed to run scenarios');
+        if (!res.ok) throw await parseApiError(res, 'Senaryolar çalıştırılamadı.');
         return res.json();
     },
 
@@ -32,7 +33,7 @@ export const apiClient = {
         const res = await fetch(`${API_BASE_URL}/risk/logs`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to fetch risk logs');
+        if (!res.ok) throw await parseApiError(res, 'Risk kayıtları yüklenemedi.');
         return res.json();
     },
 
@@ -46,7 +47,7 @@ export const apiClient = {
         const res = await fetch(`${API_BASE_URL}/alerts?${params.toString()}`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to fetch alerts');
+        if (!res.ok) throw await parseApiError(res, 'Risk uyarıları yüklenemedi.');
         return res.json();
     },
 
@@ -55,7 +56,7 @@ export const apiClient = {
             method: 'POST',
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to close alert');
+        if (!res.ok) throw await parseApiError(res, 'Uyarı kapatılamadı.');
         return res.json();
     },
 
@@ -63,7 +64,7 @@ export const apiClient = {
         const res = await fetch(`${API_BASE_URL}/projections/kpi?kod=${kpiCode}`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to fetch projections');
+        if (!res.ok) throw await parseApiError(res, 'KPI projeksiyonları yüklenemedi.');
         return res.json();
     },
 
@@ -76,7 +77,7 @@ export const apiClient = {
         const res = await fetch(`${API_BASE_URL}/contracts${queryStr ? '?' + queryStr : ''}`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to fetch contracts');
+        if (!res.ok) throw await parseApiError(res, 'Sözleşme listesi yüklenemedi.');
         return res.json();
     },
 
@@ -84,7 +85,7 @@ export const apiClient = {
         const res = await fetch(`${API_BASE_URL}/contracts/npl`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to fetch NPL contracts');
+        if (!res.ok) throw await parseApiError(res, 'Takipteki sözleşmeler yüklenemedi.');
         return res.json();
     },
 
@@ -92,7 +93,7 @@ export const apiClient = {
         const res = await fetch(`${API_BASE_URL}/risk/liquidity-stress`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to fetch liquidity stress data');
+        if (!res.ok) throw await parseApiError(res, 'Likidite stres testi verileri yüklenemedi.');
         return res.json();
     },
 
@@ -100,7 +101,7 @@ export const apiClient = {
         const res = await fetch(`${API_BASE_URL}/sanction/logs`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to fetch sanction logs');
+        if (!res.ok) throw await parseApiError(res, 'Yaptırım kayıtları yüklenemedi.');
         return res.json();
     },
 
@@ -110,7 +111,7 @@ export const apiClient = {
             headers: getHeaders(),
             body: JSON.stringify(data),
         });
-        if (!res.ok) throw new Error('Failed to create sanction log');
+        if (!res.ok) throw await parseApiError(res, 'Yaptırım kaydı oluşturulamadı.');
         return res.json();
     },
 
@@ -118,7 +119,7 @@ export const apiClient = {
         const res = await fetch(`${API_BASE_URL}/risk/limits`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Failed to fetch risk limits');
+        if (!res.ok) throw await parseApiError(res, 'Risk limitleri yüklenemedi.');
         return res.json();
     },
 
@@ -128,7 +129,7 @@ export const apiClient = {
             headers: getHeaders(),
             body: JSON.stringify({ id, esik_deger: esikDeger }),
         });
-        if (!res.ok) throw new Error('Failed to update risk limit');
+        if (!res.ok) throw await parseApiError(res, 'Risk limiti güncellenemedi.');
         return res.json();
     }
 };

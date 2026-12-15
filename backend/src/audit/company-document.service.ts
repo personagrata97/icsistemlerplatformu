@@ -1,9 +1,166 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
 import { PrismaService } from '../common/prisma.service';
+import { GovernanceConfigService } from '../common/governance-config.service';
 
 @Injectable()
 export class CompanyDocumentService {
-    constructor(private prisma: PrismaService) {}
+    constructor(
+        private prisma: PrismaService,
+        private governanceService: GovernanceConfigService,
+    ) {}
+
+    private decodeOriginalName(name: string): string {
+        if (!name) return 'dokuman';
+        try {
+            if (/[ÃÄÅ]/.test(name)) {
+                const decoded = Buffer.from(name, 'latin1').toString('utf8');
+                if (!decoded.includes('\uFFFD')) return decoded;
+            }
+        } catch {}
+        return name;
+    }
+
+    private saveLocalFile(file: Express.Multer.File, kod: string, versiyon: string) {
+        const uploadDir = path.join(process.cwd(), 'uploads', 'company-documents');
+        fs.mkdirSync(uploadDir, { recursive: true });
+        const cleanOrig = this.decodeOriginalName(file.originalname);
+        const ext = path.extname(cleanOrig).toLowerCase() || '.bin';
+        const safeKod = (kod || 'DOC').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const storedName = `${safeKod}_v${String(versiyon || '1.0').replace(/[^a-zA-Z0-9._-]/g, '_')}_${Date.now()}${ext}`;
+        const fullPath = path.join(uploadDir, storedName);
+        fs.writeFileSync(fullPath, file.buffer);
+        const sha256Hash = crypto.createHash('sha256').update(file.buffer).digest('hex');
+        return { storedName, fullPath, sha256Hash, cleanOrig };
+    }
+
+    async uploadDocumentAndAnalyze(
+        file: Express.Multer.File,
+        body: {
+            ad?: string;
+            tur?: string;
+            kod?: string;
+            versiyon?: string;
+            yururlukTarihi?: string;
+            gozdenGecirmePeriyodu?: number | string;
+        },
+        user: any,
+    ) {
+        const cleanOrigName = this.decodeOriginalName(file.originalname);
+        const kod = (body.kod || cleanOrigName.replace(/\.[^.]+$/, '')).trim().toLocaleUpperCase('tr-TR');
+        const ad = (body.ad || cleanOrigName.replace(/\.[^.]+$/, '')).trim();
+        const tur = body.tur || 'Prosedür';
+        const versiyon = body.versiyon || '1.0';
+        const yururlukTarihi = body.yururlukTarihi || new Date().toISOString();
+        const gozdenGecirmePeriyodu = Number(body.gozdenGecirmePeriyodu) || 12;
+
+        const existing = await this.prisma.companyDocument.findFirst({ where: { kod } });
+        if (existing) {
+            throw new BadRequestException(`"${kod}" kodlu şirket dokümanı zaten mevcut. Güncellemek için "Yeni Versiyon Yükle" seçeneğini kullanınız.`);
+        }
+
+        const { storedName, sha256Hash } = this.saveLocalFile(file, kod, versiyon);
+        const plainText = await this.governanceService.extractPlainTextLocal(file.buffer, cleanOrigName);
+        const analysis = this.governanceService.analyzeProcedureTextDeterministically(plainText);
+
+        const doc = await this.prisma.companyDocument.create({
+            data: {
+                ad,
+                tur,
+                kod,
+                versiyon,
+                yururlukTarihi: new Date(yururlukTarihi),
+                durum: 'Yürürlükte',
+                sonGozdenGecirmeTarihi: new Date(yururlukTarihi),
+                gozdenGecirmePeriyodu,
+                storedFilePath: storedName,
+                originalFileName: cleanOrigName,
+                mimeType: file.mimetype,
+                fileSize: file.size,
+                sha256Hash,
+                extractedRuleDiff: JSON.stringify(analysis.diffs),
+                uploadedByName: user?.displayName || user?.username || 'Sistem',
+            },
+            include: { references: true },
+        });
+
+        await this.prisma.auditLog.create({
+            data: {
+                user: user?.displayName || user?.username || 'Yönetici',
+                action: 'Mevzuat Dokümanı Yüklendi',
+                details: `${doc.kod} - ${doc.ad} (v${doc.versiyon}) yerel sunucuya yüklendi. SHA256: ${sha256Hash.slice(0, 12)}... | Tespit edilen kural farkı: ${analysis.diffs.length}`,
+                targetType: 'CompanyDocument',
+                targetId: doc.id,
+            },
+        });
+
+        return { document: doc, analysis };
+    }
+
+    async uploadNewVersion(
+        id: string,
+        file: Express.Multer.File,
+        body: { versiyon?: string; durum?: string; ad?: string },
+        user: any,
+    ) {
+        const doc = await this.prisma.companyDocument.findUnique({ where: { id } });
+        if (!doc) throw new NotFoundException('Şirket dokümanı bulunamadı.');
+
+        const cleanOrigName = this.decodeOriginalName(file.originalname);
+        const nextVer = body.versiyon?.trim() || `${(parseFloat(doc.versiyon || '1.0') + 0.1).toFixed(1)}`;
+        const { storedName, sha256Hash } = this.saveLocalFile(file, doc.kod, nextVer);
+        const plainText = await this.governanceService.extractPlainTextLocal(file.buffer, cleanOrigName);
+        const analysis = this.governanceService.analyzeProcedureTextDeterministically(plainText);
+
+        const updated = await this.prisma.companyDocument.update({
+            where: { id },
+            data: {
+                versiyon: nextVer,
+                ad: body.ad || doc.ad,
+                durum: body.durum || 'Yürürlükte',
+                sonGozdenGecirmeTarihi: new Date(),
+                storedFilePath: storedName,
+                originalFileName: cleanOrigName,
+                mimeType: file.mimetype,
+                fileSize: file.size,
+                sha256Hash,
+                extractedRuleDiff: JSON.stringify(analysis.diffs),
+                uploadedByName: user?.displayName || user?.username || 'Sistem',
+            },
+            include: { references: true },
+        });
+
+        await this.prisma.auditLog.create({
+            data: {
+                user: user?.displayName || user?.username || 'Yönetici',
+                action: 'Mevzuat Dokümanı Versiyonu Güncellendi',
+                details: `${updated.kod}: v${doc.versiyon} (SHA256: ${(doc.sha256Hash || '-').slice(0, 12)}) → v${nextVer} (SHA256: ${sha256Hash.slice(0, 12)}) yüklendi | Kural farkı: ${analysis.diffs.length}`,
+                targetType: 'CompanyDocument',
+                targetId: updated.id,
+            },
+        });
+
+        return { document: updated, analysis };
+    }
+
+    async getDownloadFilePath(id: string) {
+        const doc = await this.prisma.companyDocument.findUnique({ where: { id } });
+        if (!doc || !doc.storedFilePath) {
+            throw new NotFoundException('Bu dokümana ait yüklenmiş bir dosya bulunamadı.');
+        }
+        const safeName = path.basename(doc.storedFilePath);
+        const fullPath = path.join(process.cwd(), 'uploads', 'company-documents', safeName);
+        if (!fs.existsSync(fullPath)) {
+            throw new NotFoundException('Doküman dosyası disk üzerinde bulunamadı.');
+        }
+        return {
+            fullPath,
+            originalFileName: doc.originalFileName || safeName,
+            mimeType: doc.mimeType || 'application/octet-stream',
+        };
+    }
 
     async createDocument(data: {
         ad: string;

@@ -260,6 +260,7 @@ describe('AuthService', () => {
             };
 
             mockPrismaService.refreshToken.findUnique.mockResolvedValue(validToken);
+            mockPrismaService.refreshToken.deleteMany.mockResolvedValue({ count: 1 });
             mockUserService.findById.mockResolvedValue({ id: 'user1', username: 'testuser', isActive: true, roles: [] });
             mockUserService.getUserPermissions.mockResolvedValue([]);
             mockPrismaService.refreshToken.findMany.mockResolvedValue([]);
@@ -268,8 +269,8 @@ describe('AuthService', () => {
 
             const result = await service.refreshToken('valid_refresh_token');
 
-            // Eski token'ı silmiş mi kontrol et
-            expect(mockPrismaService.refreshToken.delete).toHaveBeenCalledWith({
+            // Eski token'ı atomik olarak silmiş mi kontrol et
+            expect(mockPrismaService.refreshToken.deleteMany).toHaveBeenCalledWith({
                 where: { id: '1' },
             });
 

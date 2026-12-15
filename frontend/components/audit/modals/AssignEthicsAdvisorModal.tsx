@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
 
 import Switch from '@/components/ui/Switch';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface AssignEthicsAdvisorModalProps {
     isOpen: boolean;
@@ -43,9 +44,11 @@ export default function AssignEthicsAdvisorModal({
     const loadStaff = async () => {
         try {
             const data = await auditApi.getStaff();
-            setStaff(data);
+            const list = Array.isArray(data) ? data : (data?.items || data?.data || []);
+            setStaff(list);
         } catch (error) {
             console.error('Personel listesi yüklenemedi', error);
+            setStaff([]);
         }
     };
 
@@ -67,7 +70,7 @@ export default function AssignEthicsAdvisorModal({
             onClose();
         } catch (error) {
             console.error('Atama hatası', error);
-            showToast('Atama yapılırken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Atama yapılırken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
@@ -112,23 +115,21 @@ export default function AssignEthicsAdvisorModal({
 
                 <div className="space-y-4">
                     <CustomSelect
-                        label="Sorumlu Kişi / Kurul *"
-                        value={assigneeIds}
-                        onChange={(v) => setAssigneeIds(v as string[])}
+                        label="İnceleme Sorumlusu *"
+                        value={assigneeIds[0] || ''}
+                        onChange={(v) => setAssigneeIds(v ? [String(v)] : [])}
                         options={staff.map(s => ({
-                            value: s.id,
-                            label: s.name,
+                            value: String(s.userId || s.id),
+                            label: s.name || s.displayName || `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.username,
                             subtitle: s.title || 'Müfettiş'
                         }))}
-                        placeholder="Kişi veya kurul üyelerini seçiniz..."
+                        placeholder="İnceleme sorumlusu seçiniz..."
                         showSearch
-                        isMulti
-                        checkAllOption
                     />
 
                     {currentAssigneeId && !assigneeIds.includes(currentAssigneeId) && (
                         <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                 Değişiklik Gerekçesi *
                             </label>
                             <FormTextarea

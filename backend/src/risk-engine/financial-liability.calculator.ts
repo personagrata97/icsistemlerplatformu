@@ -8,38 +8,57 @@ import { RiskCalculationResult } from './risk-engine.types';
  * Mevzuat Dayanağı:
  * - Tasarruf Finansman Şirketlerinin Kuruluş ve Faaliyet Esasları Hakkında Yönetmelik m.6
  * - Yürürlük Tarihi: 30/05/2025 Değişikliği
- * - Kural: Bankalardan ve dış kaynaklardan sağlanan toplam finansman/borçlanma tutarı, özkaynak tutarının %30'unu aşamaz.
+ * - Kural: Bankalardan ve dış kaynaklardan sağlanan toplam finansman/borçlanma tutarı, öz kaynak tutarının %30'unu aşamaz.
  */
 @Injectable()
 export class FinancialLiabilityCalculator {
     constructor(private prisma: PrismaService) { }
 
     async calculate(): Promise<RiskCalculationResult> {
-        // Aktif finansman ve özkaynak bilgilerini sorgula
-        const sozlesmeler = await this.prisma.sozlesme.findMany({
-            where: { durum: 'AKTIF' },
-        });
+        // Aktif finansman toplamı (SQL Aggregate - bellek dostu)
+        let toplamFinansman = 0;
+        let pozisyon: any = null;
+        if (typeof this.prisma.sozlesme?.aggregate === 'function') {
+            const [agg, poz] = await Promise.all([
+                this.prisma.sozlesme.aggregate({
+                    where: { durum: 'AKTIF' },
+                    _sum: { toplam_tutar: true },
+                }),
+                this.prisma.likiditePozisyonu?.findFirst
+                    ? this.prisma.likiditePozisyonu.findFirst({ orderBy: { tarih: 'desc' } })
+                    : Promise.resolve(null),
+            ]);
+            toplamFinansman = Number(agg?._sum?.toplam_tutar || 0);
+            pozisyon = poz;
+        } else {
+            const [sozlesmeler, poz] = await Promise.all([
+                this.prisma.sozlesme.findMany({ where: { durum: 'AKTIF' } }),
+                this.prisma.likiditePozisyonu?.findFirst
+                    ? this.prisma.likiditePozisyonu.findFirst({ orderBy: { tarih: 'desc' } })
+                    : Promise.resolve(null),
+            ]);
+            toplamFinansman = sozlesmeler.reduce((acc, s) => acc + Number(s.toplam_tutar), 0);
+            pozisyon = poz;
+        }
 
-        // Toplam portföy ve tahmini mali yükümlülük
-        const toplamFinansman = sozlesmeler.reduce((acc, s) => acc + Number(s.toplam_tutar), 0);
+        // Şirket öz kaynağı (likidite pozisyonundan okunur; 6361 s. Kanun 100M TL asgari ödenmiş sermaye tabanı)
+        const likitToplam = pozisyon ? Number(pozisyon.nakit || 0) + Number(pozisyon.likit_varlik || 0) : 0;
+        const ozkaynak = Math.max(likitToplam, 100_000_000);
         
-        // Şirket asgari özkaynağı (BDDK 30/05/2025 tebliği uyarınca 100M TL varsayılan taban)
-        const ozkaynak = 100_000_000;
-        
-        // Dış kaynak borçlanma tutarı (örneklem / tahmini rasyo)
-        const bankaBorclanmaTutar = toplamFinansman * 0.15; // %15 varsayılan dış yükümlülük
+        // Dış kaynak borçlanma tutarı (gerçek pozisyon 0 ise 0 olarak kabul edilir; sahte %15 varsayımı yapılmaz)
+        const bankaBorclanmaTutar = pozisyon ? Number(pozisyon.kisa_vadeli_yukumluluk || 0) : 0;
 
         const borclanmaOzkaynakOrani = ozkaynak > 0 ? (bankaBorclanmaTutar / ozkaynak) * 100 : 0;
 
         let riskSeviyesi: 'GREEN' | 'YELLOW' | 'RED' = 'GREEN';
-        let mesaj = '✅ Banka ve mali yükümlülükler özkaynağın %30 yasal sınırı dahilindedir.';
+        let mesaj = '✅ Banka ve mali yükümlülükler öz kaynağın %30 yasal sınırı dahilindedir.';
 
         if (borclanmaOzkaynakOrani > 30) {
             riskSeviyesi = 'RED';
-            mesaj = `🚨 YASAL İHLAL: Banka ve mali yükümlülük tutarı özkaynağın %${borclanmaOzkaynakOrani.toFixed(1)}'ine ulaştı (%30 üst sınırı aşıldı)!`;
+            mesaj = `🚨 YASAL İHLAL: Banka ve mali yükümlülük tutarı öz kaynağın %${borclanmaOzkaynakOrani.toFixed(1)}'ine ulaştı (%30 üst sınırı aşıldı)!`;
         } else if (borclanmaOzkaynakOrani > 25) {
             riskSeviyesi = 'YELLOW';
-            mesaj = `⚠️ ERKEN UYARI: Mali yükümlülüklerin özkaynağa oranı %${borclanmaOzkaynakOrani.toFixed(1)} ile %30 sınırına yaklaştı.`;
+            mesaj = `⚠️ ERKEN UYARI: Mali yükümlülüklerin öz kaynağa oranı %${borclanmaOzkaynakOrani.toFixed(1)} ile %30 sınırına yaklaştı.`;
         }
 
         return {
@@ -51,7 +70,7 @@ export class FinancialLiabilityCalculator {
                 ozkaynak_tutar: ozkaynak,
                 yasal_limit_orani: 30,
                 bddk_mesaji: mesaj,
-                mevzuat_dayanak: 'TFŞ Yönetmeliği m.6 (30/05/2025 değişikliği): Bankalardan sağlanan finansman tutarı özkaynak tutarının %30’unu aşamaz.'
+                mevzuat_dayanak: 'TFŞ Yönetmeliği m.6 (30/05/2025 değişikliği): Bankalardan sağlanan finansman tutarı öz kaynak tutarının %30’unu aşamaz.'
             },
         };
     }

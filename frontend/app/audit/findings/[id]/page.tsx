@@ -1,6 +1,8 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
 import FormTextarea from '@/components/ui/FormTextarea';
+import DatePicker from '@/components/ui/DatePicker';
+import { FileUpload } from '@/components/ui/FileUpload';
 import RequireRole from '@/components/auth/RequireRole';
 
 
@@ -16,21 +18,26 @@ import {
 import FindingEvidenceTab from '@/components/audit/finding/FindingEvidenceTab';
 import Tooltip from '@/components/ui/Tooltip';
 import { PlayCircle, FileSearch } from 'lucide-react';
-import { auditApi } from '@/lib/audit-api';
+import { auditApi, API_BASE_URL } from '@/lib/audit-api';
 import { BackButton } from '@/components/ui/BackButton';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
-import { getStatusColor, getRiskColor, formatDate } from '@/lib/audit-utils';
+import { getStatusColor, getRiskColor, getRiskBadgeClass, formatDate, exportMutabakatFormuPDF } from '@/lib/audit-utils';
 import { getAvailableTransitions } from '@/lib/audit-workflow';
 import { useAuth } from '@/context/AuthContext';
 import { checkRole, ROLES } from '@/lib/auth-constants';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatusBadge from '@/components/ui/StatusBadge';
+import StructuredText from '@/components/ui/StructuredText';
 import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/Modal';
 import TableActions from '@/components/ui/TableActions';
 import ConfirmModal from '@/components/ConfirmModal';
 import FormInput from "@/components/ui/FormInput";
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import Alert from '@/components/ui/Alert';
+import SectionCard from '@/components/ui/SectionCard';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface Finding {
     id: string;
@@ -71,6 +78,7 @@ interface Attachment {
     size: string;
     uploadedBy: string;
     uploadedAt: string;
+    url?: string;
 }
 
 interface Audit {
@@ -106,9 +114,10 @@ function FindingDetailPageContent() {
     const searchParams = useSearchParams();
     const { showToast } = useToast();
     const { user, hasRole } = useAuth();
+    const isUnit = checkRole(hasRole, ROLES.UNIT) && !checkRole(hasRole, ROLES.AUDITOR_ALL);
 
     // Determine back URL
-    const backUrl = searchParams.get('from') || '/audit/findings';
+    const backUrl = searchParams.get('from') || (isUnit ? '/audit/unit/findings' : '/audit/findings');
 
     const findingId = params.id as string;
 
@@ -147,7 +156,7 @@ function FindingDetailPageContent() {
     const [newAttachment, setNewAttachment] = useState<File | null>(null);
 
     // Workflow Steps for findings
-    const workflowSteps = ['Taslak', 'Gözden Geçirme Bek.', 'Onay Bekliyor', 'Onaylandı', 'Tebliğ Edildi', 'Birim Yanıtladı', 'Takip Ediliyor', 'Doğrulama Bekliyor', 'Tamamlandı'];
+    const workflowSteps = ['Taslak', 'Gözden Geçirme', 'Onay Bekliyor', 'Onaylandı', 'Tebliğ Edildi', 'Birim Yanıtladı', 'Takip Ediliyor', 'Doğrulama Bekliyor', 'Tamamlandı'];
 
     useEffect(() => {
         if (findingId) {
@@ -180,7 +189,7 @@ function FindingDetailPageContent() {
             }
         } catch (error) {
             console.error('Failed to load finding:', error);
-            showToast('Bulgu verileri yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Bulgu verileri yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
@@ -238,7 +247,19 @@ function FindingDetailPageContent() {
             const oldStatus = finding.status;
             const newStatus = transition.to;
 
-            await auditApi.updateFinding(findingId, { status: newStatus });
+            if (newStatus === 'Gözetim Onayında' || newStatus === 'Gözden Geçirme Bekliyor') {
+                await auditApi.submitFindingToSupervisor(findingId);
+            } else if (newStatus === 'Müdür Onayında' || newStatus === 'Onay Bekliyor') {
+                if (oldStatus === 'Gözetim Onayında' || oldStatus === 'Gözden Geçirme Bekliyor') {
+                    await auditApi.supervisorApproveFinding(findingId);
+                } else {
+                    await auditApi.updateFinding(findingId, { status: newStatus });
+                }
+            } else if ((newStatus === 'Tebliğe Hazır' || newStatus === 'Onaylandı') && (oldStatus === 'Müdür Onayında' || oldStatus === 'Onay Bekliyor')) {
+                await auditApi.managerApproveFinding(findingId);
+            } else {
+                await auditApi.updateFinding(findingId, { status: newStatus });
+            }
 
             await addProcessLog(
                 transition.label,
@@ -247,10 +268,10 @@ function FindingDetailPageContent() {
                 newStatus
             );
 
-            setFinding(prev => prev ? { ...prev, status: newStatus } : null);
+            await loadData();
             showToast(`Bulgu durumu "${newStatus}" olarak güncellendi`, 'success');
-        } catch (error) {
-            showToast('Durum güncellenirken hata oluştu', 'error');
+        } catch (error: any) {
+            showToast(error?.message || 'Durum güncellenirken hata oluştu', 'error');
         }
     };
 
@@ -262,10 +283,16 @@ function FindingDetailPageContent() {
             const oldStatus = finding.status;
             const newStatus = pendingTransition.to;
 
-            await auditApi.updateFinding(findingId, {
-                status: newStatus,
-                rejectionNote: actionNote
-            });
+            if (newStatus === 'Revizyon Gerekli' && (oldStatus === 'Gözetim Onayında' || oldStatus === 'Gözden Geçirme Bekliyor')) {
+                await auditApi.supervisorReturnFinding(findingId, actionNote);
+            } else if (newStatus === 'Revizyon Gerekli' && (oldStatus === 'Müdür Onayında' || oldStatus === 'Onay Bekliyor')) {
+                await auditApi.managerReturnFinding(findingId, actionNote);
+            } else {
+                await auditApi.updateFinding(findingId, {
+                    status: newStatus,
+                    rejectionNote: actionNote
+                });
+            }
 
             await addProcessLog(
                 pendingTransition.label,
@@ -274,14 +301,14 @@ function FindingDetailPageContent() {
                 newStatus
             );
 
-            setFinding(prev => prev ? { ...prev, status: newStatus, rejectionNote: actionNote } : null);
+            await loadData();
             showToast(`Bulgu durumu "${newStatus}" olarak güncellendi`, 'success');
 
             setShowNoteModal(false);
             setActionNote('');
             setPendingTransition(null);
-        } catch (error) {
-            showToast('Durum güncellenirken hata oluştu', 'error');
+        } catch (error: any) {
+            showToast(error?.message || 'Durum güncellenirken hata oluştu', 'error');
         }
     };
 
@@ -301,7 +328,7 @@ function FindingDetailPageContent() {
             setIsEditing(false);
             showToast('Bulgu başarıyla güncellendi', 'success');
         } catch (error) {
-            showToast('Güncelleme sırasında hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Güncelleme sırasında hata oluştu'), 'error');
         }
     };
 
@@ -337,23 +364,25 @@ function FindingDetailPageContent() {
             setShowResponseModal(false);
             showToast(statusChanged ? 'Birim yanıtı kaydedildi ve durum "Birim Yanıtladı" olarak güncellendi.' : 'Birim yanıtı kaydedildi.', 'success');
         } catch (error) {
-            showToast('Kaydetme sırasında hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Kaydetme sırasında hata oluştu'), 'error');
         }
     };
 
-    // Upload attachment
+    // Upload attachment (gerçek sunucu yüklemesi)
     const handleUploadAttachment = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!finding || !newAttachment) return;
 
         try {
+            const uploaded: any = await auditApi.uploadFindingEvidence(findingId, newAttachment);
             const attachment: Attachment = {
-                id: Date.now().toString(),
-                name: newAttachment.name,
+                id: uploaded?.id || Date.now().toString(),
+                name: uploaded?.fileName || uploaded?.originalName || newAttachment.name,
                 type: newAttachment.type.split('/')[1]?.toLocaleUpperCase('tr-TR') || 'Dosya',
                 size: `${(newAttachment.size / 1024).toFixed(1)} KB`,
                 uploadedBy: user?.displayName || 'Mevcut Kullanıcı',
-                uploadedAt: new Date().toISOString().split('T')[0]
+                uploadedAt: new Date().toISOString().split('T')[0],
+                url: uploaded?.fileUrl || uploaded?.url || ''
             };
 
             const updatedAttachments = [...(finding.attachments || []), attachment];
@@ -366,9 +395,33 @@ function FindingDetailPageContent() {
             setFinding(prev => prev ? { ...prev, attachments: updatedAttachments } : null);
             setShowAttachmentModal(false);
             setNewAttachment(null);
-            showToast('Dosya eklendi', 'success');
+            showToast('Dosya başarıyla yüklendi ve eklendi', 'success');
         } catch (error) {
-            showToast('Dosya eklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Dosya eklenirken hata oluştu'), 'error');
+        }
+    };
+
+    const handleDownloadAttachment = (att: Attachment) => {
+        if (att.url) {
+            const targetUrl = att.url.startsWith('http') ? att.url : `${API_BASE_URL.replace(/\/api(\/v1)?$/, '')}${att.url.startsWith('/') ? '' : '/'}${att.url}`;
+            window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        } else {
+            showToast('Bu ek için indirilebilir sunucu dosyası bulunamadı. Lütfen Kanıtlar sekmesini kontrol edin.', 'warning');
+        }
+    };
+
+    const handleDeleteAttachment = async (att: Attachment) => {
+        if (!finding) return;
+        try {
+            const updatedAttachments = (finding.attachments || []).filter((a: Attachment) => a.id !== att.id);
+            await auditApi.updateFinding(findingId, {
+                attachments: JSON.stringify(updatedAttachments)
+            });
+            await addProcessLog('Dosya Silindi', att.name);
+            setFinding(prev => prev ? { ...prev, attachments: updatedAttachments } : null);
+            showToast('Dosya kaydı kaldırıldı', 'success');
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Dosya silinirken hata oluştu'), 'error');
         }
     };
 
@@ -390,7 +443,7 @@ function FindingDetailPageContent() {
             setAiAnalysis(analysis);
         } catch (error) {
             console.error(error);
-            showToast('Yapay zeka analizi yapılamadı.', 'error');
+            showToast(getUserErrorMessage(error, 'Mevzuat ve risk analizi tamamlanamadı.'), 'error');
             setShowAiModal(false);
         } finally {
             setAnalyzing(false);
@@ -425,7 +478,7 @@ function FindingDetailPageContent() {
             showToast('Bulgu silindi', 'success');
             router.push('/audit/findings');
         } catch (error) {
-            showToast('Silme işlemi sırasında hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Silme işlemi sırasında hata oluştu'), 'error');
         } finally {
             setIsDeleteModalOpen(false);
         }
@@ -439,15 +492,20 @@ function FindingDetailPageContent() {
         // Map status to step
         const statusMap: Record<string, number> = {
             'Taslak': 0,
-            'Gözden Geçirme Bekliyor': 1,
-            'Onay Bekliyor': 2,
             'Revizyon Gerekli': 0,
+            'Gözden Geçirme Bekliyor': 1,
+            'Gözetim Onayında': 1,
+            'Müdür Onayında': 2,
+            'Onay Bekliyor': 2,
+            'Tebliğe Hazır': 3,
             'Onaylandı': 3,
             'Tebliğ Edildi': 4,
             'Birim Yanıtladı': 5,
+            'Mutabık Değil': 5,
             'Takip Ediliyor': 6,
             'Doğrulama Bekliyor': 7,
             'Tamamlandı': 8,
+            'Kapalı': 8,
             'Risk Kabul Edildi': 8
         };
 
@@ -461,6 +519,7 @@ function FindingDetailPageContent() {
         // Dynamic workflow role calculation based on AuthContext roles
         const getUserWorkflowRole = () => {
             if (checkRole(hasRole, ROLES.ADMIN)) return 'Sistem Yöneticisi';
+            if (checkRole(hasRole, ROLES.FINDING_MANAGER)) return 'Teftiş Kurulu Müdürü';
             if (checkRole(hasRole, ROLES.FINDING_SUPERVISOR)) return 'Gözetim Sorumlusu';
             if (checkRole(hasRole, ROLES.UNIT)) return 'Birim Yöneticisi';
             return 'Müfettiş';
@@ -473,8 +532,8 @@ function FindingDetailPageContent() {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center h-64">
-            <PageHeader title="Bulgu Detayı" subtitle="Bulgunun kök neden analizi, kanıt belgeleri ve aksiyon geçmişi" />
+            <div className="space-y-6">
+                <PageHeader title="Bulgu Detayı" subtitle="Bulgunun kök neden analizi, kanıt belgeleri, mutabakat süreci ve denetim izi." />
                 <div className="flex justify-center p-12">
                     <LoadingState message="Bulgu detayları yükleniyor..." />
                 </div>
@@ -484,11 +543,14 @@ function FindingDetailPageContent() {
 
     if (!finding) {
         return (
-            <div className="card text-center py-8">
-                <AlertCircle size={48} className="mx-auto text-gray-400 mb-4" />
-                <h3 className="text-lg font-semibold mb-2">Bulgu Bulunamadı</h3>
-                <div className="mt-4">
-                    <BackButton href="/audit/findings" label="Bulgulara Dön" />
+            <div className="space-y-6">
+                <PageHeader title="Bulgu Detayı" subtitle="Bulgunun kök neden analizi, kanıt belgeleri, mutabakat süreci ve denetim izi." />
+                <div className="card text-center py-8">
+                    <AlertCircle size={48} className="mx-auto text-gray-400 mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">Bulgu Bulunamadı</h3>
+                    <div className="mt-4">
+                        <BackButton href={backUrl} label="Bulgulara Dön" />
+                    </div>
                 </div>
             </div>
         );
@@ -504,36 +566,38 @@ function FindingDetailPageContent() {
         : (finding.attachments || []);
 
     return (
-        <>
-
+        <div className="space-y-6">
+            <PageHeader title="Bulgu Detayı" subtitle="Bulgunun kök neden analizi, kanıt belgeleri, mutabakat süreci ve denetim izi." />
 
             {/* Main Card */}
             <div className="card">
                 {/* Workflow Stepper */}
-                <div className="flex justify-between mb-6 relative">
-                    {workflowSteps.map((step, index) => {
-                        const isCompleted = index < currentStepIndex;
-                        const isCurrent = index === currentStepIndex;
-                        return (
-                            <div key={step} className="flex flex-col items-center flex-1 relative z-10">
-                                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold transition-all ${isCompleted ? 'bg-green-500 text-white' :
-                                    isCurrent ? 'bg-primary text-white' :
-                                        'bg-gray-200 text-gray-500'
-                                    }`}>
-                                    {isCompleted ? <Check size={18} /> : index + 1}
+                <div className="overflow-x-auto py-2 px-1 -mx-1 mb-5">
+                    <div className="flex justify-between relative min-w-[640px]">
+                        {workflowSteps.map((step, index) => {
+                            const isCompleted = index < currentStepIndex;
+                            const isCurrent = index === currentStepIndex;
+                            return (
+                                <div key={step} className="flex flex-col items-center flex-1 min-w-0 px-1 relative z-10">
+                                    <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold transition-all shrink-0 ${isCompleted ? 'bg-primary text-white' :
+                                        isCurrent ? 'bg-primary text-white ring-4 ring-primary/15' :
+                                            'bg-slate-200 text-slate-500'
+                                        }`}>
+                                        {isCompleted ? <Check size={16} /> : index + 1}
+                                    </div>
+                                    <span className={`text-[11px] mt-1.5 text-center leading-tight break-words ${isCurrent ? 'text-primary font-semibold' : 'text-slate-500'}`}>
+                                        {step}
+                                    </span>
                                 </div>
-                                <span className={`text-xs mt-2 text-center ${isCurrent ? 'text-primary font-semibold' : 'text-gray-500'}`}>
-                                    {step}
-                                </span>
-                            </div>
-                        );
-                    })}
-                    {/* Stepper Line */}
-                    <div className="absolute top-5 left-0 right-0 h-0.5 bg-gray-200 -z-0" style={{ left: '8%', right: '8%' }}>
-                        <div
-                            className="h-full bg-green-500 transition-all"
-                            style={{ width: `${Math.max(0, (currentStepIndex / (workflowSteps.length - 1)) * 100)}%` }}
-                        />
+                            );
+                        })}
+                        {/* Stepper Line */}
+                        <div className="absolute top-[18px] h-0.5 bg-slate-200 -z-0" style={{ left: `${50 / workflowSteps.length}%`, right: `${50 / workflowSteps.length}%` }}>
+                            <div
+                                className="h-full bg-primary transition-all"
+                                style={{ width: `${Math.max(0, (currentStepIndex / (workflowSteps.length - 1)) * 100)}%` }}
+                            />
+                        </div>
                     </div>
                 </div>
 
@@ -543,7 +607,7 @@ function FindingDetailPageContent() {
                         <div className="flex items-center gap-3 mb-2">
                             <BackButton href={backUrl} label="Bulgulara Dön" />
                             {finding.code && (
-                                <span className="text-sm font-mono bg-gray-100 px-2 py-1 rounded">
+                                <span className="text-sm tabular-nums bg-gray-100 px-2 py-1 rounded">
                                     {finding.code}
                                 </span>
                             )}
@@ -561,13 +625,21 @@ function FindingDetailPageContent() {
                             <h2 className="text-xl font-bold mb-2 ml-1">{finding.title}</h2>
                         )}
                         {audit && (
-                            <Link href={`/audit/audits/${audit.id}`} className="text-sm text-primary hover:underline flex items-center gap-1">
+                            <Link href={isUnit ? '/audit/unit/audits' : `/audit/audits/${audit.id}`} className="text-sm text-primary hover:underline flex items-center gap-1">
                                 <ExternalLink size={12} /> {audit.title} ({audit.auditCode})
                             </Link>
                         )}
                     </div>
                     <div className="flex gap-2">
-                        {isEditing ? (
+                        {isUnit ? (
+                            <Button
+                                variant="primary"
+                                leftIcon={<MessageSquare size={18} />}
+                                onClick={() => setShowResponseModal(true)}
+                            >
+                                Birim Yanıtı ve Aksiyon Planı Gir
+                            </Button>
+                        ) : isEditing ? (
                             <>
                                 <Button variant="secondary" onClick={() => setIsEditing(false)}>
                                     İptal
@@ -584,7 +656,7 @@ function FindingDetailPageContent() {
                                     leftIcon={<Sparkles size={18} />}
                                     className="text-purple-700 bg-purple-50 hover:bg-purple-100 border-purple-200 mr-2"
                                 >
-                                    AI Analiz
+                                    Mevzuat ve Risk Analizi
                                 </Button>
                                 <TableActions items={[
                                     { label: 'Düzenle', icon: Edit2, onClick: () => setIsEditing(true) },
@@ -600,9 +672,9 @@ function FindingDetailPageContent() {
                     <SegmentedTabs
                         tabs={[
                             { id: 'details', label: 'Detaylar', icon: FileText },
-                            { id: 'conciliation', label: 'Mutabakat & Yanıt', icon: MessageSquare },
-                            { id: 'evidences', label: 'Kanıtlar & Mevzuat', icon: FileCheck },
-                            { id: 'history', label: 'Ekler & Geçmiş', icon: History }
+                            { id: 'conciliation', label: 'Mutabakat ve Yanıt', icon: MessageSquare },
+                            { id: 'evidences', label: 'Kanıtlar ve Mevzuat', icon: FileCheck },
+                            { id: 'history', label: 'Ekler ve Geçmiş', icon: History }
                         ]}
                         activeTab={activeTab}
                         onChange={(id) => setActiveTab(id as any)}
@@ -611,18 +683,39 @@ function FindingDetailPageContent() {
 
                 {activeTab === 'details' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        {/* Revision / Approval Notes Alert */}
+                        {(finding.status === 'Revizyon Gerekli' || (finding as any).supervisorNote || (finding as any).managerNote || finding.rejectionNote) && (
+                            <div className={`mb-6 p-4 rounded-xl border ${finding.status === 'Revizyon Gerekli' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-blue-50 border-blue-200 text-blue-900'}`}>
+                                <h4 className="text-sm font-bold flex items-center gap-2 mb-2">
+                                    <AlertCircle size={16} />
+                                    {finding.status === 'Revizyon Gerekli' ? 'Revizyon Talebi ve İade Notları' : 'Onay Zinciri Değerlendirme Notları'}
+                                </h4>
+                                <div className="space-y-1.5 text-xs">
+                                    {(finding as any).supervisorNote && (
+                                        <p><strong>Gözetim Sorumlusu Notu:</strong> {(finding as any).supervisorNote}</p>
+                                    )}
+                                    {(finding as any).managerNote && (
+                                        <p><strong>Kurul Müdürü Notu:</strong> {(finding as any).managerNote}</p>
+                                    )}
+                                    {finding.rejectionNote && !(finding as any).supervisorNote && !(finding as any).managerNote && (
+                                        <p><strong>İade / Revizyon Notu:</strong> {finding.rejectionNote}</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
                         {/* Info Grid */}
-                        < div className="grid grid-cols-4 gap-6 mb-6" >
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 p-4 bg-slate-50/70 rounded-xl border border-slate-200/70">
                             <div>
-                                <h4 className="text-sm text-gray-500 mb-1">Kategori</h4>
+                                <h4 className="text-xs font-semibold text-slate-500 mb-1">Kategori</h4>
                                 {isEditing ? (
-                                    <FormInput type="text" className="form-input" value={editForm.category} onChange={e => setEditForm({ ...editForm, category: e.target.value })} />
+                                    <FormInput type="text" value={editForm.category} onChange={e => setEditForm({ ...editForm, category: e.target.value })} />
                                 ) : (
-                                    <p className="font-medium">{finding.category || '-'}</p>
+                                    <p className="text-sm font-semibold text-slate-800">{finding.category || '-'}</p>
                                 )}
                             </div>
                             <div>
-                                <h4 className="text-sm text-gray-500 mb-1">Risk Seviyesi</h4>
+                                <h4 className="text-xs font-semibold text-slate-500 mb-1">Risk Seviyesi</h4>
                                 {isEditing ? (
                                     <CustomSelect
                                         value={editForm.risk}
@@ -639,26 +732,28 @@ function FindingDetailPageContent() {
                                 )}
                             </div>
                             <div>
-                                <h4 className="text-sm text-gray-500 mb-1">Termin Tarihi</h4>
+                                <h4 className="text-xs font-semibold text-slate-500 mb-1">Termin Tarihi</h4>
                                 {isEditing ? (
-                                    <FormInput type="date"  value={editForm.dueDate} onChange={e => setEditForm({ ...editForm, dueDate: e.target.value })} />
-                                ) : (
-                                    <p className="font-medium flex items-center gap-1">
-                                        <Calendar size={14} /> {formatDate(finding.dueDate)}
+                                    <DatePicker value={editForm.dueDate} onChange={date => setEditForm({ ...editForm, dueDate: date })} />
+                                ) : finding.dueDate ? (
+                                    <p className="text-sm font-semibold text-slate-800 flex items-center gap-1.5 tabular-nums">
+                                        <Calendar size={14} className="text-slate-400 shrink-0" /> {formatDate(finding.dueDate)}
                                     </p>
+                                ) : (
+                                    <p className="text-sm font-medium text-slate-400">Belirtilmedi</p>
                                 )}
                             </div>
                             <div>
-                                <h4 className="text-sm text-gray-500 mb-1">Sorumlu</h4>
+                                <h4 className="text-xs font-semibold text-slate-500 mb-1">Sorumlu</h4>
                                 {isEditing ? (
-                                    <FormInput type="text" className="form-input" value={editForm.assignedTo} onChange={e => setEditForm({ ...editForm, assignedTo: e.target.value })} />
+                                    <FormInput type="text" value={editForm.assignedTo} onChange={e => setEditForm({ ...editForm, assignedTo: e.target.value })} />
                                 ) : (
-                                    <p className="font-medium flex items-center gap-1">
-                                        <User size={14} /> {finding.assignedTo || 'Atanmamış'}
+                                    <p className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                                        <User size={14} className="text-slate-400 shrink-0" /> {finding.assignedTo || 'Atanmamış'}
                                     </p>
                                 )}
                             </div>
-                            {finding.auditTest && (
+                            {finding.auditTest && !isUnit && (
                                 <div>
                                     <h4 className="text-sm text-gray-500 mb-1">İlgili Test Adımı</h4>
                                     <div className="flex items-center gap-2">
@@ -691,7 +786,7 @@ function FindingDetailPageContent() {
                                         onChange={e => setEditForm({ ...editForm, description: e.target.value })}
                                     />
                                 ) : (
-                                    <p className="text-sm text-gray-700 whitespace-pre-wrap">{finding.description || 'Açıklama bulunmuyor.'}</p>
+                                    <StructuredText text={finding.description} emptyText="Açıklama bulunmuyor." />
                                 )
                             }
                         </div >
@@ -707,18 +802,17 @@ function FindingDetailPageContent() {
                                         {transitions.map((transition: any, index: number) => {
                                             const Icon = IconMap[transition.icon] || Send;
                                             const variant = transition.style === 'primary' ? 'primary' :
-                                                transition.style === 'success' ? 'success' :
+                                                transition.style === 'success' ? 'primary' :
                                                     transition.style === 'danger' ? 'danger' :
                                                         transition.style === 'warning' ? 'warning' :
-                                                            transition.style === 'info' ? 'view' :
+                                                            transition.style === 'info' ? 'info' :
                                                                 'secondary';
                                             return (
                                                 <Button
                                                     key={index}
-                                                    variant={variant as any}
-                                                    leftIcon={<Icon size={18} />}
+                                                    variant={variant}
+                                                    leftIcon={<Icon size={16} />}
                                                     onClick={() => handleStatusChange(transition)}
-                                                    className="shadow-sm hover:shadow-md transition-shadow"
                                                 >
                                                     {transition.label}
                                                 </Button>
@@ -734,69 +828,76 @@ function FindingDetailPageContent() {
                 {activeTab === 'conciliation' && (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         {/* Status Alert for Conciliation */}
-                        <div className={`p-4 rounded-lg flex items-start gap-4 border shadow-sm ${finding.status === 'Mutabık Değil' ? 'bg-orange-50 border-orange-200 text-orange-800' : 'bg-blue-50 border-blue-200 text-blue-800'}`}>
-                            <div className={`p-2 rounded-full ${finding.status === 'Mutabık Değil' ? 'bg-orange-100' : 'bg-slate-100'}`}>
-                                <AlertCircle size={20} />
-                            </div>
-                            <div>
-                                <h4 className="font-bold text-sm mb-1">Bulgu Mutabakatı: {finding.status}</h4>
-                                <p className="text-xs leading-relaxed opacity-90">
-                                    {finding.status === 'Tebliğ Edildi' ? 'Bulgu ilgili birime tebliğ edilmiştir. Birimin aksiyon planı ve mutabakat görüşü beklenmektedir.' :
-                                        finding.status === 'Birim Yanıtladı' ? 'Birim kanıtları/planı yüklemiştir. Lütfen birim yanıtını inceleyerek mutabakat sürecini sonuçlandırınız.' :
-                                            finding.status === 'Mutabık Değil' ? 'Birim bulguya itiraz etmiştir. Sorunun çözümü için ek görüşmeler veya üst yönetim bilgilendirmesi gerekebilir.' :
-                                                'Mutabakat süreci tamamlanmış veya bu aşamaya henüz gelinmemiştir.'}
-                                </p>
-                            </div>
-                        </div>
+                        <Alert
+                            variant={finding.status === 'Mutabık Değil' ? 'warning' : 'info'}
+                            size="sm"
+                            title={`Bulgu Mutabakatı: ${finding.status}`}
+                            description={
+                                finding.status === 'Tebliğ Edildi' ? 'Bulgu ilgili birime tebliğ edilmiştir. Birimin aksiyon planı ve mutabakat görüşü beklenmektedir.' :
+                                finding.status === 'Birim Yanıtladı' ? 'Birim kanıtları ve aksiyon planını yüklemiştir. Lütfen birim yanıtını inceleyerek mutabakat sürecini sonuçlandırınız.' :
+                                finding.status === 'Mutabık Değil' ? 'Birim bulguya itiraz etmiştir. Uzlaşmazlığın çözümü için ek değerlendirme veya üst yönetim bilgilendirmesi gerekmektedir.' :
+                                'Mutabakat süreci tamamlanmış veya bu aşamaya henüz gelinmemiştir.'
+                            }
+                        />
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             {/* Department Response Section */}
-                            < div className="border rounded-xl p-5 border-l-4 border-l-blue-500 bg-white shadow-sm" >
-                                <div className="flex items-center justify-between mb-4">
-                                    <h4 className="font-bold flex items-center gap-2 text-gray-800">
-                                        <MessageSquare size={18} className="text-blue-500" /> Birim Yanıtı / Aksiyon Planı
-                                    </h4>
-                                    <button onClick={() => setShowResponseModal(true)} className="p-1.5 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors" title="Düzenle">
-                                        <Edit2 size={16} />
-                                    </button>
-                                </div>
+                            <SectionCard
+                                title="Birim Yanıtı ve Aksiyon Planı"
+                                icon={<MessageSquare size={16} />}
+                                compact
+                                actions={
+                                    <Button type="button" variant="ghost" size="sm" onClick={() => setShowResponseModal(true)} aria-label="Birim Yanıtını Düzenle" className="!px-2">
+                                        <Edit2 size={15} />
+                                    </Button>
+                                }
+                            >
                                 {
                                     finding.departmentResponse ? (
                                         <div className="bg-blue-50/50 rounded-lg p-4 border border-blue-100 min-h-[120px]">
-                                            <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{finding.departmentResponse}</p>
+                                            <StructuredText text={finding.departmentResponse} />
                                         </div>
                                     ) : (
                                         <div className="bg-gray-50 border border-dashed border-gray-300 rounded-lg p-8 text-center text-gray-400">
                                             <Mail size={32} className="mx-auto mb-2 opacity-20" />
-                                            <p className="text-xs italic">Henüz birim yanıtı sisteme girilmemiş.</p>
+                                            <p className="text-xs italic">Henüz birim yanıtı sisteme girilmemiştir.</p>
                                         </div>
                                     )
                                 }
-                            </div >
+                            </SectionCard>
 
                             {/* Mutabakat Notları / Conciliation Notes */}
-                            <div className="border rounded-xl p-5 border-l-4 border-l-emerald-500 bg-white shadow-sm">
-                                <div className="flex justify-between items-center mb-4">
-                                    <h4 className="font-bold flex items-center gap-2 text-gray-800">
-                                        <CheckCircle size={18} className="text-emerald-500" /> Müfettiş Değerlendirmesi
-                                    </h4>
-                                    <Button variant="ghost" size="sm" className="text-primary text-xs" onClick={() => showToast('Mutabakat formu PDF olarak hazırlanıyor...', 'info')}>
+                            <SectionCard
+                                title="Müfettiş Değerlendirmesi"
+                                icon={<CheckCircle size={16} />}
+                                compact
+                                actions={
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="text-primary text-xs"
+                                        onClick={async () => {
+                                            await exportMutabakatFormuPDF(finding, audit);
+                                            showToast('Mutabakat ve aksiyon formu PDF olarak indirildi.', 'success');
+                                        }}
+                                    >
                                         <Download size={14} className="mr-1" /> Mutabakat Formu
                                     </Button>
-                                </div>
+                                }
+                            >
                                 <div className="space-y-4">
-                                    <div className={`text-xs p-3 rounded-lg border font-semibold flex items-center gap-2 ${finding.status.includes('Kapalı') || finding.status === 'Takip Ediliyor' ? 'bg-emerald-50 text-emerald-800 border-emerald-100' : 'bg-amber-50 text-amber-800 border-amber-100'}`}>
-                                        <div className={`w-2 h-2 rounded-full animate-pulse ${finding.status.includes('Kapalı') || finding.status === 'Takip Ediliyor' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                                        Uzlaşı Durumu: {finding.status.includes('Kapalı') || finding.status === 'Takip Ediliyor' ? 'Tam Mutabakat Sağlandı' : 'Uzlaşı Bekleniyor'}
+                                    <div className={`text-xs p-3 rounded-lg border font-semibold flex items-center gap-2 ${finding.status.includes('Kapalı') || finding.status === 'Tamamlandı' || finding.status === 'Takip Ediliyor' ? 'bg-emerald-50 text-emerald-800 border-emerald-100' : 'bg-amber-50 text-amber-800 border-amber-100'}`}>
+                                        <div className={`w-2 h-2 rounded-full animate-pulse ${finding.status.includes('Kapalı') || finding.status === 'Tamamlandı' || finding.status === 'Takip Ediliyor' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                                        Uzlaşı Durumu: {finding.status.includes('Kapalı') || finding.status === 'Tamamlandı' || finding.status === 'Takip Ediliyor' ? 'Tam Mutabakat Sağlandı' : 'Uzlaşı Bekleniyor'}
                                     </div>
                                     <div className="pl-4 py-1 border-l-2 border-emerald-100">
-                                        <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Resmi Görüş</h4>
+                                        <h4 className="text-xs font-semibold text-gray-500 mb-1.5">Resmi Görüş</h4>
                                         <p className="text-sm text-gray-600 italic leading-relaxed">
-                                            {finding.rejectionNote || 'Birim yanıtı incelendikten sonra müfettişin nihai kanaati ve itirazlara cevabı burada yer alacaktır.'}
+                                            {finding.rejectionNote || 'Birim yanıtı incelendikten sonra müfettişin nihai kanaati ve değerlendirmesi burada yer alacaktır.'}
                                         </p>
                                     </div>
                                 </div>
-                            </div>
+                            </SectionCard>
                         </div>
                     </div>
                 )}
@@ -810,15 +911,16 @@ function FindingDetailPageContent() {
                 {activeTab === 'history' && (
                     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         {/* Attachments */}
-                        <div className="bg-white rounded-xl border p-5 shadow-sm">
-                            <div className="flex items-center justify-between mb-4">
-                                <h4 className="font-bold flex items-center gap-2 text-gray-800">
-                                    <Paperclip size={18} className="text-primary" /> İlgili Dosyalar & Kanıtlar ({attachments.length})
-                                </h4>
-                                <Button variant="primary" size="sm" onClick={() => setShowAttachmentModal(true)} leftIcon={<Plus size={18} />}>
+                        <SectionCard
+                            title={`İlgili Dosyalar ve Kanıtlar (${attachments.length})`}
+                            icon={<Paperclip size={16} />}
+                            compact
+                            actions={
+                                <Button variant="primary" size="sm" onClick={() => setShowAttachmentModal(true)} leftIcon={<Plus size={16} />}>
                                     Yeni Dosya
                                 </Button>
-                            </div>
+                            }
+                        >
                             {attachments.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     {attachments.map((att: Attachment) => (
@@ -829,14 +931,18 @@ function FindingDetailPageContent() {
                                                 </div>
                                                 <div className="overflow-hidden">
                                                     <p className="font-medium text-xs truncate max-w-[150px]">{att.name}</p>
-                                                    <p className="text-[10px] text-gray-400 uppercase">{att.size} • {att.uploadedAt}</p>
+                                                    <p className="text-[11px] text-gray-400 tabular-nums">{att.size} • {formatDate(att.uploadedAt)}</p>
                                                 </div>
                                             </div>
                                             <div className="flex gap-1 items-center" onClick={(e) => e.stopPropagation()}>
-                                                <TableActions items={[
-                                                    { label: 'İndir', icon: Download, onClick: () => {} },
-                                                    { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => {} }
-                                                ]} />
+                                                <TableActions items={
+                                                    isUnit
+                                                        ? [{ label: 'İndir', icon: Download, onClick: () => handleDownloadAttachment(att) }]
+                                                        : [
+                                                            { label: 'İndir', icon: Download, onClick: () => handleDownloadAttachment(att) },
+                                                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteAttachment(att) }
+                                                        ]
+                                                } />
                                             </div>
                                         </div>
                                     ))}
@@ -844,19 +950,20 @@ function FindingDetailPageContent() {
                             ) : (
                                 <div className="py-8 text-center text-gray-400 bg-gray-50/50 rounded-lg border border-dashed border-gray-300">
                                     <Paperclip size={32} className="mx-auto mb-2 opacity-20" />
-                                    <p className="text-sm italic">Henüz dosya eklenmemiş.</p>
+                                    <p className="text-sm italic">Henüz dosya eklenmemiştir.</p>
                                 </div>
                             )}
-                        </div>
+                        </SectionCard>
 
                         {/* Process History */}
-                        <div className="bg-white rounded-xl border p-5 shadow-sm">
-                            <div className="flex items-center justify-between mb-6">
-                                <h4 className="font-bold flex items-center gap-2 text-gray-800">
-                                    <History size={18} className="text-primary" /> Süreç ve Denetim İzi ({processHistory.length})
-                                </h4>
-                                <div className="text-[10px] text-gray-400 bg-gray-100 px-2 py-0.5 rounded font-mono uppercase">Read Only Log</div>
-                            </div>
+                        <SectionCard
+                            title={`Süreç ve Denetim İzi (${processHistory.length})`}
+                            icon={<History size={16} />}
+                            compact
+                            actions={
+                                <div className="text-xs text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded font-semibold">Salt Okunur Denetim İzi</div>
+                            }
+                        >
                             <div className="relative">
                                 <div className="absolute left-[15px] top-0 bottom-0 w-0.5 bg-gray-100" />
                                 <div className="space-y-6">
@@ -900,256 +1007,204 @@ function FindingDetailPageContent() {
                                     )}
                                 </div>
                             </div>
-                        </div>
+                        </SectionCard>
                     </div>
                 )}
             </div >
 
             {/* Note Modal */}
-            {
-                showNoteModal && (
-                    <div className="modal-overlay open" onClick={() => { setShowNoteModal(false); setPendingTransition(null); }}>
-                        <div className="modal max-w-lg" onClick={e => e.stopPropagation()}>
-                            <div className="px-6 py-4 border-b flex justify-between items-center bg-gray-50/50">
-                                <h3 className="text-xl font-bold text-gray-800">{pendingTransition?.label}</h3>
-                                <button
-                                    onClick={() => { setShowNoteModal(false); setPendingTransition(null); }}
-                                    className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-500 hover:text-gray-700 transition-colors active:scale-90"
-                                    title="Kapat"
-                                >
-                                    <X size={20} />
-                                </button>
-                            </div>
-                            <div className="modal-body space-y-4">
-                                <div className="bg-yellow-50 p-4 rounded-lg">
-                                    <p className="text-yellow-800 text-sm">
-                                        <AlertCircle size={14} className="inline mr-1" />
-                                        Bu işlem için not girmeniz gerekmektedir.
-                                    </p>
-                                </div>
-                                <div className="form-group">
-                                    <label className="form-label">Açıklama / Not *</label>
-                                    <FormTextarea
-                                        className="form-input"
-                                        rows={4}
-                                        required
-                                        value={actionNote}
-                                        onChange={e => setActionNote(e.target.value)}
-                                        placeholder="Red gerekçesi veya not giriniz..."
-                                    />
-                                </div>
-                            </div>
-                            <div className="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
-                                <Button variant="secondary" onClick={() => { setShowNoteModal(false); setPendingTransition(null); }}>
-                                    İptal
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    onClick={handleStatusChangeWithNote}
-                                    disabled={!actionNote.trim()}
-                                    className="px-8 shadow-md"
-                                >
-                                    Onayla
-                                </Button>
-                            </div>
-                        </div>
+            <Modal
+                isOpen={showNoteModal}
+                onClose={() => { setShowNoteModal(false); setPendingTransition(null); }}
+                title={pendingTransition?.label || 'İşlem Açıklaması'}
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => { setShowNoteModal(false); setPendingTransition(null); }}>
+                            İptal
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleStatusChangeWithNote}
+                            disabled={!actionNote.trim()}
+                        >
+                            Onayla
+                        </Button>
                     </div>
-                )
-            }
+                }
+            >
+                <div className="space-y-4">
+                    <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl">
+                        <p className="text-amber-800 text-xs font-medium flex items-center gap-2">
+                            <AlertCircle size={15} className="shrink-0" />
+                            Bu işlem için açıklama veya gerekçe girmeniz gerekmektedir.
+                        </p>
+                    </div>
+                    <FormTextarea
+                        label="Açıklama / Gerekçe Notu"
+                        rows={4}
+                        required
+                        value={actionNote}
+                        onChange={e => setActionNote(e.target.value)}
+                        placeholder="Red gerekçesi veya değerlendirme notunuzu giriniz..."
+                    />
+                </div>
+            </Modal>
 
             {/* Department Response Modal */}
-            {
-                showResponseModal && (
-                    <div className="modal-overlay open" onClick={() => setShowResponseModal(false)}>
-                        <div className="modal" style={{ maxWidth: '650px' }} onClick={e => e.stopPropagation()}>
-                            <div className="px-6 py-4 border-b flex justify-between items-center bg-gray-50/50">
-                                <h3 className="text-xl font-bold text-gray-800">Birim Yanıtı / Aksiyon Planı</h3>
-                                <button
-                                    onClick={() => setShowResponseModal(false)}
-                                    className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-500 hover:text-gray-700 transition-colors active:scale-90"
-                                    title="Kapat"
-                                >
-                                    <X size={20} />
-                                </button>
-                            </div>
-                            <div className="modal-body space-y-4">
-                                <div className="form-group">
-                                    <label className="form-label">Aksiyon Planı / Birim Yanıtı</label>
-                                    <FormTextarea
-                                        className="form-input"
-                                        rows={6}
-                                        value={departmentResponse}
-                                        onChange={e => setDepartmentResponse(e.target.value)}
-                                        placeholder="Birimin bulguya yanıtı ve yapılacak aksiyon planını buraya giriniz..."
-                                    />
-                                </div>
-                            </div>
-                            <div className="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
-                                <Button variant="secondary" onClick={() => setShowResponseModal(false)}>İptal</Button>
-                                <Button
-                                    variant="primary"
-                                    onClick={handleSaveDepartmentResponse}
-                                    leftIcon={<Save size={18} />}
-                                    className="px-8 shadow-md"
-                                >
-                                    Kaydet
-                                </Button>
-                            </div>
-                        </div>
+            <Modal
+                isOpen={showResponseModal}
+                onClose={() => setShowResponseModal(false)}
+                title="Birim Yanıtı ve Aksiyon Planı"
+                size="lg"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => setShowResponseModal(false)}>İptal</Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleSaveDepartmentResponse}
+                            leftIcon={<Save size={16} />}
+                        >
+                            Kaydet
+                        </Button>
                     </div>
-                )
-            }
+                }
+            >
+                <div className="space-y-4">
+                    <div className="form-group">
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Planı ve Birim Yanıtı</label>
+                        <FormTextarea
+                            className="form-input"
+                            rows={6}
+                            value={departmentResponse}
+                            onChange={e => setDepartmentResponse(e.target.value)}
+                            placeholder="Birimin bulguya resmi yanıtını ve alınacak aksiyon planını buraya giriniz..."
+                        />
+                    </div>
+                </div>
+            </Modal>
 
             {/* Attachment Modal */}
-            {
-                showAttachmentModal && (
-                    <div className="modal-overlay open" onClick={() => setShowAttachmentModal(false)}>
-                        <div className="modal max-w-lg" onClick={e => e.stopPropagation()}>
-                            <div className="px-6 py-4 border-b flex justify-between items-center bg-gray-50/50">
-                                <h3 className="text-xl font-bold text-gray-800">Dosya Ekle</h3>
-                                <button
-                                    onClick={() => setShowAttachmentModal(false)}
-                                    className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-500 hover:text-gray-700 transition-colors active:scale-90"
-                                    title="Kapat"
-                                    type="button"
-                                >
-                                    <X size={20} />
-                                </button>
-                            </div>
-                            <form onSubmit={handleUploadAttachment}>
-                                <div className="modal-body space-y-4">
-                                    <div className="form-group">
-                                        <label className="form-label">Dosya Seç *</label>
-                                        <FormInput
-                                            type="file"
-                                            className="form-input"
-                                            required
-                                            onChange={e => setNewAttachment(e.target.files?.[0] || null)}
-                                        />
-                                    </div>
-                                </div>
-                                <div className="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
-                                    <Button variant="secondary" onClick={() => setShowAttachmentModal(false)}>İptal</Button>
-                                    <Button
-                                        type="submit"
-                                        variant="primary"
-                                        leftIcon={<Upload size={18} />}
-                                        className="px-8 shadow-md"
-                                    >
-                                        Yükle
-                                    </Button>
-                                </div>
-                            </form>
-                        </div>
+            <Modal
+                isOpen={showAttachmentModal}
+                onClose={() => setShowAttachmentModal(false)}
+                title="Dosya Ekle"
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => setShowAttachmentModal(false)}>İptal</Button>
+                        <Button
+                            variant="primary"
+                            leftIcon={<Upload size={16} />}
+                            disabled={!newAttachment}
+                            onClick={(e: any) => handleUploadAttachment(e)}
+                        >
+                            Yükle
+                        </Button>
                     </div>
-                )
-            }
+                }
+            >
+                <form onSubmit={handleUploadAttachment} className="space-y-4">
+                    <div className="form-group">
+                        <FileUpload
+                            label="Dosya Seç *"
+                            description="Kanıt veya belge dosyasını buraya bırakın ya da tıklayarak seçin"
+                            multiple={false}
+                            onFileSelect={(files) => setNewAttachment(files?.[0] || null)}
+                        />
+                    </div>
+                </form>
+            </Modal>
 
             {/* AI Analysis Modal */}
-            {
-                showAiModal && (
-                    <div className="modal-overlay open" onClick={() => setShowAiModal(false)}>
-                        <div className="modal" style={{ maxWidth: '800px' }} onClick={e => e.stopPropagation()}>
-                            <div className="px-6 py-4 border-b flex justify-between items-center bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-t-lg">
-                                <h3 className="text-xl font-bold flex items-center gap-2 text-white">
-                                    <Sparkles size={20} /> Yapay Zeka Risk Analizi
-                                </h3>
-                                <button
-                                    onClick={() => setShowAiModal(false)}
-                                    className="p-2 bg-white/10 hover:bg-white/20 rounded-full text-white transition-colors active:scale-90"
-                                    title="Kapat"
-                                    type="button"
-                                >
-                                    <X size={20} />
-                                </button>
+            <Modal
+                isOpen={showAiModal}
+                onClose={() => setShowAiModal(false)}
+                title="Otomatik Risk ve Mevzuat Analizi"
+                size="xl"
+                footer={
+                    !analyzing && aiAnalysis ? (
+                        <div className="flex justify-end gap-3 w-full">
+                            <Button variant="secondary" onClick={() => setShowAiModal(false)}>Kapat</Button>
+                            <Button
+                                variant="primary"
+                                onClick={applyAiSuggestions}
+                                leftIcon={<Check size={16} />}
+                            >
+                                Önerileri Uygula
+                            </Button>
+                        </div>
+                    ) : undefined
+                }
+            >
+                <div>
+                    {analyzing ? (
+                        <div className="flex flex-col items-center justify-center py-12">
+                            <div className="w-16 h-16 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin mb-4"></div>
+                            <h4 className="text-lg font-semibold text-gray-700">Bulgu Analiz Ediliyor...</h4>
+                            <p className="text-gray-500 mt-2">İç mevzuat ve benzer bulgular taranıyor...</p>
+                        </div>
+                    ) : aiAnalysis ? (
+                        <div className="space-y-6">
+                            {/* Risk Assessment */}
+                            <div className="flex gap-4 items-start bg-purple-50 p-4 rounded-xl border border-purple-100">
+                                <div className={`px-4 py-2 rounded-lg font-bold shadow-sm flex-shrink-0 ${getRiskBadgeClass(aiAnalysis.riskLevel)}`}>
+                                    {aiAnalysis.riskLevel} Risk
+                                </div>
+                                <div>
+                                    <h4 className="font-semibold text-purple-900 mb-1">Risk Değerlendirmesi</h4>
+                                    <p className="text-purple-800 text-sm leading-relaxed">{aiAnalysis.riskReason}</p>
+                                </div>
                             </div>
-                            <div className="modal-body p-6">
-                                {analyzing ? (
-                                    <div className="flex flex-col items-center justify-center py-12">
-                                        <div className="w-16 h-16 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin mb-4"></div>
-                                        <h4 className="text-lg font-semibold text-gray-700">Bulgu Analiz Ediliyor...</h4>
-                                        <p className="text-gray-500 mt-2">Mevzuat ve benzer bulgular taranıyor</p>
-                                    </div>
-                                ) : aiAnalysis ? (
-                                    <div className="space-y-6">
-                                        {/* Risk Assessment */}
-                                        <div className="flex gap-4 items-start bg-purple-50 p-4 rounded-xl border border-purple-100">
-                                            <div className={`px-4 py-2 rounded-lg font-bold text-white shadow-sm flex-shrink-0 ${aiAnalysis.riskLevel === 'Kritik' ? 'bg-red-600' :
-                                                aiAnalysis.riskLevel === 'Yüksek' ? 'bg-orange-500' :
-                                                    aiAnalysis.riskLevel === 'Orta' ? 'bg-yellow-500' : 'bg-green-500'
-                                                }`}>
-                                                {aiAnalysis.riskLevel} Risk
-                                            </div>
-                                            <div>
-                                                <h4 className="font-semibold text-purple-900 mb-1">Risk Değerlendirmesi</h4>
-                                                <p className="text-purple-800 text-sm leading-relaxed">{aiAnalysis.riskReason}</p>
-                                            </div>
-                                        </div>
 
-                                        {/* Related Criteria/Legislation */}
-                                        {aiAnalysis.suggestedCriteria && aiAnalysis.suggestedCriteria.length > 0 && (
-                                            <div>
-                                                <h4 className="font-semibold flex items-center gap-2 mb-3 text-gray-800">
-                                                    <BookOpen size={18} className="text-blue-600" /> İlgili Mevzuat ve Kriterler
-                                                </h4>
-                                                <div className="space-y-3">
-                                                    {aiAnalysis.suggestedCriteria.map((criteria, i) => (
-                                                        <div key={i} className="bg-white border rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow">
-                                                            <p className="text-sm text-gray-800">{criteria.text}</p>
-                                                            <div className="flex gap-2 mt-2">
-                                                                <span className="text-xs bg-gray-100 px-2 py-0.5 rounded text-gray-600 font-medium">{criteria.source}</span>
-                                                                <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded border border-blue-100">{criteria.category}</span>
-                                                            </div>
-                                                        </div>
-                                                    ))}
+                            {/* Related Criteria/Legislation */}
+                            {aiAnalysis.suggestedCriteria && aiAnalysis.suggestedCriteria.length > 0 && (
+                                <div>
+                                    <h4 className="font-semibold flex items-center gap-2 mb-3 text-gray-800">
+                                        <BookOpen size={18} className="text-blue-600" /> İlgili Mevzuat ve Kriterler
+                                    </h4>
+                                    <div className="space-y-3">
+                                        {aiAnalysis.suggestedCriteria.map((criteria, i) => (
+                                            <div key={i} className="bg-white border rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow">
+                                                <p className="text-sm text-gray-800">{criteria.text}</p>
+                                                <div className="flex gap-2 mt-2">
+                                                    <span className="text-xs bg-gray-100 px-2 py-0.5 rounded text-gray-600 font-medium">{criteria.source}</span>
+                                                    <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded border border-blue-100">{criteria.category}</span>
                                                 </div>
                                             </div>
-                                        )}
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
 
-                                        {/* Suggestions */}
-                                        {(aiAnalysis.titleSuggestion || (aiAnalysis.contentSuggestions && aiAnalysis.contentSuggestions.length > 0)) && (
-                                            <div>
-                                                <h4 className="font-semibold flex items-center gap-2 mb-3 text-gray-800">
-                                                    <Lightbulb size={18} className="text-amber-500" /> İyileştirme Önerileri
-                                                </h4>
-                                                <div className="space-y-3">
-                                                    {aiAnalysis.titleSuggestion && aiAnalysis.titleSuggestion !== finding?.title && (
-                                                        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                                                            <span className="text-xs font-bold text-amber-600 uppercase mb-1 block">Başlık Önerisi</span>
-                                                            <p className="text-sm font-medium">{aiAnalysis.titleSuggestion}</p>
-                                                        </div>
-                                                    )}
-                                                    {aiAnalysis.contentSuggestions?.map((sugg, i) => (
-                                                        <div key={i} className="flex gap-3 items-start">
-                                                            <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-2 flex-shrink-0" />
-                                                            <p className="text-sm text-gray-700">{sugg}</p>
-                                                        </div>
-                                                    ))}
-                                                </div>
+                            {/* Suggestions */}
+                            {(aiAnalysis.titleSuggestion || (aiAnalysis.contentSuggestions && aiAnalysis.contentSuggestions.length > 0)) && (
+                                <div>
+                                    <h4 className="font-semibold flex items-center gap-2 mb-3 text-gray-800">
+                                        <Lightbulb size={18} className="text-amber-500" /> İyileştirme Önerileri
+                                    </h4>
+                                    <div className="space-y-3">
+                                        {aiAnalysis.titleSuggestion && aiAnalysis.titleSuggestion !== finding?.title && (
+                                            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                                                <span className="text-xs font-bold text-amber-600 mb-1 block">Başlık Önerisi</span>
+                                                <p className="text-sm font-medium">{aiAnalysis.titleSuggestion}</p>
                                             </div>
                                         )}
+                                        {aiAnalysis.contentSuggestions?.map((sugg, i) => (
+                                            <div key={i} className="flex gap-3 items-start">
+                                                <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-2 flex-shrink-0" />
+                                                <p className="text-sm text-gray-700">{sugg}</p>
+                                            </div>
+                                        ))}
                                     </div>
-                                ) : (
-                                    <div className="text-center text-gray-500">Analiz sonucu alınamadı.</div>
-                                )}
-                            </div>
-                            {!analyzing && aiAnalysis && (
-                                <div className="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
-                                    <Button variant="secondary" onClick={() => setShowAiModal(false)}>Kapat</Button>
-                                    <Button
-                                        variant="primary"
-                                        onClick={applyAiSuggestions}
-                                        leftIcon={<Check size={18} />}
-                                        className="!bg-purple-600 !hover:bg-purple-700 !border-purple-600 shadow-md px-8"
-                                    >
-                                        Önerileri Uygula
-                                    </Button>
                                 </div>
                             )}
                         </div>
-                    </div>
-                )
-            }
+                    ) : (
+                        <div className="text-center text-gray-500">Analiz sonucu alınamadı.</div>
+                    )}
+                </div>
+            </Modal>
 
             <ConfirmModal
                 isOpen={isDeleteModalOpen}
@@ -1160,14 +1215,14 @@ function FindingDetailPageContent() {
                 confirmText="Evet, Sil"
                 type="danger"
             />
-        </>
+        </div>
     );
 }
 
 
 export default function FindingDetailPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'BIRIM_KULLANICISI', 'ADMIN', 'SUPER_ADMIN']}>
             <FindingDetailPageContent />
         </RequireRole>
     );

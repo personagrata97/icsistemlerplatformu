@@ -7,8 +7,14 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PersonCell from '@/components/ui/PersonCell';
+import Tooltip from '@/components/ui/Tooltip';
+import Modal from '@/components/ui/Modal';
+import SectionHeader from '@/components/ui/SectionHeader';
+import EmptyState from '@/components/ui/EmptyState';
+import LoadingState from '@/components/ui/LoadingState';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
+import { getAuditCode } from '@/lib/audit-utils';
 
 interface QualityFileReviewsTabProps {
     onRefreshNeeded?: () => void;
@@ -44,8 +50,8 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                 auditApi.getQualityReviews(),
                 auditApi.getAudits({ status: 'Tamamlandı' })
             ]);
-            setReviews(Array.isArray(revList) ? revList : []);
-            setCompletedAudits(Array.isArray(auditsList) ? auditsList : auditsList?.audits || []);
+            setReviews(Array.isArray(revList) ? revList : (revList?.items || []));
+            setCompletedAudits(Array.isArray(auditsList) ? auditsList : (auditsList?.items || auditsList?.audits || []));
         } catch (err) {
             console.error('Failed to load quality reviews:', err);
         } finally {
@@ -160,7 +166,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
     };
 
     if (loading) {
-        return <div className="p-8 text-center text-slate-500">Kalite dosya gözden geçirmeleri yükleniyor...</div>;
+        return <LoadingState message="Kalite dosya gözden geçirmeleri yükleniyor..." />;
     }
 
     return (
@@ -183,7 +189,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                             <div className="text-xs text-slate-500 mt-1 flex items-center gap-3">
                                 <span>Gözden Geçiren: <strong>{activeReview.gozdenGeciren?.displayName || 'Kullanıcı'}</strong></span>
                                 <span>•</span>
-                                <span>Tür: <strong>{activeReview.tur === 'IC_DEGERLENDIRME' ? 'İç Değerlendirme' : 'Dış Değerlendirme'}</strong></span>
+                                <span>Tür: <strong>{(activeReview.tur === 'İÇ_DEĞERLENDİRME' || activeReview.tur === 'IC_DEGERLENDIRME') ? 'İç Değerlendirme' : 'Dış Değerlendirme'}</strong></span>
                                 <span>•</span>
                                 <span>Durum: <strong>{activeReview.durum}</strong></span>
                             </div>
@@ -210,12 +216,10 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
 
                             return (
                                 <div key={cat} className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                                    <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-                                        <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                                            <span className="w-2.5 h-2.5 rounded-full bg-primary" />
-                                            {cat} Aşaması Kontrol Değerlendirmeleri ({catItems.length})
-                                        </h4>
-                                    </div>
+                                    <SectionHeader
+                                        title={`${cat} Aşaması Kontrol Değerlendirmeleri (${catItems.length})`}
+                                        icon={CheckCircle}
+                                    />
 
                                     <div className="divide-y divide-slate-100 p-4 space-y-4">
                                         {catItems.map((item: any, idx: number) => {
@@ -249,7 +253,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
 
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                         <div>
-                                                            <label className="text-xs font-semibold text-slate-600 block mb-1">
+                                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                                                 Tespit / Gözlem Notu
                                                             </label>
                                                             <FormTextarea
@@ -302,20 +306,19 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                 </div>
             ) : (
                 /* Reviews List View */
-                <div className="space-y-6">
-                    <div className="flex flex-wrap justify-between items-center gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                        <div>
-                            <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                <ShieldCheck size={22} className="text-primary" /> Tamamlanmış Denetim Dosyası Gözden Geçirmeleri
-                            </h3>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                                Uluslararası IIA ve Kurum içi kalite standartlarına göre tamamlanmış denetimlerin dosya bazlı kalite kontrolü
-                            </p>
-                        </div>
-                        <Button size="sm" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>
-                            Şablondan Gözden Geçirme Başlat
-                        </Button>
-                    </div>
+                <div className="card !p-0 overflow-hidden">
+                    <SectionHeader
+                        title="Tamamlanmış Denetim Dosyası Gözden Geçirmeleri"
+                        subtitle="Kurum İçi Kalite Güvence ve Denetim Standartlarına göre tamamlanmış denetimlerin dosya bazlı kalite kontrolü"
+                        icon={ShieldCheck}
+                        rightContent={
+                            <Button size="sm" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>
+                                Şablondan Gözden Geçirme Başlat
+                            </Button>
+                        }
+                        className="!mb-0 px-6 py-4 border-b border-gray-100 bg-white"
+                    />
+                    <div className="p-6">
 
                     {/* Review Cards Grid */}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -328,8 +331,8 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                                 >
                                     <div>
                                         <div className="flex justify-between items-start mb-3">
-                                            <span className="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                                                {rev.audit?.auditCode || 'D-000'}
+                                            <span className="text-xs tabular-nums font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                                                {getAuditCode(rev.audit)}
                                             </span>
                                             {getGenelSonucBadge(rev.genelSonuc)}
                                         </div>
@@ -363,124 +366,120 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                                 </div>
                             ))
                         ) : (
-                            <div className="col-span-full bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-400">
-                                <FileText size={48} className="mx-auto mb-3 opacity-30" />
-                                <p className="text-base font-semibold text-slate-700">Henüz Dosya Gözden Geçirmesi Bulunmuyor</p>
-                                <p className="text-xs text-slate-500 mt-1">Tamamlanmış denetimleriniz için hazır kalite kontrol şablonlarından gözden geçirme başlatabilirsiniz.</p>
+                            <div className="col-span-full py-6">
+                                <EmptyState
+                                    icon={FileText}
+                                    title="Henüz Dosya Gözden Geçirmesi Bulunmuyor"
+                                    description="Tamamlanmış denetimleriniz için hazır kalite kontrol şablonlarından gözden geçirme başlatabilirsiniz."
+                                    variant="search"
+                                />
                             </div>
                         )}
+                    </div>
                     </div>
                 </div>
             )}
 
             {/* Create Review Modal */}
-            {showCreateModal && (
-                <div className="modal-overlay open" onClick={() => setShowCreateModal(false)}>
-                    <div className="modal max-w-lg" onClick={e => e.stopPropagation()}>
-                        <div className="px-6 py-4 border-b flex justify-between items-center bg-slate-50">
-                            <h3 className="text-base font-bold text-slate-800">Şablondan Kalite Gözden Geçirmesi Başlat</h3>
-                            <button onClick={() => setShowCreateModal(false)} className="p-1.5 hover:bg-slate-200 rounded-full">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Tamamlanmış Denetim Seçiniz *
-                                </label>
-                                <CustomSelect
-                                    value={selectedAuditId}
-                                    onChange={(val) => setSelectedAuditId(val as string)}
-                                    options={completedAudits.map(a => ({
-                                        value: a.id,
-                                        label: `${a.title} (${a.auditCode || a.id})`
-                                    }))}
-                                    placeholder="Tamamlanan denetimler listesi..."
-                                />
-                            </div>
+            <Modal
+                isOpen={showCreateModal}
+                onClose={() => setShowCreateModal(false)}
+                title="Şablondan Kalite Gözden Geçirmesi Başlat"
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => setShowCreateModal(false)}>
+                            İptal
+                        </Button>
+                        <Button variant="primary" onClick={handleStartFromChecklist} disabled={isCreating}>
+                            {isCreating ? 'Oluşturuluyor...' : 'Gözden Geçirme Başlat'}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Tamamlanmış Denetim Seçiniz *
+                        </label>
+                        <CustomSelect
+                            value={selectedAuditId}
+                            onChange={(val) => setSelectedAuditId(val as string)}
+                            options={completedAudits.map(a => ({
+                                value: a.id,
+                                label: `${a.title} (${getAuditCode(a)})`
+                            }))}
+                            placeholder="Tamamlanan denetimler listesi..."
+                        />
+                    </div>
 
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Gözden Geçirme Türü *
-                                </label>
-                                <CustomSelect
-                                    value={reviewType}
-                                    onChange={(val) => setReviewType(val as string)}
-                                    options={[
-                                        { value: 'İÇ_DEĞERLENDİRME', label: 'İç Kalite Değerlendirmesi' },
-                                        { value: 'DIŞ_DEĞERLENDİRME', label: 'Dış Kalite Değerlendirmesi (Bağımsız)' }
-                                    ]}
-                                />
-                            </div>
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Gözden Geçirme Türü *
+                        </label>
+                        <CustomSelect
+                            value={reviewType}
+                            onChange={(val) => setReviewType(val as string)}
+                            options={[
+                                { value: 'İÇ_DEĞERLENDİRME', label: 'İç Kalite Değerlendirmesi' },
+                                { value: 'DIŞ_DEĞERLENDİRME', label: 'Dış Kalite Değerlendirmesi (Bağımsız)' }
+                            ]}
+                        />
+                    </div>
 
-                            <div className="p-3 bg-amber-50 text-amber-800 rounded border border-amber-200 text-xs">
-                                <AlertCircle size={14} className="inline mr-1" />
-                                <strong>Önemli Kural:</strong> Denetim ekibinde yer alan müfettişler kendi denetimlerini kalite gözden geçirmesinden geçiremezler.
-                            </div>
-
-                            <div className="flex justify-end gap-3 pt-4 border-t">
-                                <Button variant="secondary" onClick={() => setShowCreateModal(false)}>
-                                    İptal
-                                </Button>
-                                <Button variant="primary" onClick={handleStartFromChecklist} disabled={isCreating}>
-                                    {isCreating ? 'Oluşturuluyor...' : 'Gözden Geçirme Başlat'}
-                                </Button>
-                            </div>
-                        </div>
+                    <div className="p-3 bg-amber-50 text-amber-800 rounded border border-amber-200 text-xs">
+                        <AlertCircle size={14} className="inline mr-1" />
+                        <strong>Önemli Kural:</strong> Denetim ekibinde yer alan müfettişler kendi denetimlerini kalite gözden geçirmesinden geçiremezler.
                     </div>
                 </div>
-            )}
+            </Modal>
 
             {/* Complete Review Modal */}
-            {showCompleteModal && (
-                <div className="modal-overlay open" onClick={() => setShowCompleteModal(false)}>
-                    <div className="modal max-w-lg" onClick={e => e.stopPropagation()}>
-                        <div className="px-6 py-4 border-b flex justify-between items-center bg-slate-50">
-                            <h3 className="text-base font-bold text-slate-800">Kalite Gözden Geçirmesini Tamamla</h3>
-                            <button onClick={() => setShowCompleteModal(false)} className="p-1.5 hover:bg-slate-200 rounded-full">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Genel Kalite Değerlendirme Sonucu *
-                                </label>
-                                <CustomSelect
-                                    value={genelSonuc}
-                                    onChange={(val) => setGenelSonuc(val as string)}
-                                    options={[
-                                        { value: 'Yeterli', label: 'Yeterli (Uluslararası standartlara uygun)' },
-                                        { value: 'Kısmen Yeterli', label: 'Kısmen Yeterli (Gelişime açık alanlar var)' },
-                                        { value: 'Yetersiz', label: 'Yetersiz (Önemli uygunsuzluklar mevcut)' }
-                                    ]}
-                                />
-                            </div>
+            <Modal
+                isOpen={showCompleteModal}
+                onClose={() => setShowCompleteModal(false)}
+                title="Kalite Gözden Geçirmesini Tamamla"
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => setShowCompleteModal(false)}>
+                            İptal
+                        </Button>
+                        <Button variant="primary" onClick={handleCompleteReview}>
+                            Raporu Tamamla ve Onayla
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Genel Kalite Değerlendirme Sonucu *
+                        </label>
+                        <CustomSelect
+                            value={genelSonuc}
+                            onChange={(val) => setGenelSonuc(val as string)}
+                            options={[
+                                { value: 'Yeterli', label: 'Yeterli (Uluslararası standartlara uygun)' },
+                                { value: 'Kısmen Yeterli', label: 'Kısmen Yeterli (Gelişime açık alanlar var)' },
+                                { value: 'Yetersiz', label: 'Yetersiz (Önemli uygunsuzluklar mevcut)' }
+                            ]}
+                        />
+                    </div>
 
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Genel Sonuç Özeti ve Görüş
-                                </label>
-                                <FormTextarea
-                                    rows={4}
-                                    value={ozet}
-                                    onChange={e => setOzet(e.target.value)}
-                                    placeholder="Gözden geçirme sonucu genel kanaat ve özet değerlendirmeniz..."
-                                />
-                            </div>
-
-                            <div className="flex justify-end gap-3 pt-4 border-t">
-                                <Button variant="secondary" onClick={() => setShowCompleteModal(false)}>
-                                    İptal
-                                </Button>
-                                <Button variant="primary" onClick={handleCompleteReview}>
-                                    Raporu Tamamla ve Onayla
-                                </Button>
-                            </div>
-                        </div>
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Genel Sonuç Özeti ve Görüş
+                        </label>
+                        <FormTextarea
+                            rows={4}
+                            value={ozet}
+                            onChange={e => setOzet(e.target.value)}
+                            placeholder="Gözden geçirme sonucu genel kanaat ve özet değerlendirmeniz..."
+                        />
                     </div>
                 </div>
-            )}
+            </Modal>
         </div>
     );
 };

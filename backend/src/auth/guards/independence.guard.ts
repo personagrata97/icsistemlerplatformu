@@ -38,69 +38,85 @@ export class IndependenceGuard implements CanActivate {
 
         // Admin kullanıcılar için bağımsızlık kontrolü atlanabilir (Denetim Komitesi üyeleri vb.)
         const roleCodes = (user.roles || []).map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code);
-        if (roleCodes.includes('ADMIN') || roleCodes.includes('AUDIT_COMMITTEE')) {
+        if (roleCodes.includes('ADMIN') || roleCodes.includes('SUPER_ADMIN') || roleCodes.includes('SYSTEM_ADMIN') || roleCodes.includes('AUDIT_COMMITTEE')) {
             return true;
         }
 
-        // Sadece AUDITOR ve AUDIT_MANAGER rollerini kontrol et
-        const isAuditor = roleCodes.includes('AUDITOR') || roleCodes.includes('AUDIT_MANAGER');
+        // Tüm denetçi / müfettiş / gözetim rollerini kontrol et
+        const AUDITOR_ROLES = [
+            'AUDITOR', 'AUDIT_MANAGER', 'AUDIT_ADMIN', 'AUDIT_SUPERVISOR',
+            'AUDIT_LEAD', 'AUDIT_INSPECTOR', 'INSPECTOR', 'SENIOR_AUDITOR',
+            'JUNIOR_AUDITOR', 'ASSISTANT_AUDITOR', 'AUDIT_EXPERT',
+            'MUFETTIS', 'GOZETIM_SORUMLUSU',
+        ];
+        const isAuditor = roleCodes.some((rc: string) => AUDITOR_ROLES.includes(rc));
         if (!isAuditor) {
             // Denetçi olmayan kullanıcılar (birim kullanıcıları vb.) bu guard'dan muaf
             return true;
         }
 
-        // Bu yılın bağımsızlık beyanını kontrol et
+        // Bu yılın onaylı bağımsızlık beyanını kontrol et
         const currentYear = new Date().getFullYear();
         const userId = user.userId || user.id;
 
-        const declaration = await this.prisma.independenceDeclaration.findFirst({
+        const approvedDeclaration = await this.prisma.independenceDeclaration.findFirst({
             where: {
                 userId,
                 year: currentYear,
-                status: { in: ['Onaylandı', 'Bekliyor'] }
+                status: 'Onaylandı',
             }
         });
 
-        if (!declaration) {
+        // "Sorun Var" statüsünde beyan var mı kontrol et
+        const problemDeclaration = await this.prisma.independenceDeclaration.findFirst({
+            where: {
+                userId,
+                year: currentYear,
+                status: 'Sorun Var',
+            }
+        });
+
+        if (!approvedDeclaration && !problemDeclaration) {
             this.logger.warn(
-                `[IIA 1100 HARD-BLOCKER] Kullanıcı ${user.displayName || user.username} (${userId}) ` +
-                `${currentYear} yılı bağımsızlık beyanı olmadan denetim verilerine erişmeye çalıştı.`
+                `[BAĞIMSIZLIK ENGELİ] Kullanıcı ${user.displayName || user.username} (${userId}) ` +
+                `${currentYear} yılı onaylı bağımsızlık beyanı olmadan denetim verilerine erişmeye çalıştı.`
             );
             throw new ForbiddenException(
-                `${currentYear} yılına ait bağımsızlık beyanınız bulunmamaktadır. ` +
-                `Denetim verilerine erişebilmek için önce Bağımsızlık Beyanı modülünden beyanınızı tamamlayınız. ` +
-                `(IIA Standart 1100 — Bağımsızlık ve Objektiflik)`
+                `${currentYear} yılına ait onaylanmış bağımsızlık beyanınız bulunmamaktadır. ` +
+                `Denetim verilerine erişebilmek için önce Bağımsızlık Beyanı modülünden beyanınızı tamamlayıp onaylatınız. ` +
+                `(IIA Standart 1100 — Denetçi Bağımsızlığı ve Tarafsızlık İlkesi)`
             );
         }
 
-        // Beyanı "Sorun Var" ise özel uyarı
-        if (declaration.status === 'Sorun Var') {
-            this.logger.warn(
-                `[IIA 1130] Kullanıcı ${user.displayName || user.username} bağımsızlık beyanında çıkar çatışması bildirmiş.`
-            );
-            // Çıkar çatışması olan kullanıcıya okuma izni ver ama uyar
-            // (Tam engel yerine audit-bazlı engel daha doğru olabilir — şimdilik geçiyor)
-        }
+        const effectiveDeclaration = approvedDeclaration || problemDeclaration!;
 
-        // Denetim-bazlı bağımsızlık kontrolü (URL'de auditId varsa)
+        // Denetim-bazlı çıkar çatışması kontrolü (URL'de auditId veya id varsa)
         const auditId = request.params?.auditId || request.params?.id;
-        if (auditId && declaration.hasConflict) {
-            // Bu spesifik denetim için bağımsızlık sorunu var mı?
-            const auditDeclaration = await this.prisma.independenceDeclaration.findFirst({
+        if (auditId && (effectiveDeclaration.hasConflict || problemDeclaration)) {
+            const auditConflict = await this.prisma.independenceDeclaration.findFirst({
                 where: {
                     userId,
                     auditId,
-                    hasConflict: true
+                    OR: [{ hasConflict: true }, { status: 'Sorun Var' }],
                 }
             });
 
-            if (auditDeclaration) {
+            if (auditConflict) {
                 throw new ForbiddenException(
                     `Bu denetime (${auditId}) yönelik çıkar çatışması beyanınız bulunmaktadır. ` +
                     `Bağımsızlık ilkesi gereği bu denetim verilerine erişiminiz engellenmiştir. ` +
-                    `(IIA Standart 1130)`
+                    `(Çıkar Çatışması ve Bağımsızlık Kısıtı)`
                 );
             }
+        }
+
+        if (problemDeclaration && !approvedDeclaration) {
+            this.logger.warn(
+                `[ÇIKAR ÇATIŞMASI ENGELİ] Kullanıcı ${user.displayName || user.username} (${userId}) 'Sorun Var' statülü beyanla erişmeye çalıştı.`
+            );
+            throw new ForbiddenException(
+                `Bağımsızlık beyanınız 'Sorun Var' statüsündedir. Yönetici incelemesi ve onayı tamamlanmadan denetim verilerine erişemezsiniz.`
+            );
         }
 
         return true;

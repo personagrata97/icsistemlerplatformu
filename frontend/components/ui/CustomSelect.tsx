@@ -21,6 +21,7 @@ interface CustomSelectProps {
     options: Option[];
     placeholder?: string;
     label?: string;
+    required?: boolean;
     isMulti?: boolean;
     isCreatable?: boolean;
     disabled?: boolean;
@@ -41,6 +42,7 @@ export default function CustomSelect({
     options,
     placeholder = 'Seçiniz...',
     label,
+    required = false,
     isMulti = false,
     isCreatable = false,
     disabled = false,
@@ -73,7 +75,7 @@ export default function CustomSelect({
         };
 
         const handleScroll = (event: Event) => {
-            // Sadece ana pencere veya döküman seviyesindeki gerçek kaydırmalarda kapat.
+            // Sadece ana pencere veya doküman seviyesindeki gerçek kaydırmalarda kapat.
             // Modal içindeki kaydırmalar dropdown'ı kapatmamalı.
             if (event.target !== window && event.target !== document) {
                 return;
@@ -81,15 +83,17 @@ export default function CustomSelect({
             setIsOpen(false);
         };
 
+        const handleResize = () => setIsOpen(false);
+
         if (isOpen) {
             document.addEventListener('mousedown', handleClickOutside);
-            window.addEventListener('resize', () => setIsOpen(false));
+            window.addEventListener('resize', handleResize);
             window.addEventListener('scroll', handleScroll, true);
         }
 
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
-            window.removeEventListener('resize', () => setIsOpen(false));
+            window.removeEventListener('resize', handleResize);
             window.removeEventListener('scroll', handleScroll, true);
         };
     }, [isOpen]);
@@ -123,9 +127,10 @@ export default function CustomSelect({
     }, [isOpen]);
 
     // Filter options based on search
+    const safeSearch = String(searchTerm || '').toLocaleLowerCase('tr-TR');
     const filteredOptions = (options || []).filter(option =>
-        (option.label?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-        (option.subtitle?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR'))
+        String(option?.label ?? '').toLocaleLowerCase('tr-TR').includes(safeSearch) ||
+        String(option?.subtitle ?? '').toLocaleLowerCase('tr-TR').includes(safeSearch)
     );
 
     const handleSelect = (optionValue: string, optionDisabled?: boolean) => {
@@ -148,7 +153,7 @@ export default function CustomSelect({
         }
     };
 
-    const exactMatchExists = (options || []).some(o => o.label.toLocaleLowerCase('tr-TR') === searchTerm.toLocaleLowerCase('tr-TR'));
+    const exactMatchExists = (options || []).some(o => String(o?.label ?? '').toLocaleLowerCase('tr-TR') === safeSearch);
     
     // Create base display options
     let displayOptions = [...filteredOptions];
@@ -249,19 +254,22 @@ export default function CustomSelect({
     return (
         <div className={`relative ${disabled ? 'opacity-60 pointer-events-none' : ''} ${className}`} ref={dropdownRef}>
             {label && (
-                <label className={labelClassName || "block text-sm font-semibold text-slate-700 mb-1.5"}>
+                <label className={labelClassName || "block text-xs font-semibold leading-5 text-slate-700 mb-1.5"}>
                     {label}
+                    {required && !label.trim().endsWith('*') && (
+                        <span className="text-rose-500 ml-0.5">*</span>
+                    )}
                 </label>
             )}
 
             {readOnlyView ? (
-                <div className={`w-full rounded-xl border border-transparent bg-slate-50/50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 ${className || ''}`}>
+                <div className={`w-full h-[42px] flex items-center rounded-xl border border-transparent bg-slate-50/70 px-3.5 text-sm font-medium text-slate-900 ${className || ''}`}>
                     {!value || (Array.isArray(value) && value.length === 0) ? (
                         <span className="text-slate-400">-</span>
                     ) : isMulti ? (
-                        <span className="text-slate-900 font-semibold text-sm">{(value as string[]).join(', ')}</span>
+                        <span className="text-slate-900 font-medium text-sm">{(value as string[]).join(', ')}</span>
                     ) : (
-                        <span className="text-slate-900 font-semibold">
+                        <span className="text-slate-900 font-medium">
                             {selectedOption?.label || value}
                         </span>
                     )}
@@ -270,10 +278,10 @@ export default function CustomSelect({
                 <div
                     className={`
                         w-full flex items-center justify-between cursor-pointer transition-all gap-2 select-none outline-none focus:outline-none
-                        ${variantClass} ${sizeClass} ${variant === 'default' ? 'min-h-[42px] py-2.5' : ''}
+                        ${variantClass} ${sizeClass} ${variant === 'default' ? 'h-[42px] min-h-[42px]' : ''}
                         ${isOpen && variant === 'default' ? 'border-primary ring-4 ring-primary/10' : ''}
                         ${isOpen && variant !== 'default' ? 'ring-2 ring-primary/20 border-primary' : ''}
-                        ${error ? 'border-red-300 focus:border-red-500 focus:ring-red-200' : ''}
+                        ${error ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200' : ''}
                         ${containerDynamicClass} 
                     `}
                     style={{ WebkitTapHighlightColor: 'transparent' }}
@@ -282,12 +290,12 @@ export default function CustomSelect({
                 >
                     <div className="flex-1 overflow-hidden flex items-center">
                         {!value || (Array.isArray(value) && value.length === 0) ? (
-                            <span className="text-slate-400 font-semibold">{placeholder}</span>
+                            <span className="text-slate-400 font-normal">{placeholder}</span>
                         ) : isMulti ? (
-                            <span className="text-slate-700 font-semibold text-sm">{(value as string[]).length} seçildi</span>
+                            <span className="text-slate-800 font-medium text-sm">{(value as string[]).length} seçildi</span>
                         ) : (
                             <OverflowTooltip content={selectedOption?.label || value as string}>
-                                <span className={`truncate font-semibold block ${selectedOption?.className ? 'text-inherit' : (variant === 'secondary' ? 'text-slate-700' : 'text-slate-700')}`}>
+                                <span className={`truncate font-medium block ${selectedOption?.className ? 'text-inherit' : 'text-slate-800'}`}>
                                     {selectedOption?.label || value}
                                 </span>
                             </OverflowTooltip>

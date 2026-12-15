@@ -1,7 +1,8 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
+import FormTextarea from '@/components/ui/FormTextarea';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -10,260 +11,252 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Modal from '@/components/ui/Modal';
 import CustomSelect from '@/components/ui/CustomSelect';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import { ShieldCheck, CheckCircle2, Clock, Plus, Eye, FileText, UserCheck, ShieldAlert } from 'lucide-react';
+import LoadingState from '@/components/ui/LoadingState';
+import { ShieldCheck, CheckCircle2, Clock, Plus, Eye } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/context/AuthContext';
+import { controlApi } from '@/lib/control-api';
 
 export default function ControlTestingSection() {
     const { showToast } = useToast();
+    const { user } = useAuth();
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [selectedTest, setSelectedTest] = useState<any>(null);
 
-    const [testsList, setTestsList] = useState([
-        {
-            id: 'TST-2026-089',
-            ad: 'Kredi Limit Aşımlarının Otomatik Blokaj Kontrol Testi',
-            kontrolKodu: 'KNT-KRE-001',
-            birim: 'Kredi Operasyonları Müdürlüğü',
-            yürüten: 'Canan Öztürk (Başdenetçi)',
-            durum: 'ETKİN',
-            orneklem: '150 Adet İşlem',
-            baslangic: '2026-07-01',
-            bitis: '2026-07-15',
-            tasarimEtkinligi: 'ETKİN (%95)',
-            isletimEtkinligi: 'ETKİN (%92)',
-            notlar: 'Sistem üzerinden 150 adet yetki aşımı denemesi simüle edilmiş, blokaj mekanizmasının %100 oranında çalıştığı doğrulanmıştır.'
-        },
-        {
-            id: 'TST-2026-090',
-            ad: 'Müşteri İzin Formu Girişi ve KVKK Uyum Testi',
-            kontrolKodu: 'KNT-KVKK-008',
-            birim: 'Müşteri İlişkileri ve Gişe',
-            yürüten: 'Zeynep Kaya (Denetçi)',
-            durum: 'GELİŞİME_AÇIK',
-            orneklem: '50 Adet Müşteri Dosyası',
-            baslangic: '2026-07-05',
-            bitis: '2026-07-10',
-            tasarimEtkinligi: 'KISMEN ETKİN (%70)',
-            isletimEtkinligi: 'GELİŞİME AÇIK (%65)',
-            notlar: 'İncelenen 50 dosyadan 4 tanesinde ikinci onay imzasının taranıp sisteme yüklenmediği tespit edilmiştir.'
-        },
-        {
-            id: 'TST-2026-091',
-            ad: 'Gün Sonu Genel Muhasebe Mutabakat Testi',
-            kontrolKodu: 'KNT-MUH-012',
-            birim: 'Mali İşler ve Muhasebe',
-            yürüten: 'Ahmet Yılmaz (Başdenetçi)',
-            durum: 'ETKİN',
-            orneklem: '30 Günlük Otomatik Log',
-            baslangic: '2026-07-10',
-            bitis: '2026-07-21',
-            tasarimEtkinligi: 'ETKİN (%98)',
-            isletimEtkinligi: 'ETKİN (%96)',
-            notlar: 'Gün sonu bakiye eşleşmelerinin otomatik betikler tarafından tam uyumla sağlandığı görülmüştür.'
-        }
-    ]);
+    const [testsList, setTestsList] = useState<any[]>([]);
+    const [controlsList, setControlsList] = useState<any[]>([]);
 
     const [newTest, setNewTest] = useState({
-        id: `TST-2026-09${testsList.length + 2}`,
-        ad: '',
-        kontrolKodu: 'KNT-KRE-001',
-        birim: 'Kredi Operasyonları Müdürlüğü',
-        yürüten: 'Canan Öztürk (Başdenetçi)',
-        durum: 'DEVAM_EDİYOR',
-        orneklem: '100 Adet Örneklem',
-        baslangic: '2026-07-27',
-        bitis: '2026-08-15',
-        tasarimEtkinligi: 'TEST EDİLİYOR',
-        isletimEtkinligi: 'TEST EDİLİYOR',
-        notlar: 'Test çalışması yeni başlatılmıştır.'
+        controlId: '',
+        period: `${new Date().getFullYear()}-Q${Math.ceil((new Date().getMonth() + 1) / 3)}`,
+        testMethod: 'Örneklem',
+        sampleSize: '25',
+        result: 'ETKIN' as 'ETKIN' | 'KISMEN_ETKIN' | 'ETKIN_DEGIL',
+        deviationCount: '0',
+        description: '',
     });
 
-    const handleSaveTest = (e: React.FormEvent) => {
+    const loadData = useCallback(async () => {
+        setLoading(true);
+        try {
+            const [testsRes, invRes] = await Promise.all([
+                controlApi.getTests(undefined, { page: 1, pageSize: 500 }).catch(() => ({ items: [] })),
+                controlApi.getInventory({ page: 1, pageSize: 500 }).catch(() => ({ items: [] })),
+            ]);
+            const tItems = Array.isArray(testsRes) ? testsRes : (testsRes?.items || []);
+            const cItems = Array.isArray(invRes) ? invRes : (invRes?.items || []);
+            setTestsList(tItems);
+            setControlsList(cItems);
+            if (cItems.length > 0 && !newTest.controlId) {
+                setNewTest((prev) => ({ ...prev, controlId: prev.controlId || cItems[0].id }));
+            }
+        } catch (err: any) {
+            showToast(err?.message || 'Kontrol testleri yüklenemedi.', 'error');
+        } finally {
+            setLoading(false);
+        }
+    }, [showToast]);
+
+    useEffect(() => {
+        loadData();
+    }, [loadData]);
+
+    const handleSaveTest = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newTest.ad.trim()) {
-            showToast('Lütfen test adını giriniz', 'warning');
+        if (!newTest.controlId) {
+            showToast('Lütfen test edilecek kontrol noktasını seçiniz.', 'warning');
             return;
         }
-
-        setTestsList([newTest, ...testsList]);
-        setIsAddModalOpen(false);
-        showToast(`Yeni Kontrol Testi (${newTest.id}) başarıyla başlatıldı`, 'success');
-
-        setNewTest({
-            id: `TST-2026-09${testsList.length + 3}`,
-            ad: '',
-            kontrolKodu: 'KNT-KRE-001',
-            birim: 'Kredi Operasyonları Müdürlüğü',
-            yürüten: 'Canan Öztürk (Başdenetçi)',
-            durum: 'DEVAM_EDİYOR',
-            orneklem: '100 Adet Örneklem',
-            baslangic: '2026-07-27',
-            bitis: '2026-08-15',
-            tasarimEtkinligi: 'TEST EDİLİYOR',
-            isletimEtkinligi: 'TEST EDİLİYOR',
-            notlar: 'Test çalışması yeni başlatılmıştır.'
-        });
+        setSaving(true);
+        try {
+            const res = await controlApi.createTest({
+                controlId: newTest.controlId,
+                period: newTest.period,
+                testMethod: newTest.testMethod,
+                sampleSize: Number(newTest.sampleSize) || 25,
+                testerName: user?.displayName || user?.username || 'İç Kontrol Uzmanı',
+                result: newTest.result,
+                deviationCount: Number(newTest.deviationCount) || 0,
+                description: newTest.description.trim() || undefined,
+            });
+            setIsAddModalOpen(false);
+            setNewTest((prev) => ({ ...prev, deviationCount: '0', description: '' }));
+            if (res?.autoDeficiency) {
+                showToast(`Test kaydedildi ve otomatik kontrol eksikliği (${res.autoDeficiency.code}) oluşturuldu.`, 'warning');
+            } else {
+                showToast('Kontrol testi veritabanına başarıyla kaydedildi.', 'success');
+            }
+            await loadData();
+        } catch (err: any) {
+            showToast(err?.message || 'Kontrol testi kaydedilemedi.', 'error');
+        } finally {
+            setSaving(false);
+        }
     };
 
-    const filteredTests = testsList.filter(t => {
-        if (searchTerm && !t.ad.toLowerCase().includes(searchTerm.toLowerCase()) && !t.id.toLowerCase().includes(searchTerm.toLowerCase())) return false;
-        return true;
+    const resultLabel = (r: string) => {
+        if (r === 'ETKIN' || r === 'Etkin') return 'Etkin';
+        if (r === 'KISMEN_ETKIN' || r === 'Kısmen Etkin') return 'Kısmen Etkin';
+        return 'Etkin Değil';
+    };
+
+    const filteredTests = testsList.filter((t) => {
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        if (!q) return true;
+        return (
+            String(t.control?.title || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(t.control?.code || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(t.period || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(t.testerName || '').toLocaleLowerCase('tr-TR').includes(q)
+        );
     });
+
+    const effectiveCount = testsList.filter((t) => t.result === 'ETKIN' || t.result === 'Etkin').length;
+    const partialCount = testsList.filter((t) => t.result === 'KISMEN_ETKIN' || t.result === 'Kısmen Etkin').length;
+    const ineffectiveCount = testsList.filter((t) => t.result === 'ETKIN_DEGIL' || t.result === 'Etkin Değil').length;
 
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard title="Toplam Saha Testi" value={testsList.length} icon={ShieldCheck} color="blue" />
-                <StatCard title="Etkin Test Sonuçları" value={testsList.filter(t => t.durum === 'ETKİN').length} icon={CheckCircle2} color="emerald" />
-                <StatCard title="Devam Eden Testler" value={testsList.filter(t => t.durum === 'DEVAM_EDİYOR').length} icon={Clock} color="amber" />
-                <StatCard title="Gelişime Açık Testler" value={testsList.filter(t => t.durum === 'GELİŞİME_AÇIK').length} icon={ShieldCheck} color="purple" />
+                <StatCard title="Etkin Test Sonuçları" value={effectiveCount} icon={CheckCircle2} color="emerald" />
+                <StatCard title="Kısmen Etkin" value={partialCount} icon={Clock} color="amber" />
+                <StatCard title="Etkin Değil (Eksiklik Üreten)" value={ineffectiveCount} icon={ShieldCheck} color="purple" />
             </div>
 
             <PageToolbar
-                searchPlaceholder="Test adı, kodu veya süreci ile ara..."
+                searchPlaceholder="Kontrol adı, kodu, dönem veya kontrolör ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
+                onRefresh={loadData}
                 rightActions={
                     <Button
                         variant="primary"
                         leftIcon={<Plus size={18} />}
                         onClick={() => setIsAddModalOpen(true)}
                     >
-                        Yeni Test Çalışması Başlat
+                        Yeni Kontrol Testi Kaydet
                     </Button>
                 }
             />
 
-            <DataTable
-                columns={[
-                    { key: 'id', header: 'Test Kodu', width: '130px', render: (item: any) => <CodeBadge code={item.id} /> },
-                    { key: 'ad', header: 'Kontrol Testi Tanımı & İlgili Kontrol', sortable: true, render: (item: any) => (
-                        <div>
-                            <div className="font-bold text-slate-900">{item.ad}</div>
-                            <div className="text-xs text-slate-500 font-medium">Birim: {item.birim} • Kontrol Kodu: {item.kontrolKodu}</div>
-                        </div>
-                    ) },
-                    { key: 'yürüten', header: 'Yürüten Kontrolör', width: '180px', render: (item: any) => <span className="text-xs font-semibold text-slate-700">{item.yürüten}</span> },
-                    { key: 'durum', header: 'Test Sonucu', width: '140px', render: (item: any) => <StatusBadge value={item.durum} type="status" /> },
-                    { key: 'bitis', header: 'Tamamlanma', type: 'date', width: '140px' },
-                    { key: 'actions', header: 'İncele', width: '100px', render: (item: any) => (
-                        <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => setSelectedTest(item)}>
-                            Detay
-                        </Button>
-                    ) }
-                ]}
-                data={filteredTests}
-                searchTerm={searchTerm}
-                onClearFilters={() => setSearchTerm('')}
-                rowKey="id"
-            />
+            {loading ? (
+                <LoadingState message="Kontrol testleri veritabanından yükleniyor..." />
+            ) : (
+                <DataTable
+                    columns={[
+                        { key: 'code', header: 'Kontrol Kodu', width: '140px', render: (item: any) => <CodeBadge code={item.control?.code || item.id.slice(0, 8)} /> },
+                        { key: 'control', header: 'Kontrol Tanımı & Birim', sortable: true, render: (item: any) => (
+                            <div>
+                                <div className="font-bold text-slate-900 text-xs">{item.control?.title || 'Kontrol Testi'}</div>
+                                <div className="text-[11px] text-slate-500 font-medium">Birim: {item.control?.department || '-'} • Dönem: {item.period} • Yöntem: {item.testMethod}</div>
+                            </div>
+                        ) },
+                        { key: 'testerName', header: 'Yürüten Kontrolör', width: '170px', render: (item: any) => <span className="text-xs font-semibold text-slate-700">{item.testerName || '-'}</span> },
+                        { key: 'result', header: 'Test Sonucu', width: '140px', render: (item: any) => <StatusBadge value={resultLabel(item.result)} type="status" /> },
+                        { key: 'testDate', header: 'Test Tarihi', type: 'date', width: '130px' },
+                        { key: 'actions', header: 'İncele', width: '100px', render: (item: any) => (
+                            <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => setSelectedTest(item)}>
+                                Detay
+                            </Button>
+                        ) }
+                    ]}
+                    data={filteredTests}
+                    searchTerm={searchTerm}
+                    onClearFilters={() => setSearchTerm('')}
+                    rowKey="id"
+                />
+            )}
 
-            {/* Test Creation Modal */}
-            <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Yeni Kontrol Test Çalışması Başlat" size="lg">
+            <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Yeni Kontrol Testi Kaydet" size="lg">
                 <form onSubmit={handleSaveTest} className="space-y-4">
-                    <div>
-                        <label className="form-label mb-1 block text-xs font-bold text-slate-700">Test Kodu</label>
-                        <FormInput type="text" className="form-input text-xs w-full bg-slate-100 font-mono" value={newTest.id} readOnly />
-                    </div>
-                    <div>
-                        <label className="form-label mb-1 block text-xs font-bold text-slate-700">Kontrol Test Tanımı (Zorunlu)</label>
+                    <CustomSelect
+                        label="Test Edilen Kontrol Noktası *"
+                        value={newTest.controlId}
+                        onChange={(val) => setNewTest({ ...newTest, controlId: val as string })}
+                        options={controlsList.map((c) => ({
+                            value: c.id,
+                            label: `${c.kod || c.code || '-'} — ${c.ad || c.title || 'Kontrol'}`,
+                        }))}
+                        showSearch
+                    />
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <FormInput
-                            type="text"
-                            className="form-input text-xs w-full"
-                            placeholder="Örn: Kredi Limit Aşımlarının Otomatik Blokaj Kontrol Testi..."
-                            value={newTest.ad}
-                            onChange={(e) => setNewTest({ ...newTest, ad: e.target.value })}
+                            label="Dönem"
                             required
+                            value={newTest.period}
+                            onChange={(e) => setNewTest({ ...newTest, period: e.target.value })}
+                        />
+                        <CustomSelect
+                            label="Test Yöntemi"
+                            value={newTest.testMethod}
+                            onChange={(val) => setNewTest({ ...newTest, testMethod: val as string })}
+                            options={[
+                                { value: 'Örneklem', label: 'Örneklem' },
+                                { value: 'Tam Sayım', label: 'Tam Sayım' },
+                                { value: 'Gözlem', label: 'Gözlem' },
+                                { value: 'Mülakat', label: 'Mülakat' },
+                                { value: 'Otomatik', label: 'Otomatik Log' },
+                            ]}
+                        />
+                        <FormInput
+                            label="Örneklem Adedi"
+                            type="number"
+                            value={newTest.sampleSize}
+                            onChange={(e) => setNewTest({ ...newTest, sampleSize: e.target.value })}
                         />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="form-label mb-1 block text-xs font-bold text-slate-700">İlgili Kontrol Kodu</label>
-                            <FormInput
-                                type="text"
-                                className="form-input text-xs w-full font-mono"
-                                value={newTest.kontrolKodu}
-                                onChange={(e) => setNewTest({ ...newTest, kontrolKodu: e.target.value })}
-                            />
-                        </div>
-                        <div>
-                            <label className="form-label mb-1 block text-xs font-bold text-slate-700">Test Edilecek Birim</label>
-                            <FormInput
-                                type="text"
-                                className="form-input text-xs w-full"
-                                value={newTest.birim}
-                                onChange={(e) => setNewTest({ ...newTest, birim: e.target.value })}
-                            />
-                        </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <CustomSelect
+                            label="Test Sonucu *"
+                            value={newTest.result}
+                            onChange={(val) => setNewTest({ ...newTest, result: val as any })}
+                            options={[
+                                { value: 'ETKIN', label: 'Etkin' },
+                                { value: 'KISMEN_ETKIN', label: 'Kısmen Etkin (Otomatik Eksiklik Oluşturur)' },
+                                { value: 'ETKIN_DEGIL', label: 'Etkin Değil (Otomatik Eksiklik Oluşturur)' },
+                            ]}
+                        />
+                        <FormInput
+                            label="Sapma Sayısı"
+                            type="number"
+                            value={newTest.deviationCount}
+                            onChange={(e) => setNewTest({ ...newTest, deviationCount: e.target.value })}
+                        />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="form-label mb-1 block text-xs font-bold text-slate-700">Yürüten İç Kontrolör</label>
-                            <FormInput
-                                type="text"
-                                className="form-input text-xs w-full"
-                                value={newTest.yürüten}
-                                onChange={(e) => setNewTest({ ...newTest, yürüten: e.target.value })}
-                            />
-                        </div>
-                        <div>
-                            <CustomSelect
-                                label="Test Durumu"
-                                options={[
-                                    { value: 'DEVAM_EDİYOR', label: 'DEVAM EDİYOR' },
-                                    { value: 'ETKİN', label: 'ETKİN' },
-                                    { value: 'GELİŞİME_AÇIK', label: 'GELİŞİME AÇIK' }
-                                ]}
-                                value={newTest.durum}
-                                onChange={(val) => setNewTest({ ...newTest, durum: val as string })}
-                            />
-                        </div>
-                    </div>
+                    <FormTextarea
+                        label="Test Bulguları ve Değerlendirme Notu"
+                        rows={3}
+                        value={newTest.description}
+                        onChange={(e) => setNewTest({ ...newTest, description: e.target.value })}
+                        placeholder="Test kapsamı, gözlemlenen sapmalar ve kontrol etkinliği notlarını giriniz..."
+                    />
                     <div className="flex justify-end gap-2 pt-3 border-t">
                         <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)}>İptal</Button>
-                        <Button variant="primary" type="submit">Test Çalışmasını Başlat</Button>
+                        <Button variant="primary" type="submit" disabled={saving}>
+                            {saving ? 'Kaydediliyor...' : 'Testi Kaydet'}
+                        </Button>
                     </div>
                 </form>
             </Modal>
 
-            {/* Rich Test Detail Review Modal */}
             {selectedTest && (
-                <Modal isOpen={!!selectedTest} onClose={() => setSelectedTest(null)} title={`Kontrol Testi Detayı — ${selectedTest.id}`} size="lg">
-                    <div className="space-y-4 text-xs">
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-2">
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <h4 className="font-bold text-sm text-slate-900">{selectedTest.ad}</h4>
-                                    <p className="text-slate-500 font-medium mt-0.5">Birim: {selectedTest.birim} • Kontrol Kodu: {selectedTest.kontrolKodu}</p>
-                                </div>
-                                <StatusBadge value={selectedTest.durum} type="status" />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Tasarım Etkinliği</span>
-                                <span className="font-bold text-slate-900 text-xs font-mono">{selectedTest.tasarimEtkinligi}</span>
-                            </div>
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">İşletim Etkinliği</span>
-                                <span className="font-bold text-slate-900 text-xs font-mono">{selectedTest.isletimEtkinligi}</span>
-                            </div>
-                        </div>
-
-                        <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                            <span className="text-slate-500 font-medium block">Örneklem & Test Metodolojisi</span>
-                            <span className="font-bold text-slate-800">{selectedTest.orneklem}</span>
-                        </div>
-
+                <Modal isOpen={!!selectedTest} onClose={() => setSelectedTest(null)} title={`Kontrol Testi Detayı — ${selectedTest.control?.code || ''}`} size="md">
+                    <div className="space-y-3 text-xs">
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-                            <span className="text-slate-700 font-bold block">İç Kontrolör Test Değerlendirme Notu:</span>
-                            <p className="text-slate-600 leading-relaxed">{selectedTest.notlar}</p>
+                            <div className="font-bold text-slate-900 text-sm">{selectedTest.control?.title || 'Kontrol Testi'}</div>
+                            <div className="text-slate-600">Birim: <strong>{selectedTest.control?.department || '-'}</strong> • Dönem: <strong>{selectedTest.period}</strong></div>
+                            <div className="text-slate-600">Yöntem: <strong>{selectedTest.testMethod}</strong> • Örneklem: <strong>{selectedTest.sampleSize || 0}</strong> • Sapma: <strong>{selectedTest.deviationCount || 0}</strong></div>
+                            <div className="pt-1">Sonuç: <StatusBadge value={resultLabel(selectedTest.result)} type="status" /></div>
                         </div>
-
-                        <div className="flex justify-end pt-3 border-t">
+                        <div className="p-3 bg-white border border-slate-200 rounded-xl">
+                            <div className="font-bold text-slate-800 mb-1">Değerlendirme Notu</div>
+                            <p className="text-slate-600 whitespace-pre-wrap">{selectedTest.description || 'Açıklama girilmemiş.'}</p>
+                        </div>
+                        <div className="flex justify-end pt-2 border-t">
                             <Button variant="secondary" onClick={() => setSelectedTest(null)}>Kapat</Button>
                         </div>
                     </div>

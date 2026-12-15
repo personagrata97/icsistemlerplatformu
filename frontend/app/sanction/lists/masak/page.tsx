@@ -8,8 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import CustomSelect from '@/components/ui/CustomSelect';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { ShieldAlert, RefreshCw, Calendar, User, Building2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -17,12 +16,13 @@ import { useToast } from '@/components/Toast';
 import { formatDate } from '@/lib/audit-utils';
 import { sanctionApi } from '@/lib/sanction-api';
 import Pagination from '@/components/ui/Pagination';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function MasakListPageContent() {
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
-    const [lawFilter, setLawFilter] = useState('ALL');
-    const [typeFilter, setTypeFilter] = useState('ALL');
+    const [lawFilter, setLawFilter] = useState<string[]>([]);
+    const [typeFilter, setTypeFilter] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [records, setRecords] = useState<any[]>([]);
     const [page, setPage] = useState(1);
@@ -39,13 +39,13 @@ function MasakListPageContent() {
                 id: d.id,
                 adSoyad: d.adSoyad,
                 tur: d.tur || 'GERCEK',
-                kararNo: d.externalId || '2026/01',
-                RGNo: d.kimlikNo || '33100',
+                kararNo: d.kararNo || '-',
+                RGNo: d.kimlikNo || '-',
                 kanun: d.aciklama || 'MASAK 6415 S.K.',
                 tarih: d.created_at ? new Date(d.created_at).toISOString().split('T')[0] : formatDate(new Date())
             })));
-        } catch (e) {
-            showToast('MASAK verileri yüklenemedi', 'error');
+        } catch (e: any) {
+            showToast(e?.message || 'MASAK verileri yüklenemedi', 'error');
             setRecords([]);
             setTotal(0);
         } finally {
@@ -57,19 +57,22 @@ function MasakListPageContent() {
         loadData();
     }, [searchTerm, page]);
 
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm]);
+
     const filteredRecords = records.filter(r => {
-        if (lawFilter !== 'ALL' && !r.kanun.includes(lawFilter)) return false;
-        if (typeFilter !== 'ALL' && r.tur !== typeFilter) return false;
-        if (searchTerm && !r.adSoyad.toLowerCase().includes(searchTerm.toLowerCase()) && !r.kararNo.includes(searchTerm)) return false;
+        if (lawFilter.length > 0 && !lawFilter.some(l => r.kanun.includes(l))) return false;
+        if (typeFilter.length > 0 && !typeFilter.includes(r.tur)) return false;
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        if (q && !String(r.adSoyad || '').toLocaleLowerCase('tr-TR').includes(q) && !String(r.kararNo || '').includes(searchTerm)) return false;
         return true;
     });
 
-    const activeFilterCount = (lawFilter !== 'ALL' ? 1 : 0) + (typeFilter !== 'ALL' ? 1 : 0);
-
     const handleClearAll = () => {
         setSearchTerm('');
-        setLawFilter('ALL');
-        setTypeFilter('ALL');
+        setLawFilter([]);
+        setTypeFilter([]);
     };
 
     const handleRefresh = async () => {
@@ -79,7 +82,7 @@ function MasakListPageContent() {
             await loadData();
             showToast('MASAK ve Resmî Gazete verileri güncellendi.', 'success');
         } catch (e) {
-            showToast('Senkronizasyon başarısız', 'error');
+            showToast(getUserErrorMessage(e, 'Senkronizasyon başarısız'), 'error');
         } finally {
             setLoading(false);
         }
@@ -94,37 +97,36 @@ function MasakListPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={handleRefresh}
                 filters={
-                    <FilterDropdown
-                        label="Filtrele"
-                        activeCount={activeFilterCount}
+                    <DataFilterPanel
+                        data={records}
                         onClear={handleClearAll}
-                    >
-                        <div>
-                            <label className="form-label mb-1">Mevzuat Kanun Maddesi</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Mevzuat Maddeleri' },
+                        fields={[
+                            {
+                                id: 'kanun',
+                                label: 'Mevzuat Kanun Maddesi',
+                                accessor: 'kanun',
+                                value: lawFilter,
+                                onChange: setLawFilter,
+                                baseOptions: [
                                     { value: '6415', label: '6415 S.K. (Terörün Finansmanı)' },
                                     { value: '7262', label: '7262 S.K. (Kitle İmha Silahları)' },
                                     { value: '5549', label: '5549 S.K. (AML / ŞİB)' },
-                                ]}
-                                value={lawFilter}
-                                onChange={(val) => setLawFilter(val as string)}
-                            />
-                        </div>
-                        <div>
-                            <label className="form-label mb-1">Müşteri Türü</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Türler' },
+                                ],
+                            },
+                            {
+                                id: 'tur',
+                                label: 'Müşteri Türü',
+                                accessor: 'tur',
+                                value: typeFilter,
+                                onChange: setTypeFilter,
+                                baseOptions: [
                                     { value: 'GERCEK', label: 'Gerçek Kişi' },
                                     { value: 'TUZEL', label: 'Tüzel Kişi' },
-                                ]}
-                                value={typeFilter}
-                                onChange={(val) => setTypeFilter(val as string)}
-                            />
-                        </div>
-                    </FilterDropdown>
+                                ],
+                                labelMap: { GERCEK: 'Gerçek Kişi', TUZEL: 'Tüzel Kişi' },
+                            },
+                        ]}
+                    />
                 }
                 rightActions={
                     <Button variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
@@ -180,7 +182,7 @@ function MasakListPageContent() {
                         header: 'Resmî Gazete Sayısı',
                         width: '160px',
                         render: (item: any) => (
-                            <span className="font-mono text-xs text-gray-600">S. {item.RGNo}</span>
+                            <span className="tabular-nums text-xs text-gray-600">S. {item.RGNo}</span>
                         )
                     },
                     {
@@ -188,7 +190,7 @@ function MasakListPageContent() {
                         header: 'Yayın Tarihi',
                         width: '140px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 font-mono">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
                                 <Calendar size={13} className="text-gray-400" />
                                 <span>{formatDate(item.tarih)}</span>
                             </div>
@@ -196,13 +198,15 @@ function MasakListPageContent() {
                     }
                 ]}
                 data={filteredRecords}
+                loading={loading}
+                paginated={false}
                 searchTerm={searchTerm}
                 onClearFilters={handleClearAll}
                 rowKey="id"
             />
             <Pagination
                 currentPage={page}
-                totalItems={total || filteredRecords.length}
+                totalItems={total}
                 itemsPerPage={pageSize}
                 onPageChange={setPage}
             />
@@ -213,7 +217,7 @@ function MasakListPageContent() {
 
 export default function MasakListPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <MasakListPageContent />
         </RequireRole>
     );

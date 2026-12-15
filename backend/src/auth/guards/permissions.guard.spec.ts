@@ -77,4 +77,20 @@ describe('PermissionsGuard', () => {
 
         await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
     });
+
+    it('should NOT allow AUDIT_ADMIN to bypass non-AUDIT permissions (cross-module SoD)', async () => {
+        jest.spyOn(reflector, 'getAllAndOverride')
+            .mockReturnValueOnce(false) // isPublic
+            .mockReturnValueOnce([{ module: 'RISK', action: 'EDIT' }]); // requiredPermissions
+
+        const auditAdminUser = {
+            id: 'audit-admin-789',
+            username: 'gozetmen',
+            roles: ['AUDIT_ADMIN'],
+            permissions: [{ module: 'AUDIT', action: 'VIEW' }, { module: 'AUDIT', action: 'APPROVE' }],
+        };
+        const context = createMockContext(auditAdminUser);
+
+        await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+    });
 });

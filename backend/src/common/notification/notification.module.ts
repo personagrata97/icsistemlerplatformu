@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma.service';
 
 @Global()
 @Module({
-  providers: [NotificationService, PrismaService],
+  providers: [NotificationService],
   controllers: [NotificationController],
   exports: [NotificationService],
 })

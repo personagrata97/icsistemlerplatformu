@@ -16,6 +16,7 @@ const COLORS = BRAND_COLORS;
 
 import { PdfReportService } from './pdf-report.service';
 import { REPORT_TYPES, generateReportNumber } from '../common/report-types';
+import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 
 @Injectable()
@@ -52,22 +53,101 @@ export class ReportGeneratorService {
         return buildPaginatedResponse(items, total, page, pageSize);
     }
 
-    async getGeneratedReports(params?: PaginationParams) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        const [items, total] = await Promise.all([
-            this.prisma.generatedReport.findMany({
-                skip,
-                take,
-                orderBy: sortBy ? { [sortBy]: sortDir } : { generatedAt: 'desc' },
-                include: { template: true }
-            }),
-            this.prisma.generatedReport.count()
-        ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
+    private parseReportMeta(parameters?: string | null): Record<string, any> {
+        if (!parameters) return {};
+        try {
+            const parsed = JSON.parse(parameters);
+            return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch {
+            return {};
+        }
+    }
+
+    private toSafeWindowsFileName(name: string): string {
+        return name
+            .replace(/[\\/:*?"<>|]+/g, ' - ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    private resolveReportPrefix(type: string): string | null {
+        const keyMap: Record<string, keyof typeof REPORT_TYPES> = {
+            'it-audit': 'BILGI_SISTEMLERI',
+            'audit_docx': 'SUREC_DENETIM',
+            'annual-activity': 'FAALIYET',
+            'activity': 'FAALIYET',
+            'board': 'YONETIM_KURULU',
+            'finding-summary': 'BULGU_OZETI',
+            'finding-aging': 'BULGU_YASLANDIRMA',
+            'risk-matrix': 'RISK_DEGERLENDIRME',
+            'risk-assessment': 'RISK_DEGERLENDIRME',
+            'plan-progress': 'PLAN_ILERLEME',
+            'plan-compliance': 'PLAN_ILERLEME',
+        };
+        const mappedKey = keyMap[type];
+        if (mappedKey && REPORT_TYPES[mappedKey]) {
+            return REPORT_TYPES[mappedKey].prefix || null;
+        }
+        const byMatch = Object.values(REPORT_TYPES).find(rt => rt.label === type || rt.shortLabel === type);
+        return byMatch?.prefix || null;
+    }
+
+    async getGeneratedReports(params?: PaginationParams & { includeDeleted?: boolean }) {
+        const includeDeleted = Boolean(params?.includeDeleted);
+        const allReports = await this.prisma.generatedReport.findMany({
+            orderBy: { generatedAt: 'desc' },
+            include: { template: true }
+        });
+
+        const enriched = allReports
+            .map((r) => {
+                const meta = this.parseReportMeta(r.parameters);
+                const isDeleted = meta.isDeleted === true;
+                const fullPath = path.join(process.cwd(), 'uploads', 'reports', r.filePath);
+                let fileSize = typeof meta.fileSize === 'number' ? meta.fileSize : 0;
+                if (!fileSize && fs.existsSync(fullPath)) {
+                    try {
+                        fileSize = fs.statSync(fullPath).size;
+                    } catch { /* ignore */ }
+                }
+                const localizedType = this.getReportTitle(r.type);
+                const cleanTitle = this.toSafeWindowsFileName(
+                    r.title && !r.title.includes(r.type)
+                        ? r.title
+                        : `${localizedType}${r.period ? ` - ${r.period}` : ''}`
+                );
+                const downloadFileName = `${cleanTitle}.pdf`;
+                return {
+                    ...r,
+                    title: cleanTitle,
+                    type: localizedType,
+                    fileSize,
+                    status: isDeleted ? 'Silindi' : (meta.status || 'Oluşturuldu'),
+                    isDeleted,
+                    deletedAt: meta.deletedAt || null,
+                    downloadFileName,
+                };
+            })
+            .filter((r) => (includeDeleted ? true : !r.isDeleted));
+
+        const { page, pageSize, skip, take } = parsePaginationParams(params);
+        const paged = enriched.slice(skip, skip + take);
+        return buildPaginatedResponse(paged, enriched.length, page, pageSize);
     }
 
     async generateReport(type: string, period: string, templateId?: string, user?: any, includeWatermark: boolean = true) {
-        this.logger.log(`${type} raporu üretiliyor. Dönem: ${period}`);
+        const localizedTitle = this.getReportTitle(type);
+        const prefix = this.resolveReportPrefix(type);
+        const yearStr = (period || '').replace(/[^0-9]/g, '').slice(0, 4) || String(new Date().getFullYear());
+        let reportCode: string | null = null;
+        if (prefix) {
+            const existingSameYear = await this.prisma.generatedReport.count({
+                where: { type: { in: [type, localizedTitle] }, period: { contains: yearStr } }
+            });
+            reportCode = `${prefix}-${yearStr}-${String(existingSameYear + 1).padStart(2, '0')}`;
+        }
+
+        this.logger.log(`${localizedTitle} raporu üretiliyor. Dönem: ${period}`);
         try {
             // 1. Parse Period → Date Range
             const { startDate, endDate } = this.parsePeriod(period);
@@ -88,13 +168,16 @@ export class ReportGeneratorService {
             const uploadDir = path.join(process.cwd(), 'uploads', 'reports');
             if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
-            const filename = `RAPOR_${type}_${period}_${Date.now()}.pdf`;
+            const displayTitle = reportCode ? `${reportCode} - ${localizedTitle} (${period})` : `${localizedTitle} - ${period}`;
+            const downloadFileName = `${this.toSafeWindowsFileName(displayTitle)}.pdf`;
+            const diskSafeBase = this.toSafeWindowsFileName(displayTitle).replace(/[^a-zA-Z0-9_-]+/g, '_');
+            const filename = `${diskSafeBase}_${Date.now()}.pdf`;
             const filePath = path.join(uploadDir, filename);
 
             const doc = this.pdfReportService.createDocument({
-                margin: 60,
+                margins: { top: 82, bottom: 64, left: 60, right: 60 },
                 info: {
-                    Title: `${this.getReportTitle(type)} - ${period}`,
+                    Title: displayTitle,
                     Author: user?.displayName || ORG.departmentName,
                     Subject: 'İç Denetim Raporu',
                     Creator: `${ORG.platformName} (AMS)`,
@@ -104,28 +187,20 @@ export class ReportGeneratorService {
             const stream = fs.createWriteStream(filePath);
             doc.pipe(stream);
 
-            // Register Fonts
-            const hasFonts = fs.existsSync(this.fontRegular) && fs.existsSync(this.fontBold);
-            if (hasFonts) {
-                doc.registerFont('CustomRegular', this.fontRegular);
-                doc.registerFont('CustomBold', this.fontBold);
-                doc.font('CustomRegular');
-            }
-            const fontR = hasFonts ? 'CustomRegular' : 'Helvetica';
-            const fontB = hasFonts ? 'CustomBold' : 'Helvetica-Bold';
+            // Register Corporate Fonts
+            const { fontR, fontB } = this.pdfReportService.registerCorporateFonts(doc);
 
             // --- COVER PAGE ---
-            this.drawCoverPage(doc, type, period, user, fontR, fontB, includeWatermark);
+            this.drawCoverPage(doc, type, period, user, fontR, fontB, includeWatermark, reportCode);
 
             // --- TABLE OF CONTENTS (placeholder page) ---
             doc.addPage();
             const tocPageIndex = doc.bufferedPageRange().count - 1;
-            // Will be filled after content pages are generated
 
             // --- CONTENT PAGES ---
             const sections: { title: string; page: number }[] = [];
 
-            if (type === 'activity' || type === 'Faaliyet Raporu') {
+            if (type === 'activity' || type === 'annual-activity' || type === 'Faaliyet Raporu' || localizedTitle.includes('Faaliyet')) {
                 await this.generateActivityContent(doc, startDate, endDate, audits, fontR, fontB, sections);
             } else {
                 await this.generateStandardContent(doc, audits, fontR, fontB, sections, startDate, endDate);
@@ -143,7 +218,6 @@ export class ReportGeneratorService {
             for (let i = 0; i < pages.count; i++) {
                 doc.switchToPage(i);
                 if (i === 0) {
-                    // Cover page gets minimal template (no header, just border)
                     this.drawCoverPageBorder(doc);
                 } else {
                     this.drawPageTemplate(doc, i + 1, pages.count, type, fontR, fontB, includeWatermark);
@@ -156,14 +230,15 @@ export class ReportGeneratorService {
                 stream.on('finish', () => resolve());
                 stream.on('error', (err) => reject(err));
             });
-            this.logger.log(`Rapor kaydedildi: ${filePath}`);
+            const fileSize = fs.existsSync(filePath) ? fs.statSync(filePath).size : 0;
+            this.logger.log(`Rapor kaydedildi: ${filePath} (${fileSize} byte)`);
 
             // Audit Trail
             try {
-                await this.auditLogService.createLog({ 
+                await this.auditLogService.createLog({
                     user: user?.displayName || user?.username || 'Sistem',
                     action: 'Rapor Oluşturuldu',
-                    details: `${this.getReportTitle(type)} (${period}) başarıyla oluşturuldu.`,
+                    details: `${displayTitle} başarıyla oluşturuldu.`,
                     targetType: 'Report',
                     targetId: filename
                 });
@@ -173,24 +248,30 @@ export class ReportGeneratorService {
 
             // Save Record
             const reportData: any = {
-                title: `${this.getReportTitle(type)} - ${period}`,
-                type,
+                title: displayTitle,
+                type: localizedTitle,
                 period,
                 filePath: filename,
-                generatedBy: user?.displayName || 'Sistem',
-                parameters: JSON.stringify({ auditCount: audits.length })
+                generatedBy: user?.displayName || user?.username || 'Sistem',
+                parameters: JSON.stringify({
+                    auditCount: audits.length,
+                    fileSize,
+                    status: 'Oluşturuldu',
+                    isDeleted: false,
+                    reportCode,
+                    downloadFileName,
+                })
             };
             if (templateId) {
                 reportData.templateId = templateId;
             }
-            return await this.prisma.generatedReport.create({ data: reportData });
+            const created = await this.prisma.generatedReport.create({ data: reportData });
+            return { ...created, fileSize, status: 'Oluşturuldu', isDeleted: false, downloadFileName };
         } catch (error) {
             this.logger.error('Rapor üretimi başarısız:', error);
-            const errorMessage = error instanceof Error ? error.stack || error.message : String(error);
             throw new HttpException({
                 status: HttpStatus.INTERNAL_SERVER_ERROR,
-                message: 'Rapor üretimi başarısız oldu.',
-                debug: errorMessage
+                message: 'Rapor üretimi sırasında beklenmeyen bir hata oluştu.',
             }, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
@@ -202,9 +283,17 @@ export class ReportGeneratorService {
         const filePath = path.join(process.cwd(), 'uploads', 'reports', report.filePath);
         if (!fs.existsSync(filePath)) throw new NotFoundException('Dosya sunucuda bulunamadı');
 
-        // Audit Trail for Downloading Report
+        const ext = path.extname(report.filePath) || '.pdf';
+        const localizedType = this.getReportTitle(report.type);
+        const cleanTitle = this.toSafeWindowsFileName(
+            report.title && !report.title.includes(report.type)
+                ? report.title
+                : `${localizedType}${report.period ? ` - ${report.period}` : ''}`
+        );
+        const downloadFileName = `${cleanTitle}${ext}`;
+
         try {
-            await this.auditLogService.createLog({ 
+            await this.auditLogService.createLog({
                 user: user?.displayName || user?.username || 'Sistem',
                 action: 'RAPOR_İNDİRİLDİ',
                 details: `${report.title} isimli rapor indirildi.`,
@@ -215,21 +304,58 @@ export class ReportGeneratorService {
             this.logger.warn('Rapor indirme logu kaydı başarısız:', logErr);
         }
 
-        return filePath;
+        return { filePath, downloadFileName };
     }
 
-    async deleteGeneratedReport(id: string) {
+    async deleteGeneratedReport(id: string, user?: any) {
         const report = await this.prisma.generatedReport.findUnique({ where: { id } });
         if (!report) throw new NotFoundException('Rapor bulunamadı');
 
-        const filePath = path.join(process.cwd(), 'uploads', 'reports', report.filePath);
-        if (fs.existsSync(filePath)) {
-            try { fs.unlinkSync(filePath); } catch (error) {
-                this.logger.error(`Dosya silinemedi: ${filePath}`, error);
-            }
-        }
+        const meta = this.parseReportMeta(report.parameters);
+        meta.isDeleted = true;
+        meta.deletedAt = new Date().toISOString();
+        meta.deletedBy = user?.displayName || user?.username || 'Sistem';
 
-        return this.prisma.generatedReport.delete({ where: { id } });
+        const updated = await this.prisma.generatedReport.update({
+            where: { id },
+            data: { parameters: JSON.stringify(meta) }
+        });
+
+        await this.auditLogService.createLog({
+            user: user?.displayName || user?.username || 'Sistem',
+            action: 'Rapor Arşivlendi (Soft Delete)',
+            details: `${report.title} silindi (geri yüklenebilir).`,
+            targetType: 'Report',
+            targetId: report.id
+        }).catch(() => {});
+
+        return updated;
+    }
+
+    async restoreGeneratedReport(id: string, user?: any) {
+        const report = await this.prisma.generatedReport.findUnique({ where: { id } });
+        if (!report) throw new NotFoundException('Rapor bulunamadı');
+
+        const meta = this.parseReportMeta(report.parameters);
+        meta.isDeleted = false;
+        meta.deletedAt = null;
+        meta.restoredAt = new Date().toISOString();
+        meta.restoredBy = user?.displayName || user?.username || 'Sistem';
+
+        const updated = await this.prisma.generatedReport.update({
+            where: { id },
+            data: { parameters: JSON.stringify(meta) }
+        });
+
+        await this.auditLogService.createLog({
+            user: user?.displayName || user?.username || 'Sistem',
+            action: 'Rapor Geri Yüklendi',
+            details: `${report.title} çöp kutusundan geri yüklendi.`,
+            targetType: 'Report',
+            targetId: report.id
+        }).catch(() => {});
+
+        return updated;
     }
 
     // ============================================================
@@ -368,15 +494,19 @@ export class ReportGeneratorService {
         let startDate = new Date();
         let endDate = new Date();
         if (period.length === 4) {
-            startDate = new Date(`${period}-01-01`);
-            endDate = new Date(`${period}-12-31`);
+            const yr = parseInt(period, 10);
+            if (!isNaN(yr)) {
+                startDate = new Date(Date.UTC(yr, 0, 1, 0, 0, 0, 0));
+                endDate = new Date(Date.UTC(yr, 11, 31, 23, 59, 59, 999));
+            }
         } else if (period.includes('Q')) {
-            const [year, q] = period.split('-');
-            const quarter = parseInt(q.replace('Q', ''));
-            startDate = new Date(`${year}-${String((quarter - 1) * 3 + 1).padStart(2, '0')}-01`);
-            endDate = new Date(startDate);
-            endDate.setMonth(endDate.getMonth() + 3);
-            endDate.setDate(0);
+            const [yearStr, q] = period.split('-');
+            const yr = parseInt(yearStr, 10);
+            const quarter = parseInt(q.replace('Q', ''), 10);
+            if (!isNaN(yr) && quarter >= 1 && quarter <= 4) {
+                startDate = new Date(Date.UTC(yr, (quarter - 1) * 3, 1, 0, 0, 0, 0));
+                endDate = new Date(Date.UTC(yr, quarter * 3, 0, 23, 59, 59, 999));
+            }
         }
         return { startDate, endDate };
     }
@@ -389,22 +519,26 @@ export class ReportGeneratorService {
             typeMap[cfg.label] = cfg.label;
             typeMap[cfg.shortLabel] = cfg.label;
         }
-        // Ek eski uyumluluk mapping'leri
+        // Ek eski ve resmi raporlama modülü uyumluluk mapping'leri
         typeMap['activity'] = REPORT_TYPES.FAALIYET.label;
+        typeMap['annual-activity'] = 'Yıllık Faaliyet Raporu';
         typeMap['board'] = REPORT_TYPES.YONETIM_KURULU.label;
         typeMap['finding-summary'] = REPORT_TYPES.BULGU_OZETI.label;
         typeMap['finding-aging'] = REPORT_TYPES.BULGU_YASLANDIRMA.label;
         typeMap['risk-matrix'] = REPORT_TYPES.RISK_DEGERLENDIRME.label;
-        typeMap['risk-assessment'] = REPORT_TYPES.RISK_DEGERLENDIRME.label;
+        typeMap['risk-assessment'] = 'Risk Değerlendirme Raporu';
         typeMap['plan-progress'] = REPORT_TYPES.PLAN_ILERLEME.label;
+        typeMap['plan-compliance'] = 'Denetim Planı Uyum Raporu';
+        typeMap['it-audit'] = REPORT_TYPES.BILGI_SISTEMLERI.label;
+        typeMap['quality-assurance'] = 'Kalite Güvence Raporu';
         typeMap['audit_docx'] = REPORT_TYPES.SUREC_DENETIM.label;
-        
+
         return typeMap[type] || type;
     }
 
     /** Get risk color for PDFKit */
     private getRiskColor(risk: string): string {
-        const r = risk?.toLowerCase() || '';
+        const r = risk?.toLocaleLowerCase('tr-TR') || '';
         if (r.includes('kritik')) return COLORS.riskKritik;
         if (r.includes('yüksek') || r.includes('yuksek')) return COLORS.riskYuksek;
         if (r.includes('orta')) return COLORS.riskOrta;
@@ -421,41 +555,41 @@ export class ReportGeneratorService {
     // COVER PAGE — Premium Corporate Design
     // ============================================================
 
-    private drawCoverPage(doc: any, type: string, period: string, user: any, fontR: string, fontB: string, includeWatermark: boolean = true) {
+    private drawCoverPage(doc: any, type: string, period: string, user: any, fontR: string, fontB: string, includeWatermark: boolean = true, reportCode: string | null = null) {
         const W = doc.page.width;
         const H = doc.page.height;
-
-        // Elegant minimal accent at top
-        doc.rect(0, 0, W, 8).fill(COLORS.primary);
-        doc.rect(0, 8, W, 2).fill(COLORS.gold);
+        const prevTop = doc.page.margins.top;
+        const prevBottom = doc.page.margins.bottom;
+        doc.page.margins.top = 0;
+        doc.page.margins.bottom = 0;
 
         // === LOGO ===
-        let y = 80;
+        let y = 78;
         if (fs.existsSync(this.logoPath)) {
-            const logoW = 120;
-            const logoH = 60;
+            const logoW = 135;
+            const logoH = 56;
             const logoX = (W / 2) - (logoW / 2);
             doc.image(this.logoPath, logoX, y, { fit: [logoW, logoH], align: 'center', valign: 'center' });
-            y += logoH + 40;
+            y += logoH + 34;
         } else {
-            y += 60;
+            y += 55;
         }
 
         // === INSTITUTION NAME ===
-        doc.font(fontB).fontSize(20).fillColor(COLORS.primaryDark);
-        doc.text(ORG.companyName.toLocaleUpperCase('tr-TR'), 0, y, { align: 'center', width: W });
-        y += 30;
-        doc.font(fontR).fontSize(14).fillColor(COLORS.textSecondary);
-        doc.text(ORG.departmentName.toLocaleUpperCase('tr-TR'), 0, y, { align: 'center', width: W });
+        doc.font(fontB).fontSize(15).fillColor(COLORS.primaryDark);
+        doc.text(ORG.companyFullName.toLocaleUpperCase('tr-TR'), 40, y, { align: 'center', width: W - 80 });
+        y += 26;
+        doc.font(fontR).fontSize(12).fillColor(COLORS.textSecondary);
+        doc.text(ORG.departmentName.toLocaleUpperCase('tr-TR'), 40, y, { align: 'center', width: W - 80 });
 
         // === DECORATIVE LINE ===
-        y += 40;
+        y += 32;
         const lineW = 60;
-        doc.moveTo((W - lineW) / 2, y).lineTo((W + lineW) / 2, y).lineWidth(3).strokeColor(COLORS.gold).stroke();
+        doc.moveTo((W - lineW) / 2, y).lineTo((W + lineW) / 2, y).lineWidth(1.5).strokeColor(COLORS.primary).stroke();
 
         // === REPORT TITLE ===
-        y += 40;
-        doc.font(fontB).fontSize(28).fillColor(COLORS.primary);
+        y += 36;
+        doc.font(fontB).fontSize(24).fillColor(COLORS.primary);
         doc.text(this.getReportTitle(type).toLocaleUpperCase('tr-TR'), 40, y, { align: 'center', width: W - 80, lineGap: 6 });
 
         // === METADATA BOX ===
@@ -487,10 +621,11 @@ export class ReportGeneratorService {
             lineY += lineSpacing;
         });
 
-        // === DOCUMENT REFERENCE NUMBER ===
-        const refNo = `REF: ${ORG.departmentName.substring(0, 3).toUpperCase()}-${period.replace(/[^0-9]/g, '')}-${String(Date.now()).slice(-6)}`;
-        doc.font(fontR).fontSize(8).fillColor(COLORS.textMuted);
-        doc.text(refNo, W - 200, 170, { width: 180, align: 'right' });
+        // === DOCUMENT REFERENCE NUMBER (Yalnızca numaralı raporlarda gerçek 3 harfli kod) ===
+        if (reportCode) {
+            doc.font(fontB).fontSize(8.5).fillColor(COLORS.textSecondary);
+            doc.text(`Rapor No: ${reportCode}`, W - 240, 34, { width: 205, align: 'right', lineBreak: false });
+        }
 
         // === BOTTOM CONFIDENTIALITY NOTICE ===
         const noticeY = H - 120;
@@ -507,29 +642,35 @@ export class ReportGeneratorService {
         // === CLASSIFICATION STAMP ===
         const stampY = noticeY + 35;
         if (includeWatermark && ORG.confidentiality) {
-            const stampW = 130;
-            const stampH = 28;
+            const stampW = 145;
+            const stampH = 26;
             const stampX = (W - stampW) / 2;
-            doc.roundedRect(stampX, stampY, stampW, stampH, 4)
-                .lineWidth(1.5).strokeColor(COLORS.danger).stroke();
-            doc.font(fontB).fontSize(10).fillColor(COLORS.danger);
+            doc.roundedRect(stampX, stampY, stampW, stampH, 3)
+                .lineWidth(1).strokeColor(COLORS.danger).stroke();
+            doc.font(fontB).fontSize(9.5).fillColor(COLORS.danger);
             doc.text(ORG.confidentiality.toLocaleUpperCase('tr-TR'), stampX, stampY + 7, { width: stampW, align: 'center' });
         }
 
-        // Bottom gold line
-        doc.rect(0, H - 50, W, 3).fill(COLORS.gold);
-        doc.rect(0, H - 47, W, 47).fill(COLORS.primaryDark);
-        doc.font(fontR).fontSize(7).fillColor('#ffffff80');
-        doc.text(`${ORG.platformName} (AMS) | ${refNo}`, 0, H - 35, { align: 'center', width: W });
+        doc.save();
+        doc.font(fontR).fontSize(7.5).fillColor(COLORS.textMuted);
+        const bottomMeta = reportCode
+            ? `${ORG.companyFullName} — ${ORG.departmentName} | ${reportCode}`
+            : `${ORG.companyFullName} — ${ORG.departmentName}`;
+        doc.text(bottomMeta, 30, H - 36, { align: 'center', width: W - 60, lineBreak: false });
+        doc.restore();
+
+        doc.page.margins.top = prevTop;
+        doc.page.margins.bottom = prevBottom;
     }
 
-    /** Cover page outer border (applied during template pass) */
+    /** Kapak sayfası dış çerçevesi (tek ince siyah çizgi) */
     private drawCoverPageBorder(doc: any) {
+        if (getActiveGovernanceConfig().identity?.pageBorderEnabled === false) return;
         const W = doc.page.width;
         const H = doc.page.height;
-        // Elegant double border
-        doc.rect(15, 15, W - 30, H - 30).lineWidth(1.5).strokeColor(COLORS.primary).stroke();
-        doc.rect(18, 18, W - 36, H - 36).lineWidth(0.5).strokeColor(COLORS.gold).stroke();
+        doc.save();
+        doc.rect(20, 20, W - 40, H - 40).lineWidth(0.5).strokeColor('#111827').stroke();
+        doc.restore();
     }
 
     // ============================================================
@@ -539,50 +680,57 @@ export class ReportGeneratorService {
     private drawPageTemplate(doc: any, pageNum: number, totalPages: number, type: string, fontR: string, fontB: string, includeWatermark: boolean = true) {
         const W = doc.page.width;
         const H = doc.page.height;
+        const prevTop = doc.page.margins.top;
+        const prevBottom = doc.page.margins.bottom;
+        doc.page.margins.top = 0;
+        doc.page.margins.bottom = 0;
 
-        // === TOP HEADER BAR ===
-        doc.rect(0, 0, W, 35).fill(COLORS.primary);
-        doc.rect(0, 35, W, 2).fill(COLORS.gold);
+        // === OUTER CORPORATE PAGE FRAME (Tek ince siyah çizgi) ===
+        if (getActiveGovernanceConfig().identity?.pageBorderEnabled !== false) {
+            doc.save();
+            doc.rect(20, 20, W - 40, H - 40).lineWidth(0.5).strokeColor('#111827').stroke();
+            doc.restore();
+        }
 
-        // Mini logo in header
+        // === TOP HEADER (Beyaz zemin üzerinde orantılı logo + sağa yaslı kurumsal unvan & rapor başlığı) ===
+        doc.save();
         if (fs.existsSync(this.logoPath)) {
             try {
-                // Just place the logo naturally without a forced white background
-                doc.image(this.logoPath, 14, 7, { fit: [45, 21], align: 'left', valign: 'center' });
+                doc.image(this.logoPath, 32, 26, { fit: [100, 26], align: 'left', valign: 'center' });
             } catch (e) { /* logo render hatası kritik değil */ }
         }
 
-        // Header text - shifted X to 70 to avoid overlapping with logo
-        doc.font(fontB).fontSize(8).fillColor(COLORS.white);
-        doc.text(ORG.headerBand, 70, 12, { width: W - 200 });
-        doc.font(fontR).fontSize(7).fillColor('#ffffffcc');
-        doc.text(this.getReportTitle(type), W - 200, 13, { width: 185, align: 'right' });
+        doc.font(fontB).fontSize(8).fillColor('#111827');
+        doc.text(ORG.companyFullName.toLocaleUpperCase('tr-TR'), 145, 27, { width: W - 177, align: 'right', lineBreak: false });
 
-        // === LEFT ACCENT LINE (subtle) ===
-        doc.rect(0, 37, 3, H - 77).fill(COLORS.primaryLight);
+        doc.font(fontR).fontSize(7.5).fillColor('#4B5563');
+        doc.text(`${ORG.departmentName.toLocaleUpperCase('tr-TR')}  |  ${this.getReportTitle(type)}`, 145, 39, { width: W - 177, align: 'right', lineBreak: false });
+
+        doc.moveTo(32, 57).lineTo(W - 32, 57).lineWidth(0.5).strokeColor('#CBD5E1').stroke();
+        doc.restore();
 
         // === CONFIDENTIAL WATERMARK ===
         if (includeWatermark && ORG.confidentiality) {
             doc.save();
             doc.rotate(-45, { origin: [W / 2, H / 2] });
-            doc.font(fontR).fontSize(45).fillColor('#0000000a');
-            // Center the text properly so it doesn't overflow
-            doc.text(ORG.confidentiality.toLocaleUpperCase('tr-TR'), W / 2 - 300, H / 2 - 20, { width: 600, align: 'center' });
+            doc.font(fontR).fontSize(42).fillColor('#000000', 0.04);
+            doc.text(ORG.confidentiality.toLocaleUpperCase('tr-TR'), W / 2 - 300, H / 2 - 20, { width: 600, align: 'center', lineBreak: false });
             doc.restore();
         }
 
-        // === FOOTER ===
-        const footerY = H - 35;
-        // Top line
-        doc.moveTo(40, footerY).lineTo(W - 40, footerY).lineWidth(0.5).strokeColor(COLORS.border).stroke();
-        doc.moveTo(40, footerY + 1.5).lineTo(W - 40, footerY + 1.5).lineWidth(0.3).strokeColor(COLORS.borderLight).stroke();
+        // === FOOTER (Inside Frame) ===
+        const footerY = H - 44;
+        doc.moveTo(32, footerY).lineTo(W - 32, footerY).lineWidth(0.5).strokeColor('#CBD5E1').stroke();
 
         // Footer text
-        doc.font(fontR).fontSize(7).fillColor(COLORS.textMuted);
-        doc.text(ORG.confidentiality, 40, footerY + 8);
-        doc.text(`${ORG.companyName} ${ORG.departmentName}`, W / 2 - 60, footerY + 8, { width: 120, align: 'center' });
-        doc.font(fontB).fontSize(7).fillColor(COLORS.textSecondary);
-        doc.text(`Sayfa ${pageNum} / ${totalPages}`, W - 120, footerY + 8, { width: 80, align: 'right' });
+        doc.font(fontR).fontSize(7.5).fillColor(COLORS.textMuted);
+        doc.text(ORG.confidentiality, 32, footerY + 7, { width: 140, lineBreak: false });
+        doc.text(`${ORG.companyFullName} — ${ORG.departmentName}`, 175, footerY + 7, { width: W - 295, align: 'center', lineBreak: false });
+        doc.font(fontB).fontSize(7.5).fillColor(COLORS.textSecondary);
+        doc.text(`Sayfa ${pageNum} / ${totalPages}`, W - 115, footerY + 7, { width: 83, align: 'right', lineBreak: false });
+
+        doc.page.margins.top = prevTop;
+        doc.page.margins.bottom = prevBottom;
     }
 
     // ============================================================
@@ -591,25 +739,21 @@ export class ReportGeneratorService {
 
     private drawTableOfContents(doc: any, sections: { title: string; page: number }[], fontR: string, fontB: string) {
         const W = doc.page.width;
-        let y = 55;
+        let y = 82;
 
         // Title
         this.drawSectionHeader(doc, 'İÇİNDEKİLER', '', fontB, y);
-        y += 45;
-
-        // Decorative line
-        doc.moveTo(60, y).lineTo(W - 60, y).lineWidth(1).strokeColor(COLORS.gold).stroke();
-        y += 20;
+        y = doc.y + 12;
 
         sections.forEach((section, index) => {
-            doc.font(fontR).fontSize(11).fillColor(COLORS.text);
+            doc.font(fontR).fontSize(10.5).fillColor(COLORS.text);
             const label = `${index + 1}. ${section.title}`;
-            doc.text(label, 70, y, { width: W - 200, continued: false });
+            doc.text(label, 60, y, { width: W - 180, continued: false });
 
             // Dotted line to page number
             const textWidth = doc.widthOfString(label);
-            const dotsStart = 70 + Math.min(textWidth, W - 220) + 5;
-            const dotsEnd = W - 100;
+            const dotsStart = 60 + Math.min(textWidth, W - 200) + 6;
+            const dotsEnd = W - 96;
             let dotX = dotsStart;
             doc.fontSize(8).fillColor(COLORS.textMuted);
             while (dotX < dotsEnd) {
@@ -618,7 +762,7 @@ export class ReportGeneratorService {
             }
 
             // Page number
-            doc.font(fontB).fontSize(11).fillColor(COLORS.primary);
+            doc.font(fontB).fontSize(10.5).fillColor(COLORS.primary);
             doc.text(String(section.page), W - 90, y, { width: 30, align: 'right' });
 
             y += 24;
@@ -631,7 +775,7 @@ export class ReportGeneratorService {
 
     private drawSectionHeader(doc: any, title: string, subtitle: string, fontB: string, y?: number) {
         const W = doc.page.width;
-        const startY = y || doc.y;
+        const startY = y !== undefined ? Math.max(y, 82) : Math.max(doc.y, 82);
 
         // Blue accent bar
         doc.rect(60, startY, 4, 24).fill(COLORS.primary);
@@ -660,33 +804,49 @@ export class ReportGeneratorService {
         const W = doc.page.width;
         const boxX = 60;
         const boxW = W - 120;
-        const lineH = 22;
-        const boxH = items.length * lineH + 30;
-        const startY = doc.y + 5;
+        const labelW = 135;
+        const valueW = boxW - 165;
 
-        // Check page overflow
-        if (startY + boxH > doc.page.height - 60) {
+        // Her satırın yüksekliğini Arial 10pt üzerinden dinamik hesapla
+        doc.font(fontR).fontSize(10);
+        const rowHeights = items.map(item => {
+            const valStr = String(item.value || '-');
+            const h = doc.heightOfString(valStr, { width: valueW, lineGap: 2 });
+            return Math.max(22, h + 10);
+        });
+        const headerH = 26;
+        const boxH = headerH + rowHeights.reduce((sum, h) => sum + h, 0) + 6;
+        const startY = doc.y + 6;
+
+        // Check page overflow (sayfanın en başındayken sonsuz özyinelemeyi önlemek için startY > 95 şartı)
+        if (startY + boxH > doc.page.height - 65 && startY > 95) {
             doc.addPage();
+            doc.y = 82;
             return this.drawInfoBox(doc, title, items, fontR, fontB);
         }
 
-        // Box
+        // Box background & frame
         doc.roundedRect(boxX, startY, boxW, boxH, 4).fillAndStroke(COLORS.bgLight, COLORS.border);
 
         // Title bar inside box
-        doc.roundedRect(boxX, startY, boxW, 24, 4).fill(COLORS.primaryLight);
-        doc.rect(boxX, startY + 20, boxW, 4).fill(COLORS.primaryLight); // mask bottom corner
-        doc.font(fontB).fontSize(9).fillColor(COLORS.primary);
-        doc.text(title, boxX + 12, startY + 6, { width: boxW - 24 });
+        doc.roundedRect(boxX, startY, boxW, headerH, 4).fill(COLORS.primaryLight);
+        doc.rect(boxX, startY + headerH - 4, boxW, 4).fill(COLORS.primaryLight);
+        doc.moveTo(boxX, startY + headerH).lineTo(boxX + boxW, startY + headerH).lineWidth(0.6).strokeColor(COLORS.border).stroke();
+        doc.font(fontB).fontSize(10).fillColor(COLORS.primary);
+        doc.text(title, boxX + 12, startY + 7, { width: boxW - 24, lineBreak: false });
 
-        // Items
-        let y = startY + 30;
-        items.forEach((item) => {
-            doc.font(fontB).fontSize(9).fillColor(COLORS.textSecondary);
-            doc.text(item.label + ':', boxX + 12, y, { width: 140 });
-            doc.font(fontR).fontSize(9).fillColor(COLORS.text);
-            doc.text(item.value || '-', boxX + 155, y, { width: boxW - 175 });
-            y += lineH;
+        // Items (Arial 10pt)
+        let y = startY + headerH + 6;
+        items.forEach((item, idx) => {
+            const rH = rowHeights[idx];
+            if (idx > 0) {
+                doc.moveTo(boxX + 8, y - 4).lineTo(boxX + boxW - 8, y - 4).lineWidth(0.3).strokeColor(COLORS.borderLight).stroke();
+            }
+            doc.font(fontB).fontSize(10).fillColor(COLORS.textSecondary);
+            doc.text(item.label + ':', boxX + 12, y, { width: labelW });
+            doc.font(fontR).fontSize(10).fillColor(COLORS.text);
+            doc.text(String(item.value || '-'), boxX + 152, y, { width: valueW, lineGap: 2, align: 'justify' });
+            y += rH;
         });
 
         doc.y = startY + boxH + 10;
@@ -726,7 +886,7 @@ export class ReportGeneratorService {
         // Check page overflow
         if (y + 140 > doc.page.height - 60) {
             doc.addPage();
-            y = 55;
+            y = 82;
         }
 
         // Title
@@ -787,7 +947,7 @@ export class ReportGeneratorService {
         const totalRows = Math.ceil(cards.length / 3);
         if (y + totalRows * (cardH + 12) > doc.page.height - 60) {
             doc.addPage();
-            y = 55;
+            y = 82;
         }
 
         cards.forEach((card, i) => {
@@ -797,7 +957,7 @@ export class ReportGeneratorService {
             const cy = y + row * (cardH + 12);
 
             // Card shadow (subtle)
-            doc.roundedRect(x + 2, cy + 2, cardW, cardH, 6).fill('#00000008');
+            doc.save(); doc.fillColor('#000000', 0.05); doc.roundedRect(x + 2, cy + 2, cardW, cardH, 6).fill(); doc.restore();
             // Card background
             doc.roundedRect(x, cy, cardW, cardH, 6).fillAndStroke(COLORS.white, '#e2e8f0');
             // Color accent bar at top
@@ -839,7 +999,7 @@ export class ReportGeneratorService {
         let y = doc.y + 10;
         if (y + 160 > doc.page.height - 60) {
             doc.addPage();
-            y = 55;
+            y = 82;
         }
 
         // Title
@@ -921,68 +1081,72 @@ export class ReportGeneratorService {
     // ============================================================
 
     private drawSimpleTable(doc: any, headers: string[], rows: string[][], colWidths: number[], fontR: string, fontB: string) {
-        const W = doc.page.width;
         const tableX = 60;
-        const rowH = 20;
+        const totalTableW = colWidths.reduce((s, w) => s + w, 0);
+        const headerH = 26;
         let y = doc.y + 10;
 
+        const drawHeader = (topY: number) => {
+            doc.rect(tableX, topY, totalTableW, headerH).fill(COLORS.primary);
+            let hx = tableX;
+            headers.forEach((header, i) => {
+                if (i > 0) {
+                    doc.save(); doc.moveTo(hx, topY).lineTo(hx, topY + headerH).lineWidth(0.4).strokeColor('#ffffff', 0.35).stroke(); doc.restore();
+                }
+                doc.font(fontB).fontSize(10).fillColor(COLORS.white);
+                doc.text(header, hx + 6, topY + 7, { width: colWidths[i] - 12, lineBreak: false });
+                hx += colWidths[i];
+            });
+            return topY + headerH;
+        };
+
         // Check if header + at least one row fits on page
-        const headerAndFirstRowH = rowH * 2 + 10;
-        if (y + headerAndFirstRowH > doc.page.height - 60) {
+        if (y + headerH + 30 > doc.page.height - 65) {
             doc.addPage();
-            y = 55;
+            y = 82;
         }
 
         let currentTableStartY = y;
+        y = drawHeader(y);
 
-        // Header row
-        doc.rect(tableX, y, W - 120, rowH).fill(COLORS.primary);
-        let x = tableX;
-        headers.forEach((header, i) => {
-            doc.font(fontB).fontSize(8).fillColor(COLORS.white);
-            doc.text(header, x + 4, y + 5, { width: colWidths[i] - 8 });
-            x += colWidths[i];
-        });
-        y += rowH;
-
-        // Data rows
+        // Data rows (Arial 10pt with dynamic multi-line cell wrapping & full grid borders)
         rows.forEach((row, rowIndex) => {
-            // Page overflow check
-            if (y + rowH > doc.page.height - 60) {
-                // Draw border for the previous part of the table before jumping to next page
-                doc.rect(tableX, currentTableStartY, W - 120, y - currentTableStartY).lineWidth(0.5).strokeColor(COLORS.border).stroke();
+            doc.font(fontR).fontSize(10);
+            const cellHeights = row.map((cell, i) => {
+                const txt = String(cell || '-');
+                return doc.heightOfString(txt, { width: colWidths[i] - 12, lineGap: 1.5 });
+            });
+            const rowH = Math.max(24, Math.max(...cellHeights) + 12);
 
+            // Page overflow check
+            if (y + rowH > doc.page.height - 65) {
+                doc.rect(tableX, currentTableStartY, totalTableW, y - currentTableStartY).lineWidth(0.8).strokeColor(COLORS.primary).stroke();
                 doc.addPage();
-                y = 55;
+                y = 82;
                 currentTableStartY = y;
-                // Re-draw header on new page
-                doc.rect(tableX, y, W - 120, rowH).fill(COLORS.primary);
-                let hx = tableX;
-                headers.forEach((header, i) => {
-                    doc.font(fontB).fontSize(8).fillColor(COLORS.white);
-                    doc.text(header, hx + 4, y + 5, { width: colWidths[i] - 8 });
-                    hx += colWidths[i];
-                });
-                y += rowH;
+                y = drawHeader(y);
             }
 
             const bgColor = rowIndex % 2 === 0 ? COLORS.white : COLORS.bgLight;
-            doc.rect(tableX, y, W - 120, rowH).fill(bgColor);
-            // Bottom border
-            doc.moveTo(tableX, y + rowH).lineTo(tableX + W - 120, y + rowH).lineWidth(0.3).strokeColor(COLORS.borderLight).stroke();
+            doc.rect(tableX, y, totalTableW, rowH).fill(bgColor);
+            // Row bottom border
+            doc.moveTo(tableX, y + rowH).lineTo(tableX + totalTableW, y + rowH).lineWidth(0.4).strokeColor(COLORS.border).stroke();
 
-            x = tableX;
+            let x = tableX;
             row.forEach((cell, i) => {
-                doc.font(fontR).fontSize(8).fillColor(COLORS.text);
-                doc.text(cell || '-', x + 4, y + 5, { width: colWidths[i] - 8, lineBreak: false });
+                if (i > 0) {
+                    doc.moveTo(x, y).lineTo(x, y + rowH).lineWidth(0.4).strokeColor(COLORS.borderLight).stroke();
+                }
+                doc.font(fontR).fontSize(10).fillColor(COLORS.text);
+                doc.text(String(cell || '-'), x + 6, y + 6, { width: colWidths[i] - 12, lineGap: 1.5 });
                 x += colWidths[i];
             });
             y += rowH;
         });
 
-        // Table border for the final page
-        doc.rect(tableX, currentTableStartY, W - 120, y - currentTableStartY).lineWidth(0.5).strokeColor(COLORS.border).stroke();
-        doc.y = y + 10;
+        // Outer table frame border
+        doc.rect(tableX, currentTableStartY, totalTableW, y - currentTableStartY).lineWidth(0.8).strokeColor(COLORS.primary).stroke();
+        doc.y = y + 12;
     }
 
     // ============================================================
@@ -992,7 +1156,7 @@ export class ReportGeneratorService {
     private drawSignaturePage(doc: any, user: any, fontR: string, fontB: string) {
         doc.addPage();
         const W = doc.page.width;
-        let y = 55;
+        let y = 82;
 
         this.drawSectionHeader(doc, 'ONAY VE İMZA', '', fontB, y);
         y = doc.y + 20;
@@ -1012,7 +1176,7 @@ export class ReportGeneratorService {
         ];
 
         signatures.forEach((sig, i) => {
-            const sx = 80 + i * (colW + 40);
+            const sx = 60 + i * (colW + 40);
 
             // Box
             doc.roundedRect(sx, y, colW, 120, 4).strokeColor(COLORS.border).lineWidth(0.5).stroke();
@@ -1064,12 +1228,12 @@ export class ReportGeneratorService {
         doc.font(fontR).fontSize(10).fillColor(COLORS.text);
         doc.text(
             `Bu rapor, ${startDate.toLocaleDateString('tr-TR')} - ${endDate.toLocaleDateString('tr-TR')} tarihleri arasında gerçekleştirilen iç denetim faaliyetlerinin sonuçlarını özetlemektedir.`,
-            60, doc.y, { width: W - 120, lineGap: 4 }
+            60, doc.y, { width: W - 120, lineGap: 4, align: 'justify' }
         );
         doc.moveDown(0.5);
         doc.text(
             `Dönem içerisinde toplam ${audits.length} adet denetim görevi yürütülmüş, bu denetimlerde ${allFindings.length} adet bulgu tespit edilmiştir.`,
-            60, doc.y, { width: W - 120, lineGap: 4 }
+            60, doc.y, { width: W - 120, lineGap: 4, align: 'justify' }
         );
         doc.moveDown(1);
 
@@ -1103,9 +1267,15 @@ export class ReportGeneratorService {
         // Risk distribution explanation
         if (riskDist.kritik > 0 || riskDist.yuksek > 0) {
             doc.moveDown(0.5);
+            // Uyarı ikonu vektörel çizilir (Arial'da ⚠ glifi yoktur, boş kutu basılır)
+            const warnY = doc.y;
+            doc.save();
+            doc.polygon([66, warnY + 11], [72, warnY + 1], [78, warnY + 11]).fill(COLORS.danger);
+            doc.font(fontB).fontSize(7).fillColor(COLORS.white).text('!', 66, warnY + 3.5, { width: 12, align: 'center', lineBreak: false });
+            doc.restore();
             doc.font(fontB).fontSize(10).fillColor(COLORS.danger);
-            doc.text('⚠ Dikkat Gerektiren Bulgular:', 60, doc.y, { width: W - 120 });
-            doc.font(fontR).fontSize(9).fillColor(COLORS.text);
+            doc.text('Dikkat Gerektiren Bulgular:', 84, warnY, { width: W - 144 });
+            doc.font(fontR).fontSize(10).fillColor(COLORS.text);
             if (riskDist.kritik > 0) {
                 doc.text(`• ${riskDist.kritik} adet KRİTİK risk seviyesinde bulgu tespit edilmiştir. Acil aksiyon gerekmektedir.`, 70, doc.y, { width: W - 140, lineGap: 3 });
             }
@@ -1120,12 +1290,12 @@ export class ReportGeneratorService {
         this.drawSectionHeader(doc, '2. DENETİM LİSTESİ', '', fontB);
 
         const auditHeaders = ['#', 'Denetim Kodu', 'Denetim Adı', 'Birim', 'Durum', 'Bulgu'];
-        const auditColWidths = [30, 80, 145, 80, 70, 50];
+        const auditColWidths = [28, 82, 155, 85, 75, 50];
         const auditRows = audits.map((a, i) => [
             String(i + 1),
             a.auditCode || '-',
-            (a.title || 'Başlıksız').substring(0, 35),
-            a.AuditableUnit?.name?.substring(0, 18) || '-',
+            a.title || 'Başlıksız',
+            a.AuditableUnit?.name || a.department || '-',
             a.status || '-',
             String(a.findings?.length || 0)
         ]);
@@ -1138,11 +1308,11 @@ export class ReportGeneratorService {
             this.drawSectionHeader(doc, '3. BULGU ÖZET TABLOSU', '', fontB);
 
             const findingHeaders = ['#', 'Bulgu Kodu', 'Başlık', 'Risk', 'Durum', 'Denetim'];
-            const findingColWidths = [25, 75, 145, 55, 75, 80];
+            const findingColWidths = [25, 75, 160, 55, 80, 80];
             const findingRows = allFindings.map((f: any, i: number) => [
                 String(i + 1),
                 f.code || '-',
-                (f.title || '-').substring(0, 35),
+                f.title || '-',
                 f.risk || '-',
                 f.status || '-',
                 audits.find(a => a.id === f.auditId)?.auditCode || '-'
@@ -1181,9 +1351,9 @@ export class ReportGeneratorService {
                     { label: 'Denetim', value: auditTitle },
                     { label: 'Kategori', value: finding.category || '-' },
                     { label: 'Durum', value: finding.status || '-' },
-                    { label: 'Açıklama', value: (finding.description || '-').substring(0, 200) },
-                    { label: 'Kök Neden', value: (finding.rootCause || '-').substring(0, 200) },
-                    { label: 'Öneri', value: (finding.recommendation || '-').substring(0, 200) },
+                    { label: 'Açıklama', value: finding.description || '-' },
+                    { label: 'Kök Neden', value: finding.rootCause || '-' },
+                    { label: 'Öneri', value: finding.recommendation || '-' },
                 ], fontR, fontB);
 
                 doc.moveDown(0.5);
@@ -1202,12 +1372,12 @@ export class ReportGeneratorService {
                 }
 
                 this.drawInfoBox(doc, `${audit.auditCode || '-'} — ${audit.title || 'Başlıksız'}`, [
-                    { label: 'Birim', value: audit.AuditableUnit?.name || '-' },
+                    { label: 'Birim', value: audit.AuditableUnit?.name || audit.department || '-' },
                     { label: 'Durum', value: audit.status || '-' },
                     { label: 'Başlangıç', value: audit.startDate || '-' },
                     { label: 'Bitiş', value: audit.endDate || '-' },
-                    { label: 'Kapsam', value: (audit.scope || '-').substring(0, 150) },
-                    { label: 'Amaç', value: (audit.objective || '-').substring(0, 150) },
+                    { label: 'Kapsam', value: audit.scope || '-' },
+                    { label: 'Amaç', value: audit.objective || '-' },
                     { label: 'Bulgu Sayısı', value: `${audit.findings?.length || 0} adet` },
                 ], fontR, fontB);
 
@@ -1258,7 +1428,7 @@ export class ReportGeneratorService {
             { label: 'Toplam Denetim', value: String(audits.length), color: COLORS.primary, subtext: 'Dönem içi denetim' },
             { label: 'Toplam Bulgu', value: String(allFindings.length), color: COLORS.warning, subtext: 'Tespit edilen bulgu' },
             { label: 'Toplam Efor', value: `${totalHours.toLocaleString('tr-TR', { maximumFractionDigits: 0 })}s`, color: COLORS.success, subtext: 'Adam-saat efor' },
-            { label: 'Personel', value: String(new Set(timesheets.map(t => t.userId)).size), color: COLORS.primary, subtext: 'Aktif denetçi' },
+            { label: 'Personel', value: String(new Set(timesheets.map(t => t.userId)).size), color: COLORS.primary, subtext: 'Aktif müfettiş' },
             { label: 'Ortalama Bulgu', value: audits.length > 0 ? (allFindings.length / audits.length).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : '0', color: COLORS.riskOrta, subtext: 'Denetim başına bulgu' },
         ], fontR, fontB);
 
@@ -1323,11 +1493,11 @@ export class ReportGeneratorService {
         // Audit list
         doc.moveDown(1);
         const auditHeaders = ['#', 'Kod', 'Denetim Adı', 'Durum', 'Bulgu'];
-        const auditColWidths = [30, 80, 195, 80, 70];
+        const auditColWidths = [30, 80, 215, 80, 70];
         const auditRows = audits.map((a, i) => [
             String(i + 1),
             a.auditCode || '-',
-            (a.title || '-').substring(0, 45),
+            a.title || '-',
             a.status || '-',
             String(a.findings?.length || 0)
         ]);
@@ -1351,11 +1521,11 @@ export class ReportGeneratorService {
             doc.moveDown(1);
 
             const findingHeaders = ['#', 'Kod', 'Başlık', 'Risk', 'Durum'];
-            const findingColWidths = [30, 75, 200, 75, 75];
+            const findingColWidths = [30, 75, 220, 75, 75];
             const findingRows = allFindings.map((f: any, i: number) => [
                 String(i + 1),
                 f.code || '-',
-                (f.title || '-').substring(0, 50),
+                f.title || '-',
                 f.risk || '-',
                 f.status || '-'
             ]);

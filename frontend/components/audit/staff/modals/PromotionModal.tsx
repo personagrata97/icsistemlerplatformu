@@ -65,7 +65,7 @@ export default function PromotionModal({
             <form id="promotion-form" onSubmit={onSave} className="space-y-4">
                 {editingStaffTitle && (
                     <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
-                        <div className="text-sm text-blue-800 font-semibold">Mevcut Ünvan: {editingStaffTitle}</div>
+                        <div className="text-sm text-blue-800 font-semibold">Mevcut Unvan: {editingStaffTitle}</div>
                     </div>
                 )}
                 <div className="grid grid-cols-2 gap-4">
@@ -94,13 +94,13 @@ export default function PromotionModal({
                             <CustomSelect
                                 value={promotionForm.department}
                                 onChange={val => setPromotionForm({ ...promotionForm, department: val as string })}
-                                options={[{ value: 'Teftiş Kurulu Müdürlüğü', label: 'Teftiş Kurulu Müdürlüğü' }, { value: 'İç Kontrol Müdürlüğü', label: 'İç Kontrol Müdürlüğü' }, { value: 'Risk Yönetimi Müdürlüğü', label: 'Risk Yönetimi Müdürlüğü' }, { value: 'Mali İşler Direktörlüğü', label: 'Mali İşler Direktörlüğü' }, { value: 'Operasyon Direktörlüğü', label: 'Operasyon Direktörlüğü' }, { value: 'Bilgi Teknolojileri Müdürlüğü', label: 'Bilgi Teknolojileri Müdürlüğü' }]}
+                                options={[{ value: 'Teftiş Kurulu Müdürlüğü', label: 'Teftiş Kurulu Müdürlüğü' }, { value: 'İç Kontrol ve Uyum Müdürlüğü', label: 'İç Kontrol ve Uyum Müdürlüğü' }, { value: 'Risk Yönetimi Müdürlüğü', label: 'Risk Yönetimi Müdürlüğü' }, { value: 'Mali İşler Direktörlüğü', label: 'Mali İşler Direktörlüğü' }, { value: 'Operasyon Direktörlüğü', label: 'Operasyon Direktörlüğü' }, { value: 'Bilgi Teknolojileri Müdürlüğü', label: 'Bilgi Teknolojileri Müdürlüğü' }]}
                                 placeholder="Birim seçiniz..."
                             />
                         </FormField>
                     </div>
                 )}
-                <FormField label="Yeni Ünvan">
+                <FormField label="Yeni Unvan">
                     <CustomSelect
                         value={promotionForm.title}
                         onChange={val => setPromotionForm({ ...promotionForm, title: val as string })}

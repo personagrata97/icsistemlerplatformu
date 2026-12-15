@@ -1,6 +1,9 @@
 'use client';
 
 import React, { createContext, useContext, useState } from 'react';
+import { useOptionalPageTitle } from './PageTitleContext';
+import { useAuth } from './AuthContext';
+import { isAuditManagerRole } from '@/lib/permissions-map';
 
 interface AuditTitleContextType {
     title: string;
@@ -14,25 +17,33 @@ interface AuditTitleContextType {
 const AuditTitleContext = createContext<AuditTitleContextType | undefined>(undefined);
 
 export function AuditTitleProvider({ children }: { children: React.ReactNode }) {
-    const [title, setTitle] = useState('Genel Bakış');
-    const [subtitle, setSubtitle] = useState<string | undefined>(undefined);
+    const parentPageTitle = useOptionalPageTitle();
+    const { hasRole, isAuthenticated } = useAuth();
+    const canViewTrash = isAuthenticated && isAuditManagerRole(hasRole);
+    const [localTitle, setLocalTitle] = useState('Genel Bakış');
+    const [localSubtitle, setLocalSubtitle] = useState<string | undefined>(undefined);
     const [trashCount, setTrashCount] = useState(0);
 
+    const title = parentPageTitle ? parentPageTitle.title : localTitle;
+    const setTitle = parentPageTitle ? parentPageTitle.setTitle : setLocalTitle;
+    const subtitle = parentPageTitle ? parentPageTitle.subtitle : localSubtitle;
+    const setSubtitle = parentPageTitle ? parentPageTitle.setSubtitle : setLocalSubtitle;
+
     const refreshTrashCount = async () => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        if (!token) return; // Skip API call if no token exists
+        if (typeof window === 'undefined' || !canViewTrash) {
+            setTrashCount(0);
+            return;
+        }
+        const token = localStorage.getItem('access_token');
+        if (!token || !window.location.pathname.startsWith('/audit')) return;
 
         try {
-            // Dynamically import to avoid circular deps if any, though likely fine here
             const { auditApi } = await import('@/lib/audit-api');
             const [audits, findings] = await Promise.all([
                 auditApi.getDeletedAudits().catch(() => []),
                 auditApi.getDeletedFindings().catch(() => [])
             ]);
 
-            // Filter logic to match TrashPage's default view
-            // We only count items that would be visible in the default Trash view
-            // This ensures "Soldaki" (Page Title) and "Sağdaki" (Header Badge) match.
             const validAudits = Array.isArray(audits) ? audits : [];
             const validFindings = Array.isArray(findings) ? findings : [];
 
@@ -42,10 +53,13 @@ export function AuditTitleProvider({ children }: { children: React.ReactNode }) 
         }
     };
 
-    // Initial load
     React.useEffect(() => {
-        refreshTrashCount();
-    }, []);
+        if (canViewTrash) {
+            refreshTrashCount();
+        } else {
+            setTrashCount(0);
+        }
+    }, [canViewTrash]);
 
     return (
         <AuditTitleContext.Provider value={{ title, setTitle, subtitle, setSubtitle, trashCount, refreshTrashCount }}>

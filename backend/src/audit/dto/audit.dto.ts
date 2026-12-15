@@ -38,8 +38,8 @@ export class CreateAuditDto {
     status?: string;
 
     @IsString()
-    @IsNotEmpty({ message: 'Başlangıç tarihi zorunludur.' })
-    startDate: string;
+    @IsOptional()
+    startDate?: string;
 
     @IsString()
     @IsOptional()
@@ -125,6 +125,18 @@ export class CreateAuditDto {
     @IsOptional()
     allowParallel?: boolean;
 
+    @IsBoolean()
+    @IsOptional()
+    allowCapacityOverlap?: boolean;
+
+    @IsBoolean()
+    @IsOptional()
+    isConfidential?: boolean;
+
+    @IsString()
+    @IsOptional()
+    confidentialityNote?: string;
+
     // ACFE Investigation Fields
     @IsString()
     @IsOptional()
@@ -178,6 +190,26 @@ export class UpdateAuditDto {
     @IsString()
     @IsOptional()
     statusJustification?: string;
+
+    @IsString()
+    @IsOptional()
+    extensionJustification?: string;
+
+    @IsBoolean()
+    @IsOptional()
+    allowParallel?: boolean;
+
+    @IsBoolean()
+    @IsOptional()
+    allowCapacityOverlap?: boolean;
+
+    @IsBoolean()
+    @IsOptional()
+    isConfidential?: boolean;
+
+    @IsString()
+    @IsOptional()
+    confidentialityNote?: string;
 
     @IsString()
     @IsOptional()

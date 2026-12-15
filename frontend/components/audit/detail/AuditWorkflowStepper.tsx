@@ -15,7 +15,7 @@ const AuditWorkflowStepper: React.FC<AuditWorkflowStepperProps> = ({
     const currentStepIndex = workflowSteps.indexOf(currentStatus || 'Taslak');
 
     return (
-        <div className="flex justify-between mb-8 relative px-4">
+        <div className="flex justify-between mb-8 relative px-4 pt-1.5">
             {workflowSteps.map((step, index) => {
                 const isCompleted = index < currentStepIndex;
                 const isCurrent = index === currentStepIndex;
@@ -28,7 +28,7 @@ const AuditWorkflowStepper: React.FC<AuditWorkflowStepperProps> = ({
                             {isCompleted ? <Check size={18} /> : index + 1}
                         </div>
                         <span className={`text-xs mt-2 font-medium text-center transition-colors ${isCurrent ? 'text-primary' : 'text-gray-500'}`}>
-                            {step}
+                            {step === 'CAE Onayı Bekliyor' ? 'Müdür Onayı Bekliyor' : step}
                         </span>
                     </div>
                 );

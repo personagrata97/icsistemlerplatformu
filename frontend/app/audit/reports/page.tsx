@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import AuditHeader from '@/components/audit/AuditHeader';
 import StatCard from '@/components/ui/StatCard';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
@@ -21,6 +21,7 @@ import Button from '@/components/ui/Button';
 import PageToolbar from '@/components/ui/PageToolbar';
 import PartialCopyModal from '@/components/audit/PartialCopyModal';
 import RequireRole from '@/components/auth/RequireRole';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface ReportStats {
     totalAudits: number;
@@ -45,6 +46,8 @@ function ReportsPageContent() {
     });
     const [generatedReports, setGeneratedReports] = useState<any[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
+    const [typeFilter, setTypeFilter] = useState<string[]>([]);
+    const [periodFilter, setPeriodFilter] = useState<string[]>([]);
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
     const [isPartialModalOpen, setIsPartialModalOpen] = useState(false);
     const [sortColumn, setSortColumn] = useState<string>('generatedAt');
@@ -123,7 +126,7 @@ function ReportsPageContent() {
 
         } catch (error) {
             console.error('Rapor verisi yükleme hatası:', error);
-            showToast('Veriler yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu'), 'error');
             setGeneratedReports([]);
             setTotalItems(0);
         } finally {
@@ -144,7 +147,7 @@ function ReportsPageContent() {
             window.URL.revokeObjectURL(url);
             document.body.removeChild(a);
         } catch (e) {
-            showToast('İndirme başarısız', 'error');
+            showToast(getUserErrorMessage(e, 'İndirme başarısız'), 'error');
         }
     };
 
@@ -156,7 +159,7 @@ function ReportsPageContent() {
             />
 
             {/* Stats Cards - Dashboard Style */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-2">
                 <StatCard
                     title="Toplam Denetim"
                     value={stats.totalAudits}
@@ -212,6 +215,16 @@ function ReportsPageContent() {
                 searchPlaceholder="Rapor ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
+                filters={
+                    <DataFilterPanel
+                        data={generatedReports}
+                        onClear={() => { setTypeFilter([]); setPeriodFilter([]); setSearchTerm(''); }}
+                        fields={[
+                            { id: 'type', label: 'Rapor Türü', accessor: 'type', labelMap: REPORT_TYPE_LABELS, value: typeFilter, onChange: setTypeFilter },
+                            { id: 'period', label: 'Dönem', accessor: 'period', value: periodFilter, onChange: setPeriodFilter },
+                        ]}
+                    />
+                }
                 onRefresh={loadData}
                 showAddButton={true}
                 onAddClick={() => setIsGenerateModalOpen(true)}
@@ -257,7 +270,7 @@ function ReportsPageContent() {
                         key: 'period',
                         header: 'Dönem',
                         sortable: true,
-                        render: (item: any) => <span className="font-mono text-gray-600">{item.period}</span>
+                        render: (item: any) => <span className="tabular-nums text-gray-600">{item.period}</span>
                     },
                     {
                         key: 'generatedBy',
@@ -288,13 +301,20 @@ function ReportsPageContent() {
                         )
                     }
                 ]}
-                data={generatedReports.filter((item: any) => 
-                    item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                    item.type.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                    (item.generatedBy && item.generatedBy.toLowerCase().includes(searchTerm.toLowerCase()))
-                )}
+                data={generatedReports.filter((item: any) => {
+                    const q = searchTerm.toLocaleLowerCase('tr-TR');
+                    const matchesSearch = !q ||
+                        (item.title && translateTitle(item.title).toLocaleLowerCase('tr-TR').includes(q)) ||
+                        (item.type && (REPORT_TYPE_LABELS[item.type] || item.type).toLocaleLowerCase('tr-TR').includes(q)) ||
+                        (item.generatedBy && item.generatedBy.toLocaleLowerCase('tr-TR').includes(q));
+                    const matchesType = typeFilter.length === 0 || typeFilter.includes(item.type || '');
+                    const matchesPeriod = periodFilter.length === 0 || periodFilter.includes(item.period || '');
+                    return matchesSearch && matchesType && matchesPeriod;
+                })}
                 loading={loading}
                 searchTerm={searchTerm}
+                hasActiveFilters={typeFilter.length > 0 || periodFilter.length > 0}
+                onClearFilters={() => { setTypeFilter([]); setPeriodFilter([]); setSearchTerm(''); }}
                 rowKey="id"
                 paginated={true}
                 manualPagination={true}
@@ -325,7 +345,7 @@ function ReportsPageContent() {
 
 export default function ReportsPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER', 'AUDIT_LEAD', 'AUDITOR', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
             <ReportsPageContent />
         </RequireRole>
     );

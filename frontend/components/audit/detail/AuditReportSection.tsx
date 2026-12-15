@@ -21,8 +21,42 @@ const AuditReportSection: React.FC<AuditReportSectionProps> = ({
     onGenerateWord,
     onShowUploadFinalModal
 }) => {
-    const reportableStatuses = ['Tamamlandı', 'Raporlanıyor', 'CAE Onayı Bekliyor', 'Onaylandı'];
+    const reportableStatuses = ['Tamamlandı', 'Raporlanıyor', 'Raporlandı', 'Gözden Geçirme', 'CAE Onayı Bekliyor', 'Onaylandı'];
     if (!reportableStatuses.includes(status)) return null;
+
+    const handleFinalReportAction = async (mode: 'view' | 'download') => {
+        try {
+            let parsed: any = auditData.finalReport;
+            if (typeof parsed === 'string') {
+                try { parsed = JSON.parse(parsed); } catch {}
+            }
+            const fileUrl = parsed?.url || parsed?.path || '';
+            const fileName = parsed?.fileName || 'imzali_rapor.pdf';
+            const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+            const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/api(\/v1)?\/?$/, '');
+            const isAbsolute = /^https?:\/\//i.test(fileUrl);
+            const targetUrl = isAbsolute
+                ? fileUrl
+                : `${apiOrigin}${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`;
+            const isTrustedOrigin = !isAbsolute || targetUrl.startsWith(apiOrigin) || (typeof window !== 'undefined' && targetUrl.startsWith(window.location.origin));
+            const res = await fetch(targetUrl, { headers: token && isTrustedOrigin ? { Authorization: `Bearer ${token}` } : {} });
+            if (!res.ok) throw new Error('Rapor dosyasına erişilemedi.');
+            const blob = await res.blob();
+            const blobUrl = window.URL.createObjectURL(blob);
+            if (mode === 'view') {
+                window.open(blobUrl, '_blank', 'noopener,noreferrer');
+            } else {
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+        } catch (err) {
+            console.error('Final report action error:', err);
+        }
+    };
 
     return (
         <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
@@ -84,10 +118,10 @@ const AuditReportSection: React.FC<AuditReportSectionProps> = ({
                                     })()}
                                 </p>
                                 <div className="flex gap-2">
-                                    <Button variant="secondary" size="sm" className="flex-1" leftIcon={<Eye size={16} />}>
+                                    <Button variant="secondary" size="sm" className="flex-1" leftIcon={<Eye size={16} />} onClick={() => handleFinalReportAction('view')}>
                                         İncele
                                     </Button>
-                                    <Button variant="secondary" size="sm" className="flex-1" leftIcon={<Download size={14} />}>
+                                    <Button variant="secondary" size="sm" className="flex-1" leftIcon={<Download size={14} />} onClick={() => handleFinalReportAction('download')}>
                                         İndir
                                     </Button>
                                 </div>

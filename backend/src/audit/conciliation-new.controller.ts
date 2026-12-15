@@ -23,10 +23,11 @@ export class ConciliationNewController {
     @Get()
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     getAllObjections(
+        @Request() req: any,
         @Query('durum') durum?: string,
         @Query('findingId') findingId?: string,
     ) {
-        return this.conciliationService.getAllObjections({ durum, findingId });
+        return this.conciliationService.getAllObjections({ durum, findingId }, req.user);
     }
 
     // Bir bulguya ait itirazlar
@@ -42,14 +43,14 @@ export class ConciliationNewController {
     createObjection(@Body() body: any, @Request() req: any) {
         return this.conciliationService.createObjection({
             findingId: body.findingId,
-            itirazEdenId: req.user?.id || req.user?.sub || body.itirazEdenId,
+            itirazEdenId: req.user?.id || req.user?.sub,
             itirazGerekce: body.itirazGerekce,
         });
     }
 
     // Müfettiş görüşü ekle
     @Put(':objectionId/opinion')
-    @RequirePermissions({ module: 'AUDIT', action: 'MANAGE' })
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'AUDIT', action: 'APPROVE' })
     addAuditorOpinion(
         @Param('objectionId') objectionId: string,
         @Body('mufettisGorusu') mufettisGorusu: string,
@@ -59,9 +60,9 @@ export class ConciliationNewController {
         return this.conciliationService.addAuditorOpinion(objectionId, mufettisGorusu, userId);
     }
 
-    // İtiraz kararı (yalnızca gözetim sorumlusu)
+    // İtiraz kararı (yalnızca gözetim sorumlusu / kurul yönetimi)
     @Put(':objectionId/decide')
-    @RequirePermissions({ module: 'AUDIT', action: 'SUPERVISE' })
+    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
     decideObjection(
         @Param('objectionId') objectionId: string,
         @Body() body: any,

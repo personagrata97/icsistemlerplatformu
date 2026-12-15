@@ -3,7 +3,7 @@ import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
-import { Shield, Users, Save, Plus, ChevronRight, Trash2, RotateCcw, Clock, AlertTriangle } from 'lucide-react';
+import { Shield, Users, Save, Plus, ChevronRight, Trash2, RotateCcw, Clock, AlertTriangle, Sliders } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
@@ -23,10 +23,12 @@ import Modal from '@/components/ui/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import * as XLSX from 'xlsx';
-import '@/app/audit/audit-globals.css';
+import '@/app/platform-shell.css';
 import { formatDate } from '@/lib/audit-utils';
+import GovernanceEngineTab from '@/components/settings/GovernanceEngineTab';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 // --- Prisma-aligned interfaces ---
 
@@ -88,7 +90,16 @@ function SettingsPageContent() {
     const { user } = useAuth();
     const { showToast } = useToast();
 
-    const [activeTab, setActiveTab] = useState<'roles' | 'users' | 'trash'>('roles');
+    const [activeTab, setActiveTab] = useState<'roles' | 'users' | 'trash' | 'governance'>('roles');
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const tab = new URLSearchParams(window.location.search).get('tab');
+            if (tab === 'governance' || tab === 'roles' || tab === 'users' || tab === 'trash') {
+                setActiveTab(tab);
+            }
+        }
+    }, []);
     const [roles, setRoles] = useState<Role[]>([]);
     const [deletedRoles, setDeletedRoles] = useState<DeletedRole[]>([]);
     const [allPermissions, setAllPermissions] = useState<Permission[]>([]);
@@ -130,78 +141,73 @@ function SettingsPageContent() {
                 adminApi.getDeletedRoles().catch(() => [])
             ]);
 
-            setRoles(rolesData || []);
-            setAllPermissions(permsData || []);
-            setUsers(usersData || []);
-            setOrganizationUnits(unitsData.map((u: any) => u.name) || []);
+            const normalizedRoles = (Array.isArray(rolesData) ? rolesData : []).map((r: any) => ({
+                ...r,
+                permissions: Array.isArray(r?.permissions) ? r.permissions : [],
+            }));
+            setRoles(normalizedRoles);
+            setAllPermissions(Array.isArray(permsData) ? permsData : []);
+            setUsers((Array.isArray(usersData) ? usersData : []).map((u: any) => ({
+                ...u,
+                roles: Array.isArray(u?.roles) ? u.roles : [],
+            })));
+            setOrganizationUnits(Array.isArray(unitsData) ? unitsData.map((u: any) => u.name) : []);
 
-            if (deletedData && deletedData.length > 0) {
-                setDeletedRoles(deletedData);
-            } else {
-                setDeletedRoles([
-                    {
-                        id: 'del-1',
-                        code: 'JUNIOR_AUDITOR_OLD',
-                        name: 'Stajyer Denetçi Yardımcısı (Eski Rol)',
-                        description: '2025 dönemi geçici denetim unvanı',
-                        deleteReason: '2026 Teftiş Kurulu Yönetmeliği revizyonu kapsamında yeni unvan matrisine aktarılarak kapatıldı.',
-                        deletedAt: '2026-07-20T14:30:00.000Z',
-                        deletedBy: 'Selim KAYA'
-                    }
-                ]);
-            }
+            setDeletedRoles(Array.isArray(deletedData) ? deletedData : []);
 
-            if (rolesData && rolesData.length > 0 && !selectedRoleId) {
-                setSelectedRoleId(rolesData[0].id);
+            if (normalizedRoles.length > 0 && !selectedRoleId) {
+                setSelectedRoleId(normalizedRoles[0].id);
             }
-        } catch {
-            showToast('Veriler yüklenirken hata oluştu', 'error');
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
     };
 
     // --- Filter Logic ---
+    const q = searchTerm.toLocaleLowerCase('tr-TR');
     const filteredRoles = roles.filter(role => {
         const matchesSearch = !searchTerm ||
-            role.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            role.code.toLowerCase().includes(searchTerm.toLowerCase());
+            String(role.name || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(role.code || '').toLocaleLowerCase('tr-TR').includes(q);
         return matchesSearch;
     });
 
     const filteredPermissions = allPermissions.filter(perm => {
         const matchesModule = selectedModules.length === 0 || selectedModules.includes(perm.module);
         const matchesSearch = !searchTerm ||
-            perm.module.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            perm.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (perm.description && perm.description.toLowerCase().includes(searchTerm.toLowerCase()));
+            String(perm.module || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(perm.action || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(perm.description || '').toLocaleLowerCase('tr-TR').includes(q);
         return matchesModule && matchesSearch;
     });
 
     const filteredUsers = users.filter(u => {
         const matchesSearch = !searchTerm ||
-            (u.displayName && u.displayName.toLowerCase().includes(searchTerm.toLowerCase())) ||
-            u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (u.email && u.email.toLowerCase().includes(searchTerm.toLowerCase()));
+            String(u.displayName || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(u.username || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(u.email || '').toLocaleLowerCase('tr-TR').includes(q);
         const matchesDept = selectedDepartments.length === 0 || (u.department && selectedDepartments.includes(u.department));
         return matchesSearch && matchesDept;
     });
 
     const filteredDeletedRoles = deletedRoles.filter(r => {
         return !searchTerm ||
-            r.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            r.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (r.deleteReason && r.deleteReason.toLowerCase().includes(searchTerm.toLowerCase()));
+            String(r.name || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(r.code || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(r.deleteReason || '').toLocaleLowerCase('tr-TR').includes(q);
     });
 
     // --- Permission Matrix Handlers ---
     const togglePermission = (roleId: string, permissionId: string) => {
         setRoles(prev => prev.map(role => {
             if (role.id !== roleId) return role;
-            const exists = role.permissions.some(p => p.permissionId === permissionId);
+            const currentPerms = Array.isArray(role.permissions) ? role.permissions : [];
+            const exists = currentPerms.some(p => p.permissionId === permissionId);
             const updatedPermissions = exists
-                ? role.permissions.filter(p => p.permissionId !== permissionId)
-                : [...role.permissions, { permissionId, roleId, scope: 'ALL' }];
+                ? currentPerms.filter(p => p.permissionId !== permissionId)
+                : [...currentPerms, { permissionId, roleId, scope: 'ALL' }];
             return { ...role, permissions: updatedPermissions };
         }));
     };
@@ -209,7 +215,8 @@ function SettingsPageContent() {
     const updatePermissionScope = (roleId: string, permissionId: string, scope: string) => {
         setRoles(prev => prev.map(role => {
             if (role.id !== roleId) return role;
-            const updatedPermissions = role.permissions.map(p =>
+            const currentPerms = Array.isArray(role.permissions) ? role.permissions : [];
+            const updatedPermissions = currentPerms.map(p =>
                 p.permissionId === permissionId ? { ...p, scope } : p
             );
             return { ...role, permissions: updatedPermissions };
@@ -220,10 +227,11 @@ function SettingsPageContent() {
         if (!selectedRoleId) return;
         const targetRole = roles.find(r => r.id === selectedRoleId);
         if (!targetRole) return;
+        const targetPerms = Array.isArray(targetRole.permissions) ? targetRole.permissions : [];
 
         try {
             setSaving(true);
-            await adminApi.updateRolePermissions(selectedRoleId, targetRole.permissions.map(p => ({
+            await adminApi.updateRolePermissions(selectedRoleId, targetPerms.map(p => ({
                 permissionId: p.permissionId,
                 scope: p.scope
             })));
@@ -234,8 +242,8 @@ function SettingsPageContent() {
                 targetId: selectedRoleId
             });
             showToast(`"${targetRole.name}" yetki matrisi başarıyla kaydedildi.`, 'success');
-        } catch {
-            showToast('Yetkiler kaydedilirken hata oluştu', 'error');
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Yetkiler kaydedilirken hata oluştu'), 'error');
         } finally {
             setSaving(false);
         }
@@ -248,26 +256,43 @@ function SettingsPageContent() {
         }
         try {
             setSaving(true);
-            const code = newRoleData.name.toUpperCase().replace(/\s+/g, '_').replace(/[^A-Z0-9_]/g, '');
-            const newRole = await adminApi.createRole({
-                name: newRoleData.name,
+            const trToAscii: Record<string, string> = {
+                'ç': 'C', 'Ç': 'C', 'ğ': 'G', 'Ğ': 'G', 'ı': 'I', 'İ': 'I', 'i': 'I',
+                'ö': 'O', 'Ö': 'O', 'ş': 'S', 'Ş': 'S', 'ü': 'U', 'Ü': 'U',
+            };
+            const asciiName = newRoleData.name
+                .split('')
+                .map((ch) => trToAscii[ch] ?? ch)
+                .join('');
+            const code = asciiName.toUpperCase().replace(/\s+/g, '_').replace(/[^A-Z0-9_]/g, '');
+            if (!code) {
+                showToast('Rol adından geçerli bir rol kodu üretilemedi.', 'warning');
+                setSaving(false);
+                return;
+            }
+            const createdRole = await adminApi.createRole({
+                name: newRoleData.name.trim(),
                 code,
                 description: newRoleData.description
             });
-            setRoles(prev => [...prev, newRole]);
-            setSelectedRoleId(newRole.id);
+            const safeRole: Role = {
+                ...createdRole,
+                permissions: Array.isArray(createdRole?.permissions) ? createdRole.permissions : [],
+            };
+            setRoles(prev => [...prev, safeRole]);
+            setSelectedRoleId(safeRole.id);
             setShowNewRoleModal(false);
             setNewRoleData({ name: '', description: '' });
 
             await adminApi.createAuditLog({
                 action: 'Yeni Rol Oluşturuldu',
-                details: `"${newRoleData.name}" rolü oluşturuldu.`,
+                details: `"${safeRole.name}" rolü oluşturuldu.`,
                 targetType: 'Rol',
-                targetId: newRole.id
+                targetId: safeRole.id
             });
             showToast('Yeni rol başarıyla oluşturuldu', 'success');
-        } catch {
-            showToast('Rol oluşturulurken bir hata oluştu', 'error');
+        } catch (err: any) {
+            showToast(err?.message || 'Rol oluşturulurken bir hata oluştu', 'error');
         } finally {
             setSaving(false);
         }
@@ -299,9 +324,9 @@ function SettingsPageContent() {
                 code: roleToDelete.code,
                 name: roleToDelete.name,
                 description: roleToDelete.description,
-                deleteReason: deleteReason || 'Teftiş ve Yönetim Kararı Gereği Pasife Alındı',
+                deleteReason: deleteReason || 'Yönetim Kararı Gereği Pasife Alındı',
                 deletedAt: new Date().toISOString(),
-                deletedBy: user?.displayName || user?.username || 'Selim KAYA'
+                deletedBy: user?.displayName || user?.username || 'Sistem Yöneticisi'
             };
 
             setDeletedRoles(prev => [newDeletedRole, ...prev]);
@@ -309,8 +334,8 @@ function SettingsPageContent() {
             showToast(`"${roleToDelete.name}" rolü Geri Dönüşüm Kutusuna taşındı.`, 'success');
             setRoleToDelete(null);
             setDeleteReason('');
-        } catch {
-            showToast('Rol silinirken bir hata oluştu', 'error');
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Rol silinirken bir hata oluştu'), 'error');
         } finally {
             setDeleting(false);
         }
@@ -329,13 +354,16 @@ function SettingsPageContent() {
             setDeletedRoles(prev => prev.filter(r => r.id !== roleToRestore.id));
 
             const updatedRoles = await adminApi.getRoles();
-            setRoles(updatedRoles);
+            setRoles((Array.isArray(updatedRoles) ? updatedRoles : []).map((r: any) => ({
+                ...r,
+                permissions: Array.isArray(r?.permissions) ? r.permissions : [],
+            })));
             setSelectedRoleId(roleToRestore.id);
 
             showToast(`"${roleToRestore.name}" rolü başarıyla geri yüklendi ve aktif hale getirildi.`, 'success');
             setRoleToRestore(null);
-        } catch {
-            showToast('Rol geri yüklenirken bir hata oluştu', 'error');
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Rol geri yüklenirken bir hata oluştu'), 'error');
         } finally {
             setRestoring(false);
         }
@@ -360,8 +388,8 @@ function SettingsPageContent() {
                 targetId: userId
             });
             showToast('Kullanıcı rolleri güncellendi', 'success');
-        } catch {
-            showToast('Güncelleme başarısız oldu', 'error');
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Güncelleme başarısız oldu'), 'error');
         }
     };
 
@@ -380,8 +408,8 @@ function SettingsPageContent() {
             XLSX.utils.book_append_sheet(wb, ws, 'Yetki Matrisi');
             XLSX.writeFile(wb, `Yetki_Matrisi_${new Date().toISOString().split('T')[0]}.xlsx`);
             showToast('Yetki matrisi Excel olarak indirildi', 'success');
-        } catch {
-            showToast('Dışa aktarma başarısız oldu', 'error');
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Dışa aktarma başarısız oldu'), 'error');
         }
     };
 
@@ -398,8 +426,8 @@ function SettingsPageContent() {
             XLSX.utils.book_append_sheet(wb, ws, 'Kullanıcı Rolleri');
             XLSX.writeFile(wb, `Kullanici_Rolleri_${new Date().toISOString().split('T')[0]}.xlsx`);
             showToast('Kullanıcı rol listesi Excel olarak indirildi', 'success');
-        } catch {
-            showToast('Dışa aktarma başarısız oldu', 'error');
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Dışa aktarma başarısız oldu'), 'error');
         }
     };
 
@@ -419,12 +447,14 @@ function SettingsPageContent() {
                 tabs={[
                     { id: 'roles', label: 'Yetki Matrisi', icon: Shield },
                     { id: 'users', label: 'Kullanıcı Rol Atamaları', icon: Users },
+                    { id: 'governance', label: 'Kurumsal Yönetişim Motoru', icon: Sliders },
                     { id: 'trash', label: `Silinen Roller (${deletedRoles.length})`, icon: Trash2 },
                 ]}
                 activeTab={activeTab}
-                onChange={(id) => setActiveTab(id as 'roles' | 'users' | 'trash')}
+                onChange={(id) => setActiveTab(id as 'roles' | 'users' | 'trash' | 'governance')}
             />
 
+            {activeTab !== 'governance' && (
             <PageToolbar
                 searchPlaceholder={activeTab === 'roles' ? "Rol veya yetki ara..." : activeTab === 'trash' ? "Silinen rol veya silme gerekçesi ara..." : "Kullanıcı ara..."}
                 searchValue={searchTerm}
@@ -437,33 +467,37 @@ function SettingsPageContent() {
                 onExportClick={activeTab === 'roles' ? handleExport : handleExportUsers}
                 filters={
                     activeTab === 'roles' ? (
-                        <FilterDropdown
-                            activeCount={selectedModules.length}
+                        <DataFilterPanel
+                            data={allPermissions}
                             onClear={() => setSelectedModules([])}
-                        >
-                            <CustomSelect
-                                label="Uygulama Modülü"
-                                value={selectedModules}
-                                onChange={(val) => setSelectedModules(val as string[])}
-                                options={modules.map(m => ({ value: m, label: m }))}
-                                isMulti
-                                placeholder="Modül seçiniz..."
-                            />
-                        </FilterDropdown>
+                            fields={[
+                                {
+                                    id: 'module',
+                                    label: 'Uygulama Modülü',
+                                    accessor: 'module',
+                                    value: selectedModules,
+                                    onChange: setSelectedModules,
+                                    baseOptions: modules.map(m => ({ value: m, label: m })),
+                                    placeholder: 'Modül seçiniz...',
+                                },
+                            ]}
+                        />
                     ) : activeTab === 'users' ? (
-                        <FilterDropdown
-                            activeCount={selectedDepartments.length}
+                        <DataFilterPanel
+                            data={users}
                             onClear={() => setSelectedDepartments([])}
-                        >
-                            <CustomSelect
-                                label="Departman"
-                                value={selectedDepartments}
-                                onChange={(val) => setSelectedDepartments(val as string[])}
-                                options={departments.map(d => ({ value: d, label: d }))}
-                                isMulti
-                                placeholder="Departman seçiniz..."
-                            />
-                        </FilterDropdown>
+                            fields={[
+                                {
+                                    id: 'department',
+                                    label: 'Departman',
+                                    accessor: 'department',
+                                    value: selectedDepartments,
+                                    onChange: setSelectedDepartments,
+                                    baseOptions: departments.map(d => ({ value: d, label: d })),
+                                    placeholder: 'Departman seçiniz...',
+                                },
+                            ]}
+                        />
                     ) : undefined
                 }
                 rightActions={activeTab === 'roles' ? (
@@ -479,7 +513,11 @@ function SettingsPageContent() {
                     </Button>
                 ) : undefined}
             />
+            )}
 
+            {activeTab === 'governance' ? (
+                <GovernanceEngineTab />
+            ) : (
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                 {activeTab === 'roles' ? (
                     <div className="grid grid-cols-12 min-h-[500px]">
@@ -503,7 +541,7 @@ function SettingsPageContent() {
                                         <div className="truncate">
                                             <div className="font-semibold text-xs leading-none mb-1">{role.name}</div>
                                             <div className={clsx("text-[10px]", selectedRoleId === role.id ? "text-white/80" : "text-gray-400")}>
-                                                {role.permissions.length} yetki tanımlı
+                                                {(role.permissions || []).length} yetki tanımlı
                                             </div>
                                         </div>
                                     </div>
@@ -543,8 +581,9 @@ function SettingsPageContent() {
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {filteredPermissions.length > 0 ? filteredPermissions.map((perm) => {
-                                            const isActive = selectedRole.permissions.some(rp => rp.permissionId === perm.id);
-                                            const currentScope = selectedRole.permissions.find(rp => rp.permissionId === perm.id)?.scope || 'ALL';
+                                            const selectedPerms = Array.isArray(selectedRole.permissions) ? selectedRole.permissions : [];
+                                            const isActive = selectedPerms.some(rp => rp.permissionId === perm.id);
+                                            const currentScope = selectedPerms.find(rp => rp.permissionId === perm.id)?.scope || 'ALL';
 
                                             return (
                                                 <div
@@ -553,7 +592,7 @@ function SettingsPageContent() {
                                                 >
                                                     <div className="flex items-center justify-between gap-3">
                                                         <div className="flex-1 min-w-0">
-                                                            <span className="inline-block px-2 py-0.5 rounded bg-gray-200 text-gray-500 text-[10px] font-bold uppercase mb-1">
+                                                            <span className="inline-block px-2 py-0.5 rounded bg-gray-200 text-gray-500 text-[10px] font-bold mb-1">
                                                                 {perm.module}
                                                             </span>
                                                             <p className="font-semibold text-gray-700 text-xs truncate">
@@ -605,7 +644,7 @@ function SettingsPageContent() {
                                 render: (u) => (
                                     <div className="flex items-center gap-3">
                                         <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
-                                            {(u.displayName || u.username || '?').substring(0, 1).toUpperCase()}
+                                            {(u.displayName || u.username || '?').substring(0, 1).toLocaleUpperCase('tr-TR')}
                                         </div>
                                         <div className="min-w-0">
                                             <div className="font-semibold text-gray-800 truncate">{u.displayName || u.username}</div>
@@ -694,12 +733,12 @@ function SettingsPageContent() {
                                 sortable: true,
                                 render: (r) => (
                                     <div className="space-y-0.5">
-                                        <div className="flex items-center gap-1 text-xs text-gray-700 font-mono font-medium">
+                                        <div className="flex items-center gap-1 text-xs text-gray-700 tabular-nums font-medium">
                                             <Clock size={12} className="text-gray-400" />
                                             {formatDate(r.deletedAt)}
                                         </div>
                                         <div className="text-[11px] text-gray-500">
-                                            Silen: <span className="font-semibold text-gray-700">{r.deletedBy || 'Selim KAYA'}</span>
+                                            Silen: <span className="font-semibold text-gray-700">{r.deletedBy || 'Bilinmiyor'}</span>
                                         </div>
                                     </div>
                                 )
@@ -736,6 +775,7 @@ function SettingsPageContent() {
                     />
                 )}
             </div>
+            )}
 
             {/* Modal: Yeni Rol */}
             {showNewRoleModal && (

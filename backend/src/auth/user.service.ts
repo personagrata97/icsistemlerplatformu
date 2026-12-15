@@ -23,6 +23,7 @@ export class UserService {
             where: { username },
             include: {
                 roles: {
+                    where: { role: { isDeleted: false } },
                     include: {
                         role: {
                             include: {
@@ -44,6 +45,7 @@ export class UserService {
             where: { id },
             include: {
                 roles: {
+                    where: { role: { isDeleted: false } },
                     include: {
                         role: {
                             include: {
@@ -154,6 +156,7 @@ export class UserService {
         const permissionsMap = new Map<string, string>(); // key: module:action, value: scope
 
         for (const userRole of user.roles) {
+            if (!userRole.role || (userRole.role as any).isDeleted) continue;
             for (const rolePermission of userRole.role.permissions) {
                 const key = `${rolePermission.permission.module}:${rolePermission.permission.action}`;
                 const currentScope = rolePermission.scope;

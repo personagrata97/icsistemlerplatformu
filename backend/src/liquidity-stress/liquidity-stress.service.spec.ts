@@ -79,14 +79,14 @@ describe('LiquidityStressService', () => {
             expect(result[0].risk_seviyesi).toBe('RED');
         });
 
-        it('should classify under YELLOW risk level if LCR is between 0.8 and 1.0', async () => {
-            // Scenario where LCR will be around 0.9 (YELLOW)
+        it('should classify under YELLOW risk level if LCR is between 1.0 and 1.2 (BDDK LYO)', async () => {
+            // Scenario where LCR will be around 1.1 (YELLOW, between %100 and %120)
             mockPrisma.likiditePozisyonu.findFirst.mockResolvedValue({
-                nakit: 90000,
-                likit_varlik: 90000,
+                nakit: 110000,
+                likit_varlik: 110000,
                 kisa_vadeli_yukumluluk: 100000,
             });
-            mockCalculator.calculateTotalLiability.mockResolvedValue(80000); // Payda for scenario 1 = 100k000 + 80k000*1.25 = 200k000. LCR = 180k000/200k000 = 0.9
+            mockCalculator.calculateTotalLiability.mockResolvedValue(80000); // Payda = 100k + 80k*1.25 = 200k. LCR = 220k/200k = 1.10
 
             const result = await service.calculateAllScenarios();
 

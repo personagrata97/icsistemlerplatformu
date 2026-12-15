@@ -1,21 +1,36 @@
-import { Controller, Get, Post, Delete, Body, Param, Query, HttpCode, HttpStatus, UseInterceptors, UploadedFile, UseGuards, Req, HttpException, Res, Logger } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, HttpCode, HttpStatus, UseInterceptors, UploadedFile, UseGuards, Req, HttpException, Res, Logger } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { DocumentsService, CreateDocumentDto, DocumentCategory } from './documents.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { Public } from '../auth/decorators/public.decorator';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('documents')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class DocumentsController {
     private readonly logger = new Logger(DocumentsController.name);
     constructor(private readonly documentsService: DocumentsService) { }
 
     @Get()
-    findAll(@Query('category') category?: DocumentCategory) {
-        return this.documentsService.findAll(category);
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'VIEW' },
+        { module: 'CONTROL', action: 'VIEW' },
+        { module: 'COMPLIANCE', action: 'VIEW' },
+        { module: 'RISK', action: 'VIEW' },
+        { module: 'SANCTION', action: 'VIEW' },
+    )
+    findAll(@Query('category') category: DocumentCategory | undefined, @Req() req: any) {
+        return this.documentsService.findAll(category, req?.user);
     }
 
     @Get('stats')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'VIEW' },
+        { module: 'CONTROL', action: 'VIEW' },
+        { module: 'COMPLIANCE', action: 'VIEW' },
+        { module: 'RISK', action: 'VIEW' },
+        { module: 'SANCTION', action: 'VIEW' },
+    )
     getStats() {
         return this.documentsService.getStats();
     }
@@ -23,50 +38,113 @@ export class DocumentsController {
     @Get('categories')
     getCategories() {
         return [
-            { id: 'TEFTIS_KURULU', label: 'Teftiş Kurulu Dokümanları' },
-            { id: 'DIGER_BIRIMLER', label: 'Diğer Birim Dokümanları' },
-            { id: 'MEVZUAT', label: 'Mevzuat Dokümanları' },
+            { id: 'TEFTIS_KURULU', label: 'Teftiş Kurulu Müdürlüğü' },
+            { id: 'IC_KONTROL', label: 'İç Kontrol ve Uyum Müdürlüğü' },
+            { id: 'RISK_YONETIMI', label: 'Risk Yönetimi Müdürlüğü' },
+            { id: 'DIGER_BIRIMLER', label: 'Diğer Birimler' },
+            { id: 'MEVZUAT', label: 'Mevzuat' },
             { id: 'TEMPLATES', label: 'Denetim Şablonları' },
+            { id: 'IC_KONTROL_SABLON', label: 'Kontrol Şablonları' },
+            { id: 'RISK_SABLON', label: 'Risk Şablonları' },
             { id: 'AUDITRON', label: 'Auditron AI Dokümanları' },
         ];
     }
 
     @Get('search')
-    search(@Query('q') query: string, @Query('category') category?: DocumentCategory) {
-        return this.documentsService.search(query, category);
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'VIEW' },
+        { module: 'CONTROL', action: 'VIEW' },
+        { module: 'COMPLIANCE', action: 'VIEW' },
+        { module: 'RISK', action: 'VIEW' },
+        { module: 'SANCTION', action: 'VIEW' },
+    )
+    search(@Query('q') query: string, @Query('category') category: DocumentCategory | undefined, @Req() req: any) {
+        return this.documentsService.search(query, category, req?.user);
     }
 
     @Get('ai-search')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'VIEW' },
+        { module: 'CONTROL', action: 'VIEW' },
+        { module: 'COMPLIANCE', action: 'VIEW' },
+        { module: 'RISK', action: 'VIEW' },
+    )
     aiSearch(@Query('q') query: string) {
         return this.documentsService.aiSearch(query);
     }
 
-    @Get(':id')
-    findOne(@Param('id') id: string) {
-        return this.documentsService.findOne(id);
+    @Get('preview/:id')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'VIEW' },
+        { module: 'CONTROL', action: 'VIEW' },
+        { module: 'COMPLIANCE', action: 'VIEW' },
+        { module: 'RISK', action: 'VIEW' },
+        { module: 'SANCTION', action: 'VIEW' },
+    )
+    async previewFile(@Param('id') id: string, @Req() req: any) {
+        return this.documentsService.previewFile(id, req.user);
     }
 
     @Get('download/:id')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'VIEW' },
+        { module: 'CONTROL', action: 'VIEW' },
+        { module: 'COMPLIANCE', action: 'VIEW' },
+        { module: 'RISK', action: 'VIEW' },
+        { module: 'SANCTION', action: 'VIEW' },
+    )
     async downloadFile(@Param('id') id: string, @Req() req: any, @Res() res: any) {
         const fileInfo = await this.documentsService.serveFile(id, 'download', req.user);
         res.set({
+            'X-Content-Type-Options': 'nosniff',
             'Content-Type': fileInfo.mimeType,
-            'Content-Disposition': `attachment; filename="${encodeURIComponent(fileInfo.fileName)}"`,
+            'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(fileInfo.fileName)}`,
         });
         fileInfo.stream.pipe(res);
     }
 
     @Get('view/:id')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'VIEW' },
+        { module: 'CONTROL', action: 'VIEW' },
+        { module: 'COMPLIANCE', action: 'VIEW' },
+        { module: 'RISK', action: 'VIEW' },
+        { module: 'SANCTION', action: 'VIEW' },
+    )
     async viewFile(@Param('id') id: string, @Req() req: any, @Res() res: any) {
         const fileInfo = await this.documentsService.serveFile(id, 'view', req.user);
         res.set({
+            'X-Content-Type-Options': 'nosniff',
             'Content-Type': fileInfo.mimeType,
-            'Content-Disposition': `inline; filename="${encodeURIComponent(fileInfo.fileName)}"`,
+            'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(fileInfo.fileName)}`,
         });
         fileInfo.stream.pipe(res);
     }
 
+    @Get(':id')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'VIEW' },
+        { module: 'CONTROL', action: 'VIEW' },
+        { module: 'COMPLIANCE', action: 'VIEW' },
+        { module: 'RISK', action: 'VIEW' },
+        { module: 'SANCTION', action: 'VIEW' },
+    )
+    findOne(@Param('id') id: string, @Req() req: any) {
+        return this.documentsService.findOne(id, req?.user);
+    }
+
     @Post('upload')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'CREATE' },
+        { module: 'AUDIT', action: 'EDIT' },
+        { module: 'CONTROL', action: 'CREATE' },
+        { module: 'CONTROL', action: 'EDIT' },
+        { module: 'COMPLIANCE', action: 'CREATE' },
+        { module: 'COMPLIANCE', action: 'EDIT' },
+        { module: 'RISK', action: 'CREATE' },
+        { module: 'RISK', action: 'EDIT' },
+        { module: 'ADMIN', action: 'EDIT' },
+    )
     @UseInterceptors(FileInterceptor('file', {
         limits: { fileSize: 50 * 1024 * 1024 },
         fileFilter: (req: any, file: any, callback: any) => {
@@ -97,17 +175,54 @@ export class DocumentsController {
     }
 
     @Post()
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'CREATE' },
+        { module: 'CONTROL', action: 'CREATE' },
+        { module: 'COMPLIANCE', action: 'CREATE' },
+        { module: 'RISK', action: 'CREATE' },
+        { module: 'ADMIN', action: 'EDIT' },
+    )
     @HttpCode(HttpStatus.CREATED)
-    create(@Body() dto: CreateDocumentDto) {
-        return this.documentsService.create(dto);
+    create(@Body() dto: CreateDocumentDto, @Req() req: any) {
+        return this.documentsService.create(dto, req?.user);
+    }
+
+    @Put(':id')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'EDIT' },
+        { module: 'CONTROL', action: 'EDIT' },
+        { module: 'COMPLIANCE', action: 'EDIT' },
+        { module: 'RISK', action: 'EDIT' },
+        { module: 'ADMIN', action: 'EDIT' },
+    )
+    updateMetadata(
+        @Param('id') id: string,
+        @Body() body: { title?: string; category?: DocumentCategory; content?: string },
+        @Req() req: any,
+    ) {
+        return this.documentsService.updateMetadata(id, body, req.user);
     }
 
     @Delete(':id')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'DELETE' },
+        { module: 'CONTROL', action: 'DELETE' },
+        { module: 'COMPLIANCE', action: 'DELETE' },
+        { module: 'RISK', action: 'DELETE' },
+        { module: 'ADMIN', action: 'DELETE' },
+    )
     remove(@Param('id') id: string, @Req() req: any) {
         return this.documentsService.remove(id, req.user);
     }
 
     @Post(':id/update')
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'EDIT' },
+        { module: 'CONTROL', action: 'EDIT' },
+        { module: 'COMPLIANCE', action: 'EDIT' },
+        { module: 'RISK', action: 'EDIT' },
+        { module: 'ADMIN', action: 'EDIT' },
+    )
     @UseInterceptors(FileInterceptor('file', {
         limits: { fileSize: 50 * 1024 * 1024 },
         fileFilter: (req: any, file: any, callback: any) => {
@@ -128,11 +243,18 @@ export class DocumentsController {
     }
 
     @Get(':id/history')
-    getDocumentHistory(@Param('id') id: string) {
-        return this.documentsService.getDocumentHistory(id);
+    @RequirePermissions(
+        { module: 'AUDIT', action: 'VIEW' },
+        { module: 'CONTROL', action: 'VIEW' },
+        { module: 'COMPLIANCE', action: 'VIEW' },
+        { module: 'RISK', action: 'VIEW' },
+    )
+    getDocumentHistory(@Param('id') id: string, @Req() req: any) {
+        return this.documentsService.getDocumentHistory(id, req?.user);
     }
 
     @Post(':id/restore/:versionId')
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
     restoreVersion(@Param('id') id: string, @Param('versionId') versionId: string, @Req() req: any) {
         return this.documentsService.restoreVersion(id, versionId, req.user);
     }

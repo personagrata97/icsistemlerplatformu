@@ -92,12 +92,12 @@ describe('EmailService', () => {
   });
 
   describe('sendGeneralEmail', () => {
-    it('should send general email with Auditron signature', async () => {
+    it('should send general email with Pharos signature', async () => {
       await service.sendGeneralEmail('to@test.com', 'AI Sub', 'AI Msg');
       expect(mockMailerService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
           subject: 'AI Sub',
-          html: expect.stringContaining('Auditron AI Bildirimi')
+          html: expect.stringContaining('Pharos İç Sistemler Bildirimi')
         })
       );
     });

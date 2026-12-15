@@ -21,7 +21,7 @@ export const TERMS = {
 
 export const MODULE_TERMS = {
     audit: {
-        birim: 'Teftiş Kurulu Başkanlığı',
+        birim: 'Teftiş Kurulu Müdürlüğü',
         birimKisa: 'Teftiş Kurulu',
         unvanlar: ['Müfettiş Yardımcısı', 'Müfettiş', 'Başmüfettiş'],
         yoneticiUnvani: 'Teftiş Kurulu Müdürü',
@@ -33,16 +33,29 @@ export const MODULE_TERMS = {
         plan: 'Yıllık Denetim Planı'
     },
     control: {
-        birim: 'İç Kontrol Müdürlüğü',
-        birimKisa: 'İç Kontrol',
+        birim: 'İç Kontrol ve Uyum Müdürlüğü',
+        birimKisa: 'İç Kontrol ve Uyum',
         unvanlar: ['Denetçi Yardımcısı', 'Yetkili Denetçi Yardımcısı', 'Denetçi', 'Başdenetçi'],
-        yoneticiUnvani: 'İç Kontrol Müdürü',
+        yoneticiUnvani: 'İç Kontrol ve Uyum Müdürü',
         gozetimUnvani: 'Gözetim Sorumlusu',
         tespitAdi: 'Kontrol Eksikliği',
         calismaBirimi: 'Kontrol Testi',
         evren: 'Kontrol Envanteri',
         kanit: 'Test Kanıtı',
         plan: 'Yıllık Kontrol Programı'
+    },
+    sanction: {
+        birim: 'İç Kontrol ve Uyum Müdürlüğü',
+        altBirim: 'Uyum Birimi',
+        birimKisa: 'Uyum Birimi',
+        unvanlar: ['Uyum Uzman Yardımcısı', 'Uyum Uzmanı', 'Uyum Görevlisi / Müdürü'],
+        yoneticiUnvani: 'Uyum Görevlisi / Müdürü',
+        gozetimUnvani: 'Uyum Görevlisi / Müdürü',
+        tespitAdi: 'Yaptırım Eşleşmesi',
+        calismaBirimi: 'Yaptırım Taraması',
+        evren: 'Müşteri Portföyü',
+        kanit: 'EDD / İnceleme Kaydı',
+        plan: 'Tarama Takvimi'
     },
     risk: {
         birim: 'Risk Yönetimi Müdürlüğü',

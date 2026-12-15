@@ -1,11 +1,15 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, Check, Clock, AlertTriangle, Info, X } from 'lucide-react';
+import Link from 'next/link';
+import { Bell, Check, AlertTriangle, Info } from 'lucide-react';
 import useOnClickOutside from '@/hooks/useOnClickOutside';
 import { useRouter, usePathname } from 'next/navigation';
 import DropdownHeader from './ui/DropdownHeader';
+import LoadingState from './ui/LoadingState';
+import Tooltip from './ui/Tooltip';
 import { auditApi } from '@/lib/audit-api';
+import { formatDateTime } from '@/lib/audit-utils';
 
 interface Notification {
     id: string;
@@ -22,18 +26,19 @@ interface NotificationDropdownProps {
     badgeRingColor?: string;
 }
 
-export default function NotificationDropdown({ 
-    textColor = 'text-gray-400', 
-    badgeRingColor = 'ring-white' 
+export default function NotificationDropdown({
+    textColor = 'text-gray-400',
+    badgeRingColor = 'ring-white'
 }: NotificationDropdownProps) {
     const router = useRouter();
     const pathname = usePathname();
     const [isOpen, setIsOpen] = useState(false);
+    const [showAllInDropdown, setShowAllInDropdown] = useState(false);
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [unreadCount, setUnreadCount] = useState(0);
     const [loading, setLoading] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
-    
+
     useOnClickOutside(dropdownRef, () => setIsOpen(false));
 
     const getModuleFromPath = (path: string) => {
@@ -41,7 +46,19 @@ export default function NotificationDropdown({
         if (path.startsWith('/control')) return 'control';
         if (path.startsWith('/risk')) return 'risk';
         if (path.startsWith('/sanction')) return 'sanction';
-        return undefined; // All modules if not in a specific one
+        return undefined;
+    };
+
+    const loadUnreadCountOnly = async () => {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+        try {
+            const currentModule = getModuleFromPath(pathname);
+            const params = currentModule ? { module: currentModule } : {};
+            const unreadRes = await auditApi.getUnreadNotificationCount(params);
+            setUnreadCount(unreadRes?.count || 0);
+        } catch {
+            // Arka plan sayacı sessizce atlanır
+        }
     };
 
     const loadNotifications = async () => {
@@ -49,9 +66,11 @@ export default function NotificationDropdown({
         try {
             const currentModule = getModuleFromPath(pathname);
             const params = currentModule ? { module: currentModule } : {};
-            const data = await auditApi.getNotifications(params);
-            setNotifications(data || []);
-            const unreadRes = await auditApi.getUnreadNotificationCount(params);
+            const [data, unreadRes] = await Promise.all([
+                auditApi.getNotifications(params),
+                auditApi.getUnreadNotificationCount(params),
+            ]);
+            setNotifications(Array.isArray(data) ? data : (data?.items || []));
             setUnreadCount(unreadRes?.count || 0);
         } catch (error) {
             console.error('Bildirimler yüklenemedi:', error);
@@ -61,11 +80,25 @@ export default function NotificationDropdown({
     };
 
     useEffect(() => {
-        loadNotifications();
-        // Poll every 60 seconds
-        const interval = setInterval(loadNotifications, 60000);
-        return () => clearInterval(interval);
-    }, []);
+        loadUnreadCountOnly();
+        const interval = setInterval(loadUnreadCountOnly, 60000);
+        const onVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                loadUnreadCountOnly();
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
+    }, [pathname]);
+
+    useEffect(() => {
+        if (isOpen) {
+            loadNotifications();
+        }
+    }, [isOpen, pathname]);
 
     const markAllAsRead = async () => {
         try {
@@ -79,16 +112,6 @@ export default function NotificationDropdown({
         }
     };
 
-    const handleNotificationClick = (notification: Notification) => {
-        if (!notification.isRead) {
-            markAsRead(notification.id);
-        }
-        if (notification.link) {
-            router.push(notification.link);
-            setIsOpen(false);
-        }
-    };
-
     const markAsRead = async (id: string) => {
         try {
             await auditApi.markNotificationAsRead(id);
@@ -96,6 +119,29 @@ export default function NotificationDropdown({
             setUnreadCount(prev => Math.max(0, prev - 1));
         } catch (error) {
             console.error('Okundu işaretlenemedi', error);
+        }
+    };
+
+    const notificationsPageRoute = pathname?.startsWith('/control')
+        ? '/control/notifications'
+        : pathname?.startsWith('/risk')
+        ? '/risk/notifications'
+        : pathname?.startsWith('/sanction')
+        ? '/sanction/notifications'
+        : pathname?.startsWith('/audit')
+        ? '/audit/notifications'
+        : null;
+
+    const handleNotificationClick = (notification: Notification) => {
+        if (!notification.isRead) {
+            markAsRead(notification.id);
+        }
+        if (notification.link) {
+            setIsOpen(false);
+            router.push(notification.link);
+        } else if (notificationsPageRoute) {
+            setIsOpen(false);
+            router.push(notificationsPageRoute);
         }
     };
 
@@ -108,26 +154,31 @@ export default function NotificationDropdown({
         }
     };
 
-    const displayNotifications = notifications.slice(0, 5);
+    const displayNotifications = showAllInDropdown ? notifications : notifications.slice(0, 5);
 
     return (
         <div className="relative" ref={dropdownRef}>
-            <button 
-                onClick={() => setIsOpen(!isOpen)}
-                className={`p-2 ${textColor} hover:text-primary hover:bg-primary/5 rounded-lg transition-colors relative`}
-            >
-                <Bell size={20} />
-                {unreadCount > 0 && (
-                    <span className={`absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full ring-2 ${badgeRingColor} flex items-center justify-center`}>
-                        {unreadCount}
-                    </span>
-                )}
-            </button>
+            <Tooltip content="Bildirimler" position="bottom" disabled={isOpen}>
+                <button
+                    type="button"
+                    aria-label="Bildirimler"
+                    onClick={() => setIsOpen(prev => !prev)}
+                    className={`p-2 ${textColor} hover:text-primary hover:bg-primary/5 rounded-lg transition-colors relative`}
+                >
+                    <Bell size={20} />
+                    {unreadCount > 0 && (
+                        <span className={`absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full ring-2 ${badgeRingColor} flex items-center justify-center tabular-nums`}>
+                            {unreadCount}
+                        </span>
+                    )}
+                </button>
+            </Tooltip>
 
             {isOpen && (
                 <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-2xl border border-gray-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                     <DropdownHeader title="Bildirimler">
-                        <button 
+                        <button
+                            type="button"
                             onClick={(e) => { e.stopPropagation(); markAllAsRead(); }}
                             disabled={unreadCount === 0}
                             className={`text-xs font-semibold px-2 py-0.5 rounded transition-colors ${unreadCount === 0 ? 'text-gray-400 opacity-50 cursor-not-allowed' : 'text-primary hover:bg-primary/5'}`}
@@ -138,28 +189,27 @@ export default function NotificationDropdown({
 
                     <div className="max-h-[400px] overflow-y-auto">
                         {loading && notifications.length === 0 ? (
-                            <div className="py-12 text-center">
-                                <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-                                <p className="text-gray-400 text-sm">Yükleniyor...</p>
+                            <div className="py-6">
+                                <LoadingState message="Bildirimler yükleniyor..." />
                             </div>
                         ) : displayNotifications.length > 0 ? (
                             <div className="divide-y divide-gray-100">
                                 {displayNotifications.map(notification => (
-                                    <div 
+                                    <div
                                         key={notification.id}
                                         onClick={() => handleNotificationClick(notification)}
                                         className={`p-4 hover:bg-gray-50 cursor-pointer transition-colors flex gap-3 ${!notification.isRead ? 'bg-blue-50/10' : ''}`}
                                     >
-                                        <div className={`mt-1 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-white border border-gray-100 shadow-sm`}>
+                                        <div className="mt-1 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-white border border-gray-100 shadow-sm">
                                             {getIcon(notification.type || 'info')}
                                         </div>
-                                        <div className="flex-1">
-                                            <div className="flex justify-between items-start mb-1">
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex justify-between items-start gap-2 mb-1">
                                                 <h4 className={`text-sm ${!notification.isRead ? 'font-bold text-gray-900' : 'font-medium text-gray-700'}`}>
                                                     {String(notification.title || '')}
                                                 </h4>
-                                                <span className="text-[10px] text-gray-400 whitespace-nowrap">
-                                                    {new Date(notification.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                <span className="text-[11px] text-gray-400 whitespace-nowrap tabular-nums">
+                                                    {notification.createdAt ? formatDateTime(notification.createdAt) : ''}
                                                 </span>
                                             </div>
                                             <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">
@@ -167,7 +217,7 @@ export default function NotificationDropdown({
                                             </p>
                                         </div>
                                         {!notification.isRead && (
-                                            <div className="mt-2 w-2 h-2 bg-primary rounded-full"></div>
+                                            <div className="mt-2 w-2 h-2 bg-primary rounded-full shrink-0"></div>
                                         )}
                                     </div>
                                 ))}
@@ -180,14 +230,27 @@ export default function NotificationDropdown({
                         )}
                     </div>
 
-                    <div className="p-3 bg-gray-50 border-t text-center">
-                        <button 
-                            onClick={() => { router.push(pathname?.startsWith('/control') ? '/control/notifications' : '/audit/notifications'); setIsOpen(false); }}
-                            className="text-xs text-gray-500 font-bold hover:text-gray-700"
-                        >
-                            Tüm Bildirimleri Gör
-                        </button>
-                    </div>
+                    {(notificationsPageRoute || notifications.length > 5) && (
+                        <div className="bg-gray-50 border-t border-gray-100">
+                            {notificationsPageRoute ? (
+                                <Link
+                                    href={notificationsPageRoute}
+                                    onClick={() => setIsOpen(false)}
+                                    className="block w-full py-2.5 px-4 text-xs font-semibold text-primary hover:bg-primary/5 transition-colors text-center"
+                                >
+                                    Tüm Bildirimleri Gör
+                                </Link>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAllInDropdown((prev) => !prev)}
+                                    className="block w-full py-2.5 px-4 text-xs font-semibold text-primary hover:bg-primary/5 transition-colors text-center"
+                                >
+                                    {showAllInDropdown ? 'Daha Az Göster' : `Tüm Bildirimleri Göster (${notifications.length})`}
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
             )}
         </div>

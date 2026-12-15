@@ -1,52 +1,58 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import * as crypto from 'crypto';
+import { computeAuditLogHash } from './audit-log-chain.util';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
     private readonly logger = new Logger(PrismaService.name);
+    private logChainQueue: Promise<any> = Promise.resolve();
 
     async onModuleInit() {
         await this.$connect();
 
-        // WORM (Write Once Read Many) - Blockchain-like AuditLog Middleware
-        // Hash formülü: SHA-256(previousHash + JSON.stringify(logData))
-        // Bu formül verifyLogIntegrity() ile BİREBİR AYNI olmalıdır.
+        // WORM (Write Once Read Many) - Zincirleme AuditLog Middleware
+        // Paralel yazımlarda zincirin çatallanmaması için sıralı kuyruk (mutex) kullanır.
+        // AuditLog silme ve içerik değiştirme girişimleri mevzuat uyumu gereği kesinlikle engellenir.
         this.$use(async (params, next) => {
-            if (params.model === 'AuditLog' && params.action === 'create') {
-                try {
-                    // Önceki kaydın hash'ini al (zincirleme)
-                    const previousLog = await this.auditLog.findFirst({
-                        orderBy: { id: 'desc' },
-                        select: { hash: true }
-                    });
-                    
-                    const previousHash = previousLog?.hash || '0';
-                    const data = params.args.data;
-                    
-                    // Tekrarlanabilir hash şeması — verifyLogIntegrity() ile birebir aynı sıra
-                    const logData = {
-                        user: data.user || 'System',
-                        action: data.action,
-                        details: data.details,
-                        targetType: data.targetType || 'General',
-                        targetId: data.targetId,
-                        auditId: data.auditId,
-                        changeData: data.changeData,
-                        ipAddress: data.ipAddress
+            if (params.model === 'AuditLog') {
+                if (['delete', 'deleteMany', 'updateMany', 'upsert', 'createMany'].includes(params.action)) {
+                    this.logger.error(`[WORM_VIOLATION] Denetim izi (AuditLog) yasaklı işlem engellendi: ${params.action}`);
+                    throw new Error(`WORM Politikası: Denetim izi (AuditLog) kayıtları üzerinde '${params.action}' işlemi yasaktır.`);
+                }
+                if (params.action === 'update') {
+                    const dataKeys = Object.keys(params.args?.data || {});
+                    const isHashRepairOnly = dataKeys.length > 0 && dataKeys.every((k) => k === 'hash' || k === 'previousHash');
+                    if (!isHashRepairOnly) {
+                        this.logger.error(`[WORM_VIOLATION] Denetim izi (AuditLog) içerik değiştirme girişimi engellendi.`);
+                        throw new Error('WORM Politikası: Denetim izi (AuditLog) kayıtları değiştirilemez.');
+                    }
+                }
+                if (params.action === 'create') {
+                    const runChainedWrite = async () => {
+                        try {
+                            const previousLog = await this.auditLog.findFirst({
+                                orderBy: { id: 'desc' },
+                                select: { hash: true }
+                            });
+
+                            const previousHash = previousLog?.hash || '0';
+                            const hash = computeAuditLogHash(previousHash, params.args.data || {});
+
+                            params.args.data = {
+                                ...params.args.data,
+                                previousHash,
+                                hash
+                            };
+                        } catch (e) {
+                            this.logger.error('WORM Hash hesaplama hatası:', e);
+                            throw e;
+                        }
+                        return next(params);
                     };
-                    
-                    // Hash input: previousHash + logData (timestamp dahil ETMİYORUZ çünkü doğrulama sırasında tekrarlanamaz)
-                    const hashInput = previousHash + JSON.stringify(logData);
-                    const hash = crypto.createHash('sha256').update(hashInput).digest('hex');
-                    
-                    params.args.data = {
-                        ...params.args.data,
-                        previousHash,
-                        hash
-                    };
-                } catch (e) {
-                    this.logger.error('WORM Hash hesaplama hatası:', e);
+
+                    const task = this.logChainQueue.then(runChainedWrite, runChainedWrite);
+                    this.logChainQueue = task.catch(() => undefined);
+                    return task;
                 }
             }
             return next(params);
@@ -89,9 +95,42 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
                         Process: 'Süreç',
                         Risk: 'Risk',
                         Control: 'Kontrol',
+                        ControlItem: 'Kontrol envanteri',
+                        ControlTest: 'Kontrol testi',
+                        ControlDeficiency: 'Kontrol eksikliği',
+                        ControlEvidence: 'Kontrol kanıtı',
+                        ControlSelfAssessment: 'Birim öz değerlendirmesi',
+                        RiskLimit: 'Risk limiti',
+                        RiskAlert: 'Risk uyarısı',
+                        RiskAction: 'Risk aksiyonu',
+                        RiskActionEvidence: 'Risk aksiyon kanıtı',
+                        SanctionList: 'Yaptırım listesi',
+                        SanctionEntity: 'Yaptırım kaydı',
+                        SanctionMatch: 'Yaptırım eşleşmesi',
+                        SanctionParameter: 'Yaptırım parametresi',
+                        SanctionScanHistory: 'Yaptırım tarama geçmişi',
+                        ReputationSignal: 'İtibar sinyali',
+                        EddRecord: 'EDD kaydı',
                         User: 'Kullanıcı hesabı',
                         Role: 'Kullanıcı rolü',
+                        RolePermission: 'Rol yetkisi',
+                        UserRole: 'Kullanıcı rol ataması',
                         Document: 'Doküman',
+                        AiDocument: 'Bilgi bankası dokümanı',
+                        CompanyDocument: 'Kurumsal mevzuat/prosedür',
+                        GovernanceConfigVersion: 'Yönetişim yapılandırması',
+                        AuditWorkpaper: 'Çalışma kağıdı',
+                        AuditSample: 'Örneklem kaydı',
+                        AuditTimesheet: 'Zaman çizelgesi',
+                        AuditTest: 'Denetim testi',
+                        AuditFollowUp: 'Bulgu takip kaydı',
+                        AuditConciliation: 'Mutabakat kaydı',
+                        EthicsReport: 'Etik bildirim',
+                        OrganizationNode: 'Organizasyon birimi',
+                        JobTitle: 'Unvan tanımı',
+                        MultiYearAuditPlan: 'Çok yıllı denetim planı',
+                        IndependenceDeclaration: 'Bağımsızlık beyanı',
+                        QualityAssessment: 'Kalite değerlendirmesi',
                         Questionnaire: 'Soru formu',
                         Sample: 'Örneklem'
                     };
@@ -109,12 +148,39 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
                     else if (params.args?.data?.userId) actionUser = params.args.data.userId;
                     else if (params.args?.data?.deletedById) actionUser = params.args.data.deletedById;
 
-                    // Şifre veya hassasiyet içeren alanları sansürle
-                    const rawData = { ...(params.args?.data || {}) };
-                    if (rawData.password) rawData.password = '***';
-                    if (rawData.passwordHash) rawData.passwordHash = '***';
-                    
-                    const changeDataStr = params.action.includes('delete') ? null : JSON.stringify(rawData);
+                    // KVKK / Gizlilik: Şifre, PII, token ve büyük ikili/JSON alanları loga yazmadan sansürle
+                    const redactedKeys = new Set([
+                        'password', 'passwordhash', 'token', 'refreshtoken', 'accesstoken', 'fasttracktoken',
+                        'secret', 'secretkey', 'apikey', 'pin',
+                        'tcno', 'tckn', 'tcknvkn', 'vkn', 'tc_kimlik', 'kimlikno', 'pasaportno', 'vergino',
+                        'devralantckn', 'alacaklivkntckn', 'alacakliiban',
+                        'iban', 'phone', 'phonenumber', 'telefon', 'telefonno', 'salary',
+                    ]);
+                    const omittedBlobKeys = new Set(['selectedItems', 'content', 'buffer', 'fileBuffer', 'embedding', 'rawPayload']);
+                    const sanitizeForLog = (input: any, depth = 0): any => {
+                        if (depth > 3 || input === null || input === undefined) return input;
+                        if (Array.isArray(input)) return input.length > 20 ? `[${input.length} kayıt]` : input.map(v => sanitizeForLog(v, depth + 1));
+                        if (input instanceof Date) return input.toISOString();
+                        if (typeof input !== 'object') return input;
+                        const out: Record<string, any> = {};
+                        for (const [k, v] of Object.entries(input)) {
+                            const kl = k.toLowerCase();
+                            if (omittedBlobKeys.has(k)) {
+                                out[k] = '[İÇERİK GİZLENDİ]';
+                            } else if (redactedKeys.has(kl) || kl.includes('password') || kl.includes('secret') || kl.includes('tckn') || kl.includes('iban')) {
+                                out[k] = '***';
+                            } else {
+                                out[k] = sanitizeForLog(v, depth + 1);
+                            }
+                        }
+                        return out;
+                    };
+
+                    const sanitizedData = sanitizeForLog(params.args?.data || {});
+                    let changeDataStr = params.action.includes('delete') ? null : JSON.stringify(sanitizedData);
+                    if (changeDataStr && changeDataStr.length > 4000) {
+                        changeDataStr = changeDataStr.slice(0, 3980) + '...(kısaltıldı)';
+                    }
 
                     // AuditLog oluştur (Geçerli hashleme bu tabloda tetiklenecek WORM middleware ile kendi çalışacak)
                     await this.auditLog.create({

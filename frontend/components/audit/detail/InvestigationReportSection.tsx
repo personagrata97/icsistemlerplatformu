@@ -13,9 +13,22 @@ import Button from '@/components/ui/Button';
 import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { auditApi } from '@/lib/audit-api';
-import { DISCIPLINARY_ACTIONS } from '@/lib/audit-utils';
+import { DISCIPLINARY_ACTIONS, getAuditCode } from '@/lib/audit-utils';
+import { ORG } from '@/lib/org-config';
+import { useAuth } from '@/context/AuthContext';
+import { checkRole, ROLES } from '@/lib/auth-constants';
 import Tooltip from '@/components/ui/Tooltip';
 import SectionHeader from '@/components/ui/SectionHeader';
+import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import { getUserErrorMessage } from '@/lib/error-utils';
+
+const escapeHtml = (value: unknown): string =>
+    String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
 interface InvestigationReportSectionProps {
     status: string;
@@ -37,6 +50,9 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
     allStaff = []
 }) => {
     const { showToast } = useToast();
+    const { hasRole } = useAuth();
+    const isAuditor = checkRole(hasRole, ROLES.AUDITOR_ALL);
+    const isLocked = !isAuditor || ['Tamamlandı', 'Raporlandı', 'Onaylandı', 'Kapalı', 'Arşivlendi', 'İptal'].includes(status);
     const [activeTab, setActiveTab] = useState<'metadata' | 'editor' | 'preview'>('metadata');
     
     // Editor State (Drafts)
@@ -57,52 +73,33 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
     const [lastSaved, setLastSaved] = useState<string>('');
     const [isSaving, setIsSaving] = useState(false);
 
-    // Load initial data from DB and LocalStorage
+    // Load initial data strictly from DB (no sensitive investigation text stored in unencrypted localStorage)
     useEffect(() => {
-        if (typeof window !== 'undefined') {
-            // DB'den gelen rapor metinleri öncelikli, yoksa localStorage (draft fallback), hiçbiri yoksa boş bırak
-            let parsedDraft: any = null;
-            const savedData = localStorage.getItem(`inv_report_${auditId}`);
-            if (savedData) {
-                try {
-                    parsedDraft = JSON.parse(savedData);
-                } catch (e) {
-                    console.error('LocalStorage load error', e);
-                }
-            }
+        setSummary(auditData.investigationSummary || '');
+        setFindings(auditData.investigationFindings || '');
+        setOpinion(auditData.investigationOpinion || '');
 
-            setSummary(auditData.investigationSummary || parsedDraft?.summary || '');
-            setFindings(auditData.investigationFindings || parsedDraft?.findings || '');
-            setOpinion(auditData.investigationOpinion || parsedDraft?.opinion || '');
-            
-            if (parsedDraft?.lastSaved) {
-                setLastSaved(parsedDraft.lastSaved);
-            }
-
-            // DB data for analytical fields
-            if (auditData.involvedParties) {
-                try {
-                    setSubjects(JSON.parse(auditData.involvedParties));
-                } catch (e) {
-                    console.error("Failed to parse involved parties", e);
-                }
+        if (auditData.involvedParties) {
+            try {
+                const parsed = typeof auditData.involvedParties === 'string'
+                    ? JSON.parse(auditData.involvedParties)
+                    : auditData.involvedParties;
+                setSubjects(Array.isArray(parsed) ? parsed : []);
+            } catch (e) {
+                console.error("Failed to parse involved parties", e);
+                setSubjects([]);
             }
         }
     }, [auditId, auditData]);
 
     const handleSave = async () => {
+        if (isLocked) {
+            showToast('Mühürlenmiş veya salt okunur soruşturma raporunda değişiklik yapılamaz.', 'warning');
+            return;
+        }
         setIsSaving(true);
-        
-        // 1. Save drafts to LocalStorage (for rich text)
-        const dataToDraft = {
-            summary,
-            findings,
-            opinion,
-            lastSaved: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-        };
-        localStorage.setItem(`inv_report_${auditId}`, JSON.stringify(dataToDraft));
 
-        // 2. Save structural fields to Backend DB
+        // Save structural and report fields directly to Backend DB
         try {
             await auditApi.updateAudit(auditId, {
                 fraudType,
@@ -115,11 +112,11 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                 investigationOpinion: opinion
             });
 
-            setLastSaved(dataToDraft.lastSaved);
-            showToast('Değişiklikler veritabanına ve yerel önbelleğe güvenle kaydedildi.', 'success');
+            setLastSaved(new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+            showToast('Değişiklikler veritabanına güvenle kaydedildi.', 'success');
         } catch (error) {
             console.error('Failed to save investigation metadata', error);
-            showToast('Veritabanına kaydetme sırasında bir hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Veritabanına kaydetme sırasında bir hata oluştu.'), 'error');
         } finally {
             setIsSaving(false);
         }
@@ -162,44 +159,47 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
             subjectsHtml = [
                 '<div class="section-title">DOSYA İLGİLİLERİ</div>',
                 '<table class="subjects-list">',
-                '<thead><tr><th>Adı Soyadı</th><th>Ünvanı</th><th>Rolü</th></tr></thead>',
+                '<thead><tr><th>Adı Soyadı</th><th>Unvanı</th><th>Rolü</th></tr></thead>',
                 '<tbody>',
-                subjects.map(s => '<tr><td><strong>' + s.name + '</strong></td><td>' + s.title + '</td><td>' + s.role + '</td></tr>').join(''),
+                subjects.map(s => '<tr><td><strong>' + escapeHtml(s.name) + '</strong></td><td>' + escapeHtml(s.title) + '</td><td>' + escapeHtml(s.role) + '</td></tr>').join(''),
                 '</tbody></table>'
             ].join('');
         }
 
+        const safeAuditCode = escapeHtml(getAuditCode(auditData, '-'));
         const html = [
             '<html><head><meta charset="UTF-8">',
-            '<title>SORUŞTURMA RAPORU - ' + (auditData.code || 'D-01') + '</title>',
+            '<title>SORUŞTURMA RAPORU - ' + safeAuditCode + '</title>',
             '<style>',
-            "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');",
-            "body { font-family: 'Inter', sans-serif; color: #1e293b; line-height: 1.6; padding: 40px; max-width: 800px; margin: 0 auto; font-size: 14px; }",
-            ".header { text-align: center; border-bottom: 2px double #cbd5e1; padding-bottom: 20px; margin-bottom: 30px; }",
-            ".header h1 { font-size: 18px; text-transform: uppercase; margin: 0 0 8px 0; letter-spacing: 0.5px; color: #0f172a; }",
-            ".meta-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }",
-            ".meta-table td { padding: 8px 12px; border: 1px solid #e2e8f0; font-size: 13px; }",
-            ".meta-table td.label { font-weight: 600; background-color: #f8fafc; width: 25%; }",
-            ".section-title { font-size: 15px; font-weight: 700; text-transform: uppercase; border-left: 4px solid #1e3a8a; padding-left: 10px; margin: 25px 0 15px 0; color: #1e3a8a; }",
-            ".text-content { white-space: pre-line; margin-bottom: 25px; text-align: justify; }",
-            ".subjects-list { width: 100%; border-collapse: collapse; margin-bottom: 25px; }",
-            ".subjects-list th, .subjects-list td { border: 1px solid #e2e8f0; padding: 8px 12px; text-align: left; font-size: 13px; }",
-            ".subjects-list th { background-color: #f1f5f9; font-weight: 600; }",
-            ".signatures { margin-top: 60px; display: flex; justify-content: space-between; page-break-inside: avoid; }",
-            ".signature-block { text-align: center; width: 45%; }",
-            ".signature-line { margin-top: 50px; border-top: 1px solid #cbd5e1; padding-top: 8px; font-size: 13px; font-weight: 600; }",
-            '</style></head><body>',
-            '<div class="header"><h1>TASARRUF FİNANSMAN A.Ş.</h1><h2 style="font-size: 15px; margin-top: 10px; color: #1e3a8a;">SORUŞTURMA VE İNCELEME RAPORU</h2></div>',
-            '<table class="meta-table"><tr><td class="label">Rapor No</td><td>' + (auditData.code || 'D-01') + '</td><td class="label">Tarih</td><td>' + new Date().toLocaleDateString('tr-TR') + '</td></tr>',
-            '<tr><td class="label">Olay Türü</td><td>' + (fraudType || 'Belirtilmedi') + '</td><td class="label">Zarar Tutarı</td><td>' + impactTxt + '</td></tr>',
-            '<tr><td class="label">Disiplin Durumu</td><td colspan="3"><strong>' + disciplinaryDecision + '</strong></td></tr></table>',
+            "@page { size: A4; margin: 12mm; }",
+            "body { font-family: Arial, Helvetica, sans-serif; color: #1a1a2e; line-height: 1.5; margin: 0; padding: 0; font-size: 10pt; }",
+            ".page-frame { border: 1.5pt solid #0A7A4B; outline: 0.6pt solid #c9a84c; outline-offset: -4pt; padding: 24px 28px; min-height: 265mm; box-sizing: border-box; }",
+            ".header { text-align: center; background-color: #0A7A4B; color: #ffffff; border-bottom: 3pt solid #c9a84c; padding: 16px 20px; margin: -24px -28px 24px -28px; }",
+            ".header h1 { font-size: 13pt; font-weight: 700; text-transform: uppercase; margin: 0 0 4px 0; letter-spacing: 0.4px; color: #ffffff; }",
+            ".header h2 { font-size: 11pt; font-weight: 700; margin: 4px 0 0 0; color: #c9a84c; }",
+            ".meta-table { width: 100%; border-collapse: collapse; margin-bottom: 22px; border: 1pt solid #0A7A4B; }",
+            ".meta-table td { padding: 7px 10px; border: 0.5pt solid #cbd5e0; font-size: 10pt; font-family: Arial, Helvetica, sans-serif; }",
+            ".meta-table td.label { font-weight: 700; background-color: #E6F4EE; color: #064F31; width: 22%; }",
+            ".section-title { font-size: 11pt; font-weight: 700; text-transform: uppercase; border-left: 4pt solid #0A7A4B; border-bottom: 0.5pt solid #cbd5e0; padding: 4px 0 4px 10px; margin: 20px 0 10px 0; color: #0A7A4B; }",
+            ".text-content { white-space: pre-line; margin-bottom: 18px; text-align: justify; font-size: 10pt; }",
+            ".subjects-list { width: 100%; border-collapse: collapse; margin-bottom: 20px; border: 1pt solid #0A7A4B; }",
+            ".subjects-list th, .subjects-list td { border: 0.5pt solid #cbd5e0; padding: 7px 10px; text-align: left; font-size: 10pt; font-family: Arial, Helvetica, sans-serif; }",
+            ".subjects-list th { background-color: #0A7A4B; color: #ffffff; font-weight: 700; }",
+            ".signatures { margin-top: 45px; display: flex; justify-content: space-between; page-break-inside: avoid; }",
+            ".signature-block { text-align: center; width: 45%; border: 0.5pt solid #cbd5e0; background-color: #f8fafc; padding: 14px; border-radius: 4px; }",
+            ".signature-line { margin-top: 36px; border-top: 0.8pt solid #94a3b8; padding-top: 6px; font-size: 10pt; font-weight: 700; color: #1a1a2e; }",
+            '</style></head><body><div class="page-frame">',
+            '<div class="header"><div style="text-align: center; margin-bottom: 6px;"><img src="/logo.png" style="max-height: 38px; filter: brightness(0) invert(1);" alt="Logo" onerror="this.style.display=\'none\'" /></div><h1>' + escapeHtml(ORG.companyFullName.toLocaleUpperCase('tr-TR')) + '</h1><h2>' + escapeHtml(ORG.departmentName.toLocaleUpperCase('tr-TR')) + ' — SORUŞTURMA VE İNCELEME RAPORU</h2></div>',
+            '<table class="meta-table"><tr><td class="label">Rapor No</td><td>' + safeAuditCode + '</td><td class="label">Tarih</td><td>' + escapeHtml(new Date().toLocaleDateString('tr-TR')) + '</td></tr>',
+            '<tr><td class="label">Olay Türü</td><td>' + escapeHtml(fraudType || 'Belirtilmedi') + '</td><td class="label">Zarar Tutarı</td><td>' + escapeHtml(impactTxt) + '</td></tr>',
+            '<tr><td class="label">Disiplin Durumu</td><td colspan="3"><strong>' + escapeHtml(disciplinaryDecision) + '</strong></td></tr></table>',
             subjectsHtml,
-            '<div class="section-title">1. OLAYIN ÖZETİ</div><div class="text-content">' + (summary || '-') + '</div>',
-            '<div class="section-title">2. TESPİTLER VE KANITLAR</div><div class="text-content">' + (findings || '-') + '</div>',
-            '<div class="section-title">3. KANAAT VE MÜTALAA</div><div class="text-content">' + (opinion || '-') + '</div>',
-            '<div class="signatures"><div class="signature-block"><div class="signature-line">' + performers + '</div><div style="font-size: 11px; color: #64748b;">Soruşturmacı Müfettiş</div></div>',
-            '<div class="signature-block"><div class="signature-line">' + supervisor + '</div><div style="font-size: 11px; color: #64748b;">Teftiş Kurulu Gözetmeni</div></div></div>',
-            '<script>window.onload = function() { window.print(); };</script>',
+            '<div class="section-title">1. OLAYIN ÖZETİ</div><div class="text-content">' + escapeHtml(summary || '-') + '</div>',
+            '<div class="section-title">2. TESPİTLER VE KANITLAR</div><div class="text-content">' + escapeHtml(findings || '-') + '</div>',
+            '<div class="section-title">3. KANAAT VE MÜTALAA</div><div class="text-content">' + escapeHtml(opinion || '-') + '</div>',
+            '<div class="signatures"><div class="signature-block"><div class="signature-line">' + escapeHtml(performers) + '</div><div style="font-size: 9pt; color: #4a5568;">Soruşturmacı Müfettiş</div></div>',
+            '<div class="signature-block"><div class="signature-line">' + escapeHtml(supervisor) + '</div><div style="font-size: 9pt; color: #4a5568;">Gözetim Sorumlusu</div></div></div>',
+            '</div><script>window.onload = function() { window.print(); };</script>',
             '</body></html>'
         ].join('\n');
 
@@ -224,51 +224,27 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                         <Button 
                             size="sm" 
                             onClick={handleSave} 
-                            disabled={isSaving}
+                            disabled={isSaving || isLocked}
                             className="gap-1.5 shadow-sm text-xs font-semibold"
-                            leftIcon={<Save size={14} />}
+                            leftIcon={isLocked ? <Lock size={14} /> : <Save size={14} />}
                         >
-                            {isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
+                            {isLocked ? 'Mühürlendi (Salt Okunur)' : (isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet')}
                         </Button>
                     </div>
                 }
             />
 
             {/* Menu Tabs */}
-            <div className="flex border-b border-slate-100 px-4 bg-slate-50/20">
-                <button
-                    onClick={() => setActiveTab('metadata')}
-                    className={`px-4 py-3.5 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 ${
-                        activeTab === 'metadata' 
-                            ? 'border-primary text-primary bg-primary/5 rounded-t-lg' 
-                            : 'border-transparent text-slate-400 hover:text-slate-600'
-                    }`}
-                >
-                    <Briefcase size={15} />
-                    1. Olay Künyesi & İlgililer
-                </button>
-                <button
-                    onClick={() => setActiveTab('editor')}
-                    className={`px-4 py-3.5 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 ${
-                        activeTab === 'editor' 
-                            ? 'border-primary text-primary bg-primary/5 rounded-t-lg' 
-                            : 'border-transparent text-slate-400 hover:text-slate-600'
-                    }`}
-                >
-                    <PenTool size={15} />
-                    2. İnceleme ve Çözümlemeler
-                </button>
-                <button
-                    onClick={() => setActiveTab('preview')}
-                    className={`px-4 py-3.5 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 ${
-                        activeTab === 'preview' 
-                            ? 'border-primary text-primary bg-primary/5 rounded-t-lg' 
-                            : 'border-transparent text-slate-400 hover:text-slate-600'
-                    }`}
-                >
-                    <Activity size={15} />
-                    3. Sonuç ve Öneriler
-                </button>
+            <div className="px-6 py-3 border-b border-slate-100 bg-slate-50/20">
+                <SegmentedTabs
+                    tabs={[
+                        { id: 'metadata', label: '1. Olay Künyesi & İlgililer', icon: Briefcase },
+                        { id: 'editor', label: '2. İnceleme ve Çözümlemeler', icon: PenTool },
+                        { id: 'preview', label: '3. Sonuç ve Öneriler', icon: Activity }
+                    ]}
+                    activeTab={activeTab}
+                    onChange={(id) => setActiveTab(id as 'metadata' | 'editor' | 'preview')}
+                />
             </div>
 
             {/* Content Body */}
@@ -280,7 +256,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                         {/* Analytical Fields */}
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                             <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                                <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                     <AlertTriangle size={14} className="text-amber-500" /> Suistimal Türü
                                 </label>
                                 <CustomSelect
@@ -300,7 +276,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                                <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                     <DollarSign size={14} className="text-emerald-500" /> Finansal Etki / Zarar
                                 </label>
                                 <div className="flex gap-2">
@@ -326,7 +302,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                                <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                     <Activity size={14} className="text-rose-500" /> Olası Disiplin Önerisi
                                 </label>
                                 <CustomSelect
@@ -362,7 +338,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                     <div className="md:col-span-1">
                                         <FormInput
                                             type="text"
-                                            placeholder="Ünvan / Birim"
+                                            placeholder="Unvan / Birim"
                                             value={newSubject.title}
                                             onChange={(e) => setNewSubject({...newSubject, title: e.target.value})}
                                             className="w-full p-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
@@ -403,14 +379,14 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                                 <div>
                                                     <div className="text-sm font-bold text-slate-800">{s.name}</div>
                                                     <div className="flex items-center gap-2 mt-0.5">
-                                                        <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                                                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                                                             s.role === 'İncelenen' ? 'bg-red-50 text-red-600' :
                                                             s.role === 'İhbarcı' ? 'bg-blue-50 text-blue-600' :
                                                             'bg-amber-50 text-amber-600'
                                                         }`}>
                                                             {s.role}
                                                         </span>
-                                                        <span className="text-[11px] text-slate-500 font-medium">{s.title || 'Ünvan Belirtilmedi'}</span>
+                                                        <span className="text-[11px] text-slate-500 font-medium">{s.title || 'Unvan Belirtilmedi'}</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -442,7 +418,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
 
                         <div className="grid grid-cols-1 gap-6">
                             <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                                <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                     <Clipboard size={14} /> 1. OLAYLAR VE SAVLAR
                                 </label>
                                 <FormTextarea
@@ -454,7 +430,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                                <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                     <PenTool size={14} /> 2. İNCELEME VE ÇÖZÜMLEMELER
                                 </label>
                                 <FormTextarea
@@ -466,7 +442,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                                <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                     <CheckCircle size={14} /> 3. SONUÇ VE KANAAT
                                 </label>
                                 <FormTextarea
@@ -491,7 +467,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                     <ShieldAlert size={24} />
                                 </div>
                                 <div>
-                                    <h4 className="text-sm font-bold text-slate-800">Sistemik Zafiyet Tespit Edildi Mi?</h4>
+                                    <div className="text-sm font-bold text-slate-800">Sistemik Zafiyet Tespit Edildi Mi?</div>
                                     <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-lg font-medium">
                                         Eğer bu suistimal olayının temelinde kurumsal bir süreç veya Bilgi Teknolojileri kontrol zafiyeti tespit ettiyseniz, 
                                         bu durumu ilgili birimlere <strong>resmi bir bulgu olarak</strong> raporlamalısınız. 
@@ -516,7 +492,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                 <FileText size={32} />
                             </div>
                             <div>
-                                <h4 className="text-base font-bold text-slate-800">Nihai Raporu Dışa Aktar</h4>
+                                <div className="text-base font-bold text-slate-800">Nihai Raporu Dışa Aktar</div>
                                 <p className="text-sm text-slate-500 max-w-md mx-auto mt-2 leading-relaxed font-medium">
                                     Girilen yapısal veriler ve tuval metinleri birleştirilerek, resmi kurul şablonuna 
                                     uygun imzalı PDF dokümanı oluşturulacaktır.

@@ -38,15 +38,18 @@ export class LiquidityCalculator {
         // 30 Günlük Teslimat Çıkış Yükümlülüğü
         let teslimatCikis = await this.deliveryLiabilityCalculator.calculateTotalLiability(params);
 
-        // Şok Senaryoları Uygulama
+        // Şok Senaryoları Uygulama (undefined/NaN korumalı)
         if (params) {
-            if (params.likidite_dusus !== 0) {
-                nakitGiris = nakitGiris * (1 - params.likidite_dusus);
+            const likiditeDusus = Number(params.likidite_dusus || 0);
+            const iptalArtis = Number(params.iptal_artis || 0);
+            if (Number.isFinite(likiditeDusus) && likiditeDusus !== 0) {
+                nakitGiris = nakitGiris * (1 - likiditeDusus);
             }
-            if (params.iptal_artis > 0) {
-                nakitGiris = nakitGiris * (1 - params.iptal_artis);
+            if (Number.isFinite(iptalArtis) && iptalArtis > 0) {
+                nakitGiris = nakitGiris * (1 - iptalArtis);
             }
         }
+        if (nakitGiris < 0) nakitGiris = 0;
 
         const toplamCikis = kisaVadeliCikis + teslimatCikis;
         const lyo = toplamCikis > 0 ? (nakitGiris / toplamCikis) : (nakitGiris > 0 ? 9.99 : 1.0);

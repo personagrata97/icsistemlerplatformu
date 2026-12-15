@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { AuditableUnit } from '@/lib/audit-api';
 import { Activity, Info } from 'lucide-react';
 import DashboardWidget from '@/components/ui/DashboardWidget';
+import { RISK_PALETTE } from '@/lib/risk-colors';
 
 interface RiskHeatmapProps {
     units: AuditableUnit[];
@@ -31,19 +32,19 @@ export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
 
     const getCellColor = (inherent: string, control: string) => {
         if (inherent === 'Yüksek') {
-            if (control === 'Zayıf') return 'bg-[#7f1d1d] text-white'; // Kritik (Bordo)
-            if (control === 'Orta') return 'bg-[#dc2626] text-white';  // Yüksek (Kırmızı)
-            return 'bg-[#f97316] text-white'; // Orta-Yüksek (Turuncu)
+            if (control === 'Zayıf') return RISK_PALETTE['Kritik'].solidBadge; // Kritik (Bordo)
+            if (control === 'Orta') return RISK_PALETTE['Yüksek'].solidBadge;  // Yüksek (Kırmızı)
+            return RISK_PALETTE['Orta'].solidBadge; // Orta (Turuncu)
         }
         if (inherent === 'Orta') {
-            if (control === 'Zayıf') return 'bg-[#dc2626] text-white';  // Yüksek (Kırmızı)
-            if (control === 'Orta') return 'bg-[#f97316] text-white';   // Orta (Turuncu)
-            return 'bg-[#facc15] text-[#854d0e]'; // Orta-Düşük (Sarı)
+            if (control === 'Zayıf') return RISK_PALETTE['Yüksek'].solidBadge; // Yüksek (Kırmızı)
+            if (control === 'Orta') return RISK_PALETTE['Orta'].solidBadge;    // Orta (Turuncu)
+            return RISK_PALETTE['Düşük'].solidBadge; // Düşük-Orta (Sarı)
         }
         // Düşük
-        if (control === 'Zayıf') return 'bg-[#f97316] text-white';    // Orta (Turuncu)
-        if (control === 'Orta') return 'bg-[#facc15] text-[#854d0e]'; // Düşük (Sarı)
-        return 'bg-emerald-100 text-emerald-800'; // En Düşük (Yeşil)
+        if (control === 'Zayıf') return RISK_PALETTE['Orta'].solidBadge;   // Orta (Turuncu)
+        if (control === 'Orta') return RISK_PALETTE['Düşük'].solidBadge;   // Düşük (Sarı)
+        return 'bg-yellow-200 text-yellow-900'; // En Düşük (Açık Sarı)
     };
 
     const getRiskLabel = (inherent: string, control: string) => {
@@ -82,7 +83,7 @@ export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
                                             onClick={() => onCellClick && onCellClick(inherent, control)}
                                         >
                                             <span className="text-2xl font-bold">{matrix[inherent] && matrix[inherent][control]}</span>
-                                            <span className="text-[10px] uppercase opacity-80 font-semibold mt-1">
+                                            <span className="text-[10px] opacity-80 font-semibold mt-1">
                                                 {getRiskLabel(inherent, control)}
                                             </span>
                                         </div>
@@ -95,7 +96,7 @@ export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
 
                 {/* X-Axis Label */}
                 <div className="w-full pl-8">
-                    <div className="grid grid-cols-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                    <div className="grid grid-cols-3 text-center text-xs font-bold text-gray-500 mb-1">
                         <div>Zayıf</div>
                         <div>Orta</div>
                         <div>Güçlü</div>

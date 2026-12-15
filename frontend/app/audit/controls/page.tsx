@@ -4,7 +4,7 @@ import RequireRole from '@/components/auth/RequireRole';
 
 import React, { useState, useEffect } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import PageToolbar from '@/components/ui/PageToolbar';
 import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
@@ -13,11 +13,14 @@ import StatCard from '@/components/ui/StatCard';
 import { auditApi, Control } from '@/lib/audit-api';
 import { Shield, Target, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function ControlsPageContent() {
     const [controls, setControls] = useState<Control[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [typeFilter, setTypeFilter] = useState<string[]>([]);
+    const [frequencyFilter, setFrequencyFilter] = useState<string[]>([]);
     const [page, setPage] = useState(1);
     const [totalItems, setTotalItems] = useState(0);
     const { showToast } = useToast();
@@ -35,7 +38,7 @@ function ControlsPageContent() {
             setTotalItems(data?.total ?? items.length);
         } catch (error) {
             console.error('Kontroller yüklenirken hata oluştu:', error);
-            showToast('Kontroller yüklenirken bir hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Kontroller yüklenirken bir hata oluştu.'), 'error');
             setControls([]);
             setTotalItems(0);
         } finally {
@@ -43,11 +46,16 @@ function ControlsPageContent() {
         }
     };
 
-    const filteredControls = controls.filter(c => 
-        (c.name?.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'))) ||
-        (c.code?.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'))) ||
-        (c.description?.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR')))
-    );
+    const filteredControls = controls.filter(c => {
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        const matchesSearch = !q ||
+            (c.name?.toLocaleLowerCase('tr-TR').includes(q)) ||
+            (c.code?.toLocaleLowerCase('tr-TR').includes(q)) ||
+            (c.description?.toLocaleLowerCase('tr-TR').includes(q));
+        const matchesType = typeFilter.length === 0 || (c.type && typeFilter.includes(c.type));
+        const matchesFreq = frequencyFilter.length === 0 || (c.frequency && frequencyFilter.includes(c.frequency));
+        return matchesSearch && matchesType && matchesFreq;
+    });
 
     const stats = {
         total: totalItems || controls.length,
@@ -76,12 +84,42 @@ function ControlsPageContent() {
                 searchPlaceholder="Kontrol adı, kodu veya açıklamasında ara..."
                 onRefresh={loadData}
                 showAddButton={false}
+                filters={
+                    <DataFilterPanel
+                        data={controls}
+                        onClear={() => { setTypeFilter([]); setFrequencyFilter([]); setSearchTerm(''); }}
+                        fields={[
+                            {
+                                id: 'type',
+                                label: 'Tür',
+                                accessor: 'type',
+                                value: typeFilter,
+                                onChange: setTypeFilter,
+                                baseOptions: [
+                                    { value: 'Önleyici', label: 'Önleyici' },
+                                    { value: 'Tespit Edici', label: 'Tespit Edici' },
+                                    { value: 'Düzeltici', label: 'Düzeltici' },
+                                ],
+                            },
+                            {
+                                id: 'frequency',
+                                label: 'Frekans',
+                                accessor: 'frequency',
+                                value: frequencyFilter,
+                                onChange: setFrequencyFilter,
+                            },
+                        ]}
+                    />
+                }
             />
 
             <DataTable
                 data={filteredControls}
                 loading={loading}
                 rowKey="id"
+                searchTerm={searchTerm}
+                hasActiveFilters={typeFilter.length > 0 || frequencyFilter.length > 0}
+                onClearFilters={() => { setTypeFilter([]); setFrequencyFilter([]); setSearchTerm(''); }}
                 paginated={true}
                 manualPagination={true}
                 currentPage={page}

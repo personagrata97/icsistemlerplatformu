@@ -35,7 +35,7 @@ export default function EntityIcon({ type, size = 20, className = '', variant = 
     if (variant === 'solid') {
         // e.g. for buttons or heavily filled avatars
         return (
-            <div className={`p-2 rounded-lg bg-${config.color}-600 text-white ${className}`}>
+            <div className={`p-2 rounded-lg ${colors.solidBg} text-white ${className}`}>
                 <Icon size={size} />
             </div>
         );

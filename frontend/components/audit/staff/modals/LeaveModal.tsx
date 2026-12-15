@@ -7,6 +7,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DatePicker from '@/components/ui/DatePicker';
 import FormField from '@/components/ui/FormField';
+import { STAFF_LEAVE_TYPE_OPTIONS, STAFF_LEAVE_STATUS_OPTIONS } from '@/lib/leave-types';
 
 interface LeaveModalProps {
     isOpen: boolean;
@@ -17,17 +18,6 @@ interface LeaveModalProps {
     staffList?: any[]; // For proxy selection
     currentStaffId?: string; // Eklenen özellik: İzin giren kişinin id'si
 }
-
-const LEAVE_TYPES = [
-    'Yıllık İzin',
-    'Sağlık Raporu (Hastalık)',
-    'Mazeret İzni',
-    'Doğum / Babalık İzni',
-    'Evlilik İzni',
-    'Ölüm İzni',
-    'Ücretsiz İzin',
-    'İdari İzin'
-];
 
 const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onSave, initialData, isViewMode, staffList = [], currentStaffId }) => {
     const [leaveForm, setLeaveForm] = useState<any>({
@@ -73,7 +63,7 @@ const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onSave, initia
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={initialData ? (isViewMode ? 'İzin Detayı' : 'İzni Düzenle') : 'Yeni İzin Ekle'}
+            title={initialData ? (isViewMode ? 'İzin ve Görevlendirme Detayı' : 'İzin / Geçici Görevlendirme Düzenle') : 'Yeni İzin veya Geçici Görevlendirme Ekle'}
             size="2xl"
             footer={
                 !isViewMode && (
@@ -85,13 +75,13 @@ const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onSave, initia
             }
         >
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                <FormField label="İzin Türü" required>
+                <FormField label="Kayıt Türü (İzin / Geçici Görevlendirme)" required>
                     <CustomSelect
                         value={leaveForm.type}
                         onChange={val => setLeaveForm({ ...leaveForm, type: val as string })}
-                        options={LEAVE_TYPES.map(t => ({ value: t, label: t }))}
+                        options={STAFF_LEAVE_TYPE_OPTIONS}
                         disabled={isViewMode}
-                        placeholder="İzin Türü Seçiniz"
+                        placeholder="İzin veya Geçici Görevlendirme Türü Seçiniz"
                     />
                 </FormField>
 
@@ -126,11 +116,7 @@ const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onSave, initia
                         <CustomSelect
                             value={leaveForm.status}
                             onChange={val => setLeaveForm({ ...leaveForm, status: val as string })}
-                            options={[
-                                { value: 'Planlandı', label: 'Planlandı' },
-                                { value: 'Onaylandı', label: 'Onaylandı' },
-                                { value: 'İptal Edildi', label: 'İptal Edildi' }
-                            ]}
+                            options={STAFF_LEAVE_STATUS_OPTIONS}
                             disabled={isViewMode}
                         />
                     </FormField>

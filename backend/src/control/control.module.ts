@@ -9,7 +9,7 @@ import { NotificationModule } from '../common/notification/notification.module';
 @Module({
     imports: [NotificationModule],
     controllers: [ControlController],
-    providers: [ControlService, PrismaService, AuditLogService, ControlCronService],
+    providers: [ControlService, AuditLogService, ControlCronService],
     exports: [ControlService],
 })
 export class ControlModule {}

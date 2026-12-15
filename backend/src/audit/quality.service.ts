@@ -616,6 +616,9 @@ export class QualityService {
     async addReviewItem(reviewId: string, data: { kontrolBasligi: string, kategori: string, sonuc?: string, bulgu?: string, oneri?: string, sorumluId?: string }, user: any) {
         const review = await this.prisma.qualityReview.findUnique({ where: { id: reviewId } });
         if (!review) throw new NotFoundException('Kalite gözden geçirmesi bulunamadı.');
+        if (review.durum === 'Tamamlandı') {
+            throw new ForbiddenException('Tamamlanmış ve mühürlenmiş kalite gözden geçirmesine yeni madde eklenemez.');
+        }
 
         // KURAL 3: "Uygun Değil" sonucu olan her madde için öneri zorunlu.
         if (data.sonuc === 'Uygun Değil' && (!data.oneri || !data.oneri.trim())) {
@@ -638,8 +641,14 @@ export class QualityService {
     }
 
     async updateReviewItem(itemId: string, data: { sonuc?: string, bulgu?: string, oneri?: string, sorumluId?: string }, user: any) {
-        const item = await this.prisma.qualityReviewItem.findUnique({ where: { id: itemId } });
+        const item = await this.prisma.qualityReviewItem.findUnique({
+            where: { id: itemId },
+            include: { review: true }
+        });
         if (!item) throw new NotFoundException('Gözden geçirme maddesi bulunamadı.');
+        if (item.review?.durum === 'Tamamlandı') {
+            throw new ForbiddenException('Tamamlanmış ve mühürlenmiş kalite gözden geçirmesi maddeleri değiştirilemez.');
+        }
 
         const targetSonuc = data.sonuc !== undefined ? data.sonuc : item.sonuc;
         const targetOneri = data.oneri !== undefined ? data.oneri : item.oneri;
@@ -666,6 +675,9 @@ export class QualityService {
             include: { items: true }
         });
         if (!review) throw new NotFoundException('Kalite gözden geçirmesi bulunamadı.');
+        if (review.durum === 'Tamamlandı') {
+            throw new BadRequestException('Bu kalite gözden geçirmesi zaten tamamlanmıştır.');
+        }
 
         // KURAL 3 kontrolü: Herhangi bir madde "Uygun Değil" ise önerisi var mı?
         const invalidItem = review.items.find(i => i.sonuc === 'Uygun Değil' && (!i.oneri || !i.oneri.trim()));

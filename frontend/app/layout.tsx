@@ -6,7 +6,7 @@ import { ToastProvider } from '@/components/Toast'
 import { ModalProvider } from '@/context/ModalContext'
 import { GlobalModalPresenter } from '@/components/modals/GlobalModalPresenter'
 import { AuthProvider } from '@/context/AuthContext'
-import { AuditTitleProvider } from '@/context/AuditTitleContext'
+import { PageTitleProvider } from '@/context/PageTitleContext'
 
 const poppins = localFont({
     src: [
@@ -41,8 +41,8 @@ const poppins = localFont({
 })
 
 export const metadata: Metadata = {
-    title: 'İç Sistemler Platformu - Teftiş Kurulu Modülü',
-    description: 'Entegre Risk, Denetim ve Yaptırım Yönetimi',
+    title: 'Emlak Katılım Tasarruf Finansman AŞ — İç Sistemler Platformu',
+    description: 'Entegre Teftiş, İç Kontrol, Risk ve Yaptırım Yönetimi',
 }
 
 export default function RootLayout({
@@ -54,7 +54,7 @@ export default function RootLayout({
         <html lang="tr" suppressHydrationWarning>
             <body className={`${poppins.variable} font-sans antialiased text-main-text bg-gray-50`}>
                 <AuthProvider>
-                    <AuditTitleProvider>
+                    <PageTitleProvider>
                         <ToastProvider>
                             <ModalProvider>
                                 <LayoutWrapper>
@@ -63,7 +63,7 @@ export default function RootLayout({
                                 <GlobalModalPresenter />
                             </ModalProvider>
                         </ToastProvider>
-                    </AuditTitleProvider>
+                    </PageTitleProvider>
                 </AuthProvider>
             </body>
         </html>

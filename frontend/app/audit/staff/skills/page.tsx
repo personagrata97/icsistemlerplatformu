@@ -21,7 +21,7 @@ import Badge from '@/components/ui/Badge';
 import EntityIcon from '@/components/ui/EntityIcon';
 import { EntityType } from '@/lib/entity-config';
 import PageHeader from '@/components/ui/PageHeader';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Tooltip from '@/components/ui/Tooltip';
 import EmptyState from '@/components/ui/EmptyState';
 import Timeline, { TimelineEvent, TimelineActionType } from '@/components/ui/Timeline';
@@ -38,6 +38,7 @@ const normalizeName = (name: string) => {
 
 import { getPhotoUrl, calculateDynamicSkills } from '@/lib/audit-utils';
 import RatingStars from '@/components/ui/RatingStars';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface SkillRatings {
     risk_assessment: number; // Risk ve Kontrol Güvence (COSO/COBIT)
@@ -60,31 +61,31 @@ const SKILL_LABELS: Record<keyof SkillRatings, { label: string; shortLabel: stri
         label: 'Risk Yönetimi ve İç Kontrol',
         shortLabel: 'Risk ve İç Kontrol',
         entityType: 'SKILL_RISK',
-        desc: 'İç kontrol çerçeveleri (COSO), risk değerlendirme, süreç analizi ve suistimal (fraud) riskleri yetkinliği'
+        desc: 'İç kontrol çerçeveleri, risk değerlendirme, süreç analizi ve suistimal riskleri yetkinliği.'
     },
     it_audit: {
         label: 'Bilgi Sistemleri ve Siber Güvenlik',
         shortLabel: 'BT ve Siber Güvenlik',
         entityType: 'SKILL_IT',
-        desc: 'BT genel kontrolleri (COBIT), bilgi güvenliği standartları (ISO 27001) ve uygulama kontrolleri (ITAC)'
+        desc: 'Bilgi teknolojileri genel kontrolleri, bilgi güvenliği standartları ve uygulama kontrolleri yetkinliği.'
     },
     financial_audit: {
         label: 'Finansal, Operasyonel ve Uyum Denetimi',
         shortLabel: 'Finansal ve Uyum',
         entityType: 'SKILL_FINANCE',
-        desc: 'Finansal tablo analizi, operasyonel süreç denetimleri ve yasal mevzuata uyum'
+        desc: 'Finansal tablo analizi, tasarruf finansman operasyonel süreç denetimleri ve yasal mevzuata uyum.'
     },
     data_analysis: {
-        label: 'Veri Analitiği ve CAATs',
+        label: 'Veri Analitiği ve Denetim Teknikleri',
         shortLabel: 'Veri Analitiği',
         entityType: 'SKILL_DATA',
-        desc: 'Bilgisayar Destekli Denetim Teknikleri (CAATs), SQL/Python ile veri madenciliği ve sonuç görselleştirme'
+        desc: 'Bilgisayar destekli denetim teknikleri, veri madenciliği ve sonuç görselleştirme yetkinliği.'
     },
     reporting_english: {
         label: 'Raporlama ve İletişim',
         shortLabel: 'Raporlama ve İletişim',
         entityType: 'SKILL_REPORT',
-        desc: 'IIA standartlarına uygun denetim bulgusu/raporu yazımı ve üst yönetim iletişim becerileri'
+        desc: 'İç denetim metodolojisine uygun denetim bulgusu ve raporu yazımı ile üst yönetim iletişim becerileri.'
     }
 };
 
@@ -137,7 +138,7 @@ function SkillsMatrixPageContent() {
             setStaffList(data?.items || (Array.isArray(data) ? data : []));
         } catch (error) {
             console.error('Personel yetkinlik verisi yüklenemedi:', error);
-            showToast('Personel listesi yüklenirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Personel listesi yüklenirken hata oluştu.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -266,7 +267,7 @@ function SkillsMatrixPageContent() {
         const userName = user?.displayName || (user as any)?.name || user?.username || '';
         const normUser = normalizeName(userName);
         const normStaff = normalizeName(row.name || '');
-        return isIdMatch || Boolean(normUser && normStaff && (normUser.includes(normStaff) || normStaff.includes(normUser)));
+        return isIdMatch || Boolean(normUser && normStaff && normUser === normStaff);
     };
 
     const renderSkillCell = (row: AuditStaff, skillKey: keyof ReturnType<typeof calculateDynamicSkills>) => {
@@ -433,21 +434,22 @@ function SkillsMatrixPageContent() {
                         Dinamik Yetkinlik Değerlendirmesi
                     </h4>
                     <p className="text-sm text-indigo-800/80 leading-relaxed max-w-none">
-                        Personelin yetkinlik seviyeleri; yöneticiler tarafından atanan temel değerlendirme puanlarına ek olarak, tamamlanan <strong>Mesleki Eğitimler (CPE)</strong> ve <strong>Kıdem/Ünvan</strong> durumu dikkate alınarak sistem tarafından otomatik olarak güncellenmektedir. Hesaplama detaylarını görmek için tablodaki seviye etiketlerinin üzerine gelebilirsiniz.
+                        Personelin yetkinlik seviyeleri; yöneticiler tarafından atanan temel değerlendirme puanlarına ek olarak, tamamlanan <strong>Mesleki Eğitimler (CPE)</strong> ve <strong>Kıdem/Unvan</strong> durumu dikkate alınarak sistem tarafından otomatik olarak güncellenmektedir. Hesaplama detaylarını görmek için tablodaki seviye etiketlerinin üzerine gelebilirsiniz.
                     </p>
                 </div>
             </div>
 
             <PageToolbar
-                searchPlaceholder="Personel veya ünvan ara..."
+                searchPlaceholder="Personel veya unvan ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 showExportButton={true}
                 onExportClick={() => auditApi.exportToExcel(filteredStaff, 'Yetkinlik_Matrisi')}
                 filters={
-                    <FilterDropdown
-                        activeCount={(selectedSkillFilter ? (selectedLevelFilter ? 2 : 1) : 0) + (selectedTitleFilter.length > 0 ? 1 : 0) + (selectedStaffFilter.length > 0 ? 1 : 0)}
+                    <DataFilterPanel
+                        data={staffList}
+                        extraActiveCount={selectedSkillFilter ? (selectedLevelFilter ? 2 : 1) : 0}
                         onClear={() => {
                             setSelectedSkillFilter('');
                             setSelectedLevelFilter('');
@@ -455,54 +457,58 @@ function SkillsMatrixPageContent() {
                             setSelectedStaffFilter([]);
                             setSearchTerm('');
                         }}
-                    >
-                        <CustomSelect
-                            label="Personel Filtresi"
-                            options={staffList.map(s => ({ value: s.id, label: s.name }))}
-                            value={selectedStaffFilter}
-                            onChange={(val) => setSelectedStaffFilter(val as string[])}
-                            isMulti
-                            showSearch
-                            placeholder="Personel seçiniz..."
-                        />
-                        <CustomSelect
-                            label="Ünvan"
-                            options={TITLES.map(t => ({ value: t, label: t }))}
-                            value={selectedTitleFilter}
-                            onChange={(val) => setSelectedTitleFilter(val as string[])}
-                            isMulti
-                            placeholder="Ünvan seçiniz..."
-                        />
-                        <CustomSelect
-                            label="Yetkinlik Alanı"
-                            placeholder="Tüm Yetkinlikler"
-                            options={[
-                                ...Object.entries(SKILL_LABELS).map(([key, value]) => ({
-                                    value: key,
-                                    label: value.label
-                                }))
-                            ]}
-                            value={selectedSkillFilter}
-                            onChange={(val) => {
-                                setSelectedSkillFilter(val as string);
-                                if (!val) setSelectedLevelFilter('');
-                            }}
-                        />
-                        {selectedSkillFilter && (
-                            <CustomSelect
-                                label="Yetkinlik Seviyesi"
-                                placeholder="Tüm Seviyeler"
-                                options={[
-                                    { value: '1', label: 'Temel ve Üzeri' },
-                                    { value: '2', label: 'Orta ve Üzeri' },
-                                    { value: '3', label: 'İleri ve Üzeri' },
-                                    { value: '4', label: 'Uzman' }
-                                ]}
-                                value={selectedLevelFilter}
-                                onChange={(val) => setSelectedLevelFilter(val as string)}
-                            />
-                        )}
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'staff',
+                                label: 'Personel Filtresi',
+                                accessor: (s) => String(s.id),
+                                labelMap: Object.fromEntries(staffList.map(s => [String(s.id), s.name])),
+                                placeholder: 'Personel seçiniz...',
+                                value: selectedStaffFilter,
+                                onChange: setSelectedStaffFilter,
+                            },
+                            {
+                                id: 'title',
+                                label: 'Unvan',
+                                accessor: 'title',
+                                baseOptions: TITLES.map(t => ({ value: t, label: t })),
+                                placeholder: 'Unvan seçiniz...',
+                                value: selectedTitleFilter,
+                                onChange: setSelectedTitleFilter,
+                            },
+                        ]}
+                        extraContent={
+                            <>
+                                <CustomSelect
+                                    label="Yetkinlik Alanı"
+                                    placeholder="Tüm Yetkinlikler"
+                                    options={Object.entries(SKILL_LABELS).map(([key, value]) => ({
+                                        value: key,
+                                        label: value.label,
+                                    }))}
+                                    value={selectedSkillFilter}
+                                    onChange={(val) => {
+                                        setSelectedSkillFilter(val as string);
+                                        if (!val) setSelectedLevelFilter('');
+                                    }}
+                                />
+                                {selectedSkillFilter && (
+                                    <CustomSelect
+                                        label="Yetkinlik Seviyesi"
+                                        placeholder="Tüm Seviyeler"
+                                        options={[
+                                            { value: '1', label: 'Temel ve Üzeri' },
+                                            { value: '2', label: 'Orta ve Üzeri' },
+                                            { value: '3', label: 'İleri ve Üzeri' },
+                                            { value: '4', label: 'Uzman' },
+                                        ]}
+                                        value={selectedLevelFilter}
+                                        onChange={(val) => setSelectedLevelFilter(val as string)}
+                                    />
+                                )}
+                            </>
+                        }
+                    />
                 }
             />
 
@@ -515,6 +521,7 @@ function SkillsMatrixPageContent() {
                 itemsPerPage={15}
                 itemUnit="personel"
                 searchTerm={searchTerm}
+                hasActiveFilters={Boolean(selectedSkillFilter || selectedTitleFilter.length > 0 || selectedStaffFilter.length > 0)}
                 onClearFilters={() => {
                     setSearchTerm('');
                     setSelectedSkillFilter('');
@@ -550,14 +557,22 @@ function SkillsMatrixPageContent() {
                         <div className="flex items-center gap-3 p-4 bg-slate-50 border border-slate-100 rounded-xl">
                             <div className="w-12 h-12 rounded-full bg-white border-2 border-primary/20 flex items-center justify-center text-primary font-bold text-xl shadow-sm overflow-hidden shrink-0">
                                 {getPhotoUrl(selectedStaff.photoUrl) ? (
-                                    <img src={getPhotoUrl(selectedStaff.photoUrl)!} alt={selectedStaff.name} className="w-full h-full object-cover" />
+                                    <img
+                                        src={getPhotoUrl(selectedStaff.photoUrl)!}
+                                        alt={selectedStaff.name || selectedStaff.displayName || `${selectedStaff.firstName || ''} ${selectedStaff.lastName || ''}`.trim() || 'Personel'}
+                                        className="w-full h-full object-cover"
+                                    />
                                 ) : (
-                                    selectedStaff.name.substring(0, 2).toUpperCase()
+                                    (selectedStaff.name || selectedStaff.displayName || `${selectedStaff.firstName || ''} ${selectedStaff.lastName || ''}`.trim() || 'PE')
+                                        .substring(0, 2)
+                                        .toLocaleUpperCase('tr-TR')
                                 )}
                             </div>
                             <div>
-                                <div className="font-bold text-gray-900 text-lg">{selectedStaff.name}</div>
-                                <div className="text-sm text-gray-500">{selectedStaff.title}</div>
+                                <div className="font-bold text-gray-900 text-lg">
+                                    {selectedStaff.name || selectedStaff.displayName || `${selectedStaff.firstName || ''} ${selectedStaff.lastName || ''}`.trim() || 'Personel'}
+                                </div>
+                                <div className="text-sm text-gray-500">{selectedStaff.title || '-'}</div>
                             </div>
                         </div>
 
@@ -595,16 +610,14 @@ function SkillsMatrixPageContent() {
                                             <div className="mt-4 pl-12 pr-1 animate-in fade-in slide-in-from-top-2 duration-200">
                                                 <div className="bg-indigo-50/50 border border-indigo-100 p-3 rounded-lg relative">
                                                     <div className="absolute -top-1.5 left-6 w-3 h-3 bg-indigo-50/50 border-t border-l border-indigo-100 transform rotate-45"></div>
-                                                    <label className="block text-xs font-bold text-indigo-800 mb-1.5">
-                                                        Puan Değişikliği Gerekçesi <span className="text-red-500">*</span>
-                                                    </label>
                                                     <FormTextarea
-                                                        className="w-full text-[13px] border border-indigo-200 rounded p-2 outline-none focus:ring-2 focus:ring-indigo-400 bg-white resize-none shadow-sm"
+                                                        label="Puan Değişikliği Gerekçesi"
+                                                        required
                                                         rows={2}
                                                         placeholder={`${skill.shortLabel} yetkinliğini güncellediniz. Nedenini kısaca belirtiniz.`}
                                                         value={justifications[key] || ''}
                                                         onChange={(e) => setJustifications({...justifications, [key]: e.target.value})}
-                                                    ></FormTextarea>
+                                                    />
                                                 </div>
                                             </div>
                                         )}

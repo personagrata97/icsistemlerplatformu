@@ -59,6 +59,9 @@ export class AuthService {
         if (!user.isActive) {
             throw new UnauthorizedException('Bu hesap pasife alınmıştır. Lütfen sistem yöneticisiyle iletişime geçin.');
         }
+        if ((user as any).isDeleted) {
+            throw new UnauthorizedException('Bu hesap silinmiştir. Lütfen sistem yöneticisiyle iletişime geçin.');
+        }
 
         // ============================================
         // BRUTE-FORCE KORUMASI: Hesap kilitleme kontrolü
@@ -254,12 +257,17 @@ export class AuthService {
 
         // Kullanıcıyı bul
         const user = await this.userService.findById(refreshToken.userId);
-        if (!user || !user.isActive) {
+        if (!user || !user.isActive || (user as any).isDeleted) {
             throw new UnauthorizedException('Kullanıcı bulunamadı veya hesabı pasife alınmış.');
         }
 
-        // Eski refresh token'ı sil
-        await this.prisma.refreshToken.delete({ where: { id: refreshToken.id } });
+        // Eski refresh token'ı atomik olarak tüket (eşzamanlı replay koruması)
+        const deleted = await this.prisma.refreshToken.deleteMany({
+            where: { id: refreshToken.id }
+        });
+        if (deleted.count !== 1) {
+            throw new UnauthorizedException('Refresh token zaten kullanılmış veya geçersiz.');
+        }
 
         // Yeni token'ları oluştur
         return this.generateTokens(user);

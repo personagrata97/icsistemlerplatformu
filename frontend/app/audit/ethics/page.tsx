@@ -27,7 +27,7 @@ import Pagination from '@/components/ui/Pagination';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 import PageToolbar from '@/components/ui/PageToolbar';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import PersonCell from '@/components/ui/PersonCell';
 
 interface EthicsReport {
@@ -166,7 +166,7 @@ function EthicsPageContent() {
             loadData();
             return report;
         } catch (error) {
-            showToast('Bildirim eklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Bildirim eklenirken hata oluştu'), 'error');
             throw error;
         }
     };
@@ -182,7 +182,7 @@ function EthicsPageContent() {
             showToast(`Durum güncellendi: ${newStatus}`, 'success');
             loadData();
         } catch (error) {
-            showToast('Durum güncellerken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Durum güncellerken hata oluştu'), 'error');
         }
     };
 
@@ -248,7 +248,7 @@ function EthicsPageContent() {
 
     return (
         <>
-            <PageHeader title="Etik Bildirimler & İhbarlar" subtitle="Etik bildirimlerin alınması, inceleme süreçleri ve vaka dosyaları" />
+            <PageHeader title="Etik Bildirimler ve İhbarlar" subtitle="Etik bildirimlerin alınması, inceleme süreçleri ve vaka dosyaları" />
             <CreateEthicsReportModal
                 isOpen={showAddModal}
                 onClose={() => setShowAddModal(false)}
@@ -269,7 +269,7 @@ function EthicsPageContent() {
             <div className="mb-4">
                 <SegmentedTabs
                     tabs={[
-                        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+                        { id: 'dashboard', label: 'Genel Bakış', icon: LayoutDashboard },
                         { id: 'list', label: 'Liste', icon: List }
                     ]}
                     activeTab={viewMode}
@@ -348,36 +348,39 @@ function EthicsPageContent() {
                         showExportButton={true}
                         onExportClick={() => { auditApi.exportToExcel(items, 'Etik_Hatti_Bildirimleri'); showToast('Etik bildirimleri dışa aktarıldı', 'success'); }}
                         filters={
-                            <FilterDropdown
-                                activeCount={filterStatus.length + filterPriority.length}
+                            <DataFilterPanel
+                                data={items}
                                 onClear={clearFilters}
-                            >
-                                <CustomSelect
-                                    label="Durum"
-                                    value={filterStatus}
-                                    onChange={(v) => setFilterStatus(v as string[])}
-                                    options={[
-                                        { value: 'Yeni', label: 'Yeni' },
-                                        { value: 'İnceleniyor', label: 'İnceleniyor' },
-                                        { value: 'Kapatıldı', label: 'Kapatıldı' }
-                                    ]}
-                                    placeholder="Durum Seçiniz"
-                                    isMulti
-                                />
-                                <CustomSelect
-                                    label="Öncelik"
-                                    value={filterPriority}
-                                    onChange={(v) => setFilterPriority(v as string[])}
-                                    options={[
-                                        { value: 'Kritik', label: 'Kritik' },
-                                        { value: 'Yüksek', label: 'Yüksek' },
-                                        { value: 'Orta', label: 'Orta' },
-                                        { value: 'Düşük', label: 'Düşük' }
-                                    ]}
-                                    placeholder="Öncelik Seçiniz"
-                                    isMulti
-                                />
-                            </FilterDropdown>
+                                fields={[
+                                    {
+                                        id: 'status',
+                                        label: 'Durum',
+                                        accessor: 'status',
+                                        value: filterStatus,
+                                        onChange: setFilterStatus,
+                                        placeholder: 'Durum Seçiniz',
+                                        baseOptions: [
+                                            { value: 'Yeni', label: 'Yeni' },
+                                            { value: 'İnceleniyor', label: 'İnceleniyor' },
+                                            { value: 'Kapatıldı', label: 'Kapatıldı' },
+                                        ],
+                                    },
+                                    {
+                                        id: 'priority',
+                                        label: 'Öncelik',
+                                        accessor: 'priority',
+                                        value: filterPriority,
+                                        onChange: setFilterPriority,
+                                        placeholder: 'Öncelik Seçiniz',
+                                        baseOptions: [
+                                            { value: 'Kritik', label: 'Kritik' },
+                                            { value: 'Yüksek', label: 'Yüksek' },
+                                            { value: 'Orta', label: 'Orta' },
+                                            { value: 'Düşük', label: 'Düşük' },
+                                        ],
+                                    },
+                                ]}
+                            />
                         }
                     />
 
@@ -419,8 +422,14 @@ function EthicsPageContent() {
                                     return (
                                         <div className="flex flex-col">
                                             <div className="cell-date mb-0.5">
-                                                <Calendar size={14} className="text-gray-400 shrink-0" />
-                                                {item.created_at ? formatDate(item.created_at) : (item.date || '-')}
+                                                {(item.created_at || item.date) ? (
+                                                    <>
+                                                        <Calendar size={14} className="text-gray-400 shrink-0" />
+                                                        {item.created_at ? formatDate(item.created_at) : item.date}
+                                                    </>
+                                                ) : (
+                                                    <span className="text-slate-400">Belirtilmedi</span>
+                                                )}
                                             </div>
                                             {sla && (
                                                 <span className={`text-[10px] font-bold ${sla.color}`}>
@@ -508,10 +517,11 @@ function EthicsPageContent() {
 
 
 import RequireRole from '@/components/auth/RequireRole';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function EthicsPage() {
   return (
-    <RequireRole allowedRoles={['ADMIN', 'AUDIT_ADMIN', 'ETHICS_OFFICER', 'BOARD_CHAIRMAN', 'SUPER_ADMIN', 'AUDIT_MANAGER']}>
+    <RequireRole allowedRoles={['KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN', 'AUDIT_ADMIN', 'ETHICS_OFFICER', 'BOARD_CHAIRMAN', 'AUDIT_MANAGER']}>
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><LoadingState message="Sayfa Yükleniyor..." /></div>}>
         <EthicsPageContent />
       </Suspense>

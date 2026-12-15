@@ -32,15 +32,19 @@ export class ControlService {
 
         let total = await this.prisma.controlItem.count({ where });
 
-        // Eğer veritabanı henüz boşsa başlangıç verilerini seed et
-        if (total === 0 && !options?.search && !options?.status) {
+        // Eğer veritabanı henüz boşsa başlangıç verilerini seed et (departman filtresi aktifken tetikleme!)
+        if (total === 0 && !options?.search && !options?.status && !options?.department) {
             await this.seedInitialControls();
             total = await this.prisma.controlItem.count({ where });
         }
 
+        const allowedControlSorts = new Set(['created_at', 'updated_at', 'code', 'title', 'department', 'status', 'frequency', 'type']);
+        const safeSortBy = options?.sortBy && allowedControlSorts.has(options.sortBy) ? options.sortBy : undefined;
+        const safeSortDir = options?.sortDir === 'asc' ? 'asc' : 'desc';
+
         const items = await this.prisma.controlItem.findMany({
             where,
-            orderBy: options?.sortBy ? { [options.sortBy]: options.sortDir || 'desc' } : { created_at: 'desc' },
+            orderBy: safeSortBy ? { [safeSortBy]: safeSortDir } : { created_at: 'desc' },
             take,
             skip,
             include: {
@@ -71,23 +75,36 @@ export class ControlService {
     }
 
     async getControlStats() {
-        const total = await this.prisma.controlItem.count({ where: { isDeleted: false } });
-        const active = await this.prisma.controlItem.count({ where: { isDeleted: false, status: 'Aktif' } });
-        const tests = await this.prisma.controlTest.findMany({ where: { isDeleted: false }, select: { result: true } });
-        
-        const effectiveCount = tests.filter(t => t.result === 'ETKIN').length;
-        const partialCount = tests.filter(t => t.result === 'KISMEN_ETKIN').length;
-        const ineffectiveCount = tests.filter(t => t.result === 'ETKIN_DEGIL').length;
-        const deficienciesCount = await this.prisma.controlDeficiency.count({ where: { isDeleted: false, status: { not: 'Kapalı' } } });
+        const [total, active, tests, deficienciesCount, totalAssessments, verifiedAssessments, latestAssessment] = await Promise.all([
+            this.prisma.controlItem.count({ where: { isDeleted: false } }),
+            this.prisma.controlItem.count({ where: { isDeleted: false, status: 'Aktif' } }),
+            this.prisma.controlTest.findMany({ where: { isDeleted: false }, select: { result: true } }),
+            this.prisma.controlDeficiency.count({ where: { isDeleted: false, status: { notIn: ['Kapalı', 'Kapatıldı'] } } }),
+            this.prisma.controlSelfAssessment.count({ where: { isDeleted: false } }),
+            this.prisma.controlSelfAssessment.count({ where: { isDeleted: false, verificationResult: 'Onaylandı' } }),
+            this.prisma.controlSelfAssessment.findFirst({ where: { isDeleted: false }, orderBy: { created_at: 'desc' }, select: { created_at: true } }),
+        ]);
+
+        const effectiveCount = tests.filter(t => t.result === 'ETKIN' || t.result === 'Etkin').length;
+        const partialCount = tests.filter(t => t.result === 'KISMEN_ETKIN' || t.result === 'Kısmen Etkin').length;
+        const ineffectiveCount = tests.filter(t => t.result === 'ETKIN_DEGIL' || t.result === 'Etkin Değil').length;
+        const totalTests = tests.length;
+        const effectivenessRate = totalTests > 0 ? Number(((effectiveCount / totalTests) * 100).toFixed(1)) : 0;
+        const selfAssessmentCompletion = totalAssessments > 0 ? Math.round((verifiedAssessments / totalAssessments) * 100) : 0;
 
         return {
-            totalControls: total || 48,
-            effectiveControls: effectiveCount || 38,
-            needsImprovement: partialCount || 7,
-            ineffectiveControls: ineffectiveCount || 3,
+            totalControls: total,
+            activeControls: active,
+            totalTests,
+            effectiveControls: effectiveCount,
+            needsImprovement: partialCount,
+            ineffectiveControls: ineffectiveCount,
+            effectivenessRate,
             openDeficiencies: deficienciesCount,
-            selfAssessmentCompletion: 88,
-            lastSelfAssessmentDate: new Date().toISOString().split('T')[0],
+            selfAssessmentCompletion,
+            lastSelfAssessmentDate: latestAssessment?.created_at
+                ? latestAssessment.created_at.toISOString().split('T')[0]
+                : null,
         };
     }
 
@@ -129,10 +146,14 @@ export class ControlService {
         const where: any = { isDeleted: false };
         if (controlId) where.controlId = controlId;
 
+        const allowedTestSorts = new Set(['testDate', 'created_at', 'period', 'result', 'deviationCount', 'sampleSize']);
+        const safeSortBy = query?.sortBy && allowedTestSorts.has(query.sortBy) ? query.sortBy : undefined;
+        const safeSortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
+
         const total = await this.prisma.controlTest.count({ where });
         const items = await this.prisma.controlTest.findMany({
             where,
-            orderBy: query?.sortBy ? { [query.sortBy]: query.sortDir || 'desc' } : { testDate: 'desc' },
+            orderBy: safeSortBy ? { [safeSortBy]: safeSortDir } : { testDate: 'desc' },
             skip,
             take,
             include: {
@@ -201,12 +222,13 @@ export class ControlService {
                 targetId: control.id
             });
 
+            const resultLabel = data.result === 'ETKIN_DEGIL' ? 'Etkin Değil' : 'Kısmen Etkin';
             await this.notificationService.notifyByRole('Kontrol Yöneticisi', {
                 title: 'Kontrol Testi Başarısız',
-                description: `${control.code} numaralı kontrol testi "Etkin Değil" sonuçlandı ve otomatik eksiklik kaydı oluşturuldu.`,
+                description: `${control.code} numaralı kontrol testi "${resultLabel}" sonuçlandı ve otomatik eksiklik kaydı oluşturuldu.`,
                 type: 'error',
                 module: 'control',
-                link: `/control/deficiencies/${autoDeficiency.id}`
+                link: `/control/deficiencies?id=${autoDeficiency.id}`
             });
         }
 
@@ -229,10 +251,14 @@ export class ControlService {
         if (filters?.severity && filters.severity !== 'ALL') where.severity = filters.severity;
         if (filters?.department && filters.department !== 'ALL') where.responsibleUnit = filters.department;
 
+        const allowedDefSorts = new Set(['created_at', 'updated_at', 'code', 'title', 'severity', 'status', 'dueDate', 'responsibleUnit']);
+        const safeSortBy = query?.sortBy && allowedDefSorts.has(query.sortBy) ? query.sortBy : undefined;
+        const safeSortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
+
         const total = await this.prisma.controlDeficiency.count({ where });
         const items = await this.prisma.controlDeficiency.findMany({
             where,
-            orderBy: query?.sortBy ? { [query.sortBy]: query.sortDir || 'desc' } : { created_at: 'desc' },
+            orderBy: safeSortBy ? { [safeSortBy]: safeSortDir } : { created_at: 'desc' },
             skip,
             take,
             include: {
@@ -246,9 +272,25 @@ export class ControlService {
     }
 
     // ─── MUTABAKAT & TEBLİĞ İŞ AKIŞI ─────────────────────────────────────
+    private assertNotClosed(def: any) {
+        if (['Kapalı', 'Kapatıldı', 'İptal'].includes(def?.status)) {
+            throw new BadRequestException('Kapatılmış veya iptal edilmiş kontrol eksikliği üzerinde değişiklik yapılamaz.');
+        }
+    }
+
+    private assertDepartmentOwnership(def: any, actorDepartment?: string) {
+        if (!actorDepartment) return;
+        const normActor = actorDepartment.trim().toLocaleLowerCase('tr-TR');
+        const normUnit = (def?.responsibleUnit || def?.control?.department || '').trim().toLocaleLowerCase('tr-TR');
+        if (!normUnit || normActor !== normUnit) {
+            throw new ForbiddenException('Yalnızca kendi biriminize ait kontrol eksiklikleri üzerinde işlem yapabilirsiniz.');
+        }
+    }
+
     async sendToConciliation(deficiencyId: string, userId: string) {
         const def = await this.prisma.controlDeficiency.findUnique({ where: { id: deficiencyId } });
         if (!def) throw new NotFoundException('Eksiklik kaydı bulunamadı');
+        this.assertNotClosed(def);
 
         const updated = await this.prisma.controlDeficiency.update({
             where: { id: deficiencyId },
@@ -275,15 +317,23 @@ export class ControlService {
             description: `${def.code || def.id} numaralı kontrol eksikliği biriminize mutabakat için gönderildi.`,
             type: 'warning',
             module: 'control',
-            link: `/control/deficiencies/${def.id}`
+            link: `/control/deficiencies?id=${def.id}`
         });
 
         return updated;
     }
 
-    async submitUnitResponse(deficiencyId: string, response: 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR', reason: string, userId: string) {
-        const def = await this.prisma.controlDeficiency.findUnique({ where: { id: deficiencyId }, include: { test: true } });
+    async submitUnitResponse(
+        deficiencyId: string,
+        response: 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR',
+        reason: string,
+        userId: string,
+        actorDepartment?: string
+    ) {
+        const def = await this.prisma.controlDeficiency.findUnique({ where: { id: deficiencyId }, include: { test: true, control: true } });
         if (!def) throw new NotFoundException('Eksiklik kaydı bulunamadı');
+        this.assertNotClosed(def);
+        this.assertDepartmentOwnership(def, actorDepartment);
 
         const updated = await this.prisma.controlDeficiency.update({
             where: { id: deficiencyId },
@@ -312,14 +362,54 @@ export class ControlService {
                 description: `${def.code || def.id} eksikliği için ${def.responsibleUnit} birimi yanıt verdi: ${response}`,
                 type: 'info',
                 module: 'control',
-                link: `/control/deficiencies/${def.id}`
+                link: `/control/deficiencies?id=${def.id}`
             });
         }
 
         return updated;
     }
 
+    async submitUnitActionPlan(
+        deficiencyId: string,
+        actionPlan: string,
+        dueDate: string | undefined,
+        userId: string,
+        actorDepartment?: string
+    ) {
+        const def = await this.prisma.controlDeficiency.findUnique({ where: { id: deficiencyId }, include: { control: true } });
+        if (!def) throw new NotFoundException('Eksiklik kaydı bulunamadı');
+        this.assertNotClosed(def);
+        this.assertDepartmentOwnership(def, actorDepartment);
+
+        if (!actionPlan || !actionPlan.trim()) {
+            throw new BadRequestException('Aksiyon planı metni zorunludur.');
+        }
+
+        const updated = await this.prisma.controlDeficiency.update({
+            where: { id: deficiencyId },
+            data: {
+                actionPlan: actionPlan.trim(),
+                dueDate: dueDate ? new Date(dueDate) : def.dueDate,
+                status: 'Aksiyonda',
+            }
+        });
+
+        await this.auditLogService.createLog({
+            user: userId,
+            action: 'BIRIM_AKSIYON_PLANI_GIRILDI',
+            details: `${def.code || deficiencyId} için birim aksiyon planı kaydedildi.`,
+            targetType: 'Control',
+            targetId: def.controlId
+        });
+
+        return updated;
+    }
+
     async decideConciliation(deficiencyId: string, decision: 'UZLASILDI' | 'UST_YONETIM', reason: string, userId: string) {
+        const existing = await this.prisma.controlDeficiency.findUnique({ where: { id: deficiencyId } });
+        if (!existing) throw new NotFoundException('Eksiklik kaydı bulunamadı');
+        this.assertNotClosed(existing);
+
         const updated = await this.prisma.controlDeficiency.update({
             where: { id: deficiencyId },
             data: {
@@ -344,6 +434,7 @@ export class ControlService {
     async officiallyNotify(deficiencyId: string, userId: string) {
         const def = await this.prisma.controlDeficiency.findUnique({ where: { id: deficiencyId } });
         if (!def) throw new NotFoundException('Eksiklik kaydı bulunamadı');
+        this.assertNotClosed(def);
 
         const updated = await this.prisma.controlDeficiency.update({
             where: { id: deficiencyId },
@@ -367,13 +458,29 @@ export class ControlService {
             description: `${def.code || def.id} numaralı eksiklik biriminize tebliğ edilmiştir. Aksiyon süreci başlamıştır.`,
             type: 'error',
             module: 'control',
-            link: `/control/deficiencies/${def.id}`
+            link: `/control/deficiencies?id=${def.id}`
         });
 
         return updated;
     }
 
-    async uploadEvidence(deficiencyId: string, fileName: string, description: string, userId: string, filePath?: string) {
+    async uploadEvidence(
+        deficiencyId: string,
+        fileName: string,
+        description: string,
+        userId: string,
+        filePath?: string,
+        actorDepartment?: string
+    ) {
+        const def = await this.prisma.controlDeficiency.findUnique({ where: { id: deficiencyId }, include: { control: true } });
+        if (!def) throw new NotFoundException('Eksiklik kaydı bulunamadı');
+        this.assertNotClosed(def);
+        this.assertDepartmentOwnership(def, actorDepartment);
+
+        if (filePath && (filePath.includes('..') || /^https?:\/\//i.test(filePath) || filePath.includes('\\'))) {
+            throw new BadRequestException('Geçersiz dosya yolu.');
+        }
+
         const evidence = await this.prisma.controlActionEvidence.create({
             data: {
                 deficiencyId,
@@ -439,6 +546,7 @@ export class ControlService {
     async updateDeficiencyStatus(id: string, status: string, userId: string, actionPlan?: string) {
         const def = await this.prisma.controlDeficiency.findUnique({ where: { id } });
         if (!def) throw new NotFoundException('Kontrol eksikliği bulunamadı');
+        this.assertNotClosed(def);
 
         const updated = await this.prisma.controlDeficiency.update({
             where: { id },
@@ -466,10 +574,14 @@ export class ControlService {
         const where: any = { isDeleted: false };
         if (department) where.department = department;
 
+        const allowedSaSorts = new Set(['created_at', 'updated_at', 'department', 'period', 'selfRating', 'verificationResult']);
+        const safeSortBy = query?.sortBy && allowedSaSorts.has(query.sortBy) ? query.sortBy : undefined;
+        const safeSortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
+
         const total = await this.prisma.controlSelfAssessment.count({ where });
         const items = await this.prisma.controlSelfAssessment.findMany({
             where,
-            orderBy: query?.sortBy ? { [query.sortBy]: query.sortDir || 'desc' } : { created_at: 'desc' },
+            orderBy: safeSortBy ? { [safeSortBy]: safeSortDir } : { created_at: 'desc' },
             skip,
             take,
             include: {
@@ -510,6 +622,14 @@ export class ControlService {
     }
 
     async verifySelfAssessment(id: string, result: 'Onaylandı' | 'Revize İste' | 'Reddedildi', verifierId: string, verifierName: string) {
+        if (typeof (this.prisma.controlSelfAssessment as any).findUnique === 'function') {
+            const existing = await this.prisma.controlSelfAssessment.findUnique({ where: { id } });
+            if (!existing || existing.isDeleted) throw new NotFoundException('Öz değerlendirme kaydı bulunamadı.');
+            if (existing.verificationResult === 'Onaylandı') {
+                throw new BadRequestException('Onaylanmış (mühürlenmiş) öz değerlendirme kaydı tekrar değiştirilemez.');
+            }
+        }
+
         const updated = await this.prisma.controlSelfAssessment.update({
             where: { id },
             data: {
@@ -529,6 +649,324 @@ export class ControlService {
         });
 
         return updated;
+    }
+
+    // ─── İÇ KONTROL KADRO, EĞİTİM, TAKVİM, EFOR & BAĞIMSIZLIK ─────────
+    async getControlStaff() {
+        const users = await this.prisma.user.findMany({
+            where: {
+                isDeleted: false,
+                OR: [
+                    { department: { contains: 'Kontrol' } },
+                    { department: { contains: 'Uyum' } },
+                    {
+                        roles: {
+                            some: {
+                                role: {
+                                    code: {
+                                        in: ['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN', 'KONTROL_YONETICISI', 'KONTROL_UZMANI']
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ]
+            },
+            select: {
+                id: true,
+                username: true,
+                displayName: true,
+                email: true,
+                department: true,
+                title: true,
+                phoneNumber: true,
+                registerNumber: true,
+                jobStartDate: true,
+                isActive: true,
+                skills: true,
+                certifications: true,
+                roles: { include: { role: { select: { code: true, name: true } } } },
+                trainings: { where: { isDeleted: false }, orderBy: { startDate: 'desc' } },
+                leaves: { where: { isDeleted: false }, orderBy: { startDate: 'desc' } },
+                declarations: { orderBy: { declaredAt: 'desc' }, take: 5 },
+            },
+            orderBy: { displayName: 'asc' }
+        });
+
+        return users.map((u) => {
+            const cpeHours = (u.trainings || []).reduce((acc, t) => acc + Number(t.hours || 0), 0);
+            const activeLeaves = (u.leaves || []).filter((l) => l.status !== 'İptal Edildi');
+            const latestDecl = u.declarations?.[0] || null;
+            return {
+                id: u.id,
+                userId: u.id,
+                username: u.username,
+                name: u.displayName,
+                displayName: u.displayName,
+                email: u.email,
+                department: u.department || 'İç Kontrol ve Uyum Müdürlüğü',
+                title: u.title || 'İç Kontrol Uzmanı',
+                phone: u.phoneNumber || '',
+                phoneNumber: u.phoneNumber || '',
+                registerNumber: u.registerNumber || '',
+                jobStartDate: u.jobStartDate || '',
+                hireDate: u.jobStartDate || '',
+                isActive: u.isActive,
+                status: u.isActive ? 'Aktif' : 'Pasif',
+                skills: u.skills,
+                certifications: u.certifications,
+                roles: u.roles.map((r) => r.role.code),
+                trainings: u.trainings,
+                leaves: activeLeaves,
+                cpeHours,
+                latestDeclaration: latestDecl,
+            };
+        });
+    }
+
+    async createControlStaff(data: any, actorId: string) {
+        const displayName = (data.displayName || data.name || `${data.firstName || ''} ${data.lastName || ''}`).trim();
+        if (!displayName) throw new BadRequestException('Ad Soyad zorunludur.');
+
+        const trMap: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', İ: 'i', ö: 'o', ş: 's', ü: 'u', Ç: 'c', Ğ: 'g', Ö: 'o', Ş: 's', Ü: 'u' };
+        const baseUsername = (data.username || displayName)
+            .split('')
+            .map((ch: string) => trMap[ch] || ch)
+            .join('')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '.')
+            .replace(/^\.+|\.+$/g, '') || `kontrol_${Date.now()}`;
+
+        const existing = await this.prisma.user.findUnique({ where: { username: baseUsername } });
+        const username = existing ? `${baseUsername}.${Date.now().toString().slice(-4)}` : baseUsername;
+
+        const created = await this.prisma.user.create({
+            data: {
+                username,
+                displayName,
+                email: data.email || `${username}@emlakkatilimtfs.com.tr`,
+                department: data.department || 'İç Kontrol ve Uyum Müdürlüğü',
+                title: data.title || 'İç Kontrol Uzmanı',
+                phoneNumber: data.phoneNumber || data.phone || null,
+                registerNumber: data.registerNumber || data.employeeId || null,
+                jobStartDate: data.jobStartDate || data.hireDate || new Date().toISOString().split('T')[0],
+                isActive: data.isActive !== false && data.status !== 'Pasif',
+            }
+        });
+
+        const targetRoleCode = data.roleCode || 'CONTROL_OFFICER';
+        const role = await this.prisma.role.findFirst({
+            where: { code: { in: [targetRoleCode, 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN'] } }
+        });
+        if (role) {
+            await this.prisma.userRole.create({ data: { userId: created.id, roleId: role.id } }).catch(() => {});
+        }
+
+        await this.auditLogService.createLog({
+            user: actorId,
+            action: 'KONTROL_PERSONELI_EKLENDI',
+            details: `İç Kontrol ve Uyum Müdürlüğü kadrosuna yeni personel eklendi: ${created.displayName}`,
+            targetType: 'ControlStaff',
+            targetId: created.id,
+        });
+
+        return created;
+    }
+
+    async updateControlStaff(id: string, data: any, actorId: string) {
+        const user = await this.prisma.user.findUnique({ where: { id } });
+        if (!user || user.isDeleted) throw new NotFoundException('Personel bulunamadı.');
+
+        const updateData: any = {};
+        if (data.displayName || data.name) updateData.displayName = data.displayName || data.name;
+        if (data.email !== undefined) updateData.email = data.email;
+        if (data.title !== undefined) updateData.title = data.title;
+        if (data.department !== undefined) updateData.department = data.department;
+        if (data.phoneNumber !== undefined || data.phone !== undefined) updateData.phoneNumber = data.phoneNumber ?? data.phone;
+        if (data.registerNumber !== undefined) updateData.registerNumber = data.registerNumber;
+        if (data.jobStartDate !== undefined || data.hireDate !== undefined) updateData.jobStartDate = data.jobStartDate ?? data.hireDate;
+        if (data.isActive !== undefined) updateData.isActive = Boolean(data.isActive);
+        if (data.status !== undefined) updateData.isActive = data.status !== 'Pasif';
+        if (data.skills !== undefined) {
+            updateData.skills = typeof data.skills === 'string' ? data.skills : JSON.stringify(data.skills);
+        }
+
+        const updated = await this.prisma.user.update({ where: { id }, data: updateData });
+
+        await this.auditLogService.createLog({
+            user: actorId,
+            action: 'KONTROL_PERSONELI_GUNCELLENDI',
+            details: `İç Kontrol personeli güncellendi: ${updated.displayName}${data.justification ? ` — Gerekçe: ${data.justification}` : ''}`,
+            targetType: 'ControlStaff',
+            targetId: id,
+        });
+
+        return updated;
+    }
+
+    async addControlStaffTraining(staffId: string, data: any, actorId: string) {
+        const user = await this.prisma.user.findUnique({ where: { id: staffId } });
+        if (!user || user.isDeleted) throw new NotFoundException('Personel bulunamadı.');
+
+        const startDate = new Date(data.startDate || data.date || new Date());
+        const endDate = new Date(data.endDate || data.startDate || data.date || new Date());
+        const training = await this.prisma.userTraining.create({
+            data: {
+                userId: staffId,
+                name: data.name || data.title || 'Mesleki Eğitim',
+                provider: data.provider || 'Kurum İçi',
+                startDate: isNaN(startDate.getTime()) ? new Date() : startDate,
+                endDate: isNaN(endDate.getTime()) ? new Date() : endDate,
+                hours: Number(data.hours || data.cpeHours || 0),
+                status: data.status || 'Tamamlandı',
+                description: data.description || data.notes || null,
+            }
+        });
+
+        await this.auditLogService.createLog({
+            user: actorId,
+            action: 'KONTROL_EGITIM_EKLENDI',
+            details: `${user.displayName} için eğitim kaydı eklendi: ${training.name} (${training.hours || 0} saat)`,
+            targetType: 'ControlStaff',
+            targetId: staffId,
+        });
+
+        return training;
+    }
+
+    async getControlTimesheets() {
+        const staff = await this.getControlStaff();
+        const userIds = staff.map((s) => s.id);
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const startStr = thirtyDaysAgo.toISOString().split('T')[0];
+
+        const [timesheets, tests] = await Promise.all([
+            userIds.length > 0
+                ? this.prisma.auditTimesheet.findMany({
+                    where: { userId: { in: userIds }, date: { gte: startStr } },
+                    orderBy: { date: 'desc' }
+                })
+                : [],
+            this.prisma.controlTest.findMany({
+                where: { isDeleted: false, testDate: { gte: thirtyDaysAgo } },
+                select: { testerId: true, testDate: true, controlId: true }
+            }),
+        ]);
+
+        return staff.map((s) => {
+            const userEntries = timesheets.filter((t) => t.userId === s.id);
+            const totalHours = userEntries.reduce((acc, e) => acc + Number(e.hours || 0), 0);
+            const adminHours = userEntries
+                .filter((e) => e.activityType === 'İdari / İzin' || e.activityType === 'Eğitim')
+                .reduce((acc, e) => acc + Number(e.hours || 0), 0);
+            const controlHours = Math.max(0, totalHours - adminHours);
+            const testCount = tests.filter((t) => t.testerId === s.id).length;
+            const pendingCount = userEntries.filter((e) => e.status === 'Onay Bekliyor').length;
+            const approvedCount = userEntries.filter((e) => e.status === 'Onaylandı').length;
+            let status = 'Kayıt Yok';
+            if (pendingCount > 0) status = 'Onay Bekliyor';
+            else if (approvedCount > 0) status = 'Onaylandı';
+            else if (totalHours > 0) status = 'Gönderildi';
+
+            return {
+                id: s.id,
+                name: s.name,
+                title: s.title,
+                department: s.department,
+                totalHours: Math.round(totalHours * 10) / 10,
+                controlHours: Math.round(controlHours * 10) / 10,
+                adminHours: Math.round(adminHours * 10) / 10,
+                testCount,
+                status,
+            };
+        });
+    }
+
+    // ─── İÇ KONTROL ÇÖP KUTUSU (GERÇEK SOFT-DELETE VERİTABANI) ────────
+    async getControlTrash() {
+        const [controls, tests, deficiencies, assessments] = await Promise.all([
+            this.prisma.controlItem.findMany({ where: { isDeleted: true }, orderBy: { deletedAt: 'desc' }, take: 100 }),
+            this.prisma.controlTest.findMany({ where: { isDeleted: true }, include: { control: { select: { code: true, title: true } } }, orderBy: { deletedAt: 'desc' }, take: 100 }),
+            this.prisma.controlDeficiency.findMany({ where: { isDeleted: true }, orderBy: { deletedAt: 'desc' }, take: 100 }),
+            this.prisma.controlSelfAssessment.findMany({ where: { isDeleted: true }, include: { control: { select: { code: true, title: true } } }, orderBy: { deletedAt: 'desc' }, take: 100 }),
+        ]);
+
+        return [
+            ...controls.map((c) => ({ id: c.id, entityType: 'control', type: 'Kontrol Noktası', code: c.code, title: c.title, deletedBy: c.deletedById || 'Sistem', deletedAt: c.deletedAt || c.updated_at, reason: c.deleteReason || '-' })),
+            ...tests.map((t) => ({ id: t.id, entityType: 'test', type: 'Kontrol Testi', code: t.control?.code || t.id.slice(0, 8), title: `${t.control?.title || 'Test'} (${t.period})`, deletedBy: t.deletedById || 'Sistem', deletedAt: t.deletedAt || t.updated_at, reason: t.deleteReason || '-' })),
+            ...deficiencies.map((d) => ({ id: d.id, entityType: 'deficiency', type: 'Kontrol Eksikliği', code: d.code || d.id.slice(0, 8), title: d.title, deletedBy: d.deletedById || 'Sistem', deletedAt: d.deletedAt || d.updated_at, reason: d.deleteReason || '-' })),
+            ...assessments.map((a) => ({ id: a.id, entityType: 'assessment', type: 'Öz Değerlendirme (RCSA)', code: a.control?.code || a.period, title: `${a.department} — ${a.control?.title || a.period}`, deletedBy: a.deletedById || 'Sistem', deletedAt: a.deletedAt || a.updated_at, reason: a.deleteReason || '-' })),
+        ];
+    }
+
+    async restoreControlTrashItem(entityType: string, id: string, actorId: string) {
+        const data = { isDeleted: false, deletedAt: null, deletedById: null, deleteReason: null };
+        if (entityType === 'control') await this.prisma.controlItem.update({ where: { id }, data });
+        else if (entityType === 'test') await this.prisma.controlTest.update({ where: { id }, data });
+        else if (entityType === 'deficiency') await this.prisma.controlDeficiency.update({ where: { id }, data });
+        else if (entityType === 'assessment') await this.prisma.controlSelfAssessment.update({ where: { id }, data });
+        else throw new BadRequestException('Geçersiz kayıt türü.');
+
+        await this.auditLogService.createLog({
+            user: actorId,
+            action: 'KONTROL_KAYIT_GERI_YUKLENDI',
+            details: `Çöp kutusundan kayıt geri yüklendi (${entityType}:${id})`,
+            targetType: 'Control',
+            targetId: id,
+        });
+        return { restored: true, id, entityType };
+    }
+
+    async permanentDeleteControlTrashItem(entityType: string, id: string, actorId: string) {
+        if (entityType === 'control') {
+            const rec = await this.prisma.controlItem.findFirst({ where: { id, isDeleted: true } });
+            if (!rec) throw new NotFoundException('Silinmiş kontrol kaydı bulunamadı.');
+            await this.prisma.controlItem.delete({ where: { id } });
+        } else if (entityType === 'test') {
+            const rec = await this.prisma.controlTest.findFirst({ where: { id, isDeleted: true } });
+            if (!rec) throw new NotFoundException('Silinmiş test kaydı bulunamadı.');
+            await this.prisma.controlTest.delete({ where: { id } });
+        } else if (entityType === 'deficiency') {
+            const rec = await this.prisma.controlDeficiency.findFirst({ where: { id, isDeleted: true } });
+            if (!rec) throw new NotFoundException('Silinmiş eksiklik kaydı bulunamadı.');
+            if (rec.status === 'Kapalı') throw new BadRequestException('Kapatılmış (mühürlü) eksiklik kalıcı silinemez.');
+            await this.prisma.controlDeficiency.delete({ where: { id } });
+        } else if (entityType === 'assessment') {
+            const rec = await this.prisma.controlSelfAssessment.findFirst({ where: { id, isDeleted: true } });
+            if (!rec) throw new NotFoundException('Silinmiş öz değerlendirme bulunamadı.');
+            await this.prisma.controlSelfAssessment.delete({ where: { id } });
+        } else {
+            throw new BadRequestException('Geçersiz kayıt türü.');
+        }
+
+        await this.auditLogService.createLog({
+            user: actorId,
+            action: 'KONTROL_KAYIT_KALICI_SILINDI',
+            details: `Çöp kutusundan kayıt kalıcı olarak silindi (${entityType}:${id})`,
+            targetType: 'Control',
+            targetId: id,
+        });
+        return { deleted: true, id, entityType };
+    }
+
+    async emptyControlTrash(actorId: string) {
+        const [a, d, t, c] = await this.prisma.$transaction([
+            this.prisma.controlSelfAssessment.deleteMany({ where: { isDeleted: true } }),
+            this.prisma.controlDeficiency.deleteMany({ where: { isDeleted: true, status: { notIn: ['Kapalı', 'Kapatıldı'] } } }),
+            this.prisma.controlTest.deleteMany({ where: { isDeleted: true } }),
+            this.prisma.controlItem.deleteMany({ where: { isDeleted: true } }),
+        ]);
+
+        const totalDeleted = a.count + d.count + t.count + c.count;
+        await this.auditLogService.createLog({
+            user: actorId,
+            action: 'KONTROL_COP_KUTUSU_BOSALTILDI',
+            details: `İç Kontrol çöp kutusu boşaltıldı (${totalDeleted} kayıt kalıcı silindi).`,
+            targetType: 'Control',
+            targetId: 'TRASH',
+        });
+        return { totalDeleted };
     }
 
     // ─── INITIAL SEED FOR DEV DEMO ────────────────────────────────────

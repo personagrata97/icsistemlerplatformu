@@ -13,7 +13,7 @@ import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
 import LoadingState from '@/components/ui/LoadingState';
@@ -22,11 +22,13 @@ import { Layers, CheckCircle2, Sliders, Activity, Plus, RefreshCw } from 'lucide
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
 import RequireRole from '@/components/auth/RequireRole';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function ControlInventoryPageContent() {
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
+    const [typeFilter, setTypeFilter] = useState<string[]>([]);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -50,12 +52,12 @@ function ControlInventoryPageContent() {
     const loadControls = async () => {
         setLoading(true);
         try {
-            const res = await controlApi.getInventory({ status: statusFilter, search: searchTerm, page, pageSize });
+            const res = await controlApi.getInventory({ status: statusFilter, search: searchTerm, page: 1, pageSize: 500 });
             setControlsList(res.items || res.data || []);
             setTotal(res.total || 0);
         } catch (error) {
             console.error('Kontrol envanteri yükleme hatası:', error);
-            showToast('Kontrol envanteri yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Kontrol envanteri yüklenirken hata oluştu'), 'error');
             setControlsList([]);
             setTotal(0);
         } finally {
@@ -64,8 +66,9 @@ function ControlInventoryPageContent() {
     };
 
     useEffect(() => {
+        setPage(1);
         loadControls();
-    }, [statusFilter, page, pageSize, searchTerm]);
+    }, [statusFilter, searchTerm]);
 
     const handleAddControl = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -93,7 +96,7 @@ function ControlInventoryPageContent() {
             await loadControls();
         } catch (error) {
             console.error('Kontrol ekleme hatası:', error);
-            showToast('Kontrol eklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Kontrol eklenirken hata oluştu'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -104,6 +107,10 @@ function ControlInventoryPageContent() {
         { value: 'Aktif', label: 'Aktif Kontroller' },
         { value: 'Pasif', label: 'Pasif Kontroller' },
     ];
+
+    const filteredControls = controlsList.filter(c =>
+        typeFilter.length === 0 || (c.tur && typeFilter.includes(c.tur))
+    );
 
     const effectiveControls = controlsList.filter(c => c.durum === 'Aktif' || c.durum === 'ETKİN').length;
 
@@ -135,7 +142,7 @@ function ControlInventoryPageContent() {
                 />
                 <StatCard
                     title="Otomatik Kontrol Oranı"
-                    value="%78"
+                    value={`%${controlsList.length > 0 ? Math.round((controlsList.filter(c => c.yontem === 'Otomatik').length / controlsList.length) * 100) : 0}`}
                     icon={Sliders}
                     color="purple"
                     infoTooltip="Sistemsel otomatik olarak yürütülen kontrollerin oranı"
@@ -147,22 +154,43 @@ function ControlInventoryPageContent() {
                 searchPlaceholder="Kontrol kodu, adı, süreç veya risk ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
-                leftActions={
-                    <div className="w-48">
-                        <CustomSelect
-                            options={statusOptions}
-                            value={statusFilter}
-                            onChange={(val: any) => setStatusFilter(Array.isArray(val) ? val[0] : val)}
-                        />
-                    </div>
+                onRefresh={loadControls}
+                filters={
+                    <DataFilterPanel
+                        data={controlsList}
+                        onClear={() => { setStatusFilter('ALL'); setTypeFilter([]); }}
+                        fields={[
+                            {
+                                id: 'durum',
+                                label: 'Durum',
+                                accessor: 'durum',
+                                value: statusFilter !== 'ALL' ? [statusFilter] : [],
+                                onChange: (vals) => setStatusFilter(vals[vals.length - 1] || 'ALL'),
+                                isMulti: false,
+                                baseOptions: [
+                                    { value: 'Aktif', label: 'Aktif' },
+                                    { value: 'Pasif', label: 'Pasif' },
+                                ],
+                            },
+                            {
+                                id: 'tur',
+                                label: 'Kontrol Türü',
+                                accessor: 'tur',
+                                value: typeFilter,
+                                onChange: setTypeFilter,
+                                baseOptions: [
+                                    { value: 'Önleyici', label: 'Önleyici' },
+                                    { value: 'Tespit Edici', label: 'Tespit Edici' },
+                                    { value: 'Düzeltici', label: 'Düzeltici' },
+                                ],
+                            },
+                        ]}
+                    />
                 }
                 rightActions={
-                    <div className="flex items-center gap-2">
-                        <RefreshButton onClick={loadControls} />
-                        <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsAddModalOpen(true)}>
-                            Yeni Kontrol Tanımla
-                        </Button>
-                    </div>
+                    <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsAddModalOpen(true)}>
+                        Yeni Kontrol Tanımla
+                    </Button>
                 }
             />
 
@@ -174,13 +202,13 @@ function ControlInventoryPageContent() {
                     columns={[
                         {
                             key: 'kod',
-                            header: 'KONTROL KODU',
+                            header: 'Kontrol Kodu',
                             width: '160px',
                             render: (item: any) => <CodeBadge code={item.kod} />
                         },
                         {
                             key: 'ad',
-                            header: 'KONTROL TANIMI & SÜREÇ',
+                            header: 'Kontrol Tanımı & Süreç',
                             sortable: true,
                             render: (item: any) => (
                                 <div>
@@ -191,7 +219,7 @@ function ControlInventoryPageContent() {
                         },
                         {
                             key: 'tur',
-                            header: 'TÜR & YÖNTEM',
+                            header: 'Tür & Yöntem',
                             width: '180px',
                             render: (item: any) => (
                                 <div className="text-xs text-gray-700 space-y-0.5">
@@ -202,28 +230,20 @@ function ControlInventoryPageContent() {
                         },
                         {
                             key: 'durum',
-                            header: 'DURUM',
+                            header: 'Durum',
                             width: '140px',
                             render: (item: any) => <StatusBadge value={item.durum} type="status" />
                         }
                     ]}
-                    data={controlsList}
+                    data={filteredControls}
                     searchTerm={searchTerm}
-                    onClearFilters={() => setSearchTerm('')}
+                    hasActiveFilters={statusFilter !== 'ALL' || typeFilter.length > 0}
+                    onClearFilters={() => { setSearchTerm(''); setStatusFilter('ALL'); setTypeFilter([]); }}
                     rowKey="id"
                     paginated={true}
-                    itemsPerPage={20}
+                    itemsPerPage={10}
                 />
             )}
-
-            <div className="mt-4">
-                <Pagination
-                    currentPage={page}
-                    totalItems={total}
-                    itemsPerPage={pageSize}
-                    onPageChange={setPage}
-                />
-            </div>
 
             {/* Modal: Yeni Kontrol Tanımla */}
             <Modal
@@ -314,7 +334,7 @@ function ControlInventoryPageContent() {
 
 export default function ControlInventoryPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'AUDIT_ADMIN', 'CONTROL_ADMIN', 'CONTROL_OFFICER', 'CONTROL_MANAGER', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['ADMIN', 'CONTROL_ADMIN', 'CONTROL_OFFICER', 'CONTROL_MANAGER', 'KONTROL_UZMANI', 'KONTROL_YONETICISI', 'SUPER_ADMIN']}>
             <ControlInventoryPageContent />
         </RequireRole>
     );

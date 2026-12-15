@@ -35,12 +35,12 @@ describe('SecureFileController', () => {
   });
 
   describe('getEthicsFile', () => {
-    it('should serve ethics file', async () => {
+    it('should serve ethics file for authorized ethics committee user', async () => {
       (fs.existsSync as jest.Mock).mockReturnValue(true);
       (fs.createReadStream as jest.Mock).mockReturnValue('stream');
-      
-      const result = await controller.getEthicsFile('test.pdf', 'TR-CODE', mockResponse, { user: { id: 'u1' } });
-      
+
+      const result = await controller.getEthicsFile('test.pdf', 'TR-CODE', mockResponse, { user: { id: 'u1', roles: ['ETIK_KURULU'] } });
+
       expect(result).toBeInstanceOf(StreamableFile);
       expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'application/pdf' });
     });
@@ -75,13 +75,27 @@ describe('SecureFileController', () => {
         await expect(controller.getIndependenceFile('f1.xlsx', mockResponse, {}))
           .rejects.toThrow(ForbiddenException);
     });
+
+    it('getWorkpaperFile should block unit-only users (IDOR)', async () => {
+        const unitUser = { id: 'u-unit', username: 'birim', roles: ['AUDIT_UNIT'] };
+        await expect(controller.getWorkpaperFile('a1', 'f1.png', mockResponse, { user: unitUser }))
+          .rejects.toThrow(ForbiddenException);
+    });
+
+    it('getIndependenceFile should block unit-only users (IDOR)', async () => {
+        const unitUser = { id: 'u-unit', username: 'birim', roles: ['BIRIM_KULLANICISI'] };
+        await expect(controller.getIndependenceFile('f1.xlsx', mockResponse, { user: unitUser }))
+          .rejects.toThrow(ForbiddenException);
+    });
   });
 
   describe('serveFile Logic', () => {
+    const ethicsUser = { user: { id: 'u1', roles: ['ETIK_KURULU'] } };
+
     it('should throw NotFoundException if file does not exist', async () => {
       (fs.existsSync as jest.Mock).mockReturnValue(false);
-      
-      await expect(controller.getEthicsFile('missing.pdf', 'TR-CODE', mockResponse, { user: { id: 'u1' } }))
+
+      await expect(controller.getEthicsFile('missing.pdf', 'TR-CODE', mockResponse, ethicsUser))
         .rejects.toThrow(NotFoundException);
     });
 
@@ -91,14 +105,14 @@ describe('SecureFileController', () => {
             if (path.includes('..')) return false;
             return true;
         });
-        
-        const result = await controller.getEthicsFile('../../../etc/passwd', 'TR-CODE', mockResponse, { user: { id: 'u1' } });
+
+        const result = await controller.getEthicsFile('../../../etc/passwd', 'TR-CODE', mockResponse, ethicsUser);
         expect(result).toBeInstanceOf(StreamableFile);
     });
 
     it('should set octet-stream for unknown extensions', async () => {
         (fs.existsSync as jest.Mock).mockReturnValue(true);
-        await controller.getEthicsFile('test.xyz', 'TR-CODE', mockResponse, { user: { id: 'u1' } });
+        await controller.getEthicsFile('test.xyz', 'TR-CODE', mockResponse, ethicsUser);
         expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'application/octet-stream' });
     });
   });

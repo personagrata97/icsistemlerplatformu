@@ -1,9 +1,12 @@
 
 export type FindingStatus =
     | 'Taslak'
+    | 'Gözetim Onayında'
     | 'Gözden Geçirme Bekliyor'
+    | 'Müdür Onayında'
     | 'Onay Bekliyor'
     | 'Revizyon Gerekli'
+    | 'Tebliğe Hazır'
     | 'Onaylandı'
     | 'Tebliğ Edildi'
     | 'Birim Yanıtladı'
@@ -13,7 +16,7 @@ export type FindingStatus =
     | 'Risk Kabul Edildi'
     | 'Denetim Esnasında Giderildi';
 
-export type UserRole = 'Müfettiş' | 'Gözetim Sorumlusu' | 'Birim Yöneticisi' | 'Sistem Yöneticisi';
+export type UserRole = 'Müfettiş' | 'Gözetim Sorumlusu' | 'Teftiş Kurulu Müdürü' | 'Birim Yöneticisi' | 'Sistem Yöneticisi';
 
 export interface WorkflowTransition {
     to: FindingStatus;
@@ -42,28 +45,45 @@ export interface ProcessLogEntry {
 export const findingWorkflow: Record<string, { transitions: WorkflowTransition[] }> = {
     'Taslak': {
         transitions: [
-            // Gözetim sorumlusu varsa → Gözden Geçirme Bekliyor
-            { to: 'Gözden Geçirme Bekliyor', label: 'Gözden Geçirmeye Gönder', role: 'Müfettiş', icon: 'Send', style: 'primary', notify: ['supervisor'], requireSupervisor: true },
-            // Gözetim sorumlusu yoksa (küçük yapı bypass) → direkt Onay Bekliyor (CAE)
-            { to: 'Onay Bekliyor', label: 'Onaya Gönder (CAE)', role: 'Müfettiş', icon: 'Send', style: 'primary', notify: ['cae'], requireNoSupervisor: true }
+            // Gözetim sorumlusu varsa → Gözetim Onayında
+            { to: 'Gözetim Onayında', label: 'Gözetim Onayına Gönder', role: 'Müfettiş', icon: 'Send', style: 'primary', notify: ['supervisor'], requireSupervisor: true },
+            // Gözetim sorumlusu yoksa → direkt Müdür Onayında (CAE)
+            { to: 'Müdür Onayında', label: 'Kurul Müdürü Onayına Gönder', role: 'Müfettiş', icon: 'Send', style: 'primary', notify: ['cae'], requireNoSupervisor: true }
+        ]
+    },
+    'Gözetim Onayında': {
+        transitions: [
+            { to: 'Müdür Onayında', label: 'Gözetimi Onayla (Müdüre İlet)', role: 'Gözetim Sorumlusu', icon: 'CheckCircle', style: 'success', notify: ['cae'] },
+            { to: 'Revizyon Gerekli', label: 'Revizyon İste', role: 'Gözetim Sorumlusu', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
         ]
     },
     'Gözden Geçirme Bekliyor': {
         transitions: [
-            { to: 'Onay Bekliyor', label: 'Onayla ve CAE\'ye Gönder', role: 'Gözetim Sorumlusu', icon: 'CheckCircle', style: 'success', notify: ['cae'] },
-            { to: 'Revizyon Gerekli', label: 'Revize İste', role: 'Gözetim Sorumlusu', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
+            { to: 'Müdür Onayında', label: 'Gözetimi Onayla (Müdüre İlet)', role: 'Gözetim Sorumlusu', icon: 'CheckCircle', style: 'success', notify: ['cae'] },
+            { to: 'Revizyon Gerekli', label: 'Revizyon İste', role: 'Gözetim Sorumlusu', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
+        ]
+    },
+    'Müdür Onayında': {
+        transitions: [
+            { to: 'Tebliğe Hazır', label: 'Onayla (Tebliğe Hazır)', role: 'Teftiş Kurulu Müdürü', icon: 'CheckCircle', style: 'success', notify: ['inspector'] },
+            { to: 'Revizyon Gerekli', label: 'Revizyon İste', role: 'Teftiş Kurulu Müdürü', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
         ]
     },
     'Onay Bekliyor': {
         transitions: [
-            { to: 'Onaylandı', label: 'Onayla', role: 'Gözetim Sorumlusu', icon: 'CheckCircle', style: 'success', notify: ['inspector'] },
-            { to: 'Revizyon Gerekli', label: 'Revize Et', role: 'Gözetim Sorumlusu', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
+            { to: 'Tebliğe Hazır', label: 'Onayla (Tebliğe Hazır)', role: 'Teftiş Kurulu Müdürü', icon: 'CheckCircle', style: 'success', notify: ['inspector'] },
+            { to: 'Revizyon Gerekli', label: 'Revizyon İste', role: 'Teftiş Kurulu Müdürü', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
         ]
     },
     'Revizyon Gerekli': {
         transitions: [
-            { to: 'Gözden Geçirme Bekliyor', label: 'Tekrar Gözden Geçirmeye Gönder', role: 'Müfettiş', icon: 'RotateCw', style: 'warning', notify: ['supervisor'], requireSupervisor: true },
-            { to: 'Onay Bekliyor', label: 'Tekrar Onaya Gönder', role: 'Müfettiş', icon: 'RotateCw', style: 'warning', notify: ['cae'], requireNoSupervisor: true }
+            { to: 'Gözetim Onayında', label: 'Tekrar Gözetim Onayına Gönder', role: 'Müfettiş', icon: 'RotateCw', style: 'warning', notify: ['supervisor'], requireSupervisor: true },
+            { to: 'Müdür Onayında', label: 'Tekrar Müdür Onayına Gönder', role: 'Müfettiş', icon: 'RotateCw', style: 'warning', notify: ['cae'], requireNoSupervisor: true }
+        ]
+    },
+    'Tebliğe Hazır': {
+        transitions: [
+            { to: 'Tebliğ Edildi', label: 'Tebliğ Et', role: 'Müfettiş', icon: 'Send', style: 'info', notify: ['unit'] }
         ]
     },
     'Onaylandı': {
@@ -101,13 +121,28 @@ export const findingWorkflow: Record<string, { transitions: WorkflowTransition[]
  * Mevcut duruma göre kullanılabilir geçişleri döndürür.
  * @param hasSupervisor Denetimde gözetim sorumlusu atanmış mı? (Gözetim sorumlusu bypass kontrolü)
  */
-export const getAvailableTransitions = (currentStatus: string, userRole: UserRole, hasSupervisor: boolean = true): WorkflowTransition[] => {
+export const getAvailableTransitions = (
+    currentStatus: string,
+    userRole: UserRole,
+    hasSupervisor: boolean = true,
+    isCreatorOrAssignee: boolean = false
+): WorkflowTransition[] => {
     const statusConfig = findingWorkflow[currentStatus];
     if (!statusConfig) return [];
 
+    const APPROVAL_STATUSES = new Set(['Gözetim Onayında', 'Gözden Geçirme Bekliyor', 'Müdür Onayında', 'Onay Bekliyor']);
+
     return statusConfig.transitions.filter(t => {
-        // Rol kontrolü
-        const roleMatch = t.role === userRole || userRole === 'Sistem Yöneticisi';
+        // 4-Göz (SoD): Oluşturan/sorumlu kişi kendi bulgusunu gözetim/müdür onay aşamasında onaylayamaz
+        if (isCreatorOrAssignee && APPROVAL_STATUSES.has(currentStatus)) {
+            return false;
+        }
+
+        // Rol kontrolü — Sistem Yöneticisi yalnızca Müdür/Gözetim yetkilerini vekaleten kullanabilir, Birim Yöneticisi adımını atlayamaz
+        const roleMatch =
+            t.role === userRole ||
+            (userRole === 'Sistem Yöneticisi' && t.role !== 'Birim Yöneticisi') ||
+            (userRole === 'Teftiş Kurulu Müdürü' && (t.role === 'Teftiş Kurulu Müdürü' || t.role === 'Gözetim Sorumlusu'));
         if (!roleMatch) return false;
 
         // Gözetim sorumlusu bypass kontrolü

@@ -19,10 +19,10 @@ export const PersonCell: React.FC<PersonCellProps> = ({
     className = ''
 }) => {
     if (!name || name === '-' || name.trim() === '') {
-        return <span className={`text-slate-400 font-mono ${className}`}>-</span>;
+        return <span className={`text-slate-400 tabular-nums ${className}`}>-</span>;
     }
 
-    const initials = name.split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toUpperCase();
+    const initials = name.split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toLocaleUpperCase('tr-TR');
 
     const avatarSizeClass = size === 'sm' ? 'w-7 h-7 text-xs' : 'w-9 h-9 text-sm';
     const titleTextSizeClass = size === 'sm' ? 'text-[11px]' : 'text-xs';

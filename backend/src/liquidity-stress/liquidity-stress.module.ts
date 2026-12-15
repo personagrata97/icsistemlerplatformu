@@ -7,6 +7,6 @@ import { RiskEngineModule } from '../risk-engine/risk-engine.module';
 @Module({
     imports: [RiskEngineModule], // DeliveryLiabilityCalculator için
     controllers: [LiquidityStressController],
-    providers: [LiquidityStressService, PrismaService],
+    providers: [LiquidityStressService],
 })
 export class LiquidityStressModule { }

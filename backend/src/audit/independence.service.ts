@@ -164,9 +164,8 @@ export class IndependenceService {
         const hasAnyIssue = data.hasConflict || data.hasFinancialLink ||
             data.hasFamilyLink || data.hasPreviousRole || data.hasOtherIssue;
 
-        // If it's a positive declaration (no issues) and tagged for auto-approval (or default for quick)
-        // we set it to 'Onaylandı' immediately to support the "Smart/Quick" flow.
-        const initialState = hasAnyIssue ? 'Sorun Var' : (data.status === 'Onaylandı' ? 'Onaylandı' : 'Bekliyor');
+        // 4-Göz Prensibi: Yeni beyan hiçbir zaman kendi kendini 'Onaylandı' yapamaz; yönetici/gözetim onayına düşer
+        const initialState = hasAnyIssue ? 'Sorun Var' : 'Bekliyor';
 
         const declaration = await this.prisma.independenceDeclaration.create({
             data: {
@@ -227,10 +226,20 @@ export class IndependenceService {
             (data.hasPreviousRole ?? declaration.hasPreviousRole) ||
             (data.hasOtherIssue ?? declaration.hasOtherIssue);
 
+        // Mass Assignment koruması: yalnızca izin verilen beyan alanları güncellenir (userId, reviewedBy vb. yazılamaz)
         const updated = await this.prisma.independenceDeclaration.update({
             where: { id },
             data: {
-                ...data,
+                hasConflict: data.hasConflict,
+                conflictDetails: data.conflictDetails,
+                hasFinancialLink: data.hasFinancialLink,
+                financialDetails: data.financialDetails,
+                hasFamilyLink: data.hasFamilyLink,
+                familyDetails: data.familyDetails,
+                hasPreviousRole: data.hasPreviousRole,
+                previousRoleDetails: data.previousRoleDetails,
+                hasOtherIssue: data.hasOtherIssue,
+                otherIssueDetails: data.otherIssueDetails,
                 status: hasAnyIssue ? 'Sorun Var' : 'Bekliyor',
             },
         });
@@ -254,6 +263,10 @@ export class IndependenceService {
     }) {
         const reviewerId = user.userId || user.id;
         const declaration = await this.getById(id);
+
+        if (declaration.userId === reviewerId) {
+            throw new ForbiddenException('Görev ayrılığı (4 Göz) ilkesi gereği kendi bağımsızlık beyanınızı inceleyip onaylayamazsınız.');
+        }
 
         const reviewed = await this.prisma.independenceDeclaration.update({
             where: { id },
@@ -333,10 +346,11 @@ export class IndependenceService {
         const allAuditors = await this.prisma.user.findMany({
             where: {
                 isActive: true,
+                isDeleted: false,
                 roles: {
                     some: {
                         role: {
-                            code: { in: ['AUDITOR', 'AUDIT_MANAGER'] },
+                            code: { in: ['AUDITOR', 'AUDIT_INSPECTOR', 'AUDIT_SUPERVISOR', 'AUDIT_MANAGER', 'AUDIT_ADMIN'] },
                         },
                     },
                 },

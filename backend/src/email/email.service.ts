@@ -7,13 +7,23 @@ export class EmailService {
 
     constructor(private readonly mailerService: MailerService) { }
 
+    private escapeHtml(raw: string | number | null | undefined): string {
+        if (raw === null || raw === undefined) return '';
+        return String(raw)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    private sanitizeHeader(raw: string | null | undefined): string {
+        if (!raw) return '';
+        return String(raw).replace(/[\r\n]+/g, ' ').trim();
+    }
+
     /**
      * Send a reply email to the ethics report submitter
-     * @param to Recipient email address
-     * @param subject Email subject
-     * @param content Email body content
-     * @param inReplyTo Original Message-ID for threading
-     * @param trackingCode Ethics report tracking code for reference
      */
     async sendReplyEmail(
         to: string,
@@ -23,19 +33,22 @@ export class EmailService {
         trackingCode?: string
     ): Promise<boolean> {
         try {
+            const safeSubject = this.sanitizeHeader(subject);
+            const safeCode = trackingCode ? this.sanitizeHeader(trackingCode) : undefined;
             const headers: Record<string, string> = {};
             if (inReplyTo) {
-                headers['In-Reply-To'] = inReplyTo;
-                headers['References'] = inReplyTo;
+                const safeReplyTo = this.sanitizeHeader(inReplyTo);
+                headers['In-Reply-To'] = safeReplyTo;
+                headers['References'] = safeReplyTo;
             }
 
             await this.mailerService.sendMail({
-                to,
-                subject: trackingCode
-                    ? `Re: [ETİK-${trackingCode}] ${subject}`
-                    : `Re: ${subject}`,
-                text: this.generatePlainTextEmail(content, trackingCode),
-                html: this.generateHtmlEmail(content, trackingCode),
+                to: this.sanitizeHeader(to),
+                subject: safeCode
+                    ? `Re: [ETİK-${safeCode}] ${safeSubject}`
+                    : `Re: ${safeSubject}`,
+                text: this.generatePlainTextEmail(content, safeCode),
+                html: this.generateHtmlEmail(content, safeCode),
                 headers,
             });
 
@@ -84,16 +97,18 @@ export class EmailService {
         }
 
         try {
+            const safeCode = this.sanitizeHeader(trackingCode);
+            const safeSummary = this.escapeHtml(reportSummary.substring(0, 200)) + (reportSummary.length > 200 ? '...' : '');
             await this.mailerService.sendMail({
                 to: committeeEmails,
-                subject: `[YENİ ETİK BİLDİRİMİ] ${trackingCode}`,
+                subject: `[YENİ ETİK BİLDİRİMİ] ${safeCode}`,
                 html: `
                     <div style="font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px;">
                         <h2 style="color: #1e3a5f;">Yeni Etik Bildirimi</h2>
-                        <p><strong>Takip Kodu:</strong> ${trackingCode}</p>
+                        <p><strong>Takip Kodu:</strong> ${this.escapeHtml(safeCode)}</p>
                         <p><strong>Özet:</strong></p>
                         <blockquote style="border-left: 3px solid #3b82f6; padding-left: 15px; color: #374151;">
-                            ${reportSummary.substring(0, 200)}${reportSummary.length > 200 ? '...' : ''}
+                            ${safeSummary}
                         </blockquote>
                         <p style="margin-top: 20px;">
                             <a href="${process.env.FRONTEND_URL || 'http://localhost:3010'}/audit/ethics" 
@@ -105,40 +120,42 @@ export class EmailService {
                 `,
             });
 
-            this.logger.log(`Ethics committee notified for ${trackingCode}`);
+            this.logger.log(`Ethics committee notified for ${safeCode}`);
             return true;
         } catch (error) {
             this.logger.error('Failed to notify ethics committee:', error);
+            return false;
         }
     }
 
     /**
-     * Send a general system email (used by Auditron AI Assistant)
+     * Send a general system email
      */
     async sendGeneralEmail(to: string, subject: string, content: string): Promise<boolean> {
         try {
+            const safeSubject = this.sanitizeHeader(subject);
             await this.mailerService.sendMail({
-                to,
-                subject,
+                to: this.sanitizeHeader(to),
+                subject: safeSubject,
                 text: content,
                 html: `
                     <div style="font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px; color: #374151;">
                         <div style="background: #1e3a5f; padding: 15px; border-radius: 8px 8px 0 0;">
-                            <h2 style="color: white; margin: 0;">Auditron AI Bildirimi</h2>
+                            <h2 style="color: white; margin: 0;">Pharos İç Sistemler Bildirimi</h2>
                         </div>
                         <div style="padding: 20px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 8px 8px;">
                             <div style="white-space: pre-wrap; line-height: 1.6;">
-                                ${content}
+                                ${this.escapeHtml(content)}
                             </div>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                             <p style="color: #6b7280; font-size: 11px;">
-                                Bu mesaj Auditron AI akıllı asistanı tarafından otomatik olarak oluşturulmuş ve gönderilmiştir.
+                                Bu mesaj Pharos İç Sistemler Platformu tarafından otomatik olarak oluşturulmuş ve gönderilmiştir.
                             </p>
                         </div>
                     </div>
                 `,
             });
-            this.logger.log(`General email sent to ${to}: ${subject}`);
+            this.logger.log(`General email sent to ${to}: ${safeSubject}`);
             return true;
         } catch (error) {
             this.logger.error(`Failed to send general email to ${to}:`, error);
@@ -153,36 +170,32 @@ export class EmailService {
         try {
             const isOverdue = daysType === 'overdue';
             const subjectPrefix = isOverdue ? 'GECİKMİŞ BULGU' : 'YAKLAŞAN VADE';
-            const subject = `[${subjectPrefix}] ${findingCode} nolu bulgunuz için aksiyon hatırlatması`;
+            const safeCode = this.sanitizeHeader(findingCode);
+            const subject = `[${subjectPrefix}] ${safeCode} nolu bulgunuz için aksiyon hatırlatması`;
 
-            const contentColor = isOverdue ? '#dc2626' : '#ea580c'; // Red for overdue, Orange for approaching
-            const statusText = isOverdue
-                ? `aksiyon vadesi üzerinden <strong>${daysCount} gün geçmiştir.</strong>`
-                : `aksiyon vadesine <strong>${daysCount} gün kalmıştır.</strong>`;
+            const contentColor = isOverdue ? '#dc2626' : '#ea580c';
+            const statusTextPlain = isOverdue
+                ? `aksiyon vadesi üzerinden ${daysCount} gün geçmiştir.`
+                : `aksiyon vadesine ${daysCount} gün kalmıştır.`;
+            const statusTextHtml = isOverdue
+                ? `aksiyon vadesi üzerinden <strong>${this.escapeHtml(daysCount)} gün geçmiştir.</strong>`
+                : `aksiyon vadesine <strong>${this.escapeHtml(daysCount)} gün kalmıştır.</strong>`;
 
-            const content = `Değerli Çalışma Arkadaşımız,
-
-Sorumluluğunuzda bulunan aşağıda detayı verilen denetim bulgusunun ${statusText}
-
-Lütfen ilgili bulguya ait aksiyonlarınızı en kısa sürede İç Sistemler Platformu üzerinden güncelleyiniz. 
-
-Bulgu Kodu: ${findingCode}
-Bulgu Başlığı: ${findingTitle}
-Öngörülen Kapatma Tarihi: ${dueDate}
-`;
+            const plainContent = `Değerli Çalışma Arkadaşımız,\n\nSorumluluğunuzda bulunan aşağıda detayı verilen denetim bulgusunun ${statusTextPlain}\n\nLütfen ilgili bulguya ait aksiyonlarınızı en kısa sürede İç Sistemler Platformu üzerinden güncelleyiniz.\n\nBulgu Kodu: ${findingCode}\nBulgu Başlığı: ${findingTitle}\nÖngörülen Kapatma Tarihi: ${dueDate}`;
+            const htmlContent = `Değerli Çalışma Arkadaşımız,\n\nSorumluluğunuzda bulunan aşağıda detayı verilen denetim bulgusunun ${statusTextHtml}\n\nLütfen ilgili bulguya ait aksiyonlarınızı en kısa sürede İç Sistemler Platformu üzerinden güncelleyiniz.\n\nBulgu Kodu: ${this.escapeHtml(findingCode)}\nBulgu Başlığı: ${this.escapeHtml(findingTitle)}\nÖngörülen Kapatma Tarihi: ${this.escapeHtml(dueDate)}`;
 
             await this.mailerService.sendMail({
-                to,
+                to: this.sanitizeHeader(to),
                 subject,
-                text: this.generatePlainTextEmail(content),
+                text: this.generatePlainTextEmail(plainContent),
                 html: `
                     <div style="font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px; max-width: 600px;">
                         <div style="background: linear-gradient(135deg, ${contentColor} 0%, #991b1b 100%); padding: 20px; border-radius: 10px 10px 0 0;">
-                            <h2 style="color: white; margin: 0;">Emlak Katılım Teftiş Kurulu</h2>
+                            <h2 style="color: white; margin: 0;">Teftiş Kurulu Müdürlüğü</h2>
                             <p style="color: #fed7aa; margin: 5px 0 0 0; font-size: 12px;">Sistem Otomatik Hatırlatması</p>
                         </div>
                         <div style="background: #f8fafc; padding: 20px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 10px 10px;">
-                            <div style="white-space: pre-wrap; color: #374151; line-height: 1.6;">${content}</div>
+                            <div style="white-space: pre-wrap; color: #374151; line-height: 1.6;">${htmlContent}</div>
                             <p style="margin-top: 25px;">
                                 <a href="${process.env.FRONTEND_URL || 'http://localhost:3010'}/audit/findings"
                                    style="background: #1e3a5f; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">
@@ -191,14 +204,14 @@ Bulgu Başlığı: ${findingTitle}
                             </p>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                             <p style="color: #6b7280; font-size: 11px; margin: 0; line-height: 1.4;">
-                                Bu e-posta, Emlak Katılım Tasarruf Finansman A.Ş. İç Sistemler Platformu tarafından otomatik olarak oluşturulmuştur.<br>
-                                © ${new Date().getFullYear()} Emlak Katılım Tasarruf Finansman AŞ • Teftiş Kurulu
+                                Bu e-posta, Emlak Katılım Tasarruf Finansman AŞ İç Sistemler Platformu tarafından otomatik olarak oluşturulmuştur.<br>
+                                © ${new Date().getFullYear()} Emlak Katılım Tasarruf Finansman AŞ • Teftiş Kurulu Müdürlüğü
                             </p>
                         </div>
                     </div>
                 `,
             });
-            this.logger.log(`Audit reminder email sent to ${to} for finding ${findingCode}`);
+            this.logger.log(`Audit reminder email sent to ${to} for finding ${safeCode}`);
             return true;
         } catch (error) {
             this.logger.error(`Failed to send audit reminder email to ${to}:`, error);
@@ -220,7 +233,7 @@ Değerlendirme Türü: ${type}
 Planlanan Vade: ${dueDate}
 Kalan Süre: ${daysLeft} Gün
 
-Lütfen gerekli hazırlık çalışmalarını ve dökümantasyon hazırlıklarını başlatınız.
+Lütfen gerekli hazırlık çalışmalarını ve dokümantasyon hazırlıklarını başlatınız.
 `;
 
             await this.mailerService.sendMail({
@@ -259,20 +272,21 @@ Lütfen gerekli hazırlık çalışmalarını ve dökümantasyon hazırlıkları
     }
 
     private generateHtmlEmail(content: string, trackingCode?: string): string {
+        const safeCode = trackingCode ? this.escapeHtml(trackingCode) : '';
         return `
             <div style="font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px; max-width: 600px;">
                 <div style="background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%); padding: 20px; border-radius: 10px 10px 0 0;">
                     <h2 style="color: white; margin: 0;">Emlak Katılım Etik Hattı</h2>
-                    ${trackingCode ? `<p style="color: #93c5fd; margin: 5px 0 0 0; font-size: 12px;">Takip Kodu: ${trackingCode}</p>` : ''}
+                    ${safeCode ? `<p style="color: #93c5fd; margin: 5px 0 0 0; font-size: 12px;">Takip Kodu: ${safeCode}</p>` : ''}
                 </div>
                 <div style="background: #f8fafc; padding: 20px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 10px 10px;">
                     <div style="white-space: pre-wrap; color: #374151; line-height: 1.6;">
-                        ${content}
+                        ${this.escapeHtml(content)}
                     </div>
                     <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                     <p style="color: #6b7280; font-size: 12px; margin: 0;">
-                        Bu mesaj, Emlak Katılım Tasarruf Finansman A.Ş. Etik Bildirim Hattı sistemi tarafından gönderilmiştir.
-                        ${trackingCode ? `<br>Bildirimi takip etmek için takip kodunuzu kullanabilirsiniz: <strong>${trackingCode}</strong>` : ''}
+                        Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Bildirim Hattı sistemi tarafından gönderilmiştir.
+                        ${safeCode ? `<br>Bildirimi takip etmek için takip kodunuzu kullanabilirsiniz: <strong>${safeCode}</strong>` : ''}
                     </p>
                 </div>
             </div>
@@ -288,7 +302,7 @@ ${'─'.repeat(40)}
 ${content}
 
 ${'─'.repeat(40)}
-Bu mesaj, Emlak Katılım Tasarruf Finansman A.Ş. Etik Bildirim Hattı sistemi tarafından gönderilmiştir.
+Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Bildirim Hattı sistemi tarafından gönderilmiştir.
 ${trackingCode ? `Bildirimi takip etmek için takip kodunuzu kullanabilirsiniz: ${trackingCode}` : ''}
         `.trim();
     }
@@ -318,7 +332,7 @@ ${trackingCode ? `Bildirimi takip etmek için takip kodunuzu kullanabilirsiniz: 
                     </p>
                     <hr style="border: none; border-top: 1px solid #bbf7d0; margin: 20px 0;">
                     <p style="color: #6b7280; font-size: 12px; margin: 0;">
-                        Emlak Katılım Tasarruf Finansman A.Ş.<br>
+                        Emlak Katılım Tasarruf Finansman AŞ<br>
                         Etik Bildirim Hattı
                     </p>
                 </div>
@@ -336,11 +350,11 @@ Etik bildirimi sisteme başarıyla kaydedilmiştir.
 TAKİP KODUNUZ: ${trackingCode}
 
 Bu kodu saklayınız. Bildirimin durumunu takip etmek için 
-${process.env.FRONTEND_URL || 'http://localhost:3010'}/ethics/query 
+${process.env.FRONTEND_URL || 'http://localhost:3010'}/ethics 
 adresini ziyaret edebilirsiniz.
 
 ${'─'.repeat(40)}
-Emlak Katılım Tasarruf Finansman A.Ş.
+Emlak Katılım Tasarruf Finansman AŞ
 Etik Bildirim Hattı
         `.trim();
     }

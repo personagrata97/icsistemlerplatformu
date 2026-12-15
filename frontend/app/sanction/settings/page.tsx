@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
+import SectionCard from '@/components/ui/SectionCard';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
@@ -22,6 +23,7 @@ import { useEffect } from 'react';
 import { sanctionApi } from '@/lib/sanction-api';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function SanctionSettingsPageContent() {
     const { showToast } = useToast();
@@ -39,7 +41,7 @@ function SanctionSettingsPageContent() {
             const data = await sanctionApi.getParameters();
             setParameters(Array.isArray(data) ? data : []);
         } catch (e) {
-            showToast('Parametreler yüklenemedi', 'error');
+            showToast(getUserErrorMessage(e, 'Parametreler yüklenemedi'), 'error');
             setParameters([]);
         } finally {
             setLoading(false);
@@ -71,23 +73,26 @@ function SanctionSettingsPageContent() {
         }
     };
 
-    const filteredParams = parameters.filter(p =>
-        p.ad.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.kod.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const filteredParams = parameters.filter(p => {
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        return String(p.ad || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(p.kod || '').toLocaleLowerCase('tr-TR').includes(q);
+    });
 
     return (
         <div className="space-y-6">
             <PageHeader title="Tarama Ayarları" subtitle="Bulanık mantık (Fuzzy matching) eşik değerleri, algoritma ve liste güncelleme parametreleri" />
-            <div className="bg-white border border-gray-200 text-gray-900 rounded-2xl p-6 shadow-sm flex justify-between items-center">
-                <div>
-                    <h2 className="text-xl font-bold">{TERMS.sanctionModule} — Dinamik Eşik ve Parametre Yönetimi</h2>
-                    <p className="text-gray-500 text-xs mt-1">Yaptırım taraması ve itibar riski kural motorundaki tüm eşikleri merkezi yönetin. Koda gömülü sabit değer bulunmamaktadır.</p>
-                </div>
-                <div className="px-4 py-2 bg-blue-50 text-blue-800 rounded-xl text-xs font-bold border border-blue-200">
-                    Parametre Ayarları
-                </div>
-            </div>
+            <SectionCard
+                title={`${TERMS.sanctionModule} — Dinamik Eşik ve Parametre Yönetimi`}
+                subtitle="Yaptırım taraması ve itibar riski kural motorundaki tüm eşikleri merkezi yönetin. Koda gömülü sabit değer bulunmamaktadır."
+                icon={<Sliders size={16} />}
+                compact
+                actions={
+                    <span className="px-3 py-1.5 bg-blue-50 text-blue-800 rounded-lg text-xs font-semibold border border-blue-200">
+                        Parametre Ayarları
+                    </span>
+                }
+            />
 
             <PageToolbar
                 searchPlaceholder="Parametre adı veya kodu ara..."
@@ -123,18 +128,18 @@ function SanctionSettingsPageContent() {
                         header: 'Mevcut Değer',
                         width: '140px',
                         render: (item: any) => (
-                            <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
+                            <span className="tabular-nums text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
                                 {item.deger} {item.birim}
                             </span>
                         )
                     },
                     {
-                        key: 'tarih',
+                        key: 'updated_at',
                         header: 'Son Güncelleme',
                         width: '150px',
                         render: (item: any) => (
-                            <div className="text-xs text-gray-600 font-mono">
-                                <div>{formatDate(item.tarih)}</div>
+                            <div className="text-xs text-gray-600 tabular-nums">
+                                <DateDisplay date={item.updated_at || item.created_at} />
                                 <div className="text-[10px] text-gray-400">{item.guncelleyen}</div>
                             </div>
                         )
@@ -179,10 +184,10 @@ function SanctionSettingsPageContent() {
                         </div>
 
                         <div>
-                            <label className="form-label mb-1 block font-bold text-gray-900">Yeni Değer ({selectedParam.birim})</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Yeni Değer ({selectedParam.birim})</label>
                             <FormInput
                                 type="text"
-                                className="form-input text-xs font-mono font-bold"
+                                className="form-input text-xs tabular-nums font-bold"
                                 value={newValue}
                                 onChange={e => setNewValue(e.target.value)}
                             />
@@ -208,7 +213,7 @@ function SanctionSettingsPageContent() {
 
 export default function SanctionSettingsPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <SanctionSettingsPageContent />
         </RequireRole>
     );

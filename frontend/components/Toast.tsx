@@ -67,12 +67,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {children}
 
             {/* Toast Container */}
-            <div className="fixed top-4 right-4 z-[100001] flex flex-col gap-3 pointer-events-none p-4">
+            <div className="fixed top-4 right-4 z-[100001] flex flex-col gap-3 pointer-events-none p-4 max-w-[calc(100vw-1rem)]">
                 {toasts.map(toast => (
                     <div
                         key={toast.id}
                         className={clsx(
-                            "bg-white border-l-4 rounded-lg shadow-xl pl-4 pr-3 py-4 flex items-start gap-4 min-w-[320px] max-w-[420px] pointer-events-auto ring-1 ring-black/5 transform transition-all duration-300 ease-out",
+                            "bg-white border-l-4 rounded-lg shadow-xl pl-4 pr-3 py-4 flex items-start gap-3 w-full min-w-[280px] max-w-[420px] overflow-hidden pointer-events-auto ring-1 ring-black/5 transform transition-all duration-300 ease-out",
                             toast.type === 'success' ? "border-emerald-500" :
                                 toast.type === 'error' ? "border-rose-500" :
                                     toast.type === 'warning' ? "border-amber-500" : "border-blue-500"
@@ -93,7 +93,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                         </div>
 
                         {/* Content */}
-                        <div className="flex-1 min-w-0">
+                        <div className="flex-1 min-w-0 overflow-hidden">
                             <h4 className={clsx(
                                 "text-sm font-bold mb-1",
                                 toast.type === 'success' ? "text-emerald-900" :
@@ -104,7 +104,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                                     toast.type === 'error' ? 'Hata' :
                                         toast.type === 'warning' ? 'Uyarı' : 'Bilgi'}
                             </h4>
-                            <p className="text-sm text-gray-600 leading-relaxed font-medium">
+                            <p className="text-sm text-gray-600 leading-relaxed font-medium break-words [overflow-wrap:anywhere]">
                                 {toast.message}
                             </p>
                         </div>

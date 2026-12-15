@@ -1,6 +1,7 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
+import DatePicker from '@/components/ui/DatePicker';
 
 import React, { useState, useEffect } from 'react';
 import { Plus, Users, Calendar, MapPin, FileText, ChevronDown, Trash2 } from 'lucide-react';
@@ -137,27 +138,23 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
     ];
 
     return (
-        <div className="card !p-0 shadow-sm">
-            <div className="p-4 border-b flex flex-wrap justify-between items-center gap-3 bg-gray-50/50 rounded-t-lg">
-                <h3 className="text-lg font-semibold flex items-center gap-2 text-gray-800">
-                    <Users size={20} className="text-primary" /> Toplantılar
-                </h3>
-                <Button size="sm" onClick={openCreate} className="gap-2">
-                    <Plus size={16} /> Yeni Toplantı
-                </Button>
-            </div>
-            
-            <div className="bg-white rounded-b-lg overflow-hidden">
-                <DataTable
-                    columns={columns}
-                    data={meetings}
-                    loading={loading}
-                    rowKey="id"
-                    className="border-none shadow-none rounded-none"
-                    hoverable={true}
-                    striped={true}
-                />
-            </div>
+        <div>
+            <DataTable
+                title="Toplantılar"
+                description="Denetim kapsamında planlanan ve gerçekleştirilen toplantı kayıtları"
+                icon={Users}
+                rightElement={
+                    <Button size="sm" onClick={openCreate} leftIcon={<Plus size={16} />}>
+                        Yeni Toplantı
+                    </Button>
+                }
+                columns={columns}
+                data={meetings}
+                loading={loading}
+                rowKey="id"
+                hoverable={true}
+                striped={true}
+            />
 
             <ConfirmModal
                 isOpen={!!deleteConfirm}
@@ -180,7 +177,7 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                 <form onSubmit={handleSave} className="space-y-6 flex flex-col h-full">
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="text-xs font-semibold text-gray-600 block mb-1">Toplantı Türü <span className="text-red-500">*</span></label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Toplantı Türü <span className="text-red-500">*</span></label>
                             <CustomSelect
                                 options={[
                                     { value: 'OPENING', label: 'Açılış Toplantısı' },
@@ -193,7 +190,7 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-semibold text-gray-600 block mb-1">Durum</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Durum</label>
                             <CustomSelect
                                 options={[
                                     { value: 'Planlandı', label: 'Planlandı' },
@@ -208,7 +205,7 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                     </div>
 
                     <div>
-                        <label className="text-xs font-semibold text-gray-600 block mb-1">Başlık <span className="text-red-500">*</span></label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Başlık <span className="text-red-500">*</span></label>
                         <FormInput
                             type="text"
                             required
@@ -221,19 +218,14 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
 
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="text-xs font-semibold text-gray-600 block mb-1">Tarih</label>
-                            <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><Calendar size={16} /></span>
-                                <FormInput
-                                    type="date"
-                                    className="w-full text-sm border border-gray-300 rounded-lg p-2 pl-9 focus:border-primary focus:ring-1 focus:ring-primary"
-                                    value={form.meetingDate}
-                                    onChange={(e) => setForm({ ...form, meetingDate: e.target.value })}
-                                />
-                            </div>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Tarih</label>
+                            <DatePicker
+                                value={form.meetingDate}
+                                onChange={(date) => setForm({ ...form, meetingDate: date })}
+                            />
                         </div>
                         <div>
-                            <label className="text-xs font-semibold text-gray-600 block mb-1">Lokasyon / Link</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Lokasyon / Link</label>
                             <div className="relative">
                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><MapPin size={16} /></span>
                                 <FormInput
@@ -248,7 +240,7 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                     </div>
 
                     <div>
-                        <label className="text-xs font-semibold text-gray-600 block mb-1">Katılımcılar</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Katılımcılar</label>
                         <div className="relative">
                             <span className="absolute left-3 top-3 text-gray-400"><Users size={16} /></span>
                             <FormTextarea
@@ -262,7 +254,7 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                     </div>
 
                     <div>
-                        <label className="text-xs font-semibold text-gray-600 block mb-1">Gündem / Notlar</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Gündem / Notlar</label>
                         <div className="relative">
                             <span className="absolute left-3 top-3 text-gray-400"><FileText size={16} /></span>
                             <FormTextarea

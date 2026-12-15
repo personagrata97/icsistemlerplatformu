@@ -16,13 +16,13 @@ export const MoneyText: React.FC<MoneyTextProps> = ({
     className = '',
 }) => {
     if (value === null || value === undefined || value === '') {
-        return <span className={`text-slate-400 font-mono ${className}`}>-</span>;
+        return <span className={`text-slate-400 tabular-nums ${className}`}>-</span>;
     }
 
     const numValue = typeof value === 'string' ? parseFloat(value) : value;
 
     if (isNaN(numValue)) {
-        return <span className={`text-slate-400 font-mono ${className}`}>-</span>;
+        return <span className={`text-slate-400 tabular-nums ${className}`}>-</span>;
     }
 
     const isNegative = numValue < 0;
@@ -65,7 +65,7 @@ export const MoneyText: React.FC<MoneyTextProps> = ({
 
     return (
         <span
-            className={`font-mono text-right inline-block whitespace-nowrap ${
+            className={`tabular-nums text-right inline-block whitespace-nowrap ${
                 isNegative ? 'text-red-600 font-semibold' : 'text-slate-900'
             } ${className}`}
         >

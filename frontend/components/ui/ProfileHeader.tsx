@@ -17,8 +17,8 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({ staff, isViewMode, onEdit
     const getInitials = (name: string) => {
         if (!name) return '?';
         const parts = name.trim().split(' ');
-        if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-        return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+        if (parts.length === 1) return parts[0].charAt(0).toLocaleUpperCase('tr-TR');
+        return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toLocaleUpperCase('tr-TR');
     };
 
     return (
@@ -52,9 +52,9 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({ staff, isViewMode, onEdit
                             </div>
                             <div className="flex items-center gap-2 text-primary font-medium mb-4">
                                 <Building size={16} />
-                                <span>{staff.title || 'Müfettiş'}</span>
+                                <span>{staff.title || 'Personel'}</span>
                                 <span className="text-slate-300">•</span>
-                                <span className="text-slate-600 font-normal">{staff.department || 'Teftiş Kurulu Başkanlığı'}</span>
+                                <span className="text-slate-600 font-normal">{staff.department || 'İç Sistemler'}</span>
                             </div>
                         </div>
 

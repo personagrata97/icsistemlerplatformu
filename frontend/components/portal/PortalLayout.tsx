@@ -2,13 +2,13 @@
 
 import React, { useState } from 'react';
 import PortalSidebar from './PortalSidebar';
-import AuditHeader from '../audit/AuditHeader';
-import '@/app/audit/audit-globals.css';
-import { useAuditTitle } from '@/context/AuditTitleContext';
+import ModuleHeader from '@/components/shared/ModuleHeader';
+import '@/app/platform-shell.css';
+import { usePageTitle } from '@/context/PageTitleContext';
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-    const { title, subtitle } = useAuditTitle();
+    const { title, subtitle } = usePageTitle();
 
     return (
         <div id="app" className="app-container">
@@ -17,7 +17,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                     <PortalSidebar />
                 </div>
                 <main className="main-content">
-                    <AuditHeader
+                    <ModuleHeader
                         title={title || 'Birim Portalı'}
                         subtitle={subtitle}
                         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}

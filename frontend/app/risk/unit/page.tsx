@@ -6,6 +6,8 @@ import PageHeader from '@/components/ui/PageHeader';
 import RequireRole from '@/components/auth/RequireRole';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import SectionHeader from '@/components/ui/SectionHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
@@ -24,10 +26,11 @@ import {
     LayoutDashboard, Clock, AlertTriangle, ShieldCheck, CheckCircle2,
     ArrowRight, FileText, RefreshCw
 } from 'lucide-react';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function RiskUnitDashboardPage() {
     return (
-        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'RISK_UZMANI', 'RISK_YONETICI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'AUDIT_UNIT', 'RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <RiskUnitDashboardContent />
         </RequireRole>
     );
@@ -40,6 +43,19 @@ function RiskUnitDashboardContent() {
 
     const [loading, setLoading] = useState(true);
     const [alerts, setAlerts] = useState<any[]>([]);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [riskFilter, setRiskFilter] = useState<string[]>([]);
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
+
+    const filteredAlerts = alerts.filter((a) => {
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        const matchesSearch = !q ||
+            (a.kpi_kodu && String(a.kpi_kodu).toLocaleLowerCase('tr-TR').includes(q)) ||
+            (a.mesaj && String(a.mesaj).toLocaleLowerCase('tr-TR').includes(q));
+        const matchesRisk = riskFilter.length === 0 || riskFilter.includes(a.risk_seviyesi);
+        const matchesStatus = statusFilter.length === 0 || statusFilter.includes(a.durum);
+        return matchesSearch && matchesRisk && matchesStatus;
+    });
 
     const loadData = async () => {
         setLoading(true);
@@ -50,7 +66,7 @@ function RiskUnitDashboardContent() {
             setAlerts(list);
         } catch (error) {
             console.error('Birim risk verileri yükleme hatası:', error);
-            showToast('Birim risk verileri yüklenirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Birim risk verileri yüklenirken hata oluştu.'), 'error');
             setAlerts([]);
         } finally {
             setLoading(false);
@@ -167,12 +183,28 @@ function RiskUnitDashboardContent() {
 
             {/* Recent Alerts List */}
             <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                        Son Bildirilen Limit Aşımları ({alerts.length})
-                    </h3>
-                    <RefreshButton onClick={loadData} />
-                </div>
+                <SectionHeader
+                    variant="plain"
+                    icon={AlertTriangle}
+                    title={`Son Bildirilen Limit Aşımları (${filteredAlerts.length})`}
+                />
+
+                <PageToolbar
+                    searchPlaceholder="KPI kodu veya uyarı mesajı ara..."
+                    searchValue={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    onRefresh={loadData}
+                    filters={
+                        <DataFilterPanel
+                            data={alerts}
+                            onClear={() => { setRiskFilter([]); setStatusFilter([]); setSearchTerm(''); }}
+                            fields={[
+                                { id: 'risk_seviyesi', label: 'Risk Seviyesi', accessor: 'risk_seviyesi', value: riskFilter, onChange: setRiskFilter },
+                                { id: 'durum', label: 'Durum', accessor: 'durum', value: statusFilter, onChange: setStatusFilter },
+                            ]}
+                        />
+                    }
+                />
 
                 {alerts.length === 0 && !loading ? (
                     <EmptyState
@@ -182,9 +214,12 @@ function RiskUnitDashboardContent() {
                     />
                 ) : (
                     <DataTable
-                        data={alerts.slice(0, 10)}
+                        data={filteredAlerts.slice(0, 10)}
                         columns={columns}
                         loading={loading}
+                        searchTerm={searchTerm}
+                        hasActiveFilters={riskFilter.length > 0 || statusFilter.length > 0}
+                        onClearFilters={() => { setRiskFilter([]); setStatusFilter([]); setSearchTerm(''); }}
                         rowKey="uyari_id"
                         onRowClick={() => router.push('/risk/unit/alerts')}
                     />

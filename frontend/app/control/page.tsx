@@ -1,83 +1,142 @@
 'use client';
 import RequireRole from '@/components/auth/RequireRole';
 
-
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatusBadge from '@/components/ui/StatusBadge';
-import CodeBadge from '@/components/ui/CodeBadge';
-import Button from '@/components/ui/Button';
 import DashboardWidget from '@/components/ui/DashboardWidget';
 import DashboardListItem from '@/components/ui/DashboardListItem';
 import EntityIcon from '@/components/ui/EntityIcon';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import ExecutiveActionCards from '@/components/audit/ExecutiveActionCards';
-import { 
-    Layers, FileCheck, CheckCircle2, Sliders, 
-    ShieldCheck, AlertOctagon, Users, BookOpen, 
-    Plus, Activity, Target, Shield, Award, BarChart3, TrendingUp, Cpu,
-    Clock, AlertTriangle, ArrowRight, RefreshCw, FileText
-} from 'lucide-react';
+import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
-import { formatDateTime } from '@/lib/audit-utils';
+import { controlApi } from '@/lib/control-api';
 import { useRouter } from 'next/navigation';
+
+function formatNowTr(): string {
+    return new Date().toLocaleString('tr-TR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+}
 
 function PharosControlDashboardContent() {
     const router = useRouter();
     const { showToast } = useToast();
     const [selectedYear, setSelectedYear] = useState('Tümü');
-    const [lastUpdate, setLastUpdate] = useState<string>(formatDateTime(new Date()));
+    const [lastUpdate, setLastUpdate] = useState<string>('');
+    const [loading, setLoading] = useState(true);
+    const [stats, setStats] = useState<any>(null);
+    const [tests, setTests] = useState<any[]>([]);
+    const [deficiencies, setDeficiencies] = useState<any[]>([]);
+    const [assessments, setAssessments] = useState<any[]>([]);
 
     const availableYears = [
         { value: 'Tümü', label: 'Tüm Yıllar' },
         { value: '2026', label: '2026' },
-        { value: '2025', label: '2025' }
+        { value: '2025', label: '2025' },
+        { value: '2024', label: '2024' },
     ];
 
-    const handleRefresh = () => {
-        setLastUpdate(formatDateTime(new Date()));
-        showToast('İç Kontrol verileri başarıyla güncellendi', 'success');
+    const loadData = useCallback(async (showSuccessToast = false) => {
+        setLoading(true);
+        try {
+            const [statsRes, testsRes, defsRes, saRes] = await Promise.all([
+                controlApi.getStats().catch(() => null),
+                controlApi.getTests(undefined, { page: 1, pageSize: 200 }).catch(() => ({ items: [] })),
+                controlApi.getDeficiencies({ page: 1, pageSize: 200 }).catch(() => ({ items: [] })),
+                controlApi.getSelfAssessments(undefined, { page: 1, pageSize: 200 }).catch(() => ({ items: [] })),
+            ]);
+            setStats(statsRes);
+            setTests(Array.isArray(testsRes) ? testsRes : (testsRes?.items || []));
+            setDeficiencies(Array.isArray(defsRes) ? defsRes : (defsRes?.items || []));
+            setAssessments(Array.isArray(saRes) ? saRes : (saRes?.items || []));
+            setLastUpdate(formatNowTr());
+            if (showSuccessToast) {
+                showToast('İç Kontrol verileri veritabanından güncellendi.', 'success');
+            }
+        } catch (err: any) {
+            showToast(err?.message || 'İç Kontrol verileri yüklenemedi.', 'error');
+        } finally {
+            setLoading(false);
+        }
+    }, [showToast]);
+
+    useEffect(() => {
+        loadData(false);
+    }, [loadData]);
+
+    const matchesYear = (dateVal?: string) => {
+        if (selectedYear === 'Tümü') return true;
+        if (!dateVal) return false;
+        return new Date(dateVal).getFullYear().toString() === selectedYear;
     };
 
-    const actionCards = [
-        { id: '1', title: 'Bekleyen Öz Değerlendirmeler', count: 3, label: 'İnceleme Bekliyor', color: 'border-l-amber-500 bg-amber-50/40 text-amber-900', href: '/control/rcsa' },
-        { id: '2', title: 'Devam Eden Kontrol Testleri', count: 6, label: 'Saha Çalışmasında', color: 'border-l-blue-500 bg-blue-50/40 text-blue-900', href: '/control/testing' },
-        { id: '3', title: 'Yüksek Öncelikli Eksiklikler', count: 4, label: 'Aksiyon Planında', color: 'border-l-rose-500 bg-rose-50/40 text-rose-900', href: '/control/deficiencies' },
-        { id: '4', title: 'Termini Yaklaşan Aksiyonlar', count: 8, label: '15 Gün İçinde', color: 'border-l-purple-500 bg-purple-50/40 text-purple-900', href: '/control/deficiencies' }
-    ];
+    const yearTests = tests.filter((t) => matchesYear(t.testDate || t.created_at));
+    const yearDefs = deficiencies.filter((d) => matchesYear(d.created_at || d.dueDate));
+    const yearAssessments = assessments.filter((a) => matchesYear(a.created_at) || (a.period && String(a.period).startsWith(selectedYear)));
 
-    const recentTests = [
-        { id: 'TST-2026-089', title: 'Kredi Limit Aşımlarının Otomatik Blokaj Kontrolü', code: 'KNT-KRE-001', status: 'ETKİN', date: '2026-07-15' },
-        { id: 'TST-2026-090', title: 'Müşteri İzin Formu Girişi ve Onay Kontrolü', code: 'KNT-KVKK-008', status: 'GELİŞİME_AÇIK', date: '2026-07-10' },
-        { id: 'TST-2026-091', title: 'Gün Sonu Genel Muhasebe Mutabakatı', code: 'KNT-MUH-012', status: 'ETKİN', date: '2026-07-21' },
-    ];
+    const openDefs = yearDefs.filter((d) => !['Kapalı', 'Kapatıldı', 'İptal'].includes(d.status));
+    const now = new Date();
+    const in15Days = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
 
-    const recentDeficiencies = [
-        { id: 'EKS-2026-001', title: 'Müşteri Kimlik Doğrulama Formlarında İkinci Onay Eksikliği', code: 'KNT-KVKK-008', status: 'AKSIYONDA', date: '2026-08-15' },
-        { id: 'EKS-2026-002', title: 'Hazine Gün Sonu Pozisyon Limit Kontrolünde Manuel Gecikme', code: 'KNT-HZ-004', status: 'GÖZDEN_GEÇİRMEDE', date: '2026-08-30' },
-    ];
+    const pendingApprovals = yearAssessments.filter((a) => !a.verificationResult || a.verificationResult === 'BEKLEMEDE').length;
+    const pendingNotifications = openDefs.filter((d) => ['Taslak', 'Açık', 'Uzlaşıldı'].includes(d.status)).length;
+    const pendingVerification = openDefs.filter((d) => Array.isArray(d.evidences) && d.evidences.some((e: any) => e.approvalStatus === 'BEKLEMEDE')).length;
+    const pendingRevisions = openDefs.filter((d) => ['Uyuşmazlık', 'Üst Yönetim Değerlendirmesinde'].includes(d.status)).length;
+    const overdueActionsCount = openDefs.filter((d) => d.dueDate && new Date(d.dueDate) < now).length;
+    const dueSoonActionsCount = openDefs.filter((d) => d.dueDate && new Date(d.dueDate) >= now && new Date(d.dueDate) <= in15Days).length;
+
+    const effectiveTestsCount = yearTests.filter((t) => t.result === 'ETKIN' || t.result === 'Etkin').length;
+    const effectivenessRate = yearTests.length > 0
+        ? Math.round((effectiveTestsCount / yearTests.length) * 100)
+        : Math.round(Number(stats?.effectivenessRate || 0));
+
+    const verifiedSaCount = yearAssessments.filter((a) => a.verificationResult === 'Onaylandı').length;
+    const rcsaRate = yearAssessments.length > 0
+        ? Math.round((verifiedSaCount / yearAssessments.length) * 100)
+        : Math.round(Number(stats?.selfAssessmentCompletion || 0));
+
+    const criticalCount = openDefs.filter((d) => d.severity === 'Kritik').length;
+    const highCount = openDefs.filter((d) => d.severity === 'Yüksek').length;
+    const mediumCount = openDefs.filter((d) => d.severity === 'Orta').length;
+    const lowCount = openDefs.filter((d) => d.severity === 'Düşük').length;
+    const openTotal = openDefs.length;
+    const pct = (n: number) => (openTotal > 0 ? Math.round((n / openTotal) * 100) : 0);
+
+    const recentTests = yearTests.slice(0, 5);
+    const recentDeficiencies = openDefs.slice(0, 5);
+
+    if (loading && !stats && tests.length === 0) {
+        return <LoadingState message="İç Kontrol ana paneli yükleniyor..." />;
+    }
 
     return (
         <div className="space-y-6">
             <PageHeader
                 title="Ana Panel"
-                subtitle="İç Kontrol genel performans göstergeleri, risk matrisi ve canlı denetim takibi"
+                subtitle="İç Kontrol ve Uyum Müdürlüğü genel performans göstergeleri, kontrol etkinliği ve canlı aksiyon takibi"
             />
-            {/* Header with Refresh and Year Filter */}
             <PageToolbar
                 noSearch={true}
-                onRefresh={handleRefresh}
+                onRefresh={() => loadData(true)}
                 leftActions={
                     <div>
-                        <p className="text-sm text-gray-500 font-medium">Son güncelleme: {lastUpdate}</p>
+                        <p className="text-sm text-gray-500 font-medium">
+                            {lastUpdate ? `Son güncelleme: ${lastUpdate}` : 'Canlı veritabanı bağlantısı'}
+                        </p>
                     </div>
                 }
                 filters={
                     <div className="w-[160px]">
-                        <CustomSelect 
+                        <CustomSelect
                             value={selectedYear}
                             onChange={(val) => setSelectedYear(val as string)}
                             options={availableYears}
@@ -86,18 +145,18 @@ function PharosControlDashboardContent() {
                 }
             />
 
-            {/* 1. SATIR: Acil Aksiyonlar (Focus Zone) */}
+            {/* 1. SATIR: Acil Aksiyonlar */}
             <DashboardWidget widgetType="actions" variant="transparent">
-                <ExecutiveActionCards 
+                <ExecutiveActionCards
                     variant="dashboard"
                     basePath="/control"
-                    pendingApprovals={3}
-                    ongoingAudits={6}
-                    pendingNotifications={4}
-                    pendingVerification={3}
-                    pendingRevisions={1}
-                    overdueActionsCount={1}
-                    dueSoonActionsCount={4}
+                    pendingApprovals={pendingApprovals}
+                    ongoingAudits={yearTests.length}
+                    pendingNotifications={pendingNotifications}
+                    pendingVerification={pendingVerification}
+                    pendingRevisions={pendingRevisions}
+                    overdueActionsCount={overdueActionsCount}
+                    dueSoonActionsCount={dueSoonActionsCount}
                 />
             </DashboardWidget>
 
@@ -107,50 +166,51 @@ function PharosControlDashboardContent() {
                     <div className="grid grid-cols-2 gap-4 h-[calc(100%-3rem)]">
                         <StatCard
                             title="Kontrol Etkinlik Oranı"
-                            value="%88"
+                            value={`%${effectivenessRate}`}
                             color="green"
-                            infoTooltip="Yapılan testler sonucunda tasarımı ve işletimi uygun bulunan kontroller. Hedef: %90"
+                            infoTooltip="Yapılan testler sonucunda tasarımı ve işletimi etkin bulunan kontrollerin oranı."
                         />
                         <StatCard
-                            title="KÖD Tamamlama Oranı"
-                            value="%94"
+                            title="KÖD Doğrulama Oranı"
+                            value={`%${rcsaRate}`}
                             color="blue"
-                            infoTooltip="İş birimlerinin zamanında tamamladığı Birim Öz Değerlendirme oranı. Hedef: %95"
+                            infoTooltip="İş birimlerinin tamamladığı ve İç Kontrol tarafından doğrulanan RCSA oranı."
                         />
                         <StatCard
-                            title="Ort. Test Tamamlama Süresi"
-                            value="8 İş Günü"
+                            title="Toplam Kontrol Testi"
+                            value={yearTests.length}
                             color="orange"
-                            infoTooltip="Saha kontrol testlerinin ortalama yürütülme süresi"
+                            infoTooltip="Seçili dönem içinde yürütülen toplam saha ve otomatik kontrol testi sayısı."
                         />
                         <StatCard
-                            title="Yüksek Öncelikli Eksiklik"
-                            value="4"
+                            title="Kritik & Yüksek Eksiklik"
+                            value={criticalCount + highCount}
                             color="purple"
-                            infoTooltip="Aksiyon takibi devam eden kritik ve yüksek seviyeli kontrol eksiklikleri"
+                            infoTooltip="Aksiyon takibi devam eden kritik ve yüksek seviyeli açık kontrol eksiklikleri."
                         />
                     </div>
                 </DashboardWidget>
 
-                {/* Risk & Öncelik Dağılım Widget'ı */}
-                <DashboardWidget 
+                {/* Risk & Öncelik Dağılım Widget'ı (Kurumsal Risk Renk Paleti: Kritik=Bordo, Yüksek=Kırmızı, Orta=Turuncu, Düşük=Sarı) */}
+                <DashboardWidget
                     widgetType="risk"
-                    infoTooltip="Tespit edilen kontrol eksikliklerinin önem derecesine göre oransal dağılımı"
+                    infoTooltip="Tespit edilen açık kontrol eksikliklerinin önem derecesine göre dağılımı"
                 >
                     <div className="space-y-4">
                         {[
-                            { label: 'Yüksek Önem', count: 4, colorClass: 'bg-rose-600', percent: 35 },
-                            { label: 'Orta Önem', count: 6, colorClass: 'bg-amber-500', percent: 45 },
-                            { label: 'Düşük Önem', count: 2, colorClass: 'bg-emerald-500', percent: 20 },
+                            { label: 'Kritik Önem', count: criticalCount, colorClass: 'bg-rose-900', percent: pct(criticalCount) },
+                            { label: 'Yüksek Önem', count: highCount, colorClass: 'bg-red-600', percent: pct(highCount) },
+                            { label: 'Orta Önem', count: mediumCount, colorClass: 'bg-orange-500', percent: pct(mediumCount) },
+                            { label: 'Düşük Önem', count: lowCount, colorClass: 'bg-yellow-500', percent: pct(lowCount) },
                         ].map((item) => (
-                            <div 
-                                key={item.label} 
+                            <div
+                                key={item.label}
                                 className="cursor-pointer hover:bg-slate-50 p-1.5 -mx-1 rounded transition-colors"
                                 onClick={() => router.push('/control/deficiencies')}
                             >
                                 <div className="flex justify-between text-sm mb-1">
                                     <span className="text-slate-600 font-medium">{item.label}</span>
-                                    <span className="font-bold font-mono text-slate-900">{item.count}</span>
+                                    <span className="font-bold tabular-nums text-slate-900">{item.count}</span>
                                 </div>
                                 <div className="w-full bg-slate-100 rounded-full h-2">
                                     <div
@@ -164,45 +224,53 @@ function PharosControlDashboardContent() {
 
                     <div className="mt-6 pt-4 border-t flex justify-between items-center text-sm">
                         <span className="text-slate-500 font-medium">Toplam Açık Eksiklik</span>
-                        <span className="font-bold text-lg font-mono text-slate-900">12</span>
+                        <span className="font-bold text-lg tabular-nums text-slate-900">{openTotal}</span>
                     </div>
                 </DashboardWidget>
             </div>
 
             {/* 3. SATIR: Son Kontrol Testleri & Aksiyon Listeleri */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <DashboardWidget 
-                    title="Son Kontrol Testleri" 
-                    subtitle="Denetçiler tarafından yürütülen son etkinlik testleri" 
-                    widgetType="audits" 
-                    actionHref="/control/testing" 
+                <DashboardWidget
+                    title="Son Kontrol Testleri"
+                    subtitle="İç Kontrol ekibi tarafından yürütülen son etkinlik testleri"
+                    widgetType="audits"
+                    actionHref="/control/testing"
                     actionLabel="Tüm Testlere Git"
                 >
-                    {recentTests.map(t => (
+                    {recentTests.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-6 text-center">Seçili dönem için kayıtlı kontrol testi bulunmuyor.</p>
+                    ) : recentTests.map((t) => (
                         <DashboardListItem
                             key={t.id}
                             icon={<EntityIcon type="AUDIT" variant="solid" size={16} />}
-                            title={t.title}
-                            subtitle={<span className="text-xs text-slate-500 font-mono">Kod: {t.code} • Tarih: {t.date}</span>}
-                            rightContent={<StatusBadge value={t.status} type="status" />}
+                            title={t.control?.title || 'Kontrol Testi'}
+                            subtitle={
+                                <span className="text-xs text-slate-500 tabular-nums">
+                                    Kod: {t.control?.code || '-'} • Tarih: {t.testDate ? new Date(t.testDate).toLocaleDateString('tr-TR') : '-'}
+                                </span>
+                            }
+                            rightContent={<StatusBadge value={t.result === 'ETKIN' ? 'Etkin' : t.result === 'KISMEN_ETKIN' ? 'Kısmen Etkin' : 'Etkin Değil'} type="status" />}
                         />
                     ))}
                 </DashboardWidget>
 
-                <DashboardWidget 
-                    title="Aksiyondaki Kontrol Eksiklikleri" 
-                    subtitle="Düzeltici aksiyon planı yürürlükte olan kayıtlar" 
-                    widgetType="findings" 
-                    actionHref="/control/deficiencies" 
+                <DashboardWidget
+                    title="Aksiyondaki Kontrol Eksiklikleri"
+                    subtitle="Düzeltici aksiyon planı yürürlükte olan açık kayıtlar"
+                    widgetType="findings"
+                    actionHref="/control/deficiencies"
                     actionLabel="Tüm Eksikliklere Git"
                 >
-                    {recentDeficiencies.map(d => (
+                    {recentDeficiencies.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-6 text-center">Açık kontrol eksikliği bulunmuyor.</p>
+                    ) : recentDeficiencies.map((d) => (
                         <DashboardListItem
                             key={d.id}
                             href="/control/deficiencies"
-                            code={d.id}
+                            code={d.code || d.id.slice(0, 8)}
                             title={d.title}
-                            subtitle={<span className="text-xs text-slate-500">Hedef Termin: <DateDisplay date={d.date} /></span>}
+                            subtitle={<span className="text-xs text-slate-500">Hedef Termin: {d.dueDate ? <DateDisplay date={d.dueDate} /> : '-'}</span>}
                             status={d.status}
                         />
                     ))}
@@ -212,10 +280,9 @@ function PharosControlDashboardContent() {
     );
 }
 
-
 export default function PharosControlDashboard() {
     return (
-        <RequireRole allowedRoles={['DENETCI', 'KONTROL_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN', 'KONTROL_YONETICISI', 'KONTROL_UZMANI', 'ADMIN', 'SUPER_ADMIN']}>
             <PharosControlDashboardContent />
         </RequireRole>
     );

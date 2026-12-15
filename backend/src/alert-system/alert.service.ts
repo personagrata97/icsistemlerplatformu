@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { AuditLogService } from '../audit/audit-log.service';
@@ -49,14 +49,6 @@ export class AlertService {
                     },
                 });
 
-                await this.notificationService.notifyByRole('Risk Uzmanı', {
-                    title: 'Risk Limiti Aşıldı',
-                    description: `${kpiCode} göstergesinde limit aşımı tespit edildi. Gerçekleşen: ${value.toFixed(4)}, Sınır: ${esikDeger}`,
-                    type: 'warning',
-                    module: 'risk',
-                    link: `/risk/alerts`
-                });
-
                 await this.notificationService.notifyByRole('Risk Yöneticisi', {
                     title: 'Risk Limiti Aşıldı',
                     description: `${kpiCode} göstergesinde limit aşımı tespit edildi. Gerçekleşen: ${value.toFixed(4)}, Sınır: ${esikDeger}`,
@@ -65,67 +57,16 @@ export class AlertService {
                     link: `/risk/alerts`
                 });
 
-                if (limit.seviye === 'KRITIK' || limit.seviye === 'YUKSEK' || limit.seviye === 'RED') {
-                    try {
-                        let audit = await this.prisma.audit.findFirst({
-                            where: { title: 'Risk Yönetimi ve Uyum Kontrolleri', isDeleted: false }
-                        });
-
-                        if (!audit) {
-                            audit = await this.prisma.audit.create({
-                                data: {
-                                    title: 'Risk Yönetimi ve Uyum Kontrolleri',
-                                    type: 'Risk ve Uyum',
-                                    status: 'Devam Ediyor',
-                                    startDate: new Date().toISOString().split('T')[0],
-                                    auditCode: 'RISK-UYUM'
-                                }
-                            });
-                        }
-
-                        const titlePattern = `${kpiCode} Risk Limiti İhlali`;
-                        const existingFinding = await this.prisma.finding.findFirst({
-                            where: {
-                                auditId: audit.id,
-                                title: titlePattern,
-                                status: { in: ['Taslak', 'Onay Bekliyor', 'Onaylandı', 'Tebliğ Edildi', 'Açık', 'Süresi Geçti'] },
-                                isDeleted: false
-                            }
-                        });
-
-                        if (!existingFinding) {
-                            const currentYear = new Date().getFullYear();
-                            const sequenceCount = await this.prisma.finding.count({
-                                where: { findingCode: { startsWith: `BUL-${currentYear}` } }
-                            });
-                            const findingCode = `BUL-${currentYear}-${String(sequenceCount + 1).padStart(3, '0')}`;
-
-                            const finding = await this.prisma.finding.create({
-                                data: {
-                                    auditId: audit.id,
-                                    findingCode,
-                                    title: titlePattern,
-                                    category: 'Mevzuat ve Risk Limiti İhlali',
-                                    severity: limit.seviye === 'RED' || limit.seviye === 'KRITIK' ? 'Kritik' : 'Yüksek',
-                                    status: 'Tebliğ Edildi',
-                                    description: `Risk göstergesi ${kpiCode} için tanımlanan threshold aşıldı. Gerçekleşen Değer: ${value.toFixed(4)}, Eşik Değer: ${esikDeger}`,
-                                    impact: 'Mevzuat ve finansal rasyo limit ihlali riski',
-                                    rootCause: 'Limit aşımı tespit edildi.',
-                                    recommendation: 'İlgili birim derhal aksiyon alarak rasyonun güvenli seviyeye çekilmesini sağlamalıdır.',
-                                }
-                            });
-
-                            await this.notificationService.notifyByRole('Teftiş Müdürü', {
-                                title: 'Risk Uyarısı İle Otomatik Bulgu Oluşturuldu',
-                                description: `${titlePattern} kapsamında teftiş bulgusu otomatik oluşturuldu.`,
-                                type: 'error',
-                                module: 'risk',
-                                link: `/audit/findings/${finding.id}`
-                            });
-                        }
-                    } catch (err) {
-                        console.error('Otomatik bulgu oluşturma hatası:', err);
-                    }
+                // IIA 2024 Üçlü Savunma Hattı İlkesi: 2. Hat (Risk Yönetimi) doğrudan 3. Hat (Teftiş Kurulu)
+                // Audit/Finding tablolarına kayıt yazmaz; yalnızca kritik ihlallerde salt-okunur Birleşik Güvence bildirimi iletir.
+                if (scenarioCode === 'BAZ' && (limit.seviye === 'KRITIK' || limit.seviye === 'YUKSEK' || limit.seviye === 'RED')) {
+                    await this.notificationService.notifyByRole('Teftiş Kurulu', {
+                        title: 'Kritik Risk Limiti Aşımı (Birleşik Güvence Sinyali)',
+                        description: `${kpiCode} göstergesinde ${limit.seviye} düzeyinde limit ihlali oluştu (Değer: ${value.toFixed(2)}, Eşik: ${esikDeger}). Risk-bazlı denetim değerlendirmesi için inceleyebilirsiniz.`,
+                        type: 'warning',
+                        module: 'risk',
+                        link: `/risk/alerts`
+                    }).catch(() => {});
                 }
             }
         }
@@ -228,10 +169,30 @@ export class AlertService {
         return alert;
     }
 
+    private assertAlertOpen(alert: any) {
+        if (!alert) throw new NotFoundException('Risk uyarısı bulunamadı.');
+        if (alert.durum === 'CLOSED' || alert.durum === 'Kapalı') {
+            throw new BadRequestException('Kapatılmış (mühürlü) risk uyarısı üzerinde değişiklik yapılamaz.');
+        }
+    }
+
+    private assertAlertDepartment(alert: any, actorDepartment?: string) {
+        if (!actorDepartment) return;
+        const normActor = actorDepartment.trim().toLocaleLowerCase('tr-TR');
+        const normUnit = String(alert?.birimId || '').trim().toLocaleLowerCase('tr-TR');
+        if (!normUnit || normActor !== normUnit) {
+            throw new ForbiddenException('Yalnızca kendi biriminize atanmış risk uyarıları üzerinde işlem yapabilirsiniz.');
+        }
+    }
+
     /**
      * Birim yanıtı gönderme
      */
-    async submitUnitResponse(alertId: string, birimYaniti: string, yanitGerekcesi?: string, userId?: string) {
+    async submitUnitResponse(alertId: string, birimYaniti: string, yanitGerekcesi?: string, userId?: string, actorDepartment?: string) {
+        const existing = await this.prisma.uyari.findUnique({ where: { uyari_id: alertId } });
+        this.assertAlertOpen(existing);
+        this.assertAlertDepartment(existing, actorDepartment);
+
         const alert = await this.prisma.uyari.update({
             where: { uyari_id: alertId },
             data: {
@@ -256,13 +217,17 @@ export class AlertService {
     /**
      * Aksiyon oluştur
      */
-    async createAction(alertId: string, aksiyonTanimi: string, sorumluId?: string, sorumluBirimId?: string, terminTarihi?: Date, userId?: string) {
+    async createAction(alertId: string, aksiyonTanimi: string, sorumluId?: string, sorumluBirimId?: string, terminTarihi?: Date, userId?: string, actorDepartment?: string) {
+        const existing = await this.prisma.uyari.findUnique({ where: { uyari_id: alertId } });
+        this.assertAlertOpen(existing);
+        this.assertAlertDepartment(existing, actorDepartment);
+
         const action = await this.prisma.riskAction.create({
             data: {
                 alertId,
                 aksiyonTanimi,
                 sorumluId,
-                sorumluBirimId,
+                sorumluBirimId: sorumluBirimId || existing?.birimId,
                 terminTarihi,
                 durum: 'Planlandı',
                 olusturanId: userId
@@ -311,7 +276,26 @@ export class AlertService {
     /**
      * Aksiyon durumunu güncelleme
      */
-    async updateActionStatus(actionId: string, durum: string, tamamlanmaTarihi?: Date, userId?: string) {
+    async updateActionStatus(actionId: string, durum: string, tamamlanmaTarihi?: Date, userId?: string, actorDepartment?: string) {
+        const existing = await this.prisma.riskAction.findUnique({
+            where: { id: actionId },
+            include: { evidences: true }
+        });
+        if (!existing) throw new NotFoundException('Risk aksiyonu bulunamadı.');
+        if (actorDepartment) {
+            const normActor = actorDepartment.trim().toLocaleLowerCase('tr-TR');
+            const normUnit = String(existing.sorumluBirimId || '').trim().toLocaleLowerCase('tr-TR');
+            if (!normUnit || normActor !== normUnit) {
+                throw new ForbiddenException('Yalnızca kendi biriminize ait aksiyonları güncelleyebilirsiniz.');
+            }
+        }
+        if (durum === 'Tamamlandı') {
+            const hasApprovedEvidence = (existing.evidences || []).some((e) => e.onayDurumu === 'ONAYLANDI');
+            if (!hasApprovedEvidence) {
+                throw new BadRequestException('Onaylanmış aksiyon kanıtı olmadan aksiyon "Tamamlandı" durumuna alınamaz.');
+            }
+        }
+
         const action = await this.prisma.riskAction.update({
             where: { id: actionId },
             data: {
@@ -334,7 +318,17 @@ export class AlertService {
     /**
      * Aksiyon kanıtı yükleme
      */
-    async uploadActionEvidence(actionId: string, dosyaId: string, aciklama: string, userId: string) {
+    async uploadActionEvidence(actionId: string, dosyaId: string, aciklama: string, userId: string, actorDepartment?: string) {
+        const existingAction = await this.prisma.riskAction.findUnique({ where: { id: actionId } });
+        if (!existingAction) throw new NotFoundException('Risk aksiyonu bulunamadı.');
+        if (actorDepartment) {
+            const normActor = actorDepartment.trim().toLocaleLowerCase('tr-TR');
+            const normUnit = String(existingAction.sorumluBirimId || '').trim().toLocaleLowerCase('tr-TR');
+            if (!normUnit || normActor !== normUnit) {
+                throw new ForbiddenException('Yalnızca kendi biriminize ait aksiyonlara kanıt yükleyebilirsiniz.');
+            }
+        }
+
         const evidence = await this.prisma.riskActionEvidence.create({
             data: {
                 actionId,
@@ -360,11 +354,14 @@ export class AlertService {
      * Aksiyon kanıtı onaylama / reddetme (Self-approval prohibition rule)
      */
     async approveActionEvidence(evidenceId: string, onayDurumu: 'ONAYLANDI' | 'REDDEDILDI', rejectionReason?: string, userId?: string) {
+        if (!userId) throw new ForbiddenException('Onaylayıcı kullanıcı kimliği zorunludur.');
         const existing = await this.prisma.riskActionEvidence.findUnique({ where: { id: evidenceId } });
         if (!existing) throw new NotFoundException('Kanıt kaydı bulunamadı.');
-
+        if (existing.onayDurumu !== 'BEKLEMEDE') {
+            throw new BadRequestException(`Bu kanıt zaten "${existing.onayDurumu}" olarak değerlendirilmiştir.`);
+        }
         if (existing.yukleyenId === userId) {
-            throw new BadRequestException('Kanıtı yükleyen kişi kendi kanıtını onaylayamaz.');
+            throw new BadRequestException('4-Göz Prensibi (SoD): Kanıtı yükleyen kişi kendi kanıtını onaylayamaz veya reddedemez.');
         }
 
         const evidence = await this.prisma.riskActionEvidence.update({
@@ -378,14 +375,19 @@ export class AlertService {
         });
 
         if (onayDurumu === 'ONAYLANDI') {
-            await this.prisma.riskAction.update({
-                where: { id: evidence.actionId },
-                data: { durum: 'Tamamlandı', tamamlanmaTarihi: new Date() }
+            const pendingOthers = await this.prisma.riskActionEvidence.count({
+                where: { actionId: evidence.actionId, onayDurumu: 'BEKLEMEDE' }
             });
+            if (pendingOthers === 0) {
+                await this.prisma.riskAction.update({
+                    where: { id: evidence.actionId },
+                    data: { durum: 'Tamamlandı', tamamlanmaTarihi: new Date() }
+                });
+            }
         }
 
         await this.auditLogService.createLog({
-            user: userId || 'SYSTEM',
+            user: userId,
             action: 'RISK_ACTION_EVIDENCE_APPROVED',
             details: `Risk kanıtı kararı: ${onayDurumu}`,
             targetType: 'RiskActionEvidence',
@@ -396,16 +398,24 @@ export class AlertService {
     }
 
     /**
-     * Kanıtlı Uyarı Kapatma (Gerekçe zorunlu, tüm aksiyonlar tamamlanmış olmalı)
+     * Kanıtlı Uyarı Kapatma (Gerekçe zorunlu, aksiyonlar tamamlanmış ve kanıtlı olmalı)
      */
     async closeAlertWithEvidence(alertId: string, kapanisGerekcesi: string, userId?: string) {
+        const existing = await this.prisma.uyari.findUnique({ where: { uyari_id: alertId } });
+        this.assertAlertOpen(existing);
+
         if (!kapanisGerekcesi || !kapanisGerekcesi.trim()) {
             throw new BadRequestException('Uyarı kapatılırken gerekçe yazılması zorunludur.');
         }
 
         const actions = await this.prisma.riskAction.findMany({
-            where: { alertId }
+            where: { alertId },
+            include: { evidences: true }
         });
+
+        if (actions.length === 0) {
+            throw new BadRequestException('En az bir aksiyon planı ve onaylı kanıt olmadan uyarı kapatılamaz.');
+        }
 
         const pendingActions = actions.filter(a => a.durum !== 'Tamamlandı');
         if (pendingActions.length > 0) {
@@ -416,7 +426,7 @@ export class AlertService {
             where: { uyari_id: alertId },
             data: {
                 durum: 'CLOSED',
-                kapanisGerekcesi
+                kapanisGerekcesi: kapanisGerekcesi.trim()
             }
         });
 
@@ -440,12 +450,9 @@ export class AlertService {
     }
 
     /**
-     * Eski kapatma metodu
+     * Güvenli kapatma metodu (kanıt/gerekçe kontrolü ve WORM loglama ile)
      */
-    async closeAlert(uyariId: string) {
-        return this.prisma.uyari.update({
-            where: { uyari_id: uyariId },
-            data: { durum: 'CLOSED' },
-        });
+    async closeAlert(uyariId: string, kapanisGerekcesi?: string, userId?: string) {
+        return this.closeAlertWithEvidence(uyariId, kapanisGerekcesi || '', userId);
     }
 }

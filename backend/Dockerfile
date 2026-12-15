@@ -1,28 +1,37 @@
-# Base Image
-FROM node:20
+# ==============================================================================
+# Pharos İç Sistemler Platformu — Backend Production Dockerfile
+# ==============================================================================
+FROM node:20-slim
 
-# Çalışma dizini oluştur
+# Prisma OpenSSL ve sağlık kontrolü için temel sistem paketleri
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
-# Bağımlılıkları kopyala
+# Bağımlılıkları kur (TLS doğrulaması her zaman aktif)
 COPY package*.json ./
+RUN npm ci --legacy-peer-deps || npm install --legacy-peer-deps
 
-ENV NODE_TLS_REJECT_UNAUTHORIZED=0
-
-# Bağımlılıkları yükle
-RUN npm config set strict-ssl false && npm install --legacy-peer-deps
-
-# Kaynak kodları ve prisma şemasını kopyala
+# Kaynak kodları ve Prisma şemasını kopyala
 COPY . .
 
-# Prisma client üret
-RUN npx prisma generate
+# Hedef veritabanı sağlayıcısı (Docker üretiminde varsayılan: postgresql)
+ARG DB_PROVIDER=postgresql
+RUN if [ "$DB_PROVIDER" = "postgresql" ]; then \
+      sed -i 's/provider = "sqlite"/provider = "postgresql"/' prisma/schema.prisma; \
+    fi
 
-# Build al
-RUN npm run build
+# Prisma Client üret ve NestJS üretim derlemesini al
+RUN npx prisma generate && npm run build
 
-# Portu dışa aç
+# Yükleme dizinlerini oluştur ve root dışı kullanıcı yetkilerini ayarla
+RUN mkdir -p /app/uploads /app/private_uploads && chown -R node:node /app
+
+USER node
+
 EXPOSE 3001
 
-# Uygulamayı başlat
-CMD ["npm", "run", "start:migrate:prod"]
+# Veri kaybı riski taşıyan --accept-data-loss KESİNLİKLE kullanılmaz.
+# İlk kurulumda boş veritabanında tabloları güvenle oluşturur; yıkıcı şema değişikliğinde durur.
+CMD ["sh", "-c", "npx prisma db push --skip-generate && node dist/src/main"]

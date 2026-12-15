@@ -11,6 +11,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { getActiveGovernanceConfig } from '../common/governance-config.types';
 
 @Injectable()
 export class AuditService {
@@ -26,15 +27,114 @@ export class AuditService {
         private notificationService: NotificationService
     ) { }
 
+    private readonly UNIT_VISIBLE_FINDING_STATUSES = [
+        'Tebliğ Edildi',
+        'Birim Yanıtladı',
+        'Takip Ediliyor',
+        'Doğrulama Bekliyor',
+        'Revizyon Gerekli',
+        'Tamamlandı',
+        'Kapalı',
+        'Kapatıldı',
+        'Risk Kabul Edildi',
+        'Denetim Esnasında Giderildi',
+        'Açık',
+        'Süresi Geçti',
+    ];
+
+    private getRoleCodes(user: any): string[] {
+        if (!user || !user.roles) return [];
+        return user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code).filter(Boolean);
+    }
+
     private isAdmin(user: any): boolean {
         this.logger.debug(`Checking admin rights for user: ${user?.username || user?.displayName}, roles: ${JSON.stringify(user?.roles)}`);
-        if (!user || !user.roles) return false;
-
-        // Handle both string arrays (from DevRoleSwitcher) and object arrays (from DB)
-        const roleCodes = user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code);
-        const isAdminUser = roleCodes.includes('ADMIN') || roleCodes.includes('AUDIT_ADMIN') || roleCodes.includes('AUDIT_MANAGER');
+        const roleCodes = this.getRoleCodes(user);
+        const isAdminUser = roleCodes.includes('ADMIN') ||
+            roleCodes.includes('SUPER_ADMIN') ||
+            roleCodes.includes('AUDIT_ADMIN') ||
+            roleCodes.includes('AUDIT_MANAGER') ||
+            roleCodes.includes('KURUL_BASKANI') ||
+            roleCodes.includes('SISTEM_YONETICISI') ||
+            roleCodes.includes('TEFTIS_KURULU_BASKANI');
         this.logger.debug(`Calculated roleCodes: ${JSON.stringify(roleCodes)}, isAdmin: ${isAdminUser}`);
         return isAdminUser;
+    }
+
+    private isAuditorOrAbove(user: any): boolean {
+        if (this.isAdmin(user)) return true;
+        const roleCodes = this.getRoleCodes(user);
+        return roleCodes.includes('AUDIT_SUPERVISOR') ||
+            roleCodes.includes('GOZETIM_SORUMLUSU') ||
+            roleCodes.includes('AUDIT_LEAD') ||
+            roleCodes.includes('AUDIT_INSPECTOR') ||
+            roleCodes.includes('MUFETTIS') ||
+            roleCodes.includes('AUDITOR');
+    }
+
+    private isUnitUser(user: any): boolean {
+        if (this.isAuditorOrAbove(user)) return false;
+        const roleCodes = this.getRoleCodes(user);
+        return roleCodes.includes('AUDIT_UNIT') ||
+            roleCodes.includes('BIRIM_KULLANICISI') ||
+            roleCodes.includes('AUDIT_VIEWER');
+    }
+
+    private isSupervisor(user: any): boolean {
+        if (this.isAdmin(user)) return true;
+        const roleCodes = this.getRoleCodes(user);
+        return roleCodes.includes('AUDIT_SUPERVISOR') || roleCodes.includes('GOZETIM_SORUMLUSU') || roleCodes.includes('AUDIT_LEAD');
+    }
+
+    private async isUserAssignedToAudit(audit: any, userId: string): Promise<boolean> {
+        if (!audit || !userId) return false;
+        if (audit.creatorId === userId || audit.supervisorId === userId) return true;
+        const teamArray = this.parseTeamSafe(audit.team);
+        if (teamArray.some((m: any) => m === userId || m?.id === userId)) return true;
+        const dbMember = await this.prisma.auditTeamMember.findFirst({
+            where: { auditId: audit.id, userId, aktif: true },
+            select: { id: true },
+        });
+        return !!dbMember;
+    }
+
+    private async getAuditTeamUserIds(auditId: string, auditObj?: any): Promise<string[]> {
+        const audit = auditObj || await this.prisma.audit.findUnique({ where: { id: auditId }, select: { id: true, team: true, supervisorId: true, creatorId: true } });
+        if (!audit) return [];
+        const ids = new Set<string>();
+        if (audit.supervisorId) ids.add(audit.supervisorId);
+        if (audit.creatorId) ids.add(audit.creatorId);
+        const parsed = this.parseTeamSafe(audit.team);
+        for (const m of parsed) {
+            const uid = typeof m === 'string' ? m : m?.id;
+            if (uid) ids.add(uid);
+        }
+        const members = await this.prisma.auditTeamMember.findMany({
+            where: { auditId, aktif: true },
+            select: { userId: true },
+        });
+        for (const m of members) ids.add(m.userId);
+        return Array.from(ids);
+    }
+
+    private async notifyUsersInApp(userIds: string[], payload: { title: string; description: string; type?: string; category?: string; link?: string }) {
+        const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+        if (uniqueIds.length === 0) return;
+        await Promise.all(
+            uniqueIds.map((uid) =>
+                this.prisma.notification.create({
+                    data: {
+                        userId: uid,
+                        title: payload.title,
+                        description: payload.description,
+                        type: payload.type || 'info',
+                        category: payload.category || 'Denetim Akışı',
+                        module: 'audit',
+                        link: payload.link || '/audit/audits',
+                    },
+                }).catch(() => null),
+            ),
+        );
     }
 
 
@@ -87,10 +187,12 @@ export class AuditService {
             if (!fs.existsSync(evidenceDir)) fs.mkdirSync(evidenceDir);
 
             this.logger.log(`AuditService.getAllAudits: Starting... User: ${user?.id}`);
-            const where: any = {};
+            const andConditions: any[] = [{ isDeleted: false }];
             const safeUser = user || { id: 'unknown', permissions: [], roles: [] };
+            const unitUser = this.isUnitUser(safeUser);
 
             if (!this.isAdmin(safeUser)) {
+                andConditions.push({ isConfidential: false });
                 const perms = safeUser.permissions || [];
                 const auditViewPerm = perms.find((p: any) =>
                     (p.module === 'AUDIT' || p.module === 'ALL') &&
@@ -98,37 +200,53 @@ export class AuditService {
                 );
                 let scope = auditViewPerm?.scope || 'OWN';
 
-                const roles = safeUser.roles?.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code) || [];
-                if (roles.includes('AUDIT_UNIT') && scope === 'ALL') {
-                    this.logger.warn(`Security Warning: User ${safeUser.username} has AUDIT_UNIT role but ALL scope. Forcing DEPARTMENT scope.`);
+                if (unitUser) {
                     scope = 'DEPARTMENT';
+                    // Birim kullanıcısı henüz taslak veya iptal olan denetimleri göremez
+                    andConditions.push({ status: { notIn: ['Taslak', 'İptal', 'Silindi'] } });
                 }
 
                 if (scope === 'OWN') {
+                    const safeUserId = String(safeUser.id || 'unknown');
                     const orConditions: any[] = [
-                        { creatorId: safeUser.id },
-                        { findings: { some: { assignedUserId: safeUser.id } } },
-                        { supervisorId: safeUser.id },
-                        { team: { contains: safeUser.id } }
+                        { creatorId: safeUserId },
+                        { findings: { some: { assignedUserId: safeUserId } } },
+                        { supervisorId: safeUserId },
+                        { team: { contains: safeUserId } }
                     ];
-
-                    where.OR = orConditions;
+                    andConditions.push({ OR: orConditions });
                 } else if (scope === 'DEPARTMENT') {
                     if (!safeUser.department) {
                         this.logger.warn('AuditService.getAllAudits: User has DEPARTMENT scope but no department defined. Returning empty list.');
                         return buildPaginatedResponse([], 0, 1, 50);
                     }
-                    where.department = safeUser.department;
+                    andConditions.push({
+                        OR: [
+                            { department: safeUser.department },
+                            {
+                                findings: {
+                                    some: {
+                                        department: safeUser.department,
+                                        isDeleted: false,
+                                        isConfidential: false,
+                                        ...(unitUser ? { status: { in: this.UNIT_VISIBLE_FINDING_STATUSES } } : {})
+                                    }
+                                }
+                            }
+                        ]
+                    });
                 }
             }
 
-            if (options?.status) where.status = options.status;
+            if (options?.status) andConditions.push({ status: options.status });
             if (options?.search) {
-                where.OR = [
-                    { title: { contains: options.search } },
-                    { auditCode: { contains: options.search } },
-                    { department: { contains: options.search } }
-                ];
+                andConditions.push({
+                    OR: [
+                        { title: { contains: options.search } },
+                        { auditCode: { contains: options.search } },
+                        { department: { contains: options.search } }
+                    ]
+                });
             }
 
             const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams({
@@ -136,7 +254,7 @@ export class AuditService {
                 pageSize: options?.pageSize || options?.limit
             });
 
-            const fullWhere = { ...where, isDeleted: false };
+            const fullWhere = { AND: andConditions };
             const total = await this.prisma.audit.count({ where: fullWhere });
 
             const results = await this.prisma.audit.findMany({
@@ -145,8 +263,16 @@ export class AuditService {
                 take,
                 skip,
                 include: {
+                    AuditableUnit: true,
                     findings: {
-                        where: { isDeleted: false }
+                        where: {
+                            isDeleted: false,
+                            ...(unitUser ? {
+                                isConfidential: false,
+                                status: { in: this.UNIT_VISIBLE_FINDING_STATUSES },
+                                ...(safeUser.department ? { department: safeUser.department } : {})
+                            } : {})
+                        }
                     },
                     supervisorUser: {
                         select: {
@@ -155,7 +281,7 @@ export class AuditService {
                             email: true
                         }
                     },
-                    workpaperFiles: {
+                    workpaperFiles: unitUser ? false : {
                         where: { isDeleted: false }
                     }
                 }
@@ -167,8 +293,11 @@ export class AuditService {
                     auditObj.supervisor = audit.supervisorUser.displayName;
                 }
 
-                try { auditObj.team = auditObj.team ? JSON.parse(auditObj.team) : []; } catch { auditObj.team = auditObj.team ? [auditObj.team] : []; }
-                auditObj.workpapers = audit.workpaperFiles || [];
+                auditObj.team = this.parseTeamSafe(auditObj.team);
+                auditObj.workpapers = unitUser ? [] : ((audit as any).workpaperFiles || []);
+                if (unitUser) {
+                    delete auditObj.workpaperFiles;
+                }
 
                 return auditObj;
             });
@@ -183,13 +312,22 @@ export class AuditService {
     }
 
     async getAudit(id: string, user: any) {
+        const unitUser = this.isUnitUser(user);
         const audit = await this.prisma.audit.findUnique({
             where: { id, isDeleted: false },
             include: {
+                AuditableUnit: true,
                 findings: {
-                    where: { isDeleted: false }
+                    where: {
+                        isDeleted: false,
+                        ...(unitUser ? {
+                            isConfidential: false,
+                            status: { in: this.UNIT_VISIBLE_FINDING_STATUSES },
+                            ...(user?.department ? { department: user.department } : {})
+                        } : {})
+                    }
                 },
-                workpaperFiles: {
+                workpaperFiles: unitUser ? false : {
                     where: { isDeleted: false }
                 },
                 supervisorUser: {
@@ -202,45 +340,74 @@ export class AuditService {
 
         // Permission check
         if (!this.isAdmin(user)) {
-            const auditViewPerm = user.permissions.find((p: any) =>
+            if ((audit as any).isConfidential) {
+                throw new ForbiddenException('Bu denetim gizlilik sınıflandırmasına tabidir. Erişim yetkiniz yok.');
+            }
+            const auditViewPerm = user?.permissions?.find((p: any) =>
                 (p.module === 'AUDIT' || p.module === 'ALL') &&
                 (p.action === 'VIEW' || p.action === 'ALL')
             );
-            const scope = auditViewPerm?.scope || 'OWN';
+            let scope = auditViewPerm?.scope || 'OWN';
+            if (unitUser) {
+                scope = 'DEPARTMENT';
+                if (['Taslak', 'İptal', 'Silindi'].includes(audit.status)) {
+                    throw new ForbiddenException('Bu denetim henüz yayınlanmamış veya iptal edilmiştir.');
+                }
+            }
 
             let hasAccess = false;
             if (scope === 'ALL') {
                 hasAccess = true;
             } else if (scope === 'DEPARTMENT') {
-                hasAccess = audit.department === user.department ||
-                    audit.findings.some(f => f.department === user.department);
+                hasAccess = (Boolean(user?.department) && audit.department === user.department) ||
+                    audit.findings.some(f => Boolean(user?.department) && f.department === user.department);
             } else if (scope === 'OWN') {
                 const teamStr = audit.team || '';
-                hasAccess = audit.creatorId === user.id ||
-                    audit.findings.some(f => f.assignedUserId === user.id) ||
-                    audit.supervisorId === user.id ||
-                    teamStr.includes(user.id);
+                hasAccess = audit.creatorId === user?.id ||
+                    audit.findings.some(f => f.assignedUserId === user?.id) ||
+                    audit.supervisorId === user?.id ||
+                    teamStr.includes(user?.id);
             }
 
             if (!hasAccess) throw new ForbiddenException('Bu denetime erişim yetkiniz yok.');
         }
 
-        // Parse JSON fields
+        // Parse JSON fields safely
         return {
             ...audit,
-            team: audit.team ? JSON.parse(audit.team) : [],
-            workpapers: audit.workpaperFiles || []
+            team: this.parseTeamSafe(audit.team),
+            workpapers: unitUser ? [] : ((audit as any).workpaperFiles || []),
+            workpaperFiles: unitUser ? [] : ((audit as any).workpaperFiles || [])
         };
+    }
+
+    private parseTeamSafe(teamValue: any): any[] {
+        if (!teamValue) return [];
+        if (Array.isArray(teamValue)) return teamValue;
+        if (typeof teamValue === 'string') {
+            const trimmed = teamValue.trim();
+            if (!trimmed) return [];
+            try {
+                const parsed = JSON.parse(trimmed);
+                return Array.isArray(parsed) ? parsed : [parsed];
+            } catch {
+                return trimmed.split(',').map(s => s.trim()).filter(Boolean);
+            }
+        }
+        return [];
     }
 
     private async validateIndependence(userId: string, department: string) {
         if (!userId || !department) return;
 
-        // Check recent history (last 1 year)
-        // Denetçi Bağımsızlığı Standartları: Sadece 'Geçici Görev' ve 'Atama' tiplerinde bağımsızlık ihlali oluşur.
-        // 'Terfi' tipi bağımsızlığı etkilemez.
-        const oneYearAgo = new Date();
-        oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+        const wf = getActiveGovernanceConfig().workflow;
+        const assignYears = wf.coolingOffAssignmentYears ?? 2;
+        const consultYears = wf.coolingOffConsultingYears ?? 1;
+
+        // Teftiş Kurulu Politikası Madde "Müfettişin Tarafsızlığı" uyarınca:
+        // 1. Müfettiş daha önce görev yaptığı birimlerde soğuma süresi (varsayılan 2 YIL) geçmeden denetimde görev alamaz.
+        const assignmentCutoff = new Date();
+        assignmentCutoff.setFullYear(assignmentCutoff.getFullYear() - assignYears);
 
         const conflicts = await this.prisma.userPromotion.findMany({
             where: {
@@ -249,7 +416,7 @@ export class AuditService {
                 type: { in: ['Geçici Görev', 'Atama'] }, // Sadece bu tipler bağımsızlığı etkiler
                 OR: [
                     { endDate: null }, // Still active there or no end date recorded
-                    { endDate: { gt: oneYearAgo } } // Ended less than a year ago
+                    { endDate: { gt: assignmentCutoff } }
                 ]
             }
         });
@@ -259,7 +426,25 @@ export class AuditService {
             const dateStr = conflict.endDate ? conflict.endDate.toLocaleDateString('tr-TR') : 'Halen';
             const typeLabel = conflict.type || 'Görev';
             throw new ForbiddenException(
-                `Denetçi Bağımsızlığı İhlali: Seçilen denetçi son 1 yıl içinde '${department}' biriminde ${typeLabel} olarak görev almıştır (${dateStr}). Bu birimde denetim yapması uygun değildir.`
+                `Teftiş Kurulu Politikası Bağımsızlık İhlali: Seçilen müfettiş son ${assignYears} yıl içinde '${department}' biriminde ${typeLabel} olarak görev almıştır (${dateStr}). Bu birimde ${assignYears} yıl geçmeden denetim yapması mevzuata aykırıdır.`
+            );
+        }
+
+        // 2. Müfettiş danışmanlık faaliyeti yürüttüğü bir konuda soğuma süresi (varsayılan 1 YIL) geçmeden güvence denetimi üstlenemez.
+        const consultingCutoff = new Date();
+        consultingCutoff.setFullYear(consultingCutoff.getFullYear() - consultYears);
+        const recentConsulting = await this.prisma.audit.findFirst({
+            where: {
+                type: { in: ['Danışmanlık', 'DANISMANLIK'] },
+                department: department,
+                team: { contains: userId },
+                endDate: { gt: consultingCutoff.toISOString().split('T')[0] },
+                isDeleted: false
+            }
+        });
+        if (recentConsulting) {
+            throw new ForbiddenException(
+                `Teftiş Kurulu Politikası Bağımsızlık İhlali: Seçilen müfettiş son ${consultYears} yıl içinde '${department}' biriminde danışmanlık görevi (${recentConsulting.auditCode || recentConsulting.title}) yürütmüştür. ${consultYears} yıl geçmeden güvence denetimi üstlenemez.`
             );
         }
     }
@@ -312,7 +497,7 @@ export class AuditService {
 
         for (const audit of overlappingAudits) {
             let conflictIds: string[] = [];
-            const existingTeam = typeof audit.team === 'string' ? JSON.parse(audit.team || '[]') : (audit.team || []);
+            const existingTeam = this.parseTeamSafe(audit.team);
             const existingMemberIds = existingTeam.map((m: any) => typeof m === 'string' ? m : m.id).filter(Boolean);
             if (audit.supervisorId) existingMemberIds.push(audit.supervisorId);
 
@@ -330,6 +515,33 @@ export class AuditService {
                 );
             }
         }
+    }
+
+    /** Merkezi denetim kodu üretici: Denetim türüne göre kurumsal ön-ek (SÜR-2026-01, ŞUB-2026-01 vb.) */
+    private async generateAuditCode(auditType?: string): Promise<string> {
+        const year = new Date().getFullYear();
+        const t = String(auditType || '').toLocaleLowerCase('tr-TR');
+        const typePrefix =
+            t.includes('süreç') ? 'SÜR' :
+            t.includes('şube') ? 'ŞUB' :
+            t.includes('birim') ? 'BİR' :
+            t.includes('bilgi teknoloji') || t.startsWith('bt') ? 'BT' :
+            t.includes('uyum') ? 'UYM' :
+            t.includes('danışman') ? 'DAN' :
+            t.includes('takip') ? 'TAK' :
+            t.includes('soruşturma') ? 'SOR' :
+            t.includes('inceleme') ? 'İNC' :
+            'DEN';
+        const prefix = `${typePrefix}-${year}-`;
+        const existing = await this.prisma.audit.findMany({
+            where: { auditCode: { startsWith: prefix } },
+            select: { auditCode: true },
+        });
+        const maxSeq = (existing || []).reduce((max: number, a: any) => {
+            const n = parseInt(String(a?.auditCode || '').slice(prefix.length), 10);
+            return Number.isFinite(n) && n > max ? n : max;
+        }, 0);
+        return `${prefix}${String(maxSeq + 1).padStart(2, '0')}`;
     }
 
     async createAudit(data: any, user: any) {
@@ -369,6 +581,11 @@ export class AuditService {
             if (auditData.code) {
                 auditData.auditCode = auditData.code;
                 delete auditData.code;
+            }
+
+            // Denetim kodu verilmemişse merkezi formatta otomatik üret: SÜR-YYYY-NN / ŞUB-YYYY-NN / DEN-YYYY-NN
+            if (!auditData.auditCode || !String(auditData.auditCode).trim()) {
+                auditData.auditCode = await this.generateAuditCode(auditData.type);
             }
 
             // Map 'auditors' array or 'team' array to 'team' string
@@ -471,7 +688,7 @@ export class AuditService {
         } catch (error) {
             this.logger.error('AuditService: Create Audit Error:', error);
             if (error.code === 'P2002') {
-                throw new Error('Bu koda sahip bir denetim zaten mevcut.');
+                throw new ConflictException('Bu koda sahip bir denetim zaten mevcut.');
             }
             throw error; // ForbiddenException ve ConflictException'ı olduğu gibi fırlat
         }
@@ -479,10 +696,11 @@ export class AuditService {
 
     async updateAudit(id: string, data: any, user: any) {
         const audit = await this.prisma.audit.findUnique({ where: { id } });
-        if (!audit) throw new Error('Denetim bulunamadı');
+        if (!audit) throw new NotFoundException('Denetim bulunamadı');
 
-        if (!this.isAdmin(user) && audit.creatorId !== user.id) {
-            throw new ForbiddenException('Bu denetimi güncelleme yetkiniz yok.');
+        const isAssigned = await this.isUserAssignedToAudit(audit, user.id);
+        if (!this.isAdmin(user) && !this.isSupervisor(user) && !isAssigned) {
+            throw new ForbiddenException('Bu denetimi güncelleme yetkiniz yok. Yalnızca atanmış denetim ekibi, gözetmen veya kurul yöneticisi işlem yapabilir.');
         }
 
         const updateData = { ...data };
@@ -491,47 +709,92 @@ export class AuditService {
         if (updateData.team && typeof updateData.team !== 'string') {
             updateData.team = JSON.stringify(updateData.team);
         }
-        // updateData.workpapers = ... // REMOVED: Managed through AuditWorkpaper relation
 
         if (updateData.plannedStartDate) updateData.plannedStartDate = new Date(updateData.plannedStartDate);
         if (updateData.plannedEndDate) updateData.plannedEndDate = new Date(updateData.plannedEndDate);
         if (updateData.actualStartDate) updateData.actualStartDate = new Date(updateData.actualStartDate);
         if (updateData.actualEndDate) updateData.actualEndDate = new Date(updateData.actualEndDate);
 
-        // --- Y1: DURUM GEÇİŞ DOĞRULAMASI (STATE MACHINE) ---
-        // İzin verilen geçişler haritası — tanımlanmamış geçişler engellenir
+        // --- Y1: BİRLEŞTİRİLMİŞ DURUM GEÇİŞ DOĞRULAMASI (STATE MACHINE) ---
         const VALID_TRANSITIONS: Record<string, string[]> = {
             'Taslak': ['Planlandı', 'İptal', 'Silinme Onayı Bekliyor'],
             'Planlandı': ['Devam Ediyor', 'Taslak', 'İptal', 'Silinme Onayı Bekliyor'],
-            'Devam Ediyor': ['Raporlanıyor', 'Planlandı', 'İptal', 'Silinme Onayı Bekliyor'],
-            'Raporlanıyor': ['Raporlandı', 'Devam Ediyor', 'Silinme Onayı Bekliyor'],
-            'Raporlandı': ['CAE Onayı Bekliyor', 'Raporlanıyor', 'Silinme Onayı Bekliyor'],
-            'CAE Onayı Bekliyor': ['Tamamlandı', 'Raporlanıyor', 'Silinme Onayı Bekliyor'],
-            'Tamamlandı': ['Devam Ediyor'], // Sadece Admin yeniden açabilir
-            'İptal': ['Taslak'], // Sadece Admin yeniden etkinleştirebilir
+            'Devam Ediyor': ['Gözden Geçirme', 'Raporlanıyor', 'Planlandı', 'İptal', 'Silinme Onayı Bekliyor'],
+            'Gözden Geçirme': ['Raporlanıyor', 'Raporlandı', 'CAE Onayı Bekliyor', 'Devam Ediyor', 'Silinme Onayı Bekliyor'],
+            'Raporlanıyor': ['Gözden Geçirme', 'Raporlandı', 'CAE Onayı Bekliyor', 'Devam Ediyor', 'Silinme Onayı Bekliyor'],
+            'Raporlandı': ['CAE Onayı Bekliyor', 'Tamamlandı', 'Raporlanıyor', 'Gözden Geçirme', 'Silinme Onayı Bekliyor'],
+            'CAE Onayı Bekliyor': ['Tamamlandı', 'Gözden Geçirme', 'Raporlanıyor', 'Devam Ediyor', 'Silinme Onayı Bekliyor'],
+            'Tamamlandı': ['Devam Ediyor'], // Sadece Admin/Müdür yeniden açabilir
+            'İptal': ['Taslak'], // Sadece Admin/Müdür yeniden etkinleştirebilir
             'Silinme Onayı Bekliyor': ['Silindi', 'Planlandı', 'Devam Ediyor', 'Taslak']
         };
 
+        const justificationText = updateData.statusJustification;
+        const isBackwardRevision =
+            updateData.status &&
+            updateData.status !== audit.status &&
+            (
+                (['Gözden Geçirme', 'Raporlanıyor', 'Raporlandı', 'CAE Onayı Bekliyor'].includes(audit.status) && updateData.status === 'Devam Ediyor') ||
+                (audit.status === 'CAE Onayı Bekliyor' && ['Gözden Geçirme', 'Raporlanıyor'].includes(updateData.status))
+            );
+
         if (updateData.status && updateData.status !== audit.status) {
-            if (!updateData.statusJustification && !this.isAdmin(user)) {
-                throw new Error('Statü değişikliği yaparken gerekçe belirtilmesi (statusJustification) zorunludur.');
+            const wfConfig = getActiveGovernanceConfig().workflow;
+            if (isBackwardRevision && wfConfig.requireJustificationOnStatusReturn && !justificationText?.trim()) {
+                throw new BadRequestException('Denetimi revizyon amacıyla bir önceki aşamaya iade ederken gerekçe (statusJustification) yazılması zorunludur.');
             }
-            
+            if (!justificationText && !this.isAdmin(user)) {
+                throw new BadRequestException('Statü değişikliği yaparken gerekçe belirtilmesi (statusJustification) zorunludur.');
+            }
+
+            // Aşama Yetki Kapıları (Stage Authority Gates)
+            if (['Gözden Geçirme', 'Raporlanıyor'].includes(audit.status) && ['CAE Onayı Bekliyor', 'Raporlandı', 'Tamamlandı', 'Devam Ediyor'].includes(updateData.status)) {
+                const canSupervisorAct = this.isSupervisor(user) || audit.supervisorId === user.id || this.isAdmin(user);
+                if (!canSupervisorAct) {
+                    throw new ForbiddenException('Gözden Geçirme aşamasındaki denetimi onaylama veya saha çalışmasına iade etme yetkisi yalnızca Gözetim Sorumlusu (Başmüfettiş) veya Kurul Yöneticisine aittir.');
+                }
+            }
+            if (audit.status === 'CAE Onayı Bekliyor' && ['Tamamlandı', 'Gözden Geçirme', 'Raporlanıyor', 'Devam Ediyor'].includes(updateData.status)) {
+                if (!this.isAdmin(user)) {
+                    throw new ForbiddenException('CAE / Kurul Başkanı Onayı aşamasındaki denetimi yalnızca Teftiş Kurulu Müdürü onaylayabilir veya revizyona iade edebilir.');
+                }
+            }
+
             const allowedTargets = VALID_TRANSITIONS[audit.status] || [];
             if (!allowedTargets.includes(updateData.status) && !this.isAdmin(user)) {
-                throw new Error(`Geçersiz durum geçişi: "${audit.status}" → "${updateData.status}" geçişine izin verilmiyor. İzin verilen hedefler: ${allowedTargets.join(', ')}`);
+                throw new BadRequestException(`Geçersiz durum geçişi: "${audit.status}" → "${updateData.status}" geçişine izin verilmiyor. İzin verilen hedefler: ${allowedTargets.join(', ')}`);
             }
 
             // Log statü değişikliği
-            await this.auditLogService.createLog({ 
+            await this.auditLogService.createLog({
                 user: user.displayName || user.username,
-                action: 'Denetim Statüsü Değiştirildi',
-                details: `Denetim statüsü "${audit.status}" durumundan "${updateData.status}" durumuna alındı. Gerekçe: "${updateData.statusJustification || 'Yönetici İnisiyatifi'}"`,
+                action: isBackwardRevision ? 'Denetim Revizyon İçin İade Edildi' : 'Denetim Statüsü Değiştirildi',
+                details: `Denetim statüsü "${audit.status}" durumundan "${updateData.status}" durumuna alındı. Gerekçe: "${justificationText || 'Yönetici İnisiyatifi'}"`,
                 targetType: 'Audit',
                 targetId: id,
-                changeData: { oldStatus: audit.status, newStatus: updateData.status }
+                changeData: { oldStatus: audit.status, newStatus: updateData.status, justification: justificationText || null }
             });
-            delete updateData.statusJustification; // Sütun DB'de yoksa çıkart
+            delete updateData.statusJustification;
+
+            // Bildirimler: İade edilirse ekibe, Gözden Geçirmeye gelirse Gözetmene, CAE Onayına gelirse Müdüre bildir
+            const teamUserIds = await this.getAuditTeamUserIds(id, audit);
+            if (isBackwardRevision) {
+                await this.notifyUsersInApp(teamUserIds, {
+                    title: 'Denetim Revizyon İçin İade Edildi',
+                    description: `"${audit.auditCode || audit.title}" denetimi ${user.displayName || user.username} tarafından "${updateData.status}" aşamasına iade edildi. Not: ${justificationText || '-'}`,
+                    type: 'warning',
+                    category: 'Denetim Revizyonu',
+                    link: `/audit/audits/${id}`,
+                });
+            } else if (updateData.status === 'Gözden Geçirme' && audit.supervisorId) {
+                await this.notifyUsersInApp([audit.supervisorId], {
+                    title: 'Gözden Geçirme Bekleyen Denetim',
+                    description: `"${audit.auditCode || audit.title}" denetimi incelemeniz için Gözden Geçirme aşamasına sunuldu.`,
+                    type: 'info',
+                    category: 'Denetim Onayı',
+                    link: `/audit/audits/${id}`,
+                });
+            }
         }
 
         // --- BUSINESS LOGIC & FLOW VALIDATION ---
@@ -543,7 +806,7 @@ export class AuditService {
             
             if (startDateChanged || endDateChanged) {
                 if (!updateData.extensionJustification) {
-                    throw new Error('Devam eden bir denetimin saha tarihleri doğrudan değiştirilemez! Planlanan tarihlerden sapma varsa, lütfen sistem yöneticisinden resmi "Süre Uzatımı / Tarih Değişikliği (Gerekçe)" sürecini işletmesini talep ediniz.');
+                    throw new BadRequestException('Devam eden bir denetimin saha tarihleri doğrudan değiştirilemez! Planlanan tarihlerden sapma varsa, lütfen sistem yöneticisinden resmi "Süre Uzatımı / Tarih Değişikliği (Gerekçe)" sürecini işletmesini talep ediniz.');
                 } else {
                     // Log the justification
                     await this.auditLogService.createLog({ 
@@ -560,17 +823,30 @@ export class AuditService {
         }
 
         // Rule 1: Cannot report or complete audit with Unapproved/Draft Findings
+        const wfClosingCfg = getActiveGovernanceConfig().workflow;
         if ((updateData.status === 'Raporlandı' || updateData.status === 'Tamamlandı') && audit.status !== updateData.status) {
-            const pendingFindingsCount = await this.prisma.finding.count({
-                where: {
-                    auditId: id,
-                    status: { in: ['Taslak', 'Onay Bekliyor', 'Revize İste'] },
-                    isDeleted: false
-                }
-            });
+            if (wfClosingCfg.closingRequiresAllFindingsApproved !== false) {
+                const pendingFindingsCount = await this.prisma.finding.count({
+                    where: {
+                        auditId: id,
+                        status: {
+                            in: [
+                                'Taslak',
+                                'Gözden Geçirme Bekliyor',
+                                'Gözetim Onayında',
+                                'Müdür Onayında',
+                                'Onay Bekliyor',
+                                'Revizyon Gerekli',
+                                'Revize İste'
+                            ]
+                        },
+                        isDeleted: false
+                    }
+                });
 
-            if (pendingFindingsCount > 0) {
-                throw new Error(`Denetim kilitlenemez! ${pendingFindingsCount} adet onaylanmamış (Taslak/Onay Bekliyor/Revize) bulgu mevcut. Raporlama öncesi tüm bulguların Onaylandı statüsüne çekilmesi şarttır.`);
+                if (pendingFindingsCount > 0) {
+                    throw new BadRequestException(`Denetim kilitlenemez! ${pendingFindingsCount} adet onaylanmamış (Taslak / Gözden Geçirme / Onay Bekleyen / Revize) bulgu mevcut. Raporlama öncesi tüm bulguların onaylanmış veya tebliğ edilmiş statüye çekilmesi şarttır.`);
+                }
             }
 
             // Auto-set Actual End Date if not provided
@@ -581,55 +857,85 @@ export class AuditService {
 
         // Y3: Raporlandı geçişinde yeterlilik kontrolü
         if (updateData.status === 'Raporlandı' && audit.status !== 'Raporlandı') {
-            // En az bir onaylanmış bulgu olmalı
-            const approvedFindings = await this.prisma.finding.count({
-                where: { auditId: id, status: 'Onaylandı', isDeleted: false }
+            const totalFindings = await this.prisma.finding.count({
+                where: { auditId: id, isDeleted: false }
             });
-            if (approvedFindings === 0) {
-                throw new Error('Raporlama için en az bir onaylanmış bulgu gereklidir.');
+            const approvedOrNotifiedFindings = await this.prisma.finding.count({
+                where: {
+                    auditId: id,
+                    status: {
+                        in: [
+                            'Onaylandı',
+                            'Tebliğe Hazır',
+                            'Tebliğ Edildi',
+                            'Birim Yanıtladı',
+                            'Takip Ediliyor',
+                            'Doğrulama Bekliyor',
+                            'Tamamlandı',
+                            'Kapalı',
+                            'Risk Kabul Edildi',
+                            'Denetim Esnasında Giderildi',
+                            'Açık',
+                            'Süresi Geçti'
+                        ]
+                    },
+                    isDeleted: false
+                }
+            });
+            if (totalFindings > 0 && approvedOrNotifiedFindings === 0) {
+                throw new BadRequestException('Raporlama için mevcut bulguların en az birinin onaylanmış veya tebliğe hazır olması gereklidir.');
             }
 
-            // Tüm çalışma kağıtlarının gözden geçirilmiş olması gerekir
-            const unreviewedWorkpapers = await this.prisma.auditWorkpaper.count({
-                where: { auditId: id, isDeleted: false, status: { in: ['Taslak', 'Hazırlanıyor'] } }
-            });
-            if (unreviewedWorkpapers > 0) {
-                throw new Error(`Raporlama öncesi ${unreviewedWorkpapers} adet çalışma kağıdının gözden geçirilmesi gereklidir.`);
+            // Tüm çalışma kağıtlarının gözden geçirilmiş olması gerekir (Yönetişim Motoru kapısına bağlı)
+            if (wfClosingCfg.requireWorkpaperSupervisorSignOff !== false) {
+                const unreviewedWorkpapers = await this.prisma.auditWorkpaper.count({
+                    where: { auditId: id, isDeleted: false, status: { in: ['Taslak', 'Hazırlanıyor'] } }
+                });
+                if (unreviewedWorkpapers > 0) {
+                    throw new BadRequestException(`Raporlama öncesi ${unreviewedWorkpapers} adet çalışma kağıdının gözden geçirilmesi gereklidir.`);
+                }
             }
         }
 
         // Rule 2: If Audit is "Tamamlandı", it is locked (unless Admin re-opens)
-        if (audit.status === 'Tamamlandı' && updateData.status !== 'Devam Ediyor' && !this.isAdmin(user)) {
-            throw new ForbiddenException('Tamamlanmış denetim üzerinde değişiklik yapılamaz. Değişiklik için önce denetimi yönetici yetkisiyle tekrar açmalısınız.');
+        if (audit.status === 'Tamamlandı' && !this.isAdmin(user)) {
+            throw new ForbiddenException('Tamamlanmış denetim üzerinde değişiklik yapılamaz veya tekrar açılamaz. Değişiklik için yönetici yetkisi gereklidir.');
         }
 
-        // Rule 3: [KUSURSUZLUK KİLİDİ] Saha Çalışmasına Geçişte Bağımsızlık Kontrolü
-        // Denetim "Devam Ediyor" (Saha Çalışması) statüsüne çekilecekse, tüm ekibin onaylı bağımsızlık beyanı olmalıdır.
+        // Saha Çalışması Ön Koşul Kontrolü: Bağımsızlık Beyanı & Çalışma Programı Onayı
         if (updateData.status === 'Devam Ediyor' && audit.status !== 'Devam Ediyor') {
-            const teamIds: string[] = [];
-            // Mevcut ekibi ve yeni eklenecekleri topla
-            const currentTeam = audit.team ? JSON.parse(audit.team) : [];
-            const newTeam = updateData.team ? (typeof updateData.team === 'string' ? JSON.parse(updateData.team) : updateData.team) : null;
+            const wfCfg = getActiveGovernanceConfig().workflow;
+            if (wfCfg.requireIndependenceDeclaration) {
+                const currentTeam = this.parseTeamSafe(audit.team);
+                const newTeam = updateData.team ? this.parseTeamSafe(updateData.team) : null;
 
-            const activeTeam = newTeam || currentTeam;
-            const teamMemberIds = activeTeam.map((m: any) => typeof m === 'string' ? m : m.id).filter(id => id);
+                const activeTeam = newTeam || currentTeam;
+                const teamMemberIds = activeTeam.map((m: any) => typeof m === 'string' ? m : m.id).filter(Boolean);
 
-            // Supervisor da ekibe dahil (Bağımsızlık şartı onda da var)
-            const supervisorId = updateData.supervisorId || audit.supervisorId;
-            if (supervisorId) teamMemberIds.push(supervisorId);
+                const supervisorId = updateData.supervisorId || audit.supervisorId;
+                if (supervisorId) teamMemberIds.push(supervisorId);
 
-            for (const memberId of teamMemberIds) {
-                const declaration = await this.prisma.independenceDeclaration.findFirst({
-                    where: {
-                        userId: memberId,
-                        auditId: id,
-                        status: 'Onaylandı'
+                for (const memberId of teamMemberIds) {
+                    const declaration = await this.prisma.independenceDeclaration.findFirst({
+                        where: {
+                            userId: memberId,
+                            auditId: id,
+                            status: 'Onaylandı'
+                        }
+                    });
+
+                    if (!declaration) {
+                        const memberUser = await this.prisma.user.findUnique({ where: { id: memberId }, select: { displayName: true } });
+                        throw new BadRequestException(`Saha çalışması başlatılamaz! Ekip üyesi "${memberUser?.displayName || memberId}" için bu denetim özelinde onaylanmış bir bağımsızlık beyanı bulunamadı.`);
                     }
-                });
+                }
+            }
 
-                if (!declaration) {
-                    const memberUser = await this.prisma.user.findUnique({ where: { id: memberId }, select: { displayName: true } });
-                    throw new Error(`Saha çalışması başlatılamaz! Ekip üyesi "${memberUser?.displayName || memberId}" için bu denetim özelinde onaylanmış bir bağımsızlık beyanı bulunamadı.`);
+            if (wfCfg.requireApprovedProgramForFieldwork) {
+                const programs = await this.prisma.auditProgram.findMany({ where: { auditId: id }, select: { id: true, baslik: true, onayDurumu: true } });
+                const unapproved = programs.filter(p => p.onayDurumu !== 'Onaylandı');
+                if (unapproved.length > 0) {
+                    throw new BadRequestException(`Saha çalışması başlatılamaz! Onaylanmamış ${unapproved.length} adet denetim programı var (ör: "${unapproved[0].baslik}" — ${unapproved[0].onayDurumu}). Prosedür uyarınca çalışma programı Başmüfettiş tarafından kontrol edilip Müdür tarafından onaylanmalıdır.`);
                 }
             }
         }
@@ -672,9 +978,9 @@ export class AuditService {
         
         let currentTeamArray = [];
         if (updateData.team) {
-            currentTeamArray = typeof updateData.team === 'string' ? JSON.parse(updateData.team || '[]') : updateData.team;
+            currentTeamArray = this.parseTeamSafe(updateData.team);
         } else {
-            currentTeamArray = typeof audit.team === 'string' ? JSON.parse(audit.team || '[]') : (audit.team || []);
+            currentTeamArray = this.parseTeamSafe(audit.team);
         }
         const memberIdsForCap = currentTeamArray.map((m: any) => typeof m === 'string' ? m : m.id).filter(Boolean);
         teamIdsForCapacity.push(...memberIdsForCap);
@@ -862,12 +1168,16 @@ export class AuditService {
         const audit = await this.prisma.audit.findUnique({ where: { id: auditId } });
         if (!audit) throw new Error('Denetim bulunamadı');
 
-        const uploadDir = path.join(process.cwd(), 'uploads', 'workpapers', auditId);
+        const uploadDir = path.resolve(process.cwd(), 'uploads', 'workpapers', path.basename(auditId));
         if (!fs.existsSync(uploadDir)) {
             fs.mkdirSync(uploadDir, { recursive: true });
         }
 
-        const filePath = path.join(uploadDir, safeFilename);
+        const cleanWorkpaperName = path.basename(safeFilename).replace(/[\\/:*?"<>|]/g, '_');
+        const filePath = path.resolve(uploadDir, cleanWorkpaperName);
+        if (!filePath.startsWith(uploadDir + path.sep)) {
+            throw new BadRequestException('Geçersiz dosya yolu.');
+        }
 
         fs.writeFileSync(filePath, file.buffer);
 
@@ -1120,7 +1430,7 @@ export class AuditService {
 
             if (!audit) throw new Error('Denetim bulunamadı');
 
-            // --- 9. KUSURSUZLUK İŞ MANTIĞI: Rapor Bütünlüğü (Closed Audit Lock) ---
+            // --- 9. İŞ KURALI: Rapor Bütünlüğü (Kapanmış Denetim Kilidi) ---
             if (audit.status === 'Tamamlandı' || audit.status === 'İptal' || audit.status === 'Kapalı' || audit.status === 'Raporlandı') {
                 throw new Error('Rapor Bütünlüğü Zafiyeti (Sealing): Tamamlanmış, İptal edilmiş veya Raporlanmış bir denetime geçmişe dönük gizlice yeni bulgu eklenemez. Rapor mühürlenmiştir.');
             }
@@ -1158,19 +1468,20 @@ export class AuditService {
                 title: data.title,
                 code: code,
                 risk: data.risk,
-                category: Array.isArray(data.category) ? data.category.join(', ') : data.category,
+                category: Array.isArray(data.category) ? data.category.join(', ') : (data.category || null),
                 status: data.status || 'Taslak',
                 dueDate: data.dueDate ? new Date(data.dueDate) : null,
-                description: data.description,
-                assignedUserId: data.assignedUserId,
-                department: data.department || user.department,
-                criteria: data.criteria,
-                rootCause: data.rootCause,
-                financialImpact: data.financialImpact,
-                recommendation: data.recommendation,
-                actionPlan: data.actionPlan,
-                isAgreed: data.isAgreed,
-                disagreementReason: data.disagreementReason,
+                description: data.description || null,
+                assignedUserId: data.assignedUserId || null,
+                department: data.department || audit.department || user.department || 'Genel',
+                criteria: data.criteria || null,
+                rootCause: data.rootCause || null,
+                financialImpact: data.financialImpact !== undefined && data.financialImpact !== '' ? data.financialImpact : null,
+                recommendation: data.recommendation || null,
+                actionPlan: data.actionPlan || null,
+                isAgreed: data.isAgreed !== undefined ? data.isAgreed : null,
+                disagreementReason: data.disagreementReason || null,
+                closingRemarks: data.finalInspectorOpinion || data.closingRemarks || null,
                 // Ref Links
                 auditTestId: data.auditTestId || null,
                 workpaperId: data.workpaperId || null,
@@ -1181,8 +1492,8 @@ export class AuditService {
                 // Peer Review
                 reviewerId: data.reviewerId || null,
                 // Recurring Flags
-                isRecurring: data.isRecurring || false,
-                recurringFindingId: data.recurringFindingId || null,
+                isRecurring: Boolean(data.isRecurring || data.isRepeatFinding),
+                recurringFindingId: data.recurringFindingId || data.relatedFindingId || null,
                 recurringNote: data.recurringNote || null,
             };
 
@@ -1263,26 +1574,27 @@ export class AuditService {
         const updateData: any = {};
         if (data.title !== undefined) updateData.title = data.title;
         if (data.risk !== undefined) updateData.risk = data.risk;
-        if (data.category !== undefined) updateData.category = Array.isArray(data.category) ? JSON.stringify(data.category) : data.category;
+        if (data.category !== undefined) updateData.category = Array.isArray(data.category) ? data.category.join(', ') : data.category;
         if (data.status !== undefined) updateData.status = data.status;
-        if (data.dueDate !== undefined) updateData.dueDate = data.dueDate;
+        if (data.dueDate !== undefined) updateData.dueDate = data.dueDate ? new Date(data.dueDate) : null;
         if (data.description !== undefined) updateData.description = data.description;
-        if (data.assignedUserId !== undefined) updateData.assignedUserId = data.assignedUserId;
+        if (data.assignedUserId !== undefined) updateData.assignedUserId = data.assignedUserId || null;
         if (data.department !== undefined) updateData.department = data.department;
         if (data.evidence !== undefined) updateData.evidence = data.evidence;
         if (data.departmentResponse !== undefined) updateData.departmentResponse = data.departmentResponse;
         if (data.criteria !== undefined) updateData.criteria = data.criteria;
         if (data.rootCause !== undefined) updateData.rootCause = data.rootCause;
-        if (data.financialImpact !== undefined) updateData.financialImpact = data.financialImpact;
+        if (data.financialImpact !== undefined) updateData.financialImpact = data.financialImpact !== '' ? data.financialImpact : null;
         if (data.recommendation !== undefined) updateData.recommendation = data.recommendation;
         if (data.actionPlan !== undefined) updateData.actionPlan = data.actionPlan;
         if (data.isAgreed !== undefined) updateData.isAgreed = data.isAgreed;
         if (data.disagreementReason !== undefined) updateData.disagreementReason = data.disagreementReason;
         if (data.closingRemarks !== undefined) updateData.closingRemarks = data.closingRemarks;
+        if (data.finalInspectorOpinion !== undefined) updateData.closingRemarks = data.finalInspectorOpinion;
         // Peer review integration (relational model used instead of reviewNotes field)
         if (data.notificationDate !== undefined) updateData.notificationDate = data.notificationDate ? new Date(data.notificationDate) : null;
         if (data.responseDate !== undefined) updateData.responseDate = data.responseDate ? new Date(data.responseDate) : null;
-        if (data.lastEditedAt !== undefined) updateData.lastEditedAt = data.lastEditedAt;
+        if (data.lastEditedAt !== undefined) updateData.lastEditedAt = data.lastEditedAt ? new Date(data.lastEditedAt) : null;
         // Risk Kontrol Matrisi Entegrasyonu
         if (data.processId !== undefined) updateData.processId = data.processId || null;
         if (data.riskId !== undefined) updateData.riskId = data.riskId || null;
@@ -1297,17 +1609,21 @@ export class AuditService {
         if (data.riskAcceptanceJustification !== undefined) updateData.riskAcceptanceJustification = data.riskAcceptanceJustification;
 
         // IsRecurring Status updates
-        if (data.isRecurring !== undefined) updateData.isRecurring = data.isRecurring;
-        if (data.recurringFindingId !== undefined) updateData.recurringFindingId = data.recurringFindingId || null;
+        if (data.isRecurring !== undefined || data.isRepeatFinding !== undefined) {
+            updateData.isRecurring = Boolean(data.isRecurring ?? data.isRepeatFinding);
+        }
+        if (data.recurringFindingId !== undefined || data.relatedFindingId !== undefined) {
+            updateData.recurringFindingId = data.recurringFindingId || data.relatedFindingId || null;
+        }
         if (data.recurringNote !== undefined) updateData.recurringNote = data.recurringNote || null;
 
-        // --- KUSURSUZLUK İŞ MANTIĞI VE ZAFİYET KONTROLLERİ ---
+        // --- İŞ KURALLARI VE GÜVENLİK KONTROLLERİ ---
 
         // Kural 1: Görevler Ayrılığı (Kullanıcı kendi atandığı bulguyu onaylayamaz)
         if (data.status === 'Onaylandı' && finding.status === 'Onay Bekliyor') {
             const isAssignee = finding.assignedUserId === user.id;
             if (isAssignee && !this.isAdmin(user)) {
-                throw new Error('Görevler Ayrılığı İlkesi: Kendi oluşturduğunuz veya atandığınız bulguyu onaylayamazsınız.');
+                throw new ForbiddenException('Görevler Ayrılığı İlkesi: Kendi oluşturduğunuz veya atandığınız bulguyu onaylayamazsınız.');
             }
         }
 
@@ -1325,7 +1641,7 @@ export class AuditService {
             const finalRootCause = data.rootCause !== undefined ? data.rootCause : finding.rootCause;
             const finalRecommendation = data.recommendation !== undefined ? data.recommendation : finding.recommendation;
             if (!finalRootCause || !finalRecommendation) {
-                throw new Error('Eksik Bilgi: Bulguyu onaya göndermeden önce Kök Neden ve Denetçi Önerisi alanları doldurulmalıdır.');
+                throw new BadRequestException('Eksik Bilgi: Bulguyu onaya göndermeden önce Kök Neden ve Müfettiş Önerisi alanları doldurulmalıdır.');
             }
         }
 
@@ -1333,7 +1649,7 @@ export class AuditService {
         const finalIsAgreed = data.isAgreed !== undefined ? data.isAgreed : finding.isAgreed;
         const finalDisagreementReason = data.disagreementReason !== undefined ? data.disagreementReason : finding.disagreementReason;
         if (finalIsAgreed === false && !finalDisagreementReason) {
-            throw new Error('Mutabakat Zafiyeti: İş birimi ile mutabık kalınmadıysa, Gerekçesi zorunlu olarak girilmelidir.');
+            throw new BadRequestException('Mutabakat Zafiyeti: İş birimi ile mutabık kalınmadıysa, Gerekçesi zorunlu olarak girilmelidir.');
         }
 
         // Kural 5: Reddetme ve İade Nedenlerinin Zorunluluğu (Reviewer Flow)
@@ -1345,7 +1661,7 @@ export class AuditService {
         // Kural 6: İptal Edilen Bulgularda Neden Zorunluluğu
         if (data.status === 'İptal' && finding.status !== 'İptal') {
             if (!data.closingRemarks && !finding.closingRemarks && !data.deletionComment && !finding.deletionComment) {
-                throw new Error('Bulgu İptal Zafiyeti: Bulguyu iptal ederken kapatma veya iptal notu (Kapanış Notları) girilmesi zorunludur.');
+                throw new BadRequestException('Bulgu İptal Zafiyeti: Bulguyu iptal ederken kapatma veya iptal notu (Kapanış Notları) girilmesi zorunludur.');
             }
         }
 
@@ -1356,10 +1672,10 @@ export class AuditService {
 
         if (finalIsRecurring) {
             if (!finalRecurringFindingId) {
-                throw new Error('Denetim Evren Zafiyeti: Bu bulgu (Tekerrür) olarak işaretlendi. Hangi eski bulgunun tekrarı olduğunu seçmek ve nedenini girmek zorunludur.');
+                throw new BadRequestException('Denetim Evren Zafiyeti: Bu bulgu (Tekerrür) olarak işaretlendi. Hangi eski bulgunun tekrarı olduğunu seçmek ve nedenini girmek zorunludur.');
             }
             if (!finalRecurringNote) {
-                throw new Error('Denetim Tekerrür Zafiyeti: Tekerrür (Recurring) edilen bulgular için açıklama notu zorunludur. Tekerrür nedeni belirtilmelidir.');
+                throw new BadRequestException('Denetim Tekerrür Zafiyeti: Tekerrür (Recurring) edilen bulgular için açıklama notu zorunludur. Tekerrür nedeni belirtilmelidir.');
             }
         }
 
@@ -1373,10 +1689,10 @@ export class AuditService {
             const finalRiskAcceptanceJust = data.riskAcceptanceJustification !== undefined ? data.riskAcceptanceJustification : finding.riskAcceptanceJustification;
 
             if (openActions > 0 && !finalRiskAccepted) {
-                throw new Error(`Denetim Bütünlüğü İhlali: Bu bulguya ait ${openActions} adet AÇIK aksiyon (Follow-Up) bulunmaktadır. Aksiyonlar kapanmadan bulgu kapatılamaz! (Zorunluysa Risk Kabul işlemi yapılmalıdır)`);
+                throw new BadRequestException(`Denetim Bütünlüğü İhlali: Bu bulguya ait ${openActions} adet AÇIK aksiyon (Follow-Up) bulunmaktadır. Aksiyonlar kapanmadan bulgu kapatılamaz! (Zorunluysa Risk Kabul işlemi yapılmalıdır)`);
             }
             if (finalRiskAccepted && !finalRiskAcceptanceJust) {
-                throw new Error('Risk Kabul Zafiyeti: Kalan açık aksiyonlar için riski kabul ediyorsanız, Yönetim Gerekçesini yazmanız zorunludur.');
+                throw new BadRequestException('Risk Kabul Zafiyeti: Kalan açık aksiyonlar için riski kabul ediyorsanız, Yönetim Gerekçesini yazmanız zorunludur.');
             }
 
             updateData.verifiedAt = new Date();
@@ -1417,7 +1733,7 @@ export class AuditService {
         if (finalStatus !== 'Taslak') {
             try {
                 if (data.actions && Array.isArray(data.actions) && data.actions.length > 0) {
-                    // Mükemmel Entegrasyon: Veri kaybı olmaması için Sil & Yeniden Yarat yerine Upsert
+                    // Veri kaybı olmaması için Sil & Yeniden Yarat yerine Upsert kullanılır
                     const currentFollowUps = await this.prisma.auditFollowUp.findMany({ where: { findingId: id } });
                     const incomingIds = data.actions.map((a: any) => a.id).filter(Boolean);
 
@@ -1650,12 +1966,17 @@ export class AuditService {
             const path = require('path');
             const uploadDir = path.join(process.cwd(), 'uploads', 'findings', id, 'risk-acceptance');
 
-            if (!fs.existsSync(uploadDir)) {
-                fs.mkdirSync(uploadDir, { recursive: true });
+            const resolvedUploadDir = path.resolve(uploadDir);
+            if (!fs.existsSync(resolvedUploadDir)) {
+                fs.mkdirSync(resolvedUploadDir, { recursive: true });
             }
 
-            const fileName = `${Date.now()}-${file.originalname}`;
-            const filePath = path.join(uploadDir, fileName);
+            const safeOrig = path.basename(Buffer.from(file.originalname || 'risk_kabul.pdf', 'latin1').toString('utf8')).replace(/[\\/:*?"<>|]/g, '_');
+            const fileName = `${Date.now()}-${safeOrig}`;
+            const filePath = path.resolve(resolvedUploadDir, fileName);
+            if (!filePath.startsWith(resolvedUploadDir + path.sep)) {
+                throw new BadRequestException('Geçersiz dosya yolu.');
+            }
             fs.writeFileSync(filePath, file.buffer);
 
             // Append file info to justification since we don't have a dedicated column yet
@@ -2278,13 +2599,16 @@ export class AuditService {
 
         // Check permission if needed (Manager role check is done in frontend, but good to add here too)
 
-        const safeName = Buffer.from(file.originalname, 'latin1').toString('utf8');
-        const filename = `PLAN_${planId}_${Date.now()}_${safeName}`;
-        const uploadDir = path.join(process.cwd(), 'uploads', 'plans');
+        const safeName = path.basename(Buffer.from(file.originalname || 'plan.pdf', 'latin1').toString('utf8')).replace(/[\\/:*?"<>|]/g, '_');
+        const filename = `PLAN_${path.basename(planId)}_${Date.now()}_${safeName}`;
+        const uploadDir = path.resolve(process.cwd(), 'uploads', 'plans');
 
         if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
-        const uploadPath = path.join(uploadDir, filename);
+        const uploadPath = path.resolve(uploadDir, filename);
+        if (!uploadPath.startsWith(uploadDir + path.sep)) {
+            throw new BadRequestException('Geçersiz dosya yolu.');
+        }
         fs.writeFileSync(uploadPath, file.buffer);
 
         // Update plan with signed document path
@@ -2300,12 +2624,17 @@ export class AuditService {
         });
     }
 
-    // WORKPAPER REVIEW WORKFLOW
+    // WORKPAPER REVIEW WORKFLOW (Birleşik Durum & Bildirim Akışı)
     async reviewWorkpaper(workpaperId: string, action: 'Approve' | 'Reject' | 'RequestRevision', user: any, notes?: string) {
         const workpaper = await this.prisma.auditWorkpaper.findUnique({ where: { id: workpaperId } });
         if (!workpaper) throw new NotFoundException('Çalışma kağıdı bulunamadı');
 
-        let status = 'Beklemede';
+        const enforceFourEyes = getActiveGovernanceConfig().workflow.enforceFourEyesOnApprovals;
+        if (enforceFourEyes && workpaper.preparerId && workpaper.preparerId === user.id && action === 'Approve') {
+            throw new ForbiddenException('Kendi hazırladığınız çalışma kağıdını onaylayamazsınız (4 Göz İlkesi).');
+        }
+
+        let status = 'Taslak';
         let logAction = '';
         let details = '';
 
@@ -2313,26 +2642,22 @@ export class AuditService {
             status = 'Onaylandı';
             logAction = 'Çalışma Kağıdı Onaylandı';
             details = `Çalışma kağıdı ${user.displayName || user.username} tarafından onaylandı.`;
-        } else if (action === 'Reject') {
-            status = 'Reddedildi';
-            logAction = 'Çalışma Kağıdı Reddedildi';
-            details = `Çalışma kağıdı ${user.displayName || user.username} tarafından reddedildi. Not: ${notes || '-'}`;
-        } else if (action === 'RequestRevision') {
-            status = 'Revize İste';
-            logAction = 'Revizyon İstendi';
-            details = `Çalışma kağıdı için revizyon istendi. Talep Eden: ${user.displayName || user.username}. Not: ${notes}`;
+        } else if (action === 'Reject' || action === 'RequestRevision') {
+            status = 'Revizyon Bekliyor';
+            logAction = action === 'Reject' ? 'Çalışma Kağıdı Reddedildi / Revizyona İade Edildi' : 'Revizyon İstendi';
+            details = `Çalışma kağıdı için revizyon istendi. Talep Eden: ${user.displayName || user.username}. Not: ${notes || '-'}`;
         }
 
         const updatedWorkpaper = await this.prisma.auditWorkpaper.update({
             where: { id: workpaperId },
             data: {
-                status: status,
+                status,
                 reviewerId: user.id,
                 reviewedAt: new Date(),
+                ...(status === 'Revizyon Bekliyor' ? { version: { increment: 1 } } : {}),
             }
         });
 
-        // Add note as ReviewNote if provided
         if (notes) {
             await this.prisma.reviewNote.create({
                 data: {
@@ -2345,19 +2670,24 @@ export class AuditService {
             });
         }
 
-        // Create detailed log for history
-        await this.auditLogService.createLog({ 
+        await this.auditLogService.createLog({
             user: user.displayName || user.username,
             action: logAction,
             details: details,
             targetType: 'Workpaper',
             targetId: workpaperId,
-            changeData: {
-                oldStatus: workpaper.status,
-                newStatus: status,
-                notes: notes
-            }
+            changeData: { oldStatus: workpaper.status, newStatus: status, notes }
         });
+
+        if (workpaper.preparerId && workpaper.preparerId !== user.id) {
+            await this.notifyUsersInApp([workpaper.preparerId], {
+                title: status === 'Onaylandı' ? 'Çalışma Kağıdınız Onaylandı' : 'Çalışma Kağıdınız İçin Revizyon İstendi',
+                description: `"${workpaper.title}" (${user.displayName || user.username}): ${notes || status}`,
+                type: status === 'Onaylandı' ? 'success' : 'warning',
+                category: 'Çalışma Kağıdı',
+                link: `/audit/audits/${workpaper.auditId}?tab=workpapers`,
+            });
+        }
 
         return updatedWorkpaper;
     }
@@ -2700,8 +3030,8 @@ export class AuditService {
         if (year && year !== 'Tümü') {
             const startOfYear = new Date(`${year}-01-01T00:00:00.000Z`);
             const endOfYear = new Date(`${year}-12-31T23:59:59.999Z`);
-            whereAudit.createdAt = { gte: startOfYear, lte: endOfYear };
-            whereFinding.createdAt = { gte: startOfYear, lte: endOfYear };
+            whereAudit.created_at = { gte: startOfYear, lte: endOfYear };
+            whereFinding.created_at = { gte: startOfYear, lte: endOfYear };
         }
 
         // 1. Audit Stats
@@ -2834,7 +3164,24 @@ export class AuditService {
         if (isExecutive) {
             staffsData = await this.prisma.user.findMany({
                 where: { isDeleted: false },
-                include: { education: true, certificates: true, experiences: true, leaves: true, declarations: true }
+                include: {
+                    education: true,
+                    certificates: true,
+                    experiences: true,
+                    leaves: {
+                        where: { isDeleted: false },
+                        include: {
+                            proxyUser: { select: { id: true, displayName: true, title: true } },
+                        },
+                        orderBy: { created_at: 'desc' },
+                    },
+                    declarations: {
+                        include: {
+                            audit: { select: { id: true, auditCode: true, title: true } },
+                        },
+                        orderBy: { created_at: 'desc' },
+                    },
+                },
             });
         }
 
@@ -2879,21 +3226,47 @@ export class AuditService {
                 }
             });
             
-            // KVKK Data Leakage Prevention (Sanitize Leaves & Declarations)
+            // Yönetici Onay & Kapasite Görünümü (Yalnızca isExecutive sorgusunda dolar)
+            const calcLeaveWorkdays = (start: Date, end: Date) => {
+                let count = 0;
+                const cur = new Date(start);
+                cur.setHours(0, 0, 0, 0);
+                const last = new Date(end);
+                last.setHours(0, 0, 0, 0);
+                while (cur <= last) {
+                    const day = cur.getDay();
+                    if (day !== 0 && day !== 6) count++;
+                    cur.setDate(cur.getDate() + 1);
+                }
+                return count;
+            };
+
             const safeLeaves = staff.leaves ? staff.leaves.map((l: any) => ({
                 id: l.id,
                 type: l.type,
                 status: l.status,
                 startDate: l.startDate,
-                endDate: l.endDate
-                // Omit managerNote, rejectReason, description for privacy
+                endDate: l.endDate,
+                workdays: l.startDate && l.endDate ? calcLeaveWorkdays(new Date(l.startDate), new Date(l.endDate)) : 0,
+                description: l.description || null,
+                managerNote: l.managerNote || null,
+                proxyUserId: l.proxyUserId || null,
+                proxyUser: l.proxyUser || null,
+                createdAt: l.created_at,
             })) : [];
             
             const safeDeclarations = staff.declarations ? staff.declarations.map((d: any) => ({
                 id: d.id,
                 status: d.status,
-                createdAt: d.createdAt,
-                audit: { title: d.audit?.title }
+                year: d.year,
+                declarationType: d.declarationType,
+                hasConflict: d.hasConflict,
+                hasFinancialLink: d.hasFinancialLink,
+                hasFamilyLink: d.hasFamilyLink,
+                hasPreviousRole: d.hasPreviousRole,
+                conflictDetails: d.conflictDetails || null,
+                createdAt: d.declaredAt || d.created_at,
+                audit: d.audit ? { id: d.audit.id, auditCode: d.audit.auditCode, title: d.audit.title } : null,
             })) : [];
 
             return { 
@@ -2902,6 +3275,8 @@ export class AuditService {
                 lastName: staff.lastName,
                 displayName: staff.displayName,
                 title: staff.title,
+                department: staff.department,
+                registerNumber: staff.registerNumber,
                 email: staff.email,
                 activeAssignmentsCount: activeCount, 
                 activeAssignmentsList,
@@ -2988,6 +3363,158 @@ export class AuditService {
             avgDuration = Math.round(totalBusinessDays / completedAuditsWithDates.length);
         }
 
+        // 10. Rol Bazlı Kişisel Çalışma ve Onay Kuyruğu (Müfettiş / Gözetmen / Müdür)
+        let myWorkQueue: any = {
+            myAssignedAudits: [],
+            myRevisionFindings: [],
+            myRevisionWorkpapers: [],
+            myRevisionPrograms: [],
+            awaitingSupervisorFindings: [],
+            awaitingManagerFindings: [],
+            awaitingReviewWorkpapers: [],
+            awaitingControlPrograms: [],
+            awaitingManagerPrograms: [],
+            awaitingCaeAudits: [],
+        };
+
+        try {
+            const currentUserId = user?.id || user?.userId;
+            if (currentUserId && !roles.includes('AUDIT_UNIT')) {
+                const isSup = this.isSupervisor(user);
+                const isMgr = this.isAdmin(user);
+
+                const [
+                    assignedAudits,
+                    myRevFindings,
+                    myRevWorkpapers,
+                    myRevPrograms,
+                    supFindings,
+                    mgrFindings,
+                    reviewWps,
+                    ctrlPrograms,
+                    mgrPrograms,
+                    caeAudits,
+                ] = await Promise.all([
+                    this.prisma.audit.findMany({
+                        where: {
+                            isDeleted: false,
+                            status: { in: ['Planlandı', 'Devam Ediyor', 'Gözden Geçirme', 'Raporlanıyor', 'CAE Onayı Bekliyor'] },
+                            OR: [
+                                { supervisorId: currentUserId },
+                                { creatorId: currentUserId },
+                                { team: { contains: currentUserId } },
+                                { teamMembers: { some: { userId: currentUserId, aktif: true } } },
+                            ],
+                        },
+                        take: 8,
+                        orderBy: { updated_at: 'desc' },
+                        select: { id: true, auditCode: true, title: true, status: true, progress: true, supervisorId: true, department: true },
+                    }),
+                    this.prisma.finding.findMany({
+                        where: {
+                            isDeleted: false,
+                            status: { in: ['Revizyon Gerekli', 'Revize İste'] },
+                            OR: [{ submittedById: currentUserId }, { assignedUserId: currentUserId }],
+                        },
+                        take: 8,
+                        orderBy: { updated_at: 'desc' },
+                        select: { id: true, code: true, title: true, risk: true, status: true, supervisorNote: true, managerNote: true, auditId: true },
+                    }),
+                    this.prisma.auditWorkpaper.findMany({
+                        where: { isDeleted: false, status: 'Revizyon Bekliyor', preparerId: currentUserId },
+                        take: 8,
+                        orderBy: { updated_at: 'desc' },
+                        select: { id: true, title: true, version: true, auditId: true, audit: { select: { auditCode: true, title: true } } },
+                    }),
+                    this.prisma.auditProgram.findMany({
+                        where: { onayDurumu: 'Revizyon Gerekli', sorumluId: currentUserId },
+                        take: 8,
+                        orderBy: { updatedAt: 'desc' },
+                        select: { id: true, baslik: true, revisionNote: true, auditId: true, audit: { select: { auditCode: true, title: true } } },
+                    }),
+                    isSup
+                        ? this.prisma.finding.findMany({
+                              where: {
+                                  isDeleted: false,
+                                  status: { in: ['Gözetim Onayında', 'Gözden Geçirme Bekliyor'] },
+                                  ...(isMgr ? {} : { audit: { supervisorId: currentUserId } }),
+                              },
+                              take: 8,
+                              orderBy: { updated_at: 'desc' },
+                              select: { id: true, code: true, title: true, risk: true, status: true, department: true, auditId: true },
+                          })
+                        : Promise.resolve([]),
+                    isMgr
+                        ? this.prisma.finding.findMany({
+                              where: { isDeleted: false, status: { in: ['Müdür Onayında', 'Onay Bekliyor'] } },
+                              take: 8,
+                              orderBy: { updated_at: 'desc' },
+                              select: { id: true, code: true, title: true, risk: true, status: true, department: true, auditId: true },
+                          })
+                        : Promise.resolve([]),
+                    isSup
+                        ? this.prisma.auditWorkpaper.findMany({
+                              where: {
+                                  isDeleted: false,
+                                  status: { in: ['Taslak', 'Gözden Geçirildi'] },
+                                  preparerId: { not: currentUserId },
+                                  ...(isMgr ? {} : { audit: { supervisorId: currentUserId } }),
+                              },
+                              take: 8,
+                              orderBy: { updated_at: 'desc' },
+                              select: { id: true, title: true, status: true, auditId: true, preparer: { select: { displayName: true } }, audit: { select: { auditCode: true } } },
+                          })
+                        : Promise.resolve([]),
+                    isSup
+                        ? this.prisma.auditProgram.findMany({
+                              where: {
+                                  onayDurumu: 'Kontrol Bekliyor',
+                                  ...(isMgr ? {} : { audit: { supervisorId: currentUserId } }),
+                              },
+                              take: 8,
+                              orderBy: { updatedAt: 'desc' },
+                              select: { id: true, baslik: true, onayDurumu: true, auditId: true, audit: { select: { auditCode: true, title: true } } },
+                          })
+                        : Promise.resolve([]),
+                    isMgr
+                        ? this.prisma.auditProgram.findMany({
+                              where: { onayDurumu: 'Müdür Onayında' },
+                              take: 8,
+                              orderBy: { updatedAt: 'desc' },
+                              select: { id: true, baslik: true, onayDurumu: true, auditId: true, audit: { select: { auditCode: true, title: true } } },
+                          })
+                        : Promise.resolve([]),
+                    isSup
+                        ? this.prisma.audit.findMany({
+                              where: {
+                                  isDeleted: false,
+                                  status: { in: ['Gözden Geçirme', 'CAE Onayı Bekliyor'] },
+                                  ...(isMgr ? {} : { supervisorId: currentUserId }),
+                              },
+                              take: 8,
+                              orderBy: { updated_at: 'desc' },
+                              select: { id: true, auditCode: true, title: true, status: true, department: true },
+                          })
+                        : Promise.resolve([]),
+                ]);
+
+                myWorkQueue = {
+                    myAssignedAudits: assignedAudits,
+                    myRevisionFindings: myRevFindings,
+                    myRevisionWorkpapers: myRevWorkpapers,
+                    myRevisionPrograms: myRevPrograms,
+                    awaitingSupervisorFindings: supFindings,
+                    awaitingManagerFindings: mgrFindings,
+                    awaitingReviewWorkpapers: reviewWps,
+                    awaitingControlPrograms: ctrlPrograms,
+                    awaitingManagerPrograms: mgrPrograms,
+                    awaitingCaeAudits: caeAudits,
+                };
+            }
+        } catch (queueErr: any) {
+            this.logger.warn(`myWorkQueue yüklenirken hata: ${queueErr.message}`);
+        }
+
         return {
             // Flat props for backward compatibility
             totalAudits, activeAudits, completedAudits,
@@ -3007,13 +3534,14 @@ export class AuditService {
             findings: { total: totalFindings, critical: criticalFindings, high: highFindings, open: openFindings },
             pendingActions: { deletions: pendingDeletionsAudits.length + pendingDeletionsFindings.length },
             
-            // Rich payload for Executive Dashboard
+            // Rich payload for Executive & Role-Aware Dashboard
             pendingItems: [
                 ...pendingDeletionsAudits.map(a => ({ id: a.id, code: a.auditCode, title: a.title, deletionReason: a.deletionReason, deletionComment: a.deletionComment, type: 'Audit' })),
                 ...pendingDeletionsFindings.map(f => ({ id: f.id, code: f.code, title: f.title, deletionReason: f.deletionReason, deletionComment: f.deletionComment, type: 'Finding' }))
             ],
             recentAudits,
-            recentFindings
+            recentFindings,
+            myWorkQueue,
         };
         } catch (error: any) {
             console.error('getExecutiveStats CRASH:', error);
@@ -3063,13 +3591,16 @@ export class AuditService {
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
 
         // Filename: findingID_timestamp_originalName
-        const safeName = Buffer.from(file.originalname, 'latin1').toString('utf8');
-        const filename = `${findingId}_${Date.now()}_${safeName}`;
-        const evidenceDir = path.join(process.cwd(), 'uploads', 'evidence');
+        const safeName = path.basename(Buffer.from(file.originalname || 'kanit.pdf', 'latin1').toString('utf8')).replace(/[\\/:*?"<>|]/g, '_');
+        const filename = `${path.basename(findingId)}_${Date.now()}_${safeName}`;
+        const evidenceDir = path.resolve(process.cwd(), 'uploads', 'evidence');
 
         if (!fs.existsSync(evidenceDir)) fs.mkdirSync(evidenceDir, { recursive: true });
 
-        const uploadPath = path.join(evidenceDir, filename);
+        const uploadPath = path.resolve(evidenceDir, filename);
+        if (!uploadPath.startsWith(evidenceDir + path.sep)) {
+            throw new BadRequestException('Geçersiz dosya yolu.');
+        }
 
         fs.writeFileSync(uploadPath, file.buffer);
 
@@ -3118,12 +3649,31 @@ export class AuditService {
     }
 
     async getFindingEvidencePath(findingId: string, filename: string): Promise<string> {
-        // Path traversal protection
+        // Path traversal & cross-finding IDOR protection
         const sanitizedFilename = path.basename(filename);
         const sanitizedFindingId = path.basename(findingId);
         if (sanitizedFilename !== filename || sanitizedFindingId !== findingId) {
             throw new ForbiddenException('Geçersiz karakterler tespit edildi: Yetkisiz dizin erişim girişimi.');
         }
+
+        // Verify ownership: filename must belong to this finding (prefix match or linked evidence/conciliation)
+        const finding = await this.prisma.finding.findUnique({
+            where: { id: sanitizedFindingId },
+            include: { conciliation: true, followUps: true }
+        });
+        if (!finding) {
+            throw new NotFoundException('Bulgu bulunamadı.');
+        }
+        const belongsToFinding =
+            sanitizedFilename.startsWith(`${sanitizedFindingId}_`) ||
+            (finding.conciliation?.evidencePath || '').includes(sanitizedFilename) ||
+            (finding.evidence || '').includes(sanitizedFilename) ||
+            (finding.followUps || []).some((fu: any) => String(fu.evidence || '').includes(sanitizedFilename));
+
+        if (!belongsToFinding) {
+            throw new ForbiddenException('IDOR Engeli: İstenen kanıt dosyası bu bulguya ait değildir.');
+        }
+
         const filePath = path.join(process.cwd(), 'uploads', 'evidence', sanitizedFilename);
         if (!fs.existsSync(filePath)) {
             throw new NotFoundException('Dosya bulunamadı.');
@@ -3391,17 +3941,19 @@ export class AuditService {
 
     // ==================== DENETİM EKİBİ METOTLARI ====================
 
-    async assignTeamMember(auditId: string, data: { userId: string, rol: string, planlananGun?: number }, currentUser: any) {
+    async assignTeamMember(auditId: string, data: { userId: string, rol?: string, role?: string, planlananGun?: number }, currentUser: any) {
         const audit = await this.prisma.audit.findUnique({
             where: { id: auditId, isDeleted: false }
         });
         if (!audit) throw new NotFoundException('Denetim bulunamadı.');
 
+        const resolvedRol = data.rol || data.role || 'MUFETTIS';
+
         // Bağımsızlık kontrolü
         await this.validateIndependence(data.userId, audit.department || '');
 
         // Tek Ekip Başkanı kuralı
-        if (data.rol === 'EKIP_BASKANI') {
+        if (resolvedRol === 'EKIP_BASKANI') {
             const existingLeader = await this.prisma.auditTeamMember.findFirst({
                 where: { auditId, rol: 'EKIP_BASKANI', aktif: true }
             });
@@ -3419,7 +3971,7 @@ export class AuditService {
             member = await this.prisma.auditTeamMember.update({
                 where: { id: existingMember.id },
                 data: {
-                    rol: data.rol,
+                    rol: resolvedRol,
                     planlananGun: data.planlananGun ?? existingMember.planlananGun,
                     aktif: true
                 },
@@ -3430,7 +3982,7 @@ export class AuditService {
                 data: {
                     auditId,
                     userId: data.userId,
-                    rol: data.rol,
+                    rol: resolvedRol,
                     planlananGun: data.planlananGun || 0,
                     aktif: true
                 },
@@ -3441,9 +3993,17 @@ export class AuditService {
         await this.auditLogService.createLog({
             user: currentUser.displayName || currentUser.username,
             action: 'Denetim Ekip Üyesi Atandı',
-            details: `"${audit.title}" denetimine ${member.user?.displayName || data.userId} (${data.rol}) üye olarak atandı.`,
+            details: `"${audit.title}" denetimine ${member.user?.displayName || data.userId} (${resolvedRol}) üye olarak atandı.`,
             targetType: 'Audit',
             targetId: auditId
+        });
+
+        await this.notifyUsersInApp([data.userId], {
+            title: 'Yeni Denetim Görevlendirmesi',
+            description: `"${audit.auditCode || audit.title}" denetimine "${resolvedRol}" rolüyle atandınız. Lütfen bağımsızlık beyanınızı ve çalışma programını kontrol ediniz.`,
+            type: 'info',
+            category: 'Görevlendirme',
+            link: `/audit/audits/${auditId}`,
         });
 
         return member;
@@ -3634,6 +4194,8 @@ export class AuditService {
             where: { auditId },
             include: {
                 sorumlu: { select: { id: true, displayName: true, title: true, photoUrl: true } },
+                kontrolEden: { select: { id: true, displayName: true, title: true } },
+                onaylayan: { select: { id: true, displayName: true, title: true } },
                 steps: {
                     include: {
                         sorumlu: { select: { id: true, displayName: true, title: true, photoUrl: true } }
@@ -3645,5 +4207,260 @@ export class AuditService {
         });
 
         return programs;
+    }
+
+    async submitProgramForControl(programId: string, user: any) {
+        const program = await this.prisma.auditProgram.findUnique({
+            where: { id: programId },
+            include: { audit: true },
+        });
+        if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
+        if (!['Taslak', 'Revizyon Gerekli'].includes(program.onayDurumu)) {
+            throw new BadRequestException(`Yalnızca "Taslak" veya "Revizyon Gerekli" programlar kontrole sunulabilir. Mevcut durum: ${program.onayDurumu}`);
+        }
+
+        const updated = await this.prisma.auditProgram.update({
+            where: { id: programId },
+            data: { onayDurumu: 'Kontrol Bekliyor', revisionNote: null },
+        });
+
+        await this.auditLogService.createLog({
+            user: user.displayName || user.username,
+            action: 'Çalışma Programı Kontrole Sunuldu',
+            details: `"${program.baslik}" programı Başmüfettiş/Gözetim kontrolüne gönderildi.`,
+            targetType: 'AuditProgram',
+            targetId: programId,
+        });
+
+        if (program.audit?.supervisorId) {
+            await this.notifyUsersInApp([program.audit.supervisorId], {
+                title: 'Kontrol Bekleyen Çalışma Programı',
+                description: `"${program.audit.auditCode || program.audit.title}" → "${program.baslik}" kontrolünüzü bekliyor.`,
+                type: 'info',
+                category: 'Çalışma Programı',
+                link: `/audit/audits/${program.auditId}?tab=program`,
+            });
+        }
+        return updated;
+    }
+
+    async supervisorApproveProgram(programId: string, user: any, note?: string) {
+        const program = await this.prisma.auditProgram.findUnique({
+            where: { id: programId },
+            include: { audit: true },
+        });
+        if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
+        if (program.onayDurumu !== 'Kontrol Bekliyor') {
+            throw new BadRequestException(`Program "Kontrol Bekliyor" aşamasında değil. Mevcut durum: ${program.onayDurumu}`);
+        }
+        if (!this.isSupervisor(user) && program.audit?.supervisorId !== user.id) {
+            throw new ForbiddenException('Çalışma programını kontrol etme yetkisi Başmüfettiş / Gözetim Sorumlusu veya Müdüre aittir.');
+        }
+
+        const updated = await this.prisma.auditProgram.update({
+            where: { id: programId },
+            data: {
+                onayDurumu: 'Müdür Onayında',
+                kontrolEdenId: user.id,
+                kontrolTarihi: new Date(),
+                revisionNote: note || null,
+            },
+        });
+
+        await this.auditLogService.createLog({
+            user: user.displayName || user.username,
+            action: 'Çalışma Programı Kontrol Edildi',
+            details: `"${program.baslik}" programı ${user.displayName || user.username} tarafından kontrol edilerek Müdür onayına iletildi.`,
+            targetType: 'AuditProgram',
+            targetId: programId,
+        });
+
+        const managers = await this.prisma.userRole.findMany({
+            where: { role: { code: { in: ['AUDIT_MANAGER', 'KURUL_BASKANI', 'ADMIN'] } } },
+            select: { userId: true },
+        });
+        await this.notifyUsersInApp(managers.map(m => m.userId), {
+            title: 'Müdür Onayı Bekleyen Çalışma Programı',
+            description: `"${program.audit.auditCode || program.audit.title}" → "${program.baslik}" nihai onayınızı bekliyor.`,
+            type: 'info',
+            category: 'Çalışma Programı',
+            link: `/audit/audits/${program.auditId}?tab=program`,
+        });
+
+        return updated;
+    }
+
+    async managerApproveProgram(programId: string, user: any, note?: string) {
+        const program = await this.prisma.auditProgram.findUnique({
+            where: { id: programId },
+            include: { audit: true },
+        });
+        if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
+        if (!['Müdür Onayında', 'Kontrol Bekliyor'].includes(program.onayDurumu)) {
+            throw new BadRequestException(`Program müdür onayı aşamasında değil. Mevcut durum: ${program.onayDurumu}`);
+        }
+        if (!this.isAdmin(user)) {
+            throw new ForbiddenException('Çalışma programı nihai onayı yalnızca Teftiş Kurulu Müdürü tarafından verilebilir.');
+        }
+
+        const updated = await this.prisma.auditProgram.update({
+            where: { id: programId },
+            data: {
+                onayDurumu: 'Onaylandı',
+                onaylayanId: user.id,
+                onayTarihi: new Date(),
+                revisionNote: note || null,
+            },
+        });
+
+        await this.auditLogService.createLog({
+            user: user.displayName || user.username,
+            action: 'Çalışma Programı Onaylandı',
+            details: `"${program.baslik}" programı Müdür tarafından onaylandı.`,
+            targetType: 'AuditProgram',
+            targetId: programId,
+        });
+
+        const teamIds = await this.getAuditTeamUserIds(program.auditId, program.audit);
+        if (program.sorumluId) teamIds.push(program.sorumluId);
+        await this.notifyUsersInApp(teamIds, {
+            title: 'Çalışma Programı Onaylandı',
+            description: `"${program.baslik}" çalışma programı onaylandı. Saha çalışmasına geçebilirsiniz.`,
+            type: 'success',
+            category: 'Çalışma Programı',
+            link: `/audit/audits/${program.auditId}?tab=program`,
+        });
+
+        return updated;
+    }
+
+    async returnProgramForRevision(programId: string, user: any, note: string) {
+        if (!note || !note.trim()) {
+            throw new BadRequestException('Çalışma programı revizyon talebinde açıklama/gerekçe yazılması zorunludur.');
+        }
+        const program = await this.prisma.auditProgram.findUnique({
+            where: { id: programId },
+            include: { audit: true },
+        });
+        if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
+        if (!this.isSupervisor(user) && !this.isAdmin(user) && program.audit?.supervisorId !== user.id) {
+            throw new ForbiddenException('Programı revizyona iade etme yetkiniz yok.');
+        }
+
+        const updated = await this.prisma.auditProgram.update({
+            where: { id: programId },
+            data: {
+                onayDurumu: 'Revizyon Gerekli',
+                revisionNote: note.trim(),
+            },
+        });
+
+        await this.auditLogService.createLog({
+            user: user.displayName || user.username,
+            action: 'Çalışma Programı Revizyona İade Edildi',
+            details: `"${program.baslik}" iade edildi. Gerekçe: ${note.trim()}`,
+            targetType: 'AuditProgram',
+            targetId: programId,
+        });
+
+        const teamIds = await this.getAuditTeamUserIds(program.auditId, program.audit);
+        if (program.sorumluId) teamIds.push(program.sorumluId);
+        await this.notifyUsersInApp(teamIds, {
+            title: 'Çalışma Programı İçin Revizyon İstendi',
+            description: `"${program.baslik}" (${user.displayName || user.username}): ${note.trim()}`,
+            type: 'warning',
+            category: 'Çalışma Programı Revizyonu',
+            link: `/audit/audits/${program.auditId}?tab=program`,
+        });
+
+        return updated;
+    }
+
+    /**
+     * IIA 2024 Global Internal Audit Standards (Standard 9.5 — Coordination and Reliance):
+     * 3. Hat Teftiş Kurulu için 2. Hat (İç Kontrol, Risk Yönetimi, Uyum/Yaptırım) sinyallerinin
+     * SALT-OKUNUR (Read-Only) Birleşik Güvence özeti.
+     * - 2. hat tablolarına yazma yapılmaz; yalnızca risk bazlı denetim planlamasına girdi sağlar.
+     * - Kişisel veri (TCKN/ad) sızdırılmaz; yalnızca toplu/maskeli uyum özeti döner.
+     */
+    async getCombinedAssuranceSignals(user: any) {
+        if (!user) throw new ForbiddenException('Oturum doğrulanamadı.');
+        if (this.isUnitUser(user)) {
+            throw new ForbiddenException('Birleşik Güvence sinyalleri yalnızca Teftiş Kurulu tarafından görüntülenebilir.');
+        }
+
+        const [controlDeficiencies, riskAlerts, confirmedSanctionCount, openEddCount] = await Promise.all([
+            this.prisma.controlDeficiency.findMany({
+                where: {
+                    isDeleted: false,
+                    status: { notIn: ['Kapalı', 'İptal'] },
+                    severity: { in: ['Kritik', 'Yüksek'] },
+                },
+                select: {
+                    id: true,
+                    code: true,
+                    title: true,
+                    severity: true,
+                    status: true,
+                    responsibleUnit: true,
+                    dueDate: true,
+                    created_at: true,
+                },
+                orderBy: { created_at: 'desc' },
+                take: 30,
+            }),
+            this.prisma.uyari.findMany({
+                where: {
+                    durum: { notIn: ['CLOSED', 'ARCHIVED'] },
+                    risk_seviyesi: { in: ['RED', 'YELLOW', 'KRITIK', 'YUKSEK'] },
+                },
+                select: {
+                    uyari_id: true,
+                    kpi_kodu: true,
+                    mesaj: true,
+                    risk_seviyesi: true,
+                    durum: true,
+                    birimId: true,
+                    tarih: true,
+                },
+                orderBy: { tarih: 'desc' },
+                take: 30,
+            }),
+            this.prisma.sanctionMatch.count({ where: { durum: 'DOGRULANDI' } }),
+            this.prisma.enhancedDueDiligence.count({ where: { ustOnayDurumu: 'BEKLIYOR' } }),
+        ]);
+
+        return {
+            readOnly: true,
+            standard: 'IIA 2024 Standart 9.5 — Birleşik Güvence (Combined Assurance)',
+            generatedAt: new Date().toISOString(),
+            summary: {
+                openCriticalHighControlDeficiencies: controlDeficiencies.length,
+                openRedYellowRiskAlerts: riskAlerts.length,
+                confirmedSanctionMatches: confirmedSanctionCount,
+                pendingUpperApprovalEdd: openEddCount,
+            },
+            controlSignals: controlDeficiencies.map((d) => ({
+                id: d.id,
+                source: 'İç Kontrol ve Uyum Müdürlüğü',
+                code: d.code || d.id,
+                title: d.title,
+                severity: d.severity,
+                status: d.status,
+                department: d.responsibleUnit || 'Belirtilmemiş',
+                dueDate: d.dueDate,
+                date: d.created_at,
+            })),
+            riskSignals: riskAlerts.map((a) => ({
+                id: a.uyari_id,
+                source: 'Risk Yönetimi Müdürlüğü',
+                code: a.kpi_kodu,
+                title: a.mesaj || `${a.kpi_kodu} Limit Aşımı`,
+                severity: a.risk_seviyesi === 'RED' || a.risk_seviyesi === 'KRITIK' ? 'Kritik' : 'Yüksek',
+                status: a.durum,
+                department: a.birimId || 'Risk Yönetimi Müdürlüğü',
+                date: a.tarih,
+            })),
+        };
     }
 }

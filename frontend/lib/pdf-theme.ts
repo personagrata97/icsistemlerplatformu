@@ -1,38 +1,141 @@
 // ============================================================
 // PDF TEMA MERKEZİ — Tüm frontend PDF çıktıları için tek kaynak
 // ============================================================
-// Backend report-generator.service.ts ile aynı renk paleti ve
-// tasarım dilini kullanır. jsPDF tabanlı tüm dokümanlar buradan
-// geçmelidir.
+// Backend report-generator.service.ts ve pdf-report.service.ts ile
+// birebir aynı kurumsal renk paleti, çift katmanlı kenar çerçevesi
+// ve Arial 10pt (Türkçe UTF-8 destekli) yazı tipi standardını kullanır.
 // ============================================================
 
 import jsPDF from 'jspdf';
 import { ORG } from './org-config';
+import { getFrontendGovernanceConfig } from './governance-runtime';
 
-// Backend COLORS ile senkron renk paleti
+// Backend BRAND_COLORS ile birebir senkron kurumsal renk paleti
 export const PDF_COLORS = {
-    primary: [0, 61, 121] as [number, number, number],         // #003D79
-    primaryDark: [0, 40, 85] as [number, number, number],      // #002855
-    gold: [191, 155, 48] as [number, number, number],          // #BF9B30
+    primary: [10, 122, 75] as [number, number, number],        // #0A7A4B (Emlak Katılım Yeşili)
+    primaryDark: [6, 79, 49] as [number, number, number],      // #064F31
+    primaryLight: [230, 244, 238] as [number, number, number], // #E6F4EE
+    gold: [201, 168, 76] as [number, number, number],          // #c9a84c (Altın Aksan)
     white: [255, 255, 255] as [number, number, number],
-    text: [30, 41, 59] as [number, number, number],            // #1e293b
-    textSecondary: [100, 116, 139] as [number, number, number],// #64748b
-    textMuted: [148, 163, 184] as [number, number, number],    // #94a3b8
-    border: [226, 232, 240] as [number, number, number],       // #e2e8f0
+    text: [26, 26, 46] as [number, number, number],            // #1a1a2e
+    textSecondary: [74, 85, 104] as [number, number, number],  // #4a5568
+    textMuted: [113, 128, 150] as [number, number, number],    // #718096
+    border: [203, 213, 224] as [number, number, number],       // #cbd5e0
     bgLight: [248, 250, 252] as [number, number, number],      // #f8fafc
-    riskKritik: [127, 29, 29] as [number, number, number],     // #7f1d1d
+    riskKritik: [136, 19, 55] as [number, number, number],     // #881337
     riskYuksek: [220, 38, 38] as [number, number, number],     // #dc2626
     riskOrta: [249, 115, 22] as [number, number, number],      // #f97316
-    riskDusuk: [250, 204, 21] as [number, number, number],     // #facc15
-    success: [16, 185, 129] as [number, number, number],       // #10b981
+    riskDusuk: [202, 138, 4] as [number, number, number],      // #ca8a04
+    success: [10, 122, 75] as [number, number, number],        // #0A7A4B
     danger: [220, 38, 38] as [number, number, number],         // #dc2626
 };
 
+let cachedArialRegularB64: string | null = null;
+let cachedArialBoldB64: string | null = null;
+let cachedLogoB64: string | null = null;
+let cachedLogoAspectRatio = 3.6;
+let activeFontFamily = 'Arial';
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunkSize)));
+    }
+    return typeof btoa === 'function' ? btoa(binary) : Buffer.from(buffer).toString('base64');
+}
+
 /**
- * Türkçeye özel karakterleri jsPDF standard helvetica fontu için temizler
+ * Kurumsal Arial Regular ve Bold TTF yazı tiplerini ve Şirket Logosunu jsPDF içerisine yükler.
+ * Gövde metni standardı olarak Arial 10pt ayarlar.
+ */
+export async function registerCorporateArialFont(doc: jsPDF): Promise<string> {
+    try {
+        if (!cachedArialRegularB64 || !cachedArialBoldB64 || !cachedLogoB64) {
+            if (typeof window !== 'undefined' && typeof fetch === 'function') {
+                const [regRes, boldRes, logoRes] = await Promise.all([
+                    fetch('/fonts/Arial-Regular.ttf').catch(() => null),
+                    fetch('/fonts/Arial-Bold.ttf').catch(() => null),
+                    fetch('/logo.png').catch(() => null),
+                ]);
+                if (regRes && regRes.ok && boldRes && boldRes.ok) {
+                    const [regBuf, boldBuf] = await Promise.all([regRes.arrayBuffer(), boldRes.arrayBuffer()]);
+                    cachedArialRegularB64 = arrayBufferToBase64(regBuf);
+                    cachedArialBoldB64 = arrayBufferToBase64(boldBuf);
+                }
+                if (logoRes && logoRes.ok) {
+                    const logoBuf = await logoRes.arrayBuffer();
+                    cachedLogoB64 = arrayBufferToBase64(logoBuf);
+                    if (typeof Image !== 'undefined') {
+                        await new Promise<void>((resolve) => {
+                            const img = new Image();
+                            img.onload = () => {
+                                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                                    cachedLogoAspectRatio = img.naturalWidth / img.naturalHeight;
+                                }
+                                resolve();
+                            };
+                            img.onerror = () => resolve();
+                            img.src = `data:image/png;base64,${cachedLogoB64}`;
+                        });
+                    }
+                }
+            }
+        }
+
+        if (cachedArialRegularB64 && cachedArialBoldB64) {
+            doc.addFileToVFS('Arial-Regular.ttf', cachedArialRegularB64);
+            doc.addFont('Arial-Regular.ttf', 'Arial', 'normal');
+            doc.addFileToVFS('Arial-Bold.ttf', cachedArialBoldB64);
+            doc.addFont('Arial-Bold.ttf', 'Arial', 'bold');
+            activeFontFamily = 'Arial';
+            doc.setFont('Arial', 'normal');
+            doc.setFontSize(10);
+            return 'Arial';
+        }
+    } catch {
+        // Fallback if font fetch fails
+    }
+    activeFontFamily = 'helvetica';
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    return 'helvetica';
+}
+
+export function getPdfFontFamily(): string {
+    return activeFontFamily;
+}
+
+export function drawCorporatePdfLogo(doc: jsPDF, x: number, y: number, maxW = 100, maxH = 36): boolean {
+    if (cachedLogoB64) {
+        try {
+            let drawW = maxW;
+            let drawH = drawW / cachedLogoAspectRatio;
+            if (drawH > maxH) {
+                drawH = maxH;
+                drawW = drawH * cachedLogoAspectRatio;
+            }
+            const offsetX = x + (maxW - drawW) / 2;
+            const offsetY = y + (maxH - drawH) / 2;
+            doc.addImage(cachedLogoB64, 'PNG', offsetX, offsetY, drawW, drawH);
+            return true;
+        } catch {
+            return false;
+        }
+    }
+    return false;
+}
+
+/**
+ * Türkçe karakterleri bozmadan metni normalize eder (Arial UTF-8 fontu aktifken Türkçe karakterler tam korunur).
  */
 export function sanitizePdfText(text: string | null | undefined): string {
-    if (!text) return '';
+    if (text === null || text === undefined) return '';
+    const str = String(text);
+    if (activeFontFamily === 'Arial') {
+        return str;
+    }
     const trMap: Record<string, string> = {
         'ç': 'c', 'Ç': 'C',
         'ğ': 'g', 'Ğ': 'G',
@@ -41,110 +144,154 @@ export function sanitizePdfText(text: string | null | undefined): string {
         'ş': 's', 'Ş': 'S',
         'ü': 'u', 'Ü': 'U'
     };
-    return text.replace(/[çÇğĞıIİöÖşŞüÜ]/g, (match) => trMap[match] || match);
+    return str.replace(/[çÇğĞıIİöÖşŞüÜ]/g, (match) => trMap[match] || match);
 }
 
 /**
- * Tüm PDF sayfalarına üst header bandı çizer.
- * Backend drawPageTemplate ile aynı tasarım.
+ * Tüm sayfalara sade kurumsal dış çerçeve (tek ince siyah çizgi) çizer.
  */
-export function drawPdfHeader(doc: jsPDF, title: string) {
-    const W = doc.internal.pageSize.getWidth();
-
-    // Blue header bar
-    doc.setFillColor(...PDF_COLORS.primary);
-    doc.rect(0, 0, W, 28, 'F');
-
-    // Gold accent line
-    doc.setFillColor(...PDF_COLORS.gold);
-    doc.rect(0, 28, W, 1.5, 'F');
-
-    // Header text
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(...PDF_COLORS.white);
-    const headerStr = `${ORG.companyName} | ${ORG.departmentName}`.toUpperCase();
-    doc.text(sanitizePdfText(headerStr), 12, 13);
-
-    // Report type (right side)
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.text(sanitizePdfText(title), W - 12, 13, { align: 'right' });
-
-    // Left accent bar
-    doc.setFillColor(200, 220, 240);
-    doc.rect(0, 29.5, 2.5, doc.internal.pageSize.getHeight() - 59, 'F');
-}
-
-/**
- * Tüm PDF sayfalarına alt footer çizer.
- */
-export function drawPdfFooter(doc: jsPDF, pageNum: number, totalPages: number) {
+export function drawPdfPageFrame(doc: jsPDF, _isCover = false) {
+    if (getFrontendGovernanceConfig()?.identity?.pageBorderEnabled === false) return;
     const W = doc.internal.pageSize.getWidth();
     const H = doc.internal.pageSize.getHeight();
-    const footerY = H - 22;
-
-    // Top line
-    doc.setDrawColor(...PDF_COLORS.border);
-    doc.setLineWidth(0.3);
-    doc.line(12, footerY, W - 12, footerY);
-
-    // Footer text
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(...PDF_COLORS.textMuted);
-    doc.text(sanitizePdfText(ORG.footerNotice), 12, footerY + 8);
-
-    // Page number
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...PDF_COLORS.textSecondary);
-    doc.text(`Sayfa ${pageNum} / ${totalPages}`, W - 12, footerY + 8, { align: 'right' });
+    const s = W < 400 ? (25.4 / 72) : 1;
+    doc.setDrawColor(17, 24, 39); // #111827
+    doc.setLineWidth(0.5 * s);
+    doc.rect(20 * s, 20 * s, W - 40 * s, H - 40 * s);
 }
 
 /**
- * Tüm sayfalar oluşturulduktan sonra, her sayfaya header+footer uygular.
+ * Tüm PDF içerik sayfalarına kurumsal üst bilgi (beyaz zemin, orantılı logo ve sağa hizalı başlık) çizer.
  */
-export function applyPdfTemplate(doc: jsPDF, title: string) {
+export function drawPdfHeader(doc: jsPDF, title: string, departmentName?: string, subDepartmentName?: string) {
+    const W = doc.internal.pageSize.getWidth();
+    const s = W < 400 ? (25.4 / 72) : 1;
+    const font = getPdfFontFamily();
+    const deptLabel = (departmentName || ORG.departmentName).toLocaleUpperCase('tr-TR');
+    const subLabel = subDepartmentName ? subDepartmentName.toLocaleUpperCase('tr-TR') : '';
+
+    if (cachedLogoB64) {
+        try {
+            const maxW = 100 * s;
+            const maxH = 26 * s;
+            let drawW = maxW;
+            let drawH = drawW / cachedLogoAspectRatio;
+            if (drawH > maxH) {
+                drawH = maxH;
+                drawW = drawH * cachedLogoAspectRatio;
+            }
+            doc.addImage(cachedLogoB64, 'PNG', 32 * s, 26 * s + (maxH - drawH) / 2, drawW, drawH);
+        } catch { /* ignore */ }
+    }
+
+    if (subLabel) {
+        doc.setFont(font, 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(17, 24, 39); // #111827
+        doc.text(sanitizePdfText(ORG.companyFullName.toLocaleUpperCase('tr-TR')), W - 32 * s, 32 * s, { align: 'right' });
+
+        doc.setFont(font, 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(55, 65, 81); // #374151
+        doc.text(sanitizePdfText(deptLabel), W - 32 * s, 42 * s, { align: 'right' });
+
+        doc.setFont(font, 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(75, 85, 99); // #4B5563
+        doc.text(sanitizePdfText(`${subLabel}  |  ${title}`), W - 32 * s, 51 * s, { align: 'right' });
+    } else {
+        doc.setFont(font, 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(17, 24, 39); // #111827
+        doc.text(sanitizePdfText(ORG.companyFullName.toLocaleUpperCase('tr-TR')), W - 32 * s, 35 * s, { align: 'right' });
+
+        doc.setFont(font, 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(75, 85, 99); // #4B5563
+        doc.text(sanitizePdfText(`${deptLabel}  |  ${title}`), W - 32 * s, 47 * s, { align: 'right' });
+    }
+
+    doc.setDrawColor(203, 213, 225); // #CBD5E1
+    doc.setLineWidth(0.5 * s);
+    doc.line(32 * s, 57 * s, W - 32 * s, 57 * s);
+}
+
+/**
+ * Tüm PDF sayfalarına kurumsal alt bilgi (footer) çizer.
+ */
+export function drawPdfFooter(doc: jsPDF, pageNum: number, totalPages: number, departmentName?: string, subDepartmentName?: string) {
+    const W = doc.internal.pageSize.getWidth();
+    const H = doc.internal.pageSize.getHeight();
+    const s = W < 400 ? (25.4 / 72) : 1;
+    const footerY = H - 44 * s;
+    const font = getPdfFontFamily();
+    const baseDept = departmentName || ORG.departmentName;
+    const deptLabel = subDepartmentName ? `${baseDept} / ${subDepartmentName}` : baseDept;
+
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.5 * s);
+    doc.line(32 * s, footerY, W - 32 * s, footerY);
+
+    doc.setFont(font, 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...PDF_COLORS.textMuted);
+    doc.text(sanitizePdfText(ORG.confidentiality), 32 * s, footerY + 12 * s);
+    doc.text(sanitizePdfText(`${ORG.companyFullName} - ${deptLabel}`), W / 2, footerY + 12 * s, { align: 'center' });
+
+    doc.setFont(font, 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...PDF_COLORS.textSecondary);
+    doc.text(sanitizePdfText(`Sayfa ${pageNum} / ${totalPages}`), W - 32 * s, footerY + 12 * s, { align: 'right' });
+}
+
+/**
+ * Tüm sayfalar oluşturulduktan sonra her sayfaya dış çerçeve + header + footer uygular.
+ */
+export function applyPdfTemplate(doc: jsPDF, title: string, hasCoverPage = false, departmentName?: string, subDepartmentName?: string) {
     const pageCount = (doc as any).internal.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
         doc.setPage(i);
-        drawPdfHeader(doc, title);
-        drawPdfFooter(doc, i, pageCount);
+        const isCover = hasCoverPage && i === 1;
+        drawPdfPageFrame(doc, isCover);
+        if (!isCover) {
+            drawPdfHeader(doc, title, departmentName, subDepartmentName);
+            drawPdfFooter(doc, i, pageCount, departmentName, subDepartmentName);
+        }
     }
 }
 
 /**
  * Bölüm başlığı çizer (Section Header).
- * Backend drawSectionHeader ile aynı tasarım.
  */
 export function drawPdfSectionHeader(doc: jsPDF, title: string, y: number): number {
     const W = doc.internal.pageSize.getWidth();
+    const s = W < 400 ? (25.4 / 72) : 1;
+    const font = getPdfFontFamily();
 
-    // Blue accent bar
+    // Kurumsal yeşil dikey vurgu çubuğu
     doc.setFillColor(...PDF_COLORS.primary);
-    doc.rect(12, y, 3, 16, 'F');
+    doc.rect(36 * s, y, 4 * s, 16 * s, 'F');
 
-    // Title
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
+    // Başlık (13pt Bold)
+    doc.setFont(font, 'bold');
+    doc.setFontSize(13);
     doc.setTextColor(...PDF_COLORS.primary);
-    doc.text(sanitizePdfText(title), 20, y + 11);
+    doc.text(sanitizePdfText(title), 46 * s, y + 12 * s);
 
-    // Underline
+    // Alt çizgi
     doc.setDrawColor(...PDF_COLORS.border);
-    doc.setLineWidth(0.3);
-    doc.line(12, y + 19, W - 12, y + 19);
+    doc.setLineWidth(0.5 * s);
+    doc.line(36 * s, y + 20 * s, W - 36 * s, y + 20 * s);
 
-    return y + 26;
+    return y + 32 * s;
 }
 
 /**
- * İçerik bölümü başlangıç Y koordinatı.
- * Header altında kalmasını sağlar.
+ * İçerik bölümü başlangıç Y koordinatı (Header bandının altında).
  */
-export const PDF_CONTENT_START_Y = 40;
+export const PDF_CONTENT_START_Y = 66;
 
 /**
- * Sayfa sonunda güvenli alan (footer ile çakışmayı önler).
+ * Sayfa sonunda güvenli alan (Footer ve dış çerçeve ile çakışmayı önler).
  */
-export const PDF_SAFE_BOTTOM = 35;
+export const PDF_SAFE_BOTTOM = 56;

@@ -1,34 +1,42 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-
-import React, { useState } from 'react';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import React, { useState, useEffect, useCallback } from 'react';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
+import Badge from '@/components/ui/Badge';
+import UnitBadge from '@/components/ui/UnitBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
 import TableActions from '@/components/ui/TableActions';
-import { Users, Award, ShieldCheck, Activity, UserPlus, Edit3, Trash2, BookOpen, Clock, FileCheck } from 'lucide-react';
+import LoadingState from '@/components/ui/LoadingState';
+import { Users, Award, ShieldCheck, Activity, UserPlus, Edit3, Trash2, Eye } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import RequireRole from '@/components/auth/RequireRole';
 import { MODULE_TERMS } from '@/lib/terminology';
+import { riskApi } from '@/lib/risk-api';
+import { useAuth } from '@/context/AuthContext';
+import { checkRole, ROLES } from '@/lib/auth-constants';
+
+const RISK_DEPARTMENTS = [
+    { value: 'Risk Yönetimi Müdürlüğü', label: 'Risk Yönetimi Müdürlüğü' },
+    { value: 'İç Kontrol ve Uyum Müdürlüğü', label: 'İç Kontrol ve Uyum Müdürlüğü' },
+    { value: 'Hazine ve Fon Yönetimi', label: 'Hazine ve Fon Yönetimi' },
+    { value: 'Bilgi Teknolojileri Müdürlüğü', label: 'Bilgi Teknolojileri Müdürlüğü' },
+];
 
 interface RiskStaffMember {
     id: string;
     registrationNumber: string;
-    firstName: string;
-    lastName: string;
+    displayName: string;
+    username: string;
     title: string;
-    role: string;
     department: string;
     email: string;
     phone: string;
@@ -36,103 +44,95 @@ interface RiskStaffMember {
     hireDate: string;
     cpeHours: number;
     certifications: string[];
-    experiences: any[];
-    promotions: any[];
 }
 
 const RISK_TITLES = MODULE_TERMS.risk.unvanlar;
-const RISK_ROLES = ['Risk Yönetimi Müdürü', 'Risk Yönetimi Yönetmeni', 'Risk Yönetimi Uzmanı'];
+
+function parseCerts(raw: any): string[] {
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (typeof raw === 'string' && raw.trim()) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) return parsed.filter(Boolean);
+        } catch {
+            return raw.split(',').map((s) => s.trim()).filter(Boolean);
+        }
+    }
+    return [];
+}
 
 function RiskStaffPageContent() {
     const { showToast } = useToast();
+    const { hasRole } = useAuth();
+    const isManager = checkRole(hasRole, ROLES.RISK_MANAGER);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
+    const [deptFilter, setDeptFilter] = useState<string[]>([]);
     const [selectedStaff, setSelectedStaff] = useState<RiskStaffMember | null>(null);
+    const [detailStaff, setDetailStaff] = useState<RiskStaffMember | null>(null);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+    const [staffList, setStaffList] = useState<RiskStaffMember[]>([]);
 
-    const [staffList, setStaffList] = useState<RiskStaffMember[]>([
-        {
-            id: 'RSK-001',
-            registrationNumber: 'RSK-REG-01',
-            firstName: 'Canan',
-            lastName: 'Öztürk',
-            title: 'Risk Yönetimi Yönetmeni',
-            role: 'Risk Yönetimi Yönetmeni',
-            department: 'Mali ve Likidite Riski Yönetimi',
-            email: 'canan.ozturk@banka.com',
-            phone: '+90 212 555 02 01',
-            status: 'Aktif',
-            hireDate: '2019-04-10',
-            cpeHours: 35,
-            certifications: ['FRM', 'PRM', 'Basel III Risk Specialist'],
-            experiences: [{ id: '1', company: 'Banka A.Ş.', title: 'Likidite Uzmanı', date: '2019-2023' }],
-            promotions: [{ id: 'p1', oldTitle: 'Risk Yönetimi Uzmanı', newTitle: 'Risk Yönetimi Yönetmeni', date: '2023-01-01' }]
-        },
-        {
-            id: 'RSK-002',
-            registrationNumber: 'RSK-REG-02',
-            firstName: 'Bora',
-            lastName: 'Yılmaz',
-            title: 'Risk Yönetimi Müdürü',
-            role: 'Risk Yönetimi Müdürü',
-            department: 'Operasyonel Risk ve Piyasa Riski',
-            email: 'bora.yilmaz@banka.com',
-            phone: '+90 212 555 02 02',
-            status: 'Aktif',
-            hireDate: '2016-09-01',
-            cpeHours: 48,
-            certifications: ['CFA', 'FRM', 'ISO 31000 LA'],
-            experiences: [{ id: '1', company: 'Denetim Firması', title: 'Risk Danışmanı', date: '2014-2016' }],
-            promotions: [{ id: 'p1', oldTitle: 'Risk Yönetimi Yönetmeni', newTitle: 'Risk Yönetimi Müdürü', date: '2021-06-01' }]
-        },
-        {
-            id: 'RSK-003',
-            registrationNumber: 'RSK-REG-03',
-            firstName: 'Merve',
-            lastName: 'Aksoy',
-            title: 'Risk Yönetimi Uzmanı',
-            role: 'Risk Yönetimi Uzmanı',
-            department: 'Piyasa ve Kredi Riski',
-            email: 'merve.aksoy@banka.com',
-            phone: '+90 212 555 02 03',
-            status: 'Aktif',
-            hireDate: '2022-01-15',
-            cpeHours: 24,
-            certifications: ['FRM Part I'],
-            experiences: [],
-            promotions: []
-        }
-    ]);
-
-    const [formData, setFormData] = useState<Partial<RiskStaffMember>>({
-        firstName: '',
-        lastName: '',
+    const [formData, setFormData] = useState({
+        displayName: '',
+        username: '',
         title: RISK_TITLES[1] || 'Risk Yönetimi Uzmanı',
-        role: 'Risk Yönetimi Uzmanı',
-        department: 'Mali ve Likidite Riski Yönetimi',
+        department: 'Risk Yönetimi Müdürlüğü',
         email: '',
         phone: '',
-        status: 'Aktif',
+        registerNumber: '',
         hireDate: new Date().toISOString().split('T')[0],
-        cpeHours: 20,
-        certifications: ['FRM']
+        certificationsText: 'FRM',
     });
+
+    const loadStaff = useCallback(async () => {
+        setLoading(true);
+        try {
+            const raw = await riskApi.getStaff();
+            const list = Array.isArray(raw) ? raw : ((raw as any)?.items || []);
+            const mapped: RiskStaffMember[] = list.map((u: any) => ({
+                id: u.id,
+                registrationNumber: u.registerNumber || u.registrationNumber || u.username || '-',
+                displayName: u.displayName || u.name || u.username || '-',
+                username: u.username || '',
+                title: u.title || 'Risk Yönetimi Uzmanı',
+                department: u.department || 'Risk Yönetimi Müdürlüğü',
+                email: u.email || '-',
+                phone: u.phoneNumber || u.phone || '-',
+                status: u.isActive === false ? 'Pasif' : 'Aktif',
+                hireDate: u.jobStartDate || u.created_at || '',
+                cpeHours: Number(u.cpeHours || (Array.isArray(u.trainings) ? u.trainings.reduce((s: number, t: any) => s + (Number(t.hours) || 0), 0) : 0)),
+                certifications: parseCerts(u.certifications),
+            }));
+            setStaffList(mapped);
+        } catch (err: any) {
+            showToast(err?.message || 'Personel listesi yüklenemedi.', 'error');
+        } finally {
+            setLoading(false);
+        }
+    }, [showToast]);
+
+    useEffect(() => {
+        loadStaff();
+    }, [loadStaff]);
 
     const handleOpenAdd = () => {
         setIsEditing(false);
+        setSelectedStaff(null);
         setFormData({
-            firstName: '',
-            lastName: '',
+            displayName: '',
+            username: '',
             title: RISK_TITLES[1] || 'Risk Yönetimi Uzmanı',
-            role: 'Risk Yönetimi Uzmanı',
-            department: 'Mali ve Likidite Riski Yönetimi',
+            department: 'Risk Yönetimi Müdürlüğü',
             email: '',
             phone: '',
-            status: 'Aktif',
+            registerNumber: '',
             hireDate: new Date().toISOString().split('T')[0],
-            cpeHours: 20,
-            certifications: ['FRM']
+            certificationsText: 'FRM',
         });
         setIsAddModalOpen(true);
     };
@@ -140,188 +140,216 @@ function RiskStaffPageContent() {
     const handleOpenEdit = (staff: RiskStaffMember) => {
         setIsEditing(true);
         setSelectedStaff(staff);
-        setFormData({ ...staff });
+        setFormData({
+            displayName: staff.displayName,
+            username: staff.username,
+            title: staff.title,
+            department: staff.department,
+            email: staff.email === '-' ? '' : staff.email,
+            phone: staff.phone === '-' ? '' : staff.phone,
+            registerNumber: staff.registrationNumber === '-' ? '' : staff.registrationNumber,
+            hireDate: staff.hireDate ? String(staff.hireDate).slice(0, 10) : '',
+            certificationsText: staff.certifications.join(', '),
+        });
         setIsAddModalOpen(true);
     };
 
-    const handleSaveStaff = (e: React.FormEvent) => {
+    const handleSaveStaff = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!formData.firstName || !formData.lastName) {
-            showToast('Lütfen ad ve soyad giriniz', 'warning');
+        if (!formData.displayName.trim()) {
+            showToast('Lütfen ad soyad giriniz.', 'warning');
             return;
         }
-
-        if (isEditing && selectedStaff) {
-            setStaffList(prev => prev.map(s => s.id === selectedStaff.id ? { ...s, ...formData } as RiskStaffMember : s));
-            showToast(`${formData.firstName} ${formData.lastName} bilgileri güncellendi.`, 'success');
-        } else {
-            const newMember: RiskStaffMember = {
-                id: `RSK-00${staffList.length + 1}`,
-                registrationNumber: `RSK-REG-0${staffList.length + 1}`,
-                firstName: formData.firstName || '',
-                lastName: formData.lastName || '',
-                title: formData.title || 'Risk Yönetimi Uzmanı',
-                role: formData.role || 'Risk Yönetimi Uzmanı',
-                department: formData.department || 'Mali ve Likidite Riski Yönetimi',
-                email: formData.email || '',
-                phone: formData.phone || '',
-                status: 'Aktif',
-                hireDate: formData.hireDate || new Date().toISOString().split('T')[0],
-                cpeHours: formData.cpeHours || 20,
-                certifications: formData.certifications || ['FRM'],
-                experiences: [],
-                promotions: []
+        setSaving(true);
+        try {
+            const certs = formData.certificationsText.split(',').map((s) => s.trim()).filter(Boolean);
+            const payload: any = {
+                displayName: formData.displayName.trim(),
+                name: formData.displayName.trim(),
+                title: formData.title,
+                department: formData.department,
+                email: formData.email.trim() || undefined,
+                phoneNumber: formData.phone.trim() || undefined,
+                registerNumber: formData.registerNumber.trim() || undefined,
+                jobStartDate: formData.hireDate || undefined,
+                certifications: JSON.stringify(certs),
             };
-            setStaffList([newMember, ...staffList]);
-            showToast(`Yeni Risk Uzmanı (${newMember.firstName} ${newMember.lastName}) başarıyla eklendi.`, 'success');
+            if (isEditing && selectedStaff) {
+                await riskApi.updateStaff(selectedStaff.id, payload);
+                showToast(`${formData.displayName} bilgileri veritabanında güncellendi.`, 'success');
+            } else {
+                const autoUsername = formData.username.trim() || formData.displayName.trim().toLocaleLowerCase('tr-TR').replace(/[^a-z0-9]/g, '_');
+                await riskApi.createStaff({ ...payload, username: autoUsername, roleCode: 'RISK_UZMANI' });
+                showToast(`Yeni Risk Yönetimi personeli (${formData.displayName}) veritabanına eklendi.`, 'success');
+            }
+            setIsAddModalOpen(false);
+            await loadStaff();
+        } catch (err: any) {
+            showToast(err?.message || 'Personel kaydı yapılamadı.', 'error');
+        } finally {
+            setSaving(false);
         }
-
-        setIsAddModalOpen(false);
     };
 
-    const handleDeleteStaff = (id: string) => {
-        setStaffList(prev => prev.filter(s => s.id !== id));
-        setDeleteConfirmId(null);
-        showToast('Risk personeli kadrodan çıkarıldı.', 'success');
+    const handleDeleteStaff = async (id: string) => {
+        try {
+            await riskApi.updateStaff(id, { isActive: false });
+            setDeleteConfirmId(null);
+            showToast('Personel kaydı pasife alındı.', 'success');
+            await loadStaff();
+        } catch (err: any) {
+            showToast(err?.message || 'Silme işlemi başarısız oldu.', 'error');
+        }
     };
 
-    const filtered = staffList.filter(s => {
-        const full = `${s.firstName} ${s.lastName}`.toLowerCase();
-        const q = searchTerm.toLowerCase();
-        return full.includes(q) || s.department.toLowerCase().includes(q) || s.title.toLowerCase().includes(q);
+    const filtered = staffList.filter((s) => {
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        const matchesSearch = !q ||
+            s.displayName.toLocaleLowerCase('tr-TR').includes(q) ||
+            s.department.toLocaleLowerCase('tr-TR').includes(q) ||
+            s.title.toLocaleLowerCase('tr-TR').includes(q) ||
+            s.registrationNumber.toLocaleLowerCase('tr-TR').includes(q);
+        const matchesStatus = statusFilter.length === 0 || statusFilter.includes(s.status);
+        const matchesDept = deptFilter.length === 0 || deptFilter.includes(s.department);
+        return matchesSearch && matchesStatus && matchesDept;
     });
+
+    const totalCerts = staffList.reduce((acc, s) => acc + s.certifications.length, 0);
+    const totalCpe = staffList.reduce((acc, s) => acc + s.cpeHours, 0);
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Risk Yönetimi Ekibi" subtitle="Risk analistleri, risk yönetimi kadrosu ve yetki tanımları" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Toplam Risk Kadrosu" value={staffList.length} icon={Users} color="blue" />
-                <StatCard title="Sertifikalı Uzmanlar (FRM/CFA)" value={staffList.filter(s => s.certifications.length > 0).length} icon={Award} color="purple" />
-                <StatCard title="Yıllık Eğitim Tamamlama" value="%94" icon={ShieldCheck} color="emerald" />
-                <StatCard title="Ortalama Yıllık CPE Saat" value={36} icon={Activity} color="amber" />
+            <PageHeader title="Risk Yönetimi Kadrosu & Yetkinlik" subtitle="Risk Yönetimi Müdürlüğü personel envanteri, mesleki sertifikalar ve sürekli eğitim (CPE) takibi" />
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <StatCard title="Toplam Personel" value={staffList.length} icon={Users} color="blue" />
+                <StatCard title="Aktif Kadro" value={staffList.filter((s) => s.status === 'Aktif').length} icon={ShieldCheck} color="emerald" />
+                <StatCard title="Mesleki Sertifikalar" value={totalCerts} icon={Award} color="purple" />
+                <StatCard title="Toplam CPE Saati" value={`${totalCpe} Saat`} icon={Activity} color="amber" />
             </div>
 
             <PageToolbar
-                searchPlaceholder="Analist adı, unvan veya departman ara..."
+                searchPlaceholder="Personel adı, sicil veya birim ile ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
+                onRefresh={loadStaff}
+                filters={
+                    <DataFilterPanel
+                        data={staffList}
+                        onClear={() => { setStatusFilter([]); setDeptFilter([]); setSearchTerm(''); }}
+                        fields={[
+                            { id: 'status', label: 'Durum', accessor: 'status', value: statusFilter, onChange: setStatusFilter },
+                            { id: 'department', label: 'Birim', accessor: 'department', value: deptFilter, onChange: setDeptFilter },
+                        ]}
+                    />
+                }
                 rightActions={
-                    <Button variant="primary" leftIcon={<UserPlus size={16} />} onClick={handleOpenAdd}>
-                        Yeni Risk Uzmanı Ekle
-                    </Button>
+                    isManager ? (
+                        <Button variant="primary" leftIcon={<UserPlus size={16} />} onClick={handleOpenAdd}>
+                            Yeni Personel Ekle
+                        </Button>
+                    ) : undefined
                 }
             />
 
-            <DataTable
-                columns={[
-                    { key: 'id', header: 'ANALİST KODU', width: '140px', render: (item: any) => <CodeBadge code={item.id} /> },
-                    {
-                        key: 'firstName', header: 'ANALİST ADI & UNVAN', sortable: true, render: (item: any) => (
+            {loading ? (
+                <LoadingState message="Risk Yönetimi kadrosu yükleniyor..." />
+            ) : (
+                <DataTable
+                    columns={[
+                        { key: 'registrationNumber', header: 'Sicil No', width: '120px', render: (item: RiskStaffMember) => <CodeBadge code={item.registrationNumber} /> },
+                        { key: 'displayName', header: 'Ad Soyad & Unvan', sortable: true, render: (item: RiskStaffMember) => (
                             <div>
-                                <div className="font-bold text-gray-900 text-sm">{item.firstName} {item.lastName}</div>
-                                <div className="text-xs text-gray-500">{item.title} • {item.department}</div>
+                                <div className="font-bold text-slate-900 text-xs">{item.displayName}</div>
+                                <div className="text-[11px] text-slate-500">{item.title}</div>
                             </div>
-                        )
-                    },
-                    {
-                        key: 'certifications', header: 'SERTİFİKALAR', render: (item: any) => (
-                            <div className="flex flex-wrap gap-1">
-                                {item.certifications?.map((c: string) => (
-                                    <span key={c} className="px-2 py-0.5 bg-purple-100 text-purple-800 text-[10px] font-bold rounded">{c}</span>
-                                ))}
+                        ) },
+                        { key: 'department', header: 'Birim', render: (item: RiskStaffMember) => <UnitBadge name={item.department} /> },
+                        { key: 'certifications', header: 'Sertifikalar', render: (item: RiskStaffMember) => (
+                            <div className="flex flex-wrap gap-1.5">
+                                {item.certifications.length > 0 ? item.certifications.map((c) => (
+                                    <Badge key={c} variant="success" size="sm">{c}</Badge>
+                                )) : <span className="text-xs text-slate-400">-</span>}
                             </div>
-                        )
-                    },
-                    { key: 'cpeHours', header: 'CPE SAAT', width: '110px', render: (item: any) => <span className="font-bold text-xs bg-blue-50 text-blue-800 px-2 py-0.5 rounded">{item.cpeHours}h</span> },
-                    { key: 'status', header: 'DURUM', width: '120px', render: (item: any) => <StatusBadge value={item.status} type="status" /> },
-                    {
-                        key: 'actions', header: 'İŞLEM', width: '120px', render: (item: any) => (
-                            <TableActions
-                                items={[
-                                    { label: 'Detay & Düzenle', icon: <Edit3 size={14} />, onClick: () => handleOpenEdit(item) },
-                                    { label: 'Kadrodan Çıkar', icon: <Trash2 size={14} />, onClick: () => setDeleteConfirmId(item.id), variant: 'danger' as any }
-                                ]}
-                            />
-                        )
-                    }
-                ]}
-                data={filtered}
-                searchTerm={searchTerm}
-                onClearFilters={() => setSearchTerm('')}
-                rowKey="id"
-            />
-
-            {/* Personel Ekle / Düzenle Modal */}
-            {isAddModalOpen && (
-                <Modal
-                    isOpen={isAddModalOpen}
-                    onClose={() => setIsAddModalOpen(false)}
-                    title={isEditing ? `Risk Uzmanı Düzenle — ${formData.firstName} ${formData.lastName}` : 'Yeni Risk Uzmanı Ekle'}
-                    size="lg"
-                >
-                    <form onSubmit={handleSaveStaff} className="space-y-4 text-xs">
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormInput
-                                label="Ad"
-                                required
-                                value={formData.firstName || ''}
-                                onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                            />
-                            <FormInput
-                                label="Soyad"
-                                required
-                                value={formData.lastName || ''}
-                                onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <CustomSelect
-                                    label="Unvan"
-                                    options={RISK_TITLES.map(t => ({ value: t, label: t }))}
-                                    value={formData.title || ''}
-                                    onChange={(val) => setFormData({ ...formData, title: String(val) })}
-                                />
-                            </div>
-                            <FormInput
-                                label="Departman"
-                                value={formData.department || ''}
-                                onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormInput
-                                label="E-Posta"
-                                type="email"
-                                value={formData.email || ''}
-                                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                            />
-                            <FormInput
-                                label="Telefon"
-                                type="tel"
-                                value={formData.phone || ''}
-                                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-2 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>İptal</Button>
-                            <Button variant="primary" type="submit">Kaydet</Button>
-                        </div>
-                    </form>
-                </Modal>
+                        ) },
+                        { key: 'cpeHours', header: 'CPE', width: '90px', render: (item: RiskStaffMember) => <span className="tabular-nums text-xs font-bold text-slate-800">{item.cpeHours}s</span> },
+                        { key: 'status', header: 'Durum', width: '110px', render: (item: RiskStaffMember) => <StatusBadge value={item.status} type="status" /> },
+                        { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: RiskStaffMember) => (
+                            <TableActions items={[
+                                { label: 'Detay', icon: Eye, onClick: () => setDetailStaff(item) },
+                                ...(isManager ? [
+                                    { label: 'Düzenle', icon: Edit3, onClick: () => handleOpenEdit(item) },
+                                    { label: 'Sil', icon: Trash2, onClick: () => setDeleteConfirmId(item.id), variant: 'danger' as const },
+                                ] : []),
+                            ]} />
+                        ) },
+                    ]}
+                    data={filtered}
+                    searchTerm={searchTerm}
+                    hasActiveFilters={statusFilter.length > 0 || deptFilter.length > 0}
+                    onClearFilters={() => { setStatusFilter([]); setDeptFilter([]); setSearchTerm(''); }}
+                    rowKey="id"
+                />
             )}
+
+            <Modal isOpen={!!detailStaff} onClose={() => setDetailStaff(null)} title={detailStaff ? `Personel Detayı — ${detailStaff.displayName}` : ''} size="md">
+                {detailStaff && (
+                    <div className="space-y-3 text-xs">
+                        <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <div><span className="text-slate-500 block">Sicil No</span><span className="font-bold text-slate-900">{detailStaff.registrationNumber}</span></div>
+                            <div><span className="text-slate-500 block">Unvan</span><span className="font-bold text-slate-900">{detailStaff.title}</span></div>
+                            <div><span className="text-slate-500 block">Birim</span><span className="font-bold text-slate-900">{detailStaff.department}</span></div>
+                            <div><span className="text-slate-500 block">E-Posta</span><span className="font-bold text-slate-900">{detailStaff.email}</span></div>
+                            <div><span className="text-slate-500 block">Telefon</span><span className="font-bold text-slate-900">{detailStaff.phone}</span></div>
+                            <div><span className="text-slate-500 block">CPE Saati</span><span className="font-bold text-slate-900">{detailStaff.cpeHours} Saat</span></div>
+                        </div>
+                        <div className="flex justify-end pt-2 border-t">
+                            <Button variant="secondary" onClick={() => setDetailStaff(null)}>Kapat</Button>
+                        </div>
+                    </div>
+                )}
+            </Modal>
+
+            <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title={isEditing ? 'Personel Bilgilerini Düzenle' : 'Yeni Risk Yönetimi Personeli'} size="lg">
+                <form onSubmit={handleSaveStaff} className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <FormInput label="Ad Soyad" required value={formData.displayName} onChange={(e) => setFormData({ ...formData, displayName: e.target.value })} />
+                        {!isEditing && (
+                            <FormInput label="Kullanıcı Adı" placeholder="Örn: ayse_risk" value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} />
+                        )}
+                        <CustomSelect
+                            label="Unvan"
+                            options={RISK_TITLES.map((t) => ({ value: t, label: t }))}
+                            value={formData.title}
+                            onChange={(val) => setFormData({ ...formData, title: val as string })}
+                        />
+                        <CustomSelect
+                            label="Birim"
+                            options={RISK_DEPARTMENTS}
+                            value={formData.department}
+                            onChange={(val) => setFormData({ ...formData, department: val as string })}
+                        />
+                        <FormInput label="Kurumsal E-Posta" placeholder="ad.soyad@emlakkatilimtfs.com.tr" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+                        <FormInput label="Telefon" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
+                        <FormInput label="Sicil No" value={formData.registerNumber} onChange={(e) => setFormData({ ...formData, registerNumber: e.target.value })} />
+                        <FormInput label="Sertifikalar (virgülle ayırın)" value={formData.certificationsText} onChange={(e) => setFormData({ ...formData, certificationsText: e.target.value })} />
+                    </div>
+                    <div className="flex justify-end gap-2 pt-3 border-t">
+                        <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)}>İptal</Button>
+                        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</Button>
+                    </div>
+                </form>
+            </Modal>
 
             <ConfirmModal
                 isOpen={!!deleteConfirmId}
                 onClose={() => setDeleteConfirmId(null)}
-                title="Personeli Kadrodan Çıkar"
-                message="Seçilen risk personelini kadrodan çıkarmak istediğinize emin misiniz?"
-                confirmText="Kadrodan Çıkar"
-                variant="danger"
                 onConfirm={() => deleteConfirmId && handleDeleteStaff(deleteConfirmId)}
+                title="Personeli Kadrodan Çıkar"
+                message="Bu personel kaydını pasife almak istediğinize emin misiniz?"
+                confirmText="Evet, Pasife Al"
+                cancelText="Vazgeç"
+                variant="danger"
             />
         </div>
     );
@@ -329,7 +357,7 @@ function RiskStaffPageContent() {
 
 export default function RiskStaffPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'RISK_YONETICISI', 'RISK_UZMANI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <RiskStaffPageContent />
         </RequireRole>
     );

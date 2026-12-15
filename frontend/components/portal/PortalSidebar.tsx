@@ -2,10 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, AlertCircle } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
-import { useAuditTitle } from '@/context/AuditTitleContext';
-import { useEffect } from 'react';
+import { LayoutDashboard, AlertCircle, UserCircle } from 'lucide-react';
 
 export default function PortalSidebar() {
     const pathname = usePathname();
@@ -20,19 +17,25 @@ export default function PortalSidebar() {
             <div className="sidebar-content flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
                 <ul className="nav-links space-y-3 px-2 py-3">
                     <li>
-                        <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Genel Bakış</div>
+                        <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Genel Bakış</div>
                         <ul className="space-y-1">
                             <li className="nav-item">
                                 <Link href="/portal" className={`nav-link ${pathname === '/portal' ? 'active' : ''}`}>
                                     <LayoutDashboard size={18} />
-                                    <span>Dashboard</span>
+                                    <span>Ana Panel</span>
+                                </Link>
+                            </li>
+                            <li className="nav-item">
+                                <Link href="/portal/profile" className={`nav-link ${isActive('/portal/profile') ? 'active' : ''}`}>
+                                    <UserCircle size={18} />
+                                    <span>Çalışma Alanım</span>
                                 </Link>
                             </li>
                         </ul>
                     </li>
 
                     <li className="pt-1.5 border-t border-gray-100">
-                        <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Aksiyonlar</div>
+                        <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Aksiyonlar</div>
                         <ul className="space-y-1">
                             <li className="nav-item">
                                 <Link href="/portal/findings" className={`nav-link ${isActive('/portal/findings') ? 'active' : ''}`}>

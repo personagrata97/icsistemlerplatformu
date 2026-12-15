@@ -1,6 +1,8 @@
 'use client';
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { TrendingUp } from 'lucide-react';
+import SectionCard from '@/components/ui/SectionCard';
 
 interface ProjectionChartProps {
     data: Array<{ ay: string; deger: number }>;
@@ -10,8 +12,7 @@ interface ProjectionChartProps {
 
 export default function ProjectionChart({ data, title, yAxisLabel = 'Değer' }: ProjectionChartProps) {
     return (
-        <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">{title}</h3>
+        <SectionCard title={title} icon={<TrendingUp size={16} />} compact>
 
             <ResponsiveContainer width="100%" height={300}>
                 <LineChart data={data}>
@@ -47,6 +48,6 @@ export default function ProjectionChart({ data, title, yAxisLabel = 'Değer' }: 
                     />
                 </LineChart>
             </ResponsiveContainer>
-        </div>
+        </SectionCard>
     );
 }

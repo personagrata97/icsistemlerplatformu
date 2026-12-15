@@ -3,6 +3,7 @@
 import React from 'react';
 import { Activity, User, Trash2, RotateCcw, Download, Edit2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import Badge from '@/components/ui/Badge';
 import { BackButton } from '@/components/ui/BackButton';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 
@@ -62,19 +63,19 @@ const AuditDetailHeader: React.FC<AuditDetailHeaderProps> = ({
                 <BackButton href={backUrl} label="Denetimlere Dön" />
             </div>
             
-            <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4 pt-4 border-t border-gray-100">
-                <div>
-                    <div className="flex items-center gap-3 mb-2">
-                        <h1 className="text-2xl font-bold text-gray-900">{auditData?.title}</h1>
+            <div className="flex flex-col lg:flex-row justify-between items-start gap-4 mb-4 pt-4 border-t border-gray-100">
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2.5 mb-2">
+                        <h1 className="text-2xl font-bold text-gray-900 leading-tight">{auditData?.title}</h1>
                         {auditData.code && (
-                            <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-1 rounded">
+                            <Badge variant="primary" size="sm" className="tabular-nums shrink-0">
                                 {auditData.code}
-                            </span>
+                            </Badge>
                         )}
                         {isDeleted && (
-                            <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-1 rounded border border-red-100">
+                            <Badge variant="danger" size="sm" className="shrink-0">
                                 SİLİNMİŞ
-                            </span>
+                            </Badge>
                         )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500">
@@ -85,14 +86,14 @@ const AuditDetailHeader: React.FC<AuditDetailHeaderProps> = ({
                     </div>
                 </div>
                 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {!isDeleted && onEdit && (
-                        <Button variant="secondary" onClick={onEdit}>
-                            <Edit2 size={18} /> Düzenle
+                        <Button variant="secondary" size="sm" leftIcon={<Edit2 size={15} />} className="whitespace-nowrap" onClick={onEdit}>
+                            Düzenle
                         </Button>
                     )}
-                    <Button variant="secondary" onClick={onExport}>
-                        <Download size={18} /> {
+                    <Button variant="secondary" size="sm" leftIcon={<Download size={15} />} className="whitespace-nowrap" onClick={onExport}>
+                        {
                             auditData.status === 'Taslak' || auditData.status === 'Planlandı'
                                 ? 'Denetim Bildirimi PDF'
                                 : auditData.status === 'Devam Ediyor' || auditData.status === 'Gözden Geçirme'
@@ -102,13 +103,13 @@ const AuditDetailHeader: React.FC<AuditDetailHeaderProps> = ({
                     </Button>
                     
                     {isDeleted ? (
-                        <Button variant="primary" onClick={onRestore}>
-                            <RotateCcw size={18} /> Geri Yükle
+                        <Button variant="primary" size="sm" leftIcon={<RotateCcw size={15} />} className="whitespace-nowrap" onClick={onRestore}>
+                            Geri Yükle
                         </Button>
                     ) : (
                         canDelete && (
-                            <Button variant="danger" onClick={onDelete}>
-                                <Trash2 size={18} /> Sil
+                            <Button variant="danger" size="sm" leftIcon={<Trash2 size={15} />} className="whitespace-nowrap" onClick={onDelete}>
+                                Sil
                             </Button>
                         )
                     )}

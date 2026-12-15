@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from './audit-log.service';
 
@@ -69,6 +69,18 @@ export class CommunicationService {
     }
 
     async updateCommunication(id: string, userId: string, data: any) {
+        const existing = await this.prisma.auditCommunication.findUnique({
+            where: { id },
+            include: { audit: { select: { status: true } } }
+        });
+        if (!existing) throw new NotFoundException('Yazışma kaydı bulunamadı.');
+        if (['Tamamlandı', 'Raporlandı', 'İptal', 'İptal Edildi'].includes(existing.audit?.status || '')) {
+            throw new ForbiddenException('Mühürlenmiş veya tamamlanmış denetimdeki resmi yazışmalar değiştirilemez.');
+        }
+        if (existing.status === 'Gönderildi') {
+            throw new ForbiddenException('Gönderilmiş resmi yazışma üzerinde değişiklik yapılamaz.');
+        }
+
         const result = await this.prisma.auditCommunication.update({
             where: { id },
             data: {
@@ -92,7 +104,17 @@ export class CommunicationService {
     }
 
     async deleteCommunication(id: string) {
-        const comm = await this.prisma.auditCommunication.findUnique({ where: { id } });
+        const comm = await this.prisma.auditCommunication.findUnique({
+            where: { id },
+            include: { audit: { select: { status: true } } }
+        });
+        if (!comm) throw new NotFoundException('Yazışma kaydı bulunamadı.');
+        if (['Tamamlandı', 'Raporlandı', 'İptal', 'İptal Edildi'].includes(comm.audit?.status || '')) {
+            throw new ForbiddenException('Mühürlenmiş veya tamamlanmış denetimdeki resmi yazışmalar silinemez.');
+        }
+        if (comm.status === 'Gönderildi') {
+            throw new ForbiddenException('Gönderilmiş resmi yazışma denetim izi bütünlüğü gereği silinemez.');
+        }
         const result = await this.prisma.auditCommunication.delete({
             where: { id }
         });

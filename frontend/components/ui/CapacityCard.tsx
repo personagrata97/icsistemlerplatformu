@@ -46,12 +46,12 @@ export default function CapacityCard({
         barStyle = 'bg-sky-500';
     }
 
-    const initials = name.substring(0, 2).toUpperCase();
+    const initials = name.substring(0, 2).toLocaleUpperCase('tr-TR');
 
     const tooltipContent = activeAssignments.length > 0 ? (
         <div className="space-y-1">
             <div className="font-bold border-b border-white/20 pb-1 mb-1">{name} - Aktif Görevler</div>
-            <div className="max-h-[160px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent">
+            <div className="max-h-[160px] overflow-y-auto px-1 py-0.5 -mx-1 scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent">
                 {activeAssignments.map((al, i) => (
                     <div key={i} className="flex flex-col mb-1.5 last:mb-0">
                         <span className="truncate max-w-[200px]">{al.title}</span>

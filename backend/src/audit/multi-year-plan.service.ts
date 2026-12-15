@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { MultiYearPlan, MultiYearPlanItem } from '@prisma/client';
 import * as ExcelJS from 'exceljs';
@@ -65,6 +65,11 @@ export class MultiYearPlanService {
     }
 
     async update(id: string, data: any, user?: any): Promise<MultiYearPlan> {
+        const existing = await this.prisma.multiYearPlan.findUnique({ where: { id } });
+        if (!existing) throw new NotFoundException('Çok yıllık plan bulunamadı.');
+        if (existing.status === 'Onaylandı') {
+            throw new ForbiddenException('Onaylanmış çok yıllık denetim planı değiştirilemez.');
+        }
         const approverName = user?.displayName || user?.username || 'Bilinmeyen Kullanıcı';
         return this.prisma.multiYearPlan.update({
             where: { id },
@@ -81,10 +86,20 @@ export class MultiYearPlanService {
     }
 
     async delete(id: string): Promise<void> {
+        const existing = await this.prisma.multiYearPlan.findUnique({ where: { id } });
+        if (!existing) throw new NotFoundException('Çok yıllık plan bulunamadı.');
+        if (existing.status === 'Onaylandı') {
+            throw new ForbiddenException('Onaylanmış çok yıllık denetim planı silinemez.');
+        }
         await this.prisma.multiYearPlan.delete({ where: { id } });
     }
 
     async addItem(planId: string, data: any): Promise<MultiYearPlanItem> {
+        const plan = await this.prisma.multiYearPlan.findUnique({ where: { id: planId } });
+        if (!plan) throw new NotFoundException('Çok yıllık plan bulunamadı.');
+        if (plan.status === 'Onaylandı') {
+            throw new ForbiddenException('Onaylanmış çok yıllık denetim planına yeni madde eklenemez.');
+        }
         return this.prisma.multiYearPlanItem.create({
             data: {
                 planId,
@@ -99,6 +114,11 @@ export class MultiYearPlanService {
     }
 
     async updateItem(itemId: string, data: any): Promise<MultiYearPlanItem> {
+        const item = await this.prisma.multiYearPlanItem.findUnique({ where: { id: itemId }, include: { plan: true } });
+        if (!item) throw new NotFoundException('Plan maddesi bulunamadı.');
+        if (item.plan?.status === 'Onaylandı') {
+            throw new ForbiddenException('Onaylanmış çok yıllık denetim planındaki maddeler değiştirilemez.');
+        }
         return this.prisma.multiYearPlanItem.update({
             where: { id: itemId },
             data: {

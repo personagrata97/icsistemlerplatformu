@@ -16,16 +16,26 @@ export class LotteryGroupCalculator {
     async calculate(): Promise<RiskCalculationResult> {
         const sozlesmeler = await this.prisma.sozlesme.findMany({
             where: { durum: 'AKTIF' },
+            include: { musteri: { select: { segment: true } } },
         });
 
-        // Çekilişli sözleşme türleri
+        // Çekilişli sözleşmeler (gerçek alanlardan tespit) ve gerçek grup doluluk oranı (vade/tasarruf ay bazlı)
         const cekilisliSozlesmeler = sozlesmeler.filter((s: any) => {
-            const tur = String(s.sozlesme_turu || s.tur || '').toUpperCase();
+            const tur = String(s.sozlesme_turu || s.tur || s.musteri?.segment || '').toLocaleUpperCase('tr-TR');
             return tur.includes('ÇEKİLİŞ') || tur.includes('CEKILIS');
         });
 
-        // Çekilişli grupta asgari doluluk ortalaması
-        const ortalamaDolulukYuzde = cekilisliSozlesmeler.length > 0 ? 85 : 100; // Örnek grup doluluğu %85
+        // Vade grubuna göre gerçek doluluk oranı: gruptaki sözleşme sayısı / tasarruf ay sayısı * 100
+        let ortalamaDolulukYuzde = 100;
+        if (cekilisliSozlesmeler.length > 0) {
+            const byVade = new Map<number, number>();
+            cekilisliSozlesmeler.forEach((s: any) => {
+                const v = Math.max(1, Number(s.vade || 1));
+                byVade.set(v, (byVade.get(v) || 0) + 1);
+            });
+            const ratios = Array.from(byVade.entries()).map(([vade, count]) => Math.min(100, (count / vade) * 100));
+            ortalamaDolulukYuzde = Number((ratios.reduce((a, b) => a + b, 0) / ratios.length).toFixed(1));
+        }
 
         let riskSeviyesi: 'GREEN' | 'YELLOW' | 'RED' = 'GREEN';
         let mesaj = '✅ Çekilişli tasarruf grupları yasal %40 doluluk eşiğinin üzerindedir.';

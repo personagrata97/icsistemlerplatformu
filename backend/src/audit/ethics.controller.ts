@@ -25,14 +25,14 @@ export class EthicsController {
 
     @Get()
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
-    async getReports(@Query() query: any) {
-        return this.ethicsService.getReports(query);
+    async getReports(@Query() query: any, @Request() req: any) {
+        return this.ethicsService.getReports(query, req.user);
     }
 
     @Get('stats')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
-    async getStats() {
-        return this.ethicsService.getReportStats();
+    async getStats(@Request() req: any) {
+        return this.ethicsService.getReportStats(req.user);
     }
 
     @Post(':id/assign')
@@ -89,7 +89,7 @@ export class EthicsController {
     @Get(':id/history')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     async getHistory(@Param('id') id: string, @Request() req: any) {
-        return this.ethicsService.getReportWithHistory(id, req.user.id);
+        return this.ethicsService.getReportWithHistory(id, req.user.id, req.user);
     }
 
     @Public()

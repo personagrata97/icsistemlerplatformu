@@ -18,7 +18,8 @@ import Modal from '@/components/ui/Modal';
 import TableActions from '@/components/ui/TableActions';
 import PersonCell from '@/components/ui/PersonCell';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import StructuredText from '@/components/ui/StructuredText';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
@@ -27,6 +28,7 @@ import {
     AlertOctagon, FileText, Send, Upload,
     RefreshCw
 } from 'lucide-react';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function ControlUnitDeficienciesPage() {
     return (
@@ -76,7 +78,7 @@ function ControlUnitDeficienciesContent() {
             setDeficiencies(list);
         } catch (error) {
             console.error('Birim eksiklikleri yükleme hatası:', error);
-            showToast('Eksiklik verileri yüklenirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Eksiklik verileri yüklenirken hata oluştu.'), 'error');
             setDeficiencies([]);
         } finally {
             setLoading(false);
@@ -103,7 +105,7 @@ function ControlUnitDeficienciesContent() {
             setUnitResponseReason('');
             await loadDeficiencies();
         } catch (error) {
-            showToast('Yanıt kaydedilemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Yanıt kaydedilemedi.'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -116,14 +118,14 @@ function ControlUnitDeficienciesContent() {
         }
         setSubmitting(true);
         try {
-            await controlApi.updateDeficiencyStatus(selectedDeficiency.id, 'Aksiyonda', actionPlanText);
+            await controlApi.submitActionPlan(selectedDeficiency.id, actionPlanText);
             showToast('Aksiyon planı başarıyla kaydedildi.', 'success');
             setShowActionPlanModal(false);
             setShowDetailModal(false);
             setActionPlanText('');
             await loadDeficiencies();
         } catch (error) {
-            showToast('Aksiyon planı güncellenemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Aksiyon planı güncellenemedi.'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -144,7 +146,7 @@ function ControlUnitDeficienciesContent() {
             setEvidenceFilePath('');
             await loadDeficiencies();
         } catch (error) {
-            showToast('Kanıt yüklenemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Kanıt yüklenemedi.'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -213,7 +215,7 @@ function ControlUnitDeficienciesContent() {
             key: 'dueDate',
             header: 'Termin Tarihi',
             sortable: true,
-            render: (row: any) => row.dueDate ? <DateDisplay date={row.dueDate} /> : <span className="text-slate-400 font-mono text-xs">-</span>
+            render: (row: any) => row.dueDate ? <DateDisplay date={row.dueDate} /> : <span className="text-slate-400 text-xs">-</span>
         },
         {
             key: 'actions',
@@ -255,40 +257,39 @@ function ControlUnitDeficienciesContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadDeficiencies}
                 filters={
-                    <FilterDropdown
+                    <DataFilterPanel
+                        data={deficiencies}
                         label="Filtrele"
-                        activeCount={selectedStatus.length + selectedSeverity.length}
                         onClear={clearFilters}
-                    >
-                        <div className="space-y-4 min-w-[220px]">
-                            <CustomSelect
-                                label="İş Akış Durumu"
-                                placeholder="Tümü"
-                                isMulti
-                                value={selectedStatus}
-                                onChange={(val) => setSelectedStatus(val as string[])}
-                                options={[
+                        fields={[
+                            {
+                                id: 'status',
+                                label: 'İş Akış Durumu',
+                                accessor: 'status',
+                                value: selectedStatus,
+                                onChange: setSelectedStatus,
+                                baseOptions: [
                                     { value: 'Mutabakata Gönderildi', label: 'Mutabakata Gönderildi' },
                                     { value: 'Tebliğ Edildi', label: 'Tebliğ Edildi' },
                                     { value: 'Aksiyonda', label: 'Aksiyonda' },
-                                    { value: 'Kapalı', label: 'Kapalı' }
-                                ]}
-                            />
-                            <CustomSelect
-                                label="Önem Düzeyi"
-                                placeholder="Tümü"
-                                isMulti
-                                value={selectedSeverity}
-                                onChange={(val) => setSelectedSeverity(val as string[])}
-                                options={[
+                                    { value: 'Kapalı', label: 'Kapalı' },
+                                ],
+                            },
+                            {
+                                id: 'severity',
+                                label: 'Önem Düzeyi',
+                                accessor: 'severity',
+                                value: selectedSeverity,
+                                onChange: setSelectedSeverity,
+                                baseOptions: [
                                     { value: 'Düşük', label: 'Düşük' },
                                     { value: 'Orta', label: 'Orta' },
                                     { value: 'Yüksek', label: 'Yüksek' },
-                                    { value: 'Kritik', label: 'Kritik' }
-                                ]}
-                            />
-                        </div>
-                    </FilterDropdown>
+                                    { value: 'Kritik', label: 'Kritik' },
+                                ],
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -307,6 +308,9 @@ function ControlUnitDeficienciesContent() {
                         columns={columns}
                         loading={loading}
                         rowKey="id"
+                        searchTerm={searchTerm}
+                        hasActiveFilters={isFiltered}
+                        onClearFilters={clearFilters}
                         onRowClick={(row) => { setSelectedDeficiency(row); setShowDetailModal(true); }}
                     />
                     <Pagination
@@ -342,15 +346,19 @@ function ControlUnitDeficienciesContent() {
 
                         {/* Description */}
                         <div className="space-y-1 text-xs">
-                            <strong className="text-slate-700 uppercase">Kontrol Eksikliği Açıklaması:</strong>
-                            <p className="p-3 bg-white border border-slate-200 rounded-xl text-slate-700">{selectedDeficiency.description}</p>
+                            <strong className="text-slate-700">Kontrol Eksikliği Açıklaması:</strong>
+                            <div className="p-3 bg-white border border-slate-200 rounded-xl">
+                                <StructuredText text={selectedDeficiency.description} />
+                            </div>
                         </div>
 
                         {/* Current Action Plan */}
                         {selectedDeficiency.actionPlan && (
                             <div className="space-y-1 text-xs">
-                                <strong className="text-slate-700 uppercase">Kayıtlı Aksiyon Planı:</strong>
-                                <p className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium">{selectedDeficiency.actionPlan}</p>
+                                <strong className="text-slate-700">Kayıtlı Aksiyon Planı:</strong>
+                                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                                    <StructuredText text={selectedDeficiency.actionPlan} />
+                                </div>
                             </div>
                         )}
 
@@ -380,7 +388,7 @@ function ControlUnitDeficienciesContent() {
                 >
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Mutabakat Görüşünüz *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Mutabakat Görüşünüz *</label>
                             <CustomSelect
                                 value={unitResponse}
                                 onChange={(val) => setUnitResponse(val as any)}
@@ -393,7 +401,7 @@ function ControlUnitDeficienciesContent() {
                         </div>
 
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                 Yanıt Gerekçesi {(unitResponse === 'KISMEN_KATILIYOR' || unitResponse === 'KATILMIYOR') && '*'}
                             </label>
                             <FormTextarea
@@ -424,7 +432,7 @@ function ControlUnitDeficienciesContent() {
                 >
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Aksiyon Planı Açıklaması *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Planı Açıklaması *</label>
                             <FormTextarea
                                 value={actionPlanText}
                                 onChange={(e) => setActionPlanText(e.target.value)}
@@ -453,7 +461,7 @@ function ControlUnitDeficienciesContent() {
                 >
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Kanıt Belge Adı *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kanıt Belge Adı *</label>
                             <FormInput
                                 type="text"
                                 value={evidenceFileName}
@@ -463,7 +471,7 @@ function ControlUnitDeficienciesContent() {
                         </div>
 
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Açıklama *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama *</label>
                             <FormTextarea
                                 value={evidenceDesc}
                                 onChange={(e) => setEvidenceDesc(e.target.value)}
@@ -473,7 +481,7 @@ function ControlUnitDeficienciesContent() {
                         </div>
 
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Dosya Yolu / URL</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Yolu / URL</label>
                             <FormInput
                                 type="text"
                                 value={evidenceFilePath}

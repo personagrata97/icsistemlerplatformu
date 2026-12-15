@@ -7,6 +7,8 @@ import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import ConfirmModal from '@/components/ConfirmModal';
 import Timeline, { TimelineEvent } from '@/components/ui/Timeline';
+import Tooltip from '@/components/ui/Tooltip';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface DocumentHistoryModalProps {
     isOpen: boolean;
@@ -46,7 +48,7 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
             setHistory(data);
         } catch (error) {
             console.error('History load error:', error);
-            showToast('Geçmiş yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Geçmiş yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
@@ -66,7 +68,7 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
             loadHistory(); // Reload to see the new restored entry
         } catch (error) {
             console.error('Restore error:', error);
-            showToast('Geri yükleme başarısız', 'error');
+            showToast(getUserErrorMessage(error, 'Geri yükleme başarısız'), 'error');
         } finally {
             setRestoringId(null);
         }
@@ -112,7 +114,7 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
                     </div>
                 ) : (
-                    <div className="mt-2 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                    <div className="mt-2 max-h-[400px] overflow-y-auto px-1.5 py-1 -mx-1.5 custom-scrollbar">
                         <Timeline 
                             events={history.map((record) => ({
                                 id: record.id,
@@ -128,23 +130,25 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
                                             </p>
                                         )}
                                         <div className="flex items-center gap-3 mt-1">
-                                            <span className="text-[10px] text-slate-500 font-mono bg-slate-100 px-2 py-1 rounded">
+                                            <span className="text-[10px] text-slate-500 tabular-nums bg-slate-100 px-2 py-1 rounded">
                                                 {(record.fileSize / 1024).toFixed(1)} KB
                                             </span>
-                                            <button
-                                                title="Bu versiyona geri dön"
-                                                onClick={() => handleRestore(record.id, record.version)}
-                                                className="text-primary hover:bg-primary/5 px-2 py-1 rounded text-xs font-semibold transition-colors flex items-center gap-1 border border-primary/20"
-                                                disabled={restoringId === record.id}
-                                                type="button"
-                                            >
-                                                {restoringId === record.id ? (
-                                                    <div className="animate-spin h-3 w-3 border-2 border-primary border-t-transparent rounded-full" />
-                                                ) : (
-                                                    <RotateCcw size={12} />
-                                                )}
-                                                Geri Dön
-                                            </button>
+                                            <Tooltip content="Bu versiyona geri dön">
+                                                <button
+                                                    aria-label="Bu versiyona geri dön"
+                                                    onClick={() => handleRestore(record.id, record.version)}
+                                                    className="text-primary hover:bg-primary/5 px-2 py-1 rounded text-xs font-semibold transition-colors flex items-center gap-1 border border-primary/20"
+                                                    disabled={restoringId === record.id}
+                                                    type="button"
+                                                >
+                                                    {restoringId === record.id ? (
+                                                        <div className="animate-spin h-3 w-3 border-2 border-primary border-t-transparent rounded-full" />
+                                                    ) : (
+                                                        <RotateCcw size={12} />
+                                                    )}
+                                                    Geri Dön
+                                                </button>
+                                            </Tooltip>
                                         </div>
                                     </div>
                                 )

@@ -1,6 +1,6 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import RequireRole from '@/components/auth/RequireRole';
 
 
@@ -16,28 +16,36 @@ import { formatDate } from '@/lib/audit-utils';
 import { sanctionApi } from '@/lib/sanction-api';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function EuListPageContent() {
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
+    const [typeFilter, setTypeFilter] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [records, setRecords] = useState<any[]>([]);
+    const [page, setPage] = useState(1);
+    const [pageSize] = useState(10);
+    const [total, setTotal] = useState(0);
 
     const loadData = async () => {
         setLoading(true);
         try {
-            const data = await sanctionApi.getListEntities('EU_CONSOLIDATED', searchTerm);
-            setRecords(Array.isArray(data) ? data.map((d: any) => ({
+            const data = await sanctionApi.getListEntities('EU_CONSOLIDATED', searchTerm, { page, pageSize });
+            const items = data?.items || (Array.isArray(data) ? data : []);
+            setTotal(data?.total ?? items.length ?? 0);
+            setRecords(items.map((d: any) => ({
                 id: d.id,
-                euId: d.externalId || d.id,
+                euId: d.kararNo || d.id,
                 adSoyad: d.adSoyad,
                 tur: d.tur || 'GERCEK',
                 reg: d.aciklama || 'EU CONSOLIDATED',
                 tarih: d.created_at ? new Date(d.created_at).toISOString().split('T')[0] : formatDate(new Date())
-            })) : []);
-        } catch (e) {
-            showToast('AB listesi verileri yüklenemedi', 'error');
+            })));
+        } catch (e: any) {
+            showToast(e?.message || 'AB listesi verileri yüklenemedi', 'error');
             setRecords([]);
+            setTotal(0);
         } finally {
             setLoading(false);
         }
@@ -45,13 +53,20 @@ function EuListPageContent() {
 
     useEffect(() => {
         loadData();
-    }, [searchTerm]);
+    }, [searchTerm, page]);
 
-    const filteredRecords = records.filter(r =>
-        (r.adSoyad || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (r.euId || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (r.reg || '').toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm, typeFilter]);
+
+    const filteredRecords = records.filter(r => {
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        const matchesSearch = (r.adSoyad || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            (r.euId || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            (r.reg || '').toLocaleLowerCase('tr-TR').includes(q);
+        const matchesType = typeFilter.length === 0 || typeFilter.includes(r.tur);
+        return matchesSearch && matchesType;
+    });
 
     const handleRefresh = async () => {
         setLoading(true);
@@ -60,7 +75,7 @@ function EuListPageContent() {
             await loadData();
             showToast('AB Konsolide Yaptırım Listesi güncellendi.', 'success');
         } catch (e) {
-            showToast('Senkronizasyon başarısız', 'error');
+            showToast(getUserErrorMessage(e, 'Senkronizasyon başarısız'), 'error');
         } finally {
             setLoading(false);
         }
@@ -74,6 +89,26 @@ function EuListPageContent() {
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 onRefresh={handleRefresh}
+                filters={
+                    <DataFilterPanel
+                        data={records}
+                        onClear={() => setTypeFilter([])}
+                        fields={[
+                            {
+                                id: 'tur',
+                                label: 'Müşteri Türü',
+                                accessor: 'tur',
+                                value: typeFilter,
+                                onChange: setTypeFilter,
+                                baseOptions: [
+                                    { value: 'GERCEK', label: 'Gerçek Kişi' },
+                                    { value: 'TUZEL', label: 'Tüzel Kişi' },
+                                ],
+                                labelMap: { GERCEK: 'Gerçek Kişi', TUZEL: 'Tüzel Kişi' },
+                            },
+                        ]}
+                    />
+                }
                 rightActions={
                     <Button variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
                         EU Senkronize Et
@@ -121,7 +156,7 @@ function EuListPageContent() {
                         header: 'Güncelleme Tarihi',
                         width: '150px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 font-mono">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
                                 <Calendar size={13} className="text-gray-400" />
                                 <span>{formatDate(item.tarih)}</span>
                             </div>
@@ -129,9 +164,18 @@ function EuListPageContent() {
                     },
                 ]}
                 data={filteredRecords}
+                loading={loading}
+                paginated={false}
                 searchTerm={searchTerm}
-                onClearFilters={() => setSearchTerm('')}
+                hasActiveFilters={typeFilter.length > 0}
+                onClearFilters={() => { setSearchTerm(''); setTypeFilter([]); }}
                 rowKey="id"
+            />
+            <Pagination
+                currentPage={page}
+                totalItems={total}
+                itemsPerPage={pageSize}
+                onPageChange={setPage}
             />
         </div>
     );
@@ -140,7 +184,7 @@ function EuListPageContent() {
 
 export default function EuListPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <EuListPageContent />
         </RequireRole>
     );

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { X, Save, Paperclip, Plus, Trash2, Info, AlertCircle, CheckCircle2, MessageSquare, ClipboardCheck, FileText, Loader2, ChevronDown, HelpCircle, Link2, Lightbulb, Shield, Activity, CheckCircle, Check, RefreshCw } from 'lucide-react';
+import { X, Save, Paperclip, Plus, Trash2, Info, AlertCircle, CheckCircle2, MessageSquare, ClipboardCheck, FileText, Loader2, ChevronDown, HelpCircle, Link2, Lightbulb, Shield, Activity, CheckCircle, Check, RefreshCw, AlertTriangle } from 'lucide-react';
 import ActionList from './ActionList';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
@@ -9,10 +9,16 @@ import { adminApi } from '@/lib/admin-api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
+import DatePicker from '@/components/ui/DatePicker';
 import MoneyInput from '@/components/ui/MoneyInput';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import Button from '@/components/ui/Button';
 import Tooltip from '@/components/ui/Tooltip';
+import SectionCard from '@/components/ui/SectionCard';
+import { FileUpload } from '@/components/ui/FileUpload';
+import { SAVINGS_FINANCE_RULES } from '@/lib/savings-finance-rules';
+import { SOLUTION_CATEGORIES, MAX_DAYS_MATRIX, checkDueDateCompliance } from '@/lib/finding-policy';
+import { getRiskTextColor } from '@/lib/risk-colors';
 
 interface CreateFindingModalProps {
     isOpen: boolean;
@@ -25,7 +31,7 @@ interface CreateFindingModalProps {
 
 const RISK_CATEGORIES = [
     'Operasyonel', 'Finansal', 'Uyum', 'BT', 'İtibar', 'Suistimal', 'Mevzuat',
-    'MASAK / Suç Gelirleri', 'KVKK / Kişisel Veri', 'BT Tebliği (BDDK)',
+    'Suç Gelirleri ve Yaptırım', 'Kişisel Veri Güvenliği', 'Bilgi Sistemleri Mevzuatı',
     'Sızma Testi', 'İş Sürekliliği', 'Diğer'
 ];
 
@@ -43,6 +49,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
     const [risks, setRisks] = useState<Risk[]>([]);
     const [controls, setControls] = useState<Control[]>([]);
     const [inspectors, setInspectors] = useState<any[]>([]);
+    const [selectedRuleId, setSelectedRuleId] = useState<string>('');
 
     const [form, setForm] = useState({
         auditId: '',
@@ -50,6 +57,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         title: '',
         risk: 'Orta',
         categories: [] as string[],
+        solutionCategory: '',
         criteria: '',
         content: '',
         rootCause: '',
@@ -93,13 +101,22 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     findingCode: initialFinding.code || '',
                     title: initialFinding.title || '',
                     risk: initialFinding.riskLevel || 'Orta',
-                    categories: initialFinding.category ? initialFinding.category.split(', ') : [],
+                    categories: Array.isArray(initialFinding.category)
+                        ? initialFinding.category
+                        : (typeof initialFinding.category === 'string' && initialFinding.category.trim()
+                            ? initialFinding.category.split(', ').map((c: string) => c.trim()).filter(Boolean)
+                            : []),
+                    solutionCategory: initialFinding.solutionCategory || '',
                     criteria: initialFinding.criteria || '',
                     content: initialFinding.description || '',
                     rootCause: initialFinding.rootCause || '',
                     effect: initialFinding.effect || '',
                     inspectorRecommendation: initialFinding.recommendation || '',
-                    dueDate: initialFinding.dueDate ? initialFinding.dueDate.split('T')[0] : '',
+                    dueDate: initialFinding.dueDate
+                        ? (typeof initialFinding.dueDate === 'string'
+                            ? initialFinding.dueDate.split('T')[0]
+                            : new Date(initialFinding.dueDate).toISOString().split('T')[0])
+                        : '',
                     isAgreed: initialFinding.isAgreed,
                     disagreementReason: initialFinding.disagreementReason || '',
                     actionPlan: initialFinding.actionPlan || '',
@@ -135,6 +152,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 title: '',
                 risk: 'Orta',
                 categories: [],
+                solutionCategory: '',
                 criteria: '',
                 content: '',
                 rootCause: '',
@@ -173,8 +191,10 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
     useEffect(() => {
         const generateCode = async () => {
-            if (form.auditId && audits.length > 0) {
-                const selectedAudit = audits.find(a => String(a.id) === String(form.auditId));
+            const safeAudits = Array.isArray(audits) ? audits : [];
+            const safeFindings = Array.isArray(allFindings) ? allFindings : [];
+            if (form.auditId && safeAudits.length > 0) {
+                const selectedAudit = safeAudits.find(a => String(a.id) === String(form.auditId));
 
                 // Only generate if we don't have a code or if it's a new finding (not editing an existing one with a code)
                 // If editing, we generally keep the code, unless user cleared it.
@@ -203,15 +223,15 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
                         // 3. Get Sequence
                         // Use the already-loaded allFindings state, which has proper Finding[] type
-                        const relevantFindings = allFindings.filter((f: Finding) =>
+                        const relevantFindings = safeFindings.filter((f: Finding) =>
                             String(f.auditId) === String(form.auditId) &&
-                            f.code.startsWith(`${unitCode}-${year}`)
+                            f.code && f.code.startsWith(`${unitCode}-${year}`)
                         );
 
                         // Parse existing codes to find max sequence
                         let maxSeq = 0;
                         relevantFindings.forEach((f: Finding) => {
-                            const parts = f.code.split('-');
+                            const parts = (f.code || '').split('-');
                             if (parts.length === 3) {
                                 const seq = parseInt(parts[2]);
                                 if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
@@ -230,7 +250,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         // Fallback
                         setForm(prev => ({
                             ...prev,
-                            findingCode: `BLG-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000)}`
+                            findingCode: `BUL-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000)}`
                         }));
                     }
                 }
@@ -238,39 +258,50 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         };
 
         generateCode();
-    }, [form.auditId, audits]);
+    }, [form.auditId, audits, allFindings]);
+
+    const extractArray = <T,>(data: any): T[] => {
+        if (Array.isArray(data)) return data;
+        if (data && Array.isArray(data.items)) return data.items;
+        if (data && Array.isArray(data.data)) return data.data;
+        return [];
+    };
 
     const loadAudits = async () => {
         try {
             const data = await auditApi.getAudits();
-            setAudits(data);
+            setAudits(extractArray<Audit>(data));
         } catch (error) {
             console.error('Failed to load audits', error);
+            setAudits([]);
         }
     };
 
     const loadAllFindings = async () => {
         try {
             const data = await auditApi.getFindings();
-            setAllFindings(data);
+            setAllFindings(extractArray<Finding>(data));
         } catch (error) {
             console.error('Failed to load findings', error);
+            setAllFindings([]);
         }
     };
 
     const loadInspectors = async () => {
         try {
-            const users = await adminApi.getUsers();
+            const rawUsers = await adminApi.getUsers();
+            const users = extractArray<any>(rawUsers);
             // Filter users who might act as reviewers. Usually inspectors/auditors.
             // Using a loose filter here so it's robust. If they have 'Müfettiş' in title or role.
             const reviewers = users.filter((u: any) =>
-                (u.roles && u.roles.some((r: any) => r.name?.toLowerCase().includes('müfettiş'))) ||
+                (Array.isArray(u.roles) && u.roles.some((r: any) => r.name?.toLowerCase().includes('müfettiş'))) ||
                 (u.title && u.title?.toLowerCase().includes('müfettiş'))
             );
             // Fallback to all users if nothing matches (for testing)
             setInspectors(reviewers.length > 0 ? reviewers : users);
         } catch (error) {
             console.error('Failed to load users for inspector list', error);
+            setInspectors([]);
         }
     };
 
@@ -284,7 +315,8 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 return;
             }
 
-            const selectedAudit = audits.find(a => String(a.id) === String(form.auditId));
+            const safeAudits = Array.isArray(audits) ? audits : [];
+            const selectedAudit = safeAudits.find(a => String(a.id) === String(form.auditId));
             if (!selectedAudit?.unitId) {
                 setProcesses([]);
                 return;
@@ -292,9 +324,10 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
             try {
                 const procs = await auditApi.getProcesses(selectedAudit.unitId);
-                setProcesses(procs);
+                setProcesses(extractArray<any>(procs));
             } catch (e) {
                 console.error('Failed to load processes', e);
+                setProcesses([]);
             }
         };
 
@@ -311,9 +344,10 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
             }
             try {
                 const riskData = await auditApi.getRisks(form.processId);
-                setRisks(riskData);
+                setRisks(extractArray<any>(riskData));
             } catch (e) {
                 console.error('Failed to load risks', e);
+                setRisks([]);
             }
         };
         loadRisks();
@@ -328,9 +362,10 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
             }
             try {
                 const controlData = await auditApi.getControls(form.riskId);
-                setControls(controlData);
+                setControls(extractArray<any>(controlData));
             } catch (e) {
                 console.error('Failed to load controls', e);
+                setControls([]);
             }
         };
         loadControls();
@@ -409,6 +444,30 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         }
     };
 
+    const selectedAudit = useMemo(() => {
+        const safeAudits = Array.isArray(audits) ? audits : [];
+        return safeAudits.find(a => String(a.id) === String(form.auditId));
+    }, [audits, form.auditId]);
+
+    const isBranchAudit = useMemo(() => {
+        if (!selectedAudit) return false;
+        return Boolean(
+            (selectedAudit as any).type?.toLowerCase().includes('şube') ||
+            (selectedAudit as any).type?.toLowerCase().includes('sube') ||
+            selectedAudit.title?.toLowerCase().includes('şube') ||
+            selectedAudit.title?.toLowerCase().includes('sube')
+        );
+    }, [selectedAudit]);
+
+    const dueDateCompliance = useMemo(() => {
+        return checkDueDateCompliance({
+            dueDate: form.dueDate,
+            risk: form.risk,
+            solutionCategory: form.solutionCategory,
+            isBranch: isBranchAudit,
+        });
+    }, [form.dueDate, form.risk, form.solutionCategory, isBranchAudit]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
@@ -416,6 +475,12 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         try {
             if (!form.auditId) {
                 showToast('Lütfen denetim seçin.', 'error');
+                setLoading(false);
+                return;
+            }
+
+            if (form.dueDate && !dueDateCompliance.isValid) {
+                showToast(dueDateCompliance.error || 'Seçilen aksiyon tarihi mevzuata uygun değildir.', 'error');
                 setLoading(false);
                 return;
             }
@@ -431,8 +496,13 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 recommendation: form.inspectorRecommendation || undefined,
                 dueDate: form.dueDate || undefined,
                 category: form.categories.join(', '),
-                status: form.resolvedDuringAudit ? 'Denetim Esnasında Giderildi' : (form.isAgreedPre ? 'Mutabakat Bekliyor' : 'Taslak'),
-                isAgreed: form.isAgreedPre ? true : (form.isAgreed || undefined), // boolean | undefined
+                solutionCategory: form.solutionCategory || undefined,
+                status: form.resolvedDuringAudit
+                    ? 'Denetim Esnasında Giderildi'
+                    : (editFindingId && initialFinding?.status
+                        ? initialFinding.status
+                        : (form.isAgreedPre ? 'Mutabakat Bekliyor' : 'Taslak')),
+                isAgreed: form.isAgreedPre ? true : (typeof form.isAgreed === 'boolean' ? form.isAgreed : undefined), // boolean | undefined
                 disagreementReason: form.isAgreed === false ? form.disagreementReason : undefined,
                 actionPlan: form.actionPlan || undefined,
                 finalInspectorOpinion: form.finalInspectorOpinion || undefined,
@@ -493,16 +563,8 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         }
     };
 
-    // User requested risk colors: Low=Yellow, Medium=Orange, High=Red, Critical=Maroon
-    const getRiskSelectClass = (risk: string) => {
-        switch (risk) {
-            case 'Düşük': return 'text-yellow-600 font-bold';
-            case 'Orta': return 'text-orange-600 font-bold';
-            case 'Yüksek': return 'text-red-600 font-bold';
-            case 'Kritik': return 'text-red-900 font-bold';
-            default: return 'text-gray-700';
-        }
-    };
+    // Merkezi risk renkleri: Düşük=Sarı, Orta=Turuncu, Yüksek=Kırmızı, Kritik=Bordo
+    const getRiskSelectClass = (risk: string) => `${getRiskTextColor(risk)} font-bold`;
 
     return (
         <Modal
@@ -536,11 +598,65 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         >
             <form id="createFindingForm" onSubmit={handleSubmit} className="space-y-6">
                 {/* Section 1: Genel Bilgiler */}
-                <section className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-6">
-                    <div className="flex items-center gap-2 border-b pb-4 mb-2">
-                        <Info size={18} className="text-gray-600" />
-                        <h3 className="font-bold text-gray-700">Genel Bilgiler</h3>
+                <SectionCard
+                    title="Genel Bilgiler ve Dönemsel Kural Seti Seçimi"
+                    icon={<Info size={16} />}
+                    compact
+                    bodyClassName="space-y-6"
+                >
+
+                    {/* Tasarruf Finansman Dönemsel Kural Seti Şablon Seçici */}
+                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                        <CustomSelect
+                            label="Tasarruf Finansman Dönemsel Kural Seti Şablonu (Otomatik 5C ve Değişken Doldurma)"
+                            value={selectedRuleId}
+                            onChange={(val) => {
+                                const ruleId = val as string;
+                                setSelectedRuleId(ruleId);
+                                const rule = SAVINGS_FINANCE_RULES.find(r => r.id === ruleId);
+                                if (rule) {
+                                    setForm(prev => ({
+                                        ...prev,
+                                        title: `[${rule.code}] ${rule.findingTemplate.title}`,
+                                        risk: rule.riskLevel,
+                                        categories: Array.from(new Set([...prev.categories, 'Mevzuat', 'Uyum', 'Operasyonel'])),
+                                        criteria: `${rule.findingTemplate.criteria}\n\n• ${rule.periodComparison.previousPeriod.periodLabel}: ${rule.periodComparison.previousPeriod.thresholdSummary}\n• ${rule.periodComparison.currentPeriod.periodLabel}: ${rule.periodComparison.currentPeriod.thresholdSummary}`,
+                                        content: `${rule.findingTemplate.conditionTemplate}\n\nKontrol Edilen Dönemsel Değişkenler:\n${rule.variables.map(v => `- ${v}`).join('\n')}\n\nAykırılık Kuralı: ${rule.formulaSummary}`,
+                                        rootCause: rule.findingTemplate.rootCause,
+                                        effect: rule.findingTemplate.effect,
+                                        inspectorRecommendation: rule.findingTemplate.recommendation,
+                                        regulatoryRisk: true
+                                    }));
+                                    showToast(`"${rule.code}" dönemsel kural seti şablonu ve kontrol değişkenleri bulgu alanlarına aktarıldı.`, 'info');
+                                }
+                            }}
+                            options={[
+                                { value: '', label: 'Manuel Bulgu Girişi (Kural Şablonu Seçilmedi)' },
+                                ...SAVINGS_FINANCE_RULES.map(r => ({
+                                    value: r.id,
+                                    label: `[${r.code}] ${r.title}`
+                                }))
+                            ]}
+                            showSearch
+                        />
+                        {(() => {
+                            const activeRule = SAVINGS_FINANCE_RULES.find(r => r.id === selectedRuleId);
+                            if (!activeRule) return null;
+                            return (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1">
+                                    <div className="p-2.5 bg-white rounded-lg border border-slate-200">
+                                        <div className="font-bold text-slate-700 mb-0.5">{activeRule.periodComparison.previousPeriod.periodLabel}</div>
+                                        <div className="text-slate-600">{activeRule.periodComparison.previousPeriod.thresholdSummary}</div>
+                                    </div>
+                                    <div className="p-2.5 bg-amber-50 rounded-lg border border-amber-200">
+                                        <div className="font-bold text-amber-900 mb-0.5">{activeRule.periodComparison.currentPeriod.periodLabel}</div>
+                                        <div className="text-amber-800">{activeRule.periodComparison.currentPeriod.thresholdSummary}</div>
+                                    </div>
+                                </div>
+                            );
+                        })()}
                     </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                         <div className="md:col-span-2">
                             <CustomSelect
@@ -549,7 +665,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 onChange={(val) => setForm({ ...form, auditId: val as string })}
                                 options={[
                                     { value: "", label: "Denetim Seçin" },
-                                    ...audits.map(a => ({ value: String(a.id), label: `${a.code ? `[${a.code}] ` : ''}${a.title}` }))
+                                    ...(Array.isArray(audits) ? audits : []).map(a => ({ value: String(a.id), label: `${a.code ? `[${a.code}] ` : ''}${a.title}` }))
                                 ]}
                                 disabled={!!preSelectedAuditId}
                                 showSearch
@@ -557,7 +673,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             />
                         </div>
                         <div>
-                            <label className="form-label">Bulgu Numarası</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Bulgu Numarası</label>
                             <FormInput
                                 type="text"
                                 className="w-full border-gray-200 rounded-xl p-3 bg-gray-100/50 text-sm font-bold text-gray-700"
@@ -583,7 +699,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div className="md:col-span-2 space-y-2 h-full flex flex-col">
-                            <label className="form-label">Bulgu Başlığı *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Bulgu Başlığı *</label>
                             <FormTextarea
                                 className="form-input min-h-[110px] h-full resize-none"
                                 placeholder="Bulgunun özeti (Örn: Yetkisiz Erişim Tespiti)"
@@ -623,10 +739,17 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             <CustomSelect
                                 label="Sorumlu Müfettiş (Aksiyon Takibi)"
                                 value={form.assignedUserId}
-                                onChange={(val) => setForm({ ...form, assignedUserId: val as string })}
+                                onChange={(val) => {
+                                    const nextAssigned = val as string;
+                                    setForm(prev => ({
+                                        ...prev,
+                                        assignedUserId: nextAssigned,
+                                        reviewerId: nextAssigned && prev.reviewerId === nextAssigned ? '' : prev.reviewerId
+                                    }));
+                                }}
                                 options={[
                                     { value: "", label: "Atanmadı" },
-                                    ...inspectors.map(req => ({ value: String(req.id), label: req.displayName || req.username }))
+                                    ...(Array.isArray(inspectors) ? inspectors : []).map(req => ({ value: String(req.id), label: req.displayName || req.username }))
                                 ]}
                                 showSearch
                                 labelClassName="form-label text-slate-800"
@@ -638,7 +761,9 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 onChange={(val) => setForm({ ...form, reviewerId: val as string })}
                                 options={[
                                     { value: "", label: "İncelemeci Atanmasın" },
-                                    ...inspectors.map(req => ({ value: String(req.id), label: req.displayName || req.username }))
+                                    ...(Array.isArray(inspectors) ? inspectors : [])
+                                        .filter(req => !form.assignedUserId || String(req.id) !== String(form.assignedUserId))
+                                        .map(req => ({ value: String(req.id), label: req.displayName || req.username }))
                                 ]}
                                 showSearch
                                 labelClassName="form-label text-primary"
@@ -673,7 +798,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                         İdari Yaptırım Riski
                                     </p>
                                     <p className="text-[11px] text-gray-600 leading-tight mt-0.5 font-medium">
-                                        BDDK / MASAK Ceza
+                                        İdari ve Yasal Yaptırım
                                     </p>
                                 </div>
                                 <div className={`
@@ -808,10 +933,12 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 }}
                                 options={[
                                     { value: "", label: "Seçiniz (Opsiyonel)" },
-                                    ...allFindings.filter(f => !editFindingId || String(f.id) !== String(editFindingId)).map(f => ({
-                                        value: String(f.id),
-                                        label: `[${f.code}] ${f.title}`
-                                    }))
+                                    ...(Array.isArray(allFindings) ? allFindings : [])
+                                        .filter(f => !editFindingId || String(f.id) !== String(editFindingId))
+                                        .map(f => ({
+                                            value: String(f.id),
+                                            label: `[${f.code || 'BLG'}] ${f.title}`
+                                        }))
                                 ]}
                                 showSearch
                                 labelClassName="form-label"
@@ -826,14 +953,22 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 onChange={(val) => setForm({ ...form, workingPaperRef: val as string })}
                                 options={[
                                     { value: "", label: "Seçiniz (Opsiyonel)" },
-                                    ...(audits.find(a => String(a.id) === String(form.auditId))?.workpapers
-                                        ? (typeof audits.find(a => String(a.id) === String(form.auditId))?.workpapers === 'string'
-                                            ? JSON.parse(audits.find(a => String(a.id) === String(form.auditId))!.workpapers as unknown as string)
-                                            : audits.find(a => String(a.id) === String(form.auditId))?.workpapers) || []
-                                        : []).map((wp: any) => ({
-                                            value: wp.id,
-                                            label: wp.name
-                                        }))
+                                    ...(() => {
+                                        const safeAudits = Array.isArray(audits) ? audits : [];
+                                        const selected = safeAudits.find(a => String(a.id) === String(form.auditId));
+                                        if (!selected?.workpapers) return [];
+                                        try {
+                                            const rawWp = typeof selected.workpapers === 'string'
+                                                ? JSON.parse(selected.workpapers as unknown as string)
+                                                : selected.workpapers;
+                                            return (Array.isArray(rawWp) ? rawWp : []).map((wp: any) => ({
+                                                value: String(wp.id || wp.code || wp.name),
+                                                label: wp.name || wp.title || wp.code || 'Çalışma Kağıdı'
+                                            }));
+                                        } catch {
+                                            return [];
+                                        }
+                                    })()
                                 ]}
                                 showSearch
                                 labelClassName="form-label"
@@ -918,14 +1053,14 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             </div>
                         </div>
                     )}
-                </section>
+                </SectionCard>
 
                 {/* Section 2: Bulgu Detayları */}
-                <section className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-6">
-                    <div className="flex items-center gap-2 border-b pb-4 mb-2">
-                        <AlertCircle size={18} className="text-gray-600" />
-                        <h3 className="font-bold text-gray-700">Bulgu Detayları</h3>
-                    </div>
+                <SectionCard
+                    title="Bulgu Detayları"
+                    icon={<AlertCircle size={16} />}
+                    compact
+                >
                     <div className="space-y-4">
                         <FormTextarea
                             label="Kriter - Dayanak"
@@ -944,7 +1079,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         />
                         <div>
                             <CustomSelect
-                                label="Kök Neden (COSO Standartları)"
+                                label="Kök Neden Kategorisi"
                                 value={form.rootCause || ""}
                                 onChange={(val) => setForm({ ...form, rootCause: val as string })}
                                 options={[
@@ -976,13 +1111,14 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             <div className="flex justify-between items-center mb-1">
                                 <label className="form-label text-red-700 !mb-0">Tahmini Finansal Etki</label>
                                 <Button
+                                    type="button"
                                     variant="secondary"
                                     size="sm"
                                     onClick={handleSuggestFinancialImpact}
                                     className="h-6 text-[10px] px-2 py-0 font-bold text-purple-600 bg-purple-50 hover:bg-purple-100 border-purple-100"
                                     leftIcon={<Lightbulb size={12} />}
                                 >
-                                    AI ile Öner
+                                    Metinden Tutar Hesapla
                                 </Button>
                             </div>
                             <MoneyInput
@@ -1006,7 +1142,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             onChange={e => setForm({ ...form, inspectorRecommendation: e.target.value })}
                         />
                     </div>
-                </section>
+                </SectionCard>
 
                 {/* Section 2.5: Fast-Track Mutabakat Detayları (Sadece 'Önceden Mutabık Kalındı' seçiliyse) */}
                 {form.isAgreedPre && (
@@ -1040,69 +1176,129 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
                 {/* Section 3: Kanıtlar ve Tarih */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <section className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-                        <div className="flex items-center gap-2 border-b pb-4 mb-2">
-                            <Paperclip size={18} className="text-gray-600" />
-                            <h3 className="font-bold text-gray-700">Bulgu Kanıtı</h3>
-                        </div>
+                    <SectionCard
+                        title="Bulgu Kanıtı"
+                        icon={<Paperclip size={16} />}
+                        compact
+                        bodyClassName="space-y-4"
+                    >
                         <div>
-                            <FormInput
-                                type="file"
-                                className="form-input"
-                                multiple
-                                onChange={e => handleFileChange(e, 'inspector')}
+                            <FileUpload
+                                label=""
+                                description="Kanıt dosyalarını buraya bırakın veya tıklayarak seçin (PDF, Görsel, Ofis)"
+                                multiple={true}
+                                hideList={true}
+                                onFileSelect={(files) => {
+                                    if (files) handleFileChange({ target: { files } } as any, 'inspector');
+                                }}
                             />
-                            <p className="text-xs text-gray-500 mt-1">Kanıt dosyalarını seçiniz (PDF, Görsel, Ofis)</p>
                         </div>
                         {inspectorFiles.length > 0 && (
-                            <div className="grid grid-cols-1 gap-2 mt-4 max-h-32 overflow-y-auto pr-2 custom-scrollbar">
+                            <div className="grid grid-cols-1 gap-2 mt-4 max-h-32 overflow-y-auto px-1.5 py-1 -mx-1.5 custom-scrollbar">
                                 {inspectorFiles.map((file, idx) => (
                                     <div key={idx} className="flex items-center justify-between bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-xs">
                                         <div className="flex items-center gap-2 truncate">
                                             <FileText size={14} className="text-gray-500" />
                                             <span className="font-medium text-gray-700 truncate">{file.name}</span>
                                         </div>
-                                        <button
-                                            title="Sil"
-                                            onClick={() => removeFile(idx, 'inspector')}
-                                            className="text-gray-400 hover:text-red-500 p-1 transition-colors rounded"
-                                            type="button"
-                                        >
-                                            <Trash2 size={14} />
-                                        </button>
+                                        <Tooltip content="Sil">
+                                            <button
+                                                aria-label="Sil"
+                                                onClick={() => removeFile(idx, 'inspector')}
+                                                className="text-gray-400 hover:text-red-500 p-1 transition-colors rounded"
+                                                type="button"
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </Tooltip>
                                     </div>
                                 ))}
                             </div>
                         )}
-                    </section>
+                    </SectionCard>
 
-                    <section className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between">
-                        <div className="space-y-4">
-                            <div className="flex items-center gap-2 border-b pb-4 mb-2">
-                                <Save size={18} className="text-gray-600" />
-                                <h3 className="font-bold text-gray-700">Öngörülen Kapatma Tarihi</h3>
-                            </div>
-                            <div className="space-y-4 mt-4 h-full flex flex-col justify-center">
-                                <div className="form-group">
-                                    {/* Label removed to avoid redundancy with header */}
-                                    <div className="relative">
-                                        <FormInput
-                                            type="date"
-                                            className="w-full border-gray-200 rounded-xl p-4 text-base focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all font-bold text-gray-700 shadow-sm"
-                                            value={form.dueDate}
-                                            onChange={e => setForm({ ...form, dueDate: e.target.value })}
-                                        />
-                                        <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
-                                            {/* Custom calendar icon overlap if needed, but browser default usually exists. 
-                                                        Let's keep it simple but larger padding. 
-                                                    */}
-                                        </div>
-                                    </div>
-                                    <p className="text-[11px] text-gray-400 mt-2 font-medium">Bu tarihe kadar aksiyonların tamamlanması beklenmektedir.</p>
+                    <SectionCard
+                        title="Çözüm Kategorisi ve Termin Tarihi"
+                        icon={<Save size={16} />}
+                        compact
+                        bodyClassName="flex flex-col justify-between space-y-4"
+                    >
+                        <div>
+                            
+                            <div className="space-y-4">
+                                <div>
+                                    <CustomSelect
+                                        label="Çözüm Kategorisi (Bulgu Takip Prosedürü)"
+                                        value={form.solutionCategory}
+                                        onChange={(val) => {
+                                            const cat = val as string;
+                                            setForm(prev => {
+                                                const maxD = MAX_DAYS_MATRIX[prev.risk]?.[cat];
+                                                let autoDate = prev.dueDate;
+                                                if (maxD !== undefined && !prev.dueDate) {
+                                                    const d = new Date();
+                                                    d.setDate(d.getDate() + maxD);
+                                                    autoDate = d.toISOString().split('T')[0];
+                                                }
+                                                return { ...prev, solutionCategory: cat, dueDate: autoDate };
+                                            });
+                                        }}
+                                        options={[
+                                            { value: "", label: "Kategori Seçiniz (Süre Matrisi İçin)" },
+                                            ...SOLUTION_CATEGORIES.map(c => ({
+                                                value: c,
+                                                label: c
+                                            }))
+                                        ]}
+                                        labelClassName="form-label text-slate-800"
+                                    />
                                 </div>
+
+                                <div className="form-group">
+                                    <div className="flex items-center justify-between mb-1.5">
+                                        <label className="text-xs font-bold text-gray-700">Öngörülen Kapatma Tarihi</label>
+                                        {dueDateCompliance.maxAllowedDate && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setForm(prev => ({ ...prev, dueDate: dueDateCompliance.maxAllowedDate || '' }))}
+                                                className="text-[11px] font-bold text-primary hover:underline"
+                                            >
+                                                Azami Tarihi Ata ({dueDateCompliance.maxAllowedDate})
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="relative">
+                                        <DatePicker
+                                            value={form.dueDate}
+                                            onChange={date => setForm({ ...form, dueDate: date })}
+                                            error={!dueDateCompliance.isValid}
+                                        />
+                                    </div>
+                                    <p className="text-[11px] text-gray-400 mt-1 font-medium">Bu tarihe kadar aksiyonların tamamlanması beklenmektedir.</p>
+                                </div>
+
+                                {/* Mevzuat Uyarı ve Bilgilendirme Kartı */}
+                                {!dueDateCompliance.isValid && dueDateCompliance.error && (
+                                    <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-semibold flex items-start gap-2 animate-in fade-in">
+                                        <AlertCircle size={16} className="text-red-600 shrink-0 mt-0.5" />
+                                        <span>{dueDateCompliance.error}</span>
+                                    </div>
+                                )}
+                                {dueDateCompliance.isValid && dueDateCompliance.warning && (
+                                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 font-medium flex items-start gap-2 animate-in fade-in">
+                                        <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                                        <span>{dueDateCompliance.warning}</span>
+                                    </div>
+                                )}
+                                {dueDateCompliance.isValid && form.solutionCategory && !dueDateCompliance.warning && (
+                                    <div className="p-2.5 bg-emerald-50 border border-emerald-100 rounded-xl text-[11px] text-emerald-800 font-medium flex items-center gap-1.5">
+                                        <CheckCircle2 size={14} className="text-emerald-600" />
+                                        <span>Bulgu Takip Prosedürü Süre Matrisine Uyumlu (Azami: {dueDateCompliance.maxDays} gün)</span>
+                                    </div>
+                                )}
                             </div>
                         </div>
-                    </section>
+                    </SectionCard>
                 </div>
 
                 {/* Section 4: Birim Yanıtı & Mutabakat */}
@@ -1118,7 +1314,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 </div>
                                 <div className="flex items-center gap-4 bg-gray-50 px-4 py-3 rounded-xl border border-gray-200 shadow-sm transition-colors hover:border-primary/20 group">
                                     <div className="flex flex-col items-end mr-2 cursor-pointer" onClick={() => setForm({ ...form, isAgreed: false })}>
-                                        <span className={`text-[10px] font-bold uppercase tracking-wider transition-colors ${form.isAgreed === false ? 'text-red-500' : 'text-gray-400'}`}>Mutabık Değiliz</span>
+                                        <span className={`text-[10px] font-bold transition-colors ${form.isAgreed === false ? 'text-red-500' : 'text-gray-400'}`}>Mutabık Değiliz</span>
                                     </div>
 
                                     <Switch
@@ -1128,7 +1324,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     />
 
                                     <div className="flex flex-col items-start ml-2 cursor-pointer" onClick={() => setForm({ ...form, isAgreed: true })}>
-                                        <span className={`text-[10px] font-bold uppercase tracking-wider transition-colors ${form.isAgreed ? 'text-[#009c45]' : 'text-gray-400'}`}>Mutabıkız</span>
+                                        <span className={`text-[10px] font-bold transition-colors ${form.isAgreed ? 'text-[#009c45]' : 'text-gray-400'}`}>Mutabıkız</span>
                                     </div>
                                 </div>
                             </div>
@@ -1175,29 +1371,33 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             {form.isAgreed !== null && (
                                 <div className="mt-6 border-t pt-6">
                                     <div className="space-y-4">
-                                        <label className="form-label">Birim Kanıtları</label>
+                                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Birim Kanıtları</label>
                                         <div className="form-group">
-                                            <FormInput
-                                                type="file"
-                                                className="form-input"
-                                                multiple
-                                                onChange={e => handleFileChange(e, 'unit')}
+                                            <FileUpload
+                                                label=""
+                                                description="Birim kanıt dosyalarını buraya bırakın veya tıklayarak seçin"
+                                                multiple={true}
+                                                hideList={true}
+                                                onFileSelect={(files) => {
+                                                    if (files) handleFileChange({ target: { files } } as any, 'unit');
+                                                }}
                                             />
-                                            <p className="text-[10px] font-bold text-gray-400 mt-2 uppercase tracking-widest">Kanıt Dosyası Ekle</p>
                                         </div>
                                         {unitFiles.length > 0 && (
-                                            <div className="space-y-1.5 max-h-24 overflow-y-auto custom-scrollbar">
+                                            <div className="space-y-1.5 max-h-24 overflow-y-auto px-1.5 py-1 -mx-1.5 custom-scrollbar">
                                                 {unitFiles.map((f, i) => (
                                                     <div key={i} className="flex items-center justify-between text-[10px] bg-gray-50 text-gray-700 p-2 rounded-lg border border-gray-200">
                                                         <span className="truncate max-w-[150px] font-medium">{f.name}</span>
-                                                        <button
-                                                            title="Sil"
-                                                            onClick={() => removeFile(i, 'unit')}
-                                                            className="cursor-pointer hover:text-red-900 text-gray-400 rounded p-1 transition-colors"
-                                                            type="button"
-                                                        >
-                                                            <Trash2 size={12} />
-                                                        </button>
+                                                        <Tooltip content="Sil">
+                                                            <button
+                                                                aria-label="Sil"
+                                                                onClick={() => removeFile(i, 'unit')}
+                                                                className="cursor-pointer hover:text-red-900 text-gray-400 rounded p-1 transition-colors"
+                                                                type="button"
+                                                            >
+                                                                <Trash2 size={12} />
+                                                            </button>
+                                                        </Tooltip>
                                                     </div>
                                                 ))}
                                             </div>
@@ -1211,7 +1411,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto shadow-sm">
                                         <ClipboardCheck size={24} className="opacity-30" />
                                     </div>
-                                    <p className="text-xs font-bold uppercase tracking-[0.2em]">Mutabakat Durumu Bekleniyor</p>
+                                    <p className="text-xs font-bold tracking-[0.2em]">Mutabakat Durumu Bekleniyor</p>
                                     <p className="text-[10px] italic">Lütfen yukarıdaki butonlardan seçim yapınız</p>
                                 </div>
                             )}
@@ -1221,11 +1421,12 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
                 {/* Section 5: Müfettiş Kanaati */}
                 {!!editFindingId && (
-                    <section className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-                        <div className="flex items-center gap-2 border-b pb-4 mb-2">
-                            <CheckCircle2 size={18} className="text-emerald-600" />
-                            <h3 className="font-bold text-gray-700">Nihai Müfettiş Görüşü</h3>
-                        </div>
+                    <SectionCard
+                        title="Nihai Müfettiş Görüşü"
+                        icon={<CheckCircle2 size={16} />}
+                        compact
+                        bodyClassName="space-y-4"
+                    >
                         <FormTextarea
                             className="w-full border-gray-100 rounded-xl p-4 text-sm focus:ring-2 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all bg-emerald-50/10 min-h-[100px]"
                             rows={3}
@@ -1239,7 +1440,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 <strong>BİLGİ:</strong> Bu alan, birim tarafından sunulan aksiyon planlarının, tespit edilen riski/bulguyu giderme konusundaki yeterliliğinin müfettiş tarafından <u>değerlendirildiği</u> alandır.
                             </p>
                         </div>
-                    </section>
+                    </SectionCard>
                 )}
             </form>
         </Modal>

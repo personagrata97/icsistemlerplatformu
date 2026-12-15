@@ -24,7 +24,7 @@ export const DateDisplay: React.FC<DateDisplayProps> = ({
 }) => {
     const rawDate = date !== undefined ? date : value;
 
-    if (!rawDate) return <span className={`text-slate-400 font-mono ${className}`}>-</span>;
+    if (!rawDate) return <span className={`text-slate-400 tabular-nums ${className}`}>-</span>;
 
     const formatDateValue = (d: string | Date | number): string => {
         try {
@@ -64,19 +64,19 @@ export const DateDisplay: React.FC<DateDisplayProps> = ({
     };
 
     const dateStr = formatDateValue(rawDate);
-    if (dateStr === '-') return <span className={`text-slate-400 font-mono ${className}`}>-</span>;
+    if (dateStr === '-') return <span className={`text-slate-400 tabular-nums ${className}`}>-</span>;
 
     const endDateStr = endDate ? formatDateValue(endDate) : null;
     const finalStr = endDateStr && endDateStr !== '-' ? `${dateStr} - ${endDateStr}` : dateStr;
 
     if (!showIcon) {
-        return <span className={`whitespace-nowrap font-medium font-mono text-sm ${className}`}>{finalStr}</span>;
+        return <span className={`whitespace-nowrap font-medium tabular-nums ${className}`}>{finalStr}</span>;
     }
 
     return (
-        <div className={`flex items-center gap-1.5 text-slate-600 ${className}`}>
+        <div className={`inline-flex items-center gap-1.5 text-slate-600 ${className}`}>
             <Calendar size={iconSize} className="text-slate-400 shrink-0" />
-            <span className="whitespace-nowrap font-medium text-sm">{finalStr}</span>
+            <span className="whitespace-nowrap font-medium tabular-nums">{finalStr}</span>
         </div>
     );
 };

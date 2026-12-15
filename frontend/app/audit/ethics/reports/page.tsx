@@ -9,7 +9,7 @@ import {
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import CodeBadge from '@/components/ui/CodeBadge';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
 import Link from 'next/link';
 import { useAuditTitle } from '@/context/AuditTitleContext';
@@ -27,6 +27,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import InfoRow from '@/components/ui/InfoRow';
 import RequireRole from '@/components/auth/RequireRole';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function EthicsReportsPageContent() {
     const { setTitle, setSubtitle } = useAuditTitle();
@@ -35,6 +36,8 @@ function EthicsReportsPageContent() {
     const [stats, setStats] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [sortColumn, setSortColumn] = useState('');
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -60,7 +63,7 @@ function EthicsReportsPageContent() {
                 priorityStats: { critical: 0, high: 0, medium: 0, low: 0 },
                 recentReports: []
             });
-            showToast('Rapor verileri yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Rapor verileri yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
@@ -69,10 +72,16 @@ function EthicsReportsPageContent() {
     if (loading) return <LoadingState message="İstatistikler yükleniyor..." />;
 
     const recentReports = stats?.recentReports || [];
-    const filteredReports = recentReports.filter((r: any) =>
-        r.type.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        r.id.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const filteredReports = recentReports.filter((r: any) => {
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        const matchesSearch = !q ||
+            (r.type || r.title || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            (r.id || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            (r.trackingCode || '').toLocaleLowerCase('tr-TR').includes(q);
+        const matchesPriority = priorityFilter.length === 0 || (r.priority && priorityFilter.includes(r.priority));
+        const matchesStatus = statusFilter.length === 0 || (r.status && statusFilter.includes(r.status));
+        return matchesSearch && matchesPriority && matchesStatus;
+    });
 
     return (
         <div className="space-y-6">
@@ -117,40 +126,54 @@ function EthicsReportsPageContent() {
                 searchPlaceholder="Rapor ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
+                filters={
+                    <DataFilterPanel
+                        data={recentReports}
+                        onClear={() => { setPriorityFilter([]); setStatusFilter([]); setSearchTerm(''); }}
+                        fields={[
+                            { id: 'priority', label: 'Öncelik', accessor: 'priority', value: priorityFilter, onChange: setPriorityFilter },
+                            { id: 'status', label: 'Durum', accessor: 'status', value: statusFilter, onChange: setStatusFilter },
+                        ]}
+                    />
+                }
             />
 
             <DataTable
                 data={filteredReports}
+                searchTerm={searchTerm}
+                hasActiveFilters={priorityFilter.length > 0 || statusFilter.length > 0}
+                onClearFilters={() => { setPriorityFilter([]); setStatusFilter([]); setSearchTerm(''); }}
                 columns={[
                     {
                         key: 'id',
-                        header: 'KOD',
+                        header: 'Kod',
                         align: 'left',
                         render: (item: any) => <CodeBadge code={item.trackingCode || item.id} />
                     },
                     {
                         key: 'type',
-                        header: 'KATEGORİ / KONU',
+                        header: 'Kategori / Konu',
                         align: 'left',
-                        sortable: true
+                        sortable: true,
+                        render: (item: any) => item.type || item.title || '-'
                     },
                     {
                         key: 'priority',
-                        header: 'ÖNCELİK',
+                        header: 'Öncelik',
                         align: 'left',
                         sortable: true,
                         type: 'risk'
                     },
                     {
                         key: 'status',
-                        header: 'DURUM',
+                        header: 'Durum',
                         align: 'left',
                         sortable: true,
                         type: 'status'
                     },
                     {
                         key: 'actions',
-                        header: 'İŞLEM',
+                        header: 'İşlemler',
                         align: 'center',
                         render: (item: any) => (
                             <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>

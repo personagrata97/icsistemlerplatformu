@@ -19,10 +19,14 @@ export default function KpiCard({ title, value, unit, riskLevel, change, icon, i
     };
 
     const formatValue = () => {
-        if (unit === 'YUZDE' || unit === 'ORAN') {
-            return `%${(value * 100).toFixed(2)}`;
+        if (value === null || value === undefined || Number.isNaN(Number(value))) {
+            return '—';
         }
-        return value.toFixed(2);
+        const num = Number(value);
+        if (unit === 'YUZDE' || unit === 'ORAN') {
+            return `%${(num * 100).toFixed(2)}`;
+        }
+        return num.toFixed(2);
     };
 
     const getChangeText = () => {

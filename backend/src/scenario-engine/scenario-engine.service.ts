@@ -30,6 +30,7 @@ export class ScenarioEngineService {
      */
     async runAllScenarios() {
         const bugun = new Date();
+        bugun.setHours(0, 0, 0, 0);
 
         // Tüm senaryoları al
         const senaryolar = await this.prisma.senaryo.findMany();
@@ -74,62 +75,12 @@ export class ScenarioEngineService {
                     },
                 });
 
-                // ----------------------------------------------------------------------
-                // KAPALI ÇEVRİM (CLOSED-LOOP): SENARYO -> SÜREKLİ DENETİM BULGUSU
-                // ----------------------------------------------------------------------
+                // IIA 2024 Üçlü Savunma Hattı: Risk senaryo motoru (stres testleri dahil) Teftiş Kurulu
+                // Audit/Finding tablolarına doğrudan yazım yapmaz; sonuçlar gunlukRiskOzet tablosunda saklanır
+                // ve Teftiş Kurulu tarafından Birleşik Güvence kapsamında salt-okunur okunur.
                 if (result.risk_seviyesi === 'RED') {
-                    try {
-                        const yearStr = bugun.getFullYear().toString();
-                        let continuousAudit = await this.prisma.audit.findFirst({
-                            where: { title: `Otomatik Sürekli Denetim (${yearStr})` }
-                        });
-
-                        if (!continuousAudit) {
-                            continuousAudit = await this.prisma.audit.create({
-                                data: {
-                                    title: `Otomatik Sürekli Denetim (${yearStr})`,
-                                    description: `Senaryo motoru tarafından ${yearStr} yılı içinde tespit edilen kritik (RED) anomalilerin toplandığı sürekli denetim havuzu.`,
-                                    startDate: `${yearStr}-01-01`,
-                                    endDate: `${yearStr}-12-31`,
-                                    status: 'Planlanıyor',
-                                    type: 'Sürekli Denetim',
-                                    riskLevel: 'Kritik',
-                                    department: 'Merkezi Sistem'
-                                }
-                            });
-                        }
-
-                        // Spam'i önlemek için: Bu KPI için zaten aktif bir bulgu var mı?
-                        const existingFinding = await this.prisma.finding.findFirst({
-                            where: {
-                                auditId: continuousAudit.id,
-                                title: { contains: result.kpi_kodu },
-                                status: { in: ['Taslak', 'Onay Bekliyor', 'Doğrulama Bekliyor', 'Takip Ediliyor'] },
-                                isDeleted: false
-                            }
-                        });
-
-                        if (!existingFinding) {
-                            const desc = `Senaryo Motoru (${senaryo.senaryo_kodu}) tarafından ${result.kpi_kodu} göstergesinde "RED" (Kritik) seviyesinde risk tespit edilmiştir. Güncel Değer: ${result.deger}. Bu bulgu otomatik olarak oluşturulmuştur ve detaylı incelenmelidir.`;
-                            await this.prisma.finding.create({
-                                data: {
-                                    auditId: continuousAudit.id,
-                                    title: `[Anomali] ${result.kpi_kodu} Göstergesi Kritik Seviyede`,
-                                    risk: 'Kritik',
-                                    status: 'Taslak',
-                                    description: desc,
-                                    department: 'Veri Analitiği',
-                                    code: `ANM-${Math.floor(1000 + Math.random() * 9000)}-${result.kpi_kodu}`,
-                                    category: 'Veri Analitiği / Suistimal'
-                                }
-                            });
-                            this.logger.log(`[Sürekli Denetim] Otomatik bulgu eklendi: KPI=${result.kpi_kodu}`);
-                        }
-                    } catch (e) {
-                         this.logger.error(`Sürekli Denetim bulgusu oluşturulurken hata: `, e);
-                    }
+                    this.logger.warn(`[Risk Senaryosu RED] Senaryo=${senaryo.senaryo_kodu} KPI=${result.kpi_kodu} Değer=${result.deger}`);
                 }
-                // ----------------------------------------------------------------------
             }
         }
 

@@ -32,8 +32,8 @@ async function main() {
     // ============================================
 
     console.log('🔐 Yetkiler oluşturuluyor...');
-    const modules = ['RISK', 'AUDIT', 'SANCTION', 'COMPLIANCE', 'ADMIN'];
-    const actions = ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'APPROVE', 'EXPORT'];
+    const modules = ['RISK', 'AUDIT', 'SANCTION', 'COMPLIANCE', 'CONTROL', 'ADMIN'];
+    const actions = ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'APPROVE', 'EXPORT', 'MANAGE'];
 
     const permissions: { module: string; action: string; description: string }[] = [];
     for (const module of modules) {
@@ -178,9 +178,9 @@ async function main() {
         rolePermissionData.push({ roleId: sanctionAdminRole.id, permissionId: p.id });
     });
 
-    // COMPLIANCE_ADMIN: COMPLIANCE:*
+    // COMPLIANCE_ADMIN: COMPLIANCE:* + CONTROL:*
     const complianceAdminRole = roles.find(r => r.code === 'COMPLIANCE_ADMIN')!;
-    allPermissions.filter(p => p.module === 'COMPLIANCE').forEach(p => {
+    allPermissions.filter(p => p.module === 'COMPLIANCE' || p.module === 'CONTROL').forEach(p => {
         rolePermissionData.push({ roleId: complianceAdminRole.id, permissionId: p.id });
     });
 
@@ -216,7 +216,7 @@ async function main() {
             email: 'mudur@emlakkatilimtfs.com.tr',
             passwordHash: defaultPassword,
             displayName: 'Teftiş Kurulu Müdürü',
-            department: 'Teftiş Kurulu Başkanlığı',
+            department: 'Teftiş Kurulu Müdürlüğü',
             isActive: true,
             isAdUser: false,
             roles: {

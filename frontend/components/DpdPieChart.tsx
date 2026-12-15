@@ -1,6 +1,8 @@
 'use client';
 
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
+import { PieChart as PieChartIcon } from 'lucide-react';
+import SectionCard from '@/components/ui/SectionCard';
 
 interface DpdPieChartProps {
     data: {
@@ -36,8 +38,12 @@ export default function DpdPieChart({ data }: DpdPieChartProps) {
     };
 
     return (
-        <div className="card space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900">Gecikme Dağılımı ve Karşılıklar (TFRS 9)</h3>
+        <SectionCard
+            title="Gecikme Dağılımı ve Karşılıklar (TFRS 9)"
+            icon={<PieChartIcon size={16} />}
+            compact
+            bodyClassName="space-y-4"
+        >
 
             <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -74,6 +80,6 @@ export default function DpdPieChart({ data }: DpdPieChartProps) {
                     <div className="text-lg font-semibold text-red-600">{formatMoney(data.ozel_karsilik)}</div>
                 </div>
             </div>
-        </div>
+        </SectionCard>
     );
 }

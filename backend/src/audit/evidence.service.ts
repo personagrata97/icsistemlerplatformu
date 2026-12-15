@@ -77,6 +77,9 @@ export class EvidenceService {
         if (!gerekce || gerekce.trim().length === 0) {
             throw new BadRequestException('Kanıtı geçersiz kılmak için bir gerekçe belirtilmelidir.');
         }
+        if (evidence.yukleyenId && evidence.yukleyenId === userId) {
+            throw new ForbiddenException('4-Göz Prensibi (SoD): Kanıtı yükleyen kullanıcı kendi kanıtını geçersiz kılamaz.');
+        }
 
         return this.prisma.evidence.update({
             where: { id },

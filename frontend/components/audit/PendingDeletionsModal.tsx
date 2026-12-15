@@ -44,7 +44,7 @@ export default function PendingDeletionsModal({ isOpen, onClose, items, onApprov
                     <p>Aşağıdaki kayıtlar silinmek üzere işaretlenmiştir. İşlemi onaylarsanız kayıtlar "Silinen Kayıtlar" arşivine taşınacaktır. Reddederseniz kayıtlar normal duruma dönecektir.</p>
                 </div>
 
-                <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+                <div className="space-y-3 max-h-[60vh] overflow-y-auto px-1.5 py-1 -mx-1.5">
                     {items.map((item) => (
                         <div key={item.id} className="border border-gray-200 rounded-lg p-4 bg-white shadow-sm hover:shadow-md transition-shadow">
                             <div className="flex justify-between items-start gap-4">

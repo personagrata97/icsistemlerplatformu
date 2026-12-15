@@ -1,4 +1,6 @@
 /** @type {import('next').NextConfig} */
+const internalApiOrigin = (process.env.INTERNAL_API_URL || 'http://127.0.0.1:3001').replace(/\/$/, '');
+
 const nextConfig = {
     async redirects() {
         return [
@@ -13,7 +15,7 @@ const nextConfig = {
         return [
             {
                 source: '/api/:path*',
-                destination: 'http://127.0.0.1:3001/api/:path*',
+                destination: `${internalApiOrigin}/api/:path*`,
             },
         ];
     },

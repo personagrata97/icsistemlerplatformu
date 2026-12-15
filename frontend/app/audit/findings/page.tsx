@@ -31,7 +31,8 @@ import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import FindingDetailModal from '@/components/modals/FindingDetailModal';
 import CustomSelect from '@/components/ui/CustomSelect';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import { buildFilterOptions } from '@/lib/filter-utils';
 import FindingActionButtons from '@/components/audit/FindingActionButtons';
 import RefreshButton from '@/components/ui/RefreshButton';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -52,13 +53,14 @@ import Modal from '@/components/ui/Modal';
 // (Modals have been moved to separate files)
 
 import { isAuditManagerRole, isAuditInspectorRole } from '@/lib/permissions-map';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function FindingsPageInner() {
     const { user, hasPermission, hasRole } = useAuth();
     const isAuditor = isAuditManagerRole(hasRole) || isAuditInspectorRole(hasRole) || hasRole('ADMIN') || hasRole('SYSTEM_ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('AUDIT_MANAGER') || hasRole('AUDIT_SUPERVISOR');
-    const isUnit = !isAuditor && checkRole(hasRole, ROLES.UNIT);
     const router = useRouter();
     const pathname = usePathname();
+    const isUnit = (!isAuditor && checkRole(hasRole, ROLES.UNIT)) || pathname.startsWith('/audit/unit');
     const { showToast } = useToast();
     const { setTitle, setSubtitle, refreshTrashCount } = useAuditTitle();
     const [findings, setFindings] = useState<Finding[]>([]);
@@ -171,8 +173,8 @@ function FindingsPageInner() {
         try {
             if (showOverlay) setLoading(true);
             const [findingsData, auditsData, staffData] = await Promise.all([
-                auditApi.getFindings({ page: currentPage, pageSize: itemsPerPage }),
-                auditApi.getAudits(),
+                auditApi.getFindings({ page: 1, pageSize: 500 }),
+                auditApi.getAudits({ page: 1, pageSize: 500 }),
                 auditApi.getStaff()
             ]);
             
@@ -250,7 +252,7 @@ function FindingsPageInner() {
                 showToast(response.message || 'İşlem başarısız.', 'error');
             }
         } catch (err) {
-            showToast('İşlem başarısız.', 'error');
+            showToast(getUserErrorMessage(err, 'İşlem başarısız.'), 'error');
         } finally {
             setDeleteConfirm({ isOpen: false, id: null });
         }
@@ -284,7 +286,7 @@ function FindingsPageInner() {
             setShowReviewModal(false);
             setReviewNotes('');
         } catch (err) {
-            showToast('İşlem başarısız.', 'error');
+            showToast(getUserErrorMessage(err, 'İşlem başarısız.'), 'error');
         } finally {
             setWorkflowConfirm({ isOpen: false, finding: null, newStatus: '', notes: '' });
         }
@@ -305,7 +307,7 @@ function FindingsPageInner() {
             loadData();
         } catch (error) {
             console.error(error);
-            showToast('Risk kabulü işlemi başarısız oldu.', 'error');
+            showToast(getUserErrorMessage(error, 'Risk kabulü işlemi başarısız oldu.'), 'error');
         }
     };
 
@@ -327,7 +329,7 @@ function FindingsPageInner() {
             setShowExtensionModal(false);
             loadData();
         } catch (err) {
-            showToast('Talep iletilemedi.', 'error');
+            showToast(getUserErrorMessage(err, 'Talep iletilemedi.'), 'error');
         }
     };
 
@@ -354,7 +356,7 @@ function FindingsPageInner() {
             setNotifyEmail('');
             loadData();
         } catch (err) {
-            showToast('Bildirim gönderilemedi.', 'error');
+            showToast(getUserErrorMessage(err, 'Bildirim gönderilemedi.'), 'error');
         }
     };
 
@@ -371,19 +373,22 @@ function FindingsPageInner() {
         const year = f.dueDate ? new Date(f.dueDate).getFullYear().toString() : '2025';
         const matchesYear = filterYear.length === 0 || filterYear.includes(year);
 
-        // Birim doğrulaması: Yalnızca birimin sorumluluğundaki bulguları göster
+        // Birim doğrulaması: Yalnızca birimin sorumluluğundaki ve resmi olarak tebliğ edilmiş bulguları göster
         const relevantToUnit = isUnit ? (() => {
-            let unitName = f.audit?.unit?.name;
+            if (['Taslak', 'Gözden Geçirme Bekliyor', 'Gözetim Onayında', 'Müdür Onayında', 'Onay Bekliyor', 'Tebliğe Hazır', 'Onaylandı'].includes(f.status)) {
+                return false;
+            }
+            let unitName = (f as any).department || f.audit?.unit?.name || (f.audit as any)?.AuditableUnit?.name;
             if (!unitName && audits.length > 0) {
                 const relatedAudit = audits.find(a => a.id === f.auditId || String(a.id) === String(f.auditId));
-                unitName = relatedAudit?.unit?.name;
+                unitName = (relatedAudit as any)?.department || relatedAudit?.unit?.name || (relatedAudit as any)?.AuditableUnit?.name;
             }
 
             if (!user?.department || !unitName) return true;
 
             const uDep = user.department.toLocaleLowerCase('tr-TR').trim();
             const uName = unitName.toLocaleLowerCase('tr-TR').trim();
-            return uName.includes(uDep) || uDep.includes(uName);
+            return uName.includes(uDep) || uDep.includes(uName) || f.assignedUserId === user?.id;
         })() : true;
 
         // Sekme (Tab) Tabanlı Veri Filtreleme
@@ -704,7 +709,18 @@ function FindingsPageInner() {
 
     return (
         <>
-            <div className="mb-8">
+            {/* Page Header */}
+            <PageHeader 
+                title={pathname === '/audit/unit/findings' ? 'Birim Bulguları & Aksiyon Takibi' : pathname === '/audit/conciliation' ? 'Tebliğ ve Mutabakat' : pathname === '/audit/follow-up' ? 'Aksiyon Takip' : 'Bulgular & Aksiyonlar'} 
+                subtitle={
+                    pathname === '/audit/unit/findings' ? 'Biriminize resmi olarak tebliğ edilen bulguların mutabakat, yanıt ve aksiyon kanıt süreçleri' :
+                    pathname === '/audit/conciliation' ? 'Tebliğ edilen bulguların birimlerle mutabakat süreçleri ve yanıtların değerlendirilmesi' : 
+                    pathname === '/audit/follow-up' ? 'Mutabık kalınan bulguların aksiyon planları ve kanıt yükleme süreçlerinin takibi' : 
+                    'Tespitlerden mutabakat ve aksiyon takibine kadar tüm bulgu süreçlerinin yönetimi'
+                } 
+            />
+
+            <div className="mb-6">
                 <PageToolbar
                     noSearch={true}
                     leftActions={
@@ -724,16 +740,6 @@ function FindingsPageInner() {
                     }
                 />
             </div>
-            {/* Page Header */}
-            <PageHeader 
-                title={pathname === '/audit/unit/findings' ? 'Bulgular & Aksiyon Takibi' : pathname === '/audit/conciliation' ? 'Tebliğ ve Mutabakat' : pathname === '/audit/follow-up' ? 'Aksiyon Takip' : 'Bulgular & Aksiyonlar'} 
-                subtitle={
-                    pathname === '/audit/unit/findings' ? 'Biriminizle ilgili tebliğ edilen bulguların mutabakat ve aksiyon süreçleri' :
-                    pathname === '/audit/conciliation' ? 'Tebliğ edilen bulguların birimlerle mutabakat süreçleri ve yanıtların değerlendirilmesi' : 
-                    pathname === '/audit/follow-up' ? 'Mutabık kalınan bulguların aksiyon planları ve kanıt yükleme süreçlerinin takibi' : 
-                    'Tespitlerden mutabakat ve aksiyon takibine kadar tüm bulgu süreçlerinin yönetimi'
-                } 
-            />
 
             {/* Stats Dashboard */}
             {renderStats()}
@@ -753,8 +759,9 @@ function FindingsPageInner() {
                 showExportButton={true}
                 onExportClick={() => { auditApi.exportToExcel(filteredFindings.map(f => ({ Kod: f.code, Başlık: f.title, Risk: f.riskLevel, Durum: f.status })), 'Bulgular'); }}
                 filters={
-                    <FilterDropdown
-                        activeCount={filterAudit.length + filterRisk.length + filterStatus.length + filterInspector.length + filterYear.length}
+                    <DataFilterPanel
+                        data={findings}
+                        extraActiveCount={filterInspector.length + filterYear.length}
                         onClear={() => {
                             setSearchTerm('');
                             setFilterRisk([]);
@@ -763,53 +770,41 @@ function FindingsPageInner() {
                             setFilterInspector([]);
                             setFilterYear([]);
                         }}
-                    >
-                        <div className="space-y-4">
-                            <div>
-                                <CustomSelect
-                                    label="Denetim"
-                                    value={filterAudit}
-                                    onChange={(val) => setFilterAudit(val as string[])}
-                                    placeholder="Tümü"
-                                    showSearch
-                                    isMulti
-                                    options={audits
-                                        .filter(a => !isUnit || (a.unit?.name && user?.department && a.unit.name.toLocaleLowerCase('tr-TR').trim() === user.department.toLocaleLowerCase('tr-TR').trim()))
-                                        .map(a => ({ value: String(a.id), label: `${a.code || 'KOD-YOK'} - ${a.title}` }))}
-                                />
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                {/* HIDE RISK FILTER FOR UNITS if they shouldn't see risk */}
-                                {!isUnit && (
-                                    <div>
-                                        <CustomSelect
-                                            label="Risk Seviyesi"
-                                            value={filterRisk}
-                                            onChange={(val) => setFilterRisk(val as string[])}
-                                            placeholder="Tümü"
-                                            isMulti
-                                            options={[
-                                                { value: "Kritik", label: "Kritik", className: "bg-rose-100 text-rose-900 border-rose-200" },
-                                                { value: "Yüksek", label: "Yüksek", className: "bg-red-50 text-red-700 border-red-200" },
-                                                { value: "Orta", label: "Orta", className: "bg-orange-50 text-orange-700 border-orange-200" },
-                                                { value: "Düşük", label: "Düşük", className: "bg-yellow-50 text-yellow-700 border-yellow-200" }
-                                            ]}
-                                        />
-                                    </div>
-                                )}
-                                <div>
-                                    <CustomSelect
-                                        label="Durum"
-                                        value={filterStatus}
-                                        onChange={(val) => setFilterStatus(val as string[])}
-                                        placeholder="Tümü"
-                                        isMulti
-                                        options={getStatusOptions()}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'audit',
+                                label: 'Denetim',
+                                accessor: 'auditId',
+                                value: filterAudit,
+                                onChange: setFilterAudit,
+                                showSearch: true,
+                                staticOptions: audits
+                                    .filter(a => !isUnit || (a.unit?.name && user?.department && a.unit.name.toLocaleLowerCase('tr-TR').trim() === user.department.toLocaleLowerCase('tr-TR').trim()))
+                                    .map(a => ({ value: String(a.id), label: `${a.code || 'KOD-YOK'} - ${a.title}` }))
+                            },
+                            ...(!isUnit ? [{
+                                id: 'riskLevel',
+                                label: 'Risk Seviyesi',
+                                accessor: 'riskLevel' as const,
+                                value: filterRisk,
+                                onChange: setFilterRisk,
+                                baseOptions: [
+                                    { value: 'Kritik', label: 'Kritik' },
+                                    { value: 'Yüksek', label: 'Yüksek' },
+                                    { value: 'Orta', label: 'Orta' },
+                                    { value: 'Düşük', label: 'Düşük' }
+                                ]
+                            }] : []),
+                            {
+                                id: 'status',
+                                label: 'Durum',
+                                accessor: 'status',
+                                value: filterStatus,
+                                onChange: setFilterStatus,
+                                baseOptions: getStatusOptions()
+                            }
+                        ]}
+                    />
                 }
             />
 
@@ -932,7 +927,7 @@ function FindingsPageInner() {
                             <p className="text-sm text-gray-600 mt-1">Bu bulgu ilgili birime tebliğ edilecek ve mutabakat süreci başlayacaktır.</p>
                         </div>
                         <div className="form-group">
-                            <label className="form-label text-gray-700 font-semibold mb-2 block">Tebliğ Edilecek E-posta / Birim</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Tebliğ Edilecek E-posta / Birim</label>
                             <FormInput
                                 type="email"
                                 required
@@ -1046,7 +1041,7 @@ function FindingsPageContent() {
 
 export default function FindingsPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
             <FindingsPageContent />
         </RequireRole>
     );

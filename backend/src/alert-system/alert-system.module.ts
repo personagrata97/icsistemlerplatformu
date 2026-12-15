@@ -7,7 +7,7 @@ import { AuditLogService } from '../audit/audit-log.service';
 
 @Module({
     imports: [NotificationModule],
-    providers: [PrismaService, AlertService, AuditLogService],
+    providers: [AlertService, AuditLogService],
     controllers: [AlertController],
     exports: [AlertService],
 })

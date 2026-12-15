@@ -10,6 +10,9 @@ import {
 } from 'lucide-react';
 import { auditApi, AuditTest, Control, Risk, Process } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
+import SectionHeader from '@/components/ui/SectionHeader';
+import Alert from '@/components/ui/Alert';
+import LoadingState from '@/components/ui/LoadingState';
 import { useAuth } from '@/context/AuthContext';
 import Modal from '@/components/ui/Modal';
 import Tooltip from '@/components/ui/Tooltip';
@@ -18,9 +21,11 @@ import CreateFindingModal from './CreateFindingModal';
 import ConfirmModal from '../ConfirmModal';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
+import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import Checkbox from '@/components/ui/Checkbox';
 import { FileUpload } from '@/components/ui/FileUpload';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface TestStepsProps {
     auditId: string;
@@ -75,7 +80,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             setTests(data || []);
         } catch (error) {
             console.error(error);
-            showToast('Test adımları yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Test adımları yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
@@ -88,7 +93,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                 const processes = await auditApi.getProcesses(unitId || '');
                 setAvailableProcesses(processes);
             } catch (error) {
-                showToast('Süreçler yüklenirken hata oluştu', 'error');
+                showToast(getUserErrorMessage(error, 'Süreçler yüklenirken hata oluştu'), 'error');
             }
         }
     };
@@ -134,7 +139,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             setSelectedControls([]);
             loadTests();
         } catch (error) {
-            showToast('Testler eklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Testler eklenirken hata oluştu'), 'error');
         }
     };
 
@@ -184,14 +189,16 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             });
 
             // Update local state
-            setTests(prev => prev.map(t => t.id === id ? { ...t, ...updatedTest, testResult: result, status: newStatus } : t));
+            const existing = tests.find(t => t.id === id);
+            const mergedTest = existing ? { ...existing, ...updatedTest, ...safeFormData, testResult: result, status: newStatus } : { ...updatedTest, ...safeFormData, testResult: result, status: newStatus };
+            setTests(prev => prev.map(t => t.id === id ? mergedTest : t));
 
             setActiveTest(null);
             showToast(submitForReview ? 'Test incelemeye gönderildi ' : 'Test kaydedildi', 'success');
 
             // Trigger Finding Creation if Failed
             if (submitForReview && result === 'Başarısız') {
-                setFailedTestForFinding(tests.find(t => t.id === id) || null);
+                setFailedTestForFinding(mergedTest);
                 setShowFindingModal(true);
             }
 
@@ -199,15 +206,20 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
 
         } catch (error) {
             console.error('Test kaydetme hatası:', error);
-            showToast('Kayıt başarısız', 'error');
+            showToast(getUserErrorMessage(error, 'Kayıt başarısız'), 'error');
         }
     };
 
     // Supervisor Review Handler
-    const handleSupervisorReview = async () => {
+    const handleSupervisorReview = async (explicitAction?: 'approve' | 'revision') => {
         if (!reviewTargetTest) return;
+        const actionToRun = explicitAction || reviewAction;
+        if (reviewTargetTest.testedBy && user?.displayName && reviewTargetTest.testedBy === user.displayName) {
+            showToast('4-Göz Prensibi (SoD): Kendi yürüttüğünüz testi onaylayamaz veya revizyona gönderemezsiniz.', 'warning');
+            return;
+        }
         try {
-            const newStatus = reviewAction === 'approve' ? 'Onaylandı' : 'Revizyon';
+            const newStatus = actionToRun === 'approve' ? 'Onaylandı' : 'Revizyon';
 
             // Update test status
             await auditApi.updateAuditTest(reviewTargetTest.id, {
@@ -215,7 +227,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                 reviewerId: user?.id,
                 reviewedAt: new Date().toISOString(),
                 supervisorId: user?.id,
-                supervisorApprovedAt: reviewAction === 'approve' ? new Date().toISOString() : undefined
+                supervisorApprovedAt: actionToRun === 'approve' ? new Date().toISOString() : undefined
             });
 
             // Create Review Note if provided
@@ -238,10 +250,10 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             ));
 
             showToast(
-                reviewAction === 'approve'
+                actionToRun === 'approve'
                     ? 'Test onaylandı (Supervisor Sign-Off)'
                     : 'Test revizyon için geri gönderildi',
-                reviewAction === 'approve' ? 'success' : 'warning'
+                actionToRun === 'approve' ? 'success' : 'warning'
             );
 
             setShowReviewModal(false);
@@ -250,7 +262,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             if (onProgressUpdate) onProgressUpdate();
         } catch (error) {
             console.error('Review error:', error);
-            showToast('İnceleme işlemi başarısız', 'error');
+            showToast(getUserErrorMessage(error, 'İnceleme işlemi başarısız'), 'error');
         }
     };
 
@@ -265,43 +277,44 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             setTests(prev => prev.filter(t => t.id !== deleteConfirmId));
             showToast('Test silindi', 'success');
         } catch (error) {
-            showToast('Silme işlemi başarısız', 'error')
+            showToast(getUserErrorMessage(error, 'Silme işlemi başarısız'), 'error')
         } finally {
             setDeleteConfirmId(null);
         }
     };
 
     const getStatusBadge = (test: any) => {
-        if (test.status === 'Onaylandı') return <span className="badge bg-emerald-100 text-emerald-700 flex items-center gap-1"><ShieldCheck size={12} /> Onaylandı</span>;
-        if (test.status === 'Onay Bekliyor') return <span className="badge bg-amber-100 text-amber-700 flex items-center gap-1"><Send size={12} /> İnceleme Bekliyor</span>;
-        if (test.status === 'Revizyon') return <span className="badge bg-orange-100 text-orange-700 flex items-center gap-1"><RotateCcw size={12} /> Revizyon İstendi</span>;
-        if (test.testResult === 'Başarılı') return <span className="badge bg-green-100 text-green-700">Başarılı</span>;
-        if (test.testResult === 'Başarısız') return <span className="badge bg-red-100 text-red-700">Başarısız</span>;
-        if (test.testResult === 'Kısmen Başarılı') return <span className="badge bg-yellow-100 text-yellow-700">Kısmen Başarılı</span>;
-        if (test.status === 'Devam Ediyor') return <span className="badge bg-blue-100 text-blue-600">Devam Ediyor</span>;
-        return <span className="badge bg-blue-50 text-blue-600">Planlandı</span>;
+        if (test.status === 'Onaylandı') return <StatusBadge value="Onaylandı" size="sm" />;
+        if (test.status === 'Onay Bekliyor') return <StatusBadge value="İnceleme Bekliyor" size="sm" />;
+        if (test.status === 'Revizyon') return <StatusBadge value="Revizyon İstendi" size="sm" />;
+        if (test.testResult === 'Başarılı') return <StatusBadge value="Başarılı" size="sm" />;
+        if (test.testResult === 'Başarısız') return <StatusBadge value="Başarısız" size="sm" />;
+        if (test.testResult === 'Kısmen Başarılı') return <StatusBadge value="Kısmen Başarılı" size="sm" />;
+        if (test.status === 'Devam Ediyor') return <StatusBadge value="Devam Ediyor" size="sm" />;
+        return <StatusBadge value="Planlandı" size="sm" />;
     };
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100">
-            <div className="p-4 border-b flex flex-wrap justify-between items-center gap-3 bg-gray-50/50 rounded-t-lg">
-                <h3 className="text-lg font-semibold flex items-center gap-2 text-gray-800">
-                    <PenTool size={20} className="text-primary" /> Saha Çalışması
-                </h3>
-                <Button
-                    onClick={handleOpenAddModal}
-                    size="sm"
-                    leftIcon={<Plus size={16} />}
-                    className="gap-2"
-                >
-                    Test Adımı Ekle (RCM)
-                </Button>
-            </div>
-            <div className="p-6">
+        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
+            <SectionHeader
+                title="Saha Çalışması"
+                subtitle="Kontrol test adımları, değerlendirme sonuçları ve kanıt belgeleri"
+                icon={PenTool}
+                rightContent={
+                    <Button
+                        onClick={handleOpenAddModal}
+                        size="sm"
+                        leftIcon={<Plus size={15} />}
+                    >
+                        Test Adımı Ekle (RCM)
+                    </Button>
+                }
+            />
+            <div className="p-5">
 
             {/* Test List */}
             {loading ? (
-                <div className="text-center py-8 text-gray-500">Yükleniyor...</div>
+                <LoadingState message="Test adımları yükleniyor..." />
             ) : tests.length === 0 ? (
                 <div className="py-6">
                     <EmptyState
@@ -310,9 +323,13 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                         description="Denetim kapsamındaki kontrolleri buraya ekleyin."
                     />
                     {!unitId && (
-                        <div className="max-w-md mx-auto mt-4 p-4 bg-orange-50 border border-orange-200 rounded-lg text-sm text-orange-800 flex flex-col items-center text-center gap-2">
-                            <AlertTriangle size={24} className="text-orange-500" />
-                            <p><strong>Bilgi:</strong> Bu denetimin henüz bir Birim/Süreci seçilmemiş ancak yine de genel süreçlerden test adımları ekleyebilirsiniz.</p>
+                        <div className="max-w-lg mx-auto mt-4 text-left">
+                            <Alert
+                                variant="warning"
+                                size="sm"
+                                title="Birim / Süreç Seçilmemiş"
+                                description="Bu denetimin henüz bir Birim/Süreci seçilmemiş; yine de genel süreçlerden test adımları ekleyebilirsiniz."
+                            />
                         </div>
                     )}
                 </div>
@@ -341,17 +358,13 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                 <div className="flex items-center gap-4">
                                     {/* RCM Risk Badge (#9) */}
                                     {(test as any).control?.risk && (
-                                        <span className={`badge text-[10px] px-2 py-0.5 font-bold ${
-                                            (test as any).control.risk.level === 'Yüksek' ? 'bg-red-50 text-red-600 border border-red-200' :
-                                            (test as any).control.risk.level === 'Orta' ? 'bg-amber-50 text-amber-600 border border-amber-200' :
-                                            'bg-blue-50 text-blue-600 border border-blue-200'
-                                        }`}>
-                                            Risk: {(test as any).control.risk.name || (test as any).control.risk.level}
-                                        </span>
+                                        <Tooltip content={(test as any).control.risk.name || (test as any).control.risk.level}>
+                                            <StatusBadge type="risk" value={(test as any).control.risk.level} size="sm" />
+                                        </Tooltip>
                                     )}
                                     {getStatusBadge(test)}
-                                    {/* Supervisor Quick Actions */}
-                                    {isSupervisor && test.status === 'Onay Bekliyor' && (
+                                    {/* Supervisor Quick Actions (4-Göz SoD: testi yapan kendi testini inceleyemez) */}
+                                    {isSupervisor && test.status === 'Onay Bekliyor' && (!test.testedBy || test.testedBy !== user?.displayName) && (
                                         <Button
                                             variant="primary"
                                             size="sm"
@@ -371,9 +384,14 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                 <div className="p-6 bg-white animate-in slide-in-from-top-2">
                                     {/* Revizyon uyarısı */}
                                     {test.status === 'Revizyon' && (
-                                        <div className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-lg text-sm text-orange-800 flex items-center gap-2">
-                                            <RotateCcw size={16} className="shrink-0" />
-                                            <span><strong>Revizyon İstendi:</strong> Başmüfettiş bu testi geri gönderdi. Lütfen düzeltmeleri yapıp tekrar incelemeye gönderin.</span>
+                                        <div className="mb-4">
+                                            <Alert
+                                                variant="warning"
+                                                size="sm"
+                                                icon={<RotateCcw size={16} />}
+                                                title="Revizyon İstendi"
+                                                description="Gözetim sorumlusu bu testi geri gönderdi. Lütfen düzeltmeleri yapıp tekrar incelemeye gönderin."
+                                            />
                                         </div>
                                     )}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -392,7 +410,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                         </div>
                                         <div className="space-y-3">
                                             <div>
-                                                <label className="text-xs font-semibold text-gray-600">Test Prosedürü</label>
+                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Test Prosedürü</label>
                                                 <FormTextarea
                                                     className="form-input w-full h-20 text-sm"
                                                     placeholder="Testin nasıl yapıldığını açıklayın..."
@@ -402,7 +420,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                             </div>
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div>
-                                                    <label className="text-xs font-semibold text-gray-600">Örneklem Büyüklüğü</label>
+                                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Örneklem Büyüklüğü</label>
                                                     <FormInput
                                                         type="number"
                                                         className="form-input w-full text-sm"
@@ -416,7 +434,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
 
                                     <div className="border-t pt-4 grid grid-cols-1 md:grid-cols-4 gap-6">
                                         <div>
-                                            <label className="text-xs font-semibold text-gray-600 block mb-2">1. Tasarım Etkinliği</label>
+                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">1. Tasarım Etkinliği</label>
                                             <CustomSelect
                                                 value={testFormData.designEffectiveness || 'Etkin'}
                                                 onChange={val => { setTestFormData({ ...testFormData, designEffectiveness: String(val) }); setManualTestResult(''); }}
@@ -430,7 +448,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                             />
                                         </div>
                                         <div>
-                                            <label className="text-xs font-semibold text-gray-600 block mb-2">2. İşleyiş Etkinliği</label>
+                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">2. İşleyiş Etkinliği</label>
                                             <CustomSelect
                                                 value={testFormData.operatingEffectiveness || 'Etkin'}
                                                 onChange={val => { setTestFormData({ ...testFormData, operatingEffectiveness: String(val) }); setManualTestResult(''); }}
@@ -445,7 +463,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                         </div>
                                         {/* #4: Test Sonucu Override */}
                                         <div>
-                                            <label className="text-xs font-semibold text-gray-600 block mb-2">3. Manuel Test Sonucu</label>
+                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">3. Manuel Test Sonucu</label>
                                             <CustomSelect
                                                 value={manualTestResult || getSuggestedResult()}
                                                 onChange={val => setManualTestResult(String(val))}
@@ -533,7 +551,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                                         showToast('Kanıt başarıyla yüklendi', 'success');
                                                     } catch (err) {
                                                         console.error(err);
-                                                        showToast('Kanıt yüklenemedi', 'error');
+                                                        showToast(getUserErrorMessage(err, 'Kanıt yüklenemedi'), 'error');
                                                     }
                                                 }}
                                             />
@@ -662,20 +680,19 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                 <CreateFindingModal
                     isOpen={showFindingModal}
                     onClose={() => setShowFindingModal(false)}
-                    preSelectedAuditId={parseInt(auditId)}
+                    preSelectedAuditId={auditId as any}
                     onSuccess={() => {
                         setShowFindingModal(false);
                         showToast('Bulgu başarıyla oluşturuldu ve test ile ilişkilendirildi.', 'success');
                     }}
                     // Pre-fill data from failed test
                     initialFinding={{
-                        title: `Başarısız Kontrol Testi: ${(failedTestForFinding as any).control?.name}`,
-                        description: `Test Prosedürü: ${failedTestForFinding.procedure}\n\nTest Sonucu: Başarısız\n\nTespit Edilen Eksiklikler: ${failedTestForFinding.notes || ''}`,
+                        title: `Başarısız Kontrol Testi: ${(failedTestForFinding as any).control?.name || 'Kontrol'}`,
+                        description: `Test Prosedürü: ${failedTestForFinding.procedure || '-'}\n\nTest Sonucu: Başarısız\n\nTespit Edilen Eksiklikler: ${Array.isArray(failedTestForFinding.notes) ? failedTestForFinding.notes.map((n: any) => n?.text || n?.content || '').filter(Boolean).join('\n') : (typeof failedTestForFinding.notes === 'string' ? failedTestForFinding.notes : '')}`,
                         risk: 'Yüksek', // Default high risk for control failure
                         category: 'İç Kontrol',
                         controlId: failedTestForFinding.controlId,
                         auditTestId: failedTestForFinding.id,
-                        // Could also link processId and riskId if we had them handy in the test object
                     }}
                 />
             )}
@@ -697,18 +714,18 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                 size="lg"
                 footer={
                     <div className="w-full flex justify-between items-center">
-                        <p className="text-xs text-gray-400">Gözetim onayı, IIA Standart 2340 gereği zorunludur.</p>
+                        <p className="text-xs text-gray-400">Gözetim onayı, İç Denetim Kalite ve Gözetim Standartları gereği zorunludur.</p>
                         <div className="flex gap-3">
                             <Button
                                 variant="danger"
-                                onClick={() => { setReviewAction('revision'); handleSupervisorReview(); }}
+                                onClick={() => { setReviewAction('revision'); handleSupervisorReview('revision'); }}
                                 leftIcon={<RotateCcw size={16} />}
                             >
                                 Revizyon İste
                             </Button>
                             <Button
                                 variant="primary"
-                                onClick={() => { setReviewAction('approve'); handleSupervisorReview(); }}
+                                onClick={() => { setReviewAction('approve'); handleSupervisorReview('approve'); }}
                                 leftIcon={<ShieldCheck size={16} />}
                                 className="shadow-lg shadow-primary/20"
                             >
@@ -739,7 +756,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                         </div>
 
                         <div>
-                            <label className="text-sm font-semibold text-gray-700 block mb-2 flex items-center gap-2">
+                            <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                 <MessageSquare size={16} className="text-primary" />
                                 İnceleme Notu (Review Note)
                             </label>

@@ -78,7 +78,7 @@ export default function BulkTrainingModal({
                 </div>
                 <div className="grid grid-cols-2 gap-6">
                     <div className="space-y-4">
-                        <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Eğitim Bilgileri</h3>
+                        <h3 className="text-sm font-bold text-gray-700">Eğitim Bilgileri</h3>
                         <FormInput
                             label="Eğitim Adı"
                             type="text"
@@ -122,7 +122,7 @@ export default function BulkTrainingModal({
                     </div>
 
                     <div className="flex-1 border-l pl-6">
-                        <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Katılımcı Seçimi ({(bulkTrainingForm?.participantIds || bulkTrainingForm?.selectedStaffIds || []).length})</h3>
+                        <h3 className="text-sm font-bold text-gray-700">Katılımcı Seçimi ({(bulkTrainingForm?.participantIds || bulkTrainingForm?.selectedStaffIds || []).length})</h3>
                         <div className="mt-2">
                             <CustomSelect
                                 isMulti

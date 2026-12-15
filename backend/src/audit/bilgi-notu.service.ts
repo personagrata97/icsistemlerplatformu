@@ -48,7 +48,9 @@ export class BilgiNotuService {
         const tarih = data.tarih || new Date().toLocaleDateString('tr-TR');
         
         // PDF oluştur
-        const doc = this.pdfService.createDocument();
+        const doc = this.pdfService.createDocument({
+            margins: { top: 76, bottom: 56, left: 54, right: 54 }
+        });
         const uploadsDir = path.join(process.cwd(), 'uploads', 'reports');
         if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
         
@@ -58,38 +60,17 @@ export class BilgiNotuService {
         doc.pipe(stream);
 
         const W = doc.page.width;
-        const margin = 50;
+        const margin = 54;
         const contentWidth = W - (margin * 2);
 
-        // Font kaydet
-        try {
-            doc.registerFont('Regular', this.fontRegular);
-            doc.registerFont('Bold', this.fontBold);
-        } catch {
-            // Fallback to Helvetica
-        }
+        // Kurumsal Arial 10pt fontlarını kaydet
+        this.pdfService.registerCorporateFonts(doc);
 
-        // ── KAPAK / BAŞLIK ──
-        // Üst bant
-        doc.rect(0, 0, W, 80).fill(BRAND_COLORS.primaryDark);
-        doc.rect(0, 77, W, 3).fill(BRAND_COLORS.gold);
-        
-        // Şirket adı
-        doc.font('Bold').fontSize(14).fillColor(BRAND_COLORS.white);
-        doc.text(ORG.companyName.toLocaleUpperCase('tr-TR'), margin, 20, { align: 'center', width: contentWidth });
-        doc.font('Regular').fontSize(10).fillColor(BRAND_COLORS.gold);
-        doc.text(ORG.departmentName, margin, 40, { align: 'center', width: contentWidth });
-        
-        // Gizlilik
-        doc.font('Bold').fontSize(8).fillColor(BRAND_COLORS.white);
-        doc.text(ORG.confidentiality, margin, 60, { align: 'center', width: contentWidth });
-
-        // "BİLGİ NOTU" başlığı
-        doc.moveDown(2);
-        const yTitle = 100;
-        doc.font('Bold').fontSize(20).fillColor(BRAND_COLORS.primary);
+        // "BİLGİ NOTU" başlığı (Üst bilgi bandı addHeaderAndFooter tarafından merkezi çizilir)
+        const yTitle = 76;
+        doc.font('Bold').fontSize(16).fillColor(BRAND_COLORS.primary);
         doc.text('BİLGİ NOTU', margin, yTitle, { align: 'center', width: contentWidth });
-        doc.moveTo(margin + 100, yTitle + 28).lineTo(W - margin - 100, yTitle + 28).strokeColor(BRAND_COLORS.gold).lineWidth(1).stroke();
+        doc.moveTo(margin + 100, yTitle + 22).lineTo(W - margin - 100, yTitle + 22).strokeColor(BRAND_COLORS.gold).lineWidth(1).stroke();
 
         // Meta tablo
         let yMeta = yTitle + 50;
@@ -118,7 +99,7 @@ export class BilgiNotuService {
         doc.text('1. KONU / AMAÇ', margin, yMeta);
         yMeta += 18;
         doc.font('Regular').fontSize(10).fillColor(BRAND_COLORS.text);
-        doc.text(data.konuAciklama, margin, yMeta, { width: contentWidth, lineGap: 4 });
+        doc.text(data.konuAciklama, margin, yMeta, { width: contentWidth, lineGap: 4, align: 'justify' });
         yMeta = doc.y + 15;
 
         // 2. AÇIKLAMA VE DEĞERLENDİRME
@@ -126,7 +107,7 @@ export class BilgiNotuService {
         doc.text('2. AÇIKLAMA VE DEĞERLENDİRME', margin, yMeta);
         yMeta += 18;
         doc.font('Regular').fontSize(10).fillColor(BRAND_COLORS.text);
-        doc.text(data.aciklamaVeDegerlendirme, margin, yMeta, { width: contentWidth, lineGap: 4 });
+        doc.text(data.aciklamaVeDegerlendirme, margin, yMeta, { width: contentWidth, lineGap: 4, align: 'justify' });
         yMeta = doc.y + 15;
 
         // 3. SONUÇ, KANAAT VE ÖNERİ
@@ -134,7 +115,7 @@ export class BilgiNotuService {
         doc.text('3. SONUÇ, KANAAT VE ÖNERİ', margin, yMeta);
         yMeta += 18;
         doc.font('Regular').fontSize(10).fillColor(BRAND_COLORS.text);
-        doc.text(data.sonucKanaatOneri, margin, yMeta, { width: contentWidth, lineGap: 4 });
+        doc.text(data.sonucKanaatOneri, margin, yMeta, { width: contentWidth, lineGap: 4, align: 'justify' });
         yMeta = doc.y + 30;
 
         // İmza
@@ -173,8 +154,8 @@ export class BilgiNotuService {
             }
         }
 
-        // Header/Footer ekle
-        this.pdfService.addHeaderAndFooter(doc, 'Bilgi Notu');
+        // Merkezi Header/Footer ve Sayfa Çerçevesi ekle
+        this.pdfService.addHeaderAndFooter(doc, 'Bilgi Notu', true, false);
 
         doc.end();
 

@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ETHICS_CATEGORIES, formatDate, formatDateTime } from '@/lib/audit-utils';
+import { getRiskDotColor, normalizeRiskLevel } from '@/lib/risk-colors';
 import {
     Send, AlertTriangle, Shield, CheckCircle,
     Search, MessageSquare, History, Lock, UserCheck, Copy, Check, ArrowLeft, Info, X,
@@ -26,6 +27,7 @@ import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { EvidenceList, decodeFilename } from '@/components/audit/ethics/EvidenceList';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 type PortalMode = 'landing' | 'submit' | 'query' | 'result';
 
@@ -84,9 +86,11 @@ export default function PublicEthicsPortalPage() {
     const [copied, setCopied] = useState(false);
     const [message, setMessage] = useState('');
     const [isAnonModalOpen, setIsAnonModalOpen] = useState(false);
+    const [isChatUploadModalOpen, setIsChatUploadModalOpen] = useState(false);
     const [formUploadKey, setFormUploadKey] = useState(0);
     const [chatUploadKey, setChatUploadKey] = useState(0);
     const [rightTab, setRightTab] = useState<string>('timeline');
+    const [isSending, setIsSending] = useState(false);
 
     const handleChatFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files) {
@@ -175,7 +179,9 @@ export default function PublicEthicsPortalPage() {
     };
 
     const handleSendMessage = async () => {
+        if (isSending) return;
         if (!message.trim() && (!chatFile || chatFile.length === 0)) return;
+        setIsSending(true);
         try {
             if (message.trim()) {
                 await auditApi.addReporterMessage(reportDetails.trackingCode, message);
@@ -193,7 +199,9 @@ export default function PublicEthicsPortalPage() {
             const updated = await auditApi.getEthicsReportByCode(reportDetails.trackingCode);
             setReportDetails(updated);
         } catch (error) {
-            showToast('Mesaj gönderilemedi', 'error');
+            showToast(getUserErrorMessage(error, 'Mesaj gönderilemedi'), 'error');
+        } finally {
+            setIsSending(false);
         }
     };
 
@@ -230,29 +238,29 @@ export default function PublicEthicsPortalPage() {
                 showToast('Geçersiz takip kodu.', 'error');
             }
         } catch (error: any) {
-            showToast('Sorgulama hatası.', 'error');
+            showToast(getUserErrorMessage(error, 'Sorgulama hatası.'), 'error');
         }
     };
 
     if (mode === 'landing') {
         return (
-            <div className="max-w-5xl mx-auto py-12 px-6 font-poppins relative">
+            <div className="max-w-4xl mx-auto py-10 px-6 font-poppins relative">
                 {showBackButton && (
                     <div className="absolute top-6 left-6 z-10">
                         <BackButton href="/audit/ethics" />
                     </div>
                 )}
-                <div className="text-center mb-16 space-y-6">
-                    <div className="inline-flex p-5 bg-primary/10 text-primary rounded-3xl shadow-sm mb-2 mt-4">
-                        <Shield size={56} strokeWidth={1.5} />
+                <div className="text-center mb-10 space-y-3">
+                    <div className="inline-flex p-3.5 bg-primary/10 text-primary rounded-2xl shadow-sm mb-1 mt-2">
+                        <Shield size={32} strokeWidth={1.75} />
                     </div>
-                    <h2 className="text-4xl font-extrabold text-slate-900 tracking-tight">Teftiş Kurulu Etik İhbar Hattı</h2>
-                    <p className="text-lg text-slate-600 max-w-3xl mx-auto font-medium leading-relaxed">
+                    <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Teftiş Kurulu Etik İhbar Hattı</h2>
+                    <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
                         Kurumun etik değerlerine uyum sağlamak, usulsüzlükleri önlemek ve kurumsal ilkeleri korumak adına oluşturulmuş bildirim kanalıdır. Buradan bildirim yapabilir veya mevcut bildiriminizin durumunu takip edebilirsiniz.
                     </p>
                 </div>
 
-                <div className="grid md:grid-cols-2 gap-10 max-w-5xl mx-auto">
+                <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
                     <EthicsActionCard
                         title="Bildirim Gönder"
                         description="Usulsüzlük, etik ihlal veya şüpheli durumları bildirin."
@@ -279,38 +287,52 @@ export default function PublicEthicsPortalPage() {
     if (mode === 'submit') {
         if (trackingResult) {
             return (
-                <div className="min-h-screen bg-slate-50 py-12 px-4 flex flex-col items-center justify-center font-poppins text-center">
-                    <div className="bg-white rounded-[2.5rem] shadow-2xl overflow-hidden max-w-xl w-full p-12 border-t-8 border-t-primary">
-                        <div className="w-24 h-24 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner"><CheckCircle size={48} /></div>
-                        <h2 className="text-4xl font-black text-slate-900 mb-4">Bildiriminiz Alındı</h2>
-                        <p className="text-slate-500 text-lg mb-10 font-medium font-poppins">Bildiriminiz başarıyla kaydedildi. Süreci takip etmek için aşağıdaki kodu not alınız.</p>
-                        <div className="bg-slate-50 p-8 rounded-2xl border-2 border-dashed border-slate-200 mb-10 group relative">
-                            <p className="text-xs font-black text-slate-400 uppercase tracking-[0.3em] mb-4">Takip Kodunuz</p>
-                            <div className="flex items-center justify-center gap-4">
-                                <div className="text-4xl font-mono font-black text-primary tracking-wider py-2">{trackingResult}</div>
+                <div className="min-h-screen bg-slate-50 py-10 px-4 flex flex-col items-center justify-center font-poppins text-center">
+                    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 border-t-4 border-t-primary overflow-hidden max-w-lg w-full p-6 sm:p-8">
+                        <div className="w-14 h-14 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                            <CheckCircle size={28} />
+                        </div>
+                        <h2 className="text-xl font-bold text-slate-900 mb-2">Bildiriminiz Alındı</h2>
+                        <p className="text-slate-500 text-sm mb-6 leading-relaxed">
+                            Bildiriminiz başarıyla kaydedildi. Süreci takip etmek için aşağıdaki kodu saklayınız.
+                        </p>
+                        <div className="bg-slate-50 p-5 rounded-xl border border-dashed border-slate-300 mb-6">
+                            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-2.5">Takip Kodunuz</p>
+                            <div className="flex items-center justify-center gap-2.5 flex-wrap sm:flex-nowrap">
+                                <div className="text-xl sm:text-2xl font-mono tabular-nums font-bold text-primary tracking-wider select-all break-all">
+                                    {trackingResult}
+                                </div>
                                 <Tooltip content="Kodu Kopyala">
                                     <Button
                                         type="button"
                                         variant="outline"
+                                        size="sm"
                                         onClick={() => handleCopyCode(trackingResult)}
-                                        className="!p-3 border-slate-200 text-slate-400 hover:text-primary transition-all active:scale-95"
+                                        aria-label="Takip Kodunu Kopyala"
+                                        className="!p-2 border-slate-200 text-slate-500 hover:text-primary shrink-0"
                                     >
-                                        {copied ? <Check size={20} className="text-primary" /> : <Copy size={20} />}
+                                        {copied ? <Check size={16} className="text-primary" /> : <Copy size={16} />}
                                     </Button>
                                 </Tooltip>
                             </div>
-                            <div className="mt-6 flex flex-col gap-2 text-red-500 font-bold text-sm bg-red-50 p-4 rounded-xl border border-red-100 text-left">
-                                <div className="flex items-center gap-2">
-                                    <AlertTriangle size={16} /> Lütfen bu kodu kaybetmeyeceğiniz bir yere not ediniz.
+                            <div className="mt-4 flex flex-col gap-1.5 text-red-700 bg-red-50/80 p-3.5 rounded-lg border border-red-100 text-left">
+                                <div className="flex items-center gap-1.5 text-xs font-semibold">
+                                    <AlertTriangle size={14} className="shrink-0 text-red-600" />
+                                    <span>Lütfen bu kodu kaybetmeyeceğiniz bir yere not ediniz.</span>
                                 </div>
-                                <p className="text-[11px] leading-tight text-red-600/80">
-                                    Anonim bildirimlerde müfettişler ile iletişim kurabilmek ve bildiriminizi takip edebilmek için bu kod **tek anahtarınızdır**. Kodun kaybolması durumunda bildiriminize tekrar erişemezsiniz.
+                                <p className="text-xs leading-relaxed text-red-700/90">
+                                    Anonim bildirimlerde müfettişler ile iletişim kurabilmek ve bildiriminizi takip edebilmek için bu kod{' '}
+                                    <strong className="font-semibold text-red-800">tek anahtarınızdır</strong>. Kodun kaybolması durumunda bildiriminize tekrar erişemezsiniz.
                                 </p>
                             </div>
                         </div>
-                        <div className="flex flex-col gap-4">
-                            <Button onClick={startNewReport} className="w-full !py-4 !rounded-2xl shadow-xl text-lg active:scale-[0.98]">Yeni Bildirim Yap</Button>
-                            <Button onClick={returnToLanding} variant="secondary" className="w-full !py-4 !rounded-2xl text-lg active:scale-[0.98]">Ana Ekrana Dön</Button>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Button type="button" onClick={startNewReport} variant="primary" size="md" className="w-full">
+                                Yeni Bildirim Yap
+                            </Button>
+                            <Button type="button" onClick={returnToLanding} variant="secondary" size="md" className="w-full">
+                                Ana Ekrana Dön
+                            </Button>
                         </div>
                     </div>
                 </div>
@@ -334,7 +356,7 @@ export default function PublicEthicsPortalPage() {
                             <p className="text-slate-500 mb-8 text-sm font-medium leading-relaxed">Lütfen aşağıdaki alanları eksiksiz doldurunuz.</p>
 
                             <div className="mb-8 space-y-2">
-                                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">1. Bildirim Tipi</label>
+                                <label className="text-xs font-bold text-slate-500 block">1. Bildirim Tipi</label>
                                 <SegmentedTabs
                                     tabs={[
                                         { id: 'anonim', label: 'Anonim Bildirim (Kimlik Gizli)', icon: Lock },
@@ -359,64 +381,54 @@ export default function PublicEthicsPortalPage() {
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{ opacity: 1, height: 'auto' }}
                                             exit={{ opacity: 0, height: 0 }}
-                                            className="overflow-hidden border-b border-slate-100 pb-10 space-y-8"
+                                            className="overflow-hidden border-b border-slate-100 pb-10 px-1.5 -mx-1.5 space-y-8"
                                         >
-                                            <h4 className="font-black text-slate-800 flex items-center gap-3 uppercase tracking-tight text-lg underline decoration-primary decoration-4 underline-offset-8 font-poppins">İletişim Bilgileri</h4>
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 font-poppins">
-                                                <div className="space-y-2">
-                                                    <label className="text-xs font-black text-slate-500 uppercase tracking-widest pl-1">Ad Soyad *</label>
-                                                    <FormInput {...register('name', { required: !isAnonymous })} className="form-input font-bold" />
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <label className="text-xs font-black text-slate-500 uppercase tracking-widest pl-1">E-posta *</label>
-                                                    <FormInput {...register('email', { required: !isAnonymous })} type="email" className="form-input font-bold" />
-                                                </div>
-                                                <div className="md:col-span-2 space-y-2">
-                                                    <label className="text-xs font-black text-slate-500 uppercase tracking-widest pl-1">Telefon Numarası</label>
-                                                    <FormInput {...register('phone')} placeholder="05XX XXX XX XX" className="form-input font-bold" />
+                                            <h4 className="font-black text-slate-800 flex items-center gap-3 tracking-tight text-lg underline decoration-primary decoration-4 underline-offset-8 font-poppins">İletişim Bilgileri</h4>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                <FormInput label="Ad Soyad" required={!isAnonymous} {...register('name', { required: !isAnonymous })} />
+                                                <FormInput label="E-posta" required={!isAnonymous} {...register('email', { required: !isAnonymous })} type="email" />
+                                                <div className="md:col-span-2">
+                                                    <FormInput label="Telefon Numarası" {...register('phone')} placeholder="05XX XXX XX XX" />
                                                 </div>
                                             </div>
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-                                    <div className="space-y-3 font-poppins">
-                                        <label className="text-xs font-black text-slate-500 uppercase tracking-widest pl-1">Bildirim Kategorisi *</label>
-                                        <Controller
-                                            name="type"
-                                            control={control}
-                                            rules={{ required: true }}
-                                            render={({ field }) => (
-                                                <CustomSelect
-                                                    value={field.value}
-                                                    onChange={field.onChange}
-                                                    options={ETHICS_CATEGORIES}
-                                                    placeholder="Seçiniz..."
-                                                    error={!!errors.type}
-                                                />
-                                            )}
-                                        />
-                                    </div>
-                                    <div className="space-y-3 font-poppins">
-                                        <label className="text-xs font-black text-slate-500 uppercase tracking-widest pl-1">Öncelik Durumu</label>
-                                        <Controller
-                                            name="priority"
-                                            control={control}
-                                            render={({ field }) => (
-                                                <CustomSelect
-                                                    value={field.value}
-                                                    onChange={field.onChange}
-                                                    options={[
-                                                        { value: 'Düşük', label: 'Düşük' },
-                                                        { value: 'Orta', label: 'Orta' },
-                                                        { value: 'Yüksek', label: 'Yüksek' },
-                                                        { value: 'Kritik', label: 'Kritik' }
-                                                    ]}
-                                                />
-                                            )}
-                                        />
-                                    </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <Controller
+                                        name="type"
+                                        control={control}
+                                        rules={{ required: true }}
+                                        render={({ field }) => (
+                                            <CustomSelect
+                                                label="Bildirim Kategorisi"
+                                                required
+                                                value={field.value}
+                                                onChange={field.onChange}
+                                                options={ETHICS_CATEGORIES}
+                                                placeholder="Seçiniz..."
+                                                error={!!errors.type}
+                                            />
+                                        )}
+                                    />
+                                    <Controller
+                                        name="priority"
+                                        control={control}
+                                        render={({ field }) => (
+                                            <CustomSelect
+                                                label="Öncelik Durumu"
+                                                value={field.value}
+                                                onChange={field.onChange}
+                                                options={[
+                                                    { value: 'Düşük', label: 'Düşük' },
+                                                    { value: 'Orta', label: 'Orta' },
+                                                    { value: 'Yüksek', label: 'Yüksek' },
+                                                    { value: 'Kritik', label: 'Kritik' }
+                                                ]}
+                                            />
+                                        )}
+                                    />
                                 </div>
 
                                  <FormTextarea
@@ -430,7 +442,7 @@ export default function PublicEthicsPortalPage() {
                                  />
 
                                 <div className="space-y-3 font-poppins">
-                                    <label className="text-xs font-black text-slate-500 uppercase tracking-widest pl-1">Belge ve Kanıt Ekleme</label>
+                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Belge ve Kanıt Ekleme</label>
                                     <FileUpload
                                         key={formUploadKey}
                                         onFileSelect={setFormFiles}
@@ -474,19 +486,23 @@ export default function PublicEthicsPortalPage() {
                         variant="blue"
                     />
                 </div>
-                <div className="max-w-xl mx-auto px-6 mt-12">
-                    <div className="bg-white rounded-[2.5rem] shadow-2xl border-0 p-12">
-                        <div className="w-24 h-24 bg-blue-50 text-blue-600 rounded-3xl flex items-center justify-center mx-auto mb-10 shadow-sm transition-transform hover:rotate-3"><Search size={56} /></div>
-                        <h2 className="text-3xl font-black text-slate-900 tracking-tight mb-2">Bildirim Sorgula</h2>
-                        <p className="text-slate-500 font-bold text-lg mb-12 opacity-80 decoration-blue-500 decoration-2 underline-offset-4 font-poppins">Takip kodunuz ile güncel durumu kontrol edin.</p>
+                <div className="max-w-md mx-auto px-6 mt-8">
+                    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+                        <div className="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                            <Search size={26} />
+                        </div>
+                        <h2 className="text-xl font-bold text-slate-900 tracking-tight mb-1.5">Bildirim Sorgula</h2>
+                        <p className="text-slate-500 text-sm mb-6 leading-relaxed">
+                            Takip kodunuz ile güncel durumu kontrol edin.
+                        </p>
 
-                        <form onSubmit={handleQuery} className="space-y-10">
-                            <div className="space-y-3 text-left font-poppins">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.4em] pl-4">Takip Kodunuz</label>
+                        <form onSubmit={handleQuery} className="space-y-5">
+                            <div className="text-left">
+                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Takip Kodunuz</label>
                                 <FormInput
                                     type="text"
-                                    className="w-full h-14 text-center text-lg font-mono font-bold tracking-widest rounded-xl border-2 border-slate-200 focus:border-blue-600 outline-none uppercase text-slate-800 shadow-sm bg-slate-50 transition-all placeholder:text-slate-300"
-                                    placeholder="XXXX-XXXX-XXXX"
+                                    className="w-full h-11 text-center text-base font-mono tabular-nums font-bold tracking-wider rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-slate-800 bg-slate-50 transition-all placeholder:text-slate-400"
+                                    placeholder="XXXX-XXXX-XXXX-XXXX"
                                     value={queryCode}
                                     onChange={(e: any) => setQueryCode(e.target.value)}
                                     required
@@ -494,10 +510,10 @@ export default function PublicEthicsPortalPage() {
                             </div>
                             <Button
                                 type="submit"
-                                className="w-full !bg-blue-600 hover:!bg-blue-700 shadow-blue-500/20"
-                                size="lg"
+                                className="w-full !bg-blue-600 hover:!bg-blue-700"
+                                size="md"
                             >
-                                SORGULA
+                                Sorgula
                             </Button>
                         </form>
                     </div>
@@ -584,7 +600,7 @@ export default function PublicEthicsPortalPage() {
                                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Takip No:</span>
                                     <span className="text-primary font-mono font-black text-lg">{reportDetails.trackingCode}</span>
                                 </div>
-                                <div className="bg-primary text-white px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-primary/20">
+                                <div className="bg-primary text-white px-5 py-2.5 rounded-2xl text-[10px] font-black shadow-lg shadow-primary/20">
                                     {reportDetails.status || 'YENİ'}
                                 </div>
                             </div>
@@ -615,7 +631,7 @@ export default function PublicEthicsPortalPage() {
                                     </p>
                                     <div className="mt-1.5 flex items-center gap-2">
                                         <div className="h-1.5 w-1.5 bg-primary rounded-full animate-pulse" />
-                                        <span className="text-[9px] text-slate-400 font-black uppercase tracking-wider">SİSTEM MESAJI</span>
+                                        <span className="text-[9px] text-slate-400 font-black">SİSTEM MESAJI</span>
                                     </div>
                                 </div>
 
@@ -625,7 +641,7 @@ export default function PublicEthicsPortalPage() {
                                             <p className="text-xs leading-relaxed font-semibold">{msg.content}</p>
                                             <div className="mt-1.5 flex items-center gap-2">
                                                 <div className={`h-1 w-3 ${msg.isAdmin ? 'bg-slate-400' : 'bg-white/80'} rounded-full`} />
-                                                <span className={`text-[9px] font-black tracking-wider uppercase ${msg.isAdmin ? 'text-slate-400' : 'text-white/70'}`}>
+                                                <span className={`text-[9px] font-black ${msg.isAdmin ? 'text-slate-400' : 'text-white/70'}`}>
                                                     {msg.isAdmin ? 'MÜFETTİŞ' : 'SİZ'} • {formatDateTime(msg.createdAt || msg.created_at)}
                                                 </span>
                                             </div>
@@ -637,7 +653,7 @@ export default function PublicEthicsPortalPage() {
                             <div className="p-4 border-t border-slate-100 bg-white shrink-0 space-y-2">
                                 {/* Compact Attachment badges list */}
                                 {chatFile && chatFile.length > 0 && (
-                                    <div className="flex flex-wrap gap-2 pb-2 animate-in slide-in-from-bottom-1 duration-200 max-h-16 overflow-y-auto custom-scrollbar">
+                                    <div className="flex flex-wrap gap-2 px-1 py-1 -mx-1 pb-2 animate-in slide-in-from-bottom-1 duration-200 max-h-16 overflow-y-auto custom-scrollbar">
                                         {Array.from(chatFile).map((file, i) => (
                                             <div key={i} className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 transition-all shadow-sm">
                                                 <Paperclip size={10} className="text-slate-400 shrink-0" />
@@ -656,22 +672,17 @@ export default function PublicEthicsPortalPage() {
                                 )}
                                 
                                 <div className="flex items-end gap-2 bg-slate-50 border border-slate-200 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10 rounded-2xl p-2 transition-all shadow-inner">
-                                    {/* Attachment button */}
+                                    {/* Attachment button - Centralized Upload Modal */}
                                     <div className="shrink-0">
-                                        <FormInput
-                                            type="file"
-                                            id="chat-file-input"
-                                            className="hidden"
-                                            multiple
-                                            onChange={handleChatFileSelect}
-                                        />
                                         <Tooltip content="Kanıt / Belge Ekle">
-                                            <label
-                                                htmlFor="chat-file-input"
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsChatUploadModalOpen(true)}
+                                                aria-label="Kanıt / Belge Ekle"
                                                 className="w-10 h-10 bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 hover:border-slate-300 rounded-xl cursor-pointer transition-all flex items-center justify-center shadow-sm active:scale-95"
                                             >
                                                 <Paperclip size={16} />
-                                            </label>
+                                            </button>
                                         </Tooltip>
                                     </div>
 
@@ -696,10 +707,12 @@ export default function PublicEthicsPortalPage() {
                                     <div className="shrink-0">
                                         <Button
                                             onClick={handleSendMessage}
-                                            disabled={isSubmitting || (!message.trim() && (!chatFile || chatFile.length === 0))}
-                                            className="!h-10 !w-10 !p-0 shadow-lg shadow-primary/10 shrink-0 font-bold text-xs uppercase tracking-wider rounded-xl flex items-center justify-center bg-primary hover:bg-primary/95 text-white active:scale-95"
+                                            disabled={isSending || isSubmitting || (!message.trim() && (!chatFile || chatFile.length === 0))}
+                                            isLoading={isSending}
+                                            aria-label="Mesaj Gönder"
+                                            className="!h-10 !w-10 !p-0 shadow-lg shadow-primary/10 shrink-0 font-bold text-xs rounded-xl flex items-center justify-center bg-primary hover:bg-primary/95 text-white active:scale-95"
                                         >
-                                            <Send size={14} />
+                                            {!isSending && <Send size={14} />}
                                         </Button>
                                     </div>
                                 </div>
@@ -725,42 +738,37 @@ export default function PublicEthicsPortalPage() {
                             <div className="p-6 flex-1 overflow-y-auto min-h-0 font-poppins custom-scrollbar bg-white">
                                 {rightTab === 'timeline' ? (
                                     <div className="animate-in fade-in duration-300">
-                                        <h3 className="text-xs font-black text-slate-800 mb-4 uppercase tracking-wider border-b border-slate-100 pb-2.5 flex items-center gap-2">
+                                        <h3 className="text-xs font-black text-slate-800 mb-4 border-b border-slate-100 pb-2.5 flex items-center gap-2">
                                             <History size={14} className="text-primary" /> Süreç Geçmişi
                                         </h3>
                                         <ProcessTimeline items={timelineItems} />
                                     </div>
                                 ) : (
                                     <div className="space-y-5 font-poppins animate-in fade-in duration-300">
-                                        <h3 className="text-xs font-black text-slate-800 mb-4 uppercase tracking-wider border-b border-slate-100 pb-2.5 flex items-center gap-2">
+                                        <h3 className="text-xs font-black text-slate-800 mb-4 border-b border-slate-100 pb-2.5 flex items-center gap-2">
                                             <Info size={14} className="text-primary" /> Bildirim Bilgileri
                                         </h3>
                                         
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="col-span-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100/80">
-                                                <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-0.5">Kategori</span>
+                                                <span className="text-[9px] font-black text-slate-400 block mb-0.5">Kategori</span>
                                                 <span className="text-slate-800 font-bold text-sm block" title={mappedCategory}>{mappedCategory}</span>
                                             </div>
                                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100/80">
-                                                <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-0.5">Tarih / Saat</span>
+                                                <span className="text-[9px] font-black text-slate-400 block mb-0.5">Tarih / Saat</span>
                                                 <span className="text-slate-800 font-bold text-xs block">{formatDateTime(reportDetails.createdAt || reportDetails.created_at)}</span>
                                             </div>
                                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100/80">
-                                                <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-0.5">Öncelik</span>
+                                                <span className="text-[9px] font-black text-slate-400 block mb-0.5">Öncelik</span>
                                                 <span className="text-slate-800 font-bold text-xs flex items-center gap-1.5">
-                                                    <span className={`w-2 h-2 rounded-full shrink-0 ${
-                                                        (reportDetails.priority === 'Kritik' || reportDetails.priority === 'kritik') ? 'bg-[#7f1d1d] shadow-sm shadow-red-950/40 animate-pulse' :
-                                                        (reportDetails.priority === 'Yüksek' || reportDetails.priority === 'yüksek') ? 'bg-red-600' :
-                                                        (reportDetails.priority === 'Orta' || reportDetails.priority === 'orta') ? 'bg-orange-500' :
-                                                        (reportDetails.priority === 'Düşük' || reportDetails.priority === 'düşük') ? 'bg-yellow-500 shadow-sm shadow-yellow-500/20' : 'bg-slate-400'
-                                                    }`} />
+                                                    <span className={`w-2 h-2 rounded-full shrink-0 ${getRiskDotColor(reportDetails.priority)} ${normalizeRiskLevel(reportDetails.priority) === 'Kritik' ? 'shadow-sm shadow-red-950/40 animate-pulse' : ''}`} />
                                                     <span>{reportDetails.priority || 'Belirsiz'}</span>
                                                 </span>
                                             </div>
                                         </div>
 
                                         <div>
-                                            <span className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] block mb-1.5 pl-1">Bildirim Açıklaması</span>
+                                            <span className="text-[9px] font-black text-slate-400 tracking-[0.2em] block mb-1.5 pl-1">Bildirim Açıklaması</span>
                                             <div className="text-slate-600 leading-relaxed text-xs bg-slate-50/70 p-5 rounded-2xl border border-slate-100 font-medium min-h-[140px] max-h-72 overflow-y-auto custom-scrollbar whitespace-pre-wrap">
                                                 {reportDetails.description}
                                             </div>
@@ -773,6 +781,34 @@ export default function PublicEthicsPortalPage() {
                         </div>
                     </div>
                 </div>
+
+                {/* Chat File Upload Modal */}
+                <Modal
+                    isOpen={isChatUploadModalOpen}
+                    onClose={() => setIsChatUploadModalOpen(false)}
+                    title="Kanıt / Belge Ekle"
+                    size="md"
+                    footer={
+                        <div className="flex justify-end gap-2 w-full">
+                            <Button variant="secondary" onClick={() => setIsChatUploadModalOpen(false)}>
+                                Kapat
+                            </Button>
+                            <Button variant="primary" onClick={() => setIsChatUploadModalOpen(false)}>
+                                Seçimi Onayla
+                            </Button>
+                        </div>
+                    }
+                >
+                    <FileUpload
+                        key={chatUploadKey}
+                        multiple={true}
+                        maxSizeMB={5}
+                        accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                        label="Mesaja Eklenecek Kanıt Dosyaları"
+                        description="PDF, Word, Excel veya görsel dosyaları buraya bırakın ya da tıklayarak seçin"
+                        onFileSelect={(files) => setChatFile(files)}
+                    />
+                </Modal>
             </div>
         );
     }

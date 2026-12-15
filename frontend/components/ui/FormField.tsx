@@ -10,13 +10,13 @@ type FormFieldProps = {
 
 const FormField: React.FC<FormFieldProps> = ({ label, required, children, error, className = '' }) => {
     return (
-        <div className={`form-group flex flex-col ${className}`}>
-            <label className="form-label text-sm font-medium text-slate-700 mb-1.5 flex items-center gap-1">
+        <div className={`flex flex-col w-full ${className}`}>
+            <label className={`block text-xs font-semibold leading-5 mb-1.5 ${error ? 'text-rose-600' : 'text-slate-700'}`}>
                 {label}
-                {required && <span className="text-red-500">*</span>}
+                {required && !label.trim().endsWith('*') && <span className="text-rose-500 ml-0.5">*</span>}
             </label>
             {children}
-            {error && <span className="text-xs text-red-500 mt-1">{error}</span>}
+            {error && <span className="text-xs font-medium text-rose-500 mt-1">{error}</span>}
         </div>
     );
 };

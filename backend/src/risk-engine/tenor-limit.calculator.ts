@@ -8,7 +8,7 @@ import { RiskCalculationResult } from './risk-engine.types';
  * Mevzuat Dayanağı:
  * - 6361 sayılı Kanun m.39 & TFŞ Yönetmeliği m.18
  * - Yürürlük Tarihi: 30/05/2025 Güncel Yönetmelik
- * - Kural: Konut ve çatılı işyeri finansmanlarında azami vade 120 ay, taşıt finansmanlarında azami vade 60 aydır.
+ * - Kural: Konut ve çatılı iş yeri finansmanlarında azami vade 120 ay, taşıt finansmanlarında azami vade 60 aydır.
  */
 @Injectable()
 export class TenorLimitCalculator {
@@ -17,19 +17,21 @@ export class TenorLimitCalculator {
     async calculate(): Promise<RiskCalculationResult> {
         const sozlesmeler = await this.prisma.sozlesme.findMany({
             where: { durum: 'AKTIF' },
+            include: { musteri: { select: { segment: true } } },
         });
 
         let konutIhlalSayisi = 0;
         let tasitIhlalSayisi = 0;
 
         sozlesmeler.forEach((s: any) => {
-            const tur = String(s.sozlesme_turu || s.tur || '').toUpperCase();
-            const vade = s.vade || 0;
+            const tur = String(s.sozlesme_turu || s.tur || s.musteri?.segment || '').toLocaleUpperCase('tr-TR');
+            const vade = Number(s.vade || 0);
 
-            if ((tur.includes('KONUT') || tur.includes('ISYERI') || tur.includes('İŞYERİ')) && vade > 120) {
+            if (tur.includes('TASIT') || tur.includes('TAŞIT') || tur.includes('OTO')) {
+                if (vade > 60) tasitIhlalSayisi++;
+            } else if (vade > 120) {
+                // Konut / işyeri veya genel TFŞ sözleşmelerinde 120 ay üstü her durumda yasal sınır ihlalidir
                 konutIhlalSayisi++;
-            } else if ((tur.includes('TASIT') || tur.includes('TAŞIT') || tur.includes('OTO')) && vade > 60) {
-                tasitIhlalSayisi++;
             }
         });
 

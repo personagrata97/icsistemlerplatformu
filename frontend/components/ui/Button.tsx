@@ -2,7 +2,7 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-    variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline';
+    variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline' | 'success' | 'warning' | 'info' | 'view';
     size?: 'sm' | 'md' | 'lg';
     isLoading?: boolean;
     leftIcon?: React.ReactNode;
@@ -20,19 +20,16 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     disabled,
     ...props
 }, ref) => {
-    // Referans tasarıma (Yeni Denetim butonu) uygun base class'lar
-    // rounded-2xl -> rounded-lg
-    // font-black -> font-semibold
-    // uppercase -> kaldırıldı (daha modern görünüm)
     const baseClasses = "inline-flex items-center justify-center font-semibold transition-all active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none rounded-lg";
 
-    const variants = {
-        // btn-primary ile birebir eşleşme
+    const variants: Record<string, string> = {
         primary: "bg-[#009c45] hover:bg-[#007a36] text-white shadow-md hover:shadow-lg hover:shadow-green-900/20",
-
-        // Diğer varyantlar da uyumlu hale getirildi ama şu an odak primary
+        success: "bg-[#009c45] hover:bg-[#007a36] text-white shadow-md hover:shadow-lg hover:shadow-green-900/20",
         secondary: "bg-white text-slate-700 border border-slate-200 hover:border-slate-300 hover:bg-slate-50 shadow-sm",
         danger: "bg-red-600 hover:bg-red-700 text-white shadow-md hover:shadow-red-900/20",
+        warning: "bg-amber-500 hover:bg-amber-600 text-white shadow-md hover:shadow-amber-900/20",
+        info: "bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-blue-900/20",
+        view: "bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-blue-900/20",
         ghost: "bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100 shadow-none",
         outline: "bg-transparent border border-slate-300 text-slate-700 hover:border-slate-400 hover:text-slate-900 shadow-none"
     };
@@ -43,10 +40,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
         lg: 'h-10 px-6 text-base gap-2.5',
     };
 
+    const resolvedVariant = variants[variant] || variants.secondary;
+    const resolvedSize = sizes[size] || sizes.md;
+
     return (
         <button
             ref={ref}
-            className={`${baseClasses} ${variants[variant]} ${sizes[size]} ${className}`}
+            className={`${baseClasses} ${resolvedVariant} ${resolvedSize} ${className}`}
             disabled={disabled || isLoading}
             {...props}
         >

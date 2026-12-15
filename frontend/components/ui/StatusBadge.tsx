@@ -1,4 +1,5 @@
 import React from 'react';
+import { normalizeRiskLevel, getRiskSoftBadgeClass } from '@/lib/risk-colors';
 
 export type BadgeType = 'status' | 'risk' | 'priority' | 'result' | 'control' | 'plan-type' | 'activity-status' | 'severity' | 'approval';
 
@@ -15,14 +16,14 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     className = '',
     size = 'md'
 }) => {
-    if (!value) return <span className="text-slate-300 font-mono">-</span>;
+    if (!value) return <span className="text-slate-300 tabular-nums">-</span>;
 
     const strValue = typeof value === 'string' ? value : String(value);
     const normalizedValue = strValue.trim();
-    const upperVal = normalizedValue.toUpperCase();
+    const upperVal = normalizedValue.toLocaleUpperCase('tr-TR');
     let badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
 
-    // Robust Fix for Turkish Character Encoding Issues
+    // Türkçe karakter bozulması için düzeltme
     let displayValue = normalizedValue
         .replace(/d.s.k/gi, 'Düşük')
         .replace(/y.ksek/gi, 'Yüksek')
@@ -31,92 +32,114 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
         .replace(/.nceleniyor/gi, 'İnceleniyor');
 
     if (displayValue.includes('?') && (type === 'risk' || type === 'priority' || type === 'severity')) {
-        if (displayValue.toLowerCase().startsWith('d')) displayValue = 'Düşük';
-        if (displayValue.toLowerCase().startsWith('y')) displayValue = 'Yüksek';
+        if (displayValue.toLocaleLowerCase('tr-TR').startsWith('d')) displayValue = 'Düşük';
+        if (displayValue.toLocaleLowerCase('tr-TR').startsWith('y')) displayValue = 'Yüksek';
     }
 
-    // Direct Risk Level & Color Codes (RED, YELLOW, GREEN)
-    if (upperVal === 'RED' || upperVal === 'KRITIK' || upperVal === 'KRİTİK') {
-        badgeClass = 'bg-rose-100 text-rose-700 border-rose-200';
-    } else if (upperVal === 'YELLOW' || upperVal === 'ORTA' || upperVal === 'BEKLEMEDE' || upperVal === 'ONAY BEKLİYOR') {
-        badgeClass = 'bg-amber-100 text-amber-700 border-amber-200';
-    } else if (upperVal === 'GREEN' || upperVal === 'DÜŞÜK' || upperVal === 'DUSUK' || upperVal === 'ONAYLANDI' || upperVal === 'TAMAMLANDI' || upperVal === 'KAPALI') {
-        badgeClass = 'bg-emerald-100 text-emerald-700 border-emerald-200';
-    } else if (type === 'status' || type === 'approval') {
-        switch (normalizedValue) {
-            case 'Taslak':
-            case 'İptal':
-            case 'İptal Edildi':
-            case 'Silindi':
-                badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
-                break;
-            case 'Revizyon Gerekli':
-            case 'İnceleniyor':
-            case 'Devam Ediyor':
-            case 'Onay Bekliyor':
-            case 'Beklemede':
-            case 'Bekliyor':
-            case 'Doğrulama Bekliyor':
-            case 'Kısmen Mutabık':
-                badgeClass = 'bg-amber-100 text-amber-700 border-amber-200';
-                break;
-            case 'Planlandı':
-            case 'Gözden Geçirme':
-            case 'Tebliğ Edildi':
-                badgeClass = 'bg-purple-100 text-purple-700 border-purple-200';
-                break;
-            case 'Tamamlandı':
-            case 'Kapalı':
-            case 'Kapalı (Mutabık Değil)':
-            case 'Onaylandı':
-            case 'Mutabık':
-            case 'Aktif':
-            case 'AKTIF':
-            case 'Aktif Sözleşme':
-                badgeClass = 'bg-emerald-100 text-emerald-700 border-emerald-200';
-                break;
-            case 'Açık':
-            case 'Gönderildi':
-            case 'Takip Ediliyor':
-            case 'Birim Yanıtladı':
-                badgeClass = 'bg-blue-100 text-blue-700 border-blue-200';
-                break;
-            case 'Red':
-            case 'Reddedildi':
-            case 'Reddedilen':
-            case 'Silindi':
-            case 'Takipte':
-            case 'TAKIPTE':
-            case 'Takip / NPL':
-            case 'Takip':
-            case 'Gecikmiş':
-            case 'İhlal':
-                badgeClass = 'bg-rose-100 text-rose-700 border-rose-200';
-                break;
-            default:
-                badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
-        }
-    } else if (type === 'risk' || type === 'priority' || type === 'control' || type === 'severity') {
-        const lower = normalizedValue.toLowerCase();
-        if (lower.includes('kritik') || lower === 'red') {
-            badgeClass = 'bg-rose-100 text-rose-700 border-rose-200';
-            displayValue = 'Kritik';
-        } else if (lower.includes('yüksek') || lower.includes('yuksek')) {
-            badgeClass = 'bg-orange-100 text-orange-700 border-orange-200';
-            displayValue = 'Yüksek';
-        } else if (lower.includes('orta') || lower === 'yellow') {
-            badgeClass = 'bg-amber-100 text-amber-700 border-amber-200';
-            displayValue = 'Orta';
-        } else if (lower.includes('düşük') || lower.includes('dusuk') || lower === 'green') {
-            badgeClass = 'bg-emerald-100 text-emerald-700 border-emerald-200';
-            displayValue = 'Düşük';
+    const isRiskType = type === 'risk' || type === 'priority' || type === 'severity' || type === 'control';
+    const trafficMappedRisk =
+        upperVal === 'RED' ? 'Kritik'
+        : upperVal === 'YELLOW' ? 'Orta'
+        : upperVal === 'GREEN' ? 'Düşük'
+        : null;
+
+    if (isRiskType) {
+        const lower = displayValue.toLocaleLowerCase('tr-TR');
+        const resolvedLevel = trafficMappedRisk || normalizeRiskLevel(displayValue);
+        if (resolvedLevel) {
+            badgeClass = getRiskSoftBadgeClass(resolvedLevel);
+            displayValue = resolvedLevel;
         } else if (type === 'control') {
             if (lower === 'güçlü') {
                 badgeClass = 'bg-emerald-100 text-emerald-700 border-emerald-200';
                 displayValue = 'Güçlü';
             } else if (lower === 'zayıf') {
-                badgeClass = 'bg-rose-100 text-rose-700 border-rose-200';
+                badgeClass = 'bg-red-100 text-red-700 border-red-200';
                 displayValue = 'Zayıf';
+            }
+        }
+    } else if (type === 'status' || type === 'approval') {
+        const directRiskLevel = normalizeRiskLevel(displayValue);
+        if (directRiskLevel) {
+            badgeClass = getRiskSoftBadgeClass(directRiskLevel);
+            displayValue = directRiskLevel;
+        } else if (upperVal === 'RED') {
+            badgeClass = getRiskSoftBadgeClass('Kritik');
+        } else if (upperVal === 'YELLOW') {
+            badgeClass = getRiskSoftBadgeClass('Düşük');
+        } else if (upperVal === 'GREEN' || upperVal === 'ONAYLANDI' || upperVal === 'TAMAMLANDI' || upperVal === 'KAPALI') {
+            badgeClass = 'bg-emerald-100 text-emerald-700 border-emerald-200';
+        } else if (upperVal === 'BEKLEMEDE' || upperVal === 'ONAY BEKLİYOR') {
+            badgeClass = 'bg-amber-100 text-amber-700 border-amber-200';
+        } else {
+            switch (normalizedValue) {
+                case 'Taslak':
+                case 'İptal':
+                case 'İptal Edildi':
+                case 'Silindi':
+                    badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
+                    break;
+                case 'Revizyon Gerekli':
+                case 'Revizyon':
+                case 'Revizyon Bekliyor':
+                case 'Revizyon İstendi':
+                case 'Revize İste':
+                case 'İnceleniyor':
+                case 'İnceleme Bekliyor':
+                case 'Kontrol Bekliyor':
+                case 'Gözetim Kontrolünde':
+                case 'Devam Ediyor':
+                case 'Devam':
+                case 'Onay Bekliyor':
+                case 'Beklemede':
+                case 'Bekliyor':
+                case 'Doğrulama Bekliyor':
+                case 'Kısmen Mutabık':
+                case 'Kısmen Başarılı':
+                    badgeClass = 'bg-amber-100 text-amber-700 border-amber-200';
+                    break;
+                case 'Planlandı':
+                case 'Gözden Geçirme':
+                case 'Tebliğ Edildi':
+                    badgeClass = 'bg-purple-100 text-purple-700 border-purple-200';
+                    break;
+                case 'Tamamlandı':
+                case 'Kapalı':
+                case 'Kapalı (Mutabık Değil)':
+                case 'Onaylandı':
+                case 'Mutabık':
+                case 'Uygun':
+                case 'Başarılı':
+                case 'Aktif':
+                case 'AKTIF':
+                case 'Aktif Sözleşme':
+                    badgeClass = 'bg-emerald-100 text-emerald-700 border-emerald-200';
+                    break;
+                case 'Açık':
+                case 'Gönderildi':
+                case 'Gözden Geçirildi':
+                case 'Müdür Onayında':
+                case 'Yönetici Onayında':
+                case 'Takip Ediliyor':
+                case 'Birim Yanıtladı':
+                    badgeClass = 'bg-blue-100 text-blue-700 border-blue-200';
+                    break;
+                case 'Red':
+                case 'Reddedildi':
+                case 'Reddedilen':
+                case 'Başarısız':
+                case 'Bulgu Oluştu':
+                case 'Takipte':
+                case 'TAKIPTE':
+                case 'Takip / NPL':
+                case 'Takip':
+                case 'Gecikmiş':
+                case 'Tarihi Geçmiş':
+                case 'İhlal':
+                    badgeClass = 'bg-rose-100 text-rose-700 border-rose-200';
+                    break;
+                default:
+                    badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
             }
         }
     } else if (type === 'result') {

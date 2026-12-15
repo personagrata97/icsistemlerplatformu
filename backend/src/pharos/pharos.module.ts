@@ -7,7 +7,7 @@ import { EmailModule } from '../email/email.module';
 @Module({
     imports: [EmailModule],
     controllers: [PharosController],
-    providers: [PharosService, PrismaService],
+    providers: [PharosService],
     exports: [PharosService],
 })
 export class PharosModule { }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../audit/audit-log.service';
 
@@ -41,13 +41,42 @@ export class AdminService {
     }
 
     async createRole(data: { code: string; name: string; description?: string }, user?: any) {
+        const normalizedCode = (data.code || '').trim().toUpperCase();
+        const normalizedName = (data.name || '').trim();
+        if (!normalizedCode || !normalizedName) {
+            throw new BadRequestException('Rol kodu ve rol adı zorunludur.');
+        }
+
+        const existing = await this.db.role.findFirst({
+            where: {
+                OR: [
+                    { code: normalizedCode },
+                    { name: normalizedName }
+                ]
+            }
+        });
+        if (existing) {
+            throw new BadRequestException(
+                existing.isDeleted
+                    ? `"${existing.name}" (${existing.code}) rolü Geri Dönüşüm Kutusunda mevcuttur. Yeni oluşturmak yerine geri yükleyebilirsiniz.`
+                    : `"${existing.name}" (${existing.code}) adında veya kodunda bir rol zaten mevcut.`
+            );
+        }
+
         const role = await this.db.role.create({
             data: {
-                code: data.code.toUpperCase(),
-                name: data.name,
-                description: data.description,
+                code: normalizedCode,
+                name: normalizedName,
+                description: data.description?.trim() || '',
                 isSystem: false,
                 isDeleted: false
+            },
+            include: {
+                permissions: {
+                    include: {
+                        permission: true
+                    }
+                }
             }
         });
 
@@ -78,8 +107,8 @@ export class AdminService {
 
     async deleteRole(id: string, user?: any, reason?: string) {
         const role = await this.db.role.findUnique({ where: { id } });
-        if (!role) throw new Error('Rol bulunamadı');
-        if (role.isSystem) throw new Error('Sistem rolleri silinemez');
+        if (!role) throw new NotFoundException('Rol bulunamadı');
+        if (role.isSystem) throw new BadRequestException('Sistem rolleri silinemez');
 
         const performerName = user?.displayName || user?.username || 'Sistem Yöneticisi';
 
@@ -106,8 +135,8 @@ export class AdminService {
 
     async restoreRole(id: string, user?: any) {
         const role = await this.db.role.findUnique({ where: { id } });
-        if (!role) throw new Error('Rol bulunamadı');
-        if (!role.isDeleted) throw new Error('Bu rol zaten aktif durumda');
+        if (!role) throw new NotFoundException('Rol bulunamadı');
+        if (!role.isDeleted) throw new BadRequestException('Bu rol zaten aktif durumda');
 
         const performerName = user?.displayName || user?.username || 'Sistem Yöneticisi';
 
@@ -117,6 +146,13 @@ export class AdminService {
                 isDeleted: false,
                 deletedAt: null,
                 deletedBy: null
+            },
+            include: {
+                permissions: {
+                    include: {
+                        permission: true
+                    }
+                }
             }
         });
 
@@ -133,29 +169,41 @@ export class AdminService {
 
     async updateRolePermissions(roleId: string, permissions: { permissionId: string; scope: string }[], user?: any) {
         const role = await this.prisma.role.findUnique({ where: { id: roleId } });
-        
-        // Clear existing permissions
-        await this.prisma.rolePermission.deleteMany({
-            where: { roleId }
-        });
+        if (!role) throw new NotFoundException('Rol bulunamadı');
 
-        // Add new permissions
-        const result = await this.prisma.rolePermission.createMany({
-            data: permissions.map(p => ({
-                roleId,
-                permissionId: p.permissionId,
-                scope: p.scope || 'ALL'
-            }))
+        const safePermissions = Array.isArray(permissions) ? permissions : [];
+
+        // Sistem ADMIN rolünün tam yetkisinin boşaltılmasını engelle (Sistem kilitlenme koruması)
+        if (role.code === 'ADMIN' && safePermissions.length === 0) {
+            throw new BadRequestException('Sistem Yöneticisi (ADMIN) rolünün tüm yetkileri kaldırılamaz.');
+        }
+
+        const result = await this.prisma.$transaction(async (tx) => {
+            await tx.rolePermission.deleteMany({
+                where: { roleId }
+            });
+
+            if (safePermissions.length === 0) {
+                return { count: 0 };
+            }
+
+            return tx.rolePermission.createMany({
+                data: safePermissions.map(p => ({
+                    roleId,
+                    permissionId: p.permissionId,
+                    scope: p.scope || 'ALL'
+                }))
+            });
         });
 
         const performerName = user?.displayName || user?.username || 'Sistem Yöneticisi';
         await this.auditLogService.createLog({
             user: performerName,
-            action: 'ROL_YETKILERI_GUNCELLESTI',
-            details: `"${role?.name || roleId}" rolüne ait yetkiler güncellendi. Toplam ${permissions.length} yetki atandı.`,
+            action: 'ROL_YETKILERI_GUNCELLENDI',
+            details: `"${role?.name || roleId}" rolüne ait yetkiler güncellendi. Toplam ${safePermissions.length} yetki atandı.`,
             targetType: 'Role',
             targetId: roleId,
-            changeData: JSON.stringify(permissions)
+            changeData: JSON.stringify(safePermissions)
         });
 
         return result;
@@ -194,34 +242,71 @@ export class AdminService {
     }
 
     async updateUserRoles(userId: string, roleIds: string[], user?: any) {
-        const targetUser = await this.prisma.user.findUnique({ where: { id: userId } });
-        
-        await this.prisma.userRole.deleteMany({
-            where: { userId }
+        const targetUser = await this.prisma.user.findUnique({
+            where: { id: userId },
+            include: { roles: { include: { role: true } } },
+        });
+        if (!targetUser) throw new NotFoundException('Kullanıcı bulunamadı');
+
+        const safeRoleIds = Array.isArray(roleIds) ? Array.from(new Set(roleIds)) : [];
+        const newRoles = await this.prisma.role.findMany({
+            where: { id: { in: safeRoleIds }, isDeleted: false },
+            select: { id: true, code: true, name: true },
+        });
+        if (newRoles.length !== safeRoleIds.length) {
+            throw new BadRequestException('Geçersiz veya silinmiş rol kimliği (roleId) tespit edildi.');
+        }
+
+        const targetHadAdmin = targetUser.roles.some((ur) => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(ur.role.code));
+        const targetWillHaveAdmin = newRoles.some((r) => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(r.code));
+        const actorId = user?.id || user?.userId || user?.sub;
+
+        // Kendi yöneticilik yetkisini yanlışlıkla kaldırmasını engelle
+        if (actorId && actorId === userId && targetHadAdmin && !targetWillHaveAdmin) {
+            throw new ForbiddenException('Kendi Sistem Yöneticisi yetkinizi kaldıramazsınız (Oturum kilitlenme koruması).');
+        }
+
+        // Sistemdeki son aktif ADMIN kullanıcısının yetkisinin alınmasını engelle
+        if (targetHadAdmin && !targetWillHaveAdmin) {
+            const otherActiveAdmins = await this.prisma.userRole.count({
+                where: {
+                    userId: { not: userId },
+                    user: { isActive: true, isDeleted: false },
+                    role: { code: { in: ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'] }, isDeleted: false },
+                },
+            });
+            if (otherActiveAdmins === 0) {
+                throw new BadRequestException('Sistemde en az bir aktif Sistem Yöneticisi bulunmalıdır.');
+            }
+        }
+
+        const result = await this.prisma.$transaction(async (tx) => {
+            await tx.userRole.deleteMany({
+                where: { userId }
+            });
+
+            if (safeRoleIds.length === 0) {
+                return { count: 0 };
+            }
+
+            return tx.userRole.createMany({
+                data: newRoles.map(r => ({
+                    userId,
+                    roleId: r.id
+                }))
+            });
         });
 
-        const result = await this.prisma.userRole.createMany({
-            data: roleIds.map(roleId => ({
-                userId,
-                roleId
-            }))
-        });
-
-        // Fetch assigned roles names for clear details
-        const roles = await this.prisma.role.findMany({
-            where: { id: { in: roleIds } },
-            select: { name: true }
-        });
-        const roleNames = roles.map(r => r.name).join(', ');
+        const roleNames = newRoles.map(r => r.name).join(', ');
 
         const performerName = user?.displayName || user?.username || 'Sistem Yöneticisi';
         await this.auditLogService.createLog({
             user: performerName,
             action: 'KULLANICI_ROLLERINI_GUNCELLE',
-            details: `"${targetUser?.displayName || targetUser?.username || userId}" kullanıcısının rolleri güncellendi. Yeni Roller: ${roleNames || 'Hiçbiri'}`,
+            details: `"${targetUser.displayName || targetUser.username || userId}" kullanıcısının rolleri güncellendi. Yeni Roller: ${roleNames || 'Hiçbiri'}`,
             targetType: 'User',
             targetId: userId,
-            changeData: JSON.stringify(roleIds)
+            changeData: JSON.stringify(safeRoleIds)
         });
 
         return result;

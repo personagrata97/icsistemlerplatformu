@@ -5,8 +5,9 @@ import { Shield, ChevronDown, UserCog } from 'lucide-react';
 import { useState } from 'react';
 
 export default function DevRoleSwitcher() {
+    if (process.env.NODE_ENV !== 'development') return null;
+
     const { user, setRoles } = useAuth();
-    // const router = useRouter(); // Navigasyon yerine hard reload kullanacağız
     const [isOpen, setIsOpen] = useState(false);
 
     if (!user || !setRoles) return null;

@@ -19,12 +19,12 @@ import { PrismaService } from '../prisma.service';
 export class AuditAccessLogInterceptor implements NestInterceptor {
     private readonly logger = new Logger(AuditAccessLogInterceptor.name);
 
-    // Loglama yapılacak endpoint pattern'leri
+    // Loglama yapılacak endpoint pattern'leri (global /api/v1 önekine dayanıklı)
     private readonly sensitivePatterns = [
-        { pattern: /^\/audit\/findings\/[^\/]+$/, targetType: 'Finding' },
-        { pattern: /^\/audit\/ethics\/reports/, targetType: 'EthicsReport' },
-        { pattern: /^\/audit\/staff\/[^\/]+$/, targetType: 'Staff' },
-        { pattern: /^\/audit\/[^\/]+$/, targetType: 'Audit' },
+        { pattern: /^\/audit\/findings\/(?!summary|stats|export|bulk)[^\/]+$/, targetType: 'Finding' },
+        { pattern: /^\/audit\/ethics\/reports(?:\/[^\/]+)?$/, targetType: 'EthicsReport' },
+        { pattern: /^\/audit\/staff\/(?!summary|stats|deleted|export)[^\/]+$/, targetType: 'Staff' },
+        { pattern: /^\/audit\/(?!findings|staff|ethics|logs|trash|stats|executive|universe|plans|quality|timesheets|combined-assurance)[^\/]+$/, targetType: 'Audit' },
     ];
 
     constructor(private prisma: PrismaService) { }
@@ -37,7 +37,8 @@ export class AuditAccessLogInterceptor implements NestInterceptor {
             return next.handle();
         }
 
-        const url = request.url?.split('?')[0]; // Query string'i temizle
+        const rawUrl = (request.url || '').split('?')[0];
+        const url = rawUrl.replace(/^\/api\/v\d+(?=\/)/, '');
         const user = request.user;
 
         // Hassas endpoint mi kontrol et

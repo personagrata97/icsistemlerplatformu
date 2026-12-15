@@ -96,31 +96,14 @@ describe('ScenarioEngineService', () => {
             expect(mockPrisma.gunlukRiskOzet.upsert).toHaveBeenCalled();
         });
 
-        it('should create continuous audit finding if risk level is RED and continuous audit exists', async () => {
+        it('should preserve 3-Lines isolation and NOT directly write Audit/Finding records on RED scenario results', async () => {
             mockPrisma.senaryo.findMany.mockResolvedValue([{ senaryo_kodu: 'SC-1', parametreler: {} }]);
             mockRiskEngine.calculateAllKpis.mockResolvedValue([{ kpi_kodu: 'KPI-3', deger: 85, risk_seviyesi: 'RED' }]);
 
-            // Mock continuous audit already exists
-            mockPrisma.audit.findFirst.mockResolvedValue({ id: 'audit-123' });
-            // Mock finding does not exist yet
-            mockPrisma.finding.findFirst.mockResolvedValue(null);
-
             await service.runAllScenarios();
 
+            expect(mockPrisma.gunlukRiskOzet.upsert).toHaveBeenCalledTimes(1);
             expect(mockPrisma.audit.create).not.toHaveBeenCalled();
-            expect(mockPrisma.finding.create).toHaveBeenCalled();
-        });
-
-        it('should not create continuous audit finding if finding already exists', async () => {
-            mockPrisma.senaryo.findMany.mockResolvedValue([{ senaryo_kodu: 'SC-1', parametreler: {} }]);
-            mockRiskEngine.calculateAllKpis.mockResolvedValue([{ kpi_kodu: 'KPI-3', deger: 85, risk_seviyesi: 'RED' }]);
-
-            mockPrisma.audit.findFirst.mockResolvedValue({ id: 'audit-123' });
-            // Mock finding exists
-            mockPrisma.finding.findFirst.mockResolvedValue({ id: 'finding-123' });
-
-            await service.runAllScenarios();
-
             expect(mockPrisma.finding.create).not.toHaveBeenCalled();
         });
     });

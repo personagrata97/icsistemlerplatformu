@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { checkRole, ROLES } from '@/lib/auth-constants';
 import {
     LayoutDashboard,
     Target,
@@ -12,20 +13,23 @@ import {
     ShieldCheck,
     AlertOctagon,
     FileBarChart,
-    Award,
     BookOpen,
     Send,
     Shield,
     Building2,
-    CheckSquare
+    CheckSquare,
+    UserCircle
 } from 'lucide-react';
 
 export default function ControlSidebar() {
     const pathname = usePathname();
-    const { user } = useAuth();
-    const isUnitUser = user?.roles?.includes('BIRIM_KULLANICISI');
+    const { hasRole } = useAuth();
 
-    const isActive = (path: string) => pathname === path || (path !== '/control' && pathname.startsWith(path));
+    const isControlStaff = checkRole(hasRole, ROLES.CONTROL_ALL);
+    const isControlManager = checkRole(hasRole, ROLES.CONTROL_MANAGER);
+    const isUnit = checkRole(hasRole, ROLES.UNIT);
+
+    const isActive = (path: string) => pathname === path || (path !== '/control' && pathname.startsWith(`${path}/`) || pathname === path);
 
     return (
         <aside className="sidebar flex flex-col h-screen overflow-hidden bg-white border-r shadow-sm z-50">
@@ -34,57 +38,69 @@ export default function ControlSidebar() {
             </div>
 
             <div className="sidebar-content flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent hover:scrollbar-thumb-gray-300">
-                <ul className="nav-links space-y-2 px-2 py-3">
-                    {/* BİRİM PORTALI */}
-                    <li>
-                        <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">BİRİM PORTALI</div>
-                        <ul className="space-y-1">
-                            <li className="nav-item">
-                                <Link href="/control/unit" className={`nav-link ${pathname === '/control/unit' ? 'active' : ''}`}>
-                                    <Building2 size={18} />
-                                    <span>Birim Paneli</span>
-                                </Link>
-                            </li>
-                            <li className="nav-item">
-                                <Link href="/control/unit/deficiencies" className={`nav-link ${isActive('/control/unit/deficiencies') ? 'active' : ''}`}>
-                                    <CheckSquare size={18} />
-                                    <span>Birim Eksiklikleri & Aksiyonlar</span>
-                                </Link>
-                            </li>
-                        </ul>
-                    </li>
-
-                    {/* Show remaining management menus if NOT pure BIRIM_KULLANICISI */}
-                    {!isUnitUser && (
-                        <>
-                            {/* 1. YÖNETİM & ANALİZ */}
-                            <li className="pt-2 border-t border-slate-100">
-                                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">YÖNETİM & ANALİZ</div>
-                                <ul className="space-y-1">
-                                    <li className="nav-item">
-                                        <Link href="/control" className={`nav-link ${pathname === '/control' ? 'active' : ''}`}>
-                                            <LayoutDashboard size={18} />
-                                            <span>Ana Panel</span>
-                                        </Link>
-                                    </li>
+                <ul className="nav-links space-y-2 px-2 py-2">
+                    {/* 1. YÖNETİM & ANALİZ / BİRİM PORTALI (AuditSidebar ile birebir rol ayrımı) */}
+                    {(isControlStaff || isUnit) && (
+                        <li>
+                            <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">
+                                {isUnit && !isControlStaff ? 'BİRİM PORTALI' : 'YÖNETİM & ANALİZ'}
+                            </div>
+                            <ul className="space-y-1">
+                                <li className="nav-item">
+                                    <Link
+                                        href={isUnit && !isControlStaff ? '/control/unit' : '/control'}
+                                        className={`nav-link ${(pathname === '/control/unit' || (pathname === '/control' && isControlStaff)) ? 'active' : ''}`}
+                                    >
+                                        <LayoutDashboard size={18} />
+                                        <span>{isUnit && !isControlStaff ? 'Özet Görünüm' : 'Ana Panel'}</span>
+                                    </Link>
+                                </li>
+                                <li className="nav-item">
+                                    <Link href="/control/profile" className={`nav-link ${isActive('/control/profile') ? 'active' : ''}`}>
+                                        <UserCircle size={18} />
+                                        <span>Çalışma Alanım</span>
+                                    </Link>
+                                </li>
+                                {isControlStaff && (isControlManager || hasRole('EXECUTIVE')) && (
                                     <li className="nav-item">
                                         <Link href="/control/executive" className={`nav-link ${isActive('/control/executive') ? 'active' : ''}`}>
                                             <Target size={18} />
                                             <span>Yönetici Paneli</span>
                                         </Link>
                                     </li>
+                                )}
+                                {isControlStaff && (
                                     <li className="nav-item">
                                         <Link href="/control/staff" className={`nav-link ${isActive('/control/staff') ? 'active' : ''}`}>
                                             <Users size={18} />
-                                            <span>Denetçi Kadrosu (BKS)</span>
+                                            <span>İç Kontrol Ekibi</span>
                                         </Link>
                                     </li>
-                                </ul>
-                            </li>
+                                )}
+                            </ul>
+                        </li>
+                    )}
 
-                            {/* 2. KONTROL ÇERÇEVESİ & İZLEME */}
-                            <li className="pt-2 border-t border-slate-100">
-                                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">KONTROL ÇERÇEVESİ & İZLEME</div>
+                    {/* BİRİM KULLANICISI EKRANLARI */}
+                    {(!isControlStaff && isUnit) && (
+                        <li className="pt-1.5 border-t border-gray-100">
+                            <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Kontrol İşlemleri</div>
+                            <ul className="space-y-1">
+                                <li className="nav-item">
+                                    <Link href="/control/unit/deficiencies" className={`nav-link ${isActive('/control/unit/deficiencies') ? 'active' : ''}`}>
+                                        <CheckSquare size={18} />
+                                        <span>Eksiklikler (Aksiyonlarım)</span>
+                                    </Link>
+                                </li>
+                            </ul>
+                        </li>
+                    )}
+
+                    {/* 2. KONTROL ÇERÇEVESİ & İZLEME */}
+                    {isControlStaff && (
+                        <>
+                            <li className="pt-1.5 border-t border-gray-100">
+                                <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Kontrol Çerçevesi</div>
                                 <ul className="space-y-1">
                                     <li className="nav-item">
                                         <Link href="/control/inventory" className={`nav-link ${isActive('/control/inventory') ? 'active' : ''}`}>
@@ -107,9 +123,9 @@ export default function ControlSidebar() {
                                 </ul>
                             </li>
 
-                            {/* 3. EKSİKLİK, MUTABAKAT & AKSİYONLAR */}
-                            <li className="pt-2 border-t border-slate-100">
-                                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">EKSİKLİK & AKSİYONLAR</div>
+                            {/* 3. EKSİKLİK & RAPORLAMA */}
+                            <li className="pt-1.5 border-t border-gray-100">
+                                <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Eksiklik & Raporlama</div>
                                 <ul className="space-y-1">
                                     <li className="nav-item">
                                         <Link href="/control/deficiencies" className={`nav-link ${isActive('/control/deficiencies') ? 'active' : ''}`}>
@@ -132,9 +148,9 @@ export default function ControlSidebar() {
                                 </ul>
                             </li>
 
-                            {/* 4. EĞİTİM & YETKİNLİK */}
-                            <li className="pt-2 border-t border-slate-100">
-                                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">EĞİTİM & YETKİNLİK</div>
+                            {/* 4. YETKİNLİK & EĞİTİM */}
+                            <li className="pt-1.5 border-t border-gray-100">
+                                <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Yetkinlik & Eğitim</div>
                                 <ul className="space-y-1">
                                     <li className="nav-item">
                                         <Link href="/control/skills" className={`nav-link ${isActive('/control/skills') ? 'active' : ''}`}>

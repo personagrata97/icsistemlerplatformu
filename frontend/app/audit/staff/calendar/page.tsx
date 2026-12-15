@@ -19,7 +19,7 @@ import { auditApi } from '@/lib/audit-api';
 import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
 import EntityIcon from '@/components/ui/EntityIcon';
@@ -29,7 +29,7 @@ function CalendarPageContent() {
     const [loading, setLoading] = useState(true);
     const [staffList, setStaffList] = useState<any[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string>('');
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [selectedStaffFilter, setSelectedStaffFilter] = useState<string[]>([]);
     const [calendarModalOpen, setCalendarModalOpen] = useState(false);
     const [selectedStaffName, setSelectedStaffName] = useState('');
@@ -64,11 +64,12 @@ function CalendarPageContent() {
             align: 'center' as const,
             sortable: true,
             render: (row: any) => {
-                const isLeave = row.status === 'İzinde';
+                const isLeave = row.status === 'İzinli' || row.status === 'İzinde';
+                const isSecondment = row.status === 'Geçici Görevlendirmede' || row.status === 'Geçici Görevlendirme';
                 return (
                     <div className="flex justify-center">
-                        <Badge variant={isLeave ? 'warning' : 'success'} size="sm">
-                            {isLeave ? 'Yıllık İzinde' : 'Aktif Görevde'}
+                        <Badge variant={isLeave ? 'warning' : isSecondment ? 'info' : 'success'} size="sm">
+                            {isLeave ? 'Yıllık İzinde' : isSecondment ? 'Geçici Görevlendirmede' : 'Aktif Görevde'}
                         </Badge>
                     </div>
                 );
@@ -80,22 +81,19 @@ function CalendarPageContent() {
             infoTooltip: 'Personelin şu anda aktif olarak atandığı veya yürüttüğü denetim görevleri.',
             sortable: true,
             render: (row: any) => {
-                if (row.status === 'İzinde') return <span className="text-gray-400 font-medium">-</span>;
+                if (row.status === 'İzinli' || row.status === 'İzinde') return <span className="text-gray-400 font-medium">-</span>;
                 
-                // Mock multiple audits for the admin user to show the edge case
                 const isMultiple = row.name.includes('Yöneticisi') || row.name.includes('Başmüfettiş');
                 
                 const audits: { name: string; variant: 'success' | 'danger' | 'warning' | 'info' | 'gray' | 'primary' | 'outline' }[] = [
-                    { name: 'Genel Müdürlük Süreç Denetimi (2026/04)', variant: 'primary' }
+                    { name: 'Tahsisat ve Teslimat Süreç Denetimi (2026/04)', variant: 'primary' }
                 ];
                 
                 if (isMultiple) {
-                    audits.push({ name: 'Bilgi Sistemleri Sızma Testi (2026/05)', variant: 'gray' });
+                    audits.push({ name: 'Tasarruf Fon Havuzu ve Çekiliş Denetimi (2026/05)', variant: 'gray' });
                     audits.push({ name: 'Mevzuat Uyum Denetimi (2026/06)', variant: 'info' });
                 }
                 
-                const maxDisplay = 2;
-
                 return (
                     <div className="flex flex-col gap-1.5 items-start max-w-[240px]">
                         <div className="flex items-center gap-2">
@@ -126,14 +124,17 @@ function CalendarPageContent() {
             header: 'Kapasite Kullanımı (Aylık)',
             align: 'center' as const,
             sortable: true,
-            render: (row: any) => (
-                <div className="max-w-[130px] mx-auto">
-                    <ProgressBar 
-                        value={row.status === 'İzinde' ? 0 : 85} 
-                        colorClass={row.status === 'İzinde' ? 'bg-amber-400' : 'bg-emerald-500'} 
-                    />
-                </div>
-            )
+            render: (row: any) => {
+                const isLeave = row.status === 'İzinli' || row.status === 'İzinde';
+                return (
+                    <div className="max-w-[130px] mx-auto">
+                        <ProgressBar 
+                            value={isLeave ? 0 : 85} 
+                            colorClass={isLeave ? 'bg-amber-400' : 'bg-emerald-500'} 
+                        />
+                    </div>
+                );
+            }
         },
         {
             key: 'actions',
@@ -154,10 +155,15 @@ function CalendarPageContent() {
         }
     ];
 
+    const getCalendarStatus = (s: any) => {
+        const isLeave = s.status === 'İzinli' || s.status === 'İzinde';
+        const isSecondment = s.status === 'Geçici Görevlendirmede' || s.status === 'Geçici Görevlendirme';
+        return isLeave ? 'leave' : isSecondment ? 'secondment' : 'active';
+    };
+
     const filteredList = staffList.filter(s => {
-        if (!s.name?.toLowerCase().includes(searchTerm.toLowerCase())) return false;
-        if (statusFilter === 'active' && s.status === 'İzinde') return false;
-        if (statusFilter === 'leave' && s.status !== 'İzinde') return false;
+        if (!s.name?.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'))) return false;
+        if (statusFilter.length > 0 && !statusFilter.includes(getCalendarStatus(s))) return false;
         if (selectedStaffFilter.length > 0 && !selectedStaffFilter.includes(s.id)) return false;
         return true;
     });
@@ -165,32 +171,40 @@ function CalendarPageContent() {
     return (
         <div className="space-y-6">
             <StaffTabs />
-            <PageHeader title="Kapasite & Takvim" subtitle="Personel izinleri, eğitim takvimi ve aktif denetim görev planlaması" />
+            <PageHeader title="Kapasite ve Takvim" subtitle="Personel izinleri, geçici görevlendirmeler, eğitim takvimi ve aktif denetim görev planlaması" />
             
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard 
                     title="Aktif Personel" 
-                    value={staffList.filter(s => s.status !== 'İzinde').length.toString()} 
+                    value={staffList.filter(s => s.status !== 'İzinli' && s.status !== 'İzinde' && s.status !== 'Geçici Görevlendirmede').length.toString()} 
                     entityType="USER" 
                     subtext="Sahada görevli müfettişler" 
-                    onClick={() => setStatusFilter('active')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter === 'active' ? 'ring-2 ring-emerald-500 scale-[1.02] bg-emerald-50/10' : ''}`}
+                    onClick={() => setStatusFilter(['active'])}
+                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'active' ? 'ring-2 ring-emerald-500 scale-[1.02] bg-emerald-50/10' : ''}`}
                 />
                 <StatCard 
                     title="İzindeki Personel" 
-                    value={staffList.filter(s => s.status === 'İzinde').length.toString()} 
+                    value={staffList.filter(s => s.status === 'İzinli' || s.status === 'İzinde').length.toString()} 
                     entityType="ACTIVITY" 
                     subtext="Yıllık izinde olanlar" 
-                    onClick={() => setStatusFilter('leave')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter === 'leave' ? 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' : ''}`}
+                    onClick={() => setStatusFilter(['leave'])}
+                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'leave' ? 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' : ''}`}
+                />
+                <StatCard 
+                    title="Geçici Görevlendirme" 
+                    value={staffList.filter(s => s.status === 'Geçici Görevlendirmede' || s.status === 'Geçici Görevlendirme').length.toString()} 
+                    entityType="AUDIT" 
+                    subtext="Özel görev / eğitimde olanlar" 
+                    onClick={() => setStatusFilter(['secondment'])}
+                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'secondment' ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
                 <StatCard 
                     title="Kapasite Kullanımı" 
                     value="%85" 
                     entityType="METRIC" 
                     subtext="Aylık ortalama efor" 
-                    onClick={() => setStatusFilter('all')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter === 'all' ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/10' : ''}`}
+                    onClick={() => setStatusFilter([])}
+                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 0 ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/10' : ''}`}
                 />
             </div>
 
@@ -216,34 +230,42 @@ function CalendarPageContent() {
                 showExportButton={true}
                 onExportClick={() => auditApi.exportToExcel(filteredList, 'Kapasite_ve_Takvim_Raporu')}
                 filters={
-                    <FilterDropdown
-                        activeCount={(statusFilter ? 1 : 0) + (selectedStaffFilter.length > 0 ? 1 : 0)}
+                    <DataFilterPanel
+                        data={staffList}
                         onClear={() => {
-                            setStatusFilter('');
+                            setStatusFilter([]);
                             setSelectedStaffFilter([]);
                             setSearchTerm('');
                         }}
-                    >
-                        <CustomSelect
-                            label="Personel Filtresi"
-                            options={staffList.map(s => ({ value: s.id, label: s.name }))}
-                            value={selectedStaffFilter}
-                            onChange={(val) => setSelectedStaffFilter(val as string[])}
-                            isMulti
-                            showSearch
-                            placeholder="Personel seçiniz..."
-                        />
-                        <CustomSelect
-                            label="Mevcut Durum"
-                            placeholder="Tüm Durumlar"
-                            options={[
-                                { value: 'active', label: 'Aktif Görevde' },
-                                { value: 'leave', label: 'Yıllık İzinde' }
-                            ]}
-                            value={statusFilter}
-                            onChange={(val) => setStatusFilter(val as any)}
-                        />
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'staff',
+                                label: 'Personel Filtresi',
+                                accessor: (s) => String(s.id),
+                                labelMap: Object.fromEntries(staffList.map(s => [String(s.id), s.name])),
+                                placeholder: 'Personel seçiniz...',
+                                value: selectedStaffFilter,
+                                onChange: setSelectedStaffFilter,
+                            },
+                            {
+                                id: 'status',
+                                label: 'Mevcut Durum',
+                                accessor: getCalendarStatus,
+                                baseOptions: [
+                                    { value: 'active', label: 'Aktif Görevde' },
+                                    { value: 'leave', label: 'Yıllık İzinde' },
+                                    { value: 'secondment', label: 'Geçici Görevlendirmede' },
+                                ],
+                                labelMap: {
+                                    active: 'Aktif Görevde',
+                                    leave: 'Yıllık İzinde',
+                                    secondment: 'Geçici Görevlendirmede',
+                                },
+                                value: statusFilter,
+                                onChange: setStatusFilter,
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -255,9 +277,10 @@ function CalendarPageContent() {
                 paginated={true}
                 itemsPerPage={10}
                 searchTerm={searchTerm}
+                hasActiveFilters={statusFilter.length > 0 || selectedStaffFilter.length > 0}
                 onClearFilters={() => {
                     setSearchTerm('');
-                    setStatusFilter('');
+                    setStatusFilter([]);
                     setSelectedStaffFilter([]);
                 }}
                 className="mt-4 shadow-sm border border-gray-100"

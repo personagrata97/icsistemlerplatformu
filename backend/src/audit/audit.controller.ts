@@ -12,6 +12,7 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CreateAuditDto, UpdateAuditDto } from './dto/audit.dto';
 import { CreateFindingDto, UpdateFindingDto } from './dto/finding.dto';
 import { CreateAuditExtensionDto, HandleAuditExtensionDto } from './dto/audit-extension.dto';
@@ -69,6 +70,13 @@ export class AuditController {
         return this.auditService.getExecutiveStats(req.user, year);
     }
 
+    // IIA 2024 STANDARD 9.5 — SALT-OKUNUR BİRLEŞİK GÜVENCE (2. HAT SİNYALLERİ)
+    @Get('combined-assurance/signals')
+    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    async getCombinedAssuranceSignals(@Request() req: any) {
+        return this.auditService.getCombinedAssuranceSignals(req.user);
+    }
+
     @Post('reports/generate')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async generateReport(@Body() data: { type: string, period: string, templateId?: string, includeWatermark?: boolean }, @Request() req: any) {
@@ -83,21 +91,33 @@ export class AuditController {
 
     @Get('reports/history')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
-    async getReportHistory() {
-        return this.reportService.getGeneratedReports();
+    async getReportHistory(@Query('includeDeleted') includeDeleted?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+        return this.reportService.getGeneratedReports({
+            includeDeleted: includeDeleted === 'true',
+            page: page ? Number(page) : undefined,
+            pageSize: pageSize ? Number(pageSize) : undefined,
+        });
     }
 
     @Get('reports/download/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     async downloadReport(@Param('id') id: string, @Request() req: any, @Res() res: Response) {
-        const filePath = await this.reportService.downloadReport(id, req.user);
-        res.download(filePath);
+        const { filePath, downloadFileName } = await this.reportService.downloadReport(id, req.user);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(downloadFileName)}`);
+        res.sendFile(filePath);
     }
 
     @Delete('reports/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
-    async deleteReport(@Param('id') id: string) {
-        return this.reportService.deleteGeneratedReport(id);
+    async deleteReport(@Param('id') id: string, @Request() req: any) {
+        return this.reportService.deleteGeneratedReport(id, req.user);
+    }
+
+    @Post('reports/:id/restore')
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    async restoreReport(@Param('id') id: string, @Request() req: any) {
+        return this.reportService.restoreGeneratedReport(id, req.user);
     }
 
 
@@ -192,6 +212,30 @@ export class AuditController {
         @Request() req: any
     ) {
         return this.auditService.updateStepResult(stepId, body, req.user);
+    }
+
+    @Post('program/:programId/submit-control')
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    async submitProgramForControl(@Param('programId') programId: string, @Request() req: any) {
+        return this.auditService.submitProgramForControl(programId, req.user);
+    }
+
+    @Post('program/:programId/supervisor-approve')
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    async supervisorApproveProgram(@Param('programId') programId: string, @Body() body: { note?: string }, @Request() req: any) {
+        return this.auditService.supervisorApproveProgram(programId, req.user, body?.note);
+    }
+
+    @Post('program/:programId/manager-approve')
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    async managerApproveProgram(@Param('programId') programId: string, @Body() body: { note?: string }, @Request() req: any) {
+        return this.auditService.managerApproveProgram(programId, req.user, body?.note);
+    }
+
+    @Post('program/:programId/return-revision')
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    async returnProgramForRevision(@Param('programId') programId: string, @Body() body: { note: string }, @Request() req: any) {
+        return this.auditService.returnProgramForRevision(programId, req.user, body?.note);
     }
 
     @Get('audits/:id/history')
@@ -380,7 +424,7 @@ export class AuditController {
     }
 
     @Put('extension-requests/:id/status')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
     async handleExtensionRequest(@Param('id') id: string, @Body() data: { status: string, notes: string }, @Request() req: any) {
         return this.findingService.handleExtensionRequest(id, data.status, data.notes, req.user);
     }
@@ -391,43 +435,49 @@ export class AuditController {
     @Post('logs')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async createLog(@Body() data: any, @Req() req: any) {
-        data.ipAddress = req.ip;
-        data.user = data.user || req.user?.userId || req.user?.id || 'Bilinmeyen';
-        return this.auditLogService.createLog(data);
+        // WORM Spoofing engeli: aktör kimliği ve IP her zaman sunucu oturumundan alınır
+        const actorName = req.user?.displayName || req.user?.username || req.user?.id || 'Bilinmeyen';
+        return this.auditLogService.createLog({
+            ...data,
+            user: actorName,
+            ipAddress: req.ip,
+        });
     }
 
     @Get('logs/verify-integrity')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' }, { module: 'ADMIN', action: 'VIEW' })
     async verifyLogIntegrity() {
         return this.auditLogService.verifyLogIntegrity();
     }
 
     @Post('logs/repair-chain')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
-    async repairLogChain() {
-        return this.auditLogService.repairLogChain();
+    @RequirePermissions({ module: 'ADMIN', action: 'EDIT' })
+    async repairLogChain(@Req() req: any) {
+        const actorName = req.user?.displayName || req.user?.username || req.user?.id || 'Sistem Yöneticisi';
+        return this.auditLogService.repairLogChain(actorName);
     }
 
     // STAFF
     @Get('staff')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' }, { module: 'ADMIN', action: 'VIEW' })
     async getStaff() {
         return this.auditStaffService.getStaff();
     }
 
     @Post('staff')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' }, { module: 'RISK', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
     async createStaff(@Body() data: any) {
         return this.auditStaffService.createStaff(data);
     }
 
     @Put('staff/:id')
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' }, { module: 'RISK', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
     async updateStaff(@Param('id') id: string, @Body() data: any, @Request() req: any) {
         return this.auditStaffService.updateStaff(id, data, req.user);
     }
 
     @Delete('staff/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' }, { module: 'RISK', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
     async deleteStaff(@Param('id') id: string, @Req() req: any) {
         return this.auditStaffService.deleteStaff(id, req.user);
     }
@@ -463,24 +513,25 @@ export class AuditController {
     @Delete('staff/promotion/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffPromotion(@Param('id') id: string, @Req() req: any) {
-        return this.auditStaffService.deleteStaffPromotion(id, req.user);
+        const reason = req.body?.reason || req.query?.reason || 'Kayıt silindi';
+        return this.auditStaffService.deleteStaffPromotion(id, req.user, reason);
     }
 
-    // ETHICS REPORTS
+    // ETHICS REPORTS (Yalnızca yetkili yöneticiler / denetim onay yetkisi)
     @Get('ethics-reports')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'VIEW' })
     async getEthicsReports() {
         return this.auditService.getEthicsReports();
     }
 
     @Post('ethics-reports')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
     async createEthicsReport(@Body() data: any) {
         return this.auditService.createEthicsReport(data);
     }
 
     @Put('ethics-reports/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
     async updateEthicsReport(@Param('id') id: string, @Body() data: any) {
         return this.auditService.updateEthicsReportStatus(id, data.status);
     }
@@ -682,19 +733,19 @@ export class AuditController {
     }
 
     @Delete('trash/audits/:id/permanent')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'DELETE' }, { module: 'ADMIN', action: 'EDIT' })
     async permanentDeleteAudit(@Param('id') id: string, @Request() req: any) {
         return this.trashService.permanentDeleteAudit(id, req.user);
     }
 
     @Delete('trash/findings/:id/permanent')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'DELETE' }, { module: 'ADMIN', action: 'EDIT' })
     async permanentDeleteFinding(@Param('id') id: string, @Request() req: any) {
         return this.trashService.permanentDeleteFinding(id, req.user);
     }
 
     @Delete('trash/empty')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'DELETE' }, { module: 'ADMIN', action: 'EDIT' })
     async emptyTrash(@Request() req: any) {
         return this.trashService.emptyTrash(req.user);
     }
@@ -761,11 +812,11 @@ export class AuditController {
 
     // Staff Career & Education
     @Get('staff/:id/profile')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' }, { module: 'ADMIN', action: 'VIEW' })
     async getStaffProfile(@Param('id') id: string, @Req() req: any) { return this.auditStaffService.getStaffProfile(id, req.user); }
 
     @Get('staff/cpe-stats')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' }, { module: 'ADMIN', action: 'VIEW' })
     async getCpeStats(@Query('year') year: string, @Req() req: any) {
         const targetYear = year ? parseInt(year) : new Date().getFullYear();
         return this.auditStaffService.getCpeStats(targetYear, req.user);
@@ -774,7 +825,7 @@ export class AuditController {
     // --- Mesleki Eğitim Endpoints ---
 
     @Post('staff/:userId/training')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' }, { module: 'RISK', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
     async addStaffTraining(@Param('userId') userId: string, @Body() data: any, @Request() req: any) {
         return this.auditStaffService.addStaffTraining(userId, data, req.user);
     }
@@ -788,7 +839,8 @@ export class AuditController {
     @Delete('staff/training/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffTraining(@Param('id') id: string, @Req() req: any) {
-        return this.auditStaffService.deleteStaffTraining(id, req.user);
+        const reason = req.body?.reason || req.query?.reason || 'Eğitim kaydı silindi';
+        return this.auditStaffService.deleteStaffTraining(id, req.user, reason);
     }
 
     @Post('staff/trainings/bulk')
@@ -823,7 +875,8 @@ export class AuditController {
     @Delete('staff/leave/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffLeave(@Param('id') id: string, @Req() req: any) {
-        return this.auditStaffService.deleteStaffLeave(id, req.user);
+        const reason = req.body?.reason || req.query?.reason || 'İzin kaydı silindi';
+        return this.auditStaffService.deleteStaffLeave(id, req.user, reason);
     }
     // -----------------------
     @Put('staff/experience/:id')
@@ -834,7 +887,8 @@ export class AuditController {
     @Delete('staff/experience/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffExperience(@Param('id') id: string, @Req() req: any) {
-        return this.auditStaffService.deleteStaffExperience(id, req.user);
+        const reason = req.body?.reason || req.query?.reason || 'Deneyim kaydı silindi';
+        return this.auditStaffService.deleteStaffExperience(id, req.user, reason);
     }
 
     @Post('staff/:userId/education')
@@ -850,7 +904,8 @@ export class AuditController {
     @Delete('staff/education/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffEducation(@Param('id') id: string, @Req() req: any) {
-        return this.auditStaffService.deleteStaffEducation(id, req.user);
+        const reason = req.body?.reason || req.query?.reason || 'Eğitim geçmişi silindi';
+        return this.auditStaffService.deleteStaffEducation(id, req.user, reason);
     }
 
     // ITERATIVE CONCILIATION
@@ -935,6 +990,8 @@ export class AuditController {
 
     @Get('findings/:id/fast-track-details')
     @Public()
+    @UseGuards(ThrottlerGuard)
+    @Throttle({ default: { limit: 20, ttl: 60000 } })
     async getFastTrackDetails(
         @Param('id') id: string,
         @Query('token') token: string
@@ -944,15 +1001,19 @@ export class AuditController {
 
     @Post('findings/:id/fast-track-authenticate')
     @Public()
+    @UseGuards(ThrottlerGuard)
+    @Throttle({ default: { limit: 5, ttl: 60000 } })
     async fastTrackAuthenticate(
         @Param('id') id: string,
         @Body() body: { username: string; password?: string }
     ) {
-        return this.findingService.fastTrackAuthenticate(body.username, body.password || 'mockPasswordBypass');
+        return this.findingService.fastTrackAuthenticate(body.username, body.password || '');
     }
 
     @Post('findings/:id/fast-track-approve')
     @Public()
+    @UseGuards(ThrottlerGuard)
+    @Throttle({ default: { limit: 5, ttl: 60000 } })
     async fastTrackApprove(
         @Param('id') id: string,
         @Body() body: any,
@@ -964,6 +1025,8 @@ export class AuditController {
 
     @Get('findings/:id/fast-track-download/:filename')
     @Public()
+    @UseGuards(ThrottlerGuard)
+    @Throttle({ default: { limit: 15, ttl: 60000 } })
     async getFastTrackEvidence(
         @Param('id') id: string,
         @Param('filename') filename: string,

@@ -1,11 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Users, Plus, Trash2, Edit2, Calendar, Clock, AlertCircle, CheckCircle, ShieldCheck, Save, X } from 'lucide-react';
+import { Users, Plus, Trash2, Edit2, Calendar, Clock, AlertCircle } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import PersonCell from '@/components/ui/PersonCell';
 import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
+import StatCard from '@/components/ui/StatCard';
+import Modal from '@/components/ui/Modal';
+import ConfirmModal from '@/components/ui/ConfirmModal';
+import TableActions from '@/components/ui/TableActions';
+import DataTable, { Column } from '@/components/ui/DataTable';
+import { DateDisplay } from '@/components/ui/DateDisplay';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 
@@ -37,6 +43,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
     const [editRole, setEditRole] = useState('');
     const [editPlannedDays, setEditPlannedDays] = useState(0);
     const [editActualDays, setEditActualDays] = useState(0);
+    const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
 
     const activeMembers = teamMembers.filter((m: any) => m.aktif !== false);
     const totalPlanned = activeMembers.reduce((acc: number, m: any) => acc + (m.planlananGun || 0), 0);
@@ -89,14 +96,19 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
         }
     };
 
-    const handleRemoveMember = async (memberId: string, name: string) => {
-        if (!confirm(`${name} isimli personeli denetim ekibinden çıkarmak istediğinize emin misiniz?`)) return;
+    const handleRemoveMember = (memberId: string, name: string) => {
+        setRemoveTarget({ id: memberId, name: name || 'Personel' });
+    };
+
+    const confirmRemoveMember = async () => {
+        if (!removeTarget) return;
         try {
-            await auditApi.removeTeamMember(auditId, memberId);
+            await auditApi.removeTeamMember(auditId, removeTarget.id);
             showToast('Ekip üyesi ekipten çıkarıldı', 'info');
+            setRemoveTarget(null);
             onRefresh();
         } catch (err: any) {
-            showToast(err.message || 'Ekip üyesi çıkarılamadı', 'error');
+            showToast(err.message || 'Ekip üyesi çıkarıadı', 'error');
         }
     };
 
@@ -112,267 +124,268 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
     };
 
     return (
-        <div className="space-y-6">
-            {/* Workload Summary Cards */}
+        <div className="space-y-5">
+            {/* Workload Summary Cards (Merkezi StatCard) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
-                        <Users size={24} />
-                    </div>
-                    <div>
-                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Ekip Büyüklüğü</div>
-                        <div className="text-2xl font-bold text-slate-800">{activeMembers.length} Personel</div>
-                    </div>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                        <Calendar size={24} />
-                    </div>
-                    <div>
-                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Planlanan Toplam Gün</div>
-                        <div className="text-2xl font-bold text-slate-800">{totalPlanned} Adam/Gün</div>
-                    </div>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                        <Clock size={24} />
-                    </div>
-                    <div>
-                        <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Gerçekleşen Gün</div>
-                        <div className="text-2xl font-bold text-slate-800">{totalActual} Adam/Gün</div>
-                    </div>
-                </div>
+                <StatCard
+                    title="Ekip Büyüklüğü"
+                    value={`${activeMembers.length} Personel`}
+                    icon={Users}
+                    color="blue"
+                    valueClassName="text-base font-bold text-slate-800 tracking-tight"
+                />
+                <StatCard
+                    title="Planlanan Toplam Gün"
+                    value={`${totalPlanned} Adam/Gün`}
+                    icon={Calendar}
+                    color="amber"
+                    valueClassName="text-base font-bold text-slate-800 tracking-tight"
+                />
+                <StatCard
+                    title="Gerçekleşen Gün"
+                    value={`${totalActual} Adam/Gün`}
+                    icon={Clock}
+                    color="emerald"
+                    valueClassName="text-base font-bold text-slate-800 tracking-tight"
+                />
             </div>
 
-            {/* Team Table Header */}
-            <div className="card !p-0 shadow-sm border border-slate-200 rounded-xl overflow-hidden bg-white">
-                <div className="p-4 border-b flex flex-wrap justify-between items-center gap-3 bg-slate-50/70">
-                    <h3 className="text-base font-bold flex items-center gap-2 text-slate-800">
-                        <Users size={18} className="text-primary" /> Atanmış Denetim Ekibi Üyeleri
-                    </h3>
-                    {canManageTeam && (
-                        <Button size="sm" onClick={() => { setErrorMsg(null); setShowAddModal(true); }} leftIcon={<Plus size={16} />}>
-                            Ekip Üyesi Atayınız
+            {/* Centralized DataTable with built-in SectionHeader */}
+            <DataTable
+                title="Atanmış Denetim Ekibi Üyeleri"
+                description="Denetimde görevlendirilen müfettişler, roller ve planlanan/gerçekleşen eforlar"
+                icon={Users}
+                rightElement={
+                    canManageTeam ? (
+                        <Button size="sm" onClick={() => { setErrorMsg(null); setShowAddModal(true); }} leftIcon={<Plus size={15} />}>
+                            Ekip Üyesi Ata
                         </Button>
-                    )}
-                </div>
-
-                {/* Table */}
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-100/70 text-slate-600 text-xs uppercase font-semibold border-b">
-                            <tr>
-                                <th className="px-4 py-3">Personel</th>
-                                <th className="px-4 py-3">Ekip Rolü</th>
-                                <th className="px-4 py-3">Planlanan (Gün)</th>
-                                <th className="px-4 py-3">Gerçekleşen (Gün)</th>
-                                <th className="px-4 py-3">Atanma Tarihi</th>
-                                {canManageTeam && <th className="px-4 py-3 text-right">İşlemler</th>}
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {activeMembers.length > 0 ? (
-                                activeMembers.map((member: any) => (
-                                    <tr key={member.id} className="hover:bg-slate-50/50 transition-colors">
-                                        <td className="px-4 py-3">
-                                            <PersonCell
-                                                name={member.user?.displayName || member.name || 'Personel'}
-                                                className="!w-auto"
-                                            />
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {getRoleBadge(member.rol)}
-                                        </td>
-                                        <td className="px-4 py-3 font-semibold text-slate-700">
-                                            {member.planlananGun || 0} Gün
-                                        </td>
-                                        <td className="px-4 py-3 font-semibold text-slate-700">
-                                            {member.gerceklesenGun || 0} Gün
-                                        </td>
-                                        <td className="px-4 py-3 text-slate-500 text-xs">
-                                            {member.atanmaTarihi ? new Date(member.atanmaTarihi).toLocaleDateString('tr-TR') : '-'}
-                                        </td>
-                                        {canManageTeam && (
-                                            <td className="px-4 py-3 text-right">
-                                                <div className="flex justify-end gap-2">
-                                                    <button
-                                                        onClick={() => {
-                                                            setEditingMember(member);
-                                                            setEditRole(member.rol);
-                                                            setEditPlannedDays(member.planlananGun || 0);
-                                                            setEditActualDays(member.gerceklesenGun || 0);
-                                                        }}
-                                                        className="p-1.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                                                        title="Düzenle"
-                                                    >
-                                                        <Edit2 size={16} />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleRemoveMember(member.id, member.user?.displayName || member.name)}
-                                                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
-                                                        title="Ekipten Çıkar"
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        )}
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan={6} className="py-8 text-center text-slate-400">
-                                        <Users size={36} className="mx-auto mb-2 opacity-30" />
-                                        <p className="text-sm italic">Henüz bu denetime ekip üyesi atanmamıştır.</p>
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            {/* Add Member Modal */}
-            {showAddModal && (
-                <div className="modal-overlay open" onClick={() => setShowAddModal(false)}>
-                    <div className="modal max-w-md" onClick={e => e.stopPropagation()}>
-                        <div className="px-6 py-4 border-b flex justify-between items-center bg-slate-50">
-                            <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
-                                <Users size={18} className="text-primary" /> Denetime Ekip Üyesi Ekle
-                            </h3>
-                            <button onClick={() => setShowAddModal(false)} className="p-1.5 hover:bg-slate-200 rounded-full">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            {errorMsg && (
-                                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-800 text-xs flex items-start gap-2">
-                                    <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                                    <span>{errorMsg}</span>
+                    ) : undefined
+                }
+                rowKey="id"
+                data={activeMembers}
+                paginated={false}
+                emptyTitle="Ekip Üyesi Bulunamadı"
+                emptyDescription="Henüz bu denetime ekip üyesi atanmamıştır."
+                columns={[
+                        {
+                            key: 'personel',
+                            header: 'Personel',
+                            render: (member: any) => (
+                                <PersonCell
+                                    name={member.user?.displayName || member.name || 'Personel'}
+                                    className="!w-auto"
+                                />
+                            )
+                        },
+                        {
+                            key: 'rol',
+                            header: 'Ekip Rolü',
+                            render: (member: any) => getRoleBadge(member.rol)
+                        },
+                        {
+                            key: 'planlananGun',
+                            header: 'Planlanan (Gün)',
+                            align: 'center',
+                            render: (member: any) => (
+                                <span className="font-semibold text-slate-700">{member.planlananGun || 0} Gün</span>
+                            )
+                        },
+                        {
+                            key: 'gerceklesenGun',
+                            header: 'Gerçekleşen (Gün)',
+                            align: 'center',
+                            render: (member: any) => (
+                                <span className="font-semibold text-slate-700">{member.gerceklesenGun || 0} Gün</span>
+                            )
+                        },
+                        {
+                            key: 'atanmaTarihi',
+                            header: 'Atanma Tarihi',
+                            align: 'center',
+                            render: (member: any) => (
+                                member.atanmaTarihi ? <DateDisplay date={member.atanmaTarihi} /> : <span className="text-slate-400">-</span>
+                            )
+                        },
+                        ...(canManageTeam ? [{
+                            key: 'actions',
+                            header: 'İşlemler',
+                            align: 'right' as const,
+                            width: '90px',
+                            render: (member: any) => (
+                                <div className="flex justify-end">
+                                    <TableActions
+                                        variant="ghost"
+                                        items={[
+                                            {
+                                                label: 'Düzenle',
+                                                icon: Edit2,
+                                                onClick: () => {
+                                                    setEditingMember(member);
+                                                    setEditRole(member.rol);
+                                                    setEditPlannedDays(member.planlananGun || 0);
+                                                    setEditActualDays(member.gerceklesenGun || 0);
+                                                }
+                                            },
+                                            {
+                                                label: 'Ekipten Çıkar',
+                                                icon: Trash2,
+                                                variant: 'danger' as const,
+                                                onClick: () => handleRemoveMember(member.id, member.user?.displayName || member.name)
+                                            }
+                                        ]}
+                                    />
                                 </div>
-                            )}
+                            )
+                        }] : [])
+                    ] as Column<any>[]}
+                />
 
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Personel Seçiniz *
-                                </label>
-                                <CustomSelect
-                                    value={selectedUserId}
-                                    onChange={(val) => setSelectedUserId(val as string)}
-                                    options={allStaff.map(s => ({
-                                        value: s.id,
-                                        label: `${s.name || s.displayName} (${s.role || s.title || 'Müfettiş'})`
-                                    }))}
-                                    placeholder="Personel ara / seç..."
-                                />
-                            </div>
-
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Ekip Rolü *
-                                </label>
-                                <CustomSelect
-                                    value={selectedRole}
-                                    onChange={(val) => setSelectedRole(val as string)}
-                                    options={[
-                                        { value: 'EKIP_BASKANI', label: 'Ekip Başkanı (Tek kişi olabilir)' },
-                                        { value: 'EKIP_UYESI', label: 'Ekip Üyesi' },
-                                        { value: 'GOZETIM', label: 'Gözetim Sorumlusu' }
-                                    ]}
-                                />
-                            </div>
-
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Planlanan İş Günü
-                                </label>
-                                <FormInput
-                                    type="number"
-                                    min={0}
-                                    value={plannedDays}
-                                    onChange={e => setPlannedDays(Number(e.target.value))}
-                                />
-                            </div>
-
-                            <div className="flex justify-end gap-3 pt-4 border-t">
-                                <Button variant="secondary" onClick={() => setShowAddModal(false)}>
-                                    İptal
-                                </Button>
-                                <Button variant="primary" onClick={handleAddMember} disabled={isSubmitting}>
-                                    {isSubmitting ? 'Atanıyor...' : 'Ekibe Atayınız'}
-                                </Button>
-                            </div>
+            {/* Add Member Modal (Merkezi Modal) */}
+            <Modal
+                isOpen={showAddModal}
+                onClose={() => setShowAddModal(false)}
+                title={
+                    <span className="flex items-center gap-2 text-base font-bold text-slate-800">
+                        <Users size={18} className="text-primary" /> Denetime Ekip Üyesi Ekle
+                    </span>
+                }
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => setShowAddModal(false)}>
+                            İptal
+                        </Button>
+                        <Button variant="primary" onClick={handleAddMember} disabled={isSubmitting}>
+                            {isSubmitting ? 'Atanıyor...' : 'Ekibe Ata'}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    {errorMsg && (
+                        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-800 text-xs flex items-start gap-2">
+                            <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                            <span>{errorMsg}</span>
                         </div>
+                    )}
+
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Personel Seçiniz *
+                        </label>
+                        <CustomSelect
+                            value={selectedUserId}
+                            onChange={(val) => setSelectedUserId(val as string)}
+                            options={allStaff.map(s => ({
+                                value: s.id,
+                                label: `${s.name || s.displayName} (${s.role || s.title || 'Müfettiş'})`
+                            }))}
+                            placeholder="Personel ara / seç..."
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Ekip Rolü *
+                        </label>
+                        <CustomSelect
+                            value={selectedRole}
+                            onChange={(val) => setSelectedRole(val as string)}
+                            options={[
+                                { value: 'EKIP_BASKANI', label: 'Ekip Başkanı (Tek kişi olabilir)' },
+                                { value: 'EKIP_UYESI', label: 'Ekip Üyesi' },
+                                { value: 'GOZETIM', label: 'Gözetim Sorumlusu' }
+                            ]}
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Planlanan İş Günü
+                        </label>
+                        <FormInput
+                            type="number"
+                            min={0}
+                            value={plannedDays}
+                            onChange={e => setPlannedDays(Number(e.target.value))}
+                        />
                     </div>
                 </div>
-            )}
+            </Modal>
 
-            {/* Edit Member Modal */}
-            {editingMember && (
-                <div className="modal-overlay open" onClick={() => setEditingMember(null)}>
-                    <div className="modal max-w-md" onClick={e => e.stopPropagation()}>
-                        <div className="px-6 py-4 border-b flex justify-between items-center bg-slate-50">
-                            <h3 className="text-base font-bold text-slate-800">
-                                Ekip Üyesi Düzenle: {editingMember.user?.displayName || editingMember.name}
-                            </h3>
-                            <button onClick={() => setEditingMember(null)} className="p-1.5 hover:bg-slate-200 rounded-full">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Ekip Rolü
-                                </label>
-                                <CustomSelect
-                                    value={editRole}
-                                    onChange={(val) => setEditRole(val as string)}
-                                    options={[
-                                        { value: 'EKIP_BASKANI', label: 'Ekip Başkanı' },
-                                        { value: 'EKIP_UYESI', label: 'Ekip Üyesi' },
-                                        { value: 'GOZETIM', label: 'Gözetim Sorumlusu' }
-                                    ]}
-                                />
-                            </div>
+            {/* Edit Member Modal (Merkezi Modal) */}
+            <Modal
+                isOpen={!!editingMember}
+                onClose={() => setEditingMember(null)}
+                title={
+                    <span className="text-base font-bold text-slate-800">
+                        Ekip Üyesi Düzenle: {editingMember?.user?.displayName || editingMember?.name}
+                    </span>
+                }
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-3 w-full">
+                        <Button variant="secondary" onClick={() => setEditingMember(null)}>
+                            İptal
+                        </Button>
+                        <Button variant="primary" onClick={handleUpdateMember} disabled={isSubmitting}>
+                            Kaydet
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Ekip Rolü
+                        </label>
+                        <CustomSelect
+                            value={editRole}
+                            onChange={(val) => setEditRole(val as string)}
+                            options={[
+                                { value: 'EKIP_BASKANI', label: 'Ekip Başkanı' },
+                                { value: 'EKIP_UYESI', label: 'Ekip Üyesi' },
+                                { value: 'GOZETIM', label: 'Gözetim Sorumlusu' }
+                            ]}
+                        />
+                    </div>
 
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Planlanan Adam/Gün
-                                </label>
-                                <FormInput
-                                    type="number"
-                                    min={0}
-                                    value={editPlannedDays}
-                                    onChange={e => setEditPlannedDays(Number(e.target.value))}
-                                />
-                            </div>
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Planlanan Adam/Gün
+                        </label>
+                        <FormInput
+                            type="number"
+                            min={0}
+                            value={editPlannedDays}
+                            onChange={e => setEditPlannedDays(Number(e.target.value))}
+                        />
+                    </div>
 
-                            <div>
-                                <label className="form-label font-medium text-xs text-slate-700 block mb-1">
-                                    Gerçekleşen Adam/Gün
-                                </label>
-                                <FormInput
-                                    type="number"
-                                    min={0}
-                                    value={editActualDays}
-                                    onChange={e => setEditActualDays(Number(e.target.value))}
-                                />
-                            </div>
-
-                            <div className="flex justify-end gap-3 pt-4 border-t">
-                                <Button variant="secondary" onClick={() => setEditingMember(null)}>
-                                    İptal
-                                </Button>
-                                <Button variant="primary" onClick={handleUpdateMember} disabled={isSubmitting}>
-                                    Kaydet
-                                </Button>
-                            </div>
-                        </div>
+                    <div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
+                            Gerçekleşen Adam/Gün
+                        </label>
+                        <FormInput
+                            type="number"
+                            min={0}
+                            value={editActualDays}
+                            onChange={e => setEditActualDays(Number(e.target.value))}
+                        />
                     </div>
                 </div>
-            )}
+            </Modal>
+
+            <ConfirmModal
+                isOpen={!!removeTarget}
+                onClose={() => setRemoveTarget(null)}
+                onConfirm={confirmRemoveMember}
+                title="Ekip Üyesini Çıkar"
+                message={`${removeTarget?.name || 'Seçili'} isimli personeli denetim ekibinden çıkarmak istediğinize emin misiniz?`}
+                confirmText="Ekipten Çıkar"
+                variant="danger"
+            />
         </div>
     );
 };

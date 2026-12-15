@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../email/email.service';
+import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { RiskEngineService } from '../risk-engine/risk-engine.service';
 
 @Injectable()
@@ -70,7 +71,7 @@ export class CronService {
                 if (toEmail) {
                     await this.emailService.sendAuditReminderEmail(
                         toEmail,
-                        finding.code || `BLG-${finding.id}`,
+                        finding.code || `BUL-${finding.id}`,
                         finding.title,
                         finding.dueDate ? finding.dueDate.toISOString().split('T')[0] : targetDateString,
                         'approaching',
@@ -88,12 +89,11 @@ export class CronService {
         today.setHours(0, 0, 0, 0);
         const todayString = today.toISOString().split('T')[0];
 
-        // --- 10. KUSURSUZLUK İŞ MANTIĞI: Zaman-Aşımı (Overdue) Otomasyon Zafiyeti ---
-        // Sadece mail atmasın, sistemdeki bulgu durumunu "Süresi Geçti" olarak da işaretlesin.
-        this.logger.log('Süresi geçen bulguların veritabanı durumları güncelleniyor (Overdue Status Update)...');
+        // --- BULGU TAKİP PROSEDÜRÜ: "Tarihi Geçmiş" Otomasyonu & GMY/YK Eskalasyonu ---
+        this.logger.log('Bulgu Takip Prosedürü uyarınca tarihi geçmiş bulguların tespiti ve güncellenmesi yapılıyor...');
         const lateFindings = await this.prisma.finding.findMany({
             where: {
-                status: 'Takip Ediliyor',
+                status: { in: ['Devam Ediyor', 'Takip Ediliyor', 'Birim Yanıtladı', 'Açık'] },
                 isDeleted: false
             }
         });
@@ -101,27 +101,37 @@ export class CronService {
         for (const f of lateFindings) {
             const isPastDue = f.dueDate && new Date(f.dueDate) < today;
             if (isPastDue) {
+                const diffTime = today.getTime() - new Date(f.dueDate!).getTime();
+                const daysOverdue = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+                const isThirtyDaysOverdue = daysOverdue >= 30;
+
                 await this.prisma.finding.update({
                     where: { id: f.id },
-                    data: { status: 'Süresi Geçti' }
+                    data: {
+                        status: 'Tarihi Geçmiş',
+                        escalationLevel: isThirtyDaysOverdue ? 2 : 1
+                    }
                 });
 
                 await this.prisma.auditLog.create({
                     data: {
-                        action: 'Süresi Geçti',
-                        details: `${f.code} kodlu bulgunun aksiyon vadesi (${f.dueDate ? f.dueDate.toISOString().split('T')[0] : ''}) dolduğu için durumu "Süresi Geçti" olarak sistem tarafından kilitlendi.`,
+                        action: 'TARİHİ_GEÇMİŞ_GÜNCELLEME',
+                        details: `${f.code} kodlu bulgunun aksiyon vadesi (${f.dueDate ? f.dueDate.toISOString().split('T')[0] : ''}) dolduğu için durumu Bulgu Takip Prosedürü uyarınca "Tarihi Geçmiş" olarak güncellendi.${isThirtyDaysOverdue ? ' (30 GÜNÜ AŞTI: İlgili GMY ve Yönetim Kurulu İzleme Raporuna Bildirildi)' : ''}`,
                         targetType: 'Finding',
                         targetId: f.id,
                         user: 'SYSTEM_CRON'
                     }
                 });
-                this.logger.log(`[CRON] Bulgu kilitlendi (Süresi Geçti): ${f.code}`);
+                this.logger.log(`[CRON] Bulgu "Tarihi Geçmiş" olarak güncellendi: ${f.code} (${daysOverdue} gün gecikme)`);
             }
         }
         // ----------------------------------------------------------------------------
 
-        // Vadesi 1, 3 veya 7 gün gecikmiş olanları bul
-        const targetDays = [1, 3, 7];
+        // Yönetişim Motorunda tanımlı vade aşımı hatırlatma günlerini kullan
+        const configuredReminderDays = getActiveGovernanceConfig().findingPolicy?.overdueReminderDays;
+        const targetDays = Array.isArray(configuredReminderDays) && configuredReminderDays.length > 0
+            ? configuredReminderDays
+            : [1, 3, 7];
 
         for (const daysOverdue of targetDays) {
             const targetDate = new Date(today);
@@ -131,7 +141,7 @@ export class CronService {
             const findings = await this.prisma.finding.findMany({
                 where: {
                     status: {
-                        in: ['Takip Ediliyor', 'Doğrulama Bekliyor', 'Süresi Geçti']
+                        in: ['Devam Ediyor', 'Takip Ediliyor', 'Doğrulama Bekliyor', 'Tarihi Geçmiş', 'Süresi Geçti']
                     },
                     dueDate: {
                         gte: new Date(`${targetDateString}T00:00:00.000Z`),
@@ -159,7 +169,7 @@ export class CronService {
                 if (toEmail) {
                     await this.emailService.sendAuditReminderEmail(
                         toEmail,
-                        finding.code || `BLG-${finding.id}`,
+                        finding.code || `BUL-${finding.id}`,
                         finding.title,
                         finding.dueDate ? finding.dueDate.toISOString().split('T')[0] : targetDateString,
                         'overdue',

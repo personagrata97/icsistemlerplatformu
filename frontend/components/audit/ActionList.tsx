@@ -1,6 +1,8 @@
 import FormInput from '@/components/ui/FormInput';
+import DatePicker from '@/components/ui/DatePicker';
 import { Plus, Trash2, Calendar, User, AlertTriangle } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import Tooltip from '@/components/ui/Tooltip';
 
 
 // Simple ID generator fallback
@@ -40,7 +42,7 @@ const ActionList: React.FC<ActionListProps> = ({ actions, onChange, readOnly = f
             <div className="flex justify-between items-center bg-gray-50 p-3 rounded-xl border border-gray-100">
                 <div className="flex items-center gap-2">
                     <div className="w-1.5 h-1.5 bg-primary rounded-full"></div>
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-widest">Aksiyon Listesi</label>
+                    <label className="text-xs font-bold text-gray-700">Aksiyon Listesi</label>
                 </div>
                 {!readOnly && (
                     <Button
@@ -75,12 +77,12 @@ const ActionList: React.FC<ActionListProps> = ({ actions, onChange, readOnly = f
                             {isEscalated && (
                                 <div className="md:col-span-12 flex items-center gap-2 mb-2 text-red-600 bg-red-100 border border-red-200 px-3 py-1.5 rounded-lg w-fit">
                                     <AlertTriangle size={14} className="stroke-[2.5px]" />
-                                    <span className="text-xs font-bold tracking-wide uppercase">{action.escalationLevel}. Seviye Eskalasyon UyarıSı - Vadesi Gecikmiş</span>
+                                    <span className="text-xs font-bold tracking-wide">{action.escalationLevel}. Seviye Eskalasyon UyarıSı - Vadesi Gecikmiş</span>
                                 </div>
                             )}
 
                             <div className="md:col-span-5 pl-2">
-                                <label className="text-[10px] font-bold text-gray-400 mb-1.5 block uppercase tracking-wider">Aksiyon Tanımı</label>
+                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Tanımı</label>
                                 <FormInput
                                     type="text"
                                     className="form-input text-xs bg-gray-50/30"
@@ -92,20 +94,18 @@ const ActionList: React.FC<ActionListProps> = ({ actions, onChange, readOnly = f
                                 />
                             </div>
                             <div className="md:col-span-3">
-                                <label className="text-[10px] font-bold text-gray-400 mb-1.5 block uppercase tracking-wider flex items-center gap-1">
+                                <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                     <Calendar size={14} /> Vade
                                 </label>
-                                <FormInput
-                                    type="date"
-                                    className="form-input text-xs bg-gray-50/30"
+                                <DatePicker
                                     value={action.dueDate}
-                                    onChange={e => updateAction(action.id, 'dueDate', e.target.value)}
-                                    readOnly={readOnly}
+                                    onChange={date => updateAction(action.id, 'dueDate', date)}
+                                    disabled={readOnly}
                                     required
                                 />
                             </div>
                             <div className="md:col-span-3">
-                                <label className="text-[10px] font-bold text-gray-400 mb-1.5 block uppercase tracking-wider flex items-center gap-1">
+                                <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                     <User size={14} /> Sorumlu
                                 </label>
                                 <FormInput
@@ -113,21 +113,23 @@ const ActionList: React.FC<ActionListProps> = ({ actions, onChange, readOnly = f
                                     className="form-input text-xs bg-gray-50/30"
                                     value={action.responsible}
                                     onChange={e => updateAction(action.id, 'responsible', e.target.value)}
-                                    placeholder="İsim / Ünvan"
+                                    placeholder="İsim / Unvan"
                                     readOnly={readOnly}
                                     required
                                 />
                             </div>
                             {!readOnly && (
                                 <div className="md:col-span-1 flex justify-end">
-                                    <button
-                                        type="button"
-                                        title="Aksiyonu Sil"
-                                        className="h-9 w-9 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                                        onClick={() => removeAction(action.id)}
-                                    >
-                                        <Trash2 size={20} />
-                                    </button>
+                                    <Tooltip content="Sil">
+                                        <button
+                                            type="button"
+                                            aria-label="Aksiyonu Sil"
+                                            className="h-9 w-9 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                            onClick={() => removeAction(action.id)}
+                                        >
+                                            <Trash2 size={18} />
+                                        </button>
+                                    </Tooltip>
                                 </div>
                             )}
                         </div>

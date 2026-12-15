@@ -73,7 +73,7 @@ describe('HttpExceptionFilter', () => {
     filter.catch(exception, mockArgumentsHost);
     expect(mockResponse.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Oturum süreniz dolmuş veya giriş yapmadınız.',
+        message: 'Oturum süreniz doldu veya giriş yapmanız gerekiyor. Lütfen yeniden giriş yapınız.',
       })
     );
   });
@@ -83,7 +83,31 @@ describe('HttpExceptionFilter', () => {
     filter.catch(exception, mockArgumentsHost);
     expect(mockResponse.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Bu işlem için yetkiniz bulunmamaktadır.',
+        message: 'Bu işlem için yetkiniz bulunmamaktadır. Gerekli yetki için sistem yöneticinizle iletişime geçiniz.',
+      })
+    );
+  });
+
+  it('should translate 429 Too Many Requests for ethics messages with actionable Turkish guidance', () => {
+    mockRequest.url = '/api/v1/audit/ethics/query/TEST-CODE/message';
+    const exception = new HttpException('ThrottlerException: Too Many Requests', HttpStatus.TOO_MANY_REQUESTS);
+    filter.catch(exception, mockArgumentsHost);
+    expect(mockResponse.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 429,
+        message: 'Üst üste çok fazla mesaj gönderdiniz. Güvenlik koruması nedeniyle lütfen 1 dakika bekleyip tekrar deneyiniz.',
+      })
+    );
+  });
+
+  it('should translate generic 429 Too Many Requests with actionable Turkish guidance', () => {
+    mockRequest.url = '/api/v1/other-endpoint';
+    const exception = new HttpException('Too Many Requests', HttpStatus.TOO_MANY_REQUESTS);
+    filter.catch(exception, mockArgumentsHost);
+    expect(mockResponse.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 429,
+        message: 'Üst üste çok fazla istek gönderdiniz. Güvenlik sınırına ulaşıldı; lütfen 1 dakika bekleyip tekrar deneyiniz.',
       })
     );
   });

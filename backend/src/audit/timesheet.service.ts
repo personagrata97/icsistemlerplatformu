@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from './audit-log.service';
 
@@ -89,11 +89,11 @@ export class TimesheetService {
             where: { id, userId }
         });
 
-        if (!entry) throw new Error('Efor kaydı bulunamadı veya yetkiniz yok.');
+        if (!entry) throw new NotFoundException('Efor kaydı bulunamadı veya yetkiniz yok.');
 
         // Onaylanmış giriş düzenlenemez
         if (entry.status === 'Onaylandı') {
-            throw new Error('Onaylanmış efor kaydı düzenlenemez. Yöneticinizle iletişime geçin.');
+            throw new BadRequestException('Onaylanmış efor kaydı düzenlenemez. Yöneticinizle iletişime geçin.');
         }
 
         const updated = await this.prisma.auditTimesheet.update({
@@ -124,11 +124,11 @@ export class TimesheetService {
         const entry = await this.prisma.auditTimesheet.findFirst({
             where: { id, userId }
         });
-        if (!entry) throw new Error('Efor kaydı bulunamadı.');
+        if (!entry) throw new NotFoundException('Efor kaydı bulunamadı.');
 
         // Onaylanmış giriş silinemez
         if (entry.status === 'Onaylandı') {
-            throw new Error('Onaylanmış efor kaydı silinemez.');
+            throw new BadRequestException('Onaylanmış efor kaydı silinemez.');
         }
 
         const result = await this.prisma.auditTimesheet.deleteMany({
@@ -200,7 +200,9 @@ export class TimesheetService {
         const result = await this.prisma.auditTimesheet.updateMany({
             where: {
                 id: { in: entryIds },
-                status: 'Onay Bekliyor'
+                status: 'Onay Bekliyor',
+                // 4-Göz Prensibi (SoD): Kullanıcı kendi efor kaydını onaylayamaz
+                userId: { not: approverId }
             },
             data: {
                 status: 'Onaylandı',
@@ -230,7 +232,13 @@ export class TimesheetService {
      */
     async rejectTimesheet(entryId: string, approverId: string, reason: string, userObj?: any) {
         const entry = await this.prisma.auditTimesheet.findUnique({ where: { id: entryId } });
-        if (!entry) throw new Error('Efor kaydı bulunamadı.');
+        if (!entry) throw new NotFoundException('Efor kaydı bulunamadı.');
+        if (entry.status !== 'Onay Bekliyor') {
+            throw new BadRequestException(`Yalnızca "Onay Bekliyor" durumundaki efor kayıtları reddedilebilir (mevcut: ${entry.status}).`);
+        }
+        if (entry.userId === approverId) {
+            throw new ForbiddenException('4-Göz Prensibi (SoD): Kullanıcı kendi efor kaydını onaylayamaz veya reddedemez.');
+        }
 
         const updated = await this.prisma.auditTimesheet.update({
             where: { id: entryId },
@@ -359,5 +367,91 @@ export class TimesheetService {
             byPerson: Object.values(byPerson),
             byActivity: Object.entries(byActivity).map(([activity, hours]) => ({ activity, hours }))
         };
+    }
+
+    /**
+     * Personel bazlı aylık (son 30 gün) gerçek efor özeti.
+     */
+    async getStaffTimesheetSummary() {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const startDate = thirtyDaysAgo.toISOString().split('T')[0];
+
+        const entries = await this.prisma.auditTimesheet.findMany({
+            where: {
+                date: { gte: startDate }
+            },
+            include: {
+                user: { select: { id: true, displayName: true, username: true } },
+                audit: { select: { title: true, auditCode: true } }
+            },
+            orderBy: { date: 'desc' }
+        });
+
+        const byUser: Record<string, {
+            userId: string;
+            totalHours: number;
+            auditHours: number;
+            adminHours: number;
+            approvedCount: number;
+            pendingCount: number;
+            draftCount: number;
+            status: string;
+            timesheetStatus: string;
+            entries: any[];
+        }> = {};
+
+        for (const e of entries) {
+            const uid = e.userId;
+            if (!byUser[uid]) {
+                byUser[uid] = {
+                    userId: uid,
+                    totalHours: 0,
+                    auditHours: 0,
+                    adminHours: 0,
+                    approvedCount: 0,
+                    pendingCount: 0,
+                    draftCount: 0,
+                    status: 'Taslak',
+                    timesheetStatus: 'draft',
+                    entries: []
+                };
+            }
+            const hrs = Number(e.hours || 0);
+            byUser[uid].totalHours += hrs;
+            const isAdminAct = e.activityType === 'İdari / İzin' || e.activityType === 'Eğitim' || !e.auditId;
+            if (isAdminAct) byUser[uid].adminHours += hrs;
+            else byUser[uid].auditHours += hrs;
+
+            if (e.status === 'Onaylandı') byUser[uid].approvedCount++;
+            else if (e.status === 'Onay Bekliyor') byUser[uid].pendingCount++;
+            else byUser[uid].draftCount++;
+
+            byUser[uid].entries.push({
+                id: e.id,
+                date: e.date,
+                hours: hrs,
+                activityType: e.activityType,
+                description: e.description,
+                status: e.status,
+                auditTitle: e.audit?.title || null,
+                auditCode: e.audit?.auditCode || null
+            });
+        }
+
+        for (const summary of Object.values(byUser)) {
+            if (summary.pendingCount > 0) {
+                summary.status = 'Onay Bekliyor';
+                summary.timesheetStatus = 'pending';
+            } else if (summary.approvedCount > 0 && summary.draftCount === 0) {
+                summary.status = 'Onaylandı';
+                summary.timesheetStatus = 'approved';
+            } else if (summary.totalHours > 0) {
+                summary.status = 'Gönderildi';
+                summary.timesheetStatus = 'submitted';
+            }
+        }
+
+        return Object.values(byUser);
     }
 }

@@ -113,7 +113,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
     return (
         <div className="w-full">
-            {label && <label className="block text-sm font-bold text-gray-700 mb-2">{label}</label>}
+            {label && <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">{label}</label>}
 
             <div
                 className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl transition-all cursor-pointer bg-white
@@ -143,9 +143,11 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                         <p className="text-sm font-medium text-gray-700">
                             {description}
                         </p>
-                        <p className="text-xs text-gray-400">
-                            (Maksimum {maxSizeMB}MB)
-                        </p>
+                        {!description?.toUpperCase().includes('MB') && (
+                            <p className="text-xs text-gray-400">
+                                (Maksimum {maxSizeMB}MB)
+                            </p>
+                        )}
                     </div>
                 </div>
             </div>

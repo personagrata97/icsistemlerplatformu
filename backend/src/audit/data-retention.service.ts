@@ -18,14 +18,9 @@ export class DataRetentionService {
             const thirtyDaysAgo = new Date();
             thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-            // 1. Önce eski Logları Temizle (Böylece TargetId'ler silinince yetim kalmaz)
-            const tenYearsAgo = new Date();
-            tenYearsAgo.setFullYear(tenYearsAgo.getFullYear() - 10);
-
-            const oldLogs = await this.prisma.auditLog.deleteMany({
-                where: { date: { lte: tenYearsAgo } }
-            });
-            if (oldLogs.count > 0) this.logger.log(`[Retention] 10 yıldan eski log temizliği: ${oldLogs.count}`);
+            // 1. AuditLog kayıtları WORM (Write-Once-Read-Many) bütünlük politikası ve BDDK 10 yıl saklama gereği
+            // otomatik olarak silinmez (Prisma WORM middleware deleteMany'yi engeller).
+            this.logger.log('[Retention] AuditLog WORM politikası gereği korunuyor (otomatik silme atlandı).');
 
             // 1.5 Etik ve İhbar - IP Hash Temizliği (30 gün) KVKK Uyumu (Abuse Detection döngüsü ile senkronize)
             const thirtyDaysAgoIp = new Date();
@@ -45,11 +40,11 @@ export class DataRetentionService {
                 const findingIds = findingsToDelete.map(f => f.id);
 
                 // Alt Tabloları Manuel Sil (Orphan Data Prevention)
+                // NOT: AuditLog kayıtları WORM hash zincirini korumak için silinmez.
                 await this.prisma.auditFollowUp.deleteMany({ where: { findingId: { in: findingIds } } });
                 await this.prisma.conciliationMessage.deleteMany({ where: { findingId: { in: findingIds } } });
                 await this.prisma.auditConciliation.deleteMany({ where: { findingId: { in: findingIds } } });
                 await this.prisma.extensionRequest.deleteMany({ where: { findingId: { in: findingIds } } });
-                await this.prisma.auditLog.deleteMany({ where: { targetType: 'Finding', targetId: { in: findingIds } } });
 
                 // Üst Tabloyu Sil (Findngs)
                 const deletedFindings = await this.prisma.finding.deleteMany({
@@ -66,8 +61,7 @@ export class DataRetentionService {
 
             if (testsToDelete.length > 0) {
                 const testIds = testsToDelete.map(t => t.id);
-                // Testin alt kayıtları (örneğin ona bağlı audit log varsa vs. ileride eklenebilir)
-                await this.prisma.auditLog.deleteMany({ where: { targetType: 'Test', targetId: { in: testIds } } });
+                // NOT: AuditLog kayıtları WORM hash zincirini korumak için silinmez.
 
                 const deletedTests = await this.prisma.auditTest.deleteMany({
                     where: { id: { in: testIds } }

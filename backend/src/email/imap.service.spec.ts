@@ -8,7 +8,14 @@ import { simpleParser } from 'mailparser';
 
 jest.mock('imap');
 jest.mock('mailparser');
-jest.mock('fs');
+jest.mock('fs', () => ({
+  existsSync: jest.fn(),
+  mkdirSync: jest.fn(),
+  writeFileSync: jest.fn(),
+  promises: {
+    writeFile: jest.fn().mockResolvedValue(undefined),
+  },
+}));
 
 describe('ImapService', () => {
   let service: ImapService;
@@ -127,7 +134,7 @@ describe('ImapService', () => {
 
       expect(result.messageId).toBe('mid-1');
       expect(result.from).toBe('from@test.com');
-      expect(fs.writeFileSync).toHaveBeenCalled();
+      expect(fs.promises.writeFile).toHaveBeenCalled();
       expect(result.attachments).toHaveLength(1);
       expect(result.attachments[0].filename).toBe('file.txt');
     });

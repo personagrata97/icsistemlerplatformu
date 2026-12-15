@@ -1,6 +1,7 @@
 import { Injectable, Logger, ConflictException, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from './audit-log.service';
+import { NotificationService } from '../common/notification/notification.service';
 import * as bcrypt from 'bcrypt';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -13,7 +14,8 @@ export class AuditStaffService {
 
     constructor(
         private prisma: PrismaService,
-        private auditLogService: AuditLogService
+        private auditLogService: AuditLogService,
+        private notificationService?: NotificationService
     ) {}
 
     private isAdmin(user: any) {
@@ -99,6 +101,7 @@ export class AuditStaffService {
                 };
             });
 
+            return buildPaginatedResponse(items, total, page, pageSize);
         } catch (error) {
             this.logger.error('Failed to get staff list:', error);
             return buildPaginatedResponse([], 0, page, pageSize);
@@ -254,42 +257,69 @@ export class AuditStaffService {
             });
         }
 
+        if (!isAdmin && (data.role !== undefined || data.status !== undefined || data.isActive !== undefined || data.department !== undefined || data.title !== undefined)) {
+            this.logger.warn(`Privilege escalation / unauthorized restricted field update blocked. Actor: ${userId}, Target: ${id}`);
+            throw new ForbiddenException('Rol, unvan, birim veya aktiflik durumu yalnızca yöneticiler tarafından değiştirilebilir.');
+        }
+
+        const resolvedIsActive =
+            data.status !== undefined
+                ? data.status === 'Aktif'
+                : data.isActive !== undefined
+                ? Boolean(data.isActive)
+                : staff.isActive;
+
         try {
-            // Update basic info
+            // Update basic info (self-update yalnızca kişisel profil alanlarını güncelleyebilir)
+            const updatePayload: any = {
+                email: data.email !== undefined ? data.email : undefined,
+                phoneNumber: data.phone !== undefined ? data.phone : data.phoneNumber,
+                displayName: data.firstName && data.lastName ? `${data.firstName} ${data.lastName}` : data.displayName,
+                summary: data.summary,
+                jobDescription: data.jobDescription,
+                photoUrl: data.photoUrl,
+                skills: data.skills,
+                certifications: data.certifications !== undefined
+                    ? (typeof data.certifications === 'string' ? data.certifications : JSON.stringify(data.certifications))
+                    : undefined,
+            };
+
+            if (isAdmin) {
+                updatePayload.registerNumber = data.employeeId !== undefined ? data.employeeId : data.registerNumber;
+                updatePayload.title = data.title;
+                updatePayload.department = data.department;
+                updatePayload.isActive = resolvedIsActive;
+                if (data.hireDate !== undefined || data.jobStartDate !== undefined) {
+                    updatePayload.jobStartDate = data.hireDate ? new Date(data.hireDate).toISOString() : (data.jobStartDate || null);
+                }
+                if (data.status !== undefined) {
+                    updatePayload.departureDate = data.status === 'Pasif'
+                        ? (data.departureDate ? new Date(data.departureDate).toISOString() : new Date().toISOString())
+                        : null;
+                    updatePayload.separationReason = data.status === 'Pasif'
+                        ? (data.passiveReason || 'Belirtilmedi')
+                        : null;
+                }
+            }
+
             const updatedUser = await this.prisma.user.update({
                 where: { id },
-                data: {
-                    registerNumber: data.employeeId || data.registerNumber,
-                    email: data.email,
-                    phoneNumber: data.phone || data.phoneNumber,
-                    displayName: data.firstName && data.lastName ? `${data.firstName} ${data.lastName}` : data.displayName,
-                    title: data.title,
-                    department: data.department,
-                    isActive: data.status === 'Aktif' || data.isActive,
-                    jobStartDate: data.hireDate ? new Date(data.hireDate).toISOString() : (data.jobStartDate || null),
-                    summary: data.summary,
-                    jobDescription: data.jobDescription,
-                    photoUrl: data.photoUrl,
-                    skills: data.skills,
-                    certifications: data.certifications ? (typeof data.certifications === 'string' ? data.certifications : JSON.stringify(data.certifications)) : '[]',
-                    departureDate: data.status === 'Pasif' ? (data.departureDate ? new Date(data.departureDate).toISOString() : new Date().toISOString()) : null,
-                    separationReason: data.status === 'Pasif' ? (data.passiveReason || 'Belirtilmedi') : null
-                },
+                data: updatePayload,
             });
 
             // Log basic update
             const currentUser = user || { username: 'System' };
-            await this.auditLogService.createLog({ 
+            await this.auditLogService.createLog({
                 user: currentUser.displayName || currentUser.username || 'System',
                 action: 'Personel Güncellendi',
                 details: `Personel "${updatedUser.displayName}" (${updatedUser.username}) bilgileri güncellendi.`,
                 targetType: 'Staff',
                 targetId: updatedUser.id,
-                changeData: data
+                changeData: updatePayload
             });
 
-            // Handle Role Update if provided
-            if (data.role) {
+            // Handle Role Update if provided (yalnızca yöneticiler için)
+            if (isAdmin && data.role) {
                 let roleCode = 'AUDIT_INSPECTOR';
                 if (data.role === 'Teftiş Kurulu Müdürü' || data.role === 'Yönetici') roleCode = 'AUDIT_ADMIN';
                 else if (data.role === 'Sistem Yöneticisi' || data.role === 'Admin') roleCode = 'ADMIN';
@@ -299,7 +329,6 @@ export class AuditStaffService {
                 const role = await this.prisma.role.findFirst({ where: { code: roleCode } });
 
                 if (role) {
-                    // Wipe existing roles and set new one
                     await this.prisma.userRole.deleteMany({ where: { userId: id } });
                     await this.prisma.userRole.create({
                         data: {
@@ -310,10 +339,12 @@ export class AuditStaffService {
                 }
             }
 
-            return updatedUser;
+            const { passwordHash: _ph, failedLoginAttempts: _fla, lockedUntil: _lu, ...safeUpdatedUser } = updatedUser as any;
+            return safeUpdatedUser;
         } catch (error) {
+            if (error instanceof ForbiddenException || error instanceof NotFoundException) throw error;
             this.logger.error('Personel güncellenirken hata:', error);
-            throw new Error('Personel güncellenemedi.');
+            throw new BadRequestException('Personel güncellenemedi.');
         }
     }
 
@@ -508,8 +539,10 @@ export class AuditStaffService {
             this.logger.warn(`Failed to fetch legacy trainings: ${e.message}`);
         }
 
+        const { passwordHash: _ph, failedLoginAttempts: _fla, lockedUntil: _lu, ...safeStaff } = staff as any;
+
         return {
-            ...staff,
+            ...safeStaff,
             firstName: staff.displayName ? staff.displayName.split(' ')[0] : '',
             lastName: staff.displayName ? staff.displayName.split(' ').slice(1).join(' ') : '',
             name: staff.displayName || staff.username,
@@ -530,27 +563,32 @@ export class AuditStaffService {
     }
 
     async addStaffTraining(userId: string, data: any, user?: any) {
-        if (user && !this.isAdmin(user) && user.id !== userId) {
+        const actorId = user?.id || user?.sub || user?.userId;
+        if (!user || (!this.isAdmin(user) && actorId !== userId)) {
             throw new ForbiddenException('Yetkisiz işlem: Başka bir personelin eğitim bilgisini ekleyemezsiniz.');
         }
 
         const training = await this.prisma.userTraining.create({
             data: {
-                ...data,
                 userId,
-                startDate: new Date(data.startDate),
-                endDate: new Date(data.endDate),
+                name: data.name,
+                provider: data.provider || 'Kurum İçi',
+                hours: data.hours !== undefined ? Number(data.hours) : 0,
+                status: data.status || 'Tamamlandı',
+                description: data.description || null,
+                startDate: data.startDate ? new Date(data.startDate) : new Date(),
+                endDate: data.endDate ? new Date(data.endDate) : new Date(),
             }
         });
 
-        const actorName = user?.displayName || user?.username || 'System';
+        const actorName = user.displayName || user.username || 'System';
         await this.auditLogService.createLog({
             user: actorName,
             action: 'PERSONEL_EGITIMI_EKLENDI',
             details: `Personele yeni eğitim kaydı eklendi: "${training.name}" (${training.hours} Saat)`,
             targetType: 'Staff',
             targetId: userId,
-            changeData: JSON.stringify(data)
+            changeData: JSON.stringify({ name: training.name, provider: training.provider, hours: training.hours })
         });
 
         return training;
@@ -560,14 +598,19 @@ export class AuditStaffService {
         const training = await this.prisma.userTraining.findUnique({ where: { id } });
         if (!training) throw new NotFoundException('Eğitim bulunamadı');
 
-        if (user && !this.isAdmin(user) && user.id !== training.userId) {
+        const actorId = user?.id || user?.sub || user?.userId;
+        if (!user || (!this.isAdmin(user) && actorId !== training.userId)) {
             throw new ForbiddenException('Yetkisiz işlem: Bu eğitim kaydını güncelleme yetkiniz bulunmamaktadır.');
         }
 
         const updated = await this.prisma.userTraining.update({
             where: { id },
             data: {
-                ...data,
+                name: data.name,
+                provider: data.provider,
+                hours: data.hours !== undefined ? Number(data.hours) : undefined,
+                status: data.status,
+                description: data.description,
                 startDate: data.startDate ? new Date(data.startDate) : undefined,
                 endDate: data.endDate ? new Date(data.endDate) : undefined,
             }
@@ -863,20 +906,27 @@ export class AuditStaffService {
                     { roles: { some: { role: { code: { in: ['AUDIT_ADMIN', 'AUDIT_INSPECTOR', 'AUDIT_UNIT', 'ADMIN', 'AUDIT_VIEWER'] } } } } }
                 ]
             },
-            orderBy: { deletedAt: 'desc' }
+            orderBy: { deletedAt: 'desc' },
+            take: 200
         });
 
-        return users.map(user => ({
-            id: user.id,
-            name: user.displayName || user.username,
-            deletedAt: user.deletedAt,
-            // deletedBy: ...
-            type: 'Personel',
-            originalData: user
-        }));
+        return users.map(user => {
+            const { passwordHash: _ph, failedLoginAttempts: _fla, lockedUntil: _lu, ...safeUser } = user as any;
+            return {
+                id: user.id,
+                name: user.displayName || user.username,
+                deletedAt: user.deletedAt,
+                type: 'Personel',
+                originalData: safeUser
+            };
+        });
     }
 
-    async restoreStaff(id: string) {
+    async restoreStaff(id: string, user?: any) {
+        if (user && !this.isAdmin(user)) {
+            throw new ForbiddenException('Personel geri yükleme yetkisi yalnızca yöneticilere aittir.');
+        }
+
         await this.prisma.user.update({
             where: { id },
             data: {
@@ -886,8 +936,9 @@ export class AuditStaffService {
             }
         });
 
-        await this.auditLogService.createLog({ 
-            user: 'System',
+        const actorName = user?.displayName || user?.username || 'System';
+        await this.auditLogService.createLog({
+            user: actorName,
             action: 'Personel Geri Yüklendi',
             details: `Personel ID: ${id} geri yüklendi.`,
             targetType: 'Staff',
@@ -898,21 +949,26 @@ export class AuditStaffService {
     }
 
     async uploadStaffPhoto(file: any) {
-        if (!file) throw new Error('Dosya yüklenmedi');
+        if (!file) throw new BadRequestException('Dosya yüklenmedi');
 
-        const safeName = Buffer.from(file.originalname, 'latin1').toString('utf8');
-        const filename = `AVATAR_${Date.now()}_${safeName}`;
-        const uploadDir = path.join(process.cwd(), 'uploads', 'avatars');
+        const rawName = path.basename(Buffer.from(file.originalname || 'avatar.png', 'latin1').toString('utf8'));
+        const ext = path.extname(rawName).toLowerCase();
+        const allowedExts = ['.png', '.jpg', '.jpeg', '.webp'];
+        if (!allowedExts.includes(ext)) {
+            throw new BadRequestException('Yalnızca PNG, JPG, JPEG veya WEBP formatında fotoğraf yüklenebilir.');
+        }
+        const safeBase = path.basename(rawName, ext).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'avatar';
+        const filename = `AVATAR_${Date.now()}_${safeBase}${ext}`;
+        const uploadDir = path.resolve(process.cwd(), 'uploads', 'avatars');
 
-        if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+        await fs.promises.mkdir(uploadDir, { recursive: true });
 
-        const uploadPath = path.join(uploadDir, filename);
-        fs.writeFileSync(uploadPath, file.buffer);
+        const uploadPath = path.resolve(uploadDir, filename);
+        if (!uploadPath.startsWith(uploadDir + path.sep)) {
+            throw new BadRequestException('Geçersiz dosya yolu.');
+        }
+        await fs.promises.writeFile(uploadPath, file.buffer);
 
-        // Return the URL path
-        // Assuming there is a static file serve setup or we return the path to use with a getter
-        // For now, let's return a special URL format that frontend can use via a proxy or direct static serve
-        // If the backend serves static files from 'uploads', then:
         return { url: `/uploads/avatars/${filename}`, filename };
     }
 
@@ -963,18 +1019,37 @@ export class AuditStaffService {
                 endDate: data.endDate ? new Date(data.endDate) : undefined,
                 status: data.status,
                 description: data.description,
-                proxyUserId: data.proxyUserId
+                proxyUserId: data.proxyUserId,
+                ...(data.managerNote !== undefined ? { managerNote: data.managerNote } : {})
             }
         });
 
         await this.auditLogService.createLog({
             user: user?.displayName || user?.username || 'System',
             action: 'PERSONEL_IZNI_GUNCELLESTI',
-            details: `Personel izin kaydı güncellendi: "${updated.type}"`,
+            details: `Personel izin kaydı güncellendi: "${updated.type}" (${updated.status})`,
             targetType: 'Staff',
             targetId: leave.userId,
             changeData: JSON.stringify(data)
         });
+
+        // Yönetici onay veya reddi verdiğinde izin sahibi personele anında bildirim gönder
+        if (this.notificationService && data.status && data.status !== leave.status && leave.userId !== user?.id) {
+            try {
+                const isApproved = data.status === 'Onaylandı';
+                await this.notificationService.create({
+                    userId: leave.userId,
+                    title: isApproved ? 'İzin Talebiniz Onaylandı' : 'İzin Talebiniz Güncellendi / Reddedildi',
+                    description: `"${updated.type}" izin talebiniz ${user?.displayName || user?.username || 'Yönetici'} tarafından "${updated.status}" olarak güncellendi.${data.managerNote ? ` Not: ${data.managerNote}` : ''}`,
+                    type: isApproved ? 'success' : 'warning',
+                    category: 'İZİN',
+                    link: '/audit/profile',
+                    module: 'audit',
+                });
+            } catch (err) {
+                this.logger.warn('İzin güncelleme bildirimi gönderilemedi:', err);
+            }
+        }
 
         return updated;
     }

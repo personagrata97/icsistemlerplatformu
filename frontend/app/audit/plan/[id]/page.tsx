@@ -1,7 +1,7 @@
 'use client';
 import PersonCell from '@/components/ui/PersonCell';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import PageHeader from '@/components/ui/PageHeader';
+import SectionHeader from '@/components/ui/SectionHeader';
 import FormTextarea from '@/components/ui/FormTextarea';
 import RequireRole from '@/components/auth/RequireRole';
 
@@ -15,6 +15,7 @@ import { useToast } from '@/components/Toast';
 import { auditApi } from '@/lib/audit-api';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PageToolbar from '@/components/ui/PageToolbar';
+import { FileUpload } from '@/components/ui/FileUpload';
 import Tooltip from '@/components/ui/Tooltip';
 import LoadingState from '@/components/ui/LoadingState';
 import Link from 'next/link';
@@ -116,11 +117,11 @@ function AuditPlanDetailPageContent() {
 
             // Mevcut denetimler listesi (plan'a eklemek için)
             const audits = await auditApi.getAudits();
-            setAvailableAudits(Array.isArray(audits) ? audits : []);
+            setAvailableAudits(Array.isArray(audits) ? audits : (audits?.items || audits?.data || []));
 
             // Personel listesi (kaynak planlaması için)
             const staff = await auditApi.getStaff();
-            setStaffList(Array.isArray(staff) ? staff : []);
+            setStaffList(Array.isArray(staff) ? staff : (staff?.items || staff?.data || []));
         } catch (error: any) {
             console.error('Plan yükleme hatası:', error);
             showToast(error?.message || 'Plan verileri yüklenemedi', 'error');
@@ -180,7 +181,7 @@ function AuditPlanDetailPageContent() {
         const resourceEntry = {
             staffId: data.staffId,
             name: selectedStaff.name || `${selectedStaff.firstName} ${selectedStaff.lastName}`,
-            title: selectedStaff.title,  // Ünvan otomatik
+            title: selectedStaff.title,  // Unvan otomatik
             days: data.days
         };
 
@@ -213,7 +214,6 @@ function AuditPlanDetailPageContent() {
                 status: 'Onaylandı',
                 approvedBy: user?.displayName || user?.email || 'Yönetici',
                 approvedAt: new Date().toISOString(),
-                approvalNote: approvalNote
             });
 
             setPlan({
@@ -304,38 +304,25 @@ function AuditPlanDetailPageContent() {
             {/* Approval Section for Manager */}
             {isManager && plan.status !== 'Onaylandı' && (
                 <div className="card border-l-4 border-blue-500 bg-blue-50/50">
-                    <h3 className="text-lg font-bold text-blue-900 mb-4 flex items-center gap-2">
-                        <CheckCircle size={20} className="text-blue-600" />
-                        Plan Onayı
-                    </h3>
+                    <SectionHeader
+                        variant="plain"
+                        icon={CheckCircle}
+                        title="Plan Onayı"
+                    />
                     <div className="bg-white p-5 rounded-xl border border-blue-100 space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <div className="flex flex-col h-full">
-                                <label className="block text-sm font-bold text-gray-700 mb-2">
-                                    İmzalı Denetim Planı (PDF) <span className="text-red-500">*</span>
-                                </label>
-                                <label className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-xl p-4 hover:border-primary hover:bg-blue-50 transition-all cursor-pointer min-h-[120px]">
-                                    <Upload size={32} className="text-gray-400 mb-2" />
-                                    <span className="text-sm font-medium text-gray-500">Dosya Seçin (PDF)</span>
-                                    <input type="file" accept=".pdf" className="hidden" onChange={(e) => setSignedFile(e.target.files?.[0] || null)} />
-                                </label>
-                                {signedFile && (
-                                    <div className="flex items-center gap-2 text-sm bg-blue-50 text-blue-700 p-2 rounded-lg border border-blue-100 mt-2">
-                                        <FileText size={16} />
-                                        <span className="font-medium truncate">{signedFile.name}</span>
-                                        <button
-                                            title="Dosyayı Kaldır"
-                                            onClick={() => setSignedFile(null)}
-                                            className="ml-auto text-blue-400 hover:text-blue-600 p-1 rounded-md transition-colors"
-                                            type="button"
-                                        >
-                                            <X size={16} />
-                                        </button>
-                                    </div>
-                                )}
+                                <FileUpload
+                                    label="İmzalı Denetim Planı (PDF) *"
+                                    description="İmzalı plan dosyasını (PDF) buraya bırakın veya tıklayarak seçin"
+                                    accept=".pdf"
+                                    multiple={false}
+                                    maxSizeMB={20}
+                                    onFileSelect={(files) => setSignedFile(files?.[0] || null)}
+                                />
                             </div>
                             <div className="flex flex-col h-full">
-                                <label className="block text-sm font-bold text-gray-700 mb-2">Onay Notu</label>
+                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Onay Notu</label>
                                 <FormTextarea className="form-textarea w-full h-[120px] resize-none flex-1" placeholder="Onay veya revizyon notları..." value={approvalNote} onChange={(e) => setApprovalNote(e.target.value)} />
                             </div>
                         </div>
@@ -373,7 +360,7 @@ function AuditPlanDetailPageContent() {
             {/* Description */}
             {plan.description && (
                 <div className="card">
-                    <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">Açıklama</h3>
+                    <h3 className="text-sm font-bold text-gray-500 mb-2">Açıklama</h3>
                     <p className="text-gray-700">{plan.description}</p>
                 </div>
             )}
@@ -483,7 +470,7 @@ function AuditPlanDetailPageContent() {
                                     },
                                     {
                                         key: 'title',
-                                        header: 'Ünvan',
+                                        header: 'Unvan',
             sortable: true,
                                         render: (r: any) => (
                                             <span className="cell-user-role">{r.title || r.role || '-'}</span>
@@ -529,8 +516,8 @@ function AuditPlanDetailPageContent() {
                             {plan.resources && plan.resources.length > 0 && (
                                 <div className="flex justify-end pr-6">
                                     <div className="flex flex-col items-end">
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Toplam Planlanan Efor</span>
-                                        <span className="text-2xl font-black text-primary font-mono tracking-tighter">
+                                        <span className="text-[10px] font-black text-slate-400">Toplam Planlanan Efor</span>
+                                        <span className="text-2xl font-black text-primary tabular-nums tracking-tighter">
                                             {plan.resources.reduce((sum: number, r: any) => sum + (Number(r.days) || 0), 0)} <span className="text-sm font-bold opacity-60">GÜN</span>
                                         </span>
                                     </div>

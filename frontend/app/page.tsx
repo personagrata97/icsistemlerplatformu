@@ -4,16 +4,25 @@ import { Shield, FileText, ScanLine, ArrowRight, Settings, LogOut, Sliders } fro
 import { useAuth } from '@/context/AuthContext';
 import Tooltip from '@/components/ui/Tooltip';
 import { TERMS } from '@/lib/terminology';
+import { getRoleDisplayName } from '@/components/shared/ModuleHeader';
 
 export default function Home() {
-    const { user, logout, hasRole } = useAuth();
+    const { user, isLoading, logout, hasRole, hasPermission } = useAuth();
 
-    const isAdmin = hasRole('ADMIN') || hasRole('SYSTEM_ADMIN');
-    const canSeeRisk = hasRole('RISK_ADMIN') || hasRole('RISK_VIEWER') || hasRole('ADMIN') || hasRole('SYSTEM_ADMIN') || hasRole('COMPLIANCE_ADMIN');
-    const canSeeAudit = hasRole('AUDIT_ADMIN') || hasRole('AUDIT_INSPECTOR') || hasRole('AUDIT_UNIT') || hasRole('ADMIN') || hasRole('SYSTEM_ADMIN');
-    const isUnitOnly = (hasRole('AUDIT_UNIT') || hasRole('AUDIT_VIEWER')) && !(hasRole('ADMIN') || hasRole('SYSTEM_ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('AUDIT_INSPECTOR') || hasRole('AUDIT_SUPERVISOR'));
-    const canSeeSanction = hasRole('SANCTION_ADMIN') || hasRole('COMPLIANCE_ADMIN') || hasRole('ADMIN') || hasRole('SYSTEM_ADMIN');
-    const canSeeControl = true; // All authenticated internal systems users can view Control
+    if (isLoading || !user) {
+        return (
+            <div className="min-h-screen bg-slate-50/60 flex items-center justify-center">
+                <div className="w-8 h-8 border-2 border-[#009c45] border-t-transparent rounded-full animate-spin" />
+            </div>
+        );
+    }
+
+    const isAdmin = hasRole('ADMIN') || hasRole('SUPER_ADMIN') || hasRole('SYSTEM_ADMIN');
+    const canSeeRisk = isAdmin || hasPermission('RISK', 'VIEW') || hasRole('RISK_ADMIN') || hasRole('RISK_MANAGER') || hasRole('RISK_ANALYST') || hasRole('RISK_VIEWER') || hasRole('RISK_YONETICISI') || hasRole('RISK_UZMANI') || hasRole('BIRIM_KULLANICISI') || hasRole('AUDIT_UNIT');
+    const canSeeAudit = isAdmin || hasPermission('AUDIT', 'VIEW') || hasRole('AUDIT_ADMIN') || hasRole('AUDIT_MANAGER') || hasRole('AUDIT_SUPERVISOR') || hasRole('AUDIT_INSPECTOR') || hasRole('AUDITOR') || hasRole('MUFETTIS') || hasRole('AUDIT_UNIT') || hasRole('BIRIM_KULLANICISI');
+    const isUnitOnly = (hasRole('AUDIT_UNIT') || hasRole('AUDIT_VIEWER') || hasRole('BIRIM_KULLANICISI')) && !(isAdmin || hasRole('AUDIT_ADMIN') || hasRole('AUDIT_MANAGER') || hasRole('AUDIT_INSPECTOR') || hasRole('AUDIT_SUPERVISOR') || hasRole('AUDITOR') || hasRole('MUFETTIS'));
+    const canSeeSanction = isAdmin || hasPermission('SANCTION', 'VIEW') || hasPermission('COMPLIANCE', 'VIEW') || hasRole('SANCTION_ADMIN') || hasRole('SANCTION_OFFICER') || hasRole('COMPLIANCE_ADMIN') || hasRole('COMPLIANCE_OFFICER') || hasRole('UYUM_YONETICISI') || hasRole('UYUM_GOREVLISI');
+    const canSeeControl = isAdmin || hasPermission('CONTROL', 'VIEW') || hasRole('CONTROL_ADMIN') || hasRole('CONTROL_MANAGER') || hasRole('CONTROL_OFFICER') || hasRole('KONTROL_YONETICISI') || hasRole('KONTROL_UZMANI') || hasRole('IC_KONTROL_SORUMLUSU') || hasRole('COMPLIANCE_ADMIN') || hasRole('BIRIM_KULLANICISI') || hasRole('AUDIT_UNIT');
 
     const handleLogout = () => {
         logout();
@@ -22,7 +31,7 @@ export default function Home() {
     return (
         <div className="min-h-screen bg-slate-50/60 font-sans text-slate-800">
             {/* Top Bar with Logout */}
-            <div className="h-[64px] bg-white border-b border-gray-200/80 pr-8 flex justify-between items-center shrink-0 shadow-xs">
+            <header className="h-[64px] bg-white border-b border-gray-200/80 pr-8 flex justify-between items-center shrink-0 shadow-xs">
                 <div className="w-[260px] flex items-center justify-center shrink-0">
                     <img
                         src="/logo.png"
@@ -37,10 +46,12 @@ export default function Home() {
                 <div className="flex items-center gap-4">
                     <div className="text-right hidden md:block">
                         <div className="text-sm font-bold text-slate-900">{user?.displayName || user?.username}</div>
-                        <div className="text-xs text-slate-500 font-medium">{user?.roles?.[0]}</div>
+                        <div className="text-xs text-slate-500 font-medium">{getRoleDisplayName(typeof user?.roles?.[0] === 'string' ? user.roles[0] : (user?.roles?.[0] as any)?.code)}</div>
                     </div>
                     <Tooltip content="Çıkış Yap">
                         <button
+                            type="button"
+                            aria-label="Çıkış Yap"
                             onClick={handleLogout}
                             className="p-2 ml-4 text-rose-600 hover:text-rose-700 bg-rose-50/60 hover:bg-rose-100/80 border border-rose-200/60 rounded-xl transition-all shadow-xs"
                         >
@@ -48,7 +59,7 @@ export default function Home() {
                         </button>
                     </Tooltip>
                 </div>
-            </div>
+            </header>
 
             <div className="max-w-6xl mx-auto pt-6 px-4 pb-6">
                 <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-1.5">

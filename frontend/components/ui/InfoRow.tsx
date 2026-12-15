@@ -26,7 +26,7 @@ export default function InfoRow({
             isHorizontal ? 'flex-row justify-between items-center py-2 border-b border-dashed border-slate-100 last:border-0' : 'flex-col items-start gap-1 py-2',
             className
         )}>
-            <div className={clsx('text-slate-500 text-xs font-medium uppercase tracking-wider', labelClassName)}>
+            <div className={clsx('text-slate-500 text-xs font-medium', labelClassName)}>
                 {label}
             </div>
             <div className={clsx('text-slate-900 font-semibold', isHorizontal ? 'text-right text-sm' : 'text-sm', valueClassName)}>

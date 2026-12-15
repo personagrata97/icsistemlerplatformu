@@ -1,10 +1,8 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Trash2, RotateCcw, AlertTriangle, Eye, ShieldX } from 'lucide-react';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -15,181 +13,204 @@ import DateDisplay from '@/components/ui/DateDisplay';
 import CodeBadge from '@/components/ui/CodeBadge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import Checkbox from '@/components/ui/Checkbox';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import RequireRole from '@/components/auth/RequireRole';
-
-type TrashItemType = 'kontrol' | 'test' | 'eksiklik' | 'rapor' | 'dokuman';
+import { usePageTitle } from '@/context/PageTitleContext';
+import { useAuth } from '@/context/AuthContext';
+import { checkRole, ROLES } from '@/lib/auth-constants';
+import { controlApi } from '@/lib/control-api';
 
 interface TrashItem {
     id: string;
-    type: TrashItemType;
+    entityType: 'control' | 'test' | 'deficiency' | 'assessment';
+    type: string;
+    code: string;
     title: string;
     deletedBy: string;
     deletedAt: string;
     reason: string;
-    originalStatus: string;
 }
 
-const TYPE_LABELS: Record<TrashItemType, string> = {
-    kontrol: 'Kontrol Noktası',
+const ENTITY_LABELS: Record<string, string> = {
+    control: 'Kontrol Noktası',
     test: 'Kontrol Testi',
-    eksiklik: 'Eksiklik Kaydı',
-    rapor: 'Dönem Raporu',
-    dokuman: 'Bilgi Bankası Dokümanı'
-};
-
-const TYPE_COLORS: Record<TrashItemType, string> = {
-    kontrol: 'bg-slate-100 text-slate-700',
-    test: 'bg-slate-100 text-slate-700',
-    eksiklik: 'bg-rose-100 text-rose-800',
-    rapor: 'bg-purple-100 text-purple-800',
-    dokuman: 'bg-slate-100 text-slate-700'
+    deficiency: 'Kontrol Eksikliği',
+    assessment: 'Öz Değerlendirme (RCSA)',
 };
 
 function ControlTrashPageContent() {
     const { showToast } = useToast();
+    const { hasRole } = useAuth();
+    const { setTitle, setSubtitle } = usePageTitle();
+    const isManager = checkRole(hasRole, ROLES.CONTROL_MANAGER);
+
+    const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState<string[]>([]);
+    const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
     const [selectedItem, setSelectedItem] = useState<TrashItem | null>(null);
     const [confirmRestore, setConfirmRestore] = useState<{ isOpen: boolean; item: TrashItem | null }>({ isOpen: false, item: null });
     const [confirmPermanentDelete, setConfirmPermanentDelete] = useState<{ isOpen: boolean; item: TrashItem | null }>({ isOpen: false, item: null });
+    const [showEmptyConfirm, setShowEmptyConfirm] = useState(false);
 
-    const [trashItems, setTrashItems] = useState<TrashItem[]>([
-        {
-            id: 'KNT-TEST-999', type: 'kontrol', title: 'Test Amaçlı Kontrol Noktası (Sehven Kayıt)',
-            deletedBy: 'Ahmet Yılmaz', deletedAt: '2026-07-19T12:00:00', reason: 'Sehven Oluşturuldu', originalStatus: 'TASLAK'
-        },
-        {
-            id: 'TST-2025-045', type: 'test', title: 'Eski Dönem Kredi Onay Süreci Testi (Mükerrer)',
-            deletedBy: 'Canan Öztürk', deletedAt: '2026-07-10T14:30:00', reason: 'Mükerrer Kayıt', originalStatus: 'TAMAMLANDI'
-        },
-        {
-            id: 'EKS-2025-008', type: 'eksiklik', title: 'Eski Dönem Hazine Limitler Eksikliği (Kapatıldı & Arşivlendi)',
-            deletedBy: 'Ahmet Yılmaz', deletedAt: '2026-06-28T09:00:00', reason: 'Artık Geçerli Değil', originalStatus: 'KAPATILDI'
-        },
-        {
-            id: 'RPR-2025-Q4', type: 'rapor', title: '2025 Q4 Dönemsel İç Kontrol Raporu (Revize Edildi)',
-            deletedBy: 'Zeynep Kaya', deletedAt: '2026-06-15T16:00:00', reason: 'Yanlış Veri Girişi', originalStatus: 'TASLAK'
-        },
-        {
-            id: 'DOK-IK-OLD-003', type: 'dokuman', title: 'Eski BDDK İç Kontrol Standartları Rehberi v1.0',
-            deletedBy: 'Sistem', deletedAt: '2026-06-01T08:00:00', reason: 'Güncel Versiyon Yüklendi', originalStatus: 'YÜRÜRLÜKTEN_KALDIRILDI'
+    useEffect(() => {
+        setTitle('Geri Dönüşüm Kutusu');
+        setSubtitle('Silinen iç kontrol kayıtları ve geri yükleme merkezi');
+    }, [setTitle, setSubtitle]);
+
+    const loadTrash = useCallback(async () => {
+        setLoading(true);
+        try {
+            const data = await controlApi.getTrash();
+            setTrashItems(Array.isArray(data) ? data : []);
+        } catch (err: any) {
+            showToast(err?.message || 'Çöp kutusu verileri yüklenemedi.', 'error');
+            setTrashItems([]);
+        } finally {
+            setLoading(false);
         }
-    ]);
+    }, [showToast]);
 
-    const handleRestore = (item: TrashItem) => {
-        setTrashItems(prev => prev.filter(t => t.id !== item.id));
-        setConfirmRestore({ isOpen: false, item: null });
-        showToast(`${item.id} — ${TYPE_LABELS[item.type]} başarıyla geri yüklendi`, 'success');
+    useEffect(() => {
+        loadTrash();
+    }, [loadTrash]);
+
+    const handleRestore = async (item: TrashItem) => {
+        try {
+            await controlApi.restoreTrashItem(item.entityType, item.id);
+            setConfirmRestore({ isOpen: false, item: null });
+            showToast(`${item.code} başarıyla geri yüklendi.`, 'success');
+            await loadTrash();
+        } catch (err: any) {
+            showToast(err?.message || 'Geri yükleme başarısız oldu.', 'error');
+        }
     };
 
-    const handlePermanentDelete = (item: TrashItem) => {
-        setTrashItems(prev => prev.filter(t => t.id !== item.id));
-        setConfirmPermanentDelete({ isOpen: false, item: null });
-        showToast(`${item.id} kalıcı olarak silindi (geri alınamaz)`, 'success');
+    const handlePermanentDelete = async (item: TrashItem) => {
+        if (!isManager) {
+            setConfirmPermanentDelete({ isOpen: false, item: null });
+            showToast('Kalıcı silme yetkisi yalnızca yöneticilere aittir.', 'error');
+            return;
+        }
+        try {
+            await controlApi.permanentDeleteTrashItem(item.entityType, item.id);
+            setConfirmPermanentDelete({ isOpen: false, item: null });
+            showToast(`${item.code} kalıcı olarak silindi.`, 'success');
+            await loadTrash();
+        } catch (err: any) {
+            showToast(err?.message || 'Kalıcı silme başarısız oldu.', 'error');
+        }
     };
 
-    const handleEmptyTrash = () => {
-        setTrashItems([]);
-        showToast('Çöp kutusu tamamen boşaltıldı', 'success');
+    const handleEmptyTrash = async () => {
+        if (!isManager) {
+            setShowEmptyConfirm(false);
+            showToast('Kalıcı temizleme yetkisi yalnızca yöneticilere aittir.', 'error');
+            return;
+        }
+        try {
+            await controlApi.emptyTrash();
+            setShowEmptyConfirm(false);
+            showToast('Geri dönüşüm kutusu tamamen boşaltıldı.', 'success');
+            await loadTrash();
+        } catch (err: any) {
+            showToast(err?.message || 'Çöp kutusu boşaltılamadı.', 'error');
+        }
     };
 
-    const typeOptions = Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }));
+    const typeOptions = Object.entries(ENTITY_LABELS).map(([value, label]) => ({ value, label }));
 
     const filteredItems = trashItems.filter(item => {
-        if (searchTerm && !item.title.toLowerCase().includes(searchTerm.toLowerCase()) && !item.id.toLowerCase().includes(searchTerm.toLowerCase())) return false;
-        if (filterType.length > 0 && !filterType.includes(item.type)) return false;
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        if (q && !item.title.toLocaleLowerCase('tr-TR').includes(q) && !item.code.toLocaleLowerCase('tr-TR').includes(q)) return false;
+        if (filterType.length > 0 && !filterType.includes(item.entityType)) return false;
         return true;
     });
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Çöp Kutusu" subtitle="Silinen kontrol kayıtları ve geri yükleme merkezi" />
+            <PageHeader title="Çöp Kutusu" subtitle="Silinen iç kontrol kayıtları ve geri yükleme merkezi" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard title="Toplam Silinen Kayıt" value={trashItems.length} icon={Trash2} color="rose" />
-                <StatCard title="Kontrol Noktaları" value={trashItems.filter(t => t.type === 'kontrol').length} icon={ShieldX} color="blue" />
-                <StatCard title="Test Kayıtları" value={trashItems.filter(t => t.type === 'test').length} icon={Trash2} color="emerald" />
-                <StatCard title="Eksiklik Kayıtları" value={trashItems.filter(t => t.type === 'eksiklik').length} icon={AlertTriangle} color="amber" />
+                <StatCard title="Kontrol Noktaları" value={trashItems.filter(t => t.entityType === 'control').length} icon={ShieldX} color="blue" />
+                <StatCard title="Test Kayıtları" value={trashItems.filter(t => t.entityType === 'test').length} icon={Trash2} color="emerald" />
+                <StatCard title="Eksiklik Kayıtları" value={trashItems.filter(t => t.entityType === 'deficiency').length} icon={AlertTriangle} color="amber" />
             </div>
 
             <PageToolbar
                 searchPlaceholder="Kayıt adı veya kodu ile ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
+                onRefresh={loadTrash}
                 filters={
-                    <FilterDropdown
-                        label="Kayıt Türü"
-                        activeCount={filterType.length}
+                    <DataFilterPanel
+                        data={trashItems}
                         onClear={() => setFilterType([])}
-                    >
-                        <div className="space-y-2">
-                            {typeOptions.map(opt => (
-                                <Checkbox
-                                    key={opt.value}
-                                    id={`trash-filter-${opt.value}`}
-                                    label={opt.label}
-                                    checked={filterType.includes(opt.value)}
-                                    onChange={(checked) => {
-                                        setFilterType(prev => checked ? [...prev, opt.value] : prev.filter(v => v !== opt.value));
-                                    }}
-                                />
-                            ))}
-                        </div>
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'entityType',
+                                label: 'Kayıt Türü',
+                                accessor: 'entityType',
+                                value: filterType,
+                                onChange: setFilterType,
+                                baseOptions: typeOptions,
+                                labelMap: ENTITY_LABELS,
+                            },
+                        ]}
+                    />
                 }
                 rightActions={
-                    <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={handleEmptyTrash} disabled={trashItems.length === 0}>
-                        Çöp Kutusunu Boşalt
-                    </Button>
+                    isManager ? (
+                        <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={() => setShowEmptyConfirm(true)} disabled={trashItems.length === 0}>
+                            Çöp Kutusunu Boşalt
+                        </Button>
+                    ) : undefined
                 }
             />
 
-            <DataTable
-                columns={[
-                    { key: 'id', header: 'Kayıt Kodu', width: '150px', render: (item: any) => <CodeBadge code={item.id} /> },
-                    { key: 'type', header: 'Tür', width: '170px', render: (item: any) => (
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide ${TYPE_COLORS[item.type as TrashItemType] || 'bg-slate-100 text-slate-700'}`}>
-                            {TYPE_LABELS[item.type as TrashItemType] || item.type}
-                        </span>
-                    ) },
-                    { key: 'title', header: 'Kayıt Başlığı & Silme Nedeni', sortable: true, render: (item: any) => (
-                        <div>
-                            <div className="font-bold text-slate-900 text-xs">{item.title}</div>
-                            <div className="text-[11px] text-slate-500 font-medium mt-0.5">Neden: {item.reason} • Silen: {item.deletedBy}</div>
-                        </div>
-                    ) },
-                    { key: 'deletedAt', header: 'Silinme Tarihi', type: 'date' as any, width: '160px' },
-                    { key: 'actions', header: 'İşlemler', width: '130px', render: (item: any) => (
-                        <TableActions
-                            items={[
-                                { label: 'Detayları Görüntüle', icon: <Eye size={14} />, onClick: () => setSelectedItem(item) },
-                                { label: 'Geri Yükle', icon: <RotateCcw size={14} />, onClick: () => setConfirmRestore({ isOpen: true, item }) },
-                                { label: 'Kalıcı Sil', icon: <Trash2 size={14} />, onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), variant: 'danger' as any }
-                            ]}
-                        />
-                    ) }
-                ]}
-                data={filteredItems}
-                searchTerm={searchTerm}
-                onClearFilters={() => { setSearchTerm(''); setFilterType([]); }}
-                rowKey="id"
-            />
+            {loading ? (
+                <LoadingState message="Silinmiş kontrol kayıtları yükleniyor..." />
+            ) : (
+                <DataTable
+                    columns={[
+                        { key: 'code', header: 'Kayıt Kodu', width: '150px', render: (item: any) => <CodeBadge code={item.code} /> },
+                        { key: 'type', header: 'Tür', width: '180px', render: (item: any) => (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                {ENTITY_LABELS[item.entityType] || item.type}
+                            </span>
+                        ) },
+                        { key: 'title', header: 'Kayıt Başlığı & Silme Nedeni', sortable: true, render: (item: any) => (
+                            <div>
+                                <div className="font-bold text-slate-900 text-xs">{item.title}</div>
+                                <div className="text-[11px] text-slate-500 font-medium mt-0.5">Neden: {item.reason} • Silen: {item.deletedBy}</div>
+                            </div>
+                        ) },
+                        { key: 'deletedAt', header: 'Silinme Tarihi', type: 'date' as any, width: '160px' },
+                        { key: 'actions', header: 'İşlemler', width: '130px', render: (item: any) => (
+                            <TableActions
+                                items={[
+                                    { label: 'Detayları Görüntüle', icon: <Eye size={14} />, onClick: () => setSelectedItem(item) },
+                                    { label: 'Geri Yükle', icon: <RotateCcw size={14} />, onClick: () => setConfirmRestore({ isOpen: true, item }) },
+                                    ...(isManager ? [{ label: 'Kalıcı Sil', icon: <Trash2 size={14} />, onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), variant: 'danger' as any }] : []),
+                                ]}
+                            />
+                        ) }
+                    ]}
+                    data={filteredItems}
+                    searchTerm={searchTerm}
+                    onClearFilters={() => { setSearchTerm(''); setFilterType([]); }}
+                    rowKey="id"
+                />
+            )}
 
-            {/* Detail Modal */}
             {selectedItem && (
-                <Modal isOpen={!!selectedItem} onClose={() => setSelectedItem(null)} title={`Silinen Kayıt Detayı — ${selectedItem.id}`} size="lg">
+                <Modal isOpen={!!selectedItem} onClose={() => setSelectedItem(null)} title={`Silinen Kayıt Detayı — ${selectedItem.code}`} size="lg">
                     <div className="space-y-4 text-xs">
                         <div className="bg-rose-50/60 p-4 rounded-xl border border-rose-200/80 space-y-2">
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <h4 className="font-bold text-sm text-slate-900">{selectedItem.title}</h4>
-                                    <p className="text-slate-500 font-medium mt-0.5">
-                                        <StatusBadge value={TYPE_LABELS[selectedItem.type]} type="status" />
-                                    </p>
-                                </div>
-                            </div>
+                            <h4 className="font-bold text-sm text-slate-900">{selectedItem.title}</h4>
+                            <StatusBadge value={ENTITY_LABELS[selectedItem.entityType] || selectedItem.type} type="status" />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
@@ -200,11 +221,7 @@ function ControlTrashPageContent() {
                                 <span className="text-slate-500 font-medium block">Silme Nedeni</span>
                                 <span className="font-bold text-slate-900">{selectedItem.reason}</span>
                             </div>
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Orijinal Durum</span>
-                                <StatusBadge value={selectedItem.originalStatus} type="status" />
-                            </div>
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
+                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1 col-span-2">
                                 <span className="text-slate-500 font-medium block">Silinme Tarihi</span>
                                 <DateDisplay value={selectedItem.deletedAt} format="datetime" className="font-bold text-slate-900" />
                             </div>
@@ -217,26 +234,32 @@ function ControlTrashPageContent() {
                 </Modal>
             )}
 
-            {/* Restore Confirm Modal */}
             <ConfirmModal
                 isOpen={confirmRestore.isOpen}
                 onClose={() => setConfirmRestore({ isOpen: false, item: null })}
-                title="Kaydı Geri Yükle"
-                message={`"${confirmRestore.item?.title}" kaydını geri yüklemek istediğinize emin misiniz? Kayıt orijinal konumuna iade edilecektir.`}
-                confirmText="Geri Yükle"
-                type="success"
                 onConfirm={() => confirmRestore.item && handleRestore(confirmRestore.item)}
+                title="Kaydı Geri Yükle"
+                message={`${confirmRestore.item?.code} kaydını geri yüklemek istediğinize emin misiniz?`}
+                confirmText="Evet, Geri Yükle"
+                type="info"
             />
-
-            {/* Permanent Delete Confirm Modal */}
             <ConfirmModal
                 isOpen={confirmPermanentDelete.isOpen}
                 onClose={() => setConfirmPermanentDelete({ isOpen: false, item: null })}
-                title="Kalıcı Silme (Geri Alınamaz)"
-                message={`"${confirmPermanentDelete.item?.title}" kaydını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!`}
-                confirmText="Kalıcı Sil"
-                variant="danger"
                 onConfirm={() => confirmPermanentDelete.item && handlePermanentDelete(confirmPermanentDelete.item)}
+                title="Kaydı Kalıcı Olarak Sil"
+                message={`${confirmPermanentDelete.item?.code} kaydı veritabanından kalıcı olarak silinecektir. Bu işlem geri alınamaz.`}
+                confirmText="Kalıcı Sil"
+                type="danger"
+            />
+            <ConfirmModal
+                isOpen={showEmptyConfirm}
+                onClose={() => setShowEmptyConfirm(false)}
+                onConfirm={handleEmptyTrash}
+                title="Çöp Kutusunu Boşalt"
+                message="Çöp kutusundaki tüm mühürsüz kayıtlar kalıcı olarak silinecektir. Emin misiniz?"
+                confirmText="Tümünü Sil"
+                type="danger"
             />
         </div>
     );
@@ -244,7 +267,7 @@ function ControlTrashPageContent() {
 
 export default function ControlTrashPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'AUDIT_ADMIN', 'CONTROL_ADMIN', 'CONTROL_OFFICER', 'CONTROL_MANAGER', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN', 'KONTROL_YONETICISI', 'KONTROL_UZMANI', 'ADMIN', 'SUPER_ADMIN']}>
             <ControlTrashPageContent />
         </RequireRole>
     );

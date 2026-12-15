@@ -16,7 +16,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { getPhotoUrl } from '@/lib/audit-utils';
 import { Clock } from 'lucide-react';
@@ -25,8 +25,9 @@ import { auditApi } from '@/lib/audit-api';
 function TimesheetPageContent() {
     const [loading, setLoading] = useState(true);
     const [staffList, setStaffList] = useState<any[]>([]);
+    const [timesheetSummaries, setTimesheetSummaries] = useState<any[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string>('');
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [selectedStaffFilter, setSelectedStaffFilter] = useState<string[]>([]);
     const [modalOpen, setModalOpen] = useState(false);
     const [selectedStaff, setSelectedStaff] = useState<any>(null);
@@ -38,8 +39,12 @@ function TimesheetPageContent() {
     const loadData = async () => {
         setLoading(true);
         try {
-            const data = await auditApi.getStaff();
-            setStaffList(data?.items || (Array.isArray(data) ? data : []));
+            const [staffData, summaryData] = await Promise.all([
+                auditApi.getStaff(),
+                auditApi.getStaffTimesheetSummary().catch(() => [])
+            ]);
+            setStaffList(staffData?.items || (Array.isArray(staffData) ? staffData : []));
+            setTimesheetSummaries(Array.isArray(summaryData) ? summaryData : []);
         } catch (error) {
             console.error(error);
         } finally {
@@ -114,23 +119,36 @@ function TimesheetPageContent() {
         }
     ];
 
+    const summaryByUserId = new Map<string, any>(
+        timesheetSummaries.map((item: any) => [String(item.userId), item])
+    );
+
     const enrichedList = staffList.map(s => {
-        // Pseudo-random data for demonstration based on ID
-        const isPending = s.id % 4 === 0;
+        const match = summaryByUserId.get(String(s.userId || s.id));
+        const totalHours = match ? Math.round(match.totalHours * 10) / 10 : 0;
+        const auditHours = match ? Math.round(match.auditHours * 10) / 10 : 0;
+        const adminHours = match ? Math.round(match.adminHours * 10) / 10 : 0;
         return {
             ...s,
-            totalHours: isPending ? 120 : 142,
-            auditHours: isPending ? 100 : 120,
-            adminHours: isPending ? 20 : 22,
-            status: isPending ? 'Onay Bekliyor' : 'Onaylandı',
-            timesheetStatus: isPending ? 'pending' : 'approved'
+            name: s.name || s.displayName || `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.username || '-',
+            totalHours,
+            auditHours,
+            adminHours,
+            status: match?.status || 'Kayıt Yok',
+            timesheetStatus: match?.timesheetStatus || 'draft',
+            entries: match?.entries || []
         };
     });
 
+    const totalAllHours = Math.round(enrichedList.reduce((acc, s) => acc + (s.totalHours || 0), 0) * 10) / 10;
+    const totalAuditHours = Math.round(enrichedList.reduce((acc, s) => acc + (s.auditHours || 0), 0) * 10) / 10;
+    const totalAdminHours = Math.round(enrichedList.reduce((acc, s) => acc + (s.adminHours || 0), 0) * 10) / 10;
+    const auditSharePct = totalAllHours > 0 ? Math.round((totalAuditHours / totalAllHours) * 100) : 0;
+
     const filteredList = enrichedList.filter(s => {
-        if (!s.name?.toLowerCase().includes(searchTerm.toLowerCase())) return false;
-        if (statusFilter && s.timesheetStatus !== statusFilter) return false;
-        if (selectedStaffFilter.length > 0 && !selectedStaffFilter.includes(s.id.toString())) return false;
+        if (!s.name?.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'))) return false;
+        if (statusFilter.length > 0 && !statusFilter.includes(s.timesheetStatus)) return false;
+        if (selectedStaffFilter.length > 0 && !selectedStaffFilter.includes(String(s.id))) return false;
         return true;
     });
 
@@ -142,27 +160,27 @@ function TimesheetPageContent() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard 
                     title="Toplam Gerçekleşen Efor" 
-                    value="1.420 Saat" 
+                    value={`${totalAllHours.toLocaleString('tr-TR')} Saat`} 
                     entityType="METRIC" 
-                    subtext="Bu ayki toplam çalışma" 
-                    onClick={() => setStatusFilter('')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${!statusFilter ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
+                    subtext="Son 30 günlük toplam çalışma" 
+                    onClick={() => setStatusFilter([])}
+                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 0 ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
                 <StatCard 
                     title="Denetim Görevleri" 
-                    value="1.200 Saat" 
+                    value={`${totalAuditHours.toLocaleString('tr-TR')} Saat`} 
                     entityType="ACTIVITY" 
-                    subtext="%85 Görev Dağılımı" 
-                    onClick={() => setStatusFilter('approved')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter === 'approved' ? 'ring-2 ring-emerald-500 scale-[1.02] bg-emerald-50/10' : ''}`}
+                    subtext={`%${auditSharePct} Görev Dağılımı`} 
+                    onClick={() => setStatusFilter(['approved'])}
+                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'approved' ? 'ring-2 ring-emerald-500 scale-[1.02] bg-emerald-50/10' : ''}`}
                 />
                 <StatCard 
                     title="İdari / Diğer" 
-                    value="220 Saat" 
+                    value={`${totalAdminHours.toLocaleString('tr-TR')} Saat`} 
                     entityType="WORKPAPER" 
                     subtext="Eğitim, toplantı ve idari" 
-                    onClick={() => setStatusFilter('pending')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter === 'pending' ? 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' : ''}`}
+                    onClick={() => setStatusFilter(['pending'])}
+                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'pending' ? 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' : ''}`}
                 />
             </div>
 
@@ -188,35 +206,42 @@ function TimesheetPageContent() {
                 showExportButton={true}
                 onExportClick={() => auditApi.exportToExcel(filteredList, 'Efor_Zaman_Izleme_Raporu')}
                 filters={
-                    <FilterDropdown
-                        activeCount={(statusFilter ? 1 : 0) + (selectedStaffFilter.length > 0 ? 1 : 0)}
+                    <DataFilterPanel
+                        data={enrichedList}
                         onClear={() => {
-                            setStatusFilter('');
+                            setStatusFilter([]);
                             setSelectedStaffFilter([]);
                             setSearchTerm('');
                         }}
-                    >
-                        <CustomSelect
-                            label="Personel Filtresi"
-                            options={staffList.map(s => ({ value: s.id.toString(), label: s.name }))}
-                            value={selectedStaffFilter}
-                            onChange={(val) => setSelectedStaffFilter(val as string[])}
-                            isMulti
-                            showSearch
-                            placeholder="Personel seçiniz..."
-                        />
-                        <CustomSelect
-                            label="Efor Durumu"
-                            placeholder="Tüm Durumlar"
-                            options={[
-                                { value: 'submitted', label: 'Gönderildi' },
-                                { value: 'pending', label: 'Bekliyor' },
-                                { value: 'approved', label: 'Onaylandı' }
-                            ]}
-                            value={statusFilter}
-                            onChange={(val) => setStatusFilter(val as any)}
-                        />
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'staff',
+                                label: 'Personel Filtresi',
+                                accessor: (s) => String(s.id),
+                                labelMap: Object.fromEntries(staffList.map(s => [String(s.id), s.name])),
+                                placeholder: 'Personel seçiniz...',
+                                value: selectedStaffFilter,
+                                onChange: setSelectedStaffFilter,
+                            },
+                            {
+                                id: 'timesheetStatus',
+                                label: 'Efor Durumu',
+                                accessor: 'timesheetStatus',
+                                baseOptions: [
+                                    { value: 'approved', label: 'Onaylandı' },
+                                    { value: 'pending', label: 'Onay Bekliyor' },
+                                    { value: 'submitted', label: 'Gönderildi' },
+                                ],
+                                labelMap: {
+                                    approved: 'Onaylandı',
+                                    pending: 'Onay Bekliyor',
+                                    submitted: 'Gönderildi',
+                                },
+                                value: statusFilter,
+                                onChange: setStatusFilter,
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -228,9 +253,10 @@ function TimesheetPageContent() {
                 paginated={true}
                 itemsPerPage={10}
                 searchTerm={searchTerm}
+                hasActiveFilters={statusFilter.length > 0 || selectedStaffFilter.length > 0}
                 onClearFilters={() => {
                     setSearchTerm('');
-                    setStatusFilter('');
+                    setStatusFilter([]);
                     setSelectedStaffFilter([]);
                 }}
                 className="mt-4 shadow-sm border border-gray-100"

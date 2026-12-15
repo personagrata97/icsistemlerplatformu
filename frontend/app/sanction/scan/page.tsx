@@ -8,7 +8,7 @@ import { useState } from 'react';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { Search, ShieldAlert, CheckCircle, RefreshCw, UserCheck, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import EmptyState from '@/components/ui/EmptyState';
@@ -23,52 +23,59 @@ function SanctionScanPageContent() {
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
     const [scanType, setScanType] = useState('ANLIK');
-    const [scoreFilter, setScoreFilter] = useState('ALL');
+    const [scoreFilter, setScoreFilter] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
     const [results, setResults] = useState<any[]>([]);
     const [hasScanned, setHasScanned] = useState(false);
 
     const handleRunScan = async () => {
+        if (scanType !== 'PORTFOLIO' && !searchTerm.trim()) {
+            showToast('Anlık veya PEP taraması için müşteri adı veya TCKN/VKN giriniz.', 'warning');
+            return;
+        }
         setLoading(true);
         showToast('MASAK, OFAC, BM ve AB listeleri üzerinde canlı yaptırım taraması yürütülüyor...', 'info');
         try {
-            let resData;
+            let resData: any;
             if (scanType === 'PORTFOLIO') {
                 resData = await sanctionApi.screenPortfolio();
-                showToast(`Portföy taraması tamamlandı! ${resData.eslesmeSayisi || 0} eşleşme kaydedildi.`, 'success');
+                showToast(`Portföy taraması tamamlandı! ${resData.eslesmeSayisi || 0} yeni eşleşme kaydedildi.`, 'success');
+                const latest = await sanctionApi.getMatches({ page: 1, pageSize: 50 });
+                resData = latest;
             } else {
-                const matches = await sanctionApi.getMatches({ search: searchTerm });
-                resData = matches;
-                if (matches && matches.length > 0) {
-                    showToast(`Tarama tamamlandı! ${matches.length} potansiyel eşleşme bulundu.`, 'warning');
+                resData = await sanctionApi.runScan({ query: searchTerm.trim(), mode: scanType });
+                const hitCount = (resData?.matches || []).length;
+                if (hitCount > 0) {
+                    showToast(`Tarama tamamlandı! ${hitCount} potansiyel eşleşme bulundu.`, 'warning');
                 } else {
                     showToast('Tarama tamamlandı. Herhangi bir yaptırım eşleşmesine rastlanmadı.', 'success');
                 }
             }
 
-            const formatted = (Array.isArray(resData) ? resData : resData?.matches || []).map((m: any) => ({
+            const rawList = Array.isArray(resData) ? resData : (resData?.matches || resData?.items || []);
+            const formatted = rawList.map((m: any) => ({
                 id: m.id,
-                musteriId: m.musteriId || m.musteri?.musteri_id || 'M-1029',
-                adSoyad: m.musteri?.ad_soyad || m.musteriAd || 'Kayıtlı Müşteri',
-                tckn: m.musteri?.tckn ? `${String(m.musteri.tckn).substring(0, 3)}*****${String(m.musteri.tckn).slice(-2)}` : '***1234',
-                skor: m.skor || 90,
+                musteriId: m.musteriId || m.musteri?.musteri_id || '-',
+                adSoyad: m.musteriAd || m.musteri?.ad_soyad || '-',
+                tckn: m.tckn || (m.musteri?.tckn ? `***${String(m.musteri.tckn).slice(-4)}` : '-'),
+                skor: m.skor ?? 0,
                 eslesmeTuru: m.eslesmeTuru || 'BULANIK',
-                liste: m.entity?.list?.ad || m.liste || 'MASAK / OFAC',
+                liste: m.liste || m.entity?.list?.ad || 'Yaptırım Listesi',
                 durum: m.durum || 'ACIK'
             }));
 
             setResults(formatted);
             setHasScanned(true);
-        } catch (e) {
-            showToast('Canlı yaptırım taraması yürütülürken hata oluştu', 'error');
+        } catch (e: any) {
+            showToast(e?.message || 'Canlı yaptırım taraması yürütülürken hata oluştu', 'error');
         } finally {
             setLoading(false);
         }
     };
 
     const filteredResults = results.filter(r => {
-        if (scoreFilter === 'HIGH' && r.skor < 95) return false;
-        if (scoreFilter === 'MEDIUM' && (r.skor < 85 || r.skor >= 95)) return false;
+        const riskLevel = r.skor >= 95 ? 'KRİTİK' : 'ORTA';
+        if (scoreFilter.length > 0 && !scoreFilter.includes(riskLevel)) return false;
         return true;
     });
 
@@ -78,21 +85,18 @@ function SanctionScanPageContent() {
             <div className="card p-6 bg-white border border-gray-100 shadow-sm space-y-6 rounded-2xl">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="md:col-span-2">
-                        <label className="form-label mb-1">Müşteri Ad Soyad veya TCKN / Vergi No</label>
-                        <div className="relative">
-                            <FormInput
-                                type="text"
-                                className="form-input pl-10"
-                                placeholder="Örn: Ahmet Yılmaz veya 10928374652"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                            />
-                            <Search className="absolute left-3 top-3 text-gray-400" size={18} />
-                        </div>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Müşteri Ad Soyad veya TCKN / Vergi No</label>
+                        <FormInput
+                            type="text"
+                            leftIcon={<Search size={18} />}
+                            placeholder="Örn: Ahmet Yılmaz veya 10928374652"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
                     </div>
 
                     <div>
-                        <label className="form-label mb-1">Tarama Modu</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Tarama Modu</label>
                         <CustomSelect
                             options={[
                                 { value: 'ANLIK', label: 'Anlık Canlı Müşteri Taraması' },
@@ -118,24 +122,27 @@ function SanctionScanPageContent() {
                     <PageToolbar
                         searchPlaceholder="Sonuçlarda filtrele..."
                         filters={
-                            <FilterDropdown
-                                label="Filtrele"
-                                activeCount={scoreFilter !== 'ALL' ? 1 : 0}
-                                onClear={() => setScoreFilter('ALL')}
-                            >
-                                <div>
-                                    <label className="form-label mb-1">Skor Eşiği</label>
-                                    <CustomSelect
-                                        options={[
-                                            { value: 'ALL', label: 'Tüm Eşleşmeler (%85+)' },
-                                            { value: 'HIGH', label: 'Kritik Eşleşmeler (%95+)' },
-                                            { value: 'MEDIUM', label: 'İnceleme Adayları (%85-%94)' },
-                                        ]}
-                                        value={scoreFilter}
-                                        onChange={(val) => setScoreFilter(val as string)}
-                                    />
-                                </div>
-                            </FilterDropdown>
+                            <DataFilterPanel
+                                data={results}
+                                onClear={() => setScoreFilter([])}
+                                fields={[
+                                    {
+                                        id: 'skor',
+                                        label: 'Eşleşme Riski',
+                                        accessor: (r) => (r.skor >= 95 ? 'KRİTİK' : 'ORTA'),
+                                        value: scoreFilter,
+                                        onChange: setScoreFilter,
+                                        baseOptions: [
+                                            { value: 'KRİTİK', label: 'Kritik (%95+)' },
+                                            { value: 'ORTA', label: 'Orta (%85–%94)' },
+                                        ],
+                                        labelMap: {
+                                            'KRİTİK': 'Kritik (%95+)',
+                                            'ORTA': 'Orta (%85–%94)',
+                                        },
+                                    },
+                                ]}
+                            />
                         }
                     />
 
@@ -159,15 +166,15 @@ function SanctionScanPageContent() {
                                 width: '160px',
                                 align: 'center',
                                 render: (item: any) => (
-                                    <Link href={`/audit/ethics/submit?target=${encodeURIComponent(item.adSoyad)}&source=SANCTION_HIT`}>
-                                        <Button size="sm" variant="danger" className="!text-xs">İnceleme Başlat</Button>
+                                    <Link href="/sanction/results">
+                                        <Button size="sm" variant="danger" className="!text-xs">Eşleşmeleri İncele</Button>
                                     </Link>
                                 )
                             }
                         ]}
                         data={filteredResults}
                         searchTerm={searchTerm}
-                        onClearFilters={() => setScoreFilter('ALL')}
+                        onClearFilters={() => setScoreFilter([])}
                         rowKey="id"
                     />
                 </div>
@@ -179,7 +186,7 @@ function SanctionScanPageContent() {
 
 export default function SanctionScanPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <SanctionScanPageContent />
         </RequireRole>
     );

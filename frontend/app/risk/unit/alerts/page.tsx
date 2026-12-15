@@ -18,7 +18,7 @@ import Modal from '@/components/ui/Modal';
 import TableActions from '@/components/ui/TableActions';
 import PersonCell from '@/components/ui/PersonCell';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
@@ -26,10 +26,11 @@ import { riskApi } from '@/lib/risk-api';
 import {
     AlertOctagon, FileText, Send, Upload, RefreshCw
 } from 'lucide-react';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function RiskUnitAlertsPage() {
     return (
-        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'RISK_UZMANI', 'RISK_YONETICI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'AUDIT_UNIT', 'RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <RiskUnitAlertsContent />
         </RequireRole>
     );
@@ -75,7 +76,7 @@ function RiskUnitAlertsContent() {
             setAlerts(list);
         } catch (error) {
             console.error('Birim uyarıları yükleme hatası:', error);
-            showToast('Risk uyarı verileri yüklenirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Risk uyarı verileri yüklenirken hata oluştu.'), 'error');
             setAlerts([]);
         } finally {
             setLoading(false);
@@ -85,6 +86,10 @@ function RiskUnitAlertsContent() {
     useEffect(() => {
         loadAlerts();
     }, [user?.department]);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, selectedStatus, selectedRisk]);
 
     // Handlers
     const handleSubmitResponse = async () => {
@@ -102,7 +107,7 @@ function RiskUnitAlertsContent() {
             setUnitResponseReason('');
             await loadAlerts();
         } catch (error) {
-            showToast('Yanıt kaydedilemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Yanıt kaydedilemedi.'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -122,7 +127,7 @@ function RiskUnitAlertsContent() {
             setActionPlanText('');
             await loadAlerts();
         } catch (error) {
-            showToast('Aksiyon tanımlanamadı.', 'error');
+            showToast(getUserErrorMessage(error, 'Aksiyon tanımlanamadı.'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -149,7 +154,7 @@ function RiskUnitAlertsContent() {
             setEvidenceFilePath('');
             await loadAlerts();
         } catch (error) {
-            showToast('Kanıt yüklenemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Kanıt yüklenemedi.'), 'error');
         } finally {
             setSubmitting(false);
         }
@@ -164,9 +169,9 @@ function RiskUnitAlertsContent() {
     const filtered = alerts.filter((a: any) => {
         const kpi = a.kpi_kodu || '';
         const msg = a.mesaj || '';
-        const q = searchTerm.toLowerCase();
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
 
-        const matchesSearch = kpi.toLowerCase().includes(q) || msg.toLowerCase().includes(q);
+        const matchesSearch = kpi.toLocaleLowerCase('tr-TR').includes(q) || msg.toLocaleLowerCase('tr-TR').includes(q);
         const matchesStatus = selectedStatus.length === 0 || selectedStatus.includes(a.durum);
         const matchesRisk = selectedRisk.length === 0 || selectedRisk.includes(a.risk_seviyesi);
 
@@ -226,15 +231,15 @@ function RiskUnitAlertsContent() {
                 <TableActions
                     items={[
                         {
-                            label: 'Yanıt Ver & Detay',
+                            label: row.durum === 'CLOSED' ? 'Detay Görüntüle' : 'Yanıt Ver & Detay',
                             icon: <FileText size={14} />,
                             onClick: () => { setSelectedAlert(row); setShowDetailModal(true); }
                         },
-                        {
+                        ...(row.durum !== 'CLOSED' ? [{
                             label: 'Kanıt Belgesi Yükle',
                             icon: <Upload size={14} />,
                             onClick: () => { setSelectedAlert(row); setShowUploadModal(true); }
-                        }
+                        }] : [])
                     ]}
                 />
             )
@@ -258,41 +263,53 @@ function RiskUnitAlertsContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadAlerts}
                 filters={
-                    <FilterDropdown
+                    <DataFilterPanel
+                        data={alerts}
                         label="Filtrele"
-                        activeCount={selectedStatus.length + selectedRisk.length}
                         onClear={clearFilters}
-                    >
-                        <div className="space-y-4 min-w-[220px]">
-                            <CustomSelect
-                                label="Durum"
-                                placeholder="Tümü"
-                                isMulti
-                                value={selectedStatus}
-                                onChange={(val) => setSelectedStatus(val as string[])}
-                                options={[
+                        fields={[
+                            {
+                                id: 'durum',
+                                label: 'Durum',
+                                accessor: 'durum',
+                                value: selectedStatus,
+                                onChange: setSelectedStatus,
+                                baseOptions: [
                                     { value: 'OPEN', label: 'Açık' },
                                     { value: 'ASSIGNED', label: 'Birime Atandı' },
                                     { value: 'RESPONSE_SUBMITTED', label: 'Yanıt Verildi' },
                                     { value: 'IN_ACTION', label: 'Aksiyonda' },
-                                    { value: 'CLOSED', label: 'Kapalı' }
-                                ]}
-                            />
-                            <CustomSelect
-                                label="Risk Seviyesi"
-                                placeholder="Tümü"
-                                isMulti
-                                value={selectedRisk}
-                                onChange={(val) => setSelectedRisk(val as string[])}
-                                options={[
+                                    { value: 'CLOSED', label: 'Kapalı' },
+                                ],
+                                labelMap: {
+                                    OPEN: 'Açık',
+                                    ASSIGNED: 'Birime Atandı',
+                                    RESPONSE_SUBMITTED: 'Yanıt Verildi',
+                                    IN_ACTION: 'Aksiyonda',
+                                    CLOSED: 'Kapalı',
+                                },
+                            },
+                            {
+                                id: 'risk_seviyesi',
+                                label: 'Risk Seviyesi',
+                                accessor: 'risk_seviyesi',
+                                value: selectedRisk,
+                                onChange: setSelectedRisk,
+                                baseOptions: [
                                     { value: 'DUSUK', label: 'Düşük' },
                                     { value: 'ORTA', label: 'Orta' },
                                     { value: 'YUKSEK', label: 'Yüksek' },
-                                    { value: 'KRITIK', label: 'Kritik' }
-                                ]}
-                            />
-                        </div>
-                    </FilterDropdown>
+                                    { value: 'KRITIK', label: 'Kritik' },
+                                ],
+                                labelMap: {
+                                    DUSUK: 'Düşük',
+                                    ORTA: 'Orta',
+                                    YUKSEK: 'Yüksek',
+                                    KRITIK: 'Kritik',
+                                },
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -310,7 +327,11 @@ function RiskUnitAlertsContent() {
                         data={paginatedItems}
                         columns={columns}
                         loading={loading}
+                        paginated={false}
                         rowKey="uyari_id"
+                        searchTerm={searchTerm}
+                        hasActiveFilters={isFiltered}
+                        onClearFilters={clearFilters}
                         onRowClick={(row) => { setSelectedAlert(row); setShowDetailModal(true); }}
                     />
                     <Pagination
@@ -350,17 +371,43 @@ function RiskUnitAlertsContent() {
                             </div>
                         )}
 
-                        <div className="flex items-center justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" size="sm" onClick={() => setShowResponseModal(true)}>
-                                Birim Yanıtı Ver
-                            </Button>
-                            <Button variant="primary" size="sm" onClick={() => setShowActionModal(true)}>
-                                Aksiyon Tanımla
-                            </Button>
-                            <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                Kanıt Yükle
-                            </Button>
-                        </div>
+                        {selectedAlert.actions && selectedAlert.actions.length > 0 && (
+                            <div className="space-y-2 pt-3 border-t">
+                                <h4 className="text-xs font-bold text-slate-700">Tanımlı Aksiyonlar & Kanıtlar</h4>
+                                {selectedAlert.actions.map((act: any) => (
+                                    <div key={act.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                                        <div className="flex justify-between items-center">
+                                            <span className="font-semibold text-slate-800">{act.aksiyonTanimi}</span>
+                                            <StatusBadge type="status" value={act.durum} />
+                                        </div>
+                                        {act.evidences && act.evidences.length > 0 && (
+                                            <div className="pl-3 border-l-2 border-slate-300 space-y-1 text-[11px] text-slate-600">
+                                                {act.evidences.map((ev: any) => (
+                                                    <div key={ev.id} className="flex justify-between items-center">
+                                                        <span>{ev.dosyaId} — {ev.aciklama}</span>
+                                                        <StatusBadge type="status" value={ev.onayDurumu} />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {selectedAlert.durum !== 'CLOSED' && (
+                            <div className="flex items-center justify-end gap-3 pt-4 border-t">
+                                <Button variant="secondary" size="sm" onClick={() => setShowResponseModal(true)}>
+                                    Birim Yanıtı Ver
+                                </Button>
+                                <Button variant="primary" size="sm" onClick={() => setShowActionModal(true)}>
+                                    Aksiyon Tanımla
+                                </Button>
+                                <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
+                                    Kanıt Yükle
+                                </Button>
+                            </div>
+                        )}
                     </div>
                 </Modal>
             )}
@@ -375,7 +422,7 @@ function RiskUnitAlertsContent() {
                 >
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Görüşünüz *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Görüşünüz *</label>
                             <CustomSelect
                                 value={unitResponse}
                                 onChange={(val) => setUnitResponse(val as any)}
@@ -388,7 +435,7 @@ function RiskUnitAlertsContent() {
                         </div>
 
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                 Yanıt Gerekçesi {(unitResponse === 'KISMEN_KATILIYOR' || unitResponse === 'KATILMIYOR') && '*'}
                             </label>
                             <FormTextarea
@@ -419,7 +466,7 @@ function RiskUnitAlertsContent() {
                 >
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Aksiyon Tanımı *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Tanımı *</label>
                             <FormTextarea
                                 value={actionPlanText}
                                 onChange={(e) => setActionPlanText(e.target.value)}
@@ -448,7 +495,7 @@ function RiskUnitAlertsContent() {
                 >
                     <div className="space-y-4">
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Dosya Adı / Kodu *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Adı / Kodu *</label>
                             <FormInput
                                 type="text"
                                 value={evidenceFileName}
@@ -458,7 +505,7 @@ function RiskUnitAlertsContent() {
                         </div>
 
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Açıklama *</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama *</label>
                             <FormTextarea
                                 value={evidenceDesc}
                                 onChange={(e) => setEvidenceDesc(e.target.value)}
@@ -468,7 +515,7 @@ function RiskUnitAlertsContent() {
                         </div>
 
                         <div>
-                            <label className="text-xs font-medium text-slate-700 block mb-1">Dosya Yolu</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Yolu</label>
                             <FormInput
                                 type="text"
                                 value={evidenceFilePath}

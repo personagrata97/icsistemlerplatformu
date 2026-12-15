@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, ForbiddenException, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { PharosService } from '../pharos/pharos.service';
 import { AuditLogService } from './audit-log.service';
@@ -7,14 +7,38 @@ import { EmailService } from '../email/email.service';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
+import * as bcrypt from 'bcrypt';
 import { PdfReportService } from './pdf-report.service';
 import { BRAND_COLORS, EMAIL_COLORS } from '../common/brand-colors';
+import { ORG } from '../common/org-config';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { validateFindingDueDate, OFFICIAL_FINDING_STATUSES } from './finding-policy.validator';
+import { getActiveGovernanceConfig } from '../common/governance-config.types';
 const PDFDocument = require('pdfkit');
 
 @Injectable()
 export class FindingService {
     private readonly logger = new Logger(FindingService.name);
+
+    /**
+     * Birim kullanıcılarının (AUDIT_UNIT / BIRIM_KULLANICISI) yalnızca resmi tebliğ sonrası
+     * görebileceği bulgu durumları. Taslak ve iç inceleme aşamasındaki bulgular birime gösterilmez.
+     * Bulgu Takip Prosedürü uyarınca: 'Tamamlandı', 'Devam Ediyor', 'Kapatıldı', 'Tarihi Geçmiş', 'Risk Kabul Edildi'
+     */
+    private readonly UNIT_VISIBLE_STATUSES = [
+        'Tebliğ Edildi',
+        'Birim Yanıtladı',
+        'Takip Ediliyor',
+        'Doğrulama Bekliyor',
+        'Devam Ediyor',
+        'Tamamlandı',
+        'Tarihi Geçmiş',
+        'Süresi Geçti',
+        'Kapatıldı',
+        'Risk Kabul Edildi',
+        'Denetim Esnasında Giderildi',
+        'Açık',
+    ];
 
     constructor(
         private prisma: PrismaService,
@@ -25,56 +49,203 @@ export class FindingService {
         private pdfReportService: PdfReportService
     ) { }
 
+    private getRoleCodes(user: any): string[] {
+        if (!user || !user.roles) return [];
+        return user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code).filter(Boolean);
+    }
+
     private isAdmin(user: any): boolean {
-        if (!user || !user.roles) return false;
-        const roleCodes = user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code);
-        return roleCodes.includes('ADMIN') || roleCodes.includes('AUDIT_ADMIN') || roleCodes.includes('AUDIT_MANAGER');
+        const roleCodes = this.getRoleCodes(user);
+        return roleCodes.includes('ADMIN') ||
+            roleCodes.includes('SUPER_ADMIN') ||
+            roleCodes.includes('AUDIT_ADMIN') ||
+            roleCodes.includes('AUDIT_MANAGER') ||
+            roleCodes.includes('KURUL_BASKANI') ||
+            roleCodes.includes('SISTEM_YONETICISI') ||
+            roleCodes.includes('TEFTIS_KURULU_BASKANI');
+    }
+
+    private isSupervisorOrAbove(user: any): boolean {
+        if (this.isAdmin(user)) return true;
+        const roleCodes = this.getRoleCodes(user);
+        return roleCodes.includes('AUDIT_SUPERVISOR') ||
+            roleCodes.includes('GOZETIM_SORUMLUSU') ||
+            roleCodes.includes('AUDIT_LEAD');
+    }
+
+    private isAuditorOrAbove(user: any): boolean {
+        if (this.isSupervisorOrAbove(user)) return true;
+        const roleCodes = this.getRoleCodes(user);
+        return roleCodes.includes('AUDIT_INSPECTOR') ||
+            roleCodes.includes('MUFETTIS') ||
+            roleCodes.includes('AUDITOR');
+    }
+
+    private isUnitUser(user: any): boolean {
+        if (this.isAuditorOrAbove(user)) return false;
+        const roleCodes = this.getRoleCodes(user);
+        return roleCodes.includes('AUDIT_UNIT') ||
+            roleCodes.includes('BIRIM_KULLANICISI') ||
+            roleCodes.includes('AUDIT_VIEWER');
+    }
+
+    private async syncActionsAndObjection(
+        findingId: string,
+        actions: any[] | undefined,
+        isAgreed: boolean | undefined,
+        disagreementReason: string | undefined,
+        user: any,
+        defaultDepartment?: string,
+        defaultPriority?: string
+    ) {
+        try {
+            let fallbackUserId: string | undefined;
+            if (user?.id) {
+                const existingUser = await this.prisma.user.findUnique({ where: { id: String(user.id) }, select: { id: true } });
+                fallbackUserId = existingUser?.id;
+            }
+            if (!fallbackUserId) {
+                const firstUser = await this.prisma.user.findFirst({ select: { id: true } });
+                fallbackUserId = firstUser?.id;
+            }
+            if (!fallbackUserId) return;
+
+            if (actions && Array.isArray(actions)) {
+                const existingActionRecords = await this.prisma.findingAction.findMany({ where: { findingId } });
+                if (actions.length === 0) {
+                    await this.prisma.findingAction.deleteMany({ where: { findingId } });
+                } else {
+                    for (let idx = 0; idx < actions.length; idx++) {
+                        const act = actions[idx];
+                        const actionTitle = act.action || act.aksiyonTanimi;
+                        if (!actionTitle) continue;
+
+                        let sorumluId = act.sorumluId || fallbackUserId;
+                        if (!act.sorumluId && act.responsible) {
+                            const matchedUser = await this.prisma.user.findFirst({
+                                where: {
+                                    OR: [
+                                        { displayName: { contains: act.responsible } },
+                                        { username: { contains: act.responsible } },
+                                        { department: { contains: act.responsible } },
+                                    ]
+                                },
+                                select: { id: true }
+                            });
+                            if (matchedUser) sorumluId = matchedUser.id;
+                        }
+
+                        const terminTarihi = act.dueDate || act.terminTarihi
+                            ? new Date(act.dueDate || act.terminTarihi)
+                            : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+                        const existingMatch = existingActionRecords[idx];
+                        if (existingMatch) {
+                            await this.prisma.findingAction.update({
+                                where: { id: existingMatch.id },
+                                data: {
+                                    aksiyonTanimi: actionTitle,
+                                    sorumluId,
+                                    terminTarihi,
+                                }
+                            });
+                        } else {
+                            await this.prisma.findingAction.create({
+                                data: {
+                                    findingId,
+                                    aksiyonTanimi: actionTitle,
+                                    sorumluId,
+                                    terminTarihi,
+                                    olusturanId: fallbackUserId,
+                                    durum: 'ACIK',
+                                    notlar: defaultDepartment ? `Sorumlu Birim: ${defaultDepartment}` : null,
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+
+            if (isAgreed === false && disagreementReason && disagreementReason.trim().length > 0) {
+                const existingPendingObjection = await this.prisma.findingObjection.findFirst({
+                    where: { findingId, durum: 'BEKLEMEDE' }
+                });
+                if (existingPendingObjection) {
+                    await this.prisma.findingObjection.update({
+                        where: { id: existingPendingObjection.id },
+                        data: { itirazGerekce: disagreementReason.trim() }
+                    });
+                } else {
+                    await this.prisma.findingObjection.create({
+                        data: {
+                            findingId,
+                            itirazEdenId: fallbackUserId,
+                            itirazGerekce: disagreementReason.trim(),
+                            durum: 'BEKLEMEDE',
+                        }
+                    });
+                }
+            }
+        } catch (syncErr) {
+            this.logger.warn(`syncActionsAndObjection uyarısı (bulgu ${findingId}):`, syncErr);
+        }
     }
 
     async getAllFindings(user: any, options?: PaginationParams & { search?: string; status?: string; risk?: string }) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(options);
-        const where: any = {};
+        const andConditions: any[] = [{ isDeleted: false }];
+        const unitUser = this.isUnitUser(user);
+
         if (!this.isAdmin(user)) {
-            const auditViewPerm = user.permissions?.find((p: any) =>
+            andConditions.push({ isConfidential: false });
+
+            const auditViewPerm = user?.permissions?.find((p: any) =>
                 (p.module === 'AUDIT' || p.module === 'ALL') &&
                 (p.action === 'VIEW' || p.action === 'ALL')
             );
             let scope = auditViewPerm?.scope || 'OWN';
 
-            const roles = user.roles?.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code) || [];
-            if (roles.includes('AUDIT_UNIT') && scope === 'ALL') {
+            if (unitUser) {
                 scope = 'DEPARTMENT';
+                // Birim kullanıcısı henüz tebliğ edilmemiş (Taslak / Gözetim / Müdür Onayında / Tebliğe Hazır) bulguları göremez!
+                andConditions.push({ status: { in: this.UNIT_VISIBLE_STATUSES } });
             }
 
             if (scope === 'OWN') {
                 const orConditions: any[] = [
                     { assignedUserId: user.id },
-                    { audit: { supervisorId: user.id } }
+                    { submittedById: user.id },
+                    { supervisorId: user.id },
+                    { audit: { supervisorId: user.id } },
+                    { audit: { creatorId: user.id } },
                 ];
                 if (user.displayName) orConditions.push({ audit: { supervisor: user.displayName } });
                 if (user.username) orConditions.push({ audit: { supervisor: user.username } });
-                where.OR = orConditions;
+                andConditions.push({ OR: orConditions });
             } else if (scope === 'DEPARTMENT') {
-                if (!user.department) return buildPaginatedResponse([], 0, page, pageSize);
-                where.department = user.department;
+                const deptOrConditions: any[] = [];
+                if (user?.department) deptOrConditions.push({ department: user.department });
+                if (user?.id) deptOrConditions.push({ assignedUserId: user.id });
+                if (deptOrConditions.length === 0) {
+                    return buildPaginatedResponse([], 0, page, pageSize);
+                }
+                andConditions.push({ OR: deptOrConditions });
             }
         }
 
-        if (!this.isAdmin(user)) {
-            where.isConfidential = false;
-        }
-
-        if (options?.status) where.status = options.status;
-        if (options?.risk) where.risk = options.risk;
+        if (options?.status) andConditions.push({ status: options.status });
+        if (options?.risk) andConditions.push({ risk: options.risk });
         if (options?.search) {
-            where.OR = [
-                { title: { contains: options.search } },
-                { code: { contains: options.search } },
-                { description: { contains: options.search } }
-            ];
+            andConditions.push({
+                OR: [
+                    { title: { contains: options.search } },
+                    { code: { contains: options.search } },
+                    { description: { contains: options.search } }
+                ]
+            });
         }
 
-        const fullWhere = { ...where, isDeleted: false };
+        const fullWhere = { AND: andConditions };
         const total = await this.prisma.finding.count({ where: fullWhere });
 
         const findings = await this.prisma.finding.findMany({
@@ -82,7 +253,16 @@ export class FindingService {
             orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'desc' },
             take,
             skip,
-            include: { audit: { include: { AuditableUnit: true } }, auditTest: true, followUps: true, extensionRequests: true, assignedUser: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } }, notes: { include: { author: true }, orderBy: { created_at: 'desc' } } }
+            include: {
+                audit: { include: { AuditableUnit: true } },
+                auditTest: true,
+                followUps: true,
+                findingActions: { include: { evidences: true } },
+                findingObjections: true,
+                extensionRequests: true,
+                assignedUser: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } },
+                notes: { include: { author: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } }, orderBy: { created_at: 'desc' } }
+            }
         });
 
         const items = await Promise.all(findings.map(async (finding) => {
@@ -94,6 +274,8 @@ export class FindingService {
 
             return {
                 ...finding,
+                // Birim kullanıcılarına iç inceleme/koçluk notları gösterilmez
+                notes: unitUser ? [] : finding.notes,
                 riskLevel: finding.risk,
                 history: logs.map(log => ({
                     action: log.action,
@@ -114,36 +296,47 @@ export class FindingService {
                 audit: { include: { AuditableUnit: true } },
                 auditTest: true,
                 followUps: true,
+                findingActions: { include: { evidences: true, sorumlu: { select: { id: true, displayName: true, department: true } } } },
+                findingObjections: { orderBy: { created_at: 'desc' } },
                 extensionRequests: true,
                 assignedUser: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } },
                 submittedBy: { select: { id: true, displayName: true, title: true, department: true } },
                 supervisor: { select: { id: true, displayName: true, title: true } },
                 manager: { select: { id: true, displayName: true, title: true } },
                 approvalLogs: { orderBy: { createdAt: 'asc' } },
-                notes: { include: { author: true }, orderBy: { created_at: 'desc' } }
+                notes: { include: { author: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } }, orderBy: { created_at: 'desc' } }
             }
         });
 
         if (!finding) throw new NotFoundException('Bulgu bulunamadı');
 
+        const unitUser = this.isUnitUser(user);
+
         if (!this.isAdmin(user)) {
-            const auditViewPerm = user.permissions?.find((p: any) =>
+            const auditViewPerm = user?.permissions?.find((p: any) =>
                 (p.module === 'AUDIT' || p.module === 'ALL') &&
                 (p.action === 'VIEW' || p.action === 'ALL')
             );
             let scope = auditViewPerm?.scope || 'OWN';
-            const roles = user.roles?.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code) || [];
-            if (roles.includes('AUDIT_UNIT') && scope === 'ALL') {
+            if (unitUser) {
                 scope = 'DEPARTMENT';
+                if (!this.UNIT_VISIBLE_STATUSES.includes(finding.status)) {
+                    throw new ForbiddenException('Bu bulgu henüz biriminize resmi olarak tebliğ edilmemiştir.');
+                }
             }
 
             let hasAccess = false;
             if (scope === 'ALL') hasAccess = true;
-            else if (scope === 'DEPARTMENT') hasAccess = finding.department === user.department;
-            else if (scope === 'OWN') {
-                hasAccess = finding.assignedUserId === user.id ||
-                    (Boolean(finding.audit?.supervisor) && finding.audit?.supervisor === user.displayName) ||
-                    (Boolean(finding.audit?.supervisor) && finding.audit?.supervisor === user.username);
+            else if (scope === 'DEPARTMENT') {
+                hasAccess = (Boolean(user?.department) && finding.department === user.department) || finding.assignedUserId === user?.id;
+            } else if (scope === 'OWN') {
+                hasAccess = finding.assignedUserId === user?.id ||
+                    finding.submittedById === user?.id ||
+                    finding.supervisorId === user?.id ||
+                    finding.audit?.supervisorId === user?.id ||
+                    finding.audit?.creatorId === user?.id ||
+                    (Boolean(finding.audit?.supervisor) && finding.audit?.supervisor === user?.displayName) ||
+                    (Boolean(finding.audit?.supervisor) && finding.audit?.supervisor === user?.username);
             }
             if (!hasAccess) throw new ForbiddenException('Bu bulguya erişim yetkiniz yok.');
 
@@ -158,8 +351,25 @@ export class FindingService {
             orderBy: { date: 'desc' }
         });
 
+        const mappedFollowUps = finding.followUps?.map(f => ({
+            id: f.id,
+            action: f.action,
+            dueDate: f.deadline ? (typeof f.deadline === 'string' ? f.deadline.split('T')[0] : new Date(f.deadline).toISOString().split('T')[0]) : '',
+            responsible: f.assignee,
+            status: f.status
+        })) || [];
+
+        const mappedFindingActions = finding.findingActions?.map(fa => ({
+            id: fa.id,
+            action: fa.aksiyonTanimi,
+            dueDate: fa.terminTarihi ? new Date(fa.terminTarihi).toISOString().split('T')[0] : '',
+            responsible: fa.sorumlu?.displayName || finding.department || '',
+            status: fa.durum
+        })) || [];
+
         return {
             ...finding,
+            notes: unitUser ? [] : finding.notes,
             riskLevel: finding.risk,
             history: logs.map(log => ({
                 action: log.action,
@@ -167,12 +377,7 @@ export class FindingService {
                 details: log.details,
                 user: log.user
             })),
-            actions: finding.followUps?.map(f => ({
-                id: f.id,
-                action: f.action,
-                dueDate: f.deadline ? (typeof f.deadline === 'string' ? f.deadline.split('T')[0] : new Date(f.deadline).toISOString().split('T')[0]) : '',
-                responsible: f.assignee
-            })) || []
+            actions: mappedFollowUps.length > 0 ? mappedFollowUps : mappedFindingActions
         };
     }
 
@@ -183,10 +388,10 @@ export class FindingService {
                 include: { AuditableUnit: true }
             });
 
-            if (!audit) throw new Error('Denetim bulunamadı');
+            if (!audit) throw new NotFoundException('Denetim bulunamadı');
 
             if (audit.status === 'Tamamlandı' || audit.status === 'İptal' || audit.status === 'Kapalı' || audit.status === 'Raporlandı') {
-                throw new Error('Rapor Bütünlüğü Zafiyeti (Sealing): Tamamlanmış, İptal edilmiş veya Raporlanmış bir denetime geçmişe dönük gizlice yeni bulgu eklenemez.');
+                throw new BadRequestException('Rapor Bütünlüğü Zafiyeti (Sealing): Tamamlanmış, İptal edilmiş veya Raporlanmış bir denetime geçmişe dönük gizlice yeni bulgu eklenemez.');
             }
 
             let code = data.code;
@@ -214,32 +419,50 @@ export class FindingService {
                 code = `${unitCode}-${currentYear}-${sequence}`;
             }
 
+            // Bulgu Takip Prosedürü Termin ve Yıl Sonu Validasyonu
+            if (data.dueDate) {
+                const isBranch = Boolean(
+                    audit.type?.toLowerCase().includes('şube') ||
+                    audit.type?.toLowerCase().includes('sube') ||
+                    data.department?.toLowerCase().includes('şube') ||
+                    data.department?.toLowerCase().includes('sube')
+                );
+                validateFindingDueDate({
+                    dueDate: data.dueDate,
+                    notificationDate: new Date(),
+                    risk: data.risk,
+                    category: data.solutionCategory || (Array.isArray(data.category) ? data.category[0] : data.category),
+                    isBranch
+                });
+            }
+
             const findingData: any = {
                 auditId: data.auditId,
                 title: data.title,
                 code: code,
                 risk: data.risk,
-                category: Array.isArray(data.category) ? data.category.join(', ') : data.category,
-                status: data.status || 'Taslak',
+                category: Array.isArray(data.category) ? data.category.join(', ') : (data.category || null),
+                status: data.status === 'Mutabakat Bekliyor' ? 'Taslak' : (data.status || 'Taslak'),
                 dueDate: data.dueDate ? new Date(data.dueDate) : null,
-                description: data.description,
-                assignedUserId: data.assignedUserId,
-                department: data.department || user.department,
-                criteria: data.criteria,
-                rootCause: data.rootCause,
-                financialImpact: data.financialImpact,
-                recommendation: data.recommendation,
-                actionPlan: data.actionPlan,
-                isAgreed: data.isAgreed,
-                disagreementReason: data.disagreementReason,
+                description: data.description || null,
+                assignedUserId: data.assignedUserId || null,
+                department: data.department || audit.department || user?.department || 'Genel',
+                criteria: data.criteria || null,
+                rootCause: data.rootCause || null,
+                financialImpact: data.financialImpact !== undefined && data.financialImpact !== '' && data.financialImpact !== null ? Number(data.financialImpact) : null,
+                recommendation: data.recommendation || null,
+                actionPlan: data.actionPlan || null,
+                isAgreed: data.isAgreed !== undefined ? data.isAgreed : null,
+                disagreementReason: data.disagreementReason || null,
+                closingRemarks: data.finalInspectorOpinion || data.closingRemarks || null,
                 auditTestId: data.auditTestId || null,
-                workpaperId: data.workpaperId || null,
+                workpaperId: data.workpaperId || data.workingPaperRef || null,
                 processId: data.processId || null,
                 riskId: data.riskId || null,
                 controlId: data.controlId || null,
                 reviewerId: data.reviewerId || null,
-                isRecurring: data.isRecurring || false,
-                recurringFindingId: data.recurringFindingId || null,
+                isRecurring: Boolean(data.isRecurring || data.isRepeatFinding),
+                recurringFindingId: data.recurringFindingId || data.relatedFindingId || null,
                 recurringNote: data.recurringNote || null,
             };
 
@@ -259,6 +482,15 @@ export class FindingService {
                         }
                     });
                 }
+                await this.syncActionsAndObjection(
+                    finding.id,
+                    data.actions,
+                    data.isAgreed,
+                    data.disagreementReason,
+                    user,
+                    finding.department || undefined,
+                    finding.risk
+                );
             }
 
             await this.auditLogService.createLog({ 
@@ -279,11 +511,46 @@ export class FindingService {
 
     async updateFinding(id: string, data: any, user: any) {
         const finding = await this.prisma.finding.findUnique({ where: { id } });
-        if (!finding) throw new Error('Bulgu bulunamadı');
+        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
+
+        const unitUser = this.isUnitUser(user);
+        if (unitUser) {
+            const hasDeptAccess = (Boolean(user?.department) && finding.department === user.department) || finding.assignedUserId === user?.id;
+            if (!hasDeptAccess || !this.UNIT_VISIBLE_STATUSES.includes(finding.status)) {
+                throw new ForbiddenException('Bu bulgu üzerinde işlem yapma yetkiniz bulunmamaktadır.');
+            }
+            // Bulgu Takip Prosedürü Madde 49-55: Birim kullanıcısı yalnızca "Tamamlandı" veya "Devam Ediyor" seçebilir.
+            // "Kapatıldı", "Tarihi Geçmiş", "Risk Kabul Edildi" sadece Teftiş Kurulu yetkisindedir.
+            const allowedUnitStatuses = ['Tamamlandı', 'Devam Ediyor', 'Birim Yanıtladı', 'Takip Ediliyor', 'Doğrulama Bekliyor'];
+            if (data.status && data.status !== finding.status && !allowedUnitStatuses.includes(data.status)) {
+                throw new ForbiddenException(`Bulgu Takip Prosedürü Uyarınca: Birim kullanıcısı bulgu durumunu "${data.status}" olarak değiştiremez. Yalnızca "Tamamlandı" veya "Devam Ediyor" seçilebilir.`);
+            }
+        }
+
+        // Bulgu Takip Prosedürü Süre ve Yıl Sonu Validasyonu
+        if (data.dueDate) {
+            const isBranch = Boolean(
+                finding.department?.toLowerCase().includes('şube') ||
+                finding.department?.toLowerCase().includes('sube') ||
+                data.department?.toLowerCase().includes('şube') ||
+                data.department?.toLowerCase().includes('sube')
+            );
+            validateFindingDueDate({
+                dueDate: data.dueDate,
+                notificationDate: finding.notificationDate || finding.created_at,
+                risk: data.risk || finding.risk,
+                category: data.solutionCategory || (data.category !== undefined ? (Array.isArray(data.category) ? data.category[0] : data.category) : finding.category),
+                isBranch
+            });
+        }
 
         const updateData: any = {};
-        const fields = [
-            'title', 'risk', 'status', 'dueDate', 'description', 'assignedUserId',
+        const nullableFkFields = new Set([
+            'assignedUserId', 'processId', 'riskId', 'controlId',
+            'workpaperId', 'auditTestId', 'reviewerId', 'recurringFindingId'
+        ]);
+        const auditorFields = [
+            'title', 'risk', 'category', 'status', 'dueDate', 'description', 'assignedUserId',
             'department', 'evidence', 'departmentResponse', 'criteria', 'rootCause',
             'financialImpact', 'recommendation', 'actionPlan', 'isAgreed',
             'disagreementReason', 'closingRemarks', 'lastEditedAt',
@@ -292,56 +559,99 @@ export class FindingService {
             'isRecurring', 'recurringFindingId', 'recurringNote',
             'isConfidential', 'confidentialityNote'
         ];
+        const unitAllowedFields = [
+            'status', 'evidence', 'departmentResponse', 'rootCause',
+            'actionPlan', 'isAgreed', 'disagreementReason'
+        ];
+        const fields = unitUser ? unitAllowedFields : auditorFields;
 
         fields.forEach(field => {
             if (data[field] !== undefined) {
                 if (field === 'category') {
-                    updateData.category = Array.isArray(data.category) ? JSON.stringify(data.category) : data.category;
+                    updateData.category = Array.isArray(data.category) ? data.category.join(', ') : data.category;
+                } else if (field === 'dueDate' || field === 'lastEditedAt') {
+                    updateData[field] = data[field] ? new Date(data[field]) : null;
+                } else if (field === 'financialImpact') {
+                    updateData.financialImpact = data.financialImpact !== '' && data.financialImpact !== null ? Number(data.financialImpact) : null;
+                } else if (nullableFkFields.has(field)) {
+                    updateData[field] = data[field] || null;
                 } else {
                     updateData[field] = data[field];
                 }
             }
         });
 
-        if (data.notificationDate) updateData.notificationDate = new Date(data.notificationDate);
+        if (!unitUser) {
+            if (data.finalInspectorOpinion !== undefined) updateData.closingRemarks = data.finalInspectorOpinion || null;
+            if (data.workingPaperRef !== undefined && updateData.workpaperId === undefined) updateData.workpaperId = data.workingPaperRef || null;
+            if (data.isRepeatFinding !== undefined && updateData.isRecurring === undefined) updateData.isRecurring = Boolean(data.isRepeatFinding);
+            if (data.relatedFindingId !== undefined && updateData.recurringFindingId === undefined) updateData.recurringFindingId = data.relatedFindingId || null;
+            if (data.status === 'Mutabakat Bekliyor') updateData.status = 'Taslak';
+        }
+
+        if (!unitUser && data.notificationDate) updateData.notificationDate = new Date(data.notificationDate);
         if (data.responseDate) updateData.responseDate = new Date(data.responseDate);
 
-        // Y4: BULGU DURUM GEÇİŞ DOĞRULAMASI (STATE MACHINE)
+        // Y4: BİRLEŞTİRİLMİŞ 10 ADIMLI BULGU DURUM GEÇİŞ DOĞRULAMASI (STATE MACHINE)
         const FINDING_TRANSITIONS: Record<string, string[]> = {
-            'Taslak': ['Onay Bekliyor', 'Açık', 'İptal', 'Silinme Onayı Bekliyor'],
-            'Onay Bekliyor': ['Onaylandı', 'Revize İste', 'Taslak', 'Silinme Onayı Bekliyor'],
-            'Revize İste': ['Taslak', 'Onay Bekliyor', 'Silinme Onayı Bekliyor'],
-            'Onaylandı': ['Tebliğ Edildi', 'Açık', 'Silinme Onayı Bekliyor'],
-            'Tebliğ Edildi': ['Açık', 'Onaylandı'],
-            'Açık': ['Tamamlandı', 'Risk Kabul Edildi', 'Süresi Geçti', 'Silinme Onayı Bekliyor'],
-            'Süresi Geçti': ['Açık', 'Tamamlandı', 'Risk Kabul Edildi'],
-            'Risk Kabul Edildi': ['Tamamlandı'],
-            'Tamamlandı': [], // Kilitli — yeniden açılamaz
+            'Taslak': ['Gözden Geçirme Bekliyor', 'Gözetim Onayında', 'Onay Bekliyor', 'Açık', 'İptal', 'Silinme Onayı Bekliyor'],
+            'Gözden Geçirme Bekliyor': ['Onay Bekliyor', 'Müdür Onayında', 'Revizyon Gerekli', 'Revize İste', 'Taslak', 'Onaylandı', 'Silinme Onayı Bekliyor'],
+            'Gözetim Onayında': ['Müdür Onayında', 'Onay Bekliyor', 'Revizyon Gerekli', 'Taslak', 'Silinme Onayı Bekliyor'],
+            'Onay Bekliyor': ['Onaylandı', 'Tebliğe Hazır', 'Revizyon Gerekli', 'Revize İste', 'Taslak', 'Silinme Onayı Bekliyor'],
+            'Müdür Onayında': ['Tebliğe Hazır', 'Onaylandı', 'Revizyon Gerekli', 'Taslak', 'Silinme Onayı Bekliyor'],
+            'Revizyon Gerekli': ['Taslak', 'Gözden Geçirme Bekliyor', 'Gözetim Onayında', 'Onay Bekliyor', 'Birim Yanıtladı', 'Takip Ediliyor', 'Silinme Onayı Bekliyor'],
+            'Revize İste': ['Taslak', 'Gözden Geçirme Bekliyor', 'Onay Bekliyor', 'Silinme Onayı Bekliyor'],
+            'Tebliğe Hazır': ['Tebliğ Edildi', 'Onaylandı', 'Taslak', 'Silinme Onayı Bekliyor'],
+            'Onaylandı': ['Tebliğ Edildi', 'Tebliğe Hazır', 'Açık', 'Silinme Onayı Bekliyor'],
+            'Tebliğ Edildi': ['Birim Yanıtladı', 'Takip Ediliyor', 'Açık', 'Onaylandı', 'Denetim Esnasında Giderildi'],
+            'Birim Yanıtladı': ['Takip Ediliyor', 'Doğrulama Bekliyor', 'Revizyon Gerekli', 'Risk Kabul Edildi', 'Tamamlandı', 'Kapalı'],
+            'Takip Ediliyor': ['Doğrulama Bekliyor', 'Tamamlandı', 'Kapalı', 'Risk Kabul Edildi', 'Revizyon Gerekli', 'Süresi Geçti'],
+            'Doğrulama Bekliyor': ['Tamamlandı', 'Kapalı', 'Takip Ediliyor', 'Revizyon Gerekli'],
+            'Açık': ['Birim Yanıtladı', 'Takip Ediliyor', 'Doğrulama Bekliyor', 'Tamamlandı', 'Kapalı', 'Risk Kabul Edildi', 'Süresi Geçti', 'Denetim Esnasında Giderildi', 'Silinme Onayı Bekliyor'],
+            'Süresi Geçti': ['Açık', 'Takip Ediliyor', 'Doğrulama Bekliyor', 'Tamamlandı', 'Kapalı', 'Risk Kabul Edildi'],
+            'Risk Kabul Edildi': ['Tamamlandı', 'Kapalı'],
+            'Denetim Esnasında Giderildi': ['Tamamlandı', 'Kapalı'],
+            'Tamamlandı': ['Kapalı'],
+            'Kapalı': [],
             'Silinme Onayı Bekliyor': ['Silindi', 'Taslak', 'Açık', 'Onaylandı']
         };
 
         if (data.status && data.status !== finding.status) {
             const allowedTargets = FINDING_TRANSITIONS[finding.status] || [];
             if (!allowedTargets.includes(data.status) && !this.isAdmin(user)) {
-                throw new Error(`Geçersiz bulgu durum geçişi: "${finding.status}" → "${data.status}" geçişine izin verilmiyor. İzin verilen: ${allowedTargets.join(', ')}`);
+                throw new BadRequestException(`Geçersiz bulgu durum geçişi: "${finding.status}" → "${data.status}" geçişine izin verilmiyor. İzin verilen: ${allowedTargets.join(', ')}`);
             }
         }
 
-        // Kusursuzluk ve İş Mantığı Kontrolleri (Özetlendi)
-        if (data.status === 'Onaylandı' && finding.status === 'Onay Bekliyor' && finding.assignedUserId === user.id && !this.isAdmin(user)) {
-            throw new Error('Görevler Ayrılığı İlkesi: Kendi bulgunuzu onaylayamazsınız.');
+        // Görevler Ayrılığı Kontrolleri
+        if ((data.status === 'Onaylandı' || data.status === 'Tebliğe Hazır') &&
+            (finding.status === 'Onay Bekliyor' || finding.status === 'Gözden Geçirme Bekliyor') &&
+            (finding.assignedUserId === user.id || finding.submittedById === user.id) &&
+            !this.isAdmin(user)) {
+            throw new ForbiddenException('Görevler Ayrılığı İlkesi: Kendi hazırladığınız bulguyu onaylayamazsınız.');
         }
 
-        if (data.status === 'Tamamlandı' && finding.status !== 'Tamamlandı') {
-            // IIA Standart 2500: Kritik ve Yüksek riskli bulguların kapatılması yönetici gözden geçirmesi/onayı gerektirir.
+        if ((data.status === 'Tamamlandı' || data.status === 'Kapalı') && finding.status !== 'Tamamlandı' && finding.status !== 'Kapalı') {
             const isCriticalOrHigh = finding.risk === 'Kritik' || finding.risk === 'Yüksek' || finding.risk === 'CRITICAL' || finding.risk === 'HIGH';
-            if (isCriticalOrHigh && !this.isAdmin(user)) {
-                throw new ForbiddenException('Kritik ve Yüksek risk seviyesindeki bulgular sadece Denetim Yöneticisi veya Sistem Yöneticisi tarafından kapatılabilir (Tamamlandı statüsüne alınabilir).');
+            const minCloseRole = getActiveGovernanceConfig().workflow?.criticalHighCloseMinRole || 'AUDIT_SUPERVISOR';
+            if (isCriticalOrHigh) {
+                if (minCloseRole === 'AUDIT_MANAGER' && !this.isAdmin(user)) {
+                    throw new ForbiddenException('Kritik ve Yüksek risk seviyesindeki bulgular yönetişim politikası uyarınca yalnızca Teftiş Kurulu Müdürü veya Sistem Yöneticisi tarafından kapatılabilir.');
+                }
+                if (minCloseRole !== 'AUDIT_MANAGER' && !this.isSupervisorOrAbove(user)) {
+                    throw new ForbiddenException('Kritik ve Yüksek risk seviyesindeki bulgular sadece Gözetim Sorumlusu, Kurul Yöneticisi veya Sistem Yöneticisi tarafından kapatılabilir.');
+                }
             }
 
-            const openActions = await this.prisma.auditFollowUp.count({ where: { findingId: id, status: { not: 'Kapalı' } } });
-            if (openActions > 0 && !data.isRiskAccepted && !finding.isRiskAccepted) {
-                throw new Error(`Bu bulgunun ${openActions} adet açık aksiyonu var. Kapatmadan önce aksiyonları tamamlayın veya Risk Kabul sürecini başlatın.`);
+            const openFollowUps = await this.prisma.auditFollowUp.count({
+                where: { findingId: id, status: { notIn: ['Kapalı', 'Tamamlandı'] } }
+            });
+            const openFindingActions = await this.prisma.findingAction.count({
+                where: { findingId: id, durum: { notIn: ['TAMAMLANDI', 'KAPATILDI'] } }
+            });
+            const totalOpenActions = Math.max(openFollowUps, openFindingActions);
+            if (totalOpenActions > 0 && !data.isRiskAccepted && !finding.isRiskAccepted) {
+                throw new BadRequestException(`Bu bulgunun ${totalOpenActions} adet açık aksiyonu var. Kapatmadan önce aksiyonları tamamlayın veya Risk Kabul sürecini başlatın.`);
             }
             updateData.verifiedAt = new Date();
             updateData.verifiedBy = user.displayName || user.username;
@@ -361,7 +671,7 @@ export class FindingService {
             await this.auditRiskService.updateOpenFindingsCount(finding.auditId);
         }
 
-        // Action Plan Sync (Follow-Ups)
+        // Action Plan Sync (Follow-Ups & FindingActions + Objection Sync)
         if (data.actions && Array.isArray(data.actions)) {
             const currentFollowUps = await this.prisma.auditFollowUp.findMany({ where: { findingId: id } });
             const incomingIds = data.actions.map((a: any) => a.id).filter(Boolean);
@@ -376,8 +686,8 @@ export class FindingService {
                         data: {
                             action: action.action,
                             deadline: action.dueDate ? new Date(action.dueDate).toISOString() : new Date().toISOString(),
-                            assignee: action.responsible || data.department || 'Bilinmiyor',
-                            priority: data.risk || 'Orta'
+                            assignee: action.responsible || data.department || finding.department || 'Bilinmiyor',
+                            priority: data.risk || finding.risk || 'Orta'
                         }
                     });
                 } else if (action.action) {
@@ -386,8 +696,8 @@ export class FindingService {
                             findingId: id,
                             action: action.action,
                             deadline: action.dueDate ? new Date(action.dueDate).toISOString() : new Date().toISOString(),
-                            assignee: action.responsible || data.department || 'Bilinmiyor',
-                            priority: data.risk || 'Orta',
+                            assignee: action.responsible || data.department || finding.department || 'Bilinmiyor',
+                            priority: data.risk || finding.risk || 'Orta',
                             status: 'Açık'
                         }
                     });
@@ -395,12 +705,22 @@ export class FindingService {
             }
         }
 
+        await this.syncActionsAndObjection(
+            id,
+            data.actions,
+            data.isAgreed,
+            data.disagreementReason || (data.isAgreed === false ? data.departmentResponse : undefined),
+            user,
+            data.department || finding.department || undefined,
+            data.risk || finding.risk
+        );
+
         return updatedFinding;
     }
 
     async deleteFinding(id: string, user: any, reason?: string, comment?: string) {
         const finding = await this.prisma.finding.findUnique({ where: { id } });
-        if (!finding) throw new Error('Bulgu bulunamadı');
+        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
 
         if (!this.isAdmin(user)) {
             // K6: Silme talebi log kaydı
@@ -519,6 +839,14 @@ export class FindingService {
         const finding = await this.prisma.finding.findUnique({ where: { id } });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı');
 
+        const wfCfg = getActiveGovernanceConfig().workflow;
+        if (wfCfg?.requireManagerApprovalForNotification) {
+            const unapprovedBeforeNotif = ['Taslak', 'Gözden Geçirme Bekliyor', 'Gözetim Onayında', 'Müdür Onayında', 'Onay Bekliyor', 'Revizyon Gerekli', 'Revize İste'];
+            if (unapprovedBeforeNotif.includes(finding.status)) {
+                throw new BadRequestException(`Bulgu tebliğ edilemez! Yönetişim politikası uyarınca tebliğ öncesi Müdür onayı tamamlanmalıdır (Mevcut durum: ${finding.status}).`);
+            }
+        }
+
         const allowedDomains = ['@emlakkatilimtfs.com.tr'];
         if (!allowedDomains.some(domain => email.endsWith(domain))) throw new ForbiddenException('Sadece kurum içi e-posta adreslerine bildirim gönderilebilir.');
 
@@ -543,8 +871,8 @@ export class FindingService {
                 
                 <!-- Header -->
                 <div style="background: linear-gradient(135deg, ${BRAND_COLORS.primary} 0%, ${BRAND_COLORS.primaryDark} 100%); padding: 30px; text-align: center; border-bottom: 3px solid ${BRAND_COLORS.gold};">
-                    <h1 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: bold; letter-spacing: 0.5px;">TASARRUF FİNANSMAN A.Ş.</h1>
-                    <p style="color: #c9a84c; margin: 5px 0 0 0; font-size: 12px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase;">Teftiş Kurulu Başkanlığı</p>
+                    <h1 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: bold; letter-spacing: 0.5px;">${ORG.companyFullName}</h1>
+                    <p style="color: #c9a84c; margin: 5px 0 0 0; font-size: 12px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase;">${ORG.departmentName}</p>
                 </div>
                 
                 <!-- Body -->
@@ -602,7 +930,7 @@ export class FindingService {
                 
                 <!-- Footer -->
                 <div style="background-color: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #edf2f7; font-size: 11px; color: #718096;">
-                    <strong>Tasarruf Finansman A.Ş.</strong><br>
+                    <strong>${ORG.companyFullName}</strong><br>
                     İç Sistemler Platformu • Denetim Yönetim Sistemi (AMS)<br>
                     <span style="color: #a0aec0; font-size: 10px; display: inline-block; margin-top: 5px;">Bu e-posta sistem tarafından otomatik olarak üretilmiştir. Yanıtlamayınız.</span>
                 </div>
@@ -724,8 +1052,16 @@ export class FindingService {
     }
 
     async handleExtensionRequest(requestId: string, status: string, notes: string, user: any) {
+        if (this.isUnitUser(user)) {
+            throw new ForbiddenException('Süre uzatma taleplerini yalnızca denetim ekibi yöneticileri veya gözetim sorumluları onaylayabilir.');
+        }
         const request = await this.prisma.extensionRequest.findUnique({ where: { id: requestId }, include: { finding: true } });
         if (!request) throw new NotFoundException('Talep bulunamadı');
+
+        const actorId = user?.id || user?.sub || user?.userId;
+        if (request.requestorId && actorId && request.requestorId === actorId) {
+            throw new ForbiddenException('4-Göz Prensibi (SoD): Süre uzatma talebini oluşturan kullanıcı kendi talebini onaylayamaz.');
+        }
 
         const updatedRequest = await this.prisma.extensionRequest.update({ where: { id: requestId }, data: { status, notes } });
 
@@ -734,10 +1070,10 @@ export class FindingService {
             else await this.prisma.finding.update({ where: { id: request.findingId }, data: { dueDate: request.requestedDeadline } });
         }
 
-        await this.auditLogService.createLog({ 
-            user: user.displayName || user.username,
+        await this.auditLogService.createLog({
+            user: user?.displayName || user?.username || 'Sistem',
             action: `Süre Uzatma ${status}`,
-            details: `Süre uzatma talebi ${status.toLowerCase()}. ${notes || ''}`,
+            details: `Süre uzatma talebi ${status.toLocaleLowerCase('tr-TR')}. ${notes || ''}`,
             targetType: 'Finding',
             targetId: request.findingId
         });
@@ -761,7 +1097,7 @@ export class FindingService {
 
         return this.prisma.reviewNote.create({
             data: noteData,
-            include: { author: true }
+            include: { author: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } }
         });
     }
 
@@ -773,7 +1109,7 @@ export class FindingService {
 
         return this.prisma.reviewNote.findMany({
             where,
-            include: { author: true },
+            include: { author: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } },
             orderBy: { created_at: 'desc' }
         });
     }
@@ -826,59 +1162,41 @@ export class FindingService {
     }
 
     async fastTrackAuthenticate(username: string, password: string) {
-        // Active Directory / SSO mock credential gate
         if (!username || !password) {
             throw new ForbiddenException('Kullanıcı adı ve şifre zorunludur.');
         }
 
-        // Query database user first to find their official name & department
+        const trimmed = username.trim();
         const dbUser = await this.prisma.user.findFirst({
             where: {
+                isActive: true,
+                isDeleted: false,
                 OR: [
-                    { username: { equals: username } },
-                    { email: { startsWith: username } }
+                    { username: { equals: trimmed } },
+                    { email: { equals: trimmed } }
                 ]
             }
         });
 
-        if (password === 'mockPasswordBypass') {
-            if (process.env.NODE_ENV === 'production') {
-                throw new ForbiddenException('Üretim ortamında mock şifre geçişi kullanılamaz. Gerçek Active Directory / SSO doğrulaması gereklidir.');
-            }
-            this.logger.warn(`SECURITY WARNING: Fast-Track authentication mock bypass used for user: ${username}`);
-            try {
-                await this.auditLogService.createLog({
-                    user: username,
-                    action: 'FAST_TRACK_BYPASS_GIRIS',
-                    details: `Hızlı Mutabakat için mockPasswordBypass şifre geçişi kullanıldı.`,
-                    targetType: 'Auth',
-                    targetId: dbUser?.id || 'MockUser'
-                });
-            } catch (err) {
-                this.logger.error('Failed to log fast-track bypass audit log', err);
-            }
+        if (!dbUser) {
+            throw new ForbiddenException('Geçersiz kullanıcı adı veya şifre. Sistemde kayıtlı aktif kullanıcı bulunamadı.');
         }
 
-        if (dbUser) {
-            return {
-                isAuthenticated: true,
-                username: dbUser.username,
-                displayName: dbUser.displayName || dbUser.username,
-                department: dbUser.department || 'Birim Yönetimi',
-                role: 'MANAGER'
-            };
+        if (dbUser.passwordHash) {
+            const isValid = await bcrypt.compare(password, dbUser.passwordHash);
+            if (!isValid) {
+                throw new ForbiddenException('Geçersiz kullanıcı adı veya şifre.');
+            }
+        } else {
+            throw new ForbiddenException('Kullanıcı şifre doğrulaması başarısız.');
         }
 
-        // Fallback mock for standard corporate AD users (e.g. manager profiles)
-        const parts = username.split('.');
-        const firstName = parts[0] ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) : 'Ahmet';
-        const lastName = parts[1] ? parts[1].charAt(0).toUpperCase() + parts[1].slice(1) : 'Yılmaz';
-        
         return {
+            id: dbUser.id,
             isAuthenticated: true,
-            username: username,
-            displayName: `${firstName} ${lastName}`,
-            department: 'Birim Yönetimi',
+            username: dbUser.username,
+            displayName: dbUser.displayName || dbUser.username,
+            department: dbUser.department || 'Birim Yönetimi',
             role: 'MANAGER'
         };
     }
@@ -896,23 +1214,53 @@ export class FindingService {
             }
         });
 
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
+        if (!finding || finding.isDeleted) throw new NotFoundException('Bulgu bulunamadı');
 
         const conciliation = finding.conciliation;
-        if (!conciliation || conciliation.magicToken !== token) {
+        const storedToken = conciliation?.magicToken || '';
+        const providedToken = typeof token === 'string' ? token : '';
+        const tokensMatch =
+            storedToken.length > 0 &&
+            storedToken.length === providedToken.length &&
+            crypto.timingSafeEqual(Buffer.from(storedToken, 'utf8'), Buffer.from(providedToken, 'utf8'));
+
+        if (!conciliation || !tokensMatch) {
             throw new ForbiddenException('Geçersiz veya yetkisiz Hızlı Mutabakat işlemi.');
         }
 
-        // 1. Authenticate manager
-        const authContext = await this.fastTrackAuthenticate(username, 'mockPasswordBypass');
+        if (conciliation.signedAt) {
+            throw new ForbiddenException('Bu Hızlı Mutabakat bağlantısı daha önce kullanılmış ve dijital olarak mühürlenmiştir.');
+        }
+
+        if (finding.notificationDate) {
+            const ageDays = (Date.now() - new Date(finding.notificationDate).getTime()) / (1000 * 60 * 60 * 24);
+            if (ageDays > 30) {
+                throw new ForbiddenException('Bu Hızlı Mutabakat bağlantısının 30 günlük geçerlilik süresi dolmuştur. Lütfen Teftiş Kurulu ile iletişime geçiniz.');
+            }
+        }
+
+        // 1. Authenticate manager (her ortamda zorunlu gerçek parola doğrulaması)
+        const authContext = await this.fastTrackAuthenticate(username, body.password || '');
         const managerName = authContext.displayName;
 
         // 2. Validate cryptographic seal payload to prevent any tampering!
-        const payloadData = `${findingId}-${finding.title}-${managerName}-${username}-${body.timestamp}-${clientIp}`;
-        const computedSeal = crypto.createHash('sha256').update(payloadData).digest('hex');
+        // Frontend istemci IP'sini doğrudan bilemediği için 'KURUMSAL-AG' deterministik etiketi ile mühürler;
+        // sunucu her iki formatı (deterministik etiket veya gerçek istemci IP) timing-safe doğrular ve gerçek IP'yi veritabanına kaydeder.
+        const payloadWithTag = `${findingId}-${finding.title}-${managerName}-${username}-${body.timestamp}-KURUMSAL-AG`;
+        const payloadWithIp = `${findingId}-${finding.title}-${managerName}-${username}-${body.timestamp}-${clientIp}`;
+        const computedSealTag = crypto.createHash('sha256').update(payloadWithTag).digest('hex');
+        const computedSealIp = crypto.createHash('sha256').update(payloadWithIp).digest('hex');
 
-        if (computedSeal !== digitalSeal) {
-            this.logger.error(`FAST-TRACK CRYPTO TAMPERING DETECTED for finding ${finding.code}. Expected: ${computedSeal}, Got: ${digitalSeal}`);
+        const providedSeal = typeof digitalSeal === 'string' ? digitalSeal : '';
+        const matchesTag =
+            providedSeal.length === computedSealTag.length &&
+            crypto.timingSafeEqual(Buffer.from(computedSealTag, 'utf8'), Buffer.from(providedSeal, 'utf8'));
+        const matchesIp =
+            providedSeal.length === computedSealIp.length &&
+            crypto.timingSafeEqual(Buffer.from(computedSealIp, 'utf8'), Buffer.from(providedSeal, 'utf8'));
+
+        if (!matchesTag && !matchesIp) {
+            this.logger.error(`FAST-TRACK CRYPTO TAMPERING DETECTED for finding ${finding.code}.`);
             throw new ForbiddenException('Güvenlik ihlali: Kriptografik imza mühür doğrulanamadı. Paket içeriği değiştirilmiş olabilir.');
         }
 
@@ -921,11 +1269,10 @@ export class FindingService {
         const responseStatus = isAgreed ? 'Mutabık' : 'Red';
         const newFindingStatus = isAgreed ? 'Takip Ediliyor' : 'Birim Yanıtladı';
 
-        // 4. Sync actions to AuditFollowUp if manager agreed and actions exist
+        // 4. Sync actions to AuditFollowUp and FindingAction if manager agreed and actions exist
         if (isAgreed && actions && Array.isArray(actions) && actions.length > 0) {
             const incomingActionIds = actions.map(a => a.id).filter(id => id);
 
-            // Delete old action plan followups for this finding
             await this.prisma.auditFollowUp.deleteMany({
                 where: {
                     findingId,
@@ -933,7 +1280,6 @@ export class FindingService {
                 }
             });
 
-            // Upsert actions
             for (const action of actions) {
                 if (action.id) {
                     await this.prisma.auditFollowUp.update({
@@ -958,9 +1304,18 @@ export class FindingService {
                 }
             }
         } else if (isAgreed) {
-            // Delete all followups if actions array is empty
             await this.prisma.auditFollowUp.deleteMany({ where: { findingId } });
         }
+
+        await this.syncActionsAndObjection(
+            findingId,
+            isAgreed ? actions : undefined,
+            isAgreed,
+            isAgreed ? undefined : response,
+            { id: authContext.id, displayName: managerName, username },
+            finding.department || undefined,
+            finding.risk
+        );
 
         // 5. Generate secure "Mutabakat Zaptı" PDF receipt!
         const actionPlanString = isAgreed && actions
@@ -983,7 +1338,7 @@ export class FindingService {
             actions: actions || []
         }, evidenceFilename);
 
-        // 6. Update Conciliation table in database
+        // 6. Update Conciliation table in database (invalidate single-use magicToken upon signing)
         await this.prisma.auditConciliation.update({
             where: { findingId },
             data: {
@@ -998,7 +1353,8 @@ export class FindingService {
                 signedBy: managerName,
                 signedAt,
                 signedIp: clientIp,
-                responseDate: signedAt.toISOString()
+                responseDate: signedAt.toISOString(),
+                magicToken: null,
             }
         });
 
@@ -1045,188 +1401,167 @@ export class FindingService {
         const doc = this.pdfReportService.createDocument({
             info: {
                 Title: `Mutabakat Zaptı - ${finding.code}`,
-                Author: 'Emlak Katılım Teftiş Kurulu',
+                Author: `${ORG.companyName} ${ORG.departmentName}`,
                 Subject: 'Hızlı Mutabakat Dijital İmza Belgesi',
-                Creator: 'İç Sistemler Platformu (AMS)',
+                Creator: `${ORG.platformName} (AMS)`,
             }
         });
         
         const stream = fs.createWriteStream(filePath);
         doc.pipe(stream);
 
-        // Corporate Design Tokens — Merkezi brand-colors.ts'den alınır
+        // Kurumsal Fontlar (Arial Regular & Bold)
+        const { fontR, fontB } = this.pdfReportService.registerCorporateFonts(doc);
         const colors = BRAND_COLORS;
-
-        // Draw elegant double border
         const W = doc.page.width;
-        const H = doc.page.height;
-        doc.rect(15, 15, W - 30, H - 30).lineWidth(1.5).strokeColor(colors.primary).stroke();
-        doc.rect(18, 18, W - 36, H - 36).lineWidth(0.5).strokeColor(colors.gold).stroke();
 
-        // 1. Header Band
-        doc.rect(20, 20, W - 40, 50).fill(colors.primaryDark);
-        doc.font('Helvetica-Bold').fontSize(12).fillColor(colors.white);
-        doc.text('T.C. EMLAK KATILIM BANKASI A.Ş.', 35, 32, { align: 'center', width: W - 70 });
-        doc.font('Helvetica').fontSize(9).fillColor(colors.gold);
-        doc.text('TEFTİŞ KURULU BAŞKANLIĞI • HIZLI MUTABAKAT ZAPTI', 35, 48, { align: 'center', width: W - 70 });
+        let y = 74;
 
-        let y = 90;
-
-        // Document Title
-        doc.font('Helvetica-Bold').fontSize(14).fillColor(colors.primary);
+        // Belge Başlığı
+        doc.font(fontB).fontSize(14).fillColor(colors.primary);
         doc.text('DİJİTAL MÜHÜRLÜ RESMİ MUTABAKAT BELGESİ', 30, y, { align: 'center', width: W - 60 });
         
-        y += 25;
+        y += 24;
         doc.moveTo(40, y).lineTo(W - 40, y).lineWidth(1).strokeColor(colors.gold).stroke();
+        y += 12;
+
+        // 1. Bulgu Bilgileri Panel (Arial 10pt)
+        doc.font(fontB).fontSize(11).fillColor(colors.primary);
+        doc.text('1. BULGU BİLGİLERİ', 40, y);
         y += 15;
 
-        // Bulgu Bilgileri Panel
-        doc.font('Helvetica-Bold').fontSize(10).fillColor(colors.primary);
-        doc.text('1. BULGU BİLGİLERİ', 40, y);
-        y += 14;
-
         // Bulgu Detay Box
-        doc.rect(40, y, W - 80, 75).fillAndStroke(colors.bgLight, colors.border);
+        doc.roundedRect(40, y, W - 80, 84, 4).fillAndStroke(colors.bgLight, colors.border);
         
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(colors.textSecondary);
-        doc.text('Bulgu Referans No:', 50, y + 8);
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(colors.primary);
-        doc.text(finding.code, 150, y + 8);
+        const fMeta = [
+            { label: 'Bulgu Referans No:', val: finding.code || '-', boldVal: true, color: colors.primary },
+            { label: 'Bulgu Başlığı:', val: finding.title || '-', boldVal: false, color: colors.text },
+            { label: 'Risk Derecesi:', val: finding.risk || 'Orta', boldVal: true, color: finding.risk === 'Kritik' || finding.risk === 'Yüksek' ? colors.danger : colors.primary },
+            { label: 'İlgili Birim / Bölüm:', val: finding.department || '-', boldVal: false, color: colors.text },
+            { label: 'Tebliğ Tarihi:', val: finding.notificationDate ? new Date(finding.notificationDate).toLocaleString('tr-TR') : signedAt.toLocaleString('tr-TR'), boldVal: false, color: colors.text }
+        ];
 
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(colors.textSecondary);
-        doc.text('Bulgu Başlığı:', 50, y + 20);
-        doc.font('Helvetica').fontSize(8).fillColor(colors.text);
-        doc.text(finding.title || '-', 150, y + 20, { width: W - 240 });
+        let lineY = y + 8;
+        fMeta.forEach(m => {
+            doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
+            doc.text(m.label, 50, lineY, { width: 120 });
+            doc.font(m.boldVal ? fontB : fontR).fontSize(10).fillColor(m.color);
+            doc.text(m.val, 175, lineY, { width: W - 240, lineBreak: false });
+            lineY += 15;
+        });
 
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(colors.textSecondary);
-        doc.text('Risk Derecesi:', 50, y + 32);
-        const rColor = finding.risk === 'Kritik' || finding.risk === 'Yüksek' ? colors.danger : colors.primary;
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(rColor);
-        doc.text(finding.risk || 'Orta', 150, y + 32);
+        y += 98;
 
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(colors.textSecondary);
-        doc.text('İlgili Birim / Bölüm:', 50, y + 44);
-        doc.font('Helvetica').fontSize(8).fillColor(colors.text);
-        doc.text(finding.department || '-', 150, y + 44);
-
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(colors.textSecondary);
-        doc.text('Tebliğ Tarihi:', 50, y + 56);
-        doc.font('Helvetica').fontSize(8).fillColor(colors.text);
-        doc.text(finding.notificationDate ? new Date(finding.notificationDate).toLocaleString('tr-TR') : signedAt.toLocaleString('tr-TR'), 150, y + 56);
-
-        y += 90;
-
-        // Mutabakat Detayları
-        doc.font('Helvetica-Bold').fontSize(10).fillColor(colors.primary);
+        // 2. Birim Katılım Beyanı ve Yanıtı (Arial 10pt, İki Yana Yaslı / Justify)
+        doc.font(fontB).fontSize(11).fillColor(colors.primary);
         doc.text('2. BİRİM KATILIM BEYANI VE YANITI', 40, y);
-        y += 14;
+        y += 15;
 
         // Response box
-        doc.rect(40, y, W - 80, 80).fillAndStroke(colors.bgLight, colors.border);
-
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(colors.textSecondary);
-        doc.text('Mutabakat Beyanı:', 50, y + 8);
         const signColor = isAgreed ? colors.success : colors.danger;
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(signColor);
-        doc.text(isAgreed ? 'MUTABIK KALINDI' : 'BULGUYA KATILINMADI (RED)', 150, y + 8);
+        const resBoxH = 92;
+        doc.roundedRect(40, y, W - 80, resBoxH, 4).fillAndStroke(colors.bgLight, colors.border);
 
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(colors.textSecondary);
-        doc.text('Kök Neden Analizi:', 50, y + 20);
-        doc.font('Helvetica').fontSize(8).fillColor(colors.text);
-        doc.text(rootCause || 'Kök neden beyan edilmemiştir.', 150, y + 20, { width: W - 240, height: 18 });
+        doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
+        doc.text('Mutabakat Beyanı:', 50, y + 8, { width: 120 });
+        doc.font(fontB).fontSize(10).fillColor(signColor);
+        doc.text(isAgreed ? 'MUTABIK KALINDI' : 'BULGUYA KATILINMADI (RED)', 175, y + 8);
 
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(colors.textSecondary);
-        doc.text('Birim Yönetim Yanıtı:', 50, y + 44);
-        doc.font('Helvetica').fontSize(8).fillColor(colors.text);
-        doc.text(response || '-', 150, y + 44, { width: W - 240, height: 30 });
+        doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
+        doc.text('Kök Neden Analizi:', 50, y + 26, { width: 120 });
+        doc.font(fontR).fontSize(10).fillColor(colors.text);
+        doc.text(rootCause || 'Kök neden beyan edilmemiştir.', 175, y + 26, { width: W - 240, align: 'justify', lineGap: 2 });
 
-        y += 95;
+        doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
+        doc.text('Birim Yönetim Yanıtı:', 50, y + 54, { width: 120 });
+        doc.font(fontR).fontSize(10).fillColor(colors.text);
+        doc.text(response || '-', 175, y + 54, { width: W - 240, align: 'justify', lineGap: 2 });
 
-        // Aksiyon Planları Tablosu
+        y += resBoxH + 14;
+
+        // 3. Aksiyon Planları Tablosu (Varsa)
         if (isAgreed && actions && actions.length > 0) {
-            doc.font('Helvetica-Bold').fontSize(10).fillColor(colors.primary);
+            doc.font(fontB).fontSize(11).fillColor(colors.primary);
             doc.text('3. ONAYLANAN HIZLI AKSİYON PLANLARI', 40, y);
             y += 14;
 
-            // Draw Table Header
-            doc.rect(40, y, W - 80, 16).fill(colors.primary);
-            doc.font('Helvetica-Bold').fontSize(7).fillColor(colors.white);
-            doc.text('No', 45, y + 4, { width: 20 });
-            doc.text('Aksiyon Planı Açıklaması', 70, y + 4, { width: W - 230 });
-            doc.text('Sorumlu', W - 150, y + 4, { width: 50 });
-            doc.text('Vade Tarihi', W - 90, y + 4, { width: 45 });
+            // Draw Table Header (Arial 10pt Bold)
+            doc.rect(40, y, W - 80, 22).fill(colors.primary);
+            doc.font(fontB).fontSize(9.5).fillColor(colors.white);
+            doc.text('No', 45, y + 6, { width: 25 });
+            doc.text('Aksiyon Planı Açıklaması', 75, y + 6, { width: W - 265 });
+            doc.text('Sorumlu', W - 180, y + 6, { width: 75 });
+            doc.text('Vade Tarihi', W - 100, y + 6, { width: 50 });
             
-            y += 16;
+            y += 22;
 
-            // Table Rows
+            // Table Rows (Arial 10pt Regular)
             actions.forEach((act: any, i: number) => {
-                doc.rect(40, y, W - 80, 18).fillAndStroke(i % 2 === 0 ? colors.white : colors.bgLight, colors.border);
-                doc.font('Helvetica').fontSize(7).fillColor(colors.text);
-                doc.text(String(i + 1), 45, y + 5, { width: 20 });
-                doc.text(act.action || 'Aksiyon', 70, y + 5, { width: W - 230, height: 10 });
-                doc.text(act.responsible || finding.department || 'Bilinmiyor', W - 150, y + 5, { width: 55 });
-                doc.text(act.dueDate ? new Date(act.dueDate).toLocaleDateString('tr-TR') : '-', W - 90, y + 5, { width: 45 });
-                y += 18;
+                doc.rect(40, y, W - 80, 22).fillAndStroke(i % 2 === 0 ? colors.white : colors.bgLight, colors.border);
+                doc.font(fontR).fontSize(9.5).fillColor(colors.text);
+                doc.text(String(i + 1), 45, y + 6, { width: 25 });
+                doc.text(act.action || 'Aksiyon', 75, y + 6, { width: W - 265, height: 12 });
+                doc.text(act.responsible || finding.department || 'Bilinmiyor', W - 180, y + 6, { width: 75 });
+                doc.text(act.dueDate ? new Date(act.dueDate).toLocaleDateString('tr-TR') : '-', W - 100, y + 6, { width: 50 });
+                y += 22;
             });
 
-            y += 15;
+            y += 14;
         }
 
         // Kriptografik İmza Paneli (Güvenlik Mührü)
-        doc.font('Helvetica-Bold').fontSize(10).fillColor(colors.primary);
+        doc.font(fontB).fontSize(11).fillColor(colors.primary);
         doc.text(isAgreed ? '3. GÜVENLİK MÜHÜRÜ VE DİJİTAL İMZA' : '3. KRİPTOGRAFİK GÜVENLİK MÜHÜRÜ', 40, y);
         y += 14;
 
         // Big elegant signature badge container
-        doc.rect(40, y, W - 80, 95).lineWidth(1.5).strokeColor(colors.gold).stroke();
-        doc.rect(42, y + 2, W - 84, 91).fill('#faf8f4');
+        const sealH = 100;
+        doc.rect(40, y, W - 80, sealH).lineWidth(1.2).strokeColor(colors.gold).stroke();
+        doc.rect(42, y + 2, W - 84, sealH - 4).fill('#faf8f4');
 
-        // Draw Seal check circle stamp on the right!
+        // Draw Seal check circle stamp on the right
         doc.save();
-        const stampX = W - 110;
-        const stampY = y + 45;
-        doc.circle(stampX, stampY, 28).lineWidth(2).strokeColor(signColor).stroke();
-        doc.circle(stampX, stampY, 25).lineWidth(0.5).strokeColor(colors.gold).stroke();
+        const stampX = W - 105;
+        const stampY = y + 50;
+        doc.circle(stampX, stampY, 30).lineWidth(2).strokeColor(signColor).stroke();
+        doc.circle(stampX, stampY, 27).lineWidth(0.6).strokeColor(colors.gold).stroke();
         
-        doc.font('Helvetica-Bold').fontSize(6).fillColor(signColor);
+        doc.font(fontB).fontSize(6.5).fillColor(signColor);
         doc.text('EMLAK KATILIM', stampX - 25, stampY - 14, { align: 'center', width: 50 });
-        doc.font('Helvetica-Bold').fontSize(6).fillColor(signColor);
+        doc.font(fontB).fontSize(6.5).fillColor(signColor);
         doc.text(isAgreed ? 'MUTABIK' : 'KATILMADI', stampX - 25, stampY - 3, { align: 'center', width: 50 });
-        doc.font('Helvetica-Bold').fontSize(5).fillColor(colors.gold);
-        doc.text('AMS VERIFIED', stampX - 25, stampY + 8, { align: 'center', width: 50 });
+        doc.font(fontB).fontSize(5.5).fillColor(colors.gold);
+        doc.text('DOĞRULANDI', stampX - 25, stampY + 9, { align: 'center', width: 50 });
         doc.restore();
 
-        // Print Seal Metadata
-        doc.font('Helvetica-Bold').fontSize(7).fillColor(colors.primaryDark);
-        doc.text('İmzalayan Yetkili Beyanı:', 50, y + 8);
-        doc.font('Helvetica').fontSize(7).fillColor(colors.text);
-        doc.text(`Bu belge, Emlak Katılım Bankası Active Directory ve Single Sign-On (SSO) sistemi üzerinden kimlik doğrulaması gerçekleştirilerek, yetkili yönetici "${managerName}" tarafından dijital olarak beyan ve imza altına alınmıştır.`, 150, y + 8, { width: W - 280 });
+        // Print Seal Metadata (Arial 9-10pt)
+        doc.font(fontB).fontSize(9).fillColor(colors.primaryDark);
+        doc.text('İmzalayan Yetkili Beyanı:', 50, y + 8, { width: 120 });
+        doc.font(fontR).fontSize(9).fillColor(colors.text);
+        doc.text(`Bu belge, ${ORG.companyFullName} Kurumsal Dizin (AD) ve Tekil Oturum Açma (SSO) sistemi üzerinden kimlik doğrulaması gerçekleştirilerek, yetkili yönetici "${managerName}" tarafından dijital olarak beyan ve imza altına alınmıştır.`, 175, y + 8, { width: W - 300, align: 'justify', lineGap: 2 });
 
-        doc.font('Helvetica-Bold').fontSize(7).fillColor(colors.textSecondary);
-        doc.text('AD Sicil / Kullanıcı Adı:', 50, y + 36);
-        doc.font('Helvetica').fontSize(7).fillColor(colors.text);
-        doc.text(username, 150, y + 36);
+        doc.font(fontB).fontSize(8.5).fillColor(colors.textSecondary);
+        doc.text('AD Sicil / Kullanıcı Adı:', 50, y + 42, { width: 120 });
+        doc.font(fontR).fontSize(8.5).fillColor(colors.text);
+        doc.text(username, 175, y + 42);
 
-        doc.font('Helvetica-Bold').fontSize(7).fillColor(colors.textSecondary);
-        doc.text('İşlem Zamanı (Damga):', 50, y + 48);
-        doc.font('Helvetica').fontSize(7).fillColor(colors.text);
-        doc.text(signedAt.toLocaleString('tr-TR'), 150, y + 48);
+        doc.font(fontB).fontSize(8.5).fillColor(colors.textSecondary);
+        doc.text('İşlem Zamanı (Damga):', 50, y + 56, { width: 120 });
+        doc.font(fontR).fontSize(8.5).fillColor(colors.text);
+        doc.text(signedAt.toLocaleString('tr-TR'), 175, y + 56);
 
-        doc.font('Helvetica-Bold').fontSize(7).fillColor(colors.textSecondary);
-        doc.text('Bağlantı IP Adresi:', 50, y + 60);
-        doc.font('Helvetica').fontSize(7).fillColor(colors.text);
-        doc.text(clientIp || '127.0.0.1', 150, y + 60);
+        doc.font(fontB).fontSize(8.5).fillColor(colors.textSecondary);
+        doc.text('Bağlantı IP Adresi:', 50, y + 70, { width: 120 });
+        doc.font(fontR).fontSize(8.5).fillColor(colors.text);
+        doc.text(clientIp || '127.0.0.1', 175, y + 70);
 
-        doc.font('Helvetica-Bold').fontSize(7).fillColor(colors.textSecondary);
-        doc.text('SHA-256 Dijital Mühür:', 50, y + 72);
-        doc.font('Courier-Bold').fontSize(7).fillColor(colors.primary);
-        doc.text(digitalSeal, 150, y + 72, { width: W - 280 });
+        doc.font(fontB).fontSize(8.5).fillColor(colors.textSecondary);
+        doc.text('SHA-256 Dijital Mühür:', 50, y + 84, { width: 120 });
+        doc.font(fontR).fontSize(7.5).fillColor(colors.primary);
+        doc.text(digitalSeal, 175, y + 84, { width: W - 300 });
 
-        // Footer Band
-        const footerY = H - 35;
-        doc.moveTo(40, footerY).lineTo(W - 40, footerY).lineWidth(0.5).strokeColor(colors.border).stroke();
-        doc.font('Helvetica').fontSize(6).fillColor(colors.textSecondary);
-        doc.text('Bu belge Teftiş Kurulu Başkanlığı sistemlerince otomatik mühürlenmiştir. Kriptografik mühür doğruluğu AMS platformu üzerinden teyit edilebilir.', 40, footerY + 8, { width: W - 80, align: 'center' });
+        // Merkezi Üst Bilgi, Alt Bilgi ve Sayfa Çerçevesi
+        this.pdfReportService.addHeaderAndFooter(doc, 'Resmi Mutabakat Zaptı', false, false);
 
         doc.end();
         
@@ -1238,6 +1573,26 @@ export class FindingService {
 
     // ==================== ONAY ZİNCİRİ METOTLARI ====================
 
+    private async notifyApprovalRecipients(userIds: Array<string | null | undefined>, payload: { title: string; description: string; type: string; category: string; link: string }) {
+        const unique = Array.from(new Set(userIds.filter((id): id is string => Boolean(id))));
+        if (unique.length === 0) return;
+        await Promise.all(
+            unique.map((uid) =>
+                this.prisma.notification.create({
+                    data: {
+                        userId: uid,
+                        title: payload.title,
+                        description: payload.description,
+                        type: payload.type,
+                        category: payload.category,
+                        module: 'audit',
+                        link: payload.link,
+                    },
+                }).catch(() => null),
+            ),
+        );
+    }
+
     async submitToSupervisor(findingId: string, user: any) {
         const finding = await this.prisma.finding.findUnique({
             where: { id: findingId, isDeleted: false },
@@ -1245,8 +1600,9 @@ export class FindingService {
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
 
-        if (finding.status !== 'Taslak' && finding.status !== 'TASLAK' && finding.status !== 'İade' && finding.status !== 'IADE') {
-            throw new ForbiddenException(`Yalnızca Taslak durumundaki bulgular gözetim onayına gönderilebilir. Mevcut durum: ${finding.status}`);
+        const submittable = ['Taslak', 'TASLAK', 'İade', 'IADE', 'Revizyon Gerekli', 'Revize İste'];
+        if (!submittable.includes(finding.status)) {
+            throw new ForbiddenException(`Yalnızca Taslak veya Revizyon Gerekli durumundaki bulgular gözetim onayına gönderilebilir. Mevcut durum: ${finding.status}`);
         }
 
         const updated = await this.prisma.finding.update({
@@ -1266,7 +1622,7 @@ export class FindingService {
                 userId: user.id,
                 userName: user.displayName || user.username,
                 userRole: user.roles?.[0]?.code || user.role || 'MUFETTIS',
-                note: 'Gözetim onayına gönderildi'
+                note: finding.status === 'Revizyon Gerekli' ? 'Revizyon sonrası tekrar gözetim onayına gönderildi' : 'Gözetim onayına gönderildi'
             }
         });
 
@@ -1278,19 +1634,23 @@ export class FindingService {
             user: user.username || user.displayName
         });
 
-        if (finding.audit?.supervisorId) {
-            await this.prisma.notification.create({
-                data: {
-                    userId: finding.audit.supervisorId,
-                    title: 'Gözetim Onayı Bekleyen Bulgu',
-                    description: `${finding.code || finding.title} başlıklı bulgu onayınıza sunuldu.`,
-                    type: 'warning',
-                    category: 'Bulgu Onayı',
-                    module: 'audit',
-                    link: `/audit/findings/${findingId}`
-                }
-            });
-        }
+        const teamSupervisors = finding.auditId
+            ? await this.prisma.auditTeamMember.findMany({
+                  where: { auditId: finding.auditId, aktif: true, rol: { in: ['GOZETIM', 'EKIP_BASKANI'] } },
+                  select: { userId: true },
+              })
+            : [];
+
+        await this.notifyApprovalRecipients(
+            [finding.audit?.supervisorId, ...teamSupervisors.map(t => t.userId)].filter(uid => uid !== user.id),
+            {
+                title: 'Gözetim Onayı Bekleyen Bulgu',
+                description: `${finding.code || finding.title} başlıklı bulgu onayınıza sunuldu.`,
+                type: 'warning',
+                category: 'Bulgu Onayı',
+                link: `/audit/findings/${findingId}`,
+            },
+        );
 
         return { ...updated, approvalLog: log };
     }
@@ -1302,19 +1662,27 @@ export class FindingService {
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
 
-        if (finding.status !== 'Gözetim Onayında') {
+        if (!this.isSupervisorOrAbove(user) && finding.audit?.supervisorId !== user.id) {
+            throw new ForbiddenException('Bulguya gözetim onayı verme yetkisi yalnızca Gözetim Sorumlusu veya Kurul Yöneticisine aittir.');
+        }
+
+        if (!['Gözetim Onayında', 'Gözden Geçirme Bekliyor'].includes(finding.status)) {
             throw new ForbiddenException(`Bulgu gözetim onayında değil. Mevcut durum: ${finding.status}`);
         }
 
-        // Kendi bulgusunu onaylayamaz engeli
-        if (finding.submittedById === user.id || finding.assignedUserId === user.id) {
-            throw new ForbiddenException('Kendi hazırladığınız bulguyu gözetim sorumlusu olarak onaylayamazsınız.');
+        const workflowCfg = getActiveGovernanceConfig().workflow;
+
+        // Kendi bulgusunu onaylayamaz engeli (4 Göz İlkesi)
+        if (workflowCfg.enforceFourEyesOnApprovals && (finding.submittedById === user.id || finding.assignedUserId === user.id) && !this.isAdmin(user)) {
+            throw new ForbiddenException('Kendi hazırladığınız bulguyu gözetim sorumlusu olarak onaylayamazsınız (4 Göz İlkesi).');
         }
+
+        const nextStatus = workflowCfg.requireManagerApprovalForNotification ? 'Müdür Onayında' : 'Tebliğe Hazır';
 
         const updated = await this.prisma.finding.update({
             where: { id: findingId },
             data: {
-                status: 'Müdür Onayında',
+                status: nextStatus,
                 supervisorId: user.id,
                 supervisorReviewAt: new Date(),
                 supervisorDecision: 'ONAY',
@@ -1342,19 +1710,28 @@ export class FindingService {
             user: user.username || user.displayName
         });
 
-        if (finding.submittedById) {
-            await this.prisma.notification.create({
-                data: {
-                    userId: finding.submittedById,
-                    title: 'Bulgunuz Gözetim Onayından Geçti',
-                    description: `${finding.code || finding.title} başlıklı bulgu gözetim onayını tamamladı ve Müdür onayına iletildi.`,
-                    type: 'success',
-                    category: 'Bulgu Onayı',
-                    module: 'audit',
-                    link: `/audit/findings/${findingId}`
-                }
-            });
-        }
+        await this.notifyApprovalRecipients([finding.submittedById, finding.assignedUserId], {
+            title: 'Bulgunuz Gözetim Onayından Geçti',
+            description: `${finding.code || finding.title} başlıklı bulgu gözetim onayını tamamladı ve Müdür onayına iletildi.`,
+            type: 'success',
+            category: 'Bulgu Onayı',
+            link: `/audit/findings/${findingId}`,
+        });
+
+        const managers = await this.prisma.userRole.findMany({
+            where: { role: { code: { in: ['AUDIT_MANAGER', 'KURUL_BASKANI', 'TEFTIS_KURULU_BASKANI'] } } },
+            select: { userId: true },
+        });
+        await this.notifyApprovalRecipients(
+            managers.map(m => m.userId).filter(uid => uid !== user.id),
+            {
+                title: 'Müdür Onayı Bekleyen Bulgu',
+                description: `${finding.code || finding.title} gözetim onayından geçti ve nihai onayınızı bekliyor.`,
+                type: 'info',
+                category: 'Bulgu Onayı',
+                link: `/audit/findings/${findingId}`,
+            },
+        );
 
         return { ...updated, approvalLog: log };
     }
@@ -1365,67 +1742,82 @@ export class FindingService {
         }
 
         const finding = await this.prisma.finding.findUnique({
-            where: { id: findingId, isDeleted: false }
+            where: { id: findingId, isDeleted: false },
+            include: { audit: true },
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
 
-        if (finding.status !== 'Gözetim Onayında') {
+        if (!this.isSupervisorOrAbove(user) && finding.audit?.supervisorId !== user.id) {
+            throw new ForbiddenException('Bulguyu gözetim aşamasında iade etme yetkiniz yok.');
+        }
+
+        if (!['Gözetim Onayında', 'Gözden Geçirme Bekliyor'].includes(finding.status)) {
             throw new ForbiddenException(`Bulgu gözetim onayında değil. Mevcut durum: ${finding.status}`);
         }
 
         const updated = await this.prisma.finding.update({
             where: { id: findingId },
             data: {
-                status: 'Taslak',
+                status: 'Revizyon Gerekli',
                 supervisorId: user.id,
                 supervisorReviewAt: new Date(),
                 supervisorDecision: 'IADE',
-                supervisorNote: note
+                supervisorNote: note.trim()
             }
+        });
+
+        await this.prisma.reviewNote.create({
+            data: {
+                text: `[Gözetim İadesi] ${note.trim()}`,
+                authorId: user.id,
+                authorName: user.displayName || user.username,
+                type: 'BULGU',
+                findingId,
+            },
         });
 
         const log = await this.prisma.findingApprovalLog.create({
             data: {
                 findingId,
-                stage: 'TASLAK',
+                stage: 'REVIZYON_GEREKLI',
                 decision: 'IADE',
                 userId: user.id,
                 userName: user.displayName || user.username,
                 userRole: 'GOZETIM_SORUMLUSU',
-                note: note
+                note: note.trim()
             }
         });
 
         await this.auditLogService.createLog({
             action: 'BULGU_GOZETIM_IADE_ETTI',
-            details: `Bulgu (${finding.code || finding.title}) gözetim sorumlusu tarafından iade edildi: ${note}`,
+            details: `Bulgu (${finding.code || finding.title}) gözetim sorumlusu tarafından iade edildi: ${note.trim()}`,
             targetType: 'Finding',
             targetId: findingId,
             user: user.username || user.displayName
         });
 
-        if (finding.submittedById) {
-            await this.prisma.notification.create({
-                data: {
-                    userId: finding.submittedById,
-                    title: 'Bulgunuz İade Edildi',
-                    description: `${finding.code || finding.title} başlıklı bulgu gözetim sorumlusu tarafından iade edildi. Not: ${note}`,
-                    type: 'error',
-                    category: 'Bulgu İade',
-                    module: 'audit',
-                    link: `/audit/findings/${findingId}`
-                }
-            });
-        }
+        await this.notifyApprovalRecipients([finding.submittedById, finding.assignedUserId], {
+            title: 'Bulgunuz Revizyon İçin İade Edildi',
+            description: `${finding.code || finding.title} (${user.displayName || user.username}): ${note.trim()}`,
+            type: 'error',
+            category: 'Bulgu İade',
+            link: `/audit/findings/${findingId}`,
+        });
 
         return { ...updated, approvalLog: log };
     }
 
     async submitToManager(findingId: string, user: any) {
+        if (this.isUnitUser(user)) {
+            throw new ForbiddenException('Birim kullanıcıları bulguyu müdür onayına gönderemez.');
+        }
         const finding = await this.prisma.finding.findUnique({
             where: { id: findingId, isDeleted: false }
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
+        if (['Kapalı', 'Kapatıldı', 'Tamamlandı', 'Mühürlendi', 'İptal', 'İptal Edildi', 'Risk Kabul Edildi'].includes(finding.status)) {
+            throw new BadRequestException(`Kapanmış veya mühürlenmiş bulgu (${finding.status}) tekrar müdür onayına gönderilemez.`);
+        }
 
         const updated = await this.prisma.finding.update({
             where: { id: findingId },
@@ -1455,13 +1847,34 @@ export class FindingService {
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
 
-        if (finding.status !== 'Müdür Onayında') {
+        if (!this.isAdmin(user)) {
+            throw new ForbiddenException('Bulguya müdür / kurul başkanı onayı yalnızca Teftiş Kurulu Müdürü veya Yönetici tarafından verilebilir.');
+        }
+
+        if (!['Müdür Onayında', 'Onay Bekliyor'].includes(finding.status)) {
             throw new ForbiddenException(`Bulgu müdür onayında değil. Mevcut durum: ${finding.status}`);
         }
 
-        // Kendi bulgusunu onaylayamaz engeli
-        if (finding.submittedById === user.id || finding.supervisorId === user.id) {
-            throw new ForbiddenException('Kendi hazırladığınız veya gözetmenlik yaptığınız bulguyu müdür olarak onaylayamazsınız.');
+        // Kendi bulgusunu onaylayamaz engeli (4 Göz İlkesi & Farklı Kurum Ölçeklerine Uyumluluk)
+        const enforceFourEyes = getActiveGovernanceConfig().workflow.enforceFourEyesOnApprovals;
+        if (enforceFourEyes && !this.getRoleCodes(user).includes('ADMIN')) {
+            if (finding.submittedById === user.id) {
+                throw new ForbiddenException('Kendi hazırladığınız bulguyu müdür olarak onaylayamazsınız (4 Göz İlkesi).');
+            }
+            if (finding.supervisorId === user.id) {
+                // Kurumda başka aktif Kurul Müdürü/Başkanı varsa gözetmen ile müdür aynı kişi olamaz;
+                // ancak tek yöneticili kadrolarda (1 Müdür + Müfettişler) hazırlayan farklı olduğu sürece 4 göz ilkesi sağlanır.
+                const otherManagersCount = await this.prisma.userRole.count({
+                    where: {
+                        userId: { not: user.id },
+                        user: { isActive: true },
+                        role: { code: { in: ['AUDIT_MANAGER', 'KURUL_BASKANI', 'TEFTIS_KURULU_BASKANI'] } }
+                    }
+                });
+                if (otherManagersCount > 0) {
+                    throw new ForbiddenException('Gözetmenlik yaptığınız bulguyu müdür olarak onaylayamazsınız; kurumda başka yetkili yönetici bulunmaktadır (Yetki Ayrışması).');
+                }
+            }
         }
 
         const updated = await this.prisma.finding.update({
@@ -1495,19 +1908,13 @@ export class FindingService {
             user: user.username || user.displayName
         });
 
-        if (finding.submittedById) {
-            await this.prisma.notification.create({
-                data: {
-                    userId: finding.submittedById,
-                    title: 'Bulgunuz Kurul Başkanı Tarafından Onaylandı',
-                    description: `${finding.code || finding.title} başlıklı bulgu tebliğe hazır durumuna getirildi.`,
-                    type: 'success',
-                    category: 'Bulgu Onayı',
-                    module: 'audit',
-                    link: `/audit/findings/${findingId}`
-                }
-            });
-        }
+        await this.notifyApprovalRecipients([finding.submittedById, finding.assignedUserId, finding.supervisorId], {
+            title: 'Bulgunuz Kurul Başkanı Tarafından Onaylandı',
+            description: `${finding.code || finding.title} başlıklı bulgu tebliğe hazır durumuna getirildi.`,
+            type: 'success',
+            category: 'Bulgu Onayı',
+            link: `/audit/findings/${findingId}`,
+        });
 
         return { ...updated, approvalLog: log };
     }
@@ -1522,54 +1929,62 @@ export class FindingService {
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
 
-        if (finding.status !== 'Müdür Onayında') {
+        if (!this.isAdmin(user)) {
+            throw new ForbiddenException('Bulguyu müdür aşamasında iade etme yetkisi yalnızca Teftiş Kurulu Müdürüne aittir.');
+        }
+
+        if (!['Müdür Onayında', 'Onay Bekliyor'].includes(finding.status)) {
             throw new ForbiddenException(`Bulgu müdür onayında değil. Mevcut durum: ${finding.status}`);
         }
 
         const updated = await this.prisma.finding.update({
             where: { id: findingId },
             data: {
-                status: 'Taslak',
+                status: 'Revizyon Gerekli',
                 managerId: user.id,
                 managerApprovalAt: new Date(),
                 managerDecision: 'IADE',
-                managerNote: note
+                managerNote: note.trim()
             }
+        });
+
+        await this.prisma.reviewNote.create({
+            data: {
+                text: `[Müdür İadesi] ${note.trim()}`,
+                authorId: user.id,
+                authorName: user.displayName || user.username,
+                type: 'BULGU',
+                findingId,
+            },
         });
 
         const log = await this.prisma.findingApprovalLog.create({
             data: {
                 findingId,
-                stage: 'TASLAK',
+                stage: 'REVIZYON_GEREKLI',
                 decision: 'IADE',
                 userId: user.id,
                 userName: user.displayName || user.username,
                 userRole: 'KURUL_BASKANI',
-                note: note
+                note: note.trim()
             }
         });
 
         await this.auditLogService.createLog({
             action: 'BULGU_MUDUR_IADE_ETTI',
-            details: `Bulgu (${finding.code || finding.title}) Kurul Başkanı / Müdür tarafından iade edildi: ${note}`,
+            details: `Bulgu (${finding.code || finding.title}) Kurul Başkanı / Müdür tarafından iade edildi: ${note.trim()}`,
             targetType: 'Finding',
             targetId: findingId,
             user: user.username || user.displayName
         });
 
-        if (finding.submittedById) {
-            await this.prisma.notification.create({
-                data: {
-                    userId: finding.submittedById,
-                    title: 'Bulgunuz Müdürü / Kurul Başkanı Tarafından İade Edildi',
-                    description: `${finding.code || finding.title} başlıklı bulgu iade edildi. Not: ${note}`,
-                    type: 'error',
-                    category: 'Bulgu İade',
-                    module: 'audit',
-                    link: `/audit/findings/${findingId}`
-                }
-            });
-        }
+        await this.notifyApprovalRecipients([finding.submittedById, finding.assignedUserId, finding.supervisorId], {
+            title: 'Bulgunuz Kurul Başkanı Tarafından İade Edildi',
+            description: `${finding.code || finding.title} (${user.displayName || user.username}): ${note.trim()}`,
+            type: 'error',
+            category: 'Bulgu İade',
+            link: `/audit/findings/${findingId}`,
+        });
 
         return { ...updated, approvalLog: log };
     }

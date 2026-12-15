@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { apiClient } from '@/lib/api-client';
 import { Search, FileText, Eye, Clock, Wallet, MapPin, User, Calendar, AlertCircle, CheckCircle } from 'lucide-react';
 import RefreshButton from '@/components/ui/RefreshButton';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Button from '@/components/ui/Button';
 import Pagination from '@/components/ui/Pagination';
 
@@ -60,10 +60,11 @@ function ContractsPageContent() {
         }
     };
 
-    const filteredContracts = contracts.filter(c =>
-        (c.musteri_ad_soyad || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (c.sozlesme_id || '').toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const filteredContracts = contracts.filter(c => {
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        return (c.musteri_ad_soyad || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            (c.sozlesme_id || '').toLocaleLowerCase('tr-TR').includes(q);
+    });
 
     const getDurumStyle = (durum: string) => {
         if (durum === 'TAKIPTE') return 'text-red-600 bg-red-50 border-red-200';
@@ -92,20 +93,32 @@ function ContractsPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadContracts}
                 filters={
-                    <div className="w-[180px]">
-                        <CustomSelect
-                            value={filterStatus}
-                            onChange={(val) => setFilterStatus(val as string)}
-                            variant="secondary"
-                            options={[
-                                { value: '', label: 'Tüm Durumlar' },
-                                { value: 'AKTIF', label: 'Aktif' },
-                                { value: 'TAKIPTE', label: 'Takipte' },
-                                { value: 'TAMAMLANDI', label: 'Tamamlandı' },
-                                { value: 'IPTAL', label: 'İptal' }
-                            ]}
-                        />
-                    </div>
+                    <DataFilterPanel
+                        data={contracts}
+                        onClear={() => { setFilterStatus(''); setPage(1); }}
+                        fields={[
+                            {
+                                id: 'durum',
+                                label: 'Sözleşme Durumu',
+                                accessor: 'durum',
+                                value: filterStatus ? [filterStatus] : [],
+                                onChange: (vals) => { setFilterStatus(vals[vals.length - 1] || ''); setPage(1); },
+                                isMulti: false,
+                                baseOptions: [
+                                    { value: 'AKTIF', label: 'Aktif Sözleşme' },
+                                    { value: 'TAKIPTE', label: 'Takip / NPL' },
+                                    { value: 'TAMAMLANDI', label: 'Tamamlandı' },
+                                    { value: 'IPTAL', label: 'İptal Edildi' },
+                                ],
+                                labelMap: {
+                                    AKTIF: 'Aktif Sözleşme',
+                                    TAKIPTE: 'Takip / NPL',
+                                    TAMAMLANDI: 'Tamamlandı',
+                                    IPTAL: 'İptal Edildi',
+                                },
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -128,7 +141,7 @@ function ContractsPageContent() {
                         render: (contract: any) => (
                             <div className="flex flex-col gap-0.5">
                                 <div className="cell-title">{contract.musteri?.ad_soyad}</div>
-                                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{contract.musteri?.segment} Segmenti</div>
+                                <div className="text-[10px] font-bold text-slate-400">{contract.musteri?.segment} Segmenti</div>
                             </div>
                         )
                     },
@@ -144,7 +157,7 @@ function ContractsPageContent() {
                                     <Wallet size={14} className="text-slate-400" />
                                     <MoneyText value={contract.toplam_tutar} />
                                 </div>
-                                <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Tutar</div>
+                                <div className="text-[10px] text-slate-400 font-bold">Tutar</div>
                             </div>
                         )
                     },
@@ -155,7 +168,7 @@ function ContractsPageContent() {
                         align: 'center',
                         sortable: true,
                         render: (contract: any) => (
-                            <span className="bg-slate-100 text-slate-600 text-[10px] px-2 py-1 rounded font-black uppercase tracking-wider border border-slate-200">
+                            <span className="bg-slate-100 text-slate-600 text-[10px] px-2 py-1 rounded font-black border border-slate-200">
                                 {contract.vade} AY
                             </span>
                         )
@@ -205,9 +218,11 @@ function ContractsPageContent() {
                 data={filteredContracts}
                 loading={loading}
                 rowKey="sozlesme_id"
-                paginated={true}
-                itemsPerPage={10}
+                paginated={false}
                 itemUnit="sözleşme"
+                searchTerm={searchTerm}
+                hasActiveFilters={Boolean(searchTerm.trim() || filterStatus)}
+                onClearFilters={() => { setSearchTerm(''); setFilterStatus(''); setPage(1); }}
                 emptyIcon={FileText}
                 emptyTitle="Sözleşme Bulunamadı"
                 emptyDescription="Kriterlere uygun veya sistemde kayıtlı bir sözleşme analizi bulunmamaktadır."
@@ -255,7 +270,7 @@ function ContractsPageContent() {
 
                         {/* Müşteri Bilgileri */}
                         <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-                            <h5 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <h5 className="text-xs font-bold text-gray-400 mb-3 flex items-center gap-1.5">
                                 <User size={13} /> Müşteri Bilgileri
                             </h5>
                             <div className="grid grid-cols-2 gap-3 text-sm">
@@ -280,7 +295,7 @@ function ContractsPageContent() {
 
                         {/* Finansal Bilgiler */}
                         <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-                            <h5 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                            <h5 className="text-xs font-bold text-gray-400 mb-3 flex items-center gap-1.5">
                                 <Wallet size={13} /> Finansal Detaylar
                             </h5>
                             <div className="grid grid-cols-2 gap-3 text-sm">
@@ -322,7 +337,7 @@ function ContractsPageContent() {
 
 export default function ContractsPage() {
     return (
-        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <ContractsPageContent />
         </RequireRole>
     );

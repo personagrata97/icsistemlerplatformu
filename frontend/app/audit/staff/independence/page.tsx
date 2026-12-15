@@ -16,7 +16,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import { buildFilterOptions } from '@/lib/filter-utils';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { getPhotoUrl } from '@/lib/audit-utils';
 import { Shield } from 'lucide-react';
@@ -26,6 +27,7 @@ import LoadingState from '@/components/ui/LoadingState';
 function IndependencePageContent() {
     const [loading, setLoading] = useState(true);
     const [staffList, setStaffList] = useState<any[]>([]);
+    const [declarations, setDeclarations] = useState<any[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<string>('');
     const [periodFilter, setPeriodFilter] = useState<string>('');
@@ -40,8 +42,13 @@ function IndependencePageContent() {
     const loadData = async () => {
         setLoading(true);
         try {
-            const data = await auditApi.getStaff();
-            setStaffList(data?.items || (Array.isArray(data) ? data : []));
+            const [staffData, declData] = await Promise.all([
+                auditApi.getStaff(),
+                auditApi.getIndependenceDeclarations().catch(() => [])
+            ]);
+            setStaffList(staffData?.items || (Array.isArray(staffData) ? staffData : []));
+            const rawDecls = (declData as any)?.items || (Array.isArray(declData) ? declData : []);
+            setDeclarations(rawDecls);
         } catch (error) {
             console.error(error);
         } finally {
@@ -117,19 +124,30 @@ function IndependencePageContent() {
     ];
 
     const enrichedList = staffList.map(s => {
-        // Pseudo-random logic based on ID for demonstration if real data is missing
-        const hasConflict = s.id % 5 === 0;
-        const hasSigned = s.id % 8 !== 0;
-        
+        const staffDecl = declarations.find((d: any) =>
+            String(d.userId) === String(s.id) ||
+            (d.user?.displayName && s.name && d.user.displayName.toLowerCase() === s.name.toLowerCase())
+        );
+        const hasConflict = staffDecl
+            ? Boolean(staffDecl.hasConflict || staffDecl.hasFinancialLink || staffDecl.hasFamilyLink || staffDecl.hasPreviousRole || staffDecl.hasOtherIssue || staffDecl.status === 'Sorun Var')
+            : false;
+        const hasSigned = staffDecl ? Boolean(staffDecl.status === 'Onaylandı') : false;
+
         return {
             ...s,
-            date: hasSigned ? '2026-01-12T08:30:00Z' : null,
-            period: '2026 Yılı',
-            conflict: hasConflict ? 'İnceleniyor' : 'Yok',
+            declarationId: staffDecl?.id,
+            date: staffDecl?.declaredAt || staffDecl?.created_at || null,
+            period: staffDecl?.year ? `${staffDecl.year} Yılı` : `${new Date().getFullYear()} Yılı`,
+            conflict: hasConflict ? 'İnceleniyor' : (staffDecl ? 'Yok' : 'Beyan Yok'),
             hasSigned: hasSigned,
-            hasConflict: hasConflict
+            hasConflict: hasConflict,
+            conflictDetails: staffDecl?.conflictDetails || staffDecl?.financialDetails || staffDecl?.familyDetails || ''
         };
     });
+
+    const signedCount = enrichedList.filter(s => s.hasSigned).length;
+    const conflictCount = enrichedList.filter(s => s.hasConflict).length;
+    const complianceRate = enrichedList.length > 0 ? Math.round((signedCount / enrichedList.length) * 100) : 100;
 
     const filteredList = enrichedList.filter(s => {
         if (!s.name?.toLowerCase().includes(searchTerm.toLowerCase())) return false;
@@ -148,7 +166,7 @@ function IndependencePageContent() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard 
                     title="İmzalanan Beyanlar" 
-                    value={staffList.length.toString()} 
+                    value={signedCount.toString()} 
                     entityType="WORKPAPER" 
                     subtext="2026 Yılı Dönemi" 
                     onClick={() => setStatusFilter('signed')}
@@ -156,7 +174,7 @@ function IndependencePageContent() {
                 />
                 <StatCard 
                     title="Çıkar Çatışması Bildirimi" 
-                    value="0" 
+                    value={conflictCount.toString()} 
                     entityType="RISK" 
                     subtext="İncelenmesi gerekenler" 
                     onClick={() => setStatusFilter('conflict')}
@@ -164,11 +182,11 @@ function IndependencePageContent() {
                 />
                 <StatCard 
                     title="Uyum Oranı" 
-                    value="%100" 
+                    value={`%${complianceRate}`} 
                     entityType="METRIC" 
-                    subtext="Tüm personel imzaladı" 
-                    onClick={() => setStatusFilter('all')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter === 'all' ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
+                    subtext="Kurum geneli beyan oranı" 
+                    onClick={() => setStatusFilter('')}
+                    className={`transition-all hover:scale-[1.02] cursor-pointer ${!statusFilter ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
             </div>
 
@@ -194,45 +212,53 @@ function IndependencePageContent() {
                 showExportButton={true}
                 onExportClick={() => auditApi.exportToExcel(filteredList, 'Bagimsizlik_Izleme_Raporu')}
                 filters={
-                    <FilterDropdown
-                        activeCount={(statusFilter ? 1 : 0) + (selectedStaffFilter.length > 0 ? 1 : 0) + (periodFilter ? 1 : 0)}
+                    <DataFilterPanel
+                        data={declarations}
                         onClear={() => {
                             setStatusFilter('');
                             setSelectedStaffFilter([]);
                             setPeriodFilter('');
                             setSearchTerm('');
                         }}
-                    >
-                        <CustomSelect
-                            label="Beyan Dönemi"
-                            placeholder="Tüm Dönemler"
-                            options={[
-                                { value: '2026 Yılı', label: '2026 Yılı' },
-                                { value: '2025 Yılı', label: '2025 Yılı' }
-                            ]}
-                            value={periodFilter}
-                            onChange={(val) => setPeriodFilter(val as string)}
-                        />
-                        <CustomSelect
-                            label="Personel Filtresi"
-                            options={staffList.map(s => ({ value: s.id, label: s.name }))}
-                            value={selectedStaffFilter}
-                            onChange={(val) => setSelectedStaffFilter(val as string[])}
-                            isMulti
-                            showSearch
-                            placeholder="Personel seçiniz..."
-                        />
-                        <CustomSelect
-                            label="Durum Filtresi"
-                            placeholder="Tüm Kayıtlar"
-                            options={[
-                                { value: 'signed', label: 'İmzalandı' },
-                                { value: 'conflict', label: 'Çıkar Çatışması (Riskli)' }
-                            ]}
-                            value={statusFilter}
-                            onChange={(val) => setStatusFilter(val as any)}
-                        />
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'period',
+                                label: 'Beyan Dönemi',
+                                placeholder: 'Tüm Dönemler',
+                                isMulti: false,
+                                accessor: (d: any) => d.period || (d.year ? `${d.year} Yılı` : ''),
+                                value: periodFilter ? [periodFilter] : [],
+                                onChange: (vals) => setPeriodFilter(vals[0] || ''),
+                                baseOptions: [
+                                    { value: '2026 Yılı', label: '2026 Yılı' },
+                                    { value: '2025 Yılı', label: '2025 Yılı' }
+                                ]
+                            },
+                            {
+                                id: 'staff',
+                                label: 'Personel Filtresi',
+                                placeholder: 'Personel seçiniz...',
+                                showSearch: true,
+                                accessor: 'userId',
+                                value: selectedStaffFilter,
+                                onChange: setSelectedStaffFilter,
+                                staticOptions: staffList.map(s => ({ value: s.id, label: s.name }))
+                            },
+                            {
+                                id: 'status',
+                                label: 'Durum Filtresi',
+                                placeholder: 'Tüm Kayıtlar',
+                                isMulti: false,
+                                accessor: 'status',
+                                value: statusFilter ? [statusFilter] : [],
+                                onChange: (vals) => setStatusFilter((vals[0] || '') as any),
+                                staticOptions: [
+                                    { value: 'signed', label: 'İmzalandı' },
+                                    { value: 'conflict', label: 'Çıkar Çatışması (Riskli)' }
+                                ]
+                            }
+                        ]}
+                    />
                 }
             />
 

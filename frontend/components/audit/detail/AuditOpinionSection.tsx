@@ -6,6 +6,20 @@ import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
 import SectionHeader from '@/components/ui/SectionHeader';
+import { useAuth } from '@/context/AuthContext';
+import { checkRole, ROLES } from '@/lib/auth-constants';
+
+const CLOSED_FINDING_STATUSES = [
+    'Tamamlandı',
+    'Kapalı',
+    'Kapalı (Mutabık Değil)',
+    'Denetim Esnasında Giderildi',
+    'Risk Kabul Edildi',
+    'Silindi',
+    'Kapatıldı',
+    'İptal',
+    'İptal Edildi'
+];
 
 interface AuditOpinionSectionProps {
     selectedOpinion: string;
@@ -14,6 +28,7 @@ interface AuditOpinionSectionProps {
     onSaveOpinion: () => void;
     currentSavedOpinion: string;
     findings?: { riskLevel?: string; risk?: string; status: string }[];
+    readOnly?: boolean;
 }
 
 // Bulgu bazlı otomatik görüş önerisi
@@ -21,7 +36,7 @@ const getSuggestedOpinion = (findings: { riskLevel?: string; risk?: string; stat
     if (!findings || findings.length === 0) return null;
 
     // Sadece kapanmamış ve iptal edilmemiş bulguları dikkate al (Açık, Taslak vb.)
-    const activeFindings = findings.filter(f => !['Tamamlandı', 'Kapalı', 'Risk Kabul Edildi', 'Silindi', 'Kapatıldı'].includes(f.status));
+    const activeFindings = findings.filter(f => !CLOSED_FINDING_STATUSES.includes(f.status));
     const total = activeFindings.length;
     if (total === 0) {
         return { value: 'Olumlu - Etkin', reason: 'Tüm bulgular aksiyona bağlanarak kapatılmış veya hiç açık bulgu yok.' };
@@ -45,9 +60,14 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
     opinionOptions,
     onSaveOpinion,
     currentSavedOpinion,
-    findings
+    findings,
+    readOnly = false
 }) => {
+    const { hasRole } = useAuth();
+    const isUnit = checkRole(hasRole, ROLES.UNIT);
+    const isLocked = readOnly || isUnit;
     const suggestion = getSuggestedOpinion(findings || []);
+    const openCriticalCount = (findings || []).filter(f => (f.riskLevel || f.risk) === 'Kritik' && !CLOSED_FINDING_STATUSES.includes(f.status)).length;
 
     return (
         <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
@@ -72,13 +92,14 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
                 )}
 
                 <div className="form-group">
-                    <label className="form-label">Görüş Türü *</label>
+                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Görüş Türü *</label>
                     <CustomSelect
                         value={selectedOpinion}
                         onChange={(val) => setSelectedOpinion(val as string)}
                         options={opinionOptions}
                         placeholder="Görüş türü seçiniz..."
                         className="w-full"
+                        disabled={isLocked}
                     />
                 </div>
 
@@ -93,23 +114,25 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
                 )}
 
                 {/* HATA/UYARI: Kritik bulgu varken Olumlu görüş seçilirse */}
-                {selectedOpinion && selectedOpinion.includes('Olumlu') && findings && findings.filter(f => (f.riskLevel || f.risk) === 'Kritik' && !['Tamamlandı', 'Kapalı', 'Risk Kabul Edildi', 'Silindi', 'Kapatıldı'].includes(f.status)).length > 0 && (
+                {selectedOpinion && selectedOpinion.includes('Olumlu') && openCriticalCount > 0 && (
                     <div className="p-3 mt-2 rounded-lg bg-red-50 border border-red-200 flex items-start gap-3">
                         <AlertTriangle size={18} className="text-red-600 mt-0.5 shrink-0" />
                         <div>
                             <p className="text-sm font-semibold text-red-800">Uyumsuzluk Uyarısı!</p>
-                            <p className="text-xs text-red-700 mt-0.5">Sistemde {findings.filter(f => (f.riskLevel || f.risk) === 'Kritik' && !['Tamamlandı', 'Kapalı', 'Risk Kabul Edildi', 'Silindi', 'Kapatıldı'].includes(f.status)).length} adet <strong>Açık Kritik</strong> riskli bulgu varken "Olumlu" görüş bildiriyorsunuz. Lütfen bu durumu Rapor Yönetici Özeti'nde gerekçelendirin.</p>
+                            <p className="text-xs text-red-700 mt-0.5">Sistemde {openCriticalCount} adet <strong>Açık Kritik</strong> riskli bulgu varken "Olumlu" görüş bildiriyorsunuz. Lütfen bu durumu Rapor Yönetici Özeti'nde gerekçelendirin.</p>
                         </div>
                     </div>
                 )}
 
-                <div className="flex gap-3">
-                    <Tooltip content="Seçilen denetim görüşünü kaydet">
-                        <Button className="gap-2" onClick={onSaveOpinion}>
-                            <Save size={16} /> Görüşü Kaydet
-                        </Button>
-                    </Tooltip>
-                </div>
+                {!isLocked && (
+                    <div className="flex gap-3">
+                        <Tooltip content="Seçilen denetim görüşünü kaydet">
+                            <Button className="gap-2" onClick={onSaveOpinion}>
+                                <Save size={16} /> Görüşü Kaydet
+                            </Button>
+                        </Tooltip>
+                    </div>
+                )}
 
                 {currentSavedOpinion && (
                     <div className={`p-3 rounded-lg text-sm ${currentSavedOpinion.includes('Olumlu') ? 'bg-green-50 border border-green-200' :

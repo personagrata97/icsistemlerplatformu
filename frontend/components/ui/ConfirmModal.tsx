@@ -99,11 +99,8 @@ export default function ConfirmModal({
                 )}
                 {requireReason && (
                     <div className="text-left mb-4">
-                        <label className="form-label mb-1 block text-xs font-semibold text-gray-700">
-                            {reasonLabel}
-                        </label>
                         <FormTextarea
-                            className="form-input text-xs w-full"
+                            label={reasonLabel}
                             rows={3}
                             placeholder={reasonPlaceholder}
                             onChange={(e) => onReasonChange && onReasonChange(e.target.value)}

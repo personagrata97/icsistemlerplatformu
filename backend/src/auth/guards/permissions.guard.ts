@@ -36,17 +36,18 @@ export class PermissionsGuard implements CanActivate {
         const request = context.switchToHttp().getRequest();
         const { user } = request;
         
-        // GOD MODE: Eğer kullanıcı AUDIT_ADMIN, ADMIN veya SYSTEM_ADMIN ise her şeye izin ver
-        if (user && user.roles && (user.roles.includes('AUDIT_ADMIN') || user.roles.includes('ADMIN') || user.roles.includes('SYSTEM_ADMIN'))) {
+        // Yönetici ayrıcalığı: Yalnızca platform geneli sistem yöneticileri (ADMIN, SUPER_ADMIN, SYSTEM_ADMIN) yetki kontrolünü geçer ve işlem loglanır.
+        // Modül yöneticileri (AUDIT_ADMIN, RISK_ADMIN vb.) yalnızca kendi modül yetkileriyle işlem yapabilir (Yetki Ayrılığı / SoD).
+        if (user && user.roles && (user.roles.includes('ADMIN') || user.roles.includes('SUPER_ADMIN') || user.roles.includes('SYSTEM_ADMIN'))) {
             const path = request.url || request.path || 'Bilinmeyen Uç Nokta';
             const userName = user.displayName || user.username || 'Sistem Yöneticisi';
-            this.logger.warn(`[PRIVILEGED_ACCESS_BYPASS] God Mode Yetki Geçişi: Kullanıcı: ${userName}, Uç: ${path}`);
+            this.logger.warn(`[PRIVILEGED_ACCESS_BYPASS] Yönetici ayrıcalığıyla yetki geçişi: Kullanıcı: ${userName}, Uç: ${path}`);
             
             // Log privileged access bypass for compliance auditability
             this.auditLogService?.createLog({
                 user: userName,
                 action: 'AYRICALIKLI_ERISIM_BYPASS',
-                details: `Yönetici ayrıcalığı (God Mode) ile yetki kontrolü doğrudan onaylandı. Uç Nokta: ${path}, Gerekli Yetkiler: ${requiredPermissions.map(p => `${p.module}:${p.action}`).join(', ')}`,
+                details: `Yönetici ayrıcalığı ile yetki kontrolü doğrudan onaylandı. Uç Nokta: ${path}, Gerekli Yetkiler: ${requiredPermissions.map(p => `${p.module}:${p.action}`).join(', ')}`,
                 targetType: 'SystemAccess',
                 targetId: path
             })?.catch(err => this.logger.warn('Privileged access log kaydı başarısız:', err));

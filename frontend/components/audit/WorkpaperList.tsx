@@ -1,8 +1,11 @@
 import FormInput from '@/components/ui/FormInput';
-import React, { useState, useEffect } from 'react';
+import FormTextarea from '@/components/ui/FormTextarea';
+import React, { useState, useEffect, useRef } from 'react';
 import { auditApi, API_BASE_URL } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
-import { FileText, CheckCircle, Trash2, Eye, Plus, Copy, History, Download, X, Paperclip, Calendar } from 'lucide-react';
+import SectionHeader from '@/components/ui/SectionHeader';
+import LoadingState from '@/components/ui/LoadingState';
+import { FileText, CheckCircle, Trash2, Eye, Plus, Copy, History, Download, X, Paperclip, Calendar, RotateCcw, Upload, MessageSquare } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { formatDate } from '@/lib/audit-utils';
 import ConfirmModal from '../ConfirmModal';
@@ -11,33 +14,52 @@ import DataTable, { Column } from '@/components/ui/DataTable';
 import Tooltip from '@/components/ui/Tooltip';
 import TableActions from '@/components/ui/TableActions';
 import PersonCell from '@/components/ui/PersonCell';
+import { FileUpload } from '@/components/ui/FileUpload';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface WorkpaperListProps {
     auditId: string;
     currentUser: any;
 }
 
-const getSecureUrl = (relativeUrl: string) => {
-    if (!relativeUrl) return '#';
-    if (relativeUrl.startsWith('http')) return relativeUrl;
-    
+const buildWorkpaperEndpointUrl = (relativeUrl: string) => {
+    if (!relativeUrl) return '';
+    if (/^https?:\/\//i.test(relativeUrl)) return relativeUrl;
+
     let finalUrl = relativeUrl;
     if (!finalUrl.startsWith('/api/v1') && !finalUrl.startsWith('api/v1')) {
         finalUrl = `/api/v1${finalUrl.startsWith('/') ? '' : '/'}${finalUrl}`;
     } else if (finalUrl.startsWith('api/v1')) {
         finalUrl = `/${finalUrl}`;
     }
-    
-    // Host'u ekle
-    finalUrl = `${API_BASE_URL.replace(/\/api\/v1\/?$/, '')}${finalUrl}`;
-    
-    if (typeof window !== 'undefined') {
-        const token = localStorage.getItem('access_token');
-        if (token) {
-            finalUrl += (finalUrl.includes('?') ? '&' : '?') + `token=${token}`;
-        }
+
+    return `${API_BASE_URL.replace(/\/api\/v1\/?$/, '')}${finalUrl}`;
+};
+
+const fetchWorkpaperBlob = async (relativeUrl: string, filename: string, mode: 'view' | 'download') => {
+    const endpoint = buildWorkpaperEndpointUrl(relativeUrl);
+    if (!endpoint) return;
+    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+    const apiOrigin = API_BASE_URL.replace(/\/api(\/v1)?\/?$/, '');
+    const isTrusted = endpoint.startsWith(apiOrigin) || (typeof window !== 'undefined' && endpoint.startsWith(window.location.origin));
+    const res = await fetch(endpoint, {
+        headers: token && isTrusted ? { Authorization: `Bearer ${token}` } : {}
+    });
+    if (!res.ok) throw new Error('Çalışma kâğıdı dosyasına erişilemedi.');
+    const blob = await res.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    if (mode === 'view') {
+        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+    } else {
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = filename || 'calisma_kagidi';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     }
-    return finalUrl;
+    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
 };
 
 export default function WorkpaperList({ auditId, currentUser }: WorkpaperListProps) {
@@ -48,6 +70,45 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
     const [showTemplatesModal, setShowTemplatesModal] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; id: string | null }>({ isOpen: false, id: null });
     const [historyModal, setHistoryModal] = useState<{ isOpen: boolean, workpaper: any, history: any[], loading: boolean }>({ isOpen: false, workpaper: null, history: [], loading: false });
+    const [revisionModal, setRevisionModal] = useState<{ isOpen: boolean; workpaper: any | null; note: string; submitting: boolean }>({ isOpen: false, workpaper: null, note: '', submitting: false });
+    const [notesModal, setNotesModal] = useState<{ isOpen: boolean; workpaper: any | null }>({ isOpen: false, workpaper: null });
+    const [reuploadWpId, setReuploadWpId] = useState<string | null>(null);
+    const [showNewUploadModal, setShowNewUploadModal] = useState(false);
+    const [pendingWpFile, setPendingWpFile] = useState<File | null>(null);
+
+    const handleRequestRevisionSubmit = async () => {
+        if (!revisionModal.workpaper) return;
+        if (!revisionModal.note.trim()) {
+            showToast('Lütfen revizyon gerekçesini / açıklamasını yazınız.', 'warning');
+            return;
+        }
+        try {
+            setRevisionModal(prev => ({ ...prev, submitting: true }));
+            await auditApi.requestWorkpaperRevision(revisionModal.workpaper.id, revisionModal.note.trim());
+            showToast('Çalışma kağıdı revizyon talebiyle hazırlayana iade edildi.', 'success');
+            setRevisionModal({ isOpen: false, workpaper: null, note: '', submitting: false });
+            loadWorkpapers();
+        } catch (err: any) {
+            showToast(err?.message || 'Revizyon talebi iletilemedi.', 'error');
+            setRevisionModal(prev => ({ ...prev, submitting: false }));
+        }
+    };
+
+    const handleConfirmReupload = async () => {
+        if (!pendingWpFile || !reuploadWpId) return;
+        try {
+            setLoading(true);
+            await auditApi.updateWorkpaperFile(reuploadWpId, pendingWpFile);
+            showToast('Revize çalışma kağıdı yüklendi ve yeniden gözden geçirmeye hazır hale getirildi.', 'success');
+            setReuploadWpId(null);
+            setPendingWpFile(null);
+            loadWorkpapers();
+        } catch (err: any) {
+            showToast(err?.message || 'Revize dosya yüklenemedi.', 'error');
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleViewHistory = async (wp: any) => {
         setHistoryModal({ isOpen: true, workpaper: wp, history: [], loading: true });
@@ -55,7 +116,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             const data = await auditApi.getWorkpaperHistory(wp.id);
             setHistoryModal(prev => ({ ...prev, history: data || [], loading: false }));
         } catch (err) {
-            showToast('Geçmiş yüklenemedi', 'error');
+            showToast(getUserErrorMessage(err, 'Geçmiş yüklenemedi'), 'error');
             setHistoryModal(prev => ({ ...prev, loading: false }));
         }
     };
@@ -66,10 +127,12 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
 
     const loadWorkpapers = async () => {
         try {
-            const data = await auditApi.getWorkpapers(auditId);
-            setWorkpapers(data);
+            const raw: any = await auditApi.getWorkpapers(auditId);
+            const items = Array.isArray(raw) ? raw : (raw?.items || raw?.workpapers || []);
+            setWorkpapers(items);
         } catch (err) {
             console.error(err);
+            setWorkpapers([]);
         } finally {
             setLoading(false);
         }
@@ -92,7 +155,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             setShowTemplatesModal(false);
             loadWorkpapers();
         } catch (err) {
-            showToast('İşlem başarısız', 'error');
+            showToast(getUserErrorMessage(err, 'İşlem başarısız'), 'error');
         } finally {
             setLoading(false);
         }
@@ -104,7 +167,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             showToast('Çalışma kağıdı gözden geçirildi olarak işaretlendi', 'success');
             loadWorkpapers();
         } catch (err) {
-            showToast('İşlem başarısız', 'error');
+            showToast(getUserErrorMessage(err, 'İşlem başarısız'), 'error');
         }
     };
 
@@ -129,27 +192,27 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             setWorkpapers(prev => prev.filter(w => w.id !== deleteConfirm.id));
             showToast('Çalışma kağıdı silindi', 'success');
         } catch (err) {
-            showToast('Silinemedi', 'error');
+            showToast(getUserErrorMessage(err, 'Silinemedi'), 'error');
         } finally {
             setDeleteConfirm({ isOpen: false, id: null });
         }
     };
 
-    const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+    const handleConfirmNewUpload = async () => {
+        if (!pendingWpFile) return;
 
         try {
             setLoading(true);
-            await auditApi.uploadWorkpaper(auditId, file, 'Genel');
+            await auditApi.uploadWorkpaper(auditId, pendingWpFile, 'Genel');
             showToast('Çalışma kağıdı yüklendi', 'success');
+            setShowNewUploadModal(false);
+            setPendingWpFile(null);
             loadWorkpapers();
         } catch (err) {
             console.error(err);
-            showToast('Yükleme başarısız', 'error');
+            showToast(getUserErrorMessage(err, 'Yükleme başarısız'), 'error');
         } finally {
             setLoading(false);
-            e.target.value = ''; // Reset input
         }
     };
 
@@ -192,19 +255,28 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             key: 'status',
             header: 'Durum',
             sortable: true,
-            width: '150px',
+            width: '170px',
             align: 'center',
             render: (wp: any) => {
-                let badgeClass = 'bg-gray-100 text-gray-800 border-gray-200';
-                let label = wp.status || 'Taslak';
-                if (wp.status === 'Gözden Geçirildi') badgeClass = 'bg-blue-100 text-blue-800 border-blue-200';
-                if (wp.status === 'Onaylandı') badgeClass = 'bg-green-100 text-green-800 border-green-200';
-                if (wp.status === 'Revizyon Gerekli') badgeClass = 'bg-orange-100 text-orange-800 border-orange-200';
+                const label = wp.status || 'Taslak';
+                const noteCount = Array.isArray(wp.notes) ? wp.notes.length : 0;
 
                 return (
-                    <span className={`status-badge border ${badgeClass}`}>
-                        {label}
-                    </span>
+                    <div className="flex flex-col items-center gap-1">
+                        <div className="inline-flex items-center gap-1.5">
+                            <StatusBadge value={label} size="sm" />
+                            <span className="text-[11px] font-semibold text-slate-500">v{wp.version || 1}</span>
+                        </div>
+                        {noteCount > 0 && (
+                            <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); setNotesModal({ isOpen: true, workpaper: wp }); }}
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 hover:text-amber-900 hover:underline"
+                            >
+                                <MessageSquare size={12} /> {noteCount} Revizyon Notu
+                            </button>
+                        )}
+                    </div>
                 );
             }
         },
@@ -250,68 +322,68 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             render: (wp: any) => (
                 <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                     <TableActions items={[
-                        { label: 'Görüntüle', icon: Eye, onClick: () => window.open(getSecureUrl(wp.fileUrl), '_blank') },
-                        { label: 'İndir', icon: Download, onClick: () => {
-                            const link = document.createElement('a');
-                            link.href = getSecureUrl(wp.fileUrl);
-                            link.download = wp.title;
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                        } },
+                        { label: 'Görüntüle', icon: Eye, onClick: () => fetchWorkpaperBlob(wp.fileUrl, wp.title, 'view').catch((e) => showToast(e?.message || 'Dosya açılamadı', 'error')) },
+                        { label: 'İndir', icon: Download, onClick: () => fetchWorkpaperBlob(wp.fileUrl, wp.title, 'download').catch((e) => showToast(e?.message || 'Dosya indirilemedi', 'error')) },
                         { label: 'Versiyon Geçmişi', icon: History, onClick: () => handleViewHistory(wp) },
-                        ...(wp.status === 'Taslak' ? [{ label: 'Gözden Geçir', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSignOff(wp.id) }] : []),
-                        ...(wp.status === 'Gözden Geçirildi' ? [{ label: 'Süpervizör Onayı', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSupervisorApprove(wp.id) }] : []),
-                        { type: 'divider' as const },
-                        { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteClick(wp.id) }
+                        ...(Array.isArray(wp.notes) && wp.notes.length > 0 ? [{ label: 'Revizyon Notlarını Gör', icon: MessageSquare, onClick: () => setNotesModal({ isOpen: true, workpaper: wp }) }] : []),
+                        ...(['Revizyon Bekliyor', 'Revizyon Gerekli', 'Revize İste'].includes(wp.status) ? [{
+                            label: 'Revize Versiyon Yükle',
+                            icon: Upload,
+                            variant: 'default' as const,
+                            onClick: () => {
+                                setPendingWpFile(null);
+                                setReuploadWpId(wp.id);
+                            }
+                        }] : []),
+                        ...(['Taslak', 'Revizyon Bekliyor'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ label: 'Gözden Geçir', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSignOff(wp.id) }] : []),
+                        ...(wp.status === 'Gözden Geçirildi' && wp.reviewerId !== currentUser?.id && wp.preparerId !== currentUser?.id ? [{ label: 'Süpervizör Onayı', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSupervisorApprove(wp.id) }] : []),
+                        ...(['Taslak', 'Gözden Geçirildi'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ label: 'Revizyon İste', icon: RotateCcw, variant: 'warning' as const, onClick: () => setRevisionModal({ isOpen: true, workpaper: wp, note: '', submitting: false }) }] : []),
+                        ...(!['Gözden Geçirildi', 'Onaylandı'].includes(wp.status) ? [
+                            { type: 'divider' as const },
+                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteClick(wp.id) }
+                        ] : [])
                     ]} />
                 </div>
             )
         }
     ];
 
-    if (loading) return <div className="text-center py-4">Yükleniyor...</div>;
+    const hasOpenModal = showNewUploadModal || !!reuploadWpId || showTemplatesModal || historyModal.isOpen || revisionModal.isOpen || notesModal.isOpen;
+    if (loading && workpapers.length === 0 && !hasOpenModal) return <LoadingState message="Çalışma kâğıtları yükleniyor..." />;
 
     return (
         <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
-            <div className="p-4 border-b flex flex-wrap justify-between items-center gap-3 bg-gray-50/50 rounded-t-lg">
-                <h3 className="text-lg font-semibold flex items-center gap-2 text-gray-800">
-                    <Paperclip size={20} className="text-primary" /> Çalışma Kağıtları
-                </h3>
-                <div className="flex gap-2">
-                    <Button
-                        onClick={() => {
-                            loadTemplates();
-                            setShowTemplatesModal(true);
-                        }}
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<Copy size={20} />}
-                        className="gap-2"
-                    >
-                        Şablondan Ekle
-                    </Button>
-                    <FormInput
-                        type="file"
-                        id="workpaper-upload"
-                        className="hidden"
-                        onChange={handleUpload}
-                    />
-                    <label
-                        htmlFor="workpaper-upload"
-                        className="cursor-pointer"
-                    >
+            <SectionHeader
+                title="Çalışma Kâğıtları"
+                subtitle="Denetim süresince oluşturulan çalışma kâğıtları, şablonlar ve gözden geçirme notları"
+                icon={Paperclip}
+                rightContent={
+                    <div className="flex gap-2">
+                        <Button
+                            onClick={() => {
+                                loadTemplates();
+                                setShowTemplatesModal(true);
+                            }}
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<Copy size={15} />}
+                        >
+                            Şablondan Ekle
+                        </Button>
                         <Button
                             variant="primary"
                             size="sm"
-                            leftIcon={<Plus size={20} />}
-                            className="gap-2 pointer-events-none"
+                            leftIcon={<Plus size={15} />}
+                            onClick={() => {
+                                setPendingWpFile(null);
+                                setShowNewUploadModal(true);
+                            }}
                         >
                             Yeni Yükle
                         </Button>
-                    </label>
-                </div>
-            </div>
+                    </div>
+                }
+            />
 
             <DataTable
                 columns={columns}
@@ -349,8 +421,8 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                                         <h4 className="font-semibold text-gray-900">{tpl.name}</h4>
                                         <p className="text-xs text-gray-500 mt-1">{tpl.description || 'Bilgi yok'}</p>
                                         <div className="flex gap-2 mt-2">
-                                            <span className="badge badge-gray text-[10px]">{tpl.category}</span>
-                                            <span className="badge badge-blue text-[10px] uppercase">{tpl.format}</span>
+                                            <StatusBadge value={tpl.category} size="sm" />
+                                            <StatusBadge value={tpl.format} size="sm" />
                                         </div>
                                     </div>
                                 </div>
@@ -406,7 +478,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                                 </p>
                             </div>
                             <Button
-                                onClick={() => window.open(getSecureUrl(historyModal.workpaper?.fileUrl), '_blank')}
+                                onClick={() => fetchWorkpaperBlob(historyModal.workpaper?.fileUrl, historyModal.workpaper?.title || 'calisma_kagidi', 'view').catch((e) => showToast(e?.message || 'Dosya açılamadı', 'error'))}
                                 variant="primary"
                                 size="sm"
                                 leftIcon={<Download size={16} />}
@@ -419,14 +491,14 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                         <h4 className="font-medium text-gray-700 text-sm mt-4 border-b pb-2">Eski Versiyonlar ({historyModal.history.length})</h4>
 
                         {historyModal.history.length === 0 ? (
-                            <div className="text-center py-6 text-gray-500 text-sm">Bu çalışma kağıdı açısına ait eski bir versiyon bulunmuyor.</div>
+                            <div className="text-center py-6 text-gray-500 text-sm">Bu çalışma kâğıdı kaydına ait eski bir versiyon bulunmuyor.</div>
                         ) : (
-                            <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
+                            <div className="space-y-3 max-h-96 overflow-y-auto px-1.5 py-1 -mx-1.5">
                                 {historyModal.history.map((h, index) => (
                                     <div key={h.id || index} className="p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition-colors flex justify-between items-start">
                                         <div>
                                             <div className="flex items-center gap-2">
-                                                <span className="badge badge-gray text-xs font-bold">v{h.version}</span>
+                                                <StatusBadge value={`v${h.version}`} size="sm" />
                                                 <span className="text-sm font-medium text-gray-800">{h.storedFileName || historyModal.workpaper?.title}</span>
                                             </div>
                                             <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-500">
@@ -435,9 +507,13 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                                             </div>
                                         </div>
                                         <Tooltip content="Versiyonu Görüntüle / İndir">
-                                            <a href={getSecureUrl(h.fileUrl)} target="_blank" rel="noopener noreferrer" className="p-2 text-gray-400 hover:text-primary hover:bg-primary/10 rounded-md transition-colors block">
+                                            <button
+                                                type="button"
+                                                onClick={() => fetchWorkpaperBlob(h.fileUrl, h.storedFileName || historyModal.workpaper?.title || 'versiyon', 'download').catch((e) => showToast(e?.message || 'Dosya indirilemedi', 'error'))}
+                                                className="p-2 text-gray-400 hover:text-primary hover:bg-primary/10 rounded-md transition-colors block"
+                                            >
                                                 <Download size={18} />
-                                            </a>
+                                            </button>
                                         </Tooltip>
                                     </div>
                                 ))}
@@ -445,6 +521,116 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                         )}
                     </div>
                 )}
+            </Modal>
+
+            {/* Merkezi Çalışma Kağıdı Yükleme / Revize Yükleme Modalı */}
+            <Modal
+                isOpen={showNewUploadModal || !!reuploadWpId}
+                onClose={() => {
+                    setShowNewUploadModal(false);
+                    setReuploadWpId(null);
+                    setPendingWpFile(null);
+                }}
+                title={reuploadWpId ? 'Revize Çalışma Kâğıdı Yükle' : 'Yeni Çalışma Kâğıdı Yükle'}
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-2 w-full">
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                setShowNewUploadModal(false);
+                                setReuploadWpId(null);
+                                setPendingWpFile(null);
+                            }}
+                        >
+                            İptal
+                        </Button>
+                        <Button
+                            variant="primary"
+                            disabled={!pendingWpFile || loading}
+                            isLoading={loading}
+                            onClick={() => {
+                                if (reuploadWpId) {
+                                    handleConfirmReupload();
+                                } else {
+                                    handleConfirmNewUpload();
+                                }
+                            }}
+                        >
+                            Yükle ve Kaydet
+                        </Button>
+                    </div>
+                }
+            >
+                <FileUpload
+                    multiple={false}
+                    maxSizeMB={50}
+                    label="Çalışma Kâğıdı Dosyası *"
+                    description="Çalışma kâğıdı dosyasını (Excel, Word, PDF) buraya bırakın veya tıklayarak seçin"
+                    onFileSelect={(files) => setPendingWpFile(files?.[0] || null)}
+                />
+            </Modal>
+
+            {/* Revizyon İsteme Modalı */}
+            <Modal
+                isOpen={revisionModal.isOpen}
+                onClose={() => setRevisionModal({ isOpen: false, workpaper: null, note: '', submitting: false })}
+                title={`Revizyon Talebi: ${revisionModal.workpaper?.title || ''}`}
+                size="md"
+            >
+                <div className="space-y-4">
+                    <p className="text-sm text-gray-600">
+                        Çalışma kağıdı <strong>Revizyon Bekliyor</strong> durumuna alınacak ve hazırlayan müfettişe bildirim gönderilecektir.
+                    </p>
+                    <FormTextarea
+                        label="Revizyon Gerekçesi / Açıklaması *"
+                        rows={4}
+                        value={revisionModal.note}
+                        onChange={(e: any) => setRevisionModal(prev => ({ ...prev, note: e.target.value }))}
+                        placeholder="Eksik kanıt, yeniden hesaplama veya düzeltilmesi gereken hususları detaylı belirtiniz..."
+                    />
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setRevisionModal({ isOpen: false, workpaper: null, note: '', submitting: false })}
+                        >
+                            İptal
+                        </Button>
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={revisionModal.submitting}
+                            onClick={handleRequestRevisionSubmit}
+                        >
+                            {revisionModal.submitting ? 'Gönderiliyor...' : 'Revizyon İste ve İade Et'}
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
+
+            {/* Revizyon Notları Geçmişi Modalı */}
+            <Modal
+                isOpen={notesModal.isOpen}
+                onClose={() => setNotesModal({ isOpen: false, workpaper: null })}
+                title={`Gözden Geçirme ve Revizyon Notları: ${notesModal.workpaper?.title || ''}`}
+                size="md"
+            >
+                <div className="space-y-3 max-h-96 overflow-y-auto">
+                    {Array.isArray(notesModal.workpaper?.notes) && notesModal.workpaper.notes.length > 0 ? (
+                        notesModal.workpaper.notes.map((n: any, idx: number) => (
+                            <div key={n.id || idx} className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg">
+                                <div className="flex justify-between items-center text-xs text-amber-900 font-semibold mb-1">
+                                    <span>{n.authorName || 'İnceleyen'}</span>
+                                    <span>{formatDate(n.created_at || n.createdAt)}</span>
+                                </div>
+                                <p className="text-sm text-gray-800 whitespace-pre-wrap">{n.text}</p>
+                            </div>
+                        ))
+                    ) : (
+                        <p className="text-sm text-gray-500 text-center py-6">Henüz revizyon notu bulunmuyor.</p>
+                    )}
+                </div>
             </Modal>
         </div>
     );

@@ -4,8 +4,10 @@ import { FileText, Calendar, Layout, AlertTriangle, TrendingUp, PieChart, Clock 
 import { useToast } from '@/components/Toast';
 import { auditApi } from '@/lib/audit-api';
 import CustomSelect from '@/components/ui/CustomSelect';
+import Checkbox from '@/components/ui/Checkbox';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface ReportGenerationModalProps {
     isOpen: boolean;
@@ -66,7 +68,7 @@ export default function ReportGenerationModal({ isOpen, onClose, onGenerate }: R
             onClose();
         } catch (error) {
             console.error('Report generation failed:', error);
-            showToast('Rapor oluşturulamadı', 'error');
+            showToast(getUserErrorMessage(error, 'Rapor oluşturulamadı'), 'error');
         } finally {
             setLoading(false);
         }
@@ -103,7 +105,7 @@ export default function ReportGenerationModal({ isOpen, onClose, onGenerate }: R
         >
             <div className="space-y-5">
                 <div>
-                    <label className="form-label">
+                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                         Rapor Türü
                     </label>
                     <CustomSelect
@@ -114,7 +116,7 @@ export default function ReportGenerationModal({ isOpen, onClose, onGenerate }: R
                 </div>
 
                 <div>
-                    <label className="form-label">
+                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                         Dönem
                     </label>
                     <CustomSelect
@@ -125,16 +127,12 @@ export default function ReportGenerationModal({ isOpen, onClose, onGenerate }: R
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <FormInput 
-                        type="checkbox" 
-                        id="includeWatermark" 
-                        checked={includeWatermark} 
-                        onChange={(e) => setIncludeWatermark(e.target.checked)} 
-                        className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                    <Checkbox
+                        id="includeWatermark"
+                        checked={includeWatermark}
+                        onChange={(checked) => setIncludeWatermark(checked)}
+                        label='Gizlilik Filigranı Eklensin ("HİZMETE ÖZEL")'
                     />
-                    <label htmlFor="includeWatermark" className="text-sm font-medium text-gray-700">
-                        Gizlilik Filigranı Eklensin ("HİZMETE ÖZEL")
-                    </label>
                 </div>
 
                 <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl flex gap-3">

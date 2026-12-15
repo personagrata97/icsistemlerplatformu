@@ -42,14 +42,18 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
                     {...props}
                 />
                 {hasValue && (
-                    <button
-                        type="button"
-                        onClick={handleClear}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors flex items-center justify-center z-10"
-                        title="Aramayı Temizle"
-                    >
-                        <X className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center">
+                        <Tooltip content="Aramayı Temizle" position="top">
+                            <button
+                                type="button"
+                                onClick={handleClear}
+                                aria-label="Aramayı Temizle"
+                                className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors flex items-center justify-center"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        </Tooltip>
+                    </div>
                 )}
             </div>
         );

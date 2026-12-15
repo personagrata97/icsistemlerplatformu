@@ -11,10 +11,11 @@ export class NplCalculator {
     constructor(private prisma: PrismaService) { }
 
     async calculate(params?: ScenarioParameters): Promise<RiskCalculationResult> {
-        // Tüm aktif sözleşmeleri getir
+        // Tüm aktif sözleşmeleri getir (yalnızca gerekli alanlar)
         const sozlesmeler = await this.prisma.sozlesme.findMany({
             where: { durum: { not: 'TAMAMLANDI' } },
-            include: {
+            select: {
+                toplam_tutar: true,
                 odeme_hareketleri: {
                     select: { gecikme_gun: true },
                 },
@@ -27,7 +28,7 @@ export class NplCalculator {
         // Her sözleşmenin max gecikmesini kontrol et
         sozlesmeler.forEach(s => {
             const maxGecikme = s.odeme_hareketleri.reduce((max, h) => Math.max(max, h.gecikme_gun), 0);
-            const tutar = Number(s.toplam_tutar);
+            const tutar = Number(s.toplam_tutar) || 0;
             
             toplamHacim += tutar;
 
@@ -36,10 +37,11 @@ export class NplCalculator {
             }
         });
 
-        // Senaryo uygula
-        if (params && params.gecikme_artis !== 0) {
+        // Senaryo uygula (undefined/NaN korumalı)
+        const gecikmeArtis = Number(params?.gecikme_artis || 0);
+        if (Number.isFinite(gecikmeArtis) && gecikmeArtis !== 0) {
             // Olumsuz/Olumlu senaryoda NPL hacmini artır/azalt
-            nplHacim += toplamHacim * params.gecikme_artis;
+            nplHacim += toplamHacim * gecikmeArtis;
             if (nplHacim < 0) nplHacim = 0;
             if (nplHacim > toplamHacim) nplHacim = toplamHacim;
         }

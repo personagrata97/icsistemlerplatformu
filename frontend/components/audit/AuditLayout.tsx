@@ -42,10 +42,15 @@ function AuditLayoutContent({ children, title: initialTitle = "Genel Bakış", h
     // Hide sidebar for Standard Employees OR if explicitly hidden via props
     // Auditors, System Admins, and Units ALWAYS see the sidebar
     const showSidebar = !forceHideSidebar && (isAuditor || isSystemAdmin || isUnit);
+    const isSettingsRoute = pathname?.startsWith('/settings') || pathname?.startsWith('/admin');
 
     // Override title for portal users if it's the default "Genel Bakış"
-    // This provides a more specific portal name for limited users
-    const displayTitle = !showSidebar && title === "Genel Bakış" ? "Teftiş Kurulu Portalı" : title;
+    // In platform-wide Settings, never fall back to Teftiş Kurulu Portalı
+    const displayTitle = isSettingsRoute && title === "Genel Bakış"
+        ? "Platform Ayarları"
+        : !showSidebar && title === "Genel Bakış"
+        ? "Teftiş Kurulu Portalı"
+        : title;
 
     return (
         <div id="app" className="app-container">
@@ -61,7 +66,7 @@ function AuditLayoutContent({ children, title: initialTitle = "Genel Bakış", h
                         subtitle={subtitle}
                         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
                         hideSidebarToggle={!showSidebar}
-                        hideLogout={!showSidebar}
+                        hideLogout={!showSidebar && !isSettingsRoute}
                     />
                     <div className="content-area">
                         {children}
@@ -87,8 +92,8 @@ function AuditLayoutContent({ children, title: initialTitle = "Genel Bakış", h
                 />
             )}
 
-            {/* Dev Helper - Enabled for testing role switching */}
-            <DevRoleSwitcher />
+            {/* Dev Helper - Only rendered in local development */}
+            {process.env.NODE_ENV === 'development' && <DevRoleSwitcher />}
         </div>
     );
 }

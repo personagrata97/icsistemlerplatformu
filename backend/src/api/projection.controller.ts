@@ -2,6 +2,7 @@ import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('projections')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -13,6 +14,7 @@ export class ProjectionController {
      * KPI için 6/12 aylık projeksiyon verileri
      */
     @Get('kpi')
+    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
     async getKpiProjections(@Query('kod') kpiCode: string) {
         // Son 12 aylık veriyi al
         const onikiAyOnce = new Date();

@@ -17,12 +17,23 @@ export class ControlCronService {
     this.logger.log('Checking control deficiency deadlines...');
     const now = new Date();
     
+    const ACTIVE_WORKFLOW_STATUSES = [
+      'Açık',
+      'Gecikmiş',
+      'Mutabakata Gönderildi',
+      'Uzlaşıldı',
+      'Uyuşmazlık',
+      'Üst Yönetim Değerlendirmesinde',
+      'Tebliğ Edildi',
+      'Aksiyonda',
+    ];
+
     // 7 gün yaklaşanlar
     const sevenDaysLater = new Date();
     sevenDaysLater.setDate(sevenDaysLater.getDate() + 7);
     const approachingDeficiencies = await this.prisma.controlDeficiency.findMany({
       where: {
-        status: { in: ['Açık', 'Gecikmiş'] }, // or similar statuses depending on the workflow
+        status: { in: ACTIVE_WORKFLOW_STATUSES },
         isDeleted: false,
         dueDate: {
             gte: new Date(now.setHours(0, 0, 0, 0)),
@@ -37,14 +48,14 @@ export class ControlCronService {
         description: `${def.code || def.id} numaralı eksiklik aksiyon termini 7 günden az kaldı.`,
         type: 'warning',
         module: 'control',
-        link: `/control/deficiencies/${def.id}`
+        link: `/control/deficiencies?id=${def.id}`
       });
     }
 
     // Geçenler
     const pastDeficiencies = await this.prisma.controlDeficiency.findMany({
         where: {
-          status: { in: ['Açık', 'Gecikmiş'] },
+          status: { in: ACTIVE_WORKFLOW_STATUSES },
           isDeleted: false,
           dueDate: {
               lt: new Date(new Date().setHours(0, 0, 0, 0))
@@ -59,7 +70,7 @@ export class ControlCronService {
             description: `${def.code || def.id} numaralı eksiklik aksiyon termini geçmiştir! Lütfen acil aksiyon alın.`,
             type: 'error',
             module: 'control',
-            link: `/control/deficiencies/${def.id}`
+            link: `/control/deficiencies?id=${def.id}`
         });
 
         await this.notificationService.notifyByRole('Kontrol Yöneticisi', {
@@ -67,7 +78,7 @@ export class ControlCronService {
             description: `${def.responsibleUnit} birimine ait ${def.code || def.id} numaralı eksikliğin termini geçmiştir.`,
             type: 'error',
             module: 'control',
-            link: `/control/deficiencies/${def.id}`
+            link: `/control/deficiencies?id=${def.id}`
         });
     }
 

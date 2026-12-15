@@ -24,7 +24,7 @@ export const BackButton: React.FC<BackButtonProps> = ({
             displayLabel = 'Çalışan Listesine Geri Dön';
         } else if (href === '/audit/ethics') {
             displayLabel = 'Etik İhbar Yönetimine Geri Dön';
-        } else if (href === '/ethics' || onClick) {
+        } else if (href === '/ethics') {
             displayLabel = 'İhbar Hattına Geri Dön';
         }
     }

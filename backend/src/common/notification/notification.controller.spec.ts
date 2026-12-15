@@ -44,7 +44,7 @@ describe('NotificationController', () => {
 
       const result = await controller.getUserNotifications(mockReq);
 
-      expect(service.getUserNotifications).toHaveBeenCalledWith('user-123');
+      expect(service.getUserNotifications).toHaveBeenCalledWith('user-123', undefined);
       expect(result).toBe(mockResult);
     });
   });
@@ -56,7 +56,7 @@ describe('NotificationController', () => {
 
       const result = await controller.getUnreadCount(mockReq);
 
-      expect(service.getUnreadCount).toHaveBeenCalledWith('user-123');
+      expect(service.getUnreadCount).toHaveBeenCalledWith('user-123', undefined);
       expect(result).toEqual({ count: 5 });
     });
   });
@@ -69,19 +69,20 @@ describe('NotificationController', () => {
 
       const result = await controller.markAllAsRead(mockReq);
 
-      expect(service.markAllAsRead).toHaveBeenCalledWith('user-123');
+      expect(service.markAllAsRead).toHaveBeenCalledWith('user-123', undefined);
       expect(result).toBe(mockResult);
     });
   });
 
   describe('markAsRead', () => {
-    it('should call markAsRead with id', async () => {
-      const mockResult = { id: 'notif-1', isRead: true };
+    it('should call markAsRead with id and req.user.id (IDOR protection)', async () => {
+      const mockReq = { user: { id: 'user-123' } };
+      const mockResult = { count: 1 };
       mockNotificationService.markAsRead.mockResolvedValue(mockResult);
 
-      const result = await controller.markAsRead('notif-1');
+      const result = await controller.markAsRead('notif-1', mockReq);
 
-      expect(service.markAsRead).toHaveBeenCalledWith('notif-1');
+      expect(service.markAsRead).toHaveBeenCalledWith('notif-1', 'user-123');
       expect(result).toBe(mockResult);
     });
   });

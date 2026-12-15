@@ -10,11 +10,14 @@
 // ============================================================
 
 export const ORG = {
-    /** Şirket tüzel adı (ör: Emlak Katılım) */
-    companyName: process.env.ORG_COMPANY_NAME || 'Emlak Katılım',
+    /** Şirket kısa/tüzel adı */
+    companyName: process.env.ORG_COMPANY_NAME || 'Emlak Katılım Tasarruf Finansman AŞ',
+
+    /** Şirket tam ticaret unvanı */
+    companyFullName: process.env.ORG_COMPANY_FULL_NAME || 'Emlak Katılım Tasarruf Finansman AŞ',
 
     /** İç Denetim / Teftiş biriminin adı */
-    departmentName: process.env.ORG_DEPARTMENT_NAME || 'Teftiş Kurulu',
+    departmentName: process.env.ORG_DEPARTMENT_NAME || 'Teftiş Kurulu Müdürlüğü',
 
     /** Platform / uygulama markası */
     platformName: process.env.ORG_PLATFORM_NAME || 'İç Sistemler Platformu',
@@ -40,3 +43,20 @@ export const ORG = {
         return this.departmentName;
     },
 };
+
+export function syncOrgFromGovernance(identity?: {
+    companyName?: string;
+    companyFullName?: string;
+    departmentName?: string;
+    platformName?: string;
+    confidentiality?: string;
+    headTitle?: string;
+}) {
+    if (!identity) return;
+    if (identity.companyName) ORG.companyName = identity.companyName;
+    if (identity.companyFullName) ORG.companyFullName = identity.companyFullName;
+    if (identity.departmentName) ORG.departmentName = identity.departmentName;
+    if (identity.platformName) ORG.platformName = identity.platformName;
+    if (identity.confidentiality) ORG.confidentiality = identity.confidentiality;
+    if (identity.headTitle) ORG.headTitle = identity.headTitle;
+}

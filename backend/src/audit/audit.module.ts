@@ -90,7 +90,6 @@ import { CompanyDocumentService } from './company-document.service';
         AuditTrashService,
         AuditLogService,
         AuditRiskService,
-        PrismaService,
         CommunicationService,
         AuditStaffService,
         KvkkService,

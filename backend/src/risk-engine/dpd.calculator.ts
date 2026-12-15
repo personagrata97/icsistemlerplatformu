@@ -13,7 +13,7 @@ export class DpdCalculator {
     async calculate(params?: ScenarioParameters): Promise<RiskCalculationResult> {
         // Tüm aktif sözleşmeleri ve ödeme hareketlerini al
         const sozlesmeler = await this.prisma.sozlesme.findMany({
-            where: { durum: { not: 'TAMAMLANDI' } },
+            where: { durum: { notIn: ['TAMAMLANDI', 'IPTAL'] } },
             include: {
                 odeme_hareketleri: {
                     select: { gecikme_gun: true },
@@ -50,30 +50,25 @@ export class DpdCalculator {
             }
         });
 
-        // Senaryo uygulaması (Gecikme artış şoku - DPD geçişkenlik (Roll-rate) matrisi basitleştirilmiş hali)
-        if (params && params.gecikme_artis !== 0) {
-            // Cap shock rate between 0 and 1
-            const sokOran = Math.max(0, Math.min(1, params.gecikme_artis));
-            
-            // 1'den 2'ye geçiş
-            const gecis1to2 = groups.grup1.tutar * sokOran;
-            groups.grup1.tutar = Math.max(0, groups.grup1.tutar - gecis1to2);
-            groups.grup2.tutar += gecis1to2;
-            
-            // 2'den 3'e geçiş
-            const gecis2to3 = groups.grup2.tutar * sokOran;
-            groups.grup2.tutar = Math.max(0, groups.grup2.tutar - gecis2to3);
-            groups.grup3.tutar += gecis2to3;
+        // Senaryo uygulaması (anlık snapshot üzerinden çift-şok engelli roll-rate matrisi)
+        const rawSok = params?.gecikme_artis;
+        if (typeof rawSok === 'number' && Number.isFinite(rawSok) && rawSok > 0) {
+            const sokOran = Math.max(0, Math.min(1, rawSok));
+            const snap1 = groups.grup1.tutar;
+            const snap2 = groups.grup2.tutar;
+            const snap3 = groups.grup3.tutar;
+            const snap4 = groups.grup4.tutar;
 
-            // 3'ten 4'e geçiş
-            const gecis3to4 = groups.grup3.tutar * sokOran;
-            groups.grup3.tutar = Math.max(0, groups.grup3.tutar - gecis3to4);
-            groups.grup4.tutar += gecis3to4;
+            const gecis1to2 = snap1 * sokOran;
+            const gecis2to3 = snap2 * sokOran;
+            const gecis3to4 = snap3 * sokOran;
+            const gecis4to5 = snap4 * sokOran;
 
-            // 4'ten 5'e geçiş
-            const gecis4to5 = groups.grup4.tutar * sokOran;
-            groups.grup4.tutar = Math.max(0, groups.grup4.tutar - gecis4to5);
-            groups.grup5.tutar += gecis4to5;
+            groups.grup1.tutar = Math.max(0, snap1 - gecis1to2);
+            groups.grup2.tutar = Math.max(0, snap2 - gecis2to3 + gecis1to2);
+            groups.grup3.tutar = Math.max(0, snap3 - gecis3to4 + gecis2to3);
+            groups.grup4.tutar = Math.max(0, snap4 - gecis4to5 + gecis3to4);
+            groups.grup5.tutar = groups.grup5.tutar + gecis4to5;
         }
 
         // Karşılık (Provision) Hesaplamaları

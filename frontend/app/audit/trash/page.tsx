@@ -1,13 +1,15 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
+import DatePicker from '@/components/ui/DatePicker';
 import RequireRole from '@/components/auth/RequireRole';
 
 
 import { useState, useEffect } from 'react';
 import { Trash2, RotateCcw, AlertTriangle, Loader2, FileText, AlertCircle, X, ShieldX, Calendar, Search, Filter, RefreshCw, ChevronDown, User, Eye } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import PageToolbar from '@/components/ui/PageToolbar';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import StructuredText from '@/components/ui/StructuredText';
 import { auditApi } from '@/lib/audit-api';
 import RefreshButton from '@/components/ui/RefreshButton';
 import { useToast } from '@/components/Toast';
@@ -30,6 +32,7 @@ import DataTable, { Column } from '@/components/ui/DataTable';
 import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/ui/StatCard';
 import { AccessDenied } from '@/components/audit/AuditLogComponents';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface DeletedItems {
     audits: any[];
@@ -89,6 +92,11 @@ function TrashPageContent() {
 
     const { setTitle, setSubtitle, refreshTrashCount } = useAuditTitle();
 
+    useEffect(() => {
+        setTitle('Geri Dönüşüm Kutusu');
+        setSubtitle('Silinen denetim kayıtları ve geri yükleme merkezi');
+    }, [setTitle, setSubtitle]);
+
     // Reset secondary filters when record types change
     useEffect(() => {
         // Opsiyonel: Diğer filtreleri sıfırla veya koru? Korumak daha iyi kullanıcı deneyimi.
@@ -100,32 +108,29 @@ function TrashPageContent() {
     const loadData = async () => {
         setLoading(true);
         try {
-            const [audits, findings, plans, ethics, documents] = await Promise.all([
+            const [audits, findings] = await Promise.all([
                 auditApi.getDeletedAudits().catch(() => []),
                 auditApi.getDeletedFindings().catch(() => []),
-                auditApi.getDeletedPlans().catch(() => []),
-                auditApi.getDeletedEthics().catch(() => []),
-                auditApi.getDeletedDocuments().catch(() => [])
             ]);
 
             setDeletedItems({
                 audits: audits?.items || (Array.isArray(audits) ? audits : []),
                 findings: findings?.items || (Array.isArray(findings) ? findings : []),
-                plans: plans?.items || (Array.isArray(plans) ? plans : []),
-                ethics: ethics?.items || (Array.isArray(ethics) ? ethics : []),
-                documents: documents?.items || (Array.isArray(documents) ? documents : [])
+                plans: [],
+                ethics: [],
+                documents: []
             });
         } catch (error) {
             console.error('Çöp kutusu yükleme hatası:', error);
-            showToast('Silinen kayıtlar yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Silinen kayıtlar yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
     };
 
     const handleRestore = (id: string, type: TabType) => {
-        // YETKİ KONTROLÜ: Yalnızca Admin geri yükleyebilir
-        if (!hasRole('ADMIN')) {
+        // YETKİ KONTROLÜ: Yalnızca Yönetici geri yükleyebilir
+        if (!isAdmin) {
             showToast('Bu işlem için "Yönetici" yetkisine sahip olmalısınız.', 'error');
             return;
         }
@@ -154,7 +159,7 @@ function TrashPageContent() {
             refreshTrashCount();
         } catch (error) {
             console.error('Geri yükleme hatası:', error);
-            showToast('Geri yükleme başarısız', 'error');
+            showToast(getUserErrorMessage(error, 'Geri yükleme başarısız'), 'error');
         } finally {
             setConfirmRestore({ isOpen: false, id: '', type: 'all' });
             setShowViewModal(false);
@@ -193,7 +198,7 @@ function TrashPageContent() {
             refreshTrashCount();
         } catch (error) {
             console.error('Kalıcı silme hatası:', error);
-            showToast('Kalıcı silme başarısız', 'error');
+            showToast(getUserErrorMessage(error, 'Kalıcı silme başarısız'), 'error');
         } finally {
             setConfirmDelete({ isOpen: false, id: '', type: 'all' });
         }
@@ -221,7 +226,7 @@ function TrashPageContent() {
             refreshTrashCount();
         } catch (error) {
             console.error('Çöp kutusu boşaltma hatası:', error);
-            showToast('İşlem başarısız oldu', 'error');
+            showToast(getUserErrorMessage(error, 'İşlem başarısız oldu'), 'error');
         }
     };
 
@@ -333,7 +338,7 @@ function TrashPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Çöp Kutusu" subtitle="Silinen veya arşive kaldırılan tüm denetim verileri" />
+            <PageHeader title="Çöp Kutusu" subtitle="Silinen veya arşive kaldırılan tüm denetim verileri." />
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-2">
@@ -404,61 +409,68 @@ function TrashPageContent() {
                     </div>
                 }
                 filters={
-                    <FilterDropdown
-                        activeCount={selectedRecordTypes.length + typeFilter.length + statusFilter.length + (startDate ? 1 : 0) + (endDate ? 1 : 0)}
+                    <DataFilterPanel
+                        data={[
+                            ...deletedItems.audits.map(i => ({ ...i, sourceType: 'audits' })),
+                            ...deletedItems.findings.map(i => ({ ...i, sourceType: 'findings' })),
+                            ...deletedItems.documents.map(i => ({ ...i, sourceType: 'documents' })),
+                            ...deletedItems.ethics.map(i => ({ ...i, sourceType: 'ethics' })),
+                            ...deletedItems.plans.map(i => ({ ...i, sourceType: 'plans' })),
+                        ]}
+                        extraActiveCount={(startDate ? 1 : 0) + (endDate ? 1 : 0)}
                         onClear={() => { setSearchTerm(''); setStartDate(''); setEndDate(''); setStatusFilter([]); setTypeFilter([]); setSelectedRecordTypes([]); }}
-                    >
-                        <CustomSelect
-                            label="Kayıt Türü"
-                            value={selectedRecordTypes}
-                            onChange={(val) => setSelectedRecordTypes(val as string[])}
-                            placeholder="Tümü"
-                            isMulti
-                            options={[
-                                { value: "audits", label: "Denetim" },
-                                { value: "findings", label: "Bulgular" },
-                                { value: "documents", label: "Dökümanlar" },
-                                { value: "ethics", label: "Etik Bildirimleri" },
-                                { value: "plans", label: "Planlar" }
-                            ]}
-                        />
-                        <CustomSelect
-                            label="Alt Tür"
-                            value={typeFilter}
-                            onChange={(val) => setTypeFilter(val as string[])}
-                            placeholder="Tümü"
-                            isMulti
-                            options={getUniqueTypes().map(t => ({ value: t, label: t }))}
-                        />
-                        <CustomSelect
-                            label="Durum"
-                            value={statusFilter}
-                            onChange={(val) => setStatusFilter(val as string[])}
-                            placeholder="Tümü"
-                            isMulti
-                            options={getUniqueStatuses().map(s => ({ value: s, label: s }))}
-                        />
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className="text-xs font-medium text-gray-500 block mb-1">Başlangıç</label>
-                                <FormInput
-                                    type="date"
-                                    className="form-input text-sm w-full focus:ring-primary/20 focus:border-primary"
+                        fields={[
+                            {
+                                id: 'sourceType',
+                                label: 'Kayıt Türü',
+                                accessor: 'sourceType',
+                                value: selectedRecordTypes,
+                                onChange: setSelectedRecordTypes,
+                                baseOptions: [
+                                    { value: 'audits', label: 'Denetim' },
+                                    { value: 'findings', label: 'Bulgular' },
+                                    { value: 'documents', label: 'Dokümanlar' },
+                                    { value: 'ethics', label: 'Etik Bildirimleri' },
+                                    { value: 'plans', label: 'Planlar' },
+                                ],
+                                labelMap: {
+                                    audits: 'Denetim',
+                                    findings: 'Bulgular',
+                                    documents: 'Dokümanlar',
+                                    ethics: 'Etik Bildirimleri',
+                                    plans: 'Planlar',
+                                },
+                            },
+                            {
+                                id: 'subType',
+                                label: 'Alt Tür',
+                                accessor: (item: any) => item.type || item.category,
+                                value: typeFilter,
+                                onChange: setTypeFilter,
+                            },
+                            {
+                                id: 'status',
+                                label: 'Durum',
+                                accessor: 'status',
+                                value: statusFilter,
+                                onChange: setStatusFilter,
+                            },
+                        ]}
+                        extraContent={
+                            <div className="grid grid-cols-2 gap-3 pt-1">
+                                <DatePicker
+                                    label="Başlangıç"
                                     value={startDate}
-                                    onChange={(e) => setStartDate(e.target.value)}
+                                    onChange={(date) => setStartDate(date)}
                                 />
-                            </div>
-                            <div>
-                                <label className="text-xs font-medium text-gray-500 block mb-1">Bitiş</label>
-                                <FormInput
-                                    type="date"
-                                    className="form-input text-sm w-full focus:ring-primary/20 focus:border-primary"
+                                <DatePicker
+                                    label="Bitiş"
                                     value={endDate}
-                                    onChange={(e) => setEndDate(e.target.value)}
+                                    onChange={(date) => setEndDate(date)}
                                 />
                             </div>
-                        </div>
-                    </FilterDropdown>
+                        }
+                    />
                 }
             />
 
@@ -470,7 +482,7 @@ function TrashPageContent() {
                 columns={([
                     {
                         key: 'title',
-                        header: 'SİLİNEN KAYIT ADI',
+                        header: 'Silinen Kayıt Adı',
                         sortable: true,
                         align: 'left',
                         width: '400px',
@@ -491,40 +503,40 @@ function TrashPageContent() {
                     },
                     ...(selectedRecordTypes.length !== 1 ? [{
                         key: 'typeLabel',
-                        header: 'KAYIT TÜRÜ',
+                        header: 'Kayıt Türü',
                         align: 'center' as const,
                         width: '120px',
                         type: 'status'
                     } as Column<any>] : []),
                     ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'audits' ? [
-                        { key: 'type', header: 'TÜR', align: 'center' as const, type: 'status' },
-                        { key: 'status', header: 'DURUM', align: 'center' as const, type: 'status' }
+                        { key: 'type', header: 'Tür', align: 'center' as const, type: 'status' },
+                        { key: 'status', header: 'Durum', align: 'center' as const, type: 'status' }
                     ] as Column<any>[] : []),
                     ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'findings' ? [
-                        { key: 'code', header: 'KOD', align: 'center' as const, type: 'code' },
-                        { key: 'auditTitle', header: 'İLGİLİ DENETİM', align: 'left' as const, render: (item: any) => <div className="cell-subtitle line-clamp-1">{item.audit?.title || '-'}</div> },
+                        { key: 'code', header: 'Kod', align: 'center' as const, type: 'code' },
+                        { key: 'auditTitle', header: 'İlgili Denetim', align: 'left' as const, render: (item: any) => <div className="cell-subtitle line-clamp-1">{item.audit?.title || '-'}</div> },
                         {
                             key: 'riskLevel',
-                            header: 'RİSK',
+                            header: 'Risk',
                             align: 'center' as const,
                             type: 'risk'
                         },
-                        { key: 'status', header: 'DURUM', align: 'center' as const, type: 'status' }
+                        { key: 'status', header: 'Durum', align: 'center' as const, type: 'status' }
                     ] : []),
                     ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'documents' ? [
-                        { key: 'category', header: 'KATEGORİ', align: 'left' as const, render: (item: any) => <div className="cell-title">{item.category}</div> }
+                        { key: 'category', header: 'Kategori', align: 'left' as const, render: (item: any) => <div className="cell-title">{item.category}</div> }
                     ] : []),
                     ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'ethics' ? [
-                        { key: 'category', header: 'KATEGORİ', align: 'left' as const },
-                        { key: 'status', header: 'DURUM', align: 'center' as const, type: 'status' }
+                        { key: 'category', header: 'Kategori', align: 'left' as const },
+                        { key: 'status', header: 'Durum', align: 'center' as const, type: 'status' }
                     ] : []),
                     ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'plans' ? [
-                        { key: 'year', header: 'YIL', align: 'center' as const, render: (item: any) => <div className="cell-title">{item.year}</div> },
-                        { key: 'status', header: 'DURUM', align: 'center' as const, type: 'status' }
+                        { key: 'year', header: 'Yıl', align: 'center' as const, render: (item: any) => <div className="cell-title">{item.year}</div> },
+                        { key: 'status', header: 'Durum', align: 'center' as const, type: 'status' }
                     ] : []),
                     {
                         key: 'deletedAt',
-                        header: 'SİLİNDİĞİ TARİH',
+                        header: 'Silindiği Tarih',
                         sortable: true,
                         align: 'center',
                         width: '180px',
@@ -532,14 +544,14 @@ function TrashPageContent() {
                     },
                     {
                         key: 'deletedBy',
-                        header: 'SİLEN KİŞİ',
+                        header: 'Silen Kişi',
                         align: 'center',
                         width: '180px',
                         type: 'user'
                     },
                     {
                         key: 'actions',
-                        header: 'İŞLEMLER',
+                        header: 'İşlemler',
                         align: 'center',
                         width: '120px',
                         render: (item: any) => {
@@ -588,9 +600,9 @@ function TrashPageContent() {
                     <div className="space-y-6">
                         <section>
                             <h4 className="text-sm font-semibold text-gray-900 mb-2">Açıklama / İçerik</h4>
-                            <p className="text-gray-700 bg-gray-50 p-4 rounded-lg border border-gray-100 min-h-[100px] text-sm leading-relaxed">
-                                {selectedItem.description || 'Açıklama yok.'}
-                            </p>
+                            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 min-h-[100px]">
+                                <StructuredText text={selectedItem.description} emptyText="Açıklama yok." />
+                            </div>
                         </section>
                         <div className="grid grid-cols-2 gap-6">
                             <section>
@@ -624,43 +636,43 @@ function TrashPageContent() {
                                     {selectedItem.condition && (
                                         <div>
                                             <label className="text-xs font-semibold text-gray-700 flex items-center gap-1 mb-1"><AlertCircle size={16} className="text-primary" /> Durum / Tespit</label>
-                                            <div className="text-sm p-3 bg-white text-gray-800 rounded-lg border border-gray-200 whitespace-pre-wrap shadow-sm">{selectedItem.condition}</div>
+                                            <div className="p-3 bg-white rounded-lg border border-gray-200 shadow-sm"><StructuredText text={selectedItem.condition} /></div>
                                         </div>
                                     )}
                                     {selectedItem.impact && (
                                         <div>
                                             <label className="text-xs font-semibold text-red-600 flex items-center gap-1 mb-1"><AlertTriangle size={16} /> Etki / Risk</label>
-                                            <div className="text-sm p-3 bg-red-50 text-red-900 rounded-lg border border-red-100 whitespace-pre-wrap shadow-sm">{selectedItem.impact}</div>
+                                            <div className="p-3 bg-red-50 rounded-lg border border-red-100 shadow-sm"><StructuredText text={selectedItem.impact} /></div>
                                         </div>
                                     )}
                                     {selectedItem.cause && (
                                         <div>
                                             <label className="text-xs font-semibold text-orange-600 flex items-center gap-1 mb-1"><AlertCircle size={16} /> Neden</label>
-                                            <div className="text-sm p-3 bg-orange-50 text-orange-900 rounded-lg border border-orange-100 whitespace-pre-wrap shadow-sm">{selectedItem.cause}</div>
+                                            <div className="p-3 bg-orange-50 rounded-lg border border-orange-100 shadow-sm"><StructuredText text={selectedItem.cause} /></div>
                                         </div>
                                     )}
                                     {selectedItem.recommendation && (
                                         <div>
                                             <label className="text-xs font-semibold text-green-700 flex items-center gap-1 mb-1"><RefreshCw size={16} /> Öneri</label>
-                                            <div className="text-sm p-3 bg-green-50 text-green-900 rounded-lg border border-green-100 whitespace-pre-wrap shadow-sm">{selectedItem.recommendation}</div>
+                                            <div className="p-3 bg-green-50 rounded-lg border border-green-100 shadow-sm"><StructuredText text={selectedItem.recommendation} /></div>
                                         </div>
                                     )}
                                     {selectedItem.criteria && (
                                         <div>
                                             <label className="text-xs font-semibold text-blue-600 flex items-center gap-1 mb-1"><FileText size={16} /> Kriter</label>
-                                            <div className="text-sm p-3 bg-blue-50 text-blue-900 rounded-lg border border-blue-100 whitespace-pre-wrap shadow-sm">{selectedItem.criteria}</div>
+                                            <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 shadow-sm"><StructuredText text={selectedItem.criteria} /></div>
                                         </div>
                                     )}
                                     {selectedItem.objective && (
                                         <div>
                                             <label className="text-xs font-semibold text-gray-700 flex items-center gap-1 mb-1">Denetim Amacı</label>
-                                            <div className="text-sm p-3 bg-white text-gray-800 rounded-lg border border-gray-200 whitespace-pre-wrap shadow-sm">{selectedItem.objective}</div>
+                                            <div className="p-3 bg-white rounded-lg border border-gray-200 shadow-sm"><StructuredText text={selectedItem.objective} /></div>
                                         </div>
                                     )}
                                     {selectedItem.scope && (
                                         <div>
                                             <label className="text-xs font-semibold text-gray-700 flex items-center gap-1 mb-1">Denetim Kapsamı</label>
-                                            <div className="text-sm p-3 bg-white text-gray-800 rounded-lg border border-gray-200 whitespace-pre-wrap shadow-sm">{selectedItem.scope}</div>
+                                            <div className="p-3 bg-white rounded-lg border border-gray-200 shadow-sm"><StructuredText text={selectedItem.scope} /></div>
                                         </div>
                                     )}
                                 </div>
@@ -670,7 +682,7 @@ function TrashPageContent() {
                         {/* Raw Data Toggle */}
                         <section className="pt-4 border-t border-gray-100">
                             <details className="group">
-                                <summary className="text-[10px] font-bold text-gray-400 uppercase tracking-wider cursor-pointer hover:text-gray-600 transition-colors list-none flex items-center gap-2">
+                                <summary className="text-[10px] font-bold text-gray-400 cursor-pointer hover:text-gray-600 transition-colors list-none flex items-center gap-2">
                                     <ChevronDown size={14} className="group-open:rotate-180 transition-transform" />
                                     Tüm Ham Veri (Sistem Kaydı)
                                 </summary>

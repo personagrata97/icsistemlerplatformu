@@ -84,17 +84,17 @@ export default function DashboardWidget({
 
     return (
         <div className={containerClass}>
-            <div className={`flex justify-between items-start shrink-0 mb-${subtitle ? '6' : '4'}`}>
-                <div>
-                    <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+            <div className={`flex flex-wrap justify-between items-start gap-x-3 gap-y-2 shrink-0 ${subtitle ? 'mb-6' : 'mb-4'}`}>
+                <div className="min-w-[160px] flex-1">
+                    <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                         {CustomIcon ? (
-                            <div className={`p-2 rounded-lg ${customColor && COLOR_MAP[customColor] ? COLOR_MAP[customColor].bg : 'bg-primary/10'}`}>
-                                <CustomIcon className={`${customColor && COLOR_MAP[customColor] ? COLOR_MAP[customColor].text : 'text-primary'}`} size={20} />
+                            <div className={`p-2 rounded-lg shrink-0 ${customColor && COLOR_MAP[customColor] ? COLOR_MAP[customColor].bg : 'bg-primary/10'}`}>
+                                <CustomIcon className={`${customColor && COLOR_MAP[customColor] ? COLOR_MAP[customColor].text : 'text-primary'}`} size={18} />
                             </div>
                         ) : (
-                            <EntityIcon type={entityType} size={20} variant="pill" />
+                            <EntityIcon type={entityType} size={18} variant="pill" className="shrink-0" />
                         )}
-                        <span className="truncate">{displayTitle}</span>
+                        <span className="leading-snug">{displayTitle}</span>
                         {infoTooltip && (
                             <Tooltip content={infoTooltip} position="top">
                                 <Info size={16} className="text-gray-400 hover:text-primary cursor-help shrink-0 outline-none" />
@@ -102,14 +102,16 @@ export default function DashboardWidget({
                         )}
                     </h3>
                     {subtitle && (
-                        <p className="text-xs text-gray-400 mt-1 font-medium">{subtitle}</p>
+                        <p className="text-xs text-gray-400 mt-1 font-medium leading-snug">{subtitle}</p>
                     )}
                 </div>
                 {actionHref && actionLabel && (
-                    <ActionLink href={actionHref} variant="primary">{actionLabel}</ActionLink>
+                    <div className="shrink-0 whitespace-nowrap pt-1">
+                        <ActionLink href={actionHref} variant="primary">{actionLabel}</ActionLink>
+                    </div>
                 )}
             </div>
-            <div className={variant === 'card' ? "flex-1 flex flex-col" : ""}>
+            <div className={variant === 'card' ? "flex-1 flex flex-col min-w-0" : ""}>
                 {children}
             </div>
         </div>

@@ -15,10 +15,10 @@ export class ConcentrationCalculator {
     constructor(private prisma: PrismaService) { }
 
     async calculateByRegion(): Promise<RiskCalculationResult> {
-        // Bölge bazında sözleşme dağılımı
+        // Bölge bazında sözleşme dağılımı (dar select)
         const sozlesmeler = await this.prisma.sozlesme.findMany({
             where: { durum: 'AKTIF' },
-            include: { musteri: true },
+            select: { toplam_tutar: true, musteri: { select: { bolge: true } } },
         });
 
         const bolgeMap = new Map<string, number>();
@@ -122,7 +122,7 @@ export class ConcentrationCalculator {
         // Müşteri tipi (Tüzel vs Gerçek) bazında sözleşme dağılımı - BDDK Yasal Sınırı %5
         const sozlesmeler = await this.prisma.sozlesme.findMany({
             where: { durum: 'AKTIF' },
-            include: { musteri: true },
+            select: { toplam_tutar: true, musteri: { select: { segment: true } } },
         });
 
         let toplamTutar = 0;
@@ -133,7 +133,7 @@ export class ConcentrationCalculator {
             toplamTutar += tutar;
             
             // Segment 'TÜZEL', 'TUZEL' veya 'KURUMSAL' ise tüzel kişi sayılır
-            const segment = (s.musteri?.segment || 'BİREYSEL').toUpperCase();
+            const segment = (s.musteri?.segment || 'BİREYSEL').toLocaleUpperCase('tr-TR');
             if (segment.includes('TÜZEL') || segment.includes('TUZEL') || segment.includes('KURUMSAL')) {
                 tuzelTutar += tutar;
             }
@@ -182,7 +182,7 @@ export class ConcentrationCalculator {
     async calculateByRiskGroup(): Promise<RiskCalculationResult> {
         const sozlesmeler = await this.prisma.sozlesme.findMany({
             where: { durum: 'AKTIF' },
-            include: { musteri: true },
+            select: { toplam_tutar: true, musteri: { select: { ad_soyad: true } } },
         });
 
         let toplamTutar = 0;
@@ -192,10 +192,10 @@ export class ConcentrationCalculator {
             const tutar = Number(s.toplam_tutar);
             toplamTutar += tutar;
 
-            // Soyadına göre grupla (basitleştirilmiş risk grubu tespiti)
+            // Soyadına göre grupla (basitleştirilmiş risk grubu tespiti - Türkçe büyük harf)
             const adSoyad = s.musteri?.ad_soyad || 'Bilinmeyen';
             const parts = adSoyad.trim().split(/\s+/);
-            const soyad = parts.length > 1 ? parts[parts.length - 1].toUpperCase() : adSoyad.toUpperCase();
+            const soyad = parts.length > 1 ? parts[parts.length - 1].toLocaleUpperCase('tr-TR') : adSoyad.toLocaleUpperCase('tr-TR');
 
             riskGrubuMap.set(soyad, (riskGrubuMap.get(soyad) || 0) + tutar);
         });
@@ -253,7 +253,7 @@ export class ConcentrationCalculator {
     /**
      * Tekil Müşteri / Grup Finansman Limiti Kontrolü (%150 Sınırı)
      * Mevzuat Dayanağı: 6361 s. Kanun m.39 & TFŞ Yönetmeliği m.24 (30/05/2025)
-     * "Bir müşteriye veya risk grubuna verilebilecek azami finansman tutarı, müşteri bazlı özkaynak rasyolarının %150'sini aşamaz."
+     * "Bir müşteriye veya risk grubuna verilebilecek azami finansman tutarı, müşteri bazlı öz kaynak rasyolarının %150'sini aşamaz."
      */
     async calculateSingleCustomerLimit(): Promise<RiskCalculationResult> {
         const sozlesmeler = await this.prisma.sozlesme.findMany({

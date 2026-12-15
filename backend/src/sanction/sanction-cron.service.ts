@@ -17,7 +17,7 @@ export class SanctionCronService {
     async handleDailySanctionCron(): Promise<any> {
         this.logger.log('Günlük otomatik yaptırım listesi senkronizasyonu ve portföy taraması başlatılıyor...');
 
-        const listsToSync = ['MASAK_5549_6415_7262', 'OFAC_SDN', 'UN_SECURITY_COUNCIL', 'EU_CONSOLIDATED', 'INTERNAL_BLACK_LIST'];
+        const listsToSync = ['MASAK_6415_7262', 'OFAC_SDN', 'UN_SECURITY_COUNCIL', 'EU_CONSOLIDATED', 'INTERNAL_BLACK_LIST'];
         const syncResults = [];
 
         for (const kod of listsToSync) {

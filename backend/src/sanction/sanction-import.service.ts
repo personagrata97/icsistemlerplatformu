@@ -14,23 +14,27 @@ export class SanctionImportService {
             'Ş': 'S', 'Ç': 'C', 'İ': 'I', 'I': 'I', 'Ğ': 'G', 'Ö': 'O', 'Ü': 'U'
         };
         str = str.replace(/[ŞÇİIĞÖÜ]/g, (char) => trMap[char] || char);
+        // Noktalama işaretlerini boşluğa dönüştürmeden önce A.S. / S.A. gibi kısaltmaları yakala
+        str = str.replace(/\bA\.\s*S\.?/g, ' ').replace(/\bS\.\s*A\.?/g, ' ');
+        str = str.replace(/[^A-Z0-9\s]/g, ' ');
         const titles = [
-            /\bDR\b/g, /\bAV\b/g, /\bPROF\b/g, /\bDOÇ\b/g, /\bLTD\b/g, /\bŞTİ\b/g, /\bSTI\b/g,
-            /\bA\.Ş\b/g, /\bAS\b/g, /\bINC\b/g, /\bLLC\b/g, /\bCORP\b/g
+            /\bDR\b/g, /\bAV\b/g, /\bPROF\b/g, /\bDOC\b/g, /\bLTD\b/g, /\bSTI\b/g,
+            /\bAS\b/g, /\bINC\b/g, /\bLLC\b/g, /\bCORP\b/g
         ];
-        titles.forEach(t => { str = str.replace(t, ''); });
-        return str.replace(/[^A-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        titles.forEach(t => { str = str.replace(t, ' '); });
+        return str.replace(/\s+/g, ' ').trim();
     }
 
     async syncList(kod: string): Promise<any> {
-        this.logger.log(`Yaptırım listesi senkronize ediliyor: ${kod}`);
+        const canonicalKod = kod === 'MASAK_5549_6415_7262' ? 'MASAK_6415_7262' : kod;
+        this.logger.log(`Yaptırım listesi senkronize ediliyor: ${canonicalKod}`);
 
-        let list = await this.prisma.sanctionList.findUnique({ where: { kod } });
+        let list = await this.prisma.sanctionList.findUnique({ where: { kod: canonicalKod } });
         if (!list) {
             list = await this.prisma.sanctionList.create({
                 data: {
-                    kod,
-                    ad: this.getListName(kod),
+                    kod: canonicalKod,
+                    ad: this.getListName(canonicalKod),
                     sonGuncelleme: new Date(),
                     kayitSayisi: 0,
                     aktif: true,
@@ -38,7 +42,8 @@ export class SanctionImportService {
             });
         }
 
-        const newEntities = this.generateSeedEntities(kod, list.id);
+        const allowDemoSeed = process.env.NODE_ENV !== 'production' || process.env.SANCTION_ALLOW_DEMO_SEED === 'true';
+        const newEntities = allowDemoSeed ? this.generateSeedEntities(canonicalKod, list.id) : [];
 
         for (const entity of newEntities) {
             await this.prisma.sanctionEntity.upsert({
@@ -59,16 +64,19 @@ export class SanctionImportService {
         });
 
         return {
-            kod,
+            kod: canonicalKod,
             guncellenenKayit: newEntities.length,
             toplamKayit: count,
+            kaynakModu: allowDemoSeed ? 'DEV_SEED' : 'LIVE_DB',
             tarih: new Date(),
         };
     }
 
     private getListName(kod: string): string {
         switch (kod) {
-            case 'MASAK_5549_6415_7262': return 'MASAK & Resmî Gazete Malvarlığı Dondurma Listesi';
+            case 'MASAK_6415_7262':
+            case 'MASAK_5549_6415_7262':
+                return 'MASAK & Resmî Gazete Malvarlığı Dondurma Listesi';
             case 'OFAC_SDN': return 'ABD Hazine Bakanlığı OFAC SDN Listesi';
             case 'UN_SECURITY_COUNCIL': return 'Birleşmiş Milletler Güvenlik Konseyi Konsolide Listesi';
             case 'EU_CONSOLIDATED': return 'Avrupa Birliği Konsolide Yaptırım Listesi';

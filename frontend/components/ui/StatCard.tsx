@@ -82,7 +82,7 @@ export default function StatCard({
 
     const breakdownContent = processedBreakdowns ? (
         <div className="flex flex-col gap-1.5 min-w-[160px] p-1">
-            <div className="text-[11px] uppercase font-extrabold tracking-widest text-slate-600 mb-1.5 border-b border-slate-200/80 pb-1.5">DAĞILIM ÖZETİ</div>
+            <div className="text-[11px] font-bold text-slate-600 mb-1.5 border-b border-slate-200/80 pb-1.5">Dağılım Özeti</div>
             {processedBreakdowns.map((b: any, i) => (
                 <div key={i} className={`flex items-center justify-between gap-6 ${b.isOther ? 'mt-1 pt-1.5 border-t border-gray-100/60' : ''}`}>
                     <span className={`${b.isOther ? 'text-gray-400 italic' : 'text-gray-500'} font-medium text-[13px] line-clamp-1`}>{b.label}</span>
@@ -101,30 +101,30 @@ export default function StatCard({
 
             <div className="relative z-10 flex flex-col justify-between h-full min-h-[72px]">
                 <div>
-                    <div className="flex items-center gap-3 mb-2">
+                    <div className="flex items-start gap-2.5 mb-2">
                         {(() => {
                             if (entityType) {
                                 return (
-                                    <div className={`p-2 rounded-lg ${theme.iconBg} transition-transform group-hover:scale-105 duration-300`}>
-                                        <EntityIcon type={entityType} size={20} variant="text-only" />
+                                    <div className={`p-2 rounded-lg shrink-0 ${theme.iconBg} transition-transform group-hover:scale-105 duration-300`}>
+                                        <EntityIcon type={entityType} size={18} variant="text-only" />
                                     </div>
                                 );
                             }
                             if (!icon) return null;
                             return (
-                                <div className={`p-2 rounded-lg ${theme.iconBg} ${theme.iconText} transition-transform group-hover:scale-105 duration-300`}>
+                                <div className={`p-2 rounded-lg shrink-0 ${theme.iconBg} ${theme.iconText} transition-transform group-hover:scale-105 duration-300`}>
                                     {React.isValidElement(icon) ? icon : (() => {
                                         const Icon: any = icon;
-                                        return <Icon size={20} />;
+                                        return <Icon size={18} />;
                                     })()}
                                 </div>
                             );
                         })()}
-                        <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-sm font-medium text-gray-500 group-hover:text-gray-700 transition-colors truncate">{String(title || '')}</span>
+                        <div className="flex items-start gap-1 min-w-0 pt-0.5">
+                            <span className="text-[13px] font-semibold text-gray-600 group-hover:text-gray-800 transition-colors leading-snug line-clamp-2">{String(title || '')}</span>
                             {infoTooltip && (
                                 <Tooltip content={infoTooltip} position="top">
-                                    <Info size={14} className="text-gray-400 hover:text-primary cursor-help shrink-0 outline-none" />
+                                    <Info size={14} className="text-gray-400 hover:text-primary cursor-help shrink-0 outline-none mt-0.5" />
                                 </Tooltip>
                             )}
                         </div>

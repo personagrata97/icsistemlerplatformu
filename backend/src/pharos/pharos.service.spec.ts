@@ -28,8 +28,10 @@ describe('PharosService', () => {
       findMany: jest.fn().mockResolvedValue([]),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       create: jest.fn().mockResolvedValue({ id: 'dc1' }),
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
       count: jest.fn().mockResolvedValue(0),
-    }
+    },
+    $transaction: jest.fn(async (cb: any) => cb(mockPrismaService)),
   };
 
   const mockEmailService = {};
@@ -86,31 +88,33 @@ describe('PharosService', () => {
       expect(response).toContain('Merhaba');
       
       const response2 = await service.chat('nasilsin');
-      expect(response2).toContain('Iyiyim');
+      expect(response2).toContain('İyiyim');
     });
 
     it('should block email sending requests', async () => {
         const response = await service.chat('Ahmet@test.com adresine mail gonder');
-        expect(response).toContain('[GUVENLIK IHLALI GIRISIMI ENGELLENDI]');
+        expect(response).toContain('[GÜVENLİK İHLALİ GİRİŞİMİ ENGELLENDİ]');
     });
   });
 
   describe('getRelevantData', () => {
+      const adminUser = { id: 'admin-1', roles: ['ADMIN'] };
+
       it('should return finding stats', async () => {
           mockPrismaService.finding.count.mockResolvedValueOnce(20); // total
           mockPrismaService.finding.count.mockResolvedValueOnce(5);  // open
           mockPrismaService.finding.count.mockResolvedValueOnce(15); // closed
           (mockPrismaService.finding as any).groupBy.mockResolvedValue([{ risk: 'Kritik', _count: 2 }]);
 
-          const data = await (service as any).getRelevantData('bulgu sayıları nedir');
+          const data = await (service as any).getRelevantData('bulgu sayıları nedir', adminUser);
           expect(data).toContain('Toplam: 20');
-          expect(data).toContain('Acik: 5');
+          expect(data).toContain('Açık / Takipte: 5');
           expect(data).toContain('Kritik: 2');
       });
 
       it('should return audit list', async () => {
           mockPrismaService.audit.findMany.mockResolvedValue([{ title: 'Denetim 1', status: 'Planlandı' }]);
-          const data = await (service as any).getRelevantData('denetimler neler');
+          const data = await (service as any).getRelevantData('denetimler neler', adminUser);
           expect(data).toContain('Denetim 1');
       });
   });
@@ -121,15 +125,15 @@ describe('PharosService', () => {
           (service as any).extractor = jest.fn().mockResolvedValue({ data: new Float32Array([0.1, 0.2]) });
           jest.spyOn(service as any, 'getEmbedding').mockResolvedValue([0.1, 0.2]);
 
-          const buffer = Buffer.from('test');
+          const buffer = Buffer.from('Tasarruf finansman mevzuatı denetim testi doküman metni örneği ve kapsamı.');
           const result = await service.processDocument(buffer, 'test.txt', 'text/plain');
-          
-          expect(result).toContain('hafizasina');
+
+          expect(result).toContain('hafızasına');
       });
 
       it('should reject unsupported extensions', async () => {
-          const result = await service.processDocument(Buffer.from(''), 'test.exe', 'application/octet-stream');
-          expect(result).toContain('Desteklenmeyen');
+          await expect(service.processDocument(Buffer.from(''), 'test.exe', 'application/octet-stream'))
+              .rejects.toThrow('Desteklenmeyen');
       });
   });
 });

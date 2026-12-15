@@ -71,14 +71,15 @@ export class LiquidityStressService {
     }
 
     private createResult(senaryoAd: string, lcr: number): StressTestResult {
-        let risk = 'GREEN';
-        if (lcr < 0.8) risk = 'RED';
-        else if (lcr < 1.0) risk = 'YELLOW';
+        // BDDK 1 Ocak 2026 LYO Tebliği: Asgari yasal sınır %100 (1.00), erken uyarı/bildirim %120 (1.20)
+        let risk: 'GREEN' | 'YELLOW' | 'RED' = 'GREEN';
+        if (lcr < 1.0) risk = 'RED';
+        else if (lcr < 1.2) risk = 'YELLOW';
 
         return {
             senaryo_ad: senaryoAd,
             lcr_deger: lcr,
-            risk_seviyesi: risk as 'GREEN' | 'YELLOW' | 'RED'
+            risk_seviyesi: risk
         };
     }
 

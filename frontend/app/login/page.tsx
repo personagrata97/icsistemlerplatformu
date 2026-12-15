@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { Lock, User, Eye, EyeOff, ShieldCheck, ArrowRight } from 'lucide-react';
+import { API_BASE_URL as API_URL } from '@/lib/config';
 
 export default function LoginPage() {
     const [username, setUsername] = useState('');
@@ -36,8 +37,6 @@ export default function LoginPage() {
         setLoading(true);
 
         try {
-            const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
-
             const response = await fetch(`${API_URL}/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -84,40 +83,24 @@ export default function LoginPage() {
 
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="space-y-4">
-                            <div className="relative group">
-                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                    <User className="h-5 w-5 text-gray-400 group-focus-within:text-primary transition-colors" />
-                                </div>
-                                <FormInput
-                                    type="text"
-                                    value={username}
-                                    onChange={(e) => setUsername(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            handleSubmit(e as any);
-                                        }
-                                    }}
-                                    className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all font-medium"
-                                    placeholder="Sicil Numarası veya Şirket E-Postası"
-                                    required
-                                    autoFocus
-                                />
-                            </div>
+                            <FormInput
+                                type="text"
+                                value={username}
+                                onChange={(e) => setUsername(e.target.value)}
+                                leftIcon={<User className="h-5 w-5" />}
+                                inputClassName="h-[48px] bg-gray-50"
+                                placeholder="Sicil Numarası veya Şirket E-Postası"
+                                required
+                                autoFocus
+                            />
 
                             <div className="relative group">
-                                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                    <Lock className="h-5 w-5 text-gray-400 group-focus-within:text-primary transition-colors" />
-                                </div>
                                 <FormInput
                                     type={showPassword ? "text" : "password"}
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            handleSubmit(e as any);
-                                        }
-                                    }}
-                                    className="w-full pl-11 pr-12 py-3.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all font-medium"
+                                    leftIcon={<Lock className="h-5 w-5" />}
+                                    inputClassName="h-[48px] pr-12 bg-gray-50"
                                     placeholder="Bilgisayar Açılış Şifresi"
                                     required
                                 />
@@ -148,14 +131,16 @@ export default function LoginPage() {
                             )}
                         </button>
 
-                        <div className="pt-4 border-t border-gray-100 text-center">
-                            <p className="text-[11px] text-gray-500 leading-relaxed font-medium mb-1">
-                                <strong>TEST ORTAMI — ORTAK ŞİFRE:</strong> <span className="text-red-500 font-bold text-xs">Test1234!</span>
-                            </p>
-                            <p className="text-[11px] text-gray-400 leading-relaxed font-medium">
-                                Müfettiş: <strong>mufettis</strong> | Gözetmen: <strong>gozetmen</strong> | Müdür: <strong>mudur</strong> | Admin: <strong>admin</strong>
-                            </p>
-                        </div>
+                        {process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS === 'true' && (
+                            <div className="pt-4 border-t border-gray-100 text-center">
+                                <p className="text-[11px] text-gray-500 leading-relaxed font-medium mb-1">
+                                    <strong>GELİŞTİRME ORTAMI — TEST HESAPLARI AKTİF</strong>
+                                </p>
+                                <p className="text-[11px] text-gray-400 leading-relaxed font-medium">
+                                    Müfettiş: <strong>mufettis</strong> | Gözetmen: <strong>gozetmen</strong> | Müdür: <strong>mudur</strong> | Admin: <strong>admin</strong>
+                                </p>
+                            </div>
+                        )}
                     </form>
 
                     {/* Public Ethics Report Portal Action Card */}
@@ -175,7 +160,14 @@ export default function LoginPage() {
 
                             <button
                                 type="button"
-                                onClick={() => router.push('/ethics')}
+                                onClick={() => {
+                                    const ethicsUrl = process.env.NEXT_PUBLIC_ETHICS_URL?.trim();
+                                    if (ethicsUrl && /^https?:\/\//i.test(ethicsUrl)) {
+                                        window.open(ethicsUrl, '_blank', 'noopener,noreferrer');
+                                    } else {
+                                        router.push('/ethics');
+                                    }
+                                }}
                                 className="w-full py-3 bg-white border border-gray-200 rounded-xl text-primary text-xs font-black tracking-widest hover:bg-primary hover:text-white hover:border-primary transition-all duration-300 shadow-sm flex items-center justify-center gap-2"
                             >
                                 PORTALA GİT

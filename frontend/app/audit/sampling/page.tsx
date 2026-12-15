@@ -16,6 +16,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import ConfirmModal from '@/components/ConfirmModal';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
+import Checkbox from '@/components/ui/Checkbox';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatCard from '@/components/ui/StatCard';
 import Tooltip from '@/components/ui/Tooltip';
@@ -26,12 +27,14 @@ import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import PageToolbar from '@/components/ui/PageToolbar';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import { formatReadableCode } from '@/components/ui/StructuredText';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { clsx } from 'clsx';
 import { auditApi } from '@/lib/audit-api';
 import RefreshButton from '@/components/ui/RefreshButton';
 import { formatDate, formatDateTime, generateSamplingReport, exportSamplingPlans, generateEnhancedSamplingExcel } from '@/lib/audit-utils';
 import AdvancedSamplingModal from '@/components/sampling/AdvancedSamplingModal';
+import { SAVINGS_FINANCE_RULES } from '@/lib/savings-finance-rules';
 
 // Örnekleme Modülü - Denetim örnekleme metodolojisi
 interface SamplingPlan {
@@ -62,6 +65,7 @@ interface SamplingPlan {
     projectedPopulationErrors?: number;
     sampleAdequacy?: string;
     populationWorkpaperId?: string;
+    findingId?: string | null;
 }
 
 const SAMPLING_METHODS = [
@@ -78,6 +82,7 @@ const SAMPLING_METHODS = [
 import { useAuth } from '@/context/AuthContext';
 import { checkRole, ROLES } from '@/lib/auth-constants';
 import { AccessDenied } from '@/components/audit/AuditLogComponents';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function SamplingPageContent() {
     const { hasRole } = useAuth();
@@ -86,10 +91,6 @@ function SamplingPageContent() {
     const isManager = hasRole('AUDIT_ADMIN') || hasRole('ADMIN') || hasRole('Yönetici');
     const isAuditor = isInspector || isSupervisor || isManager;
     const isUnit = checkRole(hasRole, ROLES.UNIT);
-
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
 
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
@@ -100,6 +101,26 @@ function SamplingPageContent() {
     const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
     const [showCalculator, setShowCalculator] = useState(false);
     const [showAdvancedModal, setShowAdvancedModal] = useState(false);
+    const [showDbModal, setShowDbModal] = useState(false);
+    const [dbSamplingConfig, setDbSamplingConfig] = useState<{
+        auditId: string;
+        sourceTable: 'SOZLESME' | 'TESLIMAT' | 'ODEME';
+        method: string;
+        sampleSize: number;
+        statusFilter: string;
+        ruleId: string;
+        periodMode: 'AUTO' | 'PRE_2025' | 'POST_2025';
+        onlyViolations: boolean;
+    }>({
+        auditId: '',
+        sourceTable: 'SOZLESME',
+        method: 'Yargısal',
+        sampleSize: 25,
+        statusFilter: '',
+        ruleId: 'ALL',
+        periodMode: 'AUTO',
+        onlyViolations: true
+    });
     const [audits, setAudits] = useState<any[]>([]); // Audits list state
 
     const handleSave = async () => {
@@ -214,8 +235,13 @@ function SamplingPageContent() {
     const [totalItems, setTotalItems] = useState(0);
 
     useEffect(() => {
+        if (isUnit && !isAuditor) return;
         loadData();
-    }, [currentPage]);
+    }, [currentPage, isUnit, isAuditor]);
+
+    if (isUnit && !isAuditor) {
+        return <AccessDenied />;
+    }
 
     const loadData = async (showOverlay = true) => {
         try {
@@ -245,7 +271,7 @@ function SamplingPageContent() {
             setTotalItems(total);
         } catch (error) {
             console.error('Örnekleme planları yükleme hatası:', error);
-            showToast('Veriler yüklenirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu.'), 'error');
             setPlans([]);
             setTotalItems(0);
         } finally {
@@ -385,24 +411,50 @@ function SamplingPageContent() {
                 showExportButton={true}
                 onExportClick={() => {
                     exportSamplingPlans(plans)
-                        .then(() => showToast('Liste PDF olarak dışa aktarıldı', 'success'))
-                        .catch((err) => { console.error(err); showToast('Dışa aktarma başarısız.', 'error'); });
+                        .then(() => showToast('Liste PDF olarak dışa aktarıldı.', 'success'))
+                        .catch((err) => { console.error(err); showToast(getUserErrorMessage(err, 'Dışa aktarma başarısız.'), 'error'); });
                 }}
                 showAddButton={true}
                 onAddClick={() => setShowAdvancedModal(true)}
                 addButtonText="Yeni Örneklem Kur"
                 filters={
-                    <FilterDropdown
+                    <DataFilterPanel
+                        data={plans}
                         onClear={() => { setFilterMethod([]); setFilterStatus([]); setSearchTerm(''); }}
-                    >
-                        <CustomSelect label="Yöntem" value={filterMethod} onChange={(val) => setFilterMethod(val as string[])} placeholder="Tümü" isMulti options={SAMPLING_METHODS.map(m => ({ value: m.value, label: m.label }))} />
-                        <CustomSelect label="Durum" value={filterStatus} onChange={(val) => setFilterStatus(val as string[])} placeholder="Tümü" isMulti options={[{ value: 'Planlandı', label: 'Planlandı' }, { value: 'Seçildi', label: 'Seçildi' }, { value: 'Tamamlandı', label: 'Tamamlandı' }]} />
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'method',
+                                label: 'Yöntem',
+                                accessor: (p: any) => typeof p.method === 'string' ? p.method : (p.method?.value || ''),
+                                value: filterMethod,
+                                onChange: setFilterMethod,
+                                baseOptions: SAMPLING_METHODS.map(m => ({ value: m.value, label: m.label })),
+                            },
+                            {
+                                id: 'status',
+                                label: 'Durum',
+                                accessor: 'status',
+                                value: filterStatus,
+                                onChange: setFilterStatus,
+                                baseOptions: [
+                                    { value: 'Planlandı', label: 'Planlandı' },
+                                    { value: 'Seçildi', label: 'Seçildi' },
+                                    { value: 'Tamamlandı', label: 'Tamamlandı' },
+                                    { value: 'Bulguya Dönüştürüldü', label: 'Bulguya Dönüştürüldü' },
+                                ],
+                            },
+                        ]}
+                    />
                 }
                 rightActions={
-                    <Button variant="secondary" onClick={() => setShowCalculator(true)} leftIcon={<Calculator size={16} />}>
-                        Hesaplayıcı
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button variant="secondary" onClick={() => setShowDbModal(true)} leftIcon={<Layers size={16} />}>
+                            Canlı Veritabanından Çek
+                        </Button>
+                        <Button variant="secondary" onClick={() => setShowCalculator(true)} leftIcon={<Calculator size={16} />}>
+                            Hesaplayıcı
+                        </Button>
+                    </div>
                 }
             />
 
@@ -410,32 +462,33 @@ function SamplingPageContent() {
             <DataTable
                 title="Örnekleme Planları"
                 description="İstatistiksel seçimler ve popülasyon detayları"
+                icon={Layers}
                 columns={[
                     {
                         key: 'auditName',
-                        header: 'DENETİM / BİRİM',
+                        header: 'Denetim / Birim',
                         sortable: true,
                         render: (plan: any) => (
                             <div className="flex flex-col gap-0.5">
                                 <div className="cell-title">{plan.auditName}</div>
-                                <div className="text-[10px] font-bold text-slate-400 font-mono tracking-tighter uppercase">{plan.auditId}</div>
+                                <div className="text-[10px] font-bold text-slate-400 font-mono tracking-tighter">{plan.auditId}</div>
                             </div>
                         )
                     },
                     {
                         key: 'title',
-                        header: 'POPÜLASYON',
+                        header: 'Popülasyon',
                         sortable: true,
                         render: (plan: any) => (
                             <div className="flex flex-col gap-0.5">
                                 <div className="text-xs font-bold text-slate-700">{plan.title}</div>
-                                <div className="text-[10px] font-medium text-slate-400 uppercase tracking-widest leading-none">N = {plan.populationSize?.toLocaleString()}</div>
+                                <div className="text-[10px] font-medium text-slate-400 leading-none">N = {plan.populationSize?.toLocaleString()}</div>
                             </div>
                         )
                     },
                     {
                         key: 'method',
-                        header: 'YÖNTEM',
+                        header: 'Yöntem',
                         sortable: true,
                         width: '150px',
                         align: 'center',
@@ -444,7 +497,7 @@ function SamplingPageContent() {
                             const methodInfo = SAMPLING_METHODS.find(m => m.value === methodStr || methodStr.includes(m.value) || (m.value === 'Katmanlı' && methodStr.includes('Tabakalı')));
                             return (
                                 <Tooltip content={methodInfo ? methodInfo.description : 'Yöntem bilgisi yok'}>
-                                    <span className="px-2 py-0.5 bg-slate-50 text-slate-500 rounded border border-slate-200 text-[10px] font-black uppercase tracking-widest cursor-help">
+                                    <span className="px-2 py-0.5 bg-slate-50 text-slate-500 rounded border border-slate-200 text-[10px] font-black cursor-help">
                                         {methodStr}
                                     </span>
                                 </Tooltip>
@@ -453,20 +506,20 @@ function SamplingPageContent() {
                     },
                     {
                         key: 'sampleSize',
-                        header: 'ÖRNEKLEM',
+                        header: 'Örneklem',
                         sortable: true,
                         width: '120px',
                         align: 'center',
                         render: (plan: any) => (
                             <div className="flex flex-col items-center">
-                                <div className="text-sm font-black text-primary font-mono tracking-tighter">{plan.sampleSize}</div>
-                                <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest">%{plan.confidenceLevel} GÜVEN</div>
+                                <div className="text-sm font-black text-primary tabular-nums tracking-tighter">{plan.sampleSize}</div>
+                                <div className="text-[9px] font-black text-slate-400">%{plan.confidenceLevel} GÜVEN</div>
                             </div>
                         )
                     },
                     {
                         key: 'status',
-                        header: 'DURUM',
+                        header: 'Durum',
                         sortable: true,
                         width: '120px',
                         align: 'center',
@@ -474,7 +527,7 @@ function SamplingPageContent() {
                     },
                     {
                         key: 'result',
-                        header: 'SONUÇ',
+                        header: 'Sonuç',
                         sortable: true,
                         width: '120px',
                         align: 'center',
@@ -486,12 +539,12 @@ function SamplingPageContent() {
                                 )}>
                                     {plan.deviationsFound} Sapma
                                 </span>
-                            ) : <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest">BEKLİYOR</span>
+                            ) : <span className="text-[10px] font-black text-slate-300">BEKLİYOR</span>
                         )
                     },
                     {
                         key: 'actions',
-                        header: 'İŞLEMLER',
+                        header: 'İşlemler',
                         width: '160px',
                         align: 'center',
                         render: (plan: any) => (
@@ -538,7 +591,7 @@ function SamplingPageContent() {
             >
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Popülasyon Büyüklüğü (N)</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Popülasyon Büyüklüğü (N)</label>
                         <FormInput
                             type="number"
                             value={calcPopulation}
@@ -559,7 +612,7 @@ function SamplingPageContent() {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Hata Payı %</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Hata Payı %</label>
                         <FormInput
                             type="number"
                             value={calcTolerableError}
@@ -569,7 +622,7 @@ function SamplingPageContent() {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Beklenen Hata Oranı (%)</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Beklenen Hata Oranı (%)</label>
                         <FormInput
                             type="number"
                             value={calcExpectedError}
@@ -628,7 +681,7 @@ function SamplingPageContent() {
                                         showToast('Excel raporu indirildi.', 'success');
                                     } catch (e) {
                                         console.error('Excel indirme hatası:', e);
-                                        showToast('Excel oluşturulurken hata oluştu.', 'error');
+                                        showToast(getUserErrorMessage(e, 'Excel oluşturulurken hata oluştu.'), 'error');
                                     }
                                 } else {
                                     showToast('İndirilecek örneklem verisi bulunamadı.', 'error');
@@ -645,7 +698,7 @@ function SamplingPageContent() {
                                         .then(() => showToast('Rapor indirildi.', 'success'))
                                         .catch((err) => {
                                             console.error(err);
-                                            showToast('Rapor oluşturulurken hata oluştu.', 'error');
+                                            showToast(getUserErrorMessage(err, 'Rapor oluşturulurken hata oluştu.'), 'error');
                                         });
                                 }
                             }}
@@ -688,7 +741,70 @@ function SamplingPageContent() {
                                                                 key: h,
                                                                 header: h,
                                                                 sortable: true,
-                                                                render: (row: any) => row[h]?.toString().substring(0, 30) || '-'
+                                                                render: (row: any) => {
+                                                                    const val = row[h]?.toString() || '-';
+                                                                    if (h === 'Kural Kontrol Sonucu') {
+                                                                        return val === 'AYKIRI' ? (
+                                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-red-100 text-red-800 border border-red-200">
+                                                                                AYKIRI
+                                                                            </span>
+                                                                        ) : (
+                                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                                                UYGUN
+                                                                            </span>
+                                                                        );
+                                                                    }
+                                                                    if (h === 'Tespit Edilen Kural İhlali' && val !== 'Tam Uyumlu') {
+                                                                        const rules = val.split(/\s*\|\s*/).map((r: string) => r.trim()).filter(Boolean);
+                                                                        return (
+                                                                            <div className="space-y-1 min-w-[260px] text-left">
+                                                                                {rules.map((r: string, rIdx: number) => {
+                                                                                    const m = r.match(/^([A-ZÇĞİÖŞÜ0-9]+(?:-[A-Z0-9]+)+):\s*(.+)$/);
+                                                                                    return m ? (
+                                                                                        <div key={rIdx} className="flex items-start gap-1.5 text-[11px] leading-snug">
+                                                                                            <span className="bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                                                                                                {m[1]}
+                                                                                            </span>
+                                                                                            <span className="text-red-800">{m[2]}</span>
+                                                                                        </div>
+                                                                                    ) : (
+                                                                                        <div key={rIdx} className="text-[11px] font-semibold text-red-700 leading-snug">{r}</div>
+                                                                                    );
+                                                                                })}
+                                                                            </div>
+                                                                        );
+                                                                    }
+                                                                    if (h === 'Sözleşme No' || h === 'Teslimat No' || h === 'İşlem No') {
+                                                                        const formatted = formatReadableCode(val);
+                                                                        return (
+                                                                            <span
+                                                                                title={formatted.raw}
+                                                                                className="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded text-[11px] font-semibold tabular-nums whitespace-nowrap"
+                                                                            >
+                                                                                {formatted.display}
+                                                                            </span>
+                                                                        );
+                                                                    }
+                                                                    if (h === 'Dönem Kural Seti') {
+                                                                        const shortLabel = val.includes(':') ? val.split(':')[0].trim() : val;
+                                                                        return (
+                                                                            <span title={val} className="text-xs text-slate-700 whitespace-nowrap">
+                                                                                {shortLabel}
+                                                                            </span>
+                                                                        );
+                                                                    }
+                                                                    const enumDisplayMap: Record<string, string> = {
+                                                                        TUZEL: 'Tüzel Kişi',
+                                                                        GERCEK: 'Gerçek Kişi',
+                                                                        ORGANIZASYON_UCRETI: 'Organizasyon Ücreti',
+                                                                        TAKSIT_ODEMESI: 'Taksit Ödemesi',
+                                                                        DOGRULANMAMIS_HESAP: 'Doğrulanmamış Hesap',
+                                                                        SATICI: 'Satıcı',
+                                                                        MUSTERI: 'Müşteri',
+                                                                    };
+                                                                    const displayVal = enumDisplayMap[val] || val;
+                                                                    return <span title={val}>{displayVal.length > 45 ? `${displayVal.substring(0, 45)}…` : displayVal}</span>;
+                                                                }
                                                             }))
                                                         ]}
                                                         data={items.slice(0, 50)}
@@ -818,34 +934,64 @@ function SamplingPageContent() {
                                     </div>
                                 )}
 
-                                {/* IIA Std 2320: Sapma tespit edildi → Bulgu Oluştur */}
+                                {/* Sapma tespit edildi → Bulgu Oluştur veya Oluşturulan Bulguyu Gör */}
                                 {selectedPlan.deviationsFound != null && selectedPlan.deviationsFound > 0 && (
-                                    <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <AlertTriangle size={18} className="text-rose-600" />
-                                            <div>
-                                                <p className="text-sm font-semibold text-rose-800">{selectedPlan.deviationsFound} sapma tespit edildi</p>
-                                                <p className="text-xs text-rose-600">Bu örneklem sonucuna dayalı bir bulgu oluşturabilirsiniz.</p>
+                                    selectedPlan.findingId ? (
+                                        <div className="mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <CheckCircle size={18} className="text-emerald-600" />
+                                                <div>
+                                                    <p className="text-sm font-semibold text-emerald-900">{selectedPlan.deviationsFound} sapma için bulgu oluşturuldu</p>
+                                                    <p className="text-xs text-emerald-700">Bu örneklem kaydı mevcut bir denetim bulgusuna bağlanmıştır.</p>
+                                                </div>
                                             </div>
+                                            <Button
+                                                variant="primary"
+                                                size="sm"
+                                                onClick={() => {
+                                                    const fid = selectedPlan.findingId;
+                                                    setSelectedPlan(null);
+                                                    window.location.href = `/audit/findings/${fid}`;
+                                                }}
+                                                leftIcon={<Eye size={14} />}
+                                                className="whitespace-nowrap"
+                                            >
+                                                Bulguyu Gör →
+                                            </Button>
                                         </div>
-                                        <Button
-                                            variant="danger"
-                                            size="sm"
-                                            onClick={() => {
-                                                sessionStorage.setItem('newFindingFromSampling', JSON.stringify({
-                                                    auditId: selectedPlan.auditId,
-                                                    deviations: selectedPlan.deviationsFound,
-                                                    title: selectedPlan.title
-                                                }));
-                                                setSelectedPlan(null);
-                                                window.location.href = `/audit/findings`;
-                                            }}
-                                            leftIcon={<AlertCircle size={14} />}
-                                            className="whitespace-nowrap"
-                                        >
-                                            Bulgu Oluştur →
-                                        </Button>
-                                    </div>
+                                    ) : (
+                                        <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <AlertTriangle size={18} className="text-rose-600" />
+                                                <div>
+                                                    <p className="text-sm font-semibold text-rose-800">{selectedPlan.deviationsFound} sapma tespit edildi</p>
+                                                    <p className="text-xs text-rose-600">Bu örneklem sonucuna dayalı bir bulgu oluşturabilirsiniz.</p>
+                                                </div>
+                                            </div>
+                                            <Button
+                                                variant="danger"
+                                                size="sm"
+                                                onClick={async () => {
+                                                    try {
+                                                        const finding = await auditApi.convertSampleToFinding(selectedPlan.id);
+                                                        showToast('Örneklem sapmasından taslak bulgu başarıyla oluşturuldu.', 'success');
+                                                        setSelectedPlan(null);
+                                                        if (finding?.id) {
+                                                            window.location.href = `/audit/findings/${finding.id}`;
+                                                        } else {
+                                                            window.location.href = `/audit/findings`;
+                                                        }
+                                                    } catch (err: any) {
+                                                        showToast(err?.message || 'Örneklem bulguya dönüştürülemedi.', 'error');
+                                                    }
+                                                }}
+                                                leftIcon={<AlertCircle size={14} />}
+                                                className="whitespace-nowrap"
+                                            >
+                                                Bulgu Oluştur →
+                                            </Button>
+                                        </div>
+                                    )
                                 )}
 
                                 {/* Test Sonuçları Girişi Formu */}
@@ -858,7 +1004,7 @@ function SamplingPageContent() {
                                         
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="form-group">
-                                                <label className="form-label text-xs">Bulunan Sapma Sayısı</label>
+                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Bulunan Sapma Sayısı</label>
                                                 <FormInput
                                                     type="number"
                                                     min="0"
@@ -884,7 +1030,7 @@ function SamplingPageContent() {
                                         </div>
 
                                         <div className="form-group">
-                                            <label className="form-label text-xs">Test Değerlendirme Özeti ve Karar Gerekçesi</label>
+                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Test Değerlendirme Özeti ve Karar Gerekçesi</label>
                                             <FormTextarea
                                                 className="form-input min-h-[100px] text-sm resize-none"
                                                 placeholder="İnceleme sonuçlarını ve sapmaların nedenlerini buraya yazınız..."
@@ -960,7 +1106,7 @@ function SamplingPageContent() {
                                 />
                             </div>
                             <div className="form-group">
-                                <label className="form-label">Popülasyon Tanımı *</label>
+                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Popülasyon Tanımı *</label>
                                 <FormInput
                                     type="text"
                                     className="form-input"
@@ -971,7 +1117,7 @@ function SamplingPageContent() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="form-group">
-                                    <label className="form-label">Popülasyon Büyüklüğü (N)</label>
+                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Popülasyon Büyüklüğü (N)</label>
                                     <FormInput
                                         type="number"
                                         className="form-input"
@@ -1002,7 +1148,7 @@ function SamplingPageContent() {
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label className="form-label">Hata Payı %</label>
+                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Hata Payı %</label>
                                     <FormInput
                                         type="number"
                                         step="0.1"
@@ -1012,7 +1158,7 @@ function SamplingPageContent() {
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label className="form-label text-xs uppercase font-bold text-primary">Örneklem (n)</label>
+                                    <label className="form-label text-xs font-bold text-primary">Örneklem (n)</label>
                                     <div className="flex gap-2">
                                         <FormInput
                                             type="number"
@@ -1020,25 +1166,27 @@ function SamplingPageContent() {
                                             value={editingPlan.sampleSize}
                                             onChange={(e) => setEditingPlan({ ...editingPlan, sampleSize: parseInt(e.target.value) || 0 })}
                                         />
-                                        <button
-                                            title="Küçük Hesapla"
-                                            onClick={() => {
-                                                // Trigger local calculation
-                                                const zScores: Record<number, number> = { 90: 1.645, 95: 1.96, 99: 2.576 };
-                                                const z = zScores[editingPlan.confidenceLevel] || 1.96;
-                                                const p = 0.5; // Worst case
-                                                const e = editingPlan.errorRate / 100;
-                                                let n = Math.ceil((z * z * p * (1 - p)) / (e * e));
-                                                if (editingPlan.populationSize > 0) {
-                                                    n = Math.ceil(n / (1 + ((n - 1) / editingPlan.populationSize)));
-                                                }
-                                                setEditingPlan({ ...editingPlan, sampleSize: Math.max(n, 1) });
-                                            }}
-                                            className="bg-primary text-white p-2 rounded-lg hover:bg-primary-dark transition-colors flex items-center justify-center"
-                                            type="button"
-                                        >
-                                            <RefreshCw size={16} />
-                                        </button>
+                                        <Tooltip content="Örneklem Büyüklüğünü Hesapla">
+                                            <button
+                                                aria-label="Örneklem Büyüklüğünü Hesapla"
+                                                onClick={() => {
+                                                    // Trigger local calculation
+                                                    const zScores: Record<number, number> = { 90: 1.645, 95: 1.96, 99: 2.576 };
+                                                    const z = zScores[editingPlan.confidenceLevel] || 1.96;
+                                                    const p = 0.5; // Worst case
+                                                    const e = editingPlan.errorRate / 100;
+                                                    let n = Math.ceil((z * z * p * (1 - p)) / (e * e));
+                                                    if (editingPlan.populationSize > 0) {
+                                                        n = Math.ceil(n / (1 + ((n - 1) / editingPlan.populationSize)));
+                                                    }
+                                                    setEditingPlan({ ...editingPlan, sampleSize: Math.max(n, 1) });
+                                                }}
+                                                className="bg-primary text-white p-2 rounded-lg hover:bg-primary-dark transition-colors flex items-center justify-center"
+                                                type="button"
+                                            >
+                                                <RefreshCw size={16} />
+                                            </button>
+                                        </Tooltip>
                                     </div>
                                 </div>
                             </div>
@@ -1100,11 +1248,155 @@ function SamplingPageContent() {
                         setShowAdvancedModal(false);
                         loadData();
                     } catch (e: any) {
-                        showToast(e.message || 'Örneklem oluşturulamadı', 'error');
+                        showToast(e.message || 'Örneklem oluşturulamadı.', 'error');
                     }
                 }}
             />
-        </div >
+
+            {/* Tasarruf Finansman Canlı Veritabanından Örneklem Çekme Modalı */}
+            <Modal
+                isOpen={showDbModal}
+                onClose={() => setShowDbModal(false)}
+                title="Tasarruf Finansman Dönemsel Kural Seti ve Canlı Örneklem Motoru"
+                size="xl"
+                footer={
+                    <div className="flex justify-end w-full gap-3">
+                        <Button variant="secondary" onClick={() => setShowDbModal(false)}>İptal</Button>
+                        <Button
+                            variant="primary"
+                            onClick={async () => {
+                                if (!dbSamplingConfig.auditId) {
+                                    showToast('Lütfen bir denetim seçiniz.', 'error');
+                                    return;
+                                }
+                                try {
+                                    await auditApi.generateSampleFromDatabase({
+                                        auditId: dbSamplingConfig.auditId,
+                                        sourceTable: dbSamplingConfig.sourceTable,
+                                        method: dbSamplingConfig.method,
+                                        sampleSize: Number(dbSamplingConfig.sampleSize) || 25,
+                                        statusFilter: dbSamplingConfig.statusFilter || undefined,
+                                        ruleId: dbSamplingConfig.ruleId,
+                                        periodMode: dbSamplingConfig.periodMode,
+                                        onlyViolations: dbSamplingConfig.onlyViolations
+                                    });
+                                    showToast('Canlı veritabanından dönemsel kural kontrollü örneklem ve çalışma kağıdı oluşturuldu.', 'success');
+                                    setShowDbModal(false);
+                                    loadData();
+                                } catch (e: any) {
+                                    showToast(e.message || 'Veritabanından örneklem çekilemedi.', 'error');
+                                }
+                            }}
+                        >
+                            Kural Setini Çalıştır ve Örneklem Oluştur
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800 leading-relaxed">
+                        Sözleşme, teslimat ve tahsilat verileri üzerinde <strong>dönem dönem değişen Tasarruf Finansman kural setleri</strong> (%40 / %45 birikim eşiği, 150 / 180 gün en erken teslim süresi, 120 / 60 ay azami vade, %50 peşin + 4 taksit organizasyon ücreti, 1/3 taksit dengesi, 30.05.2025 tüzel kişi konut/çekiliş yasağı, 14 gün cayma ve 180 gün fesih iadesi) otomatik denetlenerek örneklem ve bulgu taslağı üretilir.
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <CustomSelect
+                            label="İlgili Denetim *"
+                            value={dbSamplingConfig.auditId}
+                            onChange={(val) => setDbSamplingConfig({ ...dbSamplingConfig, auditId: val as string })}
+                            options={audits.map(a => ({ value: a.id, label: a.title }))}
+                            placeholder="Bir denetim seçin..."
+                        />
+                        <CustomSelect
+                            label="Canlı Veri Kaynağı *"
+                            value={dbSamplingConfig.sourceTable}
+                            onChange={(val) => setDbSamplingConfig({ ...dbSamplingConfig, sourceTable: val as 'SOZLESME' | 'TESLIMAT' | 'ODEME', ruleId: 'ALL' })}
+                            options={[
+                                { value: 'SOZLESME', label: 'Tasarruf Finansman Sözleşmeleri (Çekilişli / Serbest Plan)' },
+                                { value: 'TESLIMAT', label: 'Tahsisat ve Teslimat Dosyaları (Konut / Taşıt / Çatılı İş Yeri)' },
+                                { value: 'ODEME', label: 'Taksit, Organizasyon Ücreti ve İade Hareketleri' }
+                            ]}
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <CustomSelect
+                            label="Denetlenecek Tasarruf Finansman Kural Seti"
+                            value={dbSamplingConfig.ruleId}
+                            onChange={(val) => setDbSamplingConfig({ ...dbSamplingConfig, ruleId: val as string })}
+                            options={[
+                                { value: 'ALL', label: 'Tüm Dönemsel Kuralları Tara (Birleşik Kural Denetimi)' },
+                                ...SAVINGS_FINANCE_RULES
+                                    .filter(r => r.sourceTables.includes(dbSamplingConfig.sourceTable))
+                                    .map(r => ({ value: r.id, label: `[${r.code}] ${r.title}` }))
+                            ]}
+                        />
+                        <CustomSelect
+                            label="Dönem Kural Seti Uygulama Modu"
+                            value={dbSamplingConfig.periodMode}
+                            onChange={(val) => setDbSamplingConfig({ ...dbSamplingConfig, periodMode: val as 'AUTO' | 'PRE_2025' | 'POST_2025' })}
+                            options={[
+                                { value: 'AUTO', label: 'Sözleşme İmza Tarihine Göre Otomatik Dönem Kuralı' },
+                                { value: 'PRE_2025', label: '2021 – Mayıs 2025 Dönemi (%40 Birikim / 150 Gün)' },
+                                { value: 'POST_2025', label: '30.05.2025+ Güncel Dönem (%45 Birikim / 180 Gün / Tüzel Yasağı)' }
+                            ]}
+                        />
+                    </div>
+
+                    {(() => {
+                        const activeRule = SAVINGS_FINANCE_RULES.find(r => r.id === dbSamplingConfig.ruleId);
+                        if (!activeRule) return null;
+                        return (
+                            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3 text-xs">
+                                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                                    <span className="font-bold text-slate-800">{activeRule.code} — {activeRule.title}</span>
+                                    <StatusBadge type="risk" value={activeRule.riskLevel} size="sm" />
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div className="p-2.5 bg-white rounded-lg border border-slate-200">
+                                        <div className="font-semibold text-slate-600 mb-1">{activeRule.periodComparison.previousPeriod.periodLabel}</div>
+                                        <div className="text-slate-700">{activeRule.periodComparison.previousPeriod.thresholdSummary}</div>
+                                    </div>
+                                    <div className="p-2.5 bg-amber-50/70 rounded-lg border border-amber-200">
+                                        <div className="font-semibold text-amber-900 mb-1">{activeRule.periodComparison.currentPeriod.periodLabel}</div>
+                                        <div className="text-amber-800">{activeRule.periodComparison.currentPeriod.thresholdSummary}</div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <span className="font-semibold text-slate-700">Denetlenen Değişkenler: </span>
+                                    <span className="text-slate-600">{activeRule.variables.join(' • ')}</span>
+                                </div>
+                                <div className="p-2 bg-red-50 border border-red-100 rounded-lg text-red-800 font-medium">
+                                    <strong>Aykırılık Kuralı:</strong> {activeRule.formulaSummary}
+                                </div>
+                            </div>
+                        );
+                    })()}
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                        <CustomSelect
+                            label="Örnekleme Yöntemi"
+                            value={dbSamplingConfig.method}
+                            onChange={(val) => setDbSamplingConfig({ ...dbSamplingConfig, method: val as string })}
+                            options={SAMPLING_METHODS.map(m => ({ value: m.value, label: m.label }))}
+                        />
+                        <div>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Örneklem Büyüklüğü (n)</label>
+                            <FormInput
+                                type="number"
+                                min="1"
+                                value={dbSamplingConfig.sampleSize}
+                                onChange={(e) => setDbSamplingConfig({ ...dbSamplingConfig, sampleSize: parseInt(e.target.value) || 1 })}
+                            />
+                        </div>
+                        <Checkbox
+                            checked={dbSamplingConfig.onlyViolations}
+                            onChange={(checked) => setDbSamplingConfig({ ...dbSamplingConfig, onlyViolations: checked })}
+                            label="Yalnızca Kurala Aykırı Kayıtları Seç"
+                            className="p-3 rounded-xl border border-slate-200 bg-slate-50 w-full"
+                        />
+                    </div>
+                </div>
+            </Modal>
+        </div>
     );
 }
 

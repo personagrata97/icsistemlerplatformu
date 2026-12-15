@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import {
     Shield, Search, AlertTriangle, FileText, Settings, Clock,
-    Database, Globe, ShieldAlert
+    Database, Globe, ShieldAlert, UserCircle
 } from 'lucide-react';
 export default function SanctionSidebar() {
     const pathname = usePathname();
@@ -25,12 +25,18 @@ export default function SanctionSidebar() {
 
                     {/* 1. GENEL BAKIŞ */}
                     <li>
-                        <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Genel Bakış</div>
+                        <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Genel Bakış</div>
                         <ul className="space-y-1">
                             <li className="nav-item">
                                 <Link href="/sanction" className={`nav-link ${pathname === '/sanction' ? 'active' : ''}`}>
                                     <Shield size={18} />
                                     <span>Yaptırım Kokpiti</span>
+                                </Link>
+                            </li>
+                            <li className="nav-item">
+                                <Link href="/sanction/profile" className={`nav-link ${isActive('/sanction/profile') ? 'active' : ''}`}>
+                                    <UserCircle size={18} />
+                                    <span>Çalışma Alanım</span>
                                 </Link>
                             </li>
                             <li className="nav-item">
@@ -50,7 +56,7 @@ export default function SanctionSidebar() {
 
                     {/* 2. LİSTE YÖNETİMİ */}
                     <li className="pt-1.5 border-t border-gray-100">
-                        <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Yaptırım Listeleri</div>
+                        <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Yaptırım Listeleri</div>
                         <ul className="space-y-1">
                             <li className="nav-item">
                                 <Link href="/sanction/lists/masak" className={`nav-link ${isActive('/sanction/lists/masak') ? 'active' : ''}`}>
@@ -87,7 +93,7 @@ export default function SanctionSidebar() {
 
                     {/* 3. RAPORLAMA & SİSTEM */}
                     <li className="pt-1.5 border-t border-gray-100">
-                        <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Raporlama & Sistem</div>
+                        <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Raporlama & Sistem</div>
                         <ul className="space-y-1">
                             <li className="nav-item">
                                 <Link href="/sanction/reports" className={`nav-link ${isActive('/sanction/reports') ? 'active' : ''}`}>

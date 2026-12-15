@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useAuditTitle } from '@/context/AuditTitleContext';
+import { usePageTitle } from '@/context/PageTitleContext';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 
@@ -20,6 +20,14 @@ export interface PageHeaderProps {
     className?: string;
 }
 
+const MODULE_PREFIX_REGEX = /^(Teftiş Kurulu Müdürlüğü|İç Kontrol ve Uyum Müdürlüğü|Risk Yönetimi Müdürlüğü|Uyum Birimi|Birim Portalı)\s*[—–-]\s*/i;
+
+function normalizePageSubtitle(subtitle?: string): string | undefined {
+    if (!subtitle) return undefined;
+    const cleaned = subtitle.replace(MODULE_PREFIX_REGEX, '').replace(/\s*—\s*/g, ' - ').trim();
+    return cleaned || undefined;
+}
+
 export default function PageHeader({
     title,
     subtitle,
@@ -29,12 +37,13 @@ export default function PageHeader({
     badge,
     className = ''
 }: PageHeaderProps) {
-    const { setTitle, setSubtitle } = useAuditTitle();
+    const { setTitle, setSubtitle } = usePageTitle();
+    const normalizedSubtitle = normalizePageSubtitle(subtitle);
 
     useEffect(() => {
         setTitle(title);
-        setSubtitle(subtitle);
-    }, [title, subtitle, setTitle, setSubtitle]);
+        setSubtitle(normalizedSubtitle);
+    }, [title, normalizedSubtitle, setTitle, setSubtitle]);
 
     const hasBreadcrumb = breadcrumb && breadcrumb.length > 0;
     const hasActions = Boolean(actions);

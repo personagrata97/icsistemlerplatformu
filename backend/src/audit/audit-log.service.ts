@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import * as crypto from 'crypto';
+import { computeAuditLogHash } from '../common/audit-log-chain.util';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+
+const ALLOWED_LOG_SORT_FIELDS = new Set(['date', 'action', 'user', 'targetType', 'id']);
 
 @Injectable()
 export class AuditLogService {
@@ -17,19 +19,26 @@ export class AuditLogService {
         if (params?.category) where.targetType = params.category;
         if (params?.action) where.action = params.action;
 
+        const safeSortBy = sortBy && ALLOWED_LOG_SORT_FIELDS.has(sortBy) ? sortBy : undefined;
+        const safeSortDir = sortDir === 'asc' ? 'asc' : 'desc';
+
         const [logs, total] = await Promise.all([
             this.prisma.auditLog.findMany({
                 where,
                 skip,
                 take,
-                orderBy: sortBy ? { [sortBy]: sortDir } : { date: 'desc' }
+                orderBy: safeSortBy ? { [safeSortBy]: safeSortDir } : { date: 'desc' }
             }),
             this.prisma.auditLog.count({ where })
         ]);
 
-        const users = await this.prisma.user.findMany({
-            select: { id: true, displayName: true, username: true }
-        });
+        const candidateUserIds = Array.from(new Set(logs.map(l => l.user).filter(Boolean)));
+        const users = candidateUserIds.length > 0
+            ? await this.prisma.user.findMany({
+                where: { id: { in: candidateUserIds } },
+                select: { id: true, displayName: true, username: true }
+            })
+            : [];
         const userMap = new Map(users.map(u => [u.id, u.displayName || u.username]));
         
         const items = logs.map(log => ({
@@ -89,7 +98,7 @@ export class AuditLogService {
 
             return buildPaginatedResponse(items, total, page, pageSize);
         } catch (e) {
-            this.logger.error('Bildirimler alinamadi', e);
+            this.logger.error('Bildirimler alınamadı', e);
             return buildPaginatedResponse([], 0, page, pageSize);
         }
     }
@@ -151,7 +160,7 @@ export class AuditLogService {
      * ÖNEMLI: Hash formülü PrismaService WORM middleware ile BİREBİR AYNI olmalıdır:
      *   hashInput = previousHash + JSON.stringify(logData)
      */
-    async verifyLogIntegrity(): Promise<{ valid: boolean; brokenAt?: string; totalChecked: number; skippedLegacy: number }> {
+    async verifyLogIntegrity(): Promise<{ valid: boolean; brokenAt?: string; brokenCount: number; totalChecked: number; skippedLegacy: number }> {
         const logs = await this.prisma.auditLog.findMany({
             orderBy: { id: 'asc' },
         });
@@ -159,47 +168,35 @@ export class AuditLogService {
         let previousHash = '0';
         let totalChecked = 0;
         let skippedLegacy = 0;
+        let brokenCount = 0;
+        let brokenAt: string | undefined;
 
         for (const log of logs) {
             if (!log.hash || log.hash === '0') {
-                // Hash'siz eski kayıtları atla
                 skippedLegacy++;
                 continue;
             }
 
-            // previousHash doğrulaması: kaydedilen previousHash, beklenen previousHash ile eşleşmeli
-            if (log.previousHash && log.previousHash !== previousHash) {
-                this.logger.error(`Log zinciri kopuk: ID ${log.id}, beklenen previousHash: ${previousHash.substring(0, 8)}..., kayıtlı: ${log.previousHash?.substring(0, 8)}...`);
-                return { valid: false, brokenAt: log.id, totalChecked, skippedLegacy };
-            }
+            const prevInvalid = !log.previousHash || log.previousHash !== previousHash;
+            const expectedHash = computeAuditLogHash(previousHash, log);
+            const contentInvalid = expectedHash !== log.hash;
 
-            // WORM middleware ile BİREBİR AYNI logData yapısı
-            const logData = {
-                user: log.user || 'System',
-                action: log.action,
-                details: log.details,
-                targetType: log.targetType || 'General',
-                targetId: log.targetId,
-                auditId: log.auditId,
-                changeData: log.changeData,
-                ipAddress: log.ipAddress
-            };
-
-            // WORM middleware ile BİREBİR AYNI hash formülü
-            const hashInput = previousHash + JSON.stringify(logData);
-            const calculatedHash = crypto.createHash('sha256').update(hashInput).digest('hex');
-
-            if (calculatedHash !== log.hash) {
-                this.logger.error(`Log bütünlüğü bozuk: ID ${log.id}. Hesaplanan: ${calculatedHash.substring(0, 8)}..., kayıtlı: ${log.hash.substring(0, 8)}...`);
-                return { valid: false, brokenAt: log.id, totalChecked, skippedLegacy };
+            if (prevInvalid || contentInvalid) {
+                brokenCount++;
+                if (!brokenAt) {
+                    brokenAt = log.id;
+                    this.logger.error(`Log bütünlüğü bozuk: ID ${log.id} (${prevInvalid ? 'previousHash kopuk' : 'içerik hash uyuşmazlığı'}).`);
+                }
             }
 
             previousHash = log.hash;
             totalChecked++;
         }
 
-        this.logger.log(`Log bütünlük doğrulaması tamamlandı: ${totalChecked} kayıt kontrol edildi, ${skippedLegacy} eski kayıt atlandı.`);
-        return { valid: true, totalChecked, skippedLegacy };
+        if (brokenCount === 0) {
+            this.logger.log(`Log bütünlük doğrulaması tamamlandı: ${totalChecked} kayıt kontrol edildi, ${skippedLegacy} eski kayıt atlandı.`);
+        }
+        return { valid: brokenCount === 0, brokenAt, brokenCount, totalChecked, skippedLegacy };
     }
 
     /**
@@ -207,7 +204,7 @@ export class AuditLogService {
      * Tüm logların hash'lerini sıfırdan yeniden hesaplar ve günceller.
      * WORM middleware ile BİREBİR AYNI formül kullanılır.
      */
-    async repairLogChain(): Promise<{ repaired: number; total: number }> {
+    async repairLogChain(actor?: string): Promise<{ repaired: number; total: number }> {
         const logs = await this.prisma.auditLog.findMany({
             orderBy: { id: 'asc' },
         });
@@ -216,21 +213,8 @@ export class AuditLogService {
         let repaired = 0;
 
         for (const log of logs) {
-            const logData = {
-                user: log.user || 'System',
-                action: log.action,
-                details: log.details,
-                targetType: log.targetType || 'General',
-                targetId: log.targetId,
-                auditId: log.auditId,
-                changeData: log.changeData,
-                ipAddress: log.ipAddress
-            };
+            const calculatedHash = computeAuditLogHash(previousHash, log);
 
-            const hashInput = previousHash + JSON.stringify(logData);
-            const calculatedHash = crypto.createHash('sha256').update(hashInput).digest('hex');
-
-            // Eğer mevcut hash yanlışsa veya yoksa, düzelt
             if (log.hash !== calculatedHash || log.previousHash !== previousHash) {
                 await this.prisma.auditLog.update({
                     where: { id: log.id },
@@ -245,7 +229,17 @@ export class AuditLogService {
             previousHash = calculatedHash;
         }
 
-        this.logger.log(`Log zinciri onarıldı: ${repaired}/${logs.length} kayıt düzeltildi.`);
+        const actorLabel = actor || 'Sistem Yöneticisi';
+        this.logger.warn(`[WORM_CHAIN_REPAIR] Log zinciri onarıldı (${actorLabel}): ${repaired}/${logs.length} kayıt yeniden hesaplandı.`);
+        if (repaired > 0) {
+            await this.createLog({
+                user: actorLabel,
+                action: 'WORM_ZINCIR_ONARIMI',
+                details: `Denetim izi hash zinciri yönetici onayıyla yeniden doğrulandı/onarıldı (${repaired}/${logs.length} kayıt).`,
+                targetType: 'AuditLog',
+                targetId: 'CHAIN_REPAIR'
+            });
+        }
         return { repaired, total: logs.length };
     }
     async getAuditHistory(auditId: string) {

@@ -60,7 +60,7 @@ export class LdapService {
             });
 
             client.on('error', (err: any) => {
-                this.logger.error(`LDAP baglanti hatasi: ${err.message}`);
+                this.logger.error(`LDAP bağlantı hatası: ${err.message}`);
                 client.destroy();
                 resolve(false);
             });
@@ -68,12 +68,12 @@ export class LdapService {
             client.bind(upn, password, (err: any) => {
                 if (err) {
                     this.logger.warn(
-                        `LDAP dogrulama basarisiz (${username}): ${err.message}`
+                        `LDAP doğrulama başarısız (${username}): ${err.message}`
                     );
                     client.unbind(() => {});
                     resolve(false);
                 } else {
-                    this.logger.log(`LDAP dogrulama basarili: ${username}`);
+                    this.logger.log(`LDAP doğrulama başarılı: ${username}`);
                     client.unbind(() => {});
                     resolve(true);
                 }

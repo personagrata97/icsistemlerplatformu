@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Calendar, CheckCircle, Clock } from 'lucide-react';
+import SectionCard from '@/components/ui/SectionCard';
 import { formatDate } from '@/lib/audit-utils';
 
 interface AuditGanttChartProps {
@@ -19,8 +20,10 @@ const AuditGanttChart: React.FC<AuditGanttChartProps> = ({ auditData }) => {
         return null; // Yeterli tarih verisi yok
     }
 
-    const actualStart = auditData.actualStartDate ? new Date(auditData.actualStartDate) : null;
-    const actualEnd = auditData.actualEndDate ? new Date(auditData.actualEndDate) : null;
+    const rawActualStart = auditData.actualStartDate ? new Date(auditData.actualStartDate) : null;
+    const rawActualEnd = auditData.actualEndDate ? new Date(auditData.actualEndDate) : null;
+    const actualStart = rawActualStart && !isNaN(rawActualStart.getTime()) ? rawActualStart : null;
+    const actualEnd = rawActualEnd && !isNaN(rawActualEnd.getTime()) ? rawActualEnd : null;
 
     // Timeline Boundaries
     const minDate = Math.min(plannedStart.getTime(), actualStart ? actualStart.getTime() : plannedStart.getTime());
@@ -43,10 +46,12 @@ const AuditGanttChart: React.FC<AuditGanttChartProps> = ({ auditData }) => {
     const isDelayed = actualEnd && actualEnd > plannedEnd;
 
     return (
-        <div className="card shadow-sm mt-6">
-            <h3 className="text-lg font-semibold mb-6 flex items-center gap-2 text-gray-800">
-                <Calendar size={20} className="text-primary" /> Denetim Takvimi (Planlanan vs Gerçekleşen)
-            </h3>
+        <SectionCard
+            title="Denetim Takvimi (Planlanan ve Gerçekleşen)"
+            icon={<Calendar size={16} />}
+            className="mt-6"
+            compact
+        >
             
             <div className="relative pt-6 pb-12 px-4 border rounded-xl bg-slate-50 shadow-inner">
                 {/* Timeline Axis Line */}
@@ -111,7 +116,7 @@ const AuditGanttChart: React.FC<AuditGanttChartProps> = ({ auditData }) => {
                     </div>
                 )}
             </div>
-        </div>
+        </SectionCard>
     );
 };
 

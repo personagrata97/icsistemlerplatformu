@@ -1,5 +1,6 @@
 import React from 'react';
 import StatCard from '@/components/ui/StatCard';
+import SectionCard from '@/components/ui/SectionCard';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
     PieChart, Pie, Cell, AreaChart, Area
@@ -91,16 +92,16 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
                 {/* Outcome Analysis */}
-                <div className="lg:col-span-2 bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-                    <div className="flex justify-between items-center mb-6">
-                        <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
-                            <CheckCircle2 size={18} className="text-green-600" />
-                            Kapanış & Sonuç Analizi
-                        </h3>
-                        <div className="flex gap-2 text-xs">
-                            <span className="px-2 py-1 bg-green-50 text-green-700 rounded border border-green-100">Kapatılan: {stats.closedReports}</span>
-                        </div>
-                    </div>
+                <SectionCard
+                    title="Kapanış ve Sonuç Analizi"
+                    icon={<CheckCircle2 size={16} />}
+                    className="lg:col-span-2"
+                    actions={
+                        <span className="px-2.5 py-1 bg-green-50 text-green-700 rounded-md border border-green-100 text-xs font-semibold">
+                            Kapatılan: {stats.closedReports}
+                        </span>
+                    }
+                >
                     <div className="h-64 w-full">
                         {outcomeData.length > 0 ? (
                             <ResponsiveContainer width="100%" height="100%">
@@ -129,14 +130,13 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                             </div>
                         )}
                     </div>
-                </div>
+                </SectionCard>
 
                 {/* Category Breakdown */}
-                <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-                    <h3 className="text-base font-bold text-gray-800 mb-6 flex items-center gap-2">
-                        <ShieldAlert size={18} className="text-indigo-600" />
-                        Kategori Dağılımı
-                    </h3>
+                <SectionCard
+                    title="Kategori Dağılımı"
+                    icon={<ShieldAlert size={16} />}
+                >
                     <div className="h-64 w-full">
                         {categoryData.length > 0 ? (
                             <ResponsiveContainer width="100%" height="100%">
@@ -164,7 +164,7 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                             </div>
                         )}
                     </div>
-                </div>
+                </SectionCard>
 
             </div>
         </div>

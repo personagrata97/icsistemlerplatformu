@@ -37,7 +37,7 @@ export class AuditRiskService {
                     },
                     isDeleted: false,
                     status: {
-                        notIn: ['Tamamlandı', 'Kapatıldı', 'Risk Kabul Edildi', 'İptal Edildi']
+                        notIn: ['Tamamlandı', 'Kapalı', 'Kapatıldı', 'Risk Kabul Edildi', 'Denetim Esnasında Giderildi', 'İptal', 'İptal Edildi', 'Silindi']
                     }
                 },
                 select: { risk: true, controlId: true }
@@ -64,7 +64,7 @@ export class AuditRiskService {
                         ]
                     },
                     isDeleted: false,
-                    status: 'Kapatıldı'
+                    status: { in: ['Tamamlandı', 'Kapalı', 'Kapatıldı', 'Denetim Esnasında Giderildi'] }
                 },
                 select: { risk: true }
             });
@@ -164,7 +164,7 @@ export class AuditRiskService {
                 testPenalty += cosoControlTests.length * controlPenaltyWeight;
             }
 
-            // --- IIA 2010 ENTEGRASYONU: MEVZUAT & RİSK MOTORU ALARMLARI ---
+            // --- MEVZUAT & RİSK MOTORU ALARMLARI ENTEGRASYONU ---
             let riskPenaltyWeight = 15;
             const riskParam = await this.prisma.auditParameter.findUnique({ where: { code: 'RISK_RED_WEIGHT' } }).catch(() => null);
             if (riskParam) riskPenaltyWeight = parseInt(riskParam.value, 10);
@@ -191,7 +191,10 @@ export class AuditRiskService {
             });
 
             for (const log of activeRiskLogs) {
-                if (log.details?.includes(targetUnitId) || log.details?.includes('RED') || log.details?.includes('LİMİT İHLALİ')) {
+                const details = log.details || '';
+                const matchesUnit = details.includes(targetUnitId) || (unit.name && details.includes(unit.name));
+                const isSevere = details.includes('RED') || details.includes('LİMİT İHLALİ') || details.includes('KRİTİK');
+                if (matchesUnit && isSevere) {
                     riskAlertPenalty += 15;
                 }
             }

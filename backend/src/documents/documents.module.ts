@@ -16,7 +16,7 @@ import { PharosModule } from '../pharos/pharos.module';
         PharosModule,
     ],
     controllers: [DocumentsController],
-    providers: [DocumentsService, PrismaService],
+    providers: [DocumentsService],
     exports: [DocumentsService],
 })
 export class DocumentsModule { }

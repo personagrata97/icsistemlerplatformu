@@ -17,6 +17,9 @@ import Tooltip from '@/components/ui/Tooltip';
 import Link from 'next/link';
 
 import PageHeader from '@/components/ui/PageHeader';
+import SectionHeader from '@/components/ui/SectionHeader';
+import Alert from '@/components/ui/Alert';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 // KPI kod → Türkçe açıklama haritası
 const KPI_LABELS: Record<string, string> = {
@@ -30,7 +33,7 @@ const KPI_LABELS: Record<string, string> = {
     'KONSANTRASYON_VADE': 'Vade Yoğunlaşması',
     'KONSANTRASYON_TUZEL': 'Tüzel Kişi Yoğunlaşması',
     'FINANSMAN_LIMITI': 'Toplam Finansman Limiti',
-    'OZKAYNAK_YETERLILIK': 'Özkaynak Yeterlilik Oranı',
+    'OZKAYNAK_YETERLILIK': 'Öz Kaynak Yeterlilik Oranı',
     'KONSANTRASYON_RISK_GRUBU': 'Risk Grubu Yoğunlaşması',
 };
 
@@ -40,17 +43,17 @@ const KPI_TOOLTIPS: Record<string, string> = {
     'LCR': 'Mevzuat Dayanağı: 28 Kasım 2025 tarih ve 33091 sayılı Resmî Gazete\'de yayımlanan Tasarruf Finansman Şirketlerinin Likidite Yeterlilik Oranının Hesaplanmasına İlişkin Tebliğ (Md. 4). Haftalık basit aritmetik ortalama asgari limit: %100.',
     'IPTAL_ORANI': 'Mevzuat Dayanağı: 6361 Sayılı Kanun (Md. 39/A - Tasarruf Finansman Sözleşmesinden Cayma ve Fesih Hakları). Müşterinin ilk 14 günde cayma ve sonrasında fesih haklarının kullanımı izleme oranı.',
     'TESLIMAT_BASKI': 'Mevzuat Dayanağı: Tasarruf Finansman Şirketlerinin Kuruluş ve Faaliyet Esasları Hakkında Yönetmelik (Md. 20 - Fon Havuzu Yönetimi). Gelecek 12 aylık teslimat taahhütlerinin fon havuzuna oranı.',
-    'TESLIMAT_YUKUMLULUGU': 'Mevzuat Dayanağı: BDDK Tasarruf Finansman Faaliyet Esasları. 30 gün içinde teslim edilmesi gereken sözleşmelerin toplam finansman yükümlülüğü (₺).',
+    'TESLIMAT_YUKUMLULUGU': 'Mevzuat Dayanağı: Tasarruf Finansman Faaliyet Esasları Yönetmeliği. 30 gün içinde teslim edilmesi gereken sözleşmelerin toplam finansman yükümlülüğü (₺).',
     'DPD_DAGILIM': 'Mevzuat Dayanağı: TFRS 9 Finansal Araçlar Standardı. Alacakların gecikme günlerine (Days Past Due - DPD) göre sınıflandırılması ve karşılık hesabı.',
-    'KONSANTRASYON_BOLGE': 'Mevzuat Dayanağı: BDDK Risk Yönetimi ve İç Kontrol Tebliği. Tek bir coğrafi bölgedeki en yüksek portföy yoğunlaşması. Alarm sınırı: %30.',
-    'KONSANTRASYON_VADE': 'Mevzuat Dayanağı: BDDK Vade Riski Yönetim Rehberi. Tek bir vade grubundaki en yüksek portföy yoğunlaşması.',
+    'KONSANTRASYON_BOLGE': 'Mevzuat Dayanağı: Risk Yönetimi ve İç Kontrol Esasları. Tek bir coğrafi bölgedeki en yüksek portföy yoğunlaşması. Alarm sınırı: %30.',
+    'KONSANTRASYON_VADE': 'Mevzuat Dayanağı: Vade Riski Yönetim Rehberi. Tek bir vade grubundaki en yüksek portföy yoğunlaşması.',
     'KONSANTRASYON_TUZEL': 'Mevzuat Dayanağı: Tasarruf Finansman Şirketlerinin Kuruluş ve Faaliyet Esasları Hakkında Yönetmelik (Md. 15 - Finansman Sınırları). Tek bir tüzel kişiye verilebilecek finansman sınırları ve konsantrasyon takibi.',
-    'FINANSMAN_LIMITI': 'Mevzuat Dayanağı: Tasarruf Finansman Şirketlerinin Kuruluş ve Faaliyet Esasları Hakkında Yönetmelik (Md. 22). Toplam finansman tutarı, tasarruf fon havuzu ile özkaynakları toplamının %200\'ünü aşamaz.',
-    'OZKAYNAK_YETERLILIK': 'Mevzuat Dayanağı: Tasarruf Finansman Şirketlerinin Kuruluş ve Faaliyet Esasları Hakkında Yönetmelik. Özkaynağın, toplam sözleşme tutarına oranı asgari %3 olmalıdır.',
+    'FINANSMAN_LIMITI': 'Mevzuat Dayanağı: Tasarruf Finansman Şirketlerinin Kuruluş ve Faaliyet Esasları Hakkında Yönetmelik (Md. 22). Toplam finansman tutarı, tasarruf fon havuzu ile öz kaynakları toplamının %200\'ünü aşamaz.',
+    'OZKAYNAK_YETERLILIK': 'Mevzuat Dayanağı: Tasarruf Finansman Şirketlerinin Kuruluş ve Faaliyet Esasları Hakkında Yönetmelik. Öz Kaynağın, toplam sözleşme tutarına oranı asgari %3 olmalıdır.',
     'KONSANTRASYON_RISK_GRUBU': 'Mevzuat Dayanağı: Tasarruf Finansman Şirketlerinin Kuruluş ve Faaliyet Esasları Hakkında Yönetmelik (Aralık 2023 değişikliği). İlişkili kişi ve ortaklıklardan oluşan risk grubunun toplam yoğunlaşma takibi.',
 };
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+const { API_BASE_URL: API_BASE } = require('@/lib/config');
 
 function RiskCockpitPageContent() {
     const { showToast } = useToast();
@@ -166,7 +169,7 @@ function RiskCockpitPageContent() {
             showToast(`${label} Excel raporu indirildi`, 'success');
         } catch (error) {
             console.error('Rapor üretilirken hata:', error);
-            showToast('Rapor üretilirken hata oluştu. Backend bağlantısını kontrol edin.', 'error');
+            showToast(getUserErrorMessage(error, 'Rapor üretilirken hata oluştu. Backend bağlantısını kontrol edin.'), 'error');
         }
     };
 
@@ -199,7 +202,7 @@ function RiskCockpitPageContent() {
                                 </p>
 
                                 <div className="bg-white/60 rounded-xl p-4 mb-4 border border-blue-100">
-                                    <h4 className="text-xs font-bold text-blue-500 uppercase tracking-widest mb-3">Hangi Verilere İhtiyaç Var?</h4>
+                                    <h4 className="text-xs font-semibold text-blue-700 mb-3">Hangi Verilere İhtiyaç Var?</h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-blue-800">
                                         <div className="flex items-center gap-2"><ArrowRight size={12} className="shrink-0" /> Müşteri bilgileri (ad, segment, bölge, şube)</div>
                                         <div className="flex items-center gap-2"><ArrowRight size={12} className="shrink-0" /> Sözleşme bilgileri (tutar, vade, başlangıç tarihi)</div>
@@ -211,7 +214,7 @@ function RiskCockpitPageContent() {
                                 </div>
 
                                 <div className="bg-white/60 rounded-xl p-4 mb-4 border border-blue-100">
-                                    <h4 className="text-xs font-bold text-blue-500 uppercase tracking-widest mb-3">Otomatik Hesaplanan Risk Göstergeleri</h4>
+                                    <h4 className="text-xs font-semibold text-blue-700 mb-3">Otomatik Hesaplanan Risk Göstergeleri</h4>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm text-blue-800">
                                         <div className="flex items-center gap-2"><BarChart3 size={12} className="shrink-0 text-blue-400" /> Takipteki Alacak (NPL)</div>
                                         <div className="flex items-center gap-2"><BarChart3 size={12} className="shrink-0 text-blue-400" /> Likidite Yeterlilik (LYO)</div>
@@ -270,10 +273,10 @@ function RiskCockpitPageContent() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    <Tooltip content="BDDK Likidite Yeterlilik Oranı haftalık raporunu CSV olarak indirir" position="bottom">
+                    <Tooltip content="Likidite Yeterlilik Oranı haftalık raporunu Excel olarak indirir" position="bottom">
                         <Button variant="secondary" onClick={() => handleExportBddk('lyo')} leftIcon={<Download size={16} />} className="bg-white">Likidite Raporu</Button>
                     </Tooltip>
-                    <Tooltip content="BDDK Takipteki Alacak aylık raporunu CSV olarak indirir" position="bottom">
+                    <Tooltip content="Takipteki Alacak aylık raporunu Excel olarak indirir" position="bottom">
                         <Button variant="secondary" onClick={() => handleExportBddk('npl')} leftIcon={<Download size={16} />} className="bg-white">Takip Raporu</Button>
                     </Tooltip>
                     <Button variant="secondary" onClick={() => setIsLimitsModalOpen(true)} leftIcon={<ShieldCheck size={16} />} className="bg-white">
@@ -287,15 +290,16 @@ function RiskCockpitPageContent() {
 
             {/* 2. ÖZET KPI KARTLARI */}
             <div>
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                        <Activity className="w-5 h-5 text-primary" />
-                        <h3 className="text-lg font-bold text-gray-900">Risk Göstergeleri</h3>
-                    </div>
-                    <Link href="/risk/scenarios" className="text-sm text-primary font-semibold hover:underline flex items-center gap-1">
-                        Senaryo Analizi <ArrowRight size={14} />
-                    </Link>
-                </div>
+                <SectionHeader
+                    variant="plain"
+                    title="Risk Göstergeleri"
+                    icon={Activity}
+                    rightContent={
+                        <Link href="/risk/scenarios" className="text-sm text-primary font-semibold hover:underline flex items-center gap-1">
+                            Senaryo Analizi <ArrowRight size={14} />
+                        </Link>
+                    }
+                />
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {riskData.map((kpi: any, idx: number) => {

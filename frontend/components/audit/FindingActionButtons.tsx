@@ -44,8 +44,8 @@ export default function FindingActionButtons({
         items.push({ label: 'Sil', icon: Trash2, onClick: () => onDelete(finding) });
     }
     
-    // Sadece onaylanmış bulgular birime tebliğ edilebilir
-    const canNotify = ['Onaylandı', 'Yeni'].includes(finding.status);
+    // Sadece onaylanmış / tebliğe hazır bulgular birime tebliğ edilebilir
+    const canNotify = ['Onaylandı', 'Tebliğe Hazır'].includes(finding.status);
     if (onNotify && canNotify) {
         items.push({ label: 'Tebliğ Et', icon: Bell, onClick: () => onNotify(finding) });
     }

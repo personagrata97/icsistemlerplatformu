@@ -52,15 +52,17 @@ export function FilterDropdown({
             setIsOpen(false);
         };
 
+        const handleResize = () => setIsOpen(false);
+
         if (isOpen) {
             document.addEventListener('mousedown', handleClickOutside);
-            window.addEventListener('resize', () => setIsOpen(false));
+            window.addEventListener('resize', handleResize);
             window.addEventListener('scroll', handleScroll, true);
         }
 
         return () => {
             document.removeEventListener('mousedown', handleClickOutside);
-            window.removeEventListener('resize', () => setIsOpen(false));
+            window.removeEventListener('resize', handleResize);
             window.removeEventListener('scroll', handleScroll, true);
         };
     }, [isOpen]);
@@ -137,7 +139,7 @@ export function FilterDropdown({
                         )}
                     </div>
 
-                    <div className="space-y-3 overflow-y-auto custom-scrollbar flex-1 pr-1 pl-1 -ml-1">
+                    <div className="space-y-3 overflow-y-auto custom-scrollbar flex-1 px-1.5 py-1 -mx-1.5 -my-1">
                         {children}
                     </div>
 

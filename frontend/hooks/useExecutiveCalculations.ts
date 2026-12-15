@@ -64,14 +64,32 @@ export function useExecutiveCalculations(stats: any) {
                         if (leave.status === 'İptal Edildi') return;
                         const sDate = new Date(leave.startDate);
                         const eDate = new Date(leave.endDate);
-                        if (leave.status === 'Planlandı') pendingLeaves.push({ ...leave, name, staffId: staff.id });
-                        if (now >= sDate && now <= eDate) activeLeaves.push({ name, type: leave.type, eDate, status: leave.status });
-                        else if (sDate > now && (sDate.getTime() - now.getTime()) < 30 * 24 * 60 * 60 * 1000) upcomingLeaves.push({ name, type: leave.type, sDate, eDate, status: leave.status });
+                        if (['Planlandı', 'Beklemede'].includes(leave.status)) {
+                            pendingLeaves.push({
+                                ...leave,
+                                name,
+                                staffId: staff.id,
+                                staffTitle: staff.title || '',
+                                staffDepartment: staff.department || '',
+                                staffRegisterNumber: staff.registerNumber || '',
+                                staffEmail: staff.email || '',
+                            });
+                        }
+                        if (now >= sDate && now <= eDate) activeLeaves.push({ ...leave, name, type: leave.type, eDate, status: leave.status });
+                        else if (sDate > now && (sDate.getTime() - now.getTime()) < 30 * 24 * 60 * 60 * 1000) upcomingLeaves.push({ ...leave, name, type: leave.type, sDate, eDate, status: leave.status });
                     });
                 }
                 if (staff.declarations) {
                     staff.declarations.forEach((decl: any) => {
-                        if (decl.status === 'Bekliyor') pendingDeclarations.push({ ...decl, name, staffId: staff.id });
+                        if (['Bekliyor', 'İnceleme Bekliyor'].includes(decl.status)) {
+                            pendingDeclarations.push({
+                                ...decl,
+                                name,
+                                staffId: staff.id,
+                                staffTitle: staff.title || '',
+                                staffDepartment: staff.department || '',
+                            });
+                        }
                     });
                 }
             });

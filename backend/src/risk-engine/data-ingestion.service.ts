@@ -20,7 +20,7 @@ export class DataIngestionService {
 
     private normalizeKey(key: string): string {
         return key
-            .toLowerCase()
+            .toLocaleLowerCase('tr-TR')
             .replace(/ı/g, 'i')
             .replace(/ş/g, 's')
             .replace(/ğ/g, 'g')
@@ -73,7 +73,7 @@ export class DataIngestionService {
                 field = 'en_yuksek_taksit';
             } else if (normalized.includes('endusuktaksit') || normalized.includes('mintaksit') || normalized.includes('minimumtaksit')) {
                 field = 'en_dusuk_taksit';
-            } else if (normalized.includes('ercenteslim') || normalized.includes('teslimatvadesi') || normalized.includes('teslimatayi') || normalized.includes('teslimayi')) {
+            } else if (normalized.includes('erkenteslim') || normalized.includes('teslimatvadesi') || normalized.includes('teslimatayi') || normalized.includes('teslimayi')) {
                 field = 'teslimat_ayi';
             }
 
@@ -351,15 +351,17 @@ export class DataIngestionService {
         
         for (const data of mappedData) {
             try {
-                // Musteriyi bul veya ad_soyad ile yarat
-                let musteri = await this.prisma.musteri.findFirst({
-                    where: { ad_soyad: String(data.ad_soyad) }
-                });
+                // Müşteriyi önce TCKN ile, yoksa ad_soyad ile bul (farklı müşterilerin yanlış birleşmesini önle)
+                const cleanTckn = data.tc_kimlik ? String(data.tc_kimlik).replace(/\D/g, '') : '';
+                let musteri = cleanTckn
+                    ? await this.prisma.musteri.findFirst({ where: { tckn: cleanTckn } })
+                    : await this.prisma.musteri.findFirst({ where: { ad_soyad: String(data.ad_soyad) } });
 
                 if (!musteri) {
                     musteri = await this.prisma.musteri.create({
                         data: {
                             ad_soyad: data.ad_soyad || 'Bilinmiyor',
+                            tckn: cleanTckn || null,
                             segment: data.segment || 'BİREYSEL',
                             bolge: data.bolge || 'Marmara',
                             sube: data.sube || 'Merkez'
@@ -367,10 +369,15 @@ export class DataIngestionService {
                     });
                 }
 
-                const toplamTutar = Number(data.sozlesme_tutari || 150000);
-                const vade = Number(data.vade || 120);
+                const toplamTutar = Number(data.sozlesme_tutari);
+                const vade = Number(data.vade);
+                if (!Number.isFinite(toplamTutar) || toplamTutar <= 0 || !Number.isFinite(vade) || vade <= 0) {
+                    this.logger.warn(`Geçersiz sözleşme tutarı veya vade nedeniyle satır atlandı: ${data.sozlesme_no || data.ad_soyad}`);
+                    continue;
+                }
                 const taksitTutari = toplamTutar / vade;
-                const baslangicTarihi = data.tarih || new Date();
+                const parsedDate = data.tarih ? new Date(data.tarih) : new Date();
+                const baslangicTarihi = isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
 
                 // Teslimat Planlanan Tarihi hesapla (Başlangıç Tarihi + Vade Ayı)
                 const teslimTarihiPlanlanan = new Date(baslangicTarihi);
@@ -412,8 +419,8 @@ export class DataIngestionService {
                     });
                 }
 
-                // Gecikme hareketi ekleme veya guncelleme
-                if (data.gecikme_gunu || data.kalan_bakiye) {
+                // Gecikme hareketi ekleme, güncelleme veya 0'a sıfırlama
+                if (data.gecikme_gunu !== undefined || data.kalan_bakiye !== undefined) {
                     const existingOdeme = await this.prisma.odemeHareketi.findFirst({
                         where: {
                             sozlesme_id: sozlesme.sozlesme_id,

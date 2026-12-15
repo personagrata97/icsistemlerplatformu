@@ -2,6 +2,7 @@
 import React from 'react';
 import { Menu, LogOut, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import Tooltip from '@/components/ui/Tooltip';
 
 interface RiskHeaderProps {
     title: string;
@@ -53,13 +54,15 @@ export default function RiskHeader({
                 </div>
                 
                 {!hideLogout && (
-                    <button
-                        onClick={logout}
-                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-red-500 group"
-                        title="Çıkış Yap"
-                    >
-                        <LogOut className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                    </button>
+                    <Tooltip content="Çıkış Yap">
+                        <button
+                            onClick={logout}
+                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all focus:outline-none focus:ring-2 focus:ring-red-500 group"
+                            aria-label="Çıkış Yap"
+                        >
+                            <LogOut className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                        </button>
+                    </Tooltip>
                 )}
             </div>
         </header>

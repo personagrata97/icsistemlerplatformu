@@ -6,6 +6,8 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import { FileUpload } from '@/components/ui/FileUpload';
 import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
+import LoadingState from '@/components/ui/LoadingState';
+import SectionHeader from '@/components/ui/SectionHeader';
 import { useToast } from '@/components/Toast';
 import {
     UploadCloud, Plus, Trash2, Filter,
@@ -232,9 +234,7 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                 populationData: parsedData, // En önemli kısım: Array veriyi salt yolluyoruz
                 auditId: auditId
             }, populationFile);
-        } finally {
-            setIsGenerating(false);
-            // On generate success, clear state to avoid pollution on next open
+            // Yalnızca başarılı üretimde state sıfırlanır (hata halinde kullanıcının verisi korunur)
             setStep(1);
             setUploadStatus('idle');
             setMockColumns([]);
@@ -250,6 +250,10 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
             setConfidenceLevel(95);
             setErrorRate(5);
             setAuditId('');
+        } catch (err: any) {
+            showToast(err?.message || 'Örneklem oluşturulurken hata oluştu. Kural ve verileriniz korundu.', 'error');
+        } finally {
+            setIsGenerating(false);
         }
     };
 
@@ -356,25 +360,22 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
             {step === 1 && (
                 <div className="space-y-6 animate-fadeIn">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="form-group">
-                            <CustomSelect
-                                label="İlişkili Denetim *"
-                                value={auditId}
-                                onChange={(val) => setAuditId(val as string)}
-                                options={audits.map(a => ({ value: a.id, label: a.title }))}
-                                placeholder="Bir denetim seçin..."
-                            />
-                        </div>
-                        <div className="form-group">
-                            <label className="form-label">Popülasyon Adı (Hedef Kitle) *</label>
-                            <FormInput
-                                type="text"
-                                className="form-input"
-                                placeholder="Örn: 2026 1. Çeyrek Cayma Kayıtları vb."
-                                value={populationName}
-                                onChange={(e) => setPopulationName(e.target.value)}
-                            />
-                        </div>
+                        <CustomSelect
+                            label="İlişkili Denetim"
+                            required
+                            value={auditId}
+                            onChange={(val) => setAuditId(val as string)}
+                            options={audits.map(a => ({ value: a.id, label: a.title }))}
+                            placeholder="Bir denetim seçin..."
+                        />
+                        <FormInput
+                            label="Popülasyon Adı (Hedef Kitle)"
+                            required
+                            type="text"
+                            placeholder="Örn: 2026 1. Çeyrek Cayma Kayıtları vb."
+                            value={populationName}
+                            onChange={(e) => setPopulationName(e.target.value)}
+                        />
                     </div>
 
                     {uploadStatus === 'idle' ? (
@@ -386,26 +387,23 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                 }
                             }}
                             label="Popülasyon Verisini Yükle"
-                            description="Excel (.xlsx) veya CSV formatında ham veriyi sürükleyin veya seçin. (Maksimum 100MB)"
+                            description="Excel (.xlsx) veya CSV formatında ham veriyi sürükleyin veya seçin"
                             accept=".xlsx,.csv"
                             hideList={true}
                         />
                     ) : (
                         <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center bg-gray-50 transition-colors">
                             {uploadStatus === 'uploading' && (
-                                <div className="flex flex-col items-center py-6">
-                                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mb-4"></div>
-                                    <p className="text-gray-600 font-medium">Veri analiz ediliyor ve kolonlar eşleştiriliyor...</p>
-                                </div>
+                                <LoadingState message="Veri analiz ediliyor ve kolonlar eşleştiriliyor..." className="py-4" />
                             )}
                             {uploadStatus === 'success' && (
                                 <div className="flex flex-col items-center py-6 animate-fadeIn">
-                                    <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-4">
-                                        <CheckCircle2 size={32} />
+                                    <div className="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-3">
+                                        <CheckCircle2 size={24} />
                                     </div>
-                                    <h3 className="text-lg font-bold text-gray-800 mb-1">Veri Başarıyla İşlendi</h3>
-                                    <p className="text-sm text-gray-500 mb-4">{formatNumber(rowCount)} satır ve {mockColumns.length} veri alanı kolonu tespit edildi.</p>
-                                    <p className="text-sm text-green-600 font-medium">Devam etmek için aşağıdaki "İleri" butonunu kullanabilirsiniz.</p>
+                                    <p className="text-[15px] font-bold text-slate-900 mb-1">Veri Başarıyla İşlendi</p>
+                                    <p className="text-sm text-gray-500 mb-3 tabular-nums">{formatNumber(rowCount)} satır ve {mockColumns.length} veri alanı kolonu tespit edildi.</p>
+                                    <p className="text-xs text-green-700 font-semibold">Devam etmek için aşağıdaki &quot;İleri&quot; butonunu kullanabilirsiniz.</p>
                                 </div>
                             )}
                         </div>
@@ -426,17 +424,21 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                     </div>
 
                     <div className="space-y-4">
-                        <div className="flex justify-between items-end mb-2">
-                            <h3 className="font-bold text-gray-800">Aktif Filtre ve Sıralama Kuralları</h3>
-                            <div className="flex gap-2">
-                                <Button variant="secondary" size="sm" onClick={() => addRule('filter')}>
-                                    Filtre Ekle
-                                </Button>
-                                <Button variant="secondary" size="sm" onClick={() => addRule('sort')}>
-                                    Sıralama Ekle
-                                </Button>
-                            </div>
-                        </div>
+                        <SectionHeader
+                            variant="plain"
+                            title="Aktif Filtre ve Sıralama Kuralları"
+                            icon={Filter}
+                            rightContent={
+                                <div className="flex gap-2">
+                                    <Button variant="secondary" size="sm" onClick={() => addRule('filter')}>
+                                        Filtre Ekle
+                                    </Button>
+                                    <Button variant="secondary" size="sm" onClick={() => addRule('sort')}>
+                                        Sıralama Ekle
+                                    </Button>
+                                </div>
+                            }
+                        />
 
                         {rules.length === 0 ? (
                             <div className="text-center py-8 border border-dashed border-gray-300 rounded-xl bg-gray-50">
@@ -453,7 +455,15 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                         <div className="w-1/3">
                                             <CustomSelect
                                                 value={rule.column}
-                                                onChange={(val) => updateRule(rule.id, { column: val as string })}
+                                                onChange={(val) => {
+                                                    const newCol = val as string;
+                                                    const hasChoices = columnValues[newCol] && columnValues[newCol].length > 0 && columnValues[newCol].length <= 100;
+                                                    updateRule(rule.id, {
+                                                        column: newCol,
+                                                        operator: '=',
+                                                        value: hasChoices ? [] : ''
+                                                    });
+                                                }}
                                                 options={mockColumns.map(c => ({ value: c, label: c }))}
                                                 placeholder="Kolon Seç"
                                                 isSearchable={true}
@@ -465,7 +475,14 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                                 <div className="w-1/4">
                                                     <CustomSelect
                                                         value={rule.operator || '='}
-                                                        onChange={(val) => updateRule(rule.id, { operator: val as string })}
+                                                        onChange={(val) => {
+                                                            const nextOp = val as string;
+                                                            const hasChoices = columnValues[rule.column] && columnValues[rule.column].length > 0 && columnValues[rule.column].length <= 100;
+                                                            updateRule(rule.id, {
+                                                                operator: nextOp,
+                                                                value: nextOp === 'between' ? '-' : (hasChoices ? [] : '')
+                                                            });
+                                                        }}
                                                         options={[
                                                             ...(columnTypes[rule.column] === 'numeric' ? [
                                                                 { value: '>', label: 'Büyüktür (>)' },
@@ -531,7 +548,7 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                                         <CustomSelect
                                                             isMulti={true}
                                                             placeholder="Çoklu Değer Seçiniz..."
-                                                            value={rule.value || []}
+                                                            value={Array.isArray(rule.value) ? rule.value : (rule.value ? [String(rule.value)] : [])}
                                                             onChange={(val) => updateRule(rule.id, { value: val })}
                                                             options={columnValues[rule.column].map(val => ({ value: val, label: val }))}
                                                             isSearchable={true}
@@ -541,7 +558,7 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                                             type="text"
                                                             className="form-input text-sm w-full"
                                                             placeholder="Değer..."
-                                                            value={(columnTypes[rule.column] === 'numeric' && (rule.operator === '>' || rule.operator === '<')) ? formatNumber(rule.value as string) : rule.value}
+                                                            value={(columnTypes[rule.column] === 'numeric' && (rule.operator === '>' || rule.operator === '<')) ? formatNumber(Array.isArray(rule.value) ? '' : (rule.value || '')) : (Array.isArray(rule.value) ? rule.value.join(', ') : (rule.value || ''))}
                                                             onChange={(e) => {
                                                                 const isNumeric = columnTypes[rule.column] === 'numeric';
                                                                 const val = (isNumeric && (rule.operator === '>' || rule.operator === '<')) ? parseNumber(e.target.value) : e.target.value;
@@ -682,7 +699,7 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label className="form-label">Hata Payı %</label>
+                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Hata Payı %</label>
                                     <FormInput
                                         type="number"
                                         step="0.5"
@@ -694,7 +711,7 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                             </div>
 
                             <div className="form-group">
-                                <label className="form-label">Alınacak Örneklem Sayısı (n)</label>
+                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Alınacak Örneklem Sayısı (n)</label>
                                 <div className="flex items-center gap-4">
                                     <FormInput
                                         type="range"

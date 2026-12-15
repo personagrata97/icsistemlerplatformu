@@ -1,4 +1,5 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+import { API_BASE_URL as BASE_URL } from './config';
+import { parseApiError } from './error-utils';
 
 const getHeaders = () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
@@ -9,12 +10,11 @@ const getHeaders = () => {
 };
 
 export const organizationApi = {
-    // Get hierarchical organization tree
     getTree: async () => {
         const response = await fetch(`${BASE_URL}/organization/tree`, {
             headers: getHeaders()
         });
-        if (!response.ok) throw new Error('Failed to fetch organization tree');
+        if (!response.ok) throw await parseApiError(response, 'Organizasyon şeması yüklenemedi.');
         return response.json();
     },
 
@@ -31,48 +31,35 @@ export const organizationApi = {
         }
     },
 
-    // Create a new node/unit
     createNode: async (data: { code?: string; name: string; type: string; parentId?: string; sortOrder?: number; isActive?: boolean }) => {
         const response = await fetch(`${BASE_URL}/organization`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data)
         });
-        if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.message || 'Failed to create organization node');
-        }
+        if (!response.ok) throw await parseApiError(response, 'Organizasyon birimi oluşturulamadı.');
         return response.json();
     },
 
-    // Update existing node
-    updateNode: async (id: string, data: { code?: string; name?: string; type?: string; parentId?: string; sortOrder?: number; isActive?: boolean }) => {
+    updateNode: async (id: string, data: { code?: string; name: string; type: string; parentId?: string; sortOrder?: number; isActive?: boolean }) => {
         const response = await fetch(`${BASE_URL}/organization/${id}`, {
             method: 'PUT',
             headers: getHeaders(),
             body: JSON.stringify(data)
         });
-        if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.message || 'Failed to update organization node');
-        }
+        if (!response.ok) throw await parseApiError(response, 'Organizasyon birimi güncellenemedi.');
         return response.json();
     },
 
-    // Delete a node
     deleteNode: async (id: string) => {
         const response = await fetch(`${BASE_URL}/organization/${id}`, {
             method: 'DELETE',
             headers: getHeaders()
         });
-        if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.message || 'Failed to delete organization node');
-        }
+        if (!response.ok) throw await parseApiError(response, 'Organizasyon birimi silinemedi.');
         return response.json();
     },
 
-    // JobTitles API
     getTitles: async (module?: string) => {
         const url = module ? `${BASE_URL}/organization/titles?module=${module}` : `${BASE_URL}/organization/titles`;
         const response = await fetch(url, {
@@ -88,10 +75,7 @@ export const organizationApi = {
             headers: getHeaders(),
             body: JSON.stringify(data)
         });
-        if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.message || 'Failed to create job title');
-        }
+        if (!response.ok) throw await parseApiError(response, 'Unvan oluşturulamadı.');
         return response.json();
     },
 
@@ -101,10 +85,7 @@ export const organizationApi = {
             headers: getHeaders(),
             body: JSON.stringify(data)
         });
-        if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.message || 'Failed to update job title');
-        }
+        if (!response.ok) throw await parseApiError(response, 'Unvan güncellenemedi.');
         return response.json();
     },
 
@@ -113,10 +94,7 @@ export const organizationApi = {
             method: 'DELETE',
             headers: getHeaders()
         });
-        if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.message || 'Failed to delete job title');
-        }
+        if (!response.ok) throw await parseApiError(response, 'Unvan silinemedi.');
         return response.json();
     }
 };

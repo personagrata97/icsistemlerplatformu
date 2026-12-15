@@ -1,9 +1,10 @@
 import React from 'react';
 import { ShieldAlert, User, Clock, Database, Activity, FileText, X, Lock, ArrowLeft, Info, CheckCircle } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import DataTable from '@/components/ui/DataTable';
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
-import { formatDateTime } from '@/lib/audit-utils';
+import { formatDateTime, formatAuditActionLabel, translateLogKey } from '@/lib/audit-utils';
 
 export interface AuditLog {
     id: string;
@@ -46,6 +47,7 @@ export const TYPE_ICONS: Record<string, React.ReactNode> = {
     system: <Database size={14} />
 };
 
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { checkRole, ROLES } from '@/lib/auth-constants';
 
@@ -72,15 +74,23 @@ export function StatCard({ title, value, icon, color, bg, onClick, className }: 
 
 export function AccessDenied() {
     const { hasRole } = useAuth();
+    const pathname = usePathname();
     const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const returnUrl = isUnit ? '/audit/unit' : '/audit';
-    const returnLabel = isUnit ? "Birim Portalı'na Dön" : "Ana Panele Dön";
+    const currentMod = pathname?.startsWith('/control')
+        ? 'control'
+        : pathname?.startsWith('/risk')
+        ? 'risk'
+        : pathname?.startsWith('/audit')
+        ? 'audit'
+        : null;
+    const returnUrl = isUnit && currentMod ? `/${currentMod}/unit` : currentMod ? `/${currentMod}` : '/';
+    const returnLabel = isUnit && currentMod ? "Birim Portalı'na Dön" : 'Ana Panele Dön';
 
     return (
         <div className="fixed inset-0 z-[100] bg-slate-50 flex items-center justify-center p-4">
             <div className="max-w-md w-full p-8 bg-white rounded-3xl border border-slate-200/90 shadow-2xl text-center space-y-5 animate-in fade-in zoom-in-95 duration-200">
                 {/* Top Pill */}
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold uppercase tracking-wider">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold">
                     <Lock size={12} className="text-amber-600" />
                     <span>Erişim Kısıtlı • 403</span>
                 </div>
@@ -117,7 +127,7 @@ export function InfoItem({ label, value, icon }: any) {
                 {icon && (React.isValidElement(icon) ? icon : (() => { const Icon: any = icon; return <Icon size={14} />; })())}
             </div>
             <div>
-                <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">{label}</p>
+                <p className="text-xs text-gray-400 font-medium">{label}</p>
                 <p className="text-sm font-semibold text-gray-900">{value}</p>
             </div>
         </div>
@@ -125,50 +135,60 @@ export function InfoItem({ label, value, icon }: any) {
 }
 
 export function DiffViewer({ data }: { data: any }) {
-    if (!data || typeof data !== 'object') return null;
+    if (!data) return null;
+    let parsed = data;
+    if (typeof data === 'string') {
+        try {
+            parsed = JSON.parse(data);
+        } catch {
+            return <div className="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200">{data}</div>;
+        }
+    }
+    if (!parsed || typeof parsed !== 'object') return null;
 
-    const entries = Object.entries(data);
+    const entries = Object.entries(parsed).filter(([k]) => ![
+        'id', 'createdAt', 'updatedAt', 'created_at', 'updated_at', 'password', 'passwordHash',
+        'supervisorId', 'creatorId', 'unitId', 'auditableUnitId', 'auditId', 'userId',
+        'findingId', 'preparerId', 'rootId', 'parentId', 'departmentId', 'assigneeId'
+    ].includes(k));
+    if (entries.length === 0) return null;
+
     const isDiff = entries.every(([_, val]: [any, any]) =>
         val && typeof val === 'object' && ('old' in val || 'new' in val)
     );
 
+    const formatVal = (val: any) =>
+        val === null || val === undefined || val === ''
+            ? '-'
+            : typeof val === 'object'
+            ? JSON.stringify(val)
+            : String(val);
+
+    const rows = entries.map(([field, val]: [string, any]) => ({ field, val }));
+
     if (!isDiff) {
         return (
-            <div className="bg-slate-900 rounded-2xl overflow-hidden text-[11px] font-mono shadow-inner border border-slate-800">
-                <div className="p-4 text-emerald-400 max-h-80 overflow-auto custom-scrollbar">
-                    <pre>{JSON.stringify(data, null, 2)}</pre>
-                </div>
-            </div>
+            <DataTable<{ field: string; val: any }>
+                rowKey="field"
+                data={rows}
+                columns={[
+                    { key: 'field', header: 'Alan', width: '35%', render: (r) => <span className="font-semibold text-slate-600">{translateLogKey(r.field)}</span> },
+                    { key: 'val', header: 'Değer', render: (r) => <span className="text-slate-800 break-words">{formatVal(r.val)}</span> },
+                ]}
+            />
         );
     }
 
     return (
-        <div className="overflow-hidden border border-gray-100 rounded-xl shadow-sm">
-            <table className="w-full text-xs">
-                <thead className="bg-gray-50 border-b border-gray-100">
-                    <tr>
-                        <th className="px-3 py-2 text-left font-bold text-gray-500 uppercase">Alan</th>
-                        <th className="px-3 py-2 text-left font-bold text-red-500 uppercase">Eski</th>
-                        <th className="px-3 py-2 text-left font-bold text-emerald-600 uppercase">Yeni</th>
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50 bg-white">
-                    {entries.map(([field, values]: [string, any]) => (
-                        <tr key={field} className="hover:bg-gray-50/50">
-                            <td className="px-3 py-2 font-semibold text-gray-600 capitalize">
-                                {field === 'title' ? 'Başlık' : field === 'status' ? 'Durum' : field}
-                            </td>
-                            <td className="px-3 py-2 text-red-500 bg-red-50/30">
-                                {typeof values.old === 'object' ? '...' : (values.old || '-')}
-                            </td>
-                            <td className="px-3 py-2 text-emerald-700 bg-emerald-50/30">
-                                {typeof values.new === 'object' ? '...' : (values.new || '-')}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+        <DataTable<{ field: string; val: any }>
+            rowKey="field"
+            data={rows}
+            columns={[
+                { key: 'field', header: 'Alan', width: '30%', render: (r) => <span className="font-semibold text-slate-600">{translateLogKey(r.field)}</span> },
+                { key: 'old', header: 'Önceki', render: (r) => <span className="text-red-600">{typeof r.val?.old === 'object' && r.val?.old !== null ? '...' : formatVal(r.val?.old)}</span> },
+                { key: 'new', header: 'Yeni', render: (r) => <span className="text-emerald-700">{typeof r.val?.new === 'object' && r.val?.new !== null ? '...' : formatVal(r.val?.new)}</span> },
+            ]}
+        />
     );
 }
 
@@ -179,17 +199,7 @@ export function DetailModal({ log, onClose }: { log: AuditLog, onClose: () => vo
             isOpen={!!log}
             onClose={onClose}
             size="lg"
-            title={
-                <div className="flex items-center gap-3">
-                    <div className={`p-2.5 rounded-xl shadow-sm ${TYPE_COLORS[log.type]}`}>
-                        {TYPE_ICONS[log.type]}
-                    </div>
-                    <div>
-                        <h3 className="text-lg font-bold text-gray-900">{log.action === 'ETHICS_QUERY' ? 'Etik Sorgulama' : String(log.action || '-')}</h3>
-                        <p className="text-[10px] text-gray-500 font-bold tracking-widest uppercase">Sistem İşlem Günlüğü</p>
-                    </div>
-                </div>
-            }
+            title={formatAuditActionLabel(log.action)}
         >
             <div className="space-y-6">
                 {/* Meta Info Grid */}

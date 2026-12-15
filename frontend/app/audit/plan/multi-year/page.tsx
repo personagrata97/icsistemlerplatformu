@@ -1,6 +1,5 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
 import FormTextarea from '@/components/ui/FormTextarea';
 import RequireRole from '@/components/auth/RequireRole';
 
@@ -23,6 +22,7 @@ import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import { clsx } from 'clsx';
 import ConfirmModal from '@/components/ConfirmModal';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function MultiYearPlanPageContent() {
     const { showToast } = useToast();
@@ -57,7 +57,7 @@ function MultiYearPlanPageContent() {
             setPlans(items);
             setTotalItems(data?.total ?? items.length);
         } catch (error) {
-            showToast('Planlar yüklenemedi', 'error');
+            showToast(getUserErrorMessage(error, 'Planlar yüklenemedi'), 'error');
             setPlans([]);
             setTotalItems(0);
         } finally {
@@ -73,7 +73,7 @@ function MultiYearPlanPageContent() {
             setIsCreateModalOpen(false);
             loadPlans();
         } catch (error) {
-            showToast('Plan oluşturulamadı', 'error');
+            showToast(getUserErrorMessage(error, 'Plan oluşturulamadı'), 'error');
         }
     };
 
@@ -85,7 +85,7 @@ function MultiYearPlanPageContent() {
             loadPlans();
             if (selectedPlan?.id === confirmDeletePlan) setSelectedPlan(null);
         } catch (error) {
-            showToast('Silinemedi', 'error');
+            showToast(getUserErrorMessage(error, 'Silinemedi'), 'error');
         } finally {
             setConfirmDeletePlan(null);
         }
@@ -96,7 +96,7 @@ function MultiYearPlanPageContent() {
             const details = await auditApi.getMultiYearPlanById(plan.id);
             setSelectedPlan(details);
         } catch (error) {
-            showToast('Plan detayları alınamadı', 'error');
+            showToast(getUserErrorMessage(error, 'Plan detayları alınamadı'), 'error');
         }
     };
 
@@ -109,7 +109,7 @@ function MultiYearPlanPageContent() {
             const updated = await auditApi.getMultiYearPlanById(selectedPlan.id);
             setSelectedPlan(updated);
         } catch (error) {
-            showToast('Onaylanamadı', 'error');
+            showToast(getUserErrorMessage(error, 'Onaylanamadı'), 'error');
         } finally {
             setIsApproveModalOpen(false);
         }
@@ -131,7 +131,7 @@ function MultiYearPlanPageContent() {
             document.body.removeChild(a);
             showToast('Excel indirildi', 'success');
         } catch (error) {
-            showToast('Dışa aktarılamadı', 'error');
+            showToast(getUserErrorMessage(error, 'Dışa aktarılamadı'), 'error');
         }
     };
 
@@ -235,6 +235,7 @@ function MultiYearPlanPageContent() {
                             <DataTable
                                 title="Plan Kalemleri"
                                 description="Yıl ve çeyrek bazlı denetim dağılımı"
+                                icon={Calendar}
                                 columns={[
                                     {
                                         key: 'unit.name',
@@ -272,12 +273,7 @@ function MultiYearPlanPageContent() {
                                         width: '120px',
                                         align: 'center',
                                         render: (item: any) => (
-                                            <span className={clsx(
-                                                "text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded border",
-                                                item.priority === 'Yüksek' ? "bg-red-50 text-red-600 border-red-100" : "bg-slate-50 text-slate-500 border-slate-200"
-                                            )}>
-                                                {item.priority}
-                                            </span>
+                                            <StatusBadge type="priority" value={item.priority} size="sm" />
                                         )
                                     },
                                     {
@@ -286,7 +282,7 @@ function MultiYearPlanPageContent() {
             sortable: true,
                                         width: '80px',
                                         align: 'right',
-                                        render: (item: any) => <span className="font-mono font-bold text-slate-700">{item.estimatedDays}</span>
+                                        render: (item: any) => <span className="tabular-nums font-bold text-slate-700">{item.estimatedDays}</span>
                                     }
                                 ]}
                                 data={selectedPlan.items || []}
@@ -333,7 +329,7 @@ function MultiYearPlanPageContent() {
             >
                 <form onSubmit={handleCreate} className="space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Plan Başlığı</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Plan Başlığı</label>
                         <FormInput
                             required
                             type="text"
@@ -345,7 +341,7 @@ function MultiYearPlanPageContent() {
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Başlangıç Yılı</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Başlangıç Yılı</label>
                             <FormInput
                                 required
                                 type="number"
@@ -355,7 +351,7 @@ function MultiYearPlanPageContent() {
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Bitiş Yılı</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Bitiş Yılı</label>
                             <FormInput
                                 required
                                 type="number"
@@ -366,7 +362,7 @@ function MultiYearPlanPageContent() {
                         </div>
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Açıklama</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
                         <FormTextarea
                             className="form-input w-full"
                             rows={3}
@@ -375,7 +371,7 @@ function MultiYearPlanPageContent() {
                         />
                     </div>
                     <div className="flex justify-end pt-4">
-                        <Button variant="secondary" onClick={() => setIsCreateModalOpen(false)} className="mr-2">
+                        <Button type="button" variant="secondary" onClick={() => setIsCreateModalOpen(false)} className="mr-2">
                             İptal
                         </Button>
                         <Button type="submit">

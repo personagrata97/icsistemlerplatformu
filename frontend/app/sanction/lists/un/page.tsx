@@ -8,8 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import CustomSelect from '@/components/ui/CustomSelect';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Database, RefreshCw, Calendar, User, Building2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -17,12 +16,13 @@ import { useToast } from '@/components/Toast';
 import { formatDate } from '@/lib/audit-utils';
 import { sanctionApi } from '@/lib/sanction-api';
 import Pagination from '@/components/ui/Pagination';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function UnListPageContent() {
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
-    const [committeeFilter, setCommitteeFilter] = useState('ALL');
-    const [typeFilter, setTypeFilter] = useState('ALL');
+    const [committeeFilter, setCommitteeFilter] = useState<string[]>([]);
+    const [typeFilter, setTypeFilter] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [records, setRecords] = useState<any[]>([]);
     const [page, setPage] = useState(1);
@@ -44,7 +44,7 @@ function UnListPageContent() {
                 tarih: d.created_at ? new Date(d.created_at).toISOString().split('T')[0] : formatDate(new Date())
             })));
         } catch (e) {
-            showToast('BM verileri yüklenemedi', 'error');
+            showToast(getUserErrorMessage(e, 'BM verileri yüklenemedi'), 'error');
             setRecords([]);
             setTotal(0);
         } finally {
@@ -56,14 +56,17 @@ function UnListPageContent() {
         loadData();
     }, [searchTerm, page]);
 
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm]);
+
     const filteredRecords = records.filter(r => {
-        if (committeeFilter !== 'ALL' && !r.organ.includes(committeeFilter)) return false;
-        if (typeFilter !== 'ALL' && r.tur !== typeFilter) return false;
-        if (searchTerm && !r.adSoyad.toLowerCase().includes(searchTerm.toLowerCase()) && !r.unId.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+        if (committeeFilter.length > 0 && !committeeFilter.some(c => r.organ.includes(c))) return false;
+        if (typeFilter.length > 0 && !typeFilter.includes(r.tur)) return false;
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        if (q && !String(r.adSoyad || '').toLocaleLowerCase('tr-TR').includes(q) && !String(r.unId || '').toLocaleLowerCase('tr-TR').includes(q)) return false;
         return true;
     });
-
-    const activeFilterCount = (committeeFilter !== 'ALL' ? 1 : 0) + (typeFilter !== 'ALL' ? 1 : 0);
 
     const handleRefresh = async () => {
         setLoading(true);
@@ -72,7 +75,7 @@ function UnListPageContent() {
             await loadData();
             showToast('BM Güvenlik Konseyi Yaptırım Listesi güncellendi.', 'success');
         } catch (e) {
-            showToast('Senkronizasyon başarısız', 'error');
+            showToast(getUserErrorMessage(e, 'Senkronizasyon başarısız'), 'error');
         } finally {
             setLoading(false);
         }
@@ -87,36 +90,35 @@ function UnListPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={handleRefresh}
                 filters={
-                    <FilterDropdown
-                        label="Filtrele"
-                        activeCount={activeFilterCount}
-                        onClear={() => { setCommitteeFilter('ALL'); setTypeFilter('ALL'); }}
-                    >
-                        <div>
-                            <label className="form-label mb-1">BM Karar Komitesi</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Komiteler' },
+                    <DataFilterPanel
+                        data={records}
+                        onClear={() => { setCommitteeFilter([]); setTypeFilter([]); }}
+                        fields={[
+                            {
+                                id: 'organ',
+                                label: 'BM Karar Komitesi',
+                                accessor: 'organ',
+                                value: committeeFilter,
+                                onChange: setCommitteeFilter,
+                                baseOptions: [
                                     { value: '1267', label: 'UNSC 1267 (Al-Qaida/ISIL)' },
                                     { value: '1988', label: 'UNSC 1988 (Taliban)' },
-                                ]}
-                                value={committeeFilter}
-                                onChange={(val) => setCommitteeFilter(val as string)}
-                            />
-                        </div>
-                        <div>
-                            <label className="form-label mb-1">Müşteri Türü</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Türler' },
+                                ],
+                            },
+                            {
+                                id: 'tur',
+                                label: 'Müşteri Türü',
+                                accessor: 'tur',
+                                value: typeFilter,
+                                onChange: setTypeFilter,
+                                baseOptions: [
                                     { value: 'GERCEK', label: 'Gerçek Kişi' },
                                     { value: 'TUZEL', label: 'Tüzel Kişi' },
-                                ]}
-                                value={typeFilter}
-                                onChange={(val) => setTypeFilter(val as string)}
-                            />
-                        </div>
-                    </FilterDropdown>
+                                ],
+                                labelMap: { GERCEK: 'Gerçek Kişi', TUZEL: 'Tüzel Kişi' },
+                            },
+                        ]}
+                    />
                 }
                 rightActions={
                     <Button variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
@@ -171,7 +173,7 @@ function UnListPageContent() {
                         header: 'BM Karar Tarihi',
                         width: '140px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 font-mono">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
                                 <Calendar size={13} className="text-gray-400" />
                                 <span>{formatDate(item.tarih)}</span>
                             </div>
@@ -179,11 +181,16 @@ function UnListPageContent() {
                     }
                 ]}
                 data={filteredRecords}
+                loading={loading}
+                paginated={false}
                 rowKey="id"
+                searchTerm={searchTerm}
+                hasActiveFilters={Boolean(searchTerm.trim() || committeeFilter.length > 0 || typeFilter.length > 0)}
+                onClearFilters={() => { setCommitteeFilter([]); setTypeFilter([]); setSearchTerm(''); }}
             />
             <Pagination
                 currentPage={page}
-                totalItems={total || filteredRecords.length}
+                totalItems={total}
                 itemsPerPage={pageSize}
                 onPageChange={setPage}
             />
@@ -194,7 +201,7 @@ function UnListPageContent() {
 
 export default function UnListPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <UnListPageContent />
         </RequireRole>
     );

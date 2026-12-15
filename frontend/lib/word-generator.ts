@@ -2,16 +2,22 @@ import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Borde
 import { saveAs } from "file-saver";
 import { ORG } from './org-config';
 
-// Helper to fetch image and convert to ArrayBuffer
-const fetchImage = async (url: string): Promise<ArrayBuffer> => {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await blob.arrayBuffer();
+// Helper to fetch image and convert to ArrayBuffer (opsiyonel logo)
+const fetchImage = async (url: string): Promise<ArrayBuffer | null> => {
+    try {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        return await blob.arrayBuffer();
+    } catch {
+        return null;
+    }
 };
 
-export const generateAuditWordReport = async (auditData: any, findings: any[]) => {
+export const generateAuditWordReport = async (auditData: any, findingsInput: any[]) => {
+    const findings = Array.isArray(findingsInput) ? findingsInput : [];
     try {
-        // Fetch logo
+        // Fetch logo (eksikse raporu çökertme)
         const logoBuffer = await fetchImage('/logo.png');
 
         // Main Document Content
@@ -37,9 +43,10 @@ export const generateAuditWordReport = async (auditData: any, findings: any[]) =
                         next: "Normal",
                         quickFormat: true,
                         run: {
+                            font: "Arial",
                             size: 32, // 16pt
                             bold: true,
-                            color: "1e3a8a", // blue-900
+                            color: "0A7A4B", // Emlak Katılım Yeşili
                         },
                         paragraph: {
                             spacing: { before: 240, after: 120 },
@@ -52,9 +59,10 @@ export const generateAuditWordReport = async (auditData: any, findings: any[]) =
                         next: "Normal",
                         quickFormat: true,
                         run: {
-                            size: 28, // 14pt
+                            font: "Arial",
+                            size: 26, // 13pt
                             bold: true,
-                            color: "1f2937", // gray-800
+                            color: "064F31", // Koyu Yeşil
                         },
                         paragraph: {
                             spacing: { before: 240, after: 120 },
@@ -63,7 +71,16 @@ export const generateAuditWordReport = async (auditData: any, findings: any[]) =
                 ]
             },
             sections: [{
-                properties: {},
+                properties: {
+                    page: {
+                        borders: {
+                            pageBorderTop: { style: BorderStyle.SINGLE, size: 12, color: "0A7A4B", space: 12 },
+                            pageBorderBottom: { style: BorderStyle.SINGLE, size: 12, color: "0A7A4B", space: 12 },
+                            pageBorderLeft: { style: BorderStyle.SINGLE, size: 12, color: "0A7A4B", space: 12 },
+                            pageBorderRight: { style: BorderStyle.SINGLE, size: 12, color: "0A7A4B", space: 12 },
+                        }
+                    }
+                },
                 headers: {
                     default: new Header({
                         children: [
@@ -83,13 +100,17 @@ export const generateAuditWordReport = async (auditData: any, findings: any[]) =
                                             new TableCell({
                                                 children: [
                                                     new Paragraph({
-                                                        children: [
-                                                            new ImageRun({
-                                                                data: logoBuffer,
-                                                                transformation: { width: 120, height: 40 },
-                                                                type: "png"
-                                                            }),
-                                                        ],
+                                                        children: logoBuffer
+                                                            ? [
+                                                                new ImageRun({
+                                                                    data: logoBuffer,
+                                                                    transformation: { width: 120, height: 40 },
+                                                                    type: "png"
+                                                                }),
+                                                            ]
+                                                            : [
+                                                                new TextRun({ text: ORG.companyName, bold: true, size: 22, color: "064F31" }),
+                                                            ],
                                                         alignment: AlignmentType.LEFT
                                                     }),
                                                 ],
@@ -239,8 +260,16 @@ export const generateAuditWordReport = async (auditData: any, findings: any[]) =
                                                         children: [
                                                             new TextRun({ text: "Mutabakat Durumu: ", bold: true }),
                                                             new TextRun({
-                                                                text: f.conciliation.isAgreed ? "Mutabık Kalındı" : "Mutabakatsız",
-                                                                color: f.conciliation.isAgreed ? "16a34a" : "dc2626",
+                                                                text: f.conciliation.isAgreed === true
+                                                                    ? "Mutabık Kalındı"
+                                                                    : f.conciliation.isAgreed === false
+                                                                        ? "Mutabakatsız"
+                                                                        : "Değerlendirme Bekliyor",
+                                                                color: f.conciliation.isAgreed === true
+                                                                    ? "16a34a"
+                                                                    : f.conciliation.isAgreed === false
+                                                                        ? "dc2626"
+                                                                        : "6b7280",
                                                                 bold: true
                                                             })
                                                         ]
@@ -286,7 +315,8 @@ export const generateAuditWordReport = async (auditData: any, findings: any[]) =
 
         // Generate and Save
         const blob = await Packer.toBlob(doc);
-        saveAs(blob, `Denetim_Raporu_${auditData.auditCode || 'TASLAK'}.docx`);
+        const safeCode = String(auditData?.auditCode || 'TASLAK').replace(/[^a-zA-Z0-9._-]/g, '_');
+        saveAs(blob, `Denetim_Raporu_${safeCode}.docx`);
 
     } catch (e: any) {
         console.error("Word report generation failed", e);

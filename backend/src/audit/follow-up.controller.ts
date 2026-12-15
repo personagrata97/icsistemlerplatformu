@@ -23,6 +23,7 @@ export class FollowUpController {
     @Get()
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     getAllActions(
+        @Request() req: any,
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
         @Query('sortBy') sortBy?: string,
@@ -38,8 +39,8 @@ export class FollowUpController {
             sortDir,
             durum,
             sorumluId,
-            findingId
-        });
+            findingId,
+        }, req.user);
     }
 
     // Bir bulguya ait aksiyonlar

@@ -1,12 +1,14 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
+import { FileUpload } from '@/components/ui/FileUpload';
 
 import React, { useState, useRef } from 'react';
 import { Upload, AlertTriangle, CheckCircle, FileSpreadsheet, Loader2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+import { API_BASE_URL } from '@/lib/config';
+import { useToast } from '@/components/Toast';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface DataQualityReport {
     toplam_satir: number;
@@ -25,6 +27,7 @@ interface DataUploadModalProps {
 }
 
 export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUploadModalProps) {
+    const { showToast } = useToast();
     const [file, setFile] = useState<File | null>(null);
     const [loading, setLoading] = useState(false);
     const [report, setReport] = useState<DataQualityReport | null>(null);
@@ -48,21 +51,27 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
         formData.append('file', file);
 
         try {
+            const token = typeof window !== 'undefined' ? (localStorage.getItem('access_token') || localStorage.getItem('token')) : null;
             // confirm=false ile sadece ön inceleme (pre-flight) yapıyoruz
-            const response = await fetch(`${API_BASE}/risk/upload-excel`, {
+            const response = await fetch(`${API_BASE_URL}/risk/upload-excel`, {
                 method: 'POST',
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
                 body: formData,
             });
-            const result = await response.json();
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showToast(result.message || result.mesaj || `Analiz başarısız (HTTP ${response.status})`, 'error');
+                return;
+            }
             
             if (result.report) {
                 setReport(result.report);
             } else {
-                alert(result.mesaj || 'Analiz sırasında hata oluştu.');
+                showToast(result.mesaj || result.message || 'Analiz sırasında hata oluştu.', 'error');
             }
         } catch (error) {
             console.error(error);
-            alert('Sunucuya bağlanırken hata oluştu.');
+            showToast(getUserErrorMessage(error, 'Sunucuya bağlanırken hata oluştu.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -76,23 +85,29 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
         formData.append('file', file);
 
         try {
+            const token = typeof window !== 'undefined' ? (localStorage.getItem('access_token') || localStorage.getItem('token')) : null;
             // confirm=true ile veritabanına kalıcı yazıyoruz
-            const response = await fetch(`${API_BASE}/risk/upload-excel?confirm=true`, {
+            const response = await fetch(`${API_BASE_URL}/risk/upload-excel?confirm=true`, {
                 method: 'POST',
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
                 body: formData,
             });
-            const result = await response.json();
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showToast(result.message || result.mesaj || `Yükleme başarısız (HTTP ${response.status})`, 'error');
+                return;
+            }
             
             if (result.basari) {
-                alert(result.mesaj);
+                showToast(result.mesaj || 'Veri seti başarıyla yüklendi.', 'success');
                 onSuccess();
                 onClose();
             } else {
-                alert('Yükleme hatası: ' + result.mesaj);
+                showToast('Yükleme hatası: ' + (result.mesaj || result.message || 'Bilinmeyen hata'), 'error');
             }
         } catch (error) {
             console.error(error);
-            alert('Yükleme sırasında hata oluştu.');
+            showToast(getUserErrorMessage(error, 'Yükleme sırasında hata oluştu.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -161,27 +176,20 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
         >
             {!report ? (
                 <div className="space-y-6">
-                    <div 
-                        className="border-2 border-dashed border-gray-300 rounded-xl p-10 text-center hover:bg-gray-50 hover:border-indigo-400 transition-colors cursor-pointer"
-                        onClick={() => fileInputRef.current?.click()}
-                    >
-                        <FileSpreadsheet className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                        <h3 className="text-base font-medium text-gray-900">Excel Dosyası Seçin</h3>
-                        <p className="text-sm text-gray-500 mt-1">Akıllı veri motoru sütunları otomatik eşleştirecektir.</p>
-                        <FormInput 
-                            type="file" 
-                            className="hidden" 
-                            accept=".xlsx,.xls,.csv" 
-                            ref={fileInputRef}
-                            onChange={handleFileChange}
-                        />
-                        {file && (
-                            <div className="mt-4 p-3 bg-indigo-50 border border-indigo-100 rounded-lg text-indigo-700 font-medium flex items-center justify-center gap-2">
-                                <CheckCircle className="w-4 h-4" />
-                                {file.name} ({(file.size / 1024).toFixed(1)} KB)
-                            </div>
-                        )}
-                    </div>
+                    <FileUpload
+                        multiple={false}
+                        accept=".xlsx,.xls,.csv"
+                        maxSizeMB={50}
+                        label="Excel Dosyası Seçin"
+                        description="Akıllı veri motoru sütunları otomatik eşleştirecektir (.xlsx, .xls, .csv)"
+                        onFileSelect={(files) => {
+                            if (files && files[0]) {
+                                setFile(files[0]);
+                            } else {
+                                setFile(null);
+                            }
+                        }}
+                    />
 
                     <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start gap-3">
                         <AlertTriangle className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
@@ -193,7 +201,7 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
 
                     {/* Şablon Kılavuzu */}
                     <div className="border border-gray-150 rounded-xl p-4 bg-gray-50/50">
-                        <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                        <h4 className="text-xs font-bold text-slate-700 mb-3 flex items-center gap-1.5">
                             📋 Excel Sütun & Ölçüm Rehberi
                         </h4>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -281,7 +289,7 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
 
                     {report.eksik_bagimliliklar.length > 0 && (
                         <div>
-                            <h4 className="text-sm font-bold text-gray-900 mb-2 uppercase tracking-wider">Eksik Bağımlılıklar (Hesaplanamayacak Modüller)</h4>
+                            <h4 className="text-sm font-bold text-gray-900 mb-2">Eksik Bağımlılıklar (Hesaplanamayacak Modüller)</h4>
                             <ul className="space-y-2">
                                 {report.eksik_bagimliliklar.map((dep, idx) => (
                                     <li key={idx} className="flex items-start gap-2 text-sm text-amber-700 bg-amber-50 p-2 rounded border border-amber-100">
@@ -295,7 +303,7 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
 
                     {report.hatalar.length > 0 && (
                         <div>
-                            <h4 className="text-sm font-bold text-gray-900 mb-2 uppercase tracking-wider">Veri Hataları</h4>
+                            <h4 className="text-sm font-bold text-gray-900 mb-2">Veri Hataları</h4>
                             <ul className="space-y-1">
                                 {report.hatalar.map((err, idx) => (
                                     <li key={idx} className="text-sm text-red-600 flex items-center gap-2">

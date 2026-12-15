@@ -8,6 +8,10 @@ export type UserRoleCode =
     | 'SYSTEM_ADMIN'
     | 'AUDIT_ADMIN'
     | 'AUDIT_MANAGER'
+    | 'AUDIT_SUPERVISOR'
+    | 'AUDIT_INSPECTOR'
+    | 'AUDIT_UNIT'
+    | 'AUDIT_VIEWER'
     | 'INSPECTOR'
     | 'SENIOR_AUDITOR'
     | 'AUDITOR'
@@ -73,11 +77,29 @@ export const ROLE_CAPABILITIES: Record<string, {
         canManageRiskLimits: false,
         canAccessAuditronAI: true,
     },
-    INSPECTOR: {
+    AUDIT_SUPERVISOR: {
         canViewExecutiveDashboard: true,
         canManageUsersAndRoles: false,
         canManageAuditPlans: true,
         canApproveFindings: true,
+        canDeleteRecords: false,
+        canManageRiskLimits: false,
+        canAccessAuditronAI: true,
+    },
+    AUDIT_INSPECTOR: {
+        canViewExecutiveDashboard: false,
+        canManageUsersAndRoles: false,
+        canManageAuditPlans: false,
+        canApproveFindings: false,
+        canDeleteRecords: false,
+        canManageRiskLimits: false,
+        canAccessAuditronAI: true,
+    },
+    INSPECTOR: {
+        canViewExecutiveDashboard: false,
+        canManageUsersAndRoles: false,
+        canManageAuditPlans: false,
+        canApproveFindings: false,
         canDeleteRecords: false,
         canManageRiskLimits: false,
         canAccessAuditronAI: true,
@@ -136,21 +158,26 @@ export function hasCapability(userRoles: string[], capability: keyof typeof ROLE
  * Centralized Role Helpers for UI Components
  */
 export function isAuditManagerRole(hasRole: (role: string) => boolean): boolean {
-    return hasRole('ADMIN') || hasRole('SYSTEM_ADMIN') || hasRole('SYSADMIN') ||
-        hasRole('AUDIT_ADMIN') || hasRole('Sistem Yöneticisi') ||
-        hasRole('SISTEM_YONETICISI') || hasRole('Teftiş Kurulu Müdürü') ||
-        hasRole('TEFTIS_KURULU_MUDURU') || hasRole('Admin') || hasRole('Yönetici');
+    return hasRole('ADMIN') || hasRole('SUPER_ADMIN') ||
+        hasRole('AUDIT_ADMIN') || hasRole('AUDIT_MANAGER') ||
+        hasRole('KURUL_BASKANI') || hasRole('Teftiş Kurulu Müdürü') ||
+        hasRole('TEFTIS_KURULU_MUDURU');
+}
+
+export function isAuditSupervisorRole(hasRole: (role: string) => boolean): boolean {
+    return hasRole('AUDIT_SUPERVISOR') || hasRole('AUDIT_LEAD') || hasRole('Gözetim Sorumlusu') || hasRole('GOZETIM_SORUMLUSU');
 }
 
 export function isAuditInspectorRole(hasRole: (role: string) => boolean): boolean {
-    return hasRole('AUDIT_INSPECTOR') || hasRole('Müfettiş') || hasRole('MUFETTIS') ||
+    return hasRole('AUDIT_INSPECTOR') || hasRole('AUDIT_SUPERVISOR') || hasRole('INSPECTOR') || hasRole('AUDITOR') ||
+        hasRole('Müfettiş') || hasRole('MUFETTIS') ||
         hasRole('Başmüfettiş') || hasRole('BASMUFETTIS') || hasRole('Kıdemli Müfettiş') ||
         hasRole('KIDEMLI_MUFETTIS') || hasRole('Müfettiş Yardımcısı') ||
-        hasRole('Yetkili Müfettiş Yardımcısı');
+        hasRole('Yetkili Müfettiş Yardımcısı') || hasRole('Gözetim Sorumlusu');
 }
 
 export function isAuditUnitRole(hasRole: (role: string) => boolean): boolean {
-    return hasRole('AUDIT_UNIT') || hasRole('AUDIT_VIEWER');
+    return hasRole('AUDIT_UNIT') || hasRole('AUDIT_VIEWER') || hasRole('AUDITEE') || hasRole('BIRIM_KULLANICISI') || hasRole('Denetlenen Birim');
 }
 
 export function isRiskAdminRole(hasRole: (role: string) => boolean): boolean {
@@ -166,11 +193,11 @@ export function isExecutiveRole(hasRole: (role: string) => boolean): boolean {
 }
 
 export function isSanctionAdminRole(hasRole: (role: string) => boolean): boolean {
-    return hasRole('ADMIN') || hasRole('SYSTEM_ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('COMPLIANCE_MANAGER');
+    return hasRole('ADMIN') || hasRole('SUPER_ADMIN') || hasRole('SYSTEM_ADMIN') || hasRole('SANCTION_ADMIN') || hasRole('COMPLIANCE_ADMIN') || hasRole('UYUM_YONETICISI') || hasRole('COMPLIANCE_MANAGER');
 }
 
 export function isSanctionStaffRole(hasRole: (role: string) => boolean): boolean {
-    return isSanctionAdminRole(hasRole) || hasRole('SANCTION_ANALYST') || hasRole('COMPLIANCE_OFFICER');
+    return isSanctionAdminRole(hasRole) || hasRole('SANCTION_OFFICER') || hasRole('SANCTION_ANALYST') || hasRole('COMPLIANCE_OFFICER') || hasRole('UYUM_GOREVLISI');
 }
 
 /**
@@ -179,20 +206,26 @@ export function isSanctionStaffRole(hasRole: (role: string) => boolean): boolean
 export function canAccessModule(userRoles: string[], moduleName: 'AUDIT' | 'RISK' | 'SANCTION' | 'SETTINGS' | 'ADMIN'): boolean {
     if (!userRoles || userRoles.length === 0) return false;
 
-    const isAdmin = userRoles.some(r => ['ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN'].includes(r));
+    const isAdmin = userRoles.some(r => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(r));
     if (isAdmin) return true;
 
     switch (moduleName) {
         case 'ADMIN':
-            return userRoles.some(r => ['ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN'].includes(r));
+            return userRoles.some(r => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(r));
         case 'SETTINGS':
-            return userRoles.some(r => ['ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER'].includes(r));
+            return userRoles.some(r => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER'].includes(r));
         case 'AUDIT':
-            return true;
+            return userRoles.some(r => [
+                'AUDIT_ADMIN', 'AUDIT_MANAGER', 'AUDIT_SUPERVISOR', 'AUDIT_LEAD',
+                'AUDIT_INSPECTOR', 'INSPECTOR', 'SENIOR_AUDITOR', 'AUDITOR',
+                'JUNIOR_AUDITOR', 'ASSISTANT_AUDITOR', 'AUDIT_EXPERT', 'MUFETTIS',
+                'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'AUDIT_UNIT', 'AUDIT_VIEWER',
+                'BIRIM_KULLANICISI', 'EXECUTIVE', 'BOARD_MEMBER',
+            ].includes(r));
         case 'RISK':
-            return userRoles.some(r => ['ADMIN', 'SYSTEM_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'EXECUTIVE', 'BOARD_MEMBER'].includes(r));
+            return userRoles.some(r => ['RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'RISK_VIEWER', 'RISK_YONETICISI', 'RISK_UZMANI', 'EXECUTIVE', 'BOARD_MEMBER'].includes(r));
         case 'SANCTION':
-            return userRoles.some(r => ['ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN', 'COMPLIANCE_MANAGER', 'SANCTION_ANALYST', 'COMPLIANCE_OFFICER'].includes(r));
+            return userRoles.some(r => ['SANCTION_ADMIN', 'COMPLIANCE_ADMIN', 'COMPLIANCE_MANAGER', 'SANCTION_OFFICER', 'SANCTION_ANALYST', 'COMPLIANCE_OFFICER', 'MASAK_OFFICER', 'UYUM_YONETICISI', 'UYUM_GOREVLISI'].includes(r));
         default:
             return false;
     }

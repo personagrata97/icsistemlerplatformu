@@ -4,14 +4,14 @@ import { useState } from 'react';
 import { ToastProvider } from '@/components/Toast';
 import { SanctionTitleProvider, useSanctionTitle } from '@/context/SanctionTitleContext';
 import SanctionSidebar from '@/components/sanction/SanctionSidebar';
-import AuditHeader from '@/components/audit/AuditHeader';
-import '@/app/audit/audit-globals.css';
+import ModuleHeader from '@/components/shared/ModuleHeader';
+import '@/app/platform-shell.css';
 import DevRoleSwitcher from '@/components/DevRoleSwitcher';
 
 function DynamicSanctionHeader({ onToggleSidebar }: { onToggleSidebar: () => void }) {
     const { title, subtitle } = useSanctionTitle();
     return (
-        <AuditHeader
+        <ModuleHeader
             title={title}
             subtitle={subtitle}
             onToggleSidebar={onToggleSidebar}
@@ -31,10 +31,10 @@ function SanctionLayoutContent({ children }: { children: React.ReactNode }) {
                     <SanctionSidebar />
                 </div>
 
-                {/* Unified Main Content Area */}
+                {/* Unified Main Content Area — Audit/Control/Risk ile birebir content-area */}
                 <main className="main-content">
                     <DynamicSanctionHeader onToggleSidebar={() => setIsSidebarOpen(prev => !prev)} />
-                    <div className="p-6">
+                    <div className="content-area">
                         {children}
                     </div>
                 </main>

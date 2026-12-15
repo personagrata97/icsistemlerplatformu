@@ -10,6 +10,7 @@ import LoadingState from '@/components/ui/LoadingState';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface ConciliationItem {
     id: string;
@@ -89,6 +90,7 @@ export default function ConciliationViewModal({ isOpen, onClose, selectedItem, o
 
     const submitReply = async (actionStatus: 'Rejected' | 'Approved') => {
         if (!selectedItem) return;
+        setReplyStatus(actionStatus === 'Approved' ? 'Kapalı' : 'Açık');
         setLoading(true);
         try {
             await auditApi.addConciliationMessage(selectedItem.findingId, {
@@ -116,7 +118,7 @@ export default function ConciliationViewModal({ isOpen, onClose, selectedItem, o
             onClose(); // Optional: close the modal, and let page reload. It's better to close.
         } catch (error) {
             console.error('Failed to submit reply:', error);
-            showToast('Yanıt gönderilirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Yanıt gönderilirken hata oluştu.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -148,20 +150,20 @@ export default function ConciliationViewModal({ isOpen, onClose, selectedItem, o
 
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm bg-gray-50 p-4 rounded-xl border border-gray-100">
                             <div className="space-y-1">
-                                <span className="text-gray-400 text-xs uppercase tracking-wider font-semibold">Departman</span>
+                                <span className="text-gray-400 text-xs font-semibold">Departman</span>
                                 <p className="font-medium text-gray-800"><UnitBadge name={selectedItem.department} /></p>
                             </div>
                             <div className="space-y-1">
-                                <span className="text-gray-400 text-xs uppercase tracking-wider font-semibold">Yönetici</span>
+                                <span className="text-gray-400 text-xs font-semibold">Yönetici</span>
                                 <p className="font-medium text-gray-800">{selectedItem.manager}</p>
                             </div>
                             <div className="space-y-1">
-                                <span className="text-gray-400 text-xs uppercase tracking-wider font-semibold">Aksiyon Tarihi</span>
+                                <span className="text-gray-400 text-xs font-semibold">Aksiyon Tarihi</span>
                                 <p className="font-medium text-gray-800">{formatTrDate(selectedItem.dueDate)}</p>
                             </div>
                             {selectedItem.responseDate && (
                                 <div className="space-y-1">
-                                    <span className="text-gray-400 text-xs uppercase tracking-wider font-semibold">Yanıt Tarihi</span>
+                                    <span className="text-gray-400 text-xs font-semibold">Yanıt Tarihi</span>
                                     <p className="font-medium text-gray-800">{formatTrDate(selectedItem.responseDate)}</p>
                                 </div>
                             )}
@@ -172,7 +174,7 @@ export default function ConciliationViewModal({ isOpen, onClose, selectedItem, o
                     <div className="space-y-6 border-t border-gray-100 pt-6">
 
                         {/* Messages Thread */}
-                        <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                        <div className="space-y-4 max-h-[400px] overflow-y-auto px-1.5 py-1 -mx-1.5 custom-scrollbar">
                             {messagesLoading ? (
                                 <LoadingState message="Mesaj geçmişi yükleniyor..." />
                             ) : messages.length > 0 ? (

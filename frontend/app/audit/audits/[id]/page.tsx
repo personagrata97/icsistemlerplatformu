@@ -17,7 +17,7 @@ import {
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
-import { getStatusBadgeClass, getRiskBadgeClass, formatDate, formatDateTime, calculateDuration, calculateBusinessDays, getStatusColor } from '@/lib/audit-utils';
+import { getStatusBadgeClass, getRiskBadgeClass, formatDate, formatDateTime, calculateDuration, calculateBusinessDays, getStatusColor, getAuditCode } from '@/lib/audit-utils';
 import { auditApi, getWorkpaperUrl, Finding, AuditStaff, Workpaper, API_BASE_URL } from '@/lib/audit-api';
 import { getAvailableTransitions } from '@/lib/audit-workflow';
 import StaffMultiSelect from '@/components/audit/StaffMultiSelect';
@@ -25,6 +25,7 @@ import Modal from '@/components/ui/Modal';
 import { useToast } from '@/components/Toast';
 import FindingsTable from '@/components/audit/FindingsTable';
 import { useAuth } from '@/context/AuthContext';
+import { useAuditTitle } from '@/context/AuditTitleContext';
 import { checkRole, ROLES } from '@/lib/auth-constants';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
@@ -62,6 +63,7 @@ import MeetingMinutesModal from '@/components/audit/communication/MeetingMinutes
 import AuditMeetingsTab from '@/components/audit/AuditMeetingsTab';
 import AuditPlanningTab from '@/components/audit/detail/AuditPlanningTab';
 import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 
 interface TeamMember {
@@ -110,8 +112,28 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { showToast } = useToast();
-    const { user } = useAuth();
+    const { user, hasRole } = useAuth();
+    const { setTitle, setSubtitle } = useAuditTitle();
     const id = params.id as string;
+
+    const isSupervisorOrAbove =
+        hasRole('AUDIT_SUPERVISOR') ||
+        hasRole('GOZETIM_SORUMLUSU') ||
+        hasRole('AUDIT_LEAD') ||
+        hasRole('AUDIT_MANAGER') ||
+        hasRole('KURUL_BASKANI') ||
+        hasRole('AUDIT_ADMIN') ||
+        hasRole('ADMIN') ||
+        hasRole('SUPER_ADMIN');
+    const isManagerOrAbove =
+        hasRole('AUDIT_MANAGER') ||
+        hasRole('KURUL_BASKANI') ||
+        hasRole('AUDIT_ADMIN') ||
+        hasRole('ADMIN') ||
+        hasRole('SUPER_ADMIN');
+
+    const [pendingStatusReturn, setPendingStatusReturn] = useState<string | null>(null);
+    const [statusJustificationInput, setStatusJustificationInput] = useState('');
 
     // Determine back URL
     const backUrl = searchParams.get('from') || '/audit/audits';
@@ -120,6 +142,16 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [actualDuration, setActualDuration] = useState(0);
     const [activeTab, setActiveTab] = useState('overview');
     const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const tabParam = searchParams?.get('tab');
+        if (tabParam) {
+            if (tabParam === 'workpapers') setActiveTab('attachments');
+            else if (tabParam === 'team_timesheet') setActiveTab('team');
+            else if (tabParam === 'program') setActiveTab('audit_program');
+            else setActiveTab(tabParam);
+        }
+    }, [searchParams]);
 
     // Independence States
     const [myDeclaration, setMyDeclaration] = useState<any>(null);
@@ -163,6 +195,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [communications, setCommunications] = useState<any[]>([]);
     const [meetings, setMeetings] = useState<any[]>([]);
     const [showComposeModal, setShowComposeModal] = useState(false);
+    const [composeDefaultType, setComposeDefaultType] = useState<string>('ASSIGNMENT_LETTER');
     const [showMeetingModal, setShowMeetingModal] = useState(false);
     const [editingCommunication, setEditingCommunication] = useState<any>(null);
     const [editingMeeting, setEditingMeeting] = useState<any>(null);
@@ -177,7 +210,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [newReportAttachment, setNewReportAttachment] = useState({ name: '', description: '', file: null as File | null, category: 'Açılış Tutanağı' });
 
     // Workflow Steps
-    const workflowSteps = ['Taslak', 'Planlandı', 'Devam Ediyor', 'Gözden Geçirme', 'Tamamlandı'];
+    const workflowSteps = ['Taslak', 'Planlandı', 'Devam Ediyor', 'Gözden Geçirme', 'CAE Onayı Bekliyor', 'Tamamlandı'];
     const RISK_CATEGORIES = ['Operasyonel', 'Finansal', 'Uyum', 'BT', 'İnsan Kaynakları', 'İtibar', 'Diğer'];
 
     // Form States
@@ -194,8 +227,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [showEditAuditModal, setShowEditAuditModal] = useState(false);
     const [deleteTargetType, setDeleteTargetType] = useState<'AUDIT' | 'FINDING'>('AUDIT');
     const [deleteTargetItem, setDeleteTargetItem] = useState<any>(null);
+    const [pendingActionConfirm, setPendingActionConfirm] = useState<{ title: string; message: string; onConfirm: () => Promise<void> } | null>(null);
     const [isAssignedToAudit, setIsAssignedToAudit] = useState<boolean>(false);
-    const { hasRole } = useAuth();
     const canDelete = checkRole(hasRole, ROLES.AUDIT_DELETE);
 
 
@@ -247,7 +280,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             // Get Staff List for Team Selection
             try {
                 const staffList = await auditApi.getStaff();
-                setAllStaff(Array.isArray(staffList) ? staffList : []);
+                setAllStaff(Array.isArray(staffList) ? staffList : (staffList?.items || staffList?.data || []));
             } catch (e) { console.error('Staff fetch error', e); }
 
             // Get DB Team Members
@@ -256,13 +289,16 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 setDbTeamMembers(teamWorkload?.members || []);
             } catch (e) { console.error('Team workload fetch error', e); }
 
-            if (audit) {
+            if (audit && audit.id) {
+                const resolvedCode = getAuditCode(audit);
                 setAuditData({
                     ...audit,
-                    code: audit.auditCode || `D-${audit.id}`,
+                    code: resolvedCode,
                     dates: `${formatDate(audit.startDate)} - ${formatDate(audit.endDate)}`,
                     progress: audit.progress || 0,
                 });
+                setTitle(audit.title || 'Denetim Detayı');
+                setSubtitle(`${resolvedCode}${audit.type ? ` • ${audit.type}` : ''}`);
 
                 // Calculate business days
                 calculateBusinessDays(audit.startDate, audit.endDate).then(d => setDuration(d));
@@ -344,6 +380,12 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 } catch (e) {
                     console.error('Failed to load communications/meetings:', e);
                 }
+            } else {
+                setAuditData(null);
+            }
+
+            if (audit) {
+                await checkIndependenceStatus(audit);
             }
 
             // Fetch logs for this audit from specific history endpoint to include findings, workpapers, etc.
@@ -352,7 +394,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
         } catch (error) {
             console.error('Load error:', error);
-            showToast('Veriler yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
@@ -402,7 +444,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             router.push('/audit/audits');
         } catch (error) {
             console.error(error);
-            showToast('Denetim silinirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Denetim silinirken hata oluştu'), 'error');
         }
     };
 
@@ -425,7 +467,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 showToast(`${file.name} başarıyla yüklendi`, 'success');
             } catch (error) {
                 console.error(error);
-                showToast('Dosya yüklenirken hata oluştu', 'error');
+                showToast(getUserErrorMessage(error, 'Dosya yüklenirken hata oluştu'), 'error');
             }
         }
     };
@@ -452,7 +494,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             showToast('Dosya başarıyla indirildi', 'success');
         } catch (e) {
             console.error('Download error:', e);
-            showToast('Dosya indirme başarısız', 'error');
+            showToast(getUserErrorMessage(e, 'Dosya indirme başarısız'), 'error');
         }
     };
 
@@ -473,7 +515,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             showToast(`${wp.title || wp.filename || 'Dosya'} silindi`, 'success');
             loadData();
         } catch (error) {
-            showToast('Dosya silinirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Dosya silinirken hata oluştu'), 'error');
         }
     };
 
@@ -495,7 +537,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             addLog('Bulgu Silindi', `${finding.id} numaralı bulgu silindi.`);
             showToast('Bulgu başarıyla silindi', 'success');
         } catch (error) {
-            showToast('Bulgu silinirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Bulgu silinirken hata oluştu'), 'error');
         }
     };
 
@@ -510,20 +552,25 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             showToast('Bulgu ilgili birime tebliğ edildi.', 'success');
         } catch (error) {
             console.error('Failed to notify:', error);
-            showToast('Tebliğ işlemi başarısız oldu.', 'error');
+            showToast(getUserErrorMessage(error, 'Tebliğ işlemi başarısız oldu.'), 'error');
         }
     };
 
-    const handleDeleteMeeting = async (meeting: any) => {
-        if (!confirm('Bu toplantıyı silmek istediğinize emin misiniz?')) return;
-        try {
-            await auditApi.deleteAuditMeeting(id, meeting.id);
-            setMeetings(prev => prev.filter(m => m.id !== meeting.id));
-            showToast('Toplantı kaydı silindi.', 'success');
-        } catch (error) {
-            console.error('Failed to delete meeting:', error);
-            showToast('Toplantı silinirken bir hata oluştu.', 'error');
-        }
+    const handleDeleteMeeting = (meeting: any) => {
+        setPendingActionConfirm({
+            title: 'Toplantı Kaydını Sil',
+            message: 'Bu toplantıyı silmek istediğinize emin misiniz?',
+            onConfirm: async () => {
+                try {
+                    await auditApi.deleteAuditMeeting(id, meeting.id);
+                    setMeetings(prev => prev.filter(m => m.id !== meeting.id));
+                    showToast('Toplantı kaydı silindi.', 'success');
+                } catch (error) {
+                    console.error('Failed to delete meeting:', error);
+                    showToast(getUserErrorMessage(error, 'Toplantı silinirken bir hata oluştu.'), 'error');
+                }
+            }
+        });
     };
 
     const handleSaveOpinion = async () => {
@@ -538,7 +585,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             showToast('Denetim görüşü başarıyla kaydedildi', 'success');
         } catch (error) {
             console.error('Opinion save error:', error);
-            showToast('Görüş kaydedilirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Görüş kaydedilirken hata oluştu'), 'error');
         }
     };
 
@@ -557,7 +604,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             showToast(`Durum güncellendi: ${newStatus}`, 'success');
         } catch (error) {
             console.error(error);
-            showToast('Durum güncellenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Durum güncellenirken hata oluştu'), 'error');
             // Revert optimistic update if needed (omitted for brevity but recommended)
         }
     };
@@ -579,15 +626,15 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
                 const staff = allStaff.find(s => s.id === staffId);
                 if (staff) {
-                    // IIA Independence Check: 1-Year Cool-off Period for Temporary Assignments
+                    // IIA Independence Check: 2-Year Cool-off Period for Temporary Assignments
                     const auditDepartment = auditData?.department || auditData?.unitId || '';
                     if (staff.temporaryUnit && auditDepartment && (staff.temporaryUnit === auditDepartment || auditDepartment.includes(staff.temporaryUnit))) {
                         if (staff.temporaryEndDate) {
                             const coolOffDate = new Date(staff.temporaryEndDate);
-                            coolOffDate.setFullYear(coolOffDate.getFullYear() + 1); // +1 Year
+                            coolOffDate.setFullYear(coolOffDate.getFullYear() + 2); // +2 Years (IIA / BDDK)
                             
                             if (new Date() < coolOffDate) {
-                                showToast(`${staff.name}, "${staff.temporaryUnit}" birimine geçici olarak atanmıştı. 1 yıllık soğuma süresi henüz dolmamıştır! (Bitiş: ${coolOffDate.toLocaleDateString('tr-TR')})`, 'error');
+                                showToast(`${staff.name}, "${staff.temporaryUnit}" birimine geçici olarak atanmıştı. 2 yıllık soğuma süresi henüz dolmamıştır! (Bitiş: ${coolOffDate.toLocaleDateString('tr-TR')})`, 'error');
                                 hasCoolOffError = true;
                                 continue; // Block this specific user from being added
                             }
@@ -631,7 +678,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
         } catch (error) {
             console.error('Failed to add team members:', error);
-            showToast('Ekip üyeleri eklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Ekip üyeleri eklenirken hata oluştu'), 'error');
         }
     };
 
@@ -656,7 +703,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             addLog('Ekip Üyesi Çıkarıldı', `${member.name} ekipten çıkarıldı.`);
             showToast(`${member.name} ekipten çıkarıldı`, 'info');
         } catch (error) {
-            showToast('Üye çıkarılırken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Üye çıkarılırken hata oluştu'), 'error');
         }
     };
 
@@ -679,13 +726,27 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             setShowCompleteConfirm(false);
             showToast('Denetim başarıyla tamamlandı', 'success');
         } catch (error) {
-            showToast('Denetim tamamlanırken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Denetim tamamlanırken hata oluştu'), 'error');
         }
     };
 
     // Status Workflow Handler
-    const handleStatusUpdate = async (newStatus: string) => {
+    const handleStatusUpdate = async (newStatus: string, justification?: string) => {
         if (!auditData) return;
+
+        const backwardPairs = new Set([
+            'Gözden Geçirme->Devam Ediyor',
+            'CAE Onayı Bekliyor->Gözden Geçirme',
+            'CAE Onayı Bekliyor->Devam Ediyor',
+            'Planlandı->Taslak',
+            'Devam Ediyor->Planlandı',
+        ]);
+        const transitionKey = `${auditData.status}->${newStatus}`;
+        if (backwardPairs.has(transitionKey) && !justification?.trim()) {
+            setPendingStatusReturn(newStatus);
+            setStatusJustificationInput('');
+            return;
+        }
 
         // Mesleki etik ve bağımsızlık beyanı gateway kontrolü
         // Denetim "Devam Ediyor"ya geçişte ekip üyelerinin bağımsızlık beyanı zorunludur
@@ -699,6 +760,9 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
         try {
             const updatePayload: any = { status: newStatus };
+            if (justification?.trim()) {
+                updatePayload.statusJustification = justification.trim();
+            }
             const now = new Date();
 
             // Automatic Progress and Date Logic
@@ -714,6 +778,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 }
             } else if (newStatus === 'Gözden Geçirme') {
                 updatePayload.progress = 75;
+            } else if (newStatus === 'CAE Onayı Bekliyor') {
+                updatePayload.progress = 90;
             } else if (newStatus === 'Tamamlandı') {
                 updatePayload.progress = 100;
                 updatePayload.actualEndDate = now.toISOString();
@@ -732,10 +798,12 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 status: newStatus
             } : null);
 
-            addLog('Denetim Durumu Güncellendi', `Durum ${oldStatus} -> ${newStatus} olarak güncellendi. İlerleme: %${updatePayload.progress || 0}`);
+            setPendingStatusReturn(null);
+            setStatusJustificationInput('');
+            addLog('Denetim Durumu Güncellendi', `Durum ${oldStatus} -> ${newStatus} olarak güncellendi. İlerleme: %${updatePayload.progress || 0}${justification ? ` (Gerekçe: ${justification})` : ''}`);
             showToast(`Denetim durumu "${newStatus}" olarak güncellendi`, 'success');
-        } catch (error) {
-            showToast('Durum güncellenirken hata oluştu', 'error');
+        } catch (error: any) {
+            showToast(error?.message || 'Durum güncellenirken hata oluştu', 'error');
         }
     };
 
@@ -765,7 +833,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             setFinalReportFile(null);
             loadData();
         } catch (error) {
-            showToast('Rapor yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Rapor yüklenirken hata oluştu'), 'error');
         }
     };
 
@@ -784,7 +852,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             setNewAttachment({ name: '', description: '', file: null });
             loadData();
         } catch (error) {
-            showToast('Dosya yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Dosya yüklenirken hata oluştu'), 'error');
         }
     };
 
@@ -802,7 +870,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             setNewReportAttachment({ name: '', description: '', file: null, category: 'Açılış Tutanağı' });
             loadData();
         } catch (error) {
-            showToast('Rapor eki yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Rapor eki yüklenirken hata oluştu'), 'error');
         }
     };
 
@@ -824,7 +892,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             showToast(`${att.name} silindi`, 'success');
             loadData(); // Gerçek veriyi veritabanından yenile
         } catch (error) {
-            showToast('Ek silinirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Ek silinirken hata oluştu'), 'error');
         }
     };
 
@@ -835,7 +903,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             exportAuditToPdf(auditData, findings);
             showToast('PDF rapor oluşturuldu', 'success');
         } catch (error) {
-            showToast('PDF oluşturulurken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'PDF oluşturulurken hata oluştu'), 'error');
         }
     };
 
@@ -858,7 +926,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             showToast('Word (.docx) rapor indirildi. Ayrıca Raporlar geçmişinde de bulabilirsiniz.', 'success');
         } catch (error) {
             console.error('Word report error:', error);
-            showToast('Word raporu oluşturulurken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Word raporu oluşturulurken hata oluştu'), 'error');
         }
     };
 
@@ -869,32 +937,56 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         switch (auditData.status) {
             case 'Taslak':
                 return (
-                    <Button onClick={() => handleStatusUpdate('Planlandı')}>
-                        <Calendar size={18} /> Planlamaya Al
+                    <Button size="sm" onClick={() => handleStatusUpdate('Planlandı')}>
+                        <Calendar size={16} /> Planlamaya Al
                     </Button>
                 );
             case 'Planlandı':
                 return (
-                    <Button onClick={() => handleStatusUpdate('Devam Ediyor')}>
-                        <CheckCircle size={18} /> Denetimi Başlat
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="secondary" onClick={() => handleStatusUpdate('Taslak')}>
+                            <RotateCcw size={16} /> Taslağa Çek
+                        </Button>
+                        <Button size="sm" onClick={() => handleStatusUpdate('Devam Ediyor')}>
+                            <CheckCircle size={16} /> Denetimi Başlat
+                        </Button>
+                    </div>
                 );
             case 'Devam Ediyor':
                 return (
-                    <Button onClick={() => handleStatusUpdate('Gözden Geçirme')}>
-                        <Send size={18} /> Gözden Geçirmeye Gönder
+                    <Button size="sm" onClick={() => handleStatusUpdate('Gözden Geçirme')}>
+                        <Send size={16} /> Gözden Geçirmeye Gönder
                     </Button>
                 );
             case 'Gözden Geçirme':
-                return (
-                    <div className="flex gap-2">
-                        <Button variant="danger" onClick={() => handleStatusUpdate('Devam Ediyor')}>
-                            <RotateCcw size={18} />
+                return isSupervisorOrAbove ? (
+                    <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="danger" onClick={() => handleStatusUpdate('Devam Ediyor')}>
+                            <RotateCcw size={16} /> Revizyona İade Et
                         </Button>
-                        <Button onClick={() => handleStatusUpdate('Tamamlandı')}>
-                            <Check size={18} /> Onayla ve Tamamla
+                        <Button size="sm" onClick={() => handleStatusUpdate('CAE Onayı Bekliyor')}>
+                            <Send size={16} /> Müdür Onayına Gönder
                         </Button>
                     </div>
+                ) : (
+                    <span className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                        Gözetim sorumlusu incelemesi bekleniyor
+                    </span>
+                );
+            case 'CAE Onayı Bekliyor':
+                return isManagerOrAbove ? (
+                    <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="danger" onClick={() => handleStatusUpdate('Gözden Geçirme')}>
+                            <RotateCcw size={16} /> Gözden Geçirmeye İade Et
+                        </Button>
+                        <Button size="sm" onClick={() => handleStatusUpdate('Tamamlandı')}>
+                            <Check size={16} /> Onayla ve Tamamla
+                        </Button>
+                    </div>
+                ) : (
+                    <span className="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg">
+                        Teftiş Kurulu Müdürü onayı bekleniyor
+                    </span>
                 );
             default:
                 return null;
@@ -915,7 +1007,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             showToast(`Bulgu durumu güncellendi: ${newStatus}`, 'success');
         } catch (error) {
             console.error('Finding status update failed:', error);
-            showToast('Bulgu durumu güncellenemedi', 'error');
+            showToast(getUserErrorMessage(error, 'Bulgu durumu güncellenemedi'), 'error');
         }
     };
 
@@ -972,7 +1064,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             }
         } catch (error) {
             console.error('Delete request failed:', error);
-            showToast('İşlem başarısız oldu', 'error');
+            showToast(getUserErrorMessage(error, 'İşlem başarısız oldu'), 'error');
         } finally {
             setShowDeleteRequestModal(false);
         }
@@ -984,7 +1076,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             showToast('Denetim başarıyla geri yüklendi', 'success');
             loadData();
         } catch (error) {
-            showToast('Geri yükleme başarısız oldu', 'error');
+            showToast(getUserErrorMessage(error, 'Geri yükleme başarısız oldu'), 'error');
         }
     };
 
@@ -1009,17 +1101,22 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         }
     };
 
-    const handleDeleteCommunication = async (comm: any) => {
-        if (!confirm('Bu iletişim kaydını(taslak) silmek istediğinize emin misiniz?')) return;
-        try {
-            await auditApi.deleteAuditCommunication(id as string, comm.id);
-            addLog('İletişim Silindi', 'Bir taslak iletişim başarıyla silindi.');
-            showToast('İletişim başarıyla silindi', 'success');
-            const comms = await auditApi.getAuditCommunications(id as string);
-            setCommunications(Array.isArray(comms) ? comms : []);
-        } catch (error) {
-            showToast('İletişim silinirken hata oluştu', 'error');
-        }
+    const handleDeleteCommunication = (comm: any) => {
+        setPendingActionConfirm({
+            title: 'İletişim Taslağını Sil',
+            message: 'Bu iletişim kaydını (taslak) silmek istediğinize emin misiniz?',
+            onConfirm: async () => {
+                try {
+                    await auditApi.deleteAuditCommunication(id as string, comm.id);
+                    addLog('İletişim Silindi', 'Bir taslak iletişim başarıyla silindi.');
+                    showToast('İletişim başarıyla silindi', 'success');
+                    const comms = await auditApi.getAuditCommunications(id as string);
+                    setCommunications(Array.isArray(comms) ? comms : []);
+                } catch (error) {
+                    showToast(getUserErrorMessage(error, 'İletişim silinirken hata oluştu'), 'error');
+                }
+            }
+        });
     };
 
     const handleCreateMeeting = async (data: any) => {
@@ -1064,6 +1161,13 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         ? "Denetim Ekibinde Değilsiniz (Gizlilik)" 
         : "Bağımsızlık Beyanı İmzalanmadı";
 
+    const SENSITIVE_TABS = new Set(['planning', 'audit_program', 'field_work', 'attachments', 'findings', 'report_attachments']);
+    const CONFIDENTIAL_TABS = new Set(['report', 'history']);
+    const isActiveTabForbidden =
+        (isSensitiveTabBlocked && SENSITIVE_TABS.has(activeTab)) ||
+        (restrictConfidentiality && CONFIDENTIAL_TABS.has(activeTab));
+    const effectiveTab = isActiveTabForbidden ? 'overview' : activeTab;
+
     return (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             {/* Header / Breadcrumbs */}
@@ -1078,12 +1182,27 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 onRestore={handleRestoreAudit}
             />
 
-            {/* Workflow Stepper */}
+            {/* Workflow Stepper & Role-Gated Transition Actions */}
             {!isDeleted && (
-                <AuditWorkflowStepper
-                    currentStatus={auditData.status}
-                    workflowSteps={workflowSteps}
-                />
+                <div className="space-y-3">
+                    {getWorkflowActions() && (
+                        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+                            <div className="flex items-center gap-2 text-xs text-slate-600">
+                                <span className="font-semibold text-slate-800">Mevcut Aşama:</span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                                    {auditData.status || 'Taslak'}
+                                </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {getWorkflowActions()}
+                            </div>
+                        </div>
+                    )}
+                    <AuditWorkflowStepper
+                        currentStatus={auditData.status}
+                        workflowSteps={workflowSteps}
+                    />
+                </div>
             )}
 
             {/* Information Grid */}
@@ -1096,31 +1215,34 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 allStaff={allStaff}
             />
 
-            {/* Main Tabs Segmented UI */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/30">
-                    <SegmentedTabs
-                        tabs={[
-                            { id: 'overview', label: 'Genel Bakış', icon: Activity },
-                            { id: 'team', label: 'Ekip', icon: Users },
-                            { id: 'audit_program', label: 'Denetim Programı', icon: ClipboardCheck },
-                            { id: 'team_timesheet', label: 'Denetim Ekibi ve Efor', icon: Users },
-                            { id: 'planning', label: 'Planlama ve Kapsam', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                            { id: 'field_work', label: 'Saha Çalışması', icon: PenTool, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                            { id: 'attachments', label: 'Çalışma Kâğıtları', icon: Paperclip, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                            { id: 'report_attachments', label: 'Rapor Ekleri', icon: FileText, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                            { id: 'findings', label: 'Bulgu ve Aksiyonlar', icon: AlertCircle, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                            { id: 'communications', label: 'İletişim ve Toplantılar', icon: MessageSquare },
-                            { id: 'report', label: 'Sonuç & Rapor', icon: FileText, disabled: restrictConfidentiality, disabledTooltip: "Denetim Ekibinde Değilsiniz" },
-                            { id: 'history', label: 'Süreç Geçmişi', icon: HistoryIcon, disabled: restrictConfidentiality, disabledTooltip: "Denetim Ekibinde Değilsiniz" },
-                        ]}
-                        activeTab={activeTab}
-                        onChange={setActiveTab}
-                    />
-                </div>
+            {/* Main Tabs Segmented UI — Kalite/Bilgi Bankası ile birebir dış kapsayıcısız sade düzen */}
+            <div className="space-y-5">
+                <SegmentedTabs
+                    tabs={[
+                        { id: 'overview', label: 'Genel Bakış', icon: Activity },
+                        { id: 'planning', label: 'Planlama', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
+                        { id: 'team', label: 'Ekip & Efor', icon: Users },
+                        { id: 'audit_program', label: 'Program', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
+                        { id: 'field_work', label: 'Saha', icon: PenTool, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
+                        { id: 'attachments', label: 'Çalışma Kâğıtları', icon: Paperclip, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
+                        { id: 'findings', label: 'Bulgular', icon: AlertCircle, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
+                        { id: 'communications', label: 'İletişim', icon: MessageSquare },
+                        { id: 'report_attachments', label: 'Rapor Ekleri', icon: FileText, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
+                        { id: 'report', label: 'Sonuç & Rapor', icon: FileText, disabled: restrictConfidentiality, disabledTooltip: "Denetim Ekibinde Değilsiniz" },
+                        { id: 'history', label: 'Süreç Geçmişi', icon: HistoryIcon, disabled: restrictConfidentiality, disabledTooltip: "Denetim Ekibinde Değilsiniz" },
+                    ]}
+                    activeTab={effectiveTab}
+                    onChange={(tab) => {
+                        if ((isSensitiveTabBlocked && SENSITIVE_TABS.has(tab)) || (restrictConfidentiality && CONFIDENTIAL_TABS.has(tab))) {
+                            showToast(blockedReason, 'warning');
+                            return;
+                        }
+                        setActiveTab(tab);
+                    }}
+                />
 
-                <div className="p-6">
-                    {activeTab === 'overview' && (
+                <div>
+                    {effectiveTab === 'overview' && (
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                             {/* Left Side: Summary & Scope */}
                             <div className="lg:col-span-8 flex flex-col gap-8">
@@ -1173,34 +1295,38 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         </div>
                     )}
 
-                    {activeTab === 'team' && (
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    {(effectiveTab === 'team' || effectiveTab === 'team_timesheet') && (
+                        <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <AuditTeamTab
                                 auditId={id}
-                                teamMembers={dbTeamMembers}
+                                teamMembers={dbTeamMembers.length > 0 ? dbTeamMembers : (auditData?.teamMembers || [])}
                                 allStaff={allStaff}
                                 onRefresh={loadData}
-                                canManageTeam={true}
+                                canManageTeam={isSupervisorOrAbove || isManagerOrAbove}
                             />
+                            <div className="border-t border-slate-200 mt-2 pt-6">
+                                <AuditTimesheetTab auditId={id as string} />
+                            </div>
                         </div>
                     )}
 
-                    {activeTab === 'audit_program' && (
+                    {effectiveTab === 'audit_program' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <AuditProgramTab
                                 auditId={id}
                                 allStaff={allStaff}
-                                canEdit={true}
+                                canEdit={auditData?.status !== 'Tamamlandı' && auditData?.status !== 'Raporlandı' && auditData?.status !== 'İptal'}
                             />
                         </div>
                     )}
 
-                    {activeTab === 'findings' && (
+                    {effectiveTab === 'findings' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <AuditFindingsTab
                             findings={findings}
                             loading={loading}
                             canDelete={canDelete}
+                            isLocked={['Tamamlandı', 'Raporlandı', 'İptal'].includes(auditData?.status || '')}
                             onAddFinding={() => { setSelectedFinding(null); setShowFindingModal(true); }}
                             onEditFinding={handleEditFinding}
                             onViewFinding={handleViewFinding}
@@ -1211,7 +1337,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         </div>
                     )}
 
-                    {activeTab === 'field_work' && (
+                    {effectiveTab === 'field_work' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <TestSteps
                                 auditId={id as string}
@@ -1235,18 +1361,24 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         </div>
                     )}
 
-                    {activeTab === 'attachments' && (
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <AuditAttachmentsTab
-                            attachments={attachments}
-                            onAddAttachment={() => setShowAttachmentModal(true)}
-                            onDeleteAttachment={handleDeleteAttachment}
-                            onDownloadAttachment={handleDownloadWorkpaper}
-                        />
+                    {effectiveTab === 'attachments' && (
+                        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                            <WorkpaperList
+                                auditId={id as string}
+                                currentUser={user}
+                            />
+                            {attachments.length > 0 && (
+                                <AuditAttachmentsTab
+                                    attachments={attachments}
+                                    onAddAttachment={() => setShowAttachmentModal(true)}
+                                    onDeleteAttachment={handleDeleteAttachment}
+                                    onDownloadAttachment={handleDownloadWorkpaper}
+                                />
+                            )}
                         </div>
                     )}
 
-                    {activeTab === 'report_attachments' && (
+                    {effectiveTab === 'report_attachments' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <AuditAttachmentsTab
                                 attachments={reportAttachments}
@@ -1261,7 +1393,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         </div>
                     )}
 
-                    {activeTab === 'report' && (
+                    {effectiveTab === 'report' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                              {auditData.type === 'Soruşturma' || auditData.type === 'İnceleme' ? (
                                  <InvestigationReportSection
@@ -1270,7 +1402,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                      auditData={auditData}
                                      allStaff={allStaff}
                                  />
-                             ) : auditData.status === 'Gözden Geçirme' || auditData.status === 'Tamamlandı' ? (
+                             ) : ['Gözden Geçirme', 'CAE Onayı Bekliyor', 'Raporlanıyor', 'Raporlandı', 'Onaylandı', 'Tamamlandı'].includes(auditData.status) ? (
                                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                         <AuditOpinionSection
                                             selectedOpinion={selectedOpinion}
@@ -1278,6 +1410,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                             setSelectedOpinion={setSelectedOpinion}
                                             onSaveOpinion={handleSaveOpinion}
                                             currentSavedOpinion={auditData.opinion || ''}
+                                            findings={findings}
+                                            readOnly={['Tamamlandı', 'Raporlandı', 'Onaylandı', 'İptal'].includes(auditData?.status || '')}
                                         />
 
                                         <AuditReportSection
@@ -1307,33 +1441,33 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         </div>
                     )}
 
-                    {activeTab === 'planning' && (
+                    {effectiveTab === 'planning' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <AuditPlanningTab auditData={auditData} />
-                        </div>
-                    )}
-
-                    {activeTab === 'team_timesheet' && (
-                        <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <AuditTeamTab
-                                auditId={id as string}
-                                teamMembers={auditData?.teamMembers || []}
-                                allStaff={allStaff || []}
-                                onRefresh={loadData}
-                                canManageTeam={isSupervisor}
+                            <AuditPlanningTab
+                                auditData={auditData}
+                                staffList={allStaff}
+                                isUnit={isUnit}
+                                onOpenOfficialLetter={(letterType) => {
+                                    setEditingCommunication(null);
+                                    setComposeDefaultType(letterType);
+                                    setShowComposeModal(true);
+                                }}
                             />
-                            <div className="border-t border-slate-200 mt-2 pt-6">
-                                <AuditTimesheetTab auditId={id as string} />
-                            </div>
                         </div>
                     )}
 
-                    {activeTab === 'communications' && (
+                    {effectiveTab === 'communications' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <CommunicationTimeline 
                                 communications={communications} 
                                 meetings={meetings} 
-                                onNewCommunication={() => { setEditingCommunication(null); setShowComposeModal(true); }}
+                                auditDetails={auditData}
+                                staffList={allStaff}
+                                onNewCommunication={(defaultType) => {
+                                    setEditingCommunication(null);
+                                    setComposeDefaultType(defaultType || 'ASSIGNMENT_LETTER');
+                                    setShowComposeModal(true);
+                                }}
                                 onNewMeeting={() => { setEditingMeeting(null); setShowMeetingModal(true); }}
                                 onEditCommunication={(comm) => { setEditingCommunication(comm); setShowComposeModal(true); }}
                                 onDeleteCommunication={handleDeleteCommunication}
@@ -1343,7 +1477,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         </div>
                     )}
 
-                    {activeTab === 'history' && (
+                    {effectiveTab === 'history' && (
                         <AuditHistoryTab auditLogs={auditLogs} />
                     )}
                 </div>
@@ -1474,7 +1608,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             >
                 <div className="space-y-6">
                     <div className="flex flex-col gap-2">
-                        <label className="form-label">Dosya Adı / Başlık</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Adı / Başlık</label>
                         <FormInput
                             type="text"
                             className="form-input"
@@ -1485,7 +1619,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <label className="form-label">Açıklama</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
                         <FormTextarea
                             className="form-input resize-none"
                             rows={3}
@@ -1495,7 +1629,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <label className="form-label">Dosya Seçimi</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Seçimi</label>
                         <FileUpload 
                             multiple={false}
                             onFileSelect={(files) => setNewAttachment(prev => ({ ...prev, file: files?.[0] || null }))}
@@ -1530,7 +1664,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             >
                 <div className="space-y-6">
                     <div className="flex flex-col gap-2">
-                        <label className="form-label">Ek Kategorisi *</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Ek Kategorisi *</label>
                         <CustomSelect
                             value={newReportAttachment.category}
                             onChange={(val) => setNewReportAttachment(prev => ({ ...prev, category: val as string }))}
@@ -1544,7 +1678,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <label className="form-label">Açıklama</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
                         <FormTextarea
                             className="form-input resize-none"
                             rows={2}
@@ -1554,7 +1688,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <label className="form-label">Dosya Seçimi</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Seçimi</label>
                         <FileUpload 
                             multiple={false}
                             onFileSelect={(files) => setNewReportAttachment(prev => ({ ...prev, file: files?.[0] || null }))}
@@ -1639,7 +1773,9 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     onClose={() => { setShowComposeModal(false); setEditingCommunication(null); }}
                     onSubmit={handleCreateCommunication}
                     auditDetails={auditData}
+                    staffList={allStaff}
                     initialData={editingCommunication}
+                    defaultType={composeDefaultType}
                 />
             )}
             
@@ -1651,6 +1787,69 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     onSubmit={handleCreateMeeting}
                 />
             )}
+
+            {/* Status Backward Revision Justification Modal */}
+            <Modal
+                isOpen={!!pendingStatusReturn}
+                onClose={() => {
+                    setPendingStatusReturn(null);
+                    setStatusJustificationInput('');
+                }}
+                title="Aşama İade / Revizyon Gerekçesi"
+                size="md"
+                footer={
+                    <div className="flex justify-end gap-2 w-full">
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                setPendingStatusReturn(null);
+                                setStatusJustificationInput('');
+                            }}
+                        >
+                            Vazgeç
+                        </Button>
+                        <Button
+                            variant="danger"
+                            disabled={!statusJustificationInput.trim()}
+                            onClick={() => {
+                                if (pendingStatusReturn) {
+                                    handleStatusUpdate(pendingStatusReturn, statusJustificationInput.trim());
+                                }
+                            }}
+                        >
+                            İade Et ve Bildir
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
+                        Denetim <strong>{auditData.status}</strong> aşamasından <strong>{pendingStatusReturn}</strong> aşamasına geri alınacaktır. Ekibin görebilmesi için iade gerekçesini belirtiniz.
+                    </div>
+                    <FormTextarea
+                        label="Revizyon / İade Gerekçesi *"
+                        rows={4}
+                        value={statusJustificationInput}
+                        onChange={(e) => setStatusJustificationInput(e.target.value)}
+                        placeholder="Örn: Çalışma kağıdı inceleme notları ve bulgu kök neden açıklamaları tamamlanmalı..."
+                    />
+                </div>
+            </Modal>
+
+            <ConfirmModal
+                isOpen={!!pendingActionConfirm}
+                onClose={() => setPendingActionConfirm(null)}
+                onConfirm={async () => {
+                    if (pendingActionConfirm) {
+                        await pendingActionConfirm.onConfirm();
+                        setPendingActionConfirm(null);
+                    }
+                }}
+                title={pendingActionConfirm?.title || 'Onay Gerekli'}
+                message={pendingActionConfirm?.message || ''}
+                confirmText="Sil"
+                variant="danger"
+            />
         </div>
     );
 }

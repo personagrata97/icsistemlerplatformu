@@ -1,4 +1,5 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+import { API_BASE_URL } from './config';
+import { parseApiError } from './error-utils';
 
 const getHeaders = () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
@@ -11,7 +12,7 @@ const getHeaders = () => {
 export const adminApi = {
     async getRoles() {
         const res = await fetch(`${API_BASE_URL}/admin/roles`, { headers: getHeaders() });
-        if (!res.ok) throw new Error('Failed to fetch roles');
+        if (!res.ok) throw await parseApiError(res, 'Roller yüklenemedi.');
         return res.json();
     },
 
@@ -21,7 +22,7 @@ export const adminApi = {
             headers: getHeaders(),
             body: JSON.stringify(data),
         });
-        if (!res.ok) throw new Error('Failed to create role');
+        if (!res.ok) throw await parseApiError(res, 'Rol oluşturulamadı.');
         return res.json();
     },
 
@@ -31,19 +32,19 @@ export const adminApi = {
             headers: getHeaders(),
             body: JSON.stringify({ permissions }),
         });
-        if (!response.ok) throw new Error('Failed to update role permissions');
+        if (!response.ok) throw await parseApiError(response, 'Rol yetkileri güncellenemedi.');
         return response.json();
     },
 
     async getPermissions() {
         const res = await fetch(`${API_BASE_URL}/admin/permissions`, { headers: getHeaders() });
-        if (!res.ok) throw new Error('Failed to fetch permissions');
+        if (!res.ok) throw await parseApiError(res, 'Yetki listesi yüklenemedi.');
         return res.json();
     },
 
     async getUsers() {
         const res = await fetch(`${API_BASE_URL}/admin/users`, { headers: getHeaders() });
-        if (!res.ok) throw new Error('Failed to fetch users');
+        if (!res.ok) throw await parseApiError(res, 'Kullanıcı listesi yüklenemedi.');
         return res.json();
     },
 
@@ -53,13 +54,13 @@ export const adminApi = {
             headers: getHeaders(),
             body: JSON.stringify({ roleIds }),
         });
-        if (!res.ok) throw new Error('Kullanıcı rolleri güncellenemedi');
+        if (!res.ok) throw await parseApiError(res, 'Kullanıcı rolleri güncellenemedi.');
         return res.json();
     },
 
     async getDeletedRoles() {
         const res = await fetch(`${API_BASE_URL}/admin/roles/deleted`, { headers: getHeaders() });
-        if (!res.ok) throw new Error('Failed to fetch deleted roles');
+        if (!res.ok) throw await parseApiError(res, 'Silinen roller yüklenemedi.');
         return res.json();
     },
 
@@ -69,7 +70,7 @@ export const adminApi = {
             headers: getHeaders(),
             body: JSON.stringify({ reason }),
         });
-        if (!res.ok) throw new Error('Rol silinemedi');
+        if (!res.ok) throw await parseApiError(res, 'Rol silinemedi.');
         return res.json();
     },
 
@@ -78,7 +79,7 @@ export const adminApi = {
             method: 'POST',
             headers: getHeaders(),
         });
-        if (!res.ok) throw new Error('Rol geri yüklenemedi');
+        if (!res.ok) throw await parseApiError(res, 'Rol geri yüklenemedi.');
         return res.json();
     },
 

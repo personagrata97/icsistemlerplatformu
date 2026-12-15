@@ -1,25 +1,35 @@
-# Base Image
+# ==============================================================================
+# Pharos İç Sistemler Platformu — Frontend Production Dockerfile
+# ==============================================================================
 FROM node:20-slim
 
-# Çalışma dizini oluştur
+RUN apt-get update -y && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
-# Bağımlılıkları kopyala
+# Bağımlılıkları kur (TLS doğrulaması her zaman aktif)
 COPY package*.json ./
-
-ENV NODE_TLS_REJECT_UNAUTHORIZED=0
-
-# Bağımlılıkları yükle
-RUN npm config set strict-ssl false && npm install --legacy-peer-deps
+RUN npm ci --legacy-peer-deps || npm install --legacy-peer-deps
 
 # Kaynak kodları kopyala
 COPY . .
 
-# Build al
+# Next.js istemci API adresi ve Etik Subdomain ayarları derleme anında (build-time) gömülür
+ARG NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
+ARG NEXT_PUBLIC_ETHICS_URL=
+ARG NEXT_PUBLIC_ETHICS_HOST=etik.emlakkatilimtfs.com.tr
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV NEXT_PUBLIC_ETHICS_URL=${NEXT_PUBLIC_ETHICS_URL}
+ENV NEXT_PUBLIC_ETHICS_HOST=${NEXT_PUBLIC_ETHICS_HOST}
+ENV NODE_ENV=production
+
+# Üretim derlemesi
 RUN npm run build
 
-# Portu dışa aç
+RUN chown -R node:node /app
+USER node
+
 EXPOSE 3000
 
-# Uygulamayı başlat
 CMD ["npm", "start"]

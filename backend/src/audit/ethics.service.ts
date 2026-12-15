@@ -27,6 +27,7 @@ export class EthicsService {
 
     // --- FIELD-LEVEL ENCRYPTION KODLARI ---
     private readonly IV_LENGTH = 16;
+    private cachedDerivedKey: Buffer | null = null;
 
     private getEncryptionKey(): string {
         const key = process.env.ENCRYPTION_KEY;
@@ -37,6 +38,13 @@ export class EthicsService {
             return 'icsistemler-platformu-secure-key-1234567890'; // local development fallback
         }
         return key;
+    }
+
+    private getDerivedKey(): Buffer {
+        if (!this.cachedDerivedKey) {
+            this.cachedDerivedKey = crypto.scryptSync(this.getEncryptionKey(), 'salt', 32);
+        }
+        return this.cachedDerivedKey;
     }
 
     private maskText(text: string | null | undefined): string | null {
@@ -59,7 +67,7 @@ export class EthicsService {
         if (!text) return null;
         try {
             const iv = crypto.randomBytes(this.IV_LENGTH);
-            const key = crypto.scryptSync(this.getEncryptionKey(), 'salt', 32);
+            const key = this.getDerivedKey();
             const cipher = crypto.createCipheriv('aes-256-cbc', key, iv);
             let encrypted = cipher.update(text, 'utf8', 'hex');
             encrypted += cipher.final('hex');
@@ -77,7 +85,7 @@ export class EthicsService {
             const textParts = text.split(':');
             const iv = Buffer.from(textParts.shift()!, 'hex');
             const encryptedText = Buffer.from(textParts.join(':'), 'hex');
-            const key = crypto.scryptSync(this.getEncryptionKey(), 'salt', 32);
+            const key = this.getDerivedKey();
             const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
             let decrypted = decipher.update(encryptedText);
             decrypted = Buffer.concat([decrypted, decipher.final()]);
@@ -189,9 +197,8 @@ export class EthicsService {
                     continue; // Döngünün başına dön ve yeni kod ile tekrar dene
                 }
 
-                // Başka bir hata ise veya hakkımız bittiyse dışarı fırlat
-                this.logger.error('Failed to create ethics report', error.stack);
-                this.logger.error('Payload:', JSON.stringify(data));
+                // Başka bir hata ise veya hakkımız bittiyse dışarı fırlat (KVKK: İhbarcı verisini loglara yazma!)
+                this.logger.error(`Etik bildirim oluşturulamadı (type=${data?.type}, priority=${data?.priority}, anonymous=${Boolean(data?.anonymous)})`, error.stack);
                 throw error;
             }
         }
@@ -234,7 +241,42 @@ export class EthicsService {
         throw new Error('Benzersiz takip kodu üretilemedi. Lütfen tekrar deneyin.');
     }
 
-    async getReports(filters: any) {
+    private getRoleCodes(user: any): string[] {
+        if (!user || !user.roles) return [];
+        return user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code).filter(Boolean);
+    }
+
+    private isEthicsSupervisorOrAdmin(user: any): boolean {
+        const roleCodes = this.getRoleCodes(user);
+        return roleCodes.includes('ADMIN') ||
+            roleCodes.includes('SUPER_ADMIN') ||
+            roleCodes.includes('AUDIT_ADMIN') ||
+            roleCodes.includes('AUDIT_MANAGER') ||
+            roleCodes.includes('KURUL_BASKANI') ||
+            roleCodes.includes('AUDIT_SUPERVISOR') ||
+            roleCodes.includes('GOZETIM_SORUMLUSU') ||
+            roleCodes.includes('AUDIT_LEAD') ||
+            roleCodes.includes('ETHICS_ADMIN') ||
+            roleCodes.includes('ETHICS_ADVISOR');
+    }
+
+    private assertNotUnitUser(user: any): void {
+        if (!user) {
+            throw new ForbiddenException('Etik bildirim kayıtlarına erişim için yetkili oturum gereklidir.');
+        }
+        if (this.isEthicsSupervisorOrAdmin(user)) return;
+        const roleCodes = this.getRoleCodes(user);
+        const isInspector = roleCodes.includes('AUDIT_INSPECTOR') ||
+            roleCodes.includes('MUFETTIS') ||
+            roleCodes.includes('AUDITOR');
+        if (!isInspector && (roleCodes.includes('AUDIT_UNIT') || roleCodes.includes('BIRIM_KULLANICISI') || roleCodes.includes('AUDIT_VIEWER'))) {
+            throw new ForbiddenException('Etik bildirim ve ihbar kayıtlarına yalnızca Teftiş Kurulu yetkilileri erişebilir.');
+        }
+    }
+
+    async getReports(filters: any, user?: any) {
+        this.assertNotUnitUser(user);
+        const canSeeFullPii = !user || this.isEthicsSupervisorOrAdmin(user);
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(filters);
         const where: any = {};
         if (filters?.status) where.status = filters.status;
@@ -260,18 +302,27 @@ export class EthicsService {
             this.prisma.ethicsReport.count({ where })
         ]);
 
-        const items = reports.map(r => ({
-            ...r,
-            name: this.decrypt(r.name),
-            email: this.decrypt(r.email),
-            phone: this.decrypt(r.phone),
-            description: this.decrypt(r.description)
-        }));
+        const items = reports.map(r => {
+            const isAssignedInspector = Boolean(user?.id) && r.assigneeId === user.id;
+            const showUnmasked = canSeeFullPii || isAssignedInspector;
+            const decryptedName = this.decrypt(r.name);
+            const decryptedEmail = this.decrypt(r.email);
+            const decryptedPhone = this.decrypt(r.phone);
+
+            return {
+                ...r,
+                name: showUnmasked ? decryptedName : this.maskText(decryptedName),
+                email: showUnmasked ? decryptedEmail : this.maskEmail(decryptedEmail),
+                phone: showUnmasked ? decryptedPhone : this.maskText(decryptedPhone),
+                description: this.decrypt(r.description)
+            };
+        });
 
         return buildPaginatedResponse(items, total, page, pageSize);
     }
 
-    async getReportStats() {
+    async getReportStats(user?: any) {
+        this.assertNotUnitUser(user);
         const total = await this.prisma.ethicsReport.count();
         const open = await this.prisma.ethicsReport.count({ where: { status: 'Yeni' } });
         const investigating = await this.prisma.ethicsReport.count({ where: { status: 'İnceleniyor' } });
@@ -348,6 +399,8 @@ export class EthicsService {
 
             recentReports: recent.map(r => ({
                 id: r.id,
+                trackingCode: r.trackingCode,
+                type: r.type,
                 title: r.type,
                 date: r.created_at.toLocaleDateString('tr-TR'),
                 status: r.status,
@@ -495,7 +548,7 @@ export class EthicsService {
         }
 
         // Authorization: Allow the assigned inspector OR any user with AUDIT_ADMIN role to close
-        // The PermissionsGuard already ensures AUDIT_ADMIN bypass (God Mode).
+        // The PermissionsGuard already ensures AUDIT_ADMIN bypass (yönetici ayrıcalığı).
         // Here we just need to check if a non-admin user is the assignee.
         if (report.assigneeId && report.assigneeId !== userId) {
             // This ForbiddenException will be caught for non-admin users.
@@ -693,7 +746,8 @@ export class EthicsService {
         return this.addInvestigationNote(id, notes, userId);
     }
 
-    async getReportWithHistory(id: string, userId: string) {
+    async getReportWithHistory(id: string, userId: string, user?: any) {
+        this.assertNotUnitUser(user);
         const report = await this.prisma.ethicsReport.findUnique({
             where: { id },
             include: {
@@ -732,10 +786,15 @@ export class EthicsService {
             orderBy: { date: 'desc' }
         });
 
+        const showUnmasked = !user || this.isEthicsSupervisorOrAdmin(user) || report.assigneeId === userId;
+        const decryptedName = this.decrypt(report.name);
+        const decryptedEmail = this.decrypt(report.email);
+        const decryptedPhone = this.decrypt(report.phone);
+
         // Decrypt DB object
-        report.name = this.decrypt(report.name);
-        report.email = this.decrypt(report.email);
-        report.phone = this.decrypt(report.phone);
+        report.name = showUnmasked ? decryptedName : this.maskText(decryptedName);
+        report.email = showUnmasked ? decryptedEmail : this.maskEmail(decryptedEmail);
+        report.phone = showUnmasked ? decryptedPhone : this.maskText(decryptedPhone);
         report.description = this.decrypt(report.description);
  
         const reportJson = JSON.parse(JSON.stringify(report));
@@ -900,21 +959,25 @@ export class EthicsService {
             const path = require('path');
 
             // Save attachments and get paths
-            const uploadDir = './private_uploads/ethics';
+            const uploadDir = path.resolve(process.cwd(), 'private_uploads', 'ethics');
             if (!fs.existsSync(uploadDir)) {
                 fs.mkdirSync(uploadDir, { recursive: true });
             }
 
             const savedAttachments = emailData.attachments?.map((att, idx) => {
-                const uniqueFilename = `${Date.now()}_${idx}_${att.filename}`;
-                const filePath = path.join(uploadDir, uniqueFilename);
+                const safeAttName = path.basename(att.filename || `attachment_${idx}.bin`).replace(/[\\/:*?"<>|]/g, '_');
+                const uniqueFilename = `${Date.now()}_${idx}_${safeAttName}`;
+                const filePath = path.resolve(uploadDir, uniqueFilename);
+                if (!filePath.startsWith(uploadDir + path.sep)) {
+                    throw new BadRequestException('Geçersiz ek dosya yolu.');
+                }
                 try {
                     fs.writeFileSync(filePath, att.content);
                 } catch (writeErr) {
-                    this.logger.error(`Failed to save email attachment ${att.filename}:`, writeErr);
+                    this.logger.error(`Failed to save email attachment ${safeAttName}:`, writeErr);
                 }
                 return {
-                    filename: att.filename,
+                    filename: safeAttName,
                     path: filePath,
                     contentType: att.contentType,
                     size: att.size

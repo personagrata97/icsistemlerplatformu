@@ -10,7 +10,7 @@ import { ContractController } from './contract.controller';
 
 @Module({
     imports: [ScenarioEngineModule, AlertSystemModule, RiskEngineModule, AuditModule],
-    providers: [PrismaService],
+    providers: [],
     controllers: [RiskController, ProjectionController, ContractController],
 })
 export class ApiModule { }

@@ -11,7 +11,7 @@ import {
     History,
     Eye
 } from 'lucide-react';
-import { formatDateTime } from '@/lib/audit-utils';
+import { formatDateTime } from '@/lib/format-utils';
 
 interface TimelineItem {
     id: string;
@@ -130,15 +130,15 @@ export default function ProcessTimeline({ items, emptyMessage = "Süreç kaydı 
                             <div className="bg-slate-50/50 border border-slate-100/80 rounded-xl p-3 shadow-sm group-hover:bg-white group-hover:shadow-md transition-all group-hover:border-slate-200/80">
                                 <div className="flex justify-between items-start mb-1.5 gap-2 flex-wrap">
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className={`text-[9px] font-black uppercase tracking-widest ${details.textColor}`}>
+                                        <span className={`text-[10px] font-bold ${details.textColor}`}>
                                             {details.label}
                                         </span>
-                                        <span className="text-[9px] text-slate-300 hidden sm:inline">•</span>
-                                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
+                                        <span className="text-[10px] text-slate-300 hidden sm:inline">•</span>
+                                        <span className="text-[10px] font-semibold text-slate-500">
                                             {userDisplay}
                                         </span>
                                     </div>
-                                    <span className="text-[8.5px] font-mono font-bold text-slate-400 bg-slate-100/80 px-1.5 py-0.5 rounded shrink-0">
+                                    <span className="text-[10px] tabular-nums font-semibold text-slate-500 bg-slate-100/80 px-1.5 py-0.5 rounded shrink-0">
                                         {formatDateTime(log.date)}
                                     </span>
                                 </div>

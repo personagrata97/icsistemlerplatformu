@@ -5,8 +5,11 @@ dist/
 build/
 .vscode/
 
-# Backup directories
+# Backup & local scratch directories
 1hazirangitoncesiyedek/
+temp_ydsasistanim/
+scratch/
+tmp/
 
 # Sensitive Uploads & Private Documents (KVKK & Confidentiality)
 uploads/

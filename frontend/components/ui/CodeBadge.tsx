@@ -14,7 +14,7 @@ const CodeBadge: React.FC<CodeBadgeProps> = ({
     variant = 'primary',
     className = ''
 }) => {
-    if (!code) return <span className="text-gray-300 italic text-xs">-</span>;
+    if (!code || code.trim() === '' || code.trim() === '-') return <span className="text-gray-300 italic text-xs">-</span>;
 
     const baseStyles = "font-medium rounded inline-flex items-center justify-center whitespace-nowrap";
 
@@ -36,10 +36,12 @@ const CodeBadge: React.FC<CodeBadgeProps> = ({
     const isLongCode = code.length > 12;
     const dynamicSizeStyles = isLongCode ? "text-[10px] tracking-tight px-1.5 py-0.5" : sizeStyles;
 
+    const isFullWidth = /\bw-full\b/.test(className);
+
     return (
-        <OverflowTooltip content={code} className="w-full">
-            <span 
-                className={`${baseStyles} ${dynamicSizeStyles} ${variantStyles} ${className} w-full text-center max-w-full overflow-hidden block`}
+        <OverflowTooltip content={code} className={isFullWidth ? 'w-full' : 'inline-flex max-w-full'}>
+            <span
+                className={`${baseStyles} ${dynamicSizeStyles} ${variantStyles} ${isFullWidth ? 'w-full block text-center' : 'w-fit'} max-w-full overflow-hidden tabular-nums ${className}`}
             >
                 <span className="truncate block max-w-full">{code}</span>
             </span>

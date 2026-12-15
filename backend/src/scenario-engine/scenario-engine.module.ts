@@ -7,7 +7,7 @@ import { ScenarioEngineController } from './scenario-engine.controller';
 @Module({
     imports: [RiskEngineModule],
     controllers: [ScenarioEngineController],
-    providers: [PrismaService, ScenarioEngineService],
+    providers: [ScenarioEngineService],
     exports: [ScenarioEngineService],
 })
 export class ScenarioEngineModule { }

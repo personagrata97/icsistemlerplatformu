@@ -72,7 +72,7 @@ export class EscalationService {
                     });
 
                     // Denetim izine kaydet
-                    const bulguKodu = action.finding?.code || `BLG-${action.findingId}`;
+                    const bulguKodu = action.finding?.code || `BUL-${action.findingId}`;
                     const bulguBaslik = action.finding?.title || 'Bilinmeyen Bulgu';
                     const seviyeAciklama = newEscalationLevel === 1
                         ? 'Birim yöneticisi bilgilendirildi'

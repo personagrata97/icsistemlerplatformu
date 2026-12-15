@@ -8,8 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import CustomSelect from '@/components/ui/CustomSelect';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Globe, RefreshCw, Calendar, User, Building2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -17,12 +16,13 @@ import { useToast } from '@/components/Toast';
 import { formatDate } from '@/lib/audit-utils';
 import { sanctionApi } from '@/lib/sanction-api';
 import Pagination from '@/components/ui/Pagination';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function OfacListPageContent() {
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
-    const [programFilter, setProgramFilter] = useState('ALL');
-    const [typeFilter, setTypeFilter] = useState('ALL');
+    const [programFilter, setProgramFilter] = useState<string[]>([]);
+    const [typeFilter, setTypeFilter] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [records, setRecords] = useState<any[]>([]);
     const [page, setPage] = useState(1);
@@ -45,7 +45,7 @@ function OfacListPageContent() {
                 tarih: d.created_at ? new Date(d.created_at).toISOString().split('T')[0] : formatDate(new Date())
             })));
         } catch (e) {
-            showToast('OFAC verileri yüklenemedi', 'error');
+            showToast(getUserErrorMessage(e, 'OFAC verileri yüklenemedi'), 'error');
             setRecords([]);
             setTotal(0);
         } finally {
@@ -57,14 +57,17 @@ function OfacListPageContent() {
         loadData();
     }, [searchTerm, page]);
 
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm]);
+
     const filteredRecords = records.filter(r => {
-        if (programFilter !== 'ALL' && !r.program.includes(programFilter)) return false;
-        if (typeFilter !== 'ALL' && r.tur !== typeFilter) return false;
-        if (searchTerm && !r.adSoyad.toLowerCase().includes(searchTerm.toLowerCase()) && !r.sdnId.includes(searchTerm) && !r.program.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+        if (programFilter.length > 0 && !programFilter.some(p => r.program.includes(p))) return false;
+        if (typeFilter.length > 0 && !typeFilter.includes(r.tur)) return false;
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        if (q && !String(r.adSoyad || '').toLocaleLowerCase('tr-TR').includes(q) && !String(r.sdnId || '').includes(searchTerm) && !String(r.program || '').toLocaleLowerCase('tr-TR').includes(q)) return false;
         return true;
     });
-
-    const activeFilterCount = (programFilter !== 'ALL' ? 1 : 0) + (typeFilter !== 'ALL' ? 1 : 0);
 
     const handleRefresh = async () => {
         setLoading(true);
@@ -73,7 +76,7 @@ function OfacListPageContent() {
             await loadData();
             showToast('OFAC SDN Listesi güncellendi.', 'success');
         } catch (e) {
-            showToast('Senkronizasyon başarısız', 'error');
+            showToast(getUserErrorMessage(e, 'Senkronizasyon başarısız'), 'error');
         } finally {
             setLoading(false);
         }
@@ -88,37 +91,36 @@ function OfacListPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={handleRefresh}
                 filters={
-                    <FilterDropdown
-                        label="Filtrele"
-                        activeCount={activeFilterCount}
-                        onClear={() => { setProgramFilter('ALL'); setTypeFilter('ALL'); }}
-                    >
-                        <div>
-                            <label className="form-label mb-1">Yaptırım Programı</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Programlar' },
+                    <DataFilterPanel
+                        data={records}
+                        onClear={() => { setProgramFilter([]); setTypeFilter([]); }}
+                        fields={[
+                            {
+                                id: 'program',
+                                label: 'Yaptırım Programı',
+                                accessor: 'program',
+                                value: programFilter,
+                                onChange: setProgramFilter,
+                                baseOptions: [
                                     { value: 'SDGT', label: 'SDGT (Küresel Terörizm)' },
                                     { value: 'RUSSIA', label: 'RUSSIA-EO (Rusya Yaptırımları)' },
                                     { value: 'VENEZUELA', label: 'VENEZUELA (Venezuela Yaptırımları)' },
-                                ]}
-                                value={programFilter}
-                                onChange={(val) => setProgramFilter(val as string)}
-                            />
-                        </div>
-                        <div>
-                            <label className="form-label mb-1">Müşteri Türü</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Türler' },
+                                ],
+                            },
+                            {
+                                id: 'tur',
+                                label: 'Müşteri Türü',
+                                accessor: 'tur',
+                                value: typeFilter,
+                                onChange: setTypeFilter,
+                                baseOptions: [
                                     { value: 'GERCEK', label: 'Gerçek Kişi' },
                                     { value: 'TUZEL', label: 'Tüzel Kişi' },
-                                ]}
-                                value={typeFilter}
-                                onChange={(val) => setTypeFilter(val as string)}
-                            />
-                        </div>
-                    </FilterDropdown>
+                                ],
+                                labelMap: { GERCEK: 'Gerçek Kişi', TUZEL: 'Tüzel Kişi' },
+                            },
+                        ]}
+                    />
                 }
                 rightActions={
                     <Button variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
@@ -174,7 +176,7 @@ function OfacListPageContent() {
                         header: 'Pasaport / Kimlik No',
                         width: '150px',
                         render: (item: any) => (
-                            <span className="font-mono text-xs text-gray-600">{item.pasaportNo}</span>
+                            <span className="tabular-nums text-xs text-gray-600">{item.pasaportNo}</span>
                         )
                     },
                     {
@@ -182,7 +184,7 @@ function OfacListPageContent() {
                         header: 'Listeye Giriş Tarihi',
                         width: '140px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 font-mono">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
                                 <Calendar size={13} className="text-gray-400" />
                                 <span>{formatDate(item.tarih)}</span>
                             </div>
@@ -190,11 +192,16 @@ function OfacListPageContent() {
                     }
                 ]}
                 data={filteredRecords}
+                loading={loading}
+                paginated={false}
                 rowKey="id"
+                searchTerm={searchTerm}
+                hasActiveFilters={Boolean(searchTerm.trim() || programFilter.length > 0 || typeFilter.length > 0)}
+                onClearFilters={() => { setProgramFilter([]); setTypeFilter([]); setSearchTerm(''); }}
             />
             <Pagination
                 currentPage={page}
-                totalItems={total || filteredRecords.length}
+                totalItems={total}
                 itemsPerPage={pageSize}
                 onPageChange={setPage}
             />
@@ -205,7 +212,7 @@ function OfacListPageContent() {
 
 export default function OfacListPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <OfacListPageContent />
         </RequireRole>
     );

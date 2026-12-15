@@ -86,8 +86,14 @@ export class MultiYearPlanController {
     @Get('download/:filename')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     download(@Param('filename') filename: string, @Res() res: Response) {
-        const filePath = path.join(process.cwd(), 'uploads', 'plans', filename);
+        const safeName = path.basename(filename || '');
+        const plansDir = path.resolve(process.cwd(), 'uploads', 'plans');
+        const filePath = path.resolve(plansDir, safeName);
+        if (!safeName || !filePath.startsWith(plansDir + path.sep)) {
+            return res.status(400).send('Geçersiz dosya yolu');
+        }
         if (!fs.existsSync(filePath)) return res.status(404).send('Dosya bulunamadı');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
         res.download(filePath);
     }
 }

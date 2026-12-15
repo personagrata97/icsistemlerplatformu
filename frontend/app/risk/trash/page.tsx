@@ -1,10 +1,8 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Trash2, RotateCcw, AlertTriangle, Eye, ShieldX } from 'lucide-react';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -15,10 +13,13 @@ import DateDisplay from '@/components/ui/DateDisplay';
 import CodeBadge from '@/components/ui/CodeBadge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import Checkbox from '@/components/ui/Checkbox';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { useToast } from '@/components/Toast';
 import RequireRole from '@/components/auth/RequireRole';
+import { useRiskTitle } from '@/context/RiskTitleContext';
+import { useAuth } from '@/context/AuthContext';
+import { checkRole, ROLES } from '@/lib/auth-constants';
+import { riskApi } from '@/lib/risk-api';
 
 type TrashItemType = 'limit' | 'senaryo' | 'sozlesme' | 'dokuman';
 
@@ -36,60 +37,115 @@ const TYPE_LABELS: Record<TrashItemType, string> = {
     limit: 'Risk Limit Aşımı',
     senaryo: 'Stres Testi Senaryosu',
     sozlesme: 'Sözleşme Analiz Kaydı',
-    dokuman: 'Mevzuat & Yöntem Dokümanı'
+    dokuman: 'Mevzuat & Yöntem Dokümanı',
 };
 
 const TYPE_COLORS: Record<TrashItemType, string> = {
     limit: 'bg-rose-100 text-rose-800',
     senaryo: 'bg-slate-100 text-slate-700',
     sozlesme: 'bg-slate-100 text-slate-700',
-    dokuman: 'bg-purple-100 text-purple-800'
+    dokuman: 'bg-purple-100 text-purple-800',
 };
 
 function RiskTrashPageContent() {
     const { showToast } = useToast();
+    const { hasRole } = useAuth();
+    const { setTitle, setSubtitle } = useRiskTitle();
+    const isManager = checkRole(hasRole, ROLES.RISK_MANAGER);
+
+    const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState<string[]>([]);
     const [selectedItem, setSelectedItem] = useState<TrashItem | null>(null);
     const [confirmRestore, setConfirmRestore] = useState<{ isOpen: boolean; item: TrashItem | null }>({ isOpen: false, item: null });
     const [confirmPermanentDelete, setConfirmPermanentDelete] = useState<{ isOpen: boolean; item: TrashItem | null }>({ isOpen: false, item: null });
+    const [showEmptyConfirm, setShowEmptyConfirm] = useState(false);
+    const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
 
-    const [trashItems, setTrashItems] = useState<TrashItem[]>([
-        {
-            id: 'RSK-LMT-999', type: 'limit', title: 'Test Likidite Eşik Aşımı Kaydı (Sehven)',
-            deletedBy: 'Mehmet Öz', deletedAt: '2026-07-20T11:00:00', reason: 'Test Amaçlı Oluşturuldu', originalStatus: 'PASİF'
-        },
-        {
-            id: 'RSK-SNR-012', type: 'senaryo', title: '2025 Q3 Faiz Şoku Stres Testi Simülasyonu',
-            deletedBy: 'Ayşe Şahin', deletedAt: '2026-07-12T15:20:00', reason: 'Mükerrer Simülasyon', originalStatus: 'TAMAMLANDI'
-        },
-        {
-            id: 'RSK-SZL-004', type: 'sozlesme', title: 'Eski Dönem Portföy Teminat İncelemesi',
-            deletedBy: 'Mehmet Öz', deletedAt: '2026-06-30T10:00:00', reason: 'Geçersiz Veri', originalStatus: 'ARŞİVLENDİ'
+    useEffect(() => {
+        setTitle('Geri Dönüşüm Kutusu');
+        setSubtitle('Silinen risk kayıtları ve geri yükleme merkezi');
+    }, [setTitle, setSubtitle]);
+
+    const loadTrash = useCallback(async () => {
+        setLoading(true);
+        try {
+            const raw = await riskApi.getTrash();
+            const list = Array.isArray(raw) ? raw : [];
+            setTrashItems(
+                list.map((item: any) => ({
+                    id: item.id,
+                    type: (['limit', 'senaryo', 'sozlesme', 'dokuman'].includes(item.type) ? item.type : 'limit') as TrashItemType,
+                    title: item.title || item.id,
+                    deletedBy: item.deletedBy || 'Sistem',
+                    deletedAt: item.deletedAt || new Date().toISOString(),
+                    reason: item.reason || 'Arşivlendi',
+                    originalStatus: item.originalStatus || 'ARCHIVED',
+                })),
+            );
+        } catch (err: any) {
+            showToast(err?.message || 'Geri dönüşüm kutusu yüklenemedi.', 'error');
+            setTrashItems([]);
+        } finally {
+            setLoading(false);
         }
-    ]);
+    }, [showToast]);
 
-    const handleRestore = (item: TrashItem) => {
-        setTrashItems(prev => prev.filter(t => t.id !== item.id));
-        setConfirmRestore({ isOpen: false, item: null });
-        showToast(`${item.id} — ${TYPE_LABELS[item.type]} başarıyla geri yüklendi`, 'success');
+    useEffect(() => {
+        loadTrash();
+    }, [loadTrash]);
+
+    const handleRestore = async (item: TrashItem) => {
+        if (!isManager) {
+            showToast('Geri yükleme yetkisi yalnızca yöneticilere aittir.', 'error');
+            return;
+        }
+        try {
+            await riskApi.restoreTrashItem(item.type, item.id);
+            setConfirmRestore({ isOpen: false, item: null });
+            showToast(`${item.id} — ${TYPE_LABELS[item.type]} başarıyla geri yüklendi.`, 'success');
+            await loadTrash();
+        } catch (err: any) {
+            showToast(err?.message || 'Geri yükleme başarısız oldu.', 'error');
+        }
     };
 
-    const handlePermanentDelete = (item: TrashItem) => {
-        setTrashItems(prev => prev.filter(t => t.id !== item.id));
-        setConfirmPermanentDelete({ isOpen: false, item: null });
-        showToast(`${item.id} kalıcı olarak silindi (geri alınamaz)`, 'success');
+    const handlePermanentDelete = async (item: TrashItem) => {
+        if (!isManager) {
+            showToast('Kalıcı silme yetkisi yalnızca yöneticilere aittir.', 'error');
+            return;
+        }
+        try {
+            await riskApi.permanentDeleteTrashItem(item.type, item.id);
+            setConfirmPermanentDelete({ isOpen: false, item: null });
+            showToast(`${item.id} kalıcı olarak silindi (geri alınamaz).`, 'success');
+            await loadTrash();
+        } catch (err: any) {
+            showToast(err?.message || 'Kalıcı silme başarısız oldu.', 'error');
+        }
     };
 
-    const handleEmptyTrash = () => {
-        setTrashItems([]);
-        showToast('Risk Çöp Kutusu tamamen boşaltıldı', 'success');
+    const handleEmptyTrash = async () => {
+        if (!isManager) {
+            setShowEmptyConfirm(false);
+            showToast('Kalıcı temizleme yetkisi yalnızca yöneticilere aittir.', 'error');
+            return;
+        }
+        try {
+            await riskApi.emptyTrash();
+            setShowEmptyConfirm(false);
+            showToast('Geri dönüşüm kutusu tamamen boşaltıldı.', 'success');
+            await loadTrash();
+        } catch (err: any) {
+            showToast(err?.message || 'Çöp kutusu boşaltılamadı.', 'error');
+        }
     };
 
     const typeOptions = Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }));
 
-    const filteredItems = trashItems.filter(item => {
-        if (searchTerm && !item.title.toLowerCase().includes(searchTerm.toLowerCase()) && !item.id.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+    const filteredItems = trashItems.filter((item) => {
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        if (q && !item.title.toLocaleLowerCase('tr-TR').includes(q) && !item.id.toLocaleLowerCase('tr-TR').includes(q)) return false;
         if (filterType.length > 0 && !filterType.includes(item.type)) return false;
         return true;
     });
@@ -99,67 +155,86 @@ function RiskTrashPageContent() {
             <PageHeader title="Çöp Kutusu" subtitle="Silinen risk senaryoları ve arşiv kayıtları" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard title="Toplam Silinen Kayıt" value={trashItems.length} icon={Trash2} color="rose" />
-                <StatCard title="Limit Aşımları" value={trashItems.filter(t => t.type === 'limit').length} icon={ShieldX} color="rose" />
-                <StatCard title="Senaryo Kayıtları" value={trashItems.filter(t => t.type === 'senaryo').length} icon={Trash2} color="amber" />
-                <StatCard title="Sözleşme Kayıtları" value={trashItems.filter(t => t.type === 'sozlesme').length} icon={AlertTriangle} color="blue" />
+                <StatCard title="Limit Aşımları" value={trashItems.filter((t) => t.type === 'limit').length} icon={ShieldX} color="rose" />
+                <StatCard title="Senaryo Kayıtları" value={trashItems.filter((t) => t.type === 'senaryo').length} icon={Trash2} color="amber" />
+                <StatCard title="Sözleşme Kayıtları" value={trashItems.filter((t) => t.type === 'sozlesme').length} icon={AlertTriangle} color="blue" />
             </div>
 
             <PageToolbar
                 searchPlaceholder="Risk kayıt adı veya kodu ile ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
+                onRefresh={loadTrash}
                 filters={
-                    <FilterDropdown
-                        label="Kayıt Türü"
-                        activeCount={filterType.length}
+                    <DataFilterPanel
+                        data={trashItems}
                         onClear={() => setFilterType([])}
-                    >
-                        <div className="space-y-2">
-                            {typeOptions.map(opt => (
-                                <Checkbox
-                                    key={opt.value}
-                                    id={`risk-trash-filter-${opt.value}`}
-                                    label={opt.label}
-                                    checked={filterType.includes(opt.value)}
-                                    onChange={(checked) => {
-                                        setFilterType(prev => checked ? [...prev, opt.value] : prev.filter(v => v !== opt.value));
-                                    }}
-                                />
-                            ))}
-                        </div>
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'type',
+                                label: 'Kayıt Türü',
+                                accessor: 'type',
+                                value: filterType,
+                                onChange: setFilterType,
+                                baseOptions: typeOptions,
+                                labelMap: TYPE_LABELS,
+                            },
+                        ]}
+                    />
                 }
                 rightActions={
-                    <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={handleEmptyTrash} disabled={trashItems.length === 0}>
-                        Çöp Kutusunu Boşalt
-                    </Button>
+                    isManager ? (
+                        <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={() => setShowEmptyConfirm(true)} disabled={trashItems.length === 0}>
+                            Çöp Kutusunu Boşalt
+                        </Button>
+                    ) : undefined
                 }
             />
 
             <DataTable
+                loading={loading}
                 columns={[
-                    { key: 'id', header: 'Kayıt Kodu', width: '150px', render: (item: any) => <CodeBadge code={item.id} /> },
-                    { key: 'type', header: 'Tür', width: '170px', render: (item: any) => (
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide ${TYPE_COLORS[item.type as TrashItemType] || 'bg-slate-100 text-slate-700'}`}>
-                            {TYPE_LABELS[item.type as TrashItemType] || item.type}
-                        </span>
-                    ) },
-                    { key: 'title', header: 'Kayıt Başlığı & Silme Nedeni', sortable: true, render: (item: any) => (
-                        <div>
-                            <div className="font-bold text-slate-900 text-xs">{item.title}</div>
-                            <div className="text-[11px] text-slate-500 font-medium mt-0.5">Neden: {item.reason} • Silen: {item.deletedBy}</div>
-                        </div>
-                    ) },
+                    { key: 'id', header: 'Kayıt Kodu', width: '150px', render: (item: TrashItem) => <CodeBadge code={item.id} /> },
+                    {
+                        key: 'type',
+                        header: 'Tür',
+                        width: '170px',
+                        render: (item: TrashItem) => (
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide ${TYPE_COLORS[item.type] || 'bg-slate-100 text-slate-700'}`}>
+                                {TYPE_LABELS[item.type] || item.type}
+                            </span>
+                        ),
+                    },
+                    {
+                        key: 'title',
+                        header: 'Kayıt Başlığı & Silme Nedeni',
+                        sortable: true,
+                        render: (item: TrashItem) => (
+                            <div>
+                                <div className="font-bold text-slate-900 text-xs">{item.title}</div>
+                                <div className="text-[11px] text-slate-500 font-medium mt-0.5">Neden: {item.reason} • Silen: {item.deletedBy}</div>
+                            </div>
+                        ),
+                    },
                     { key: 'deletedAt', header: 'Silinme Tarihi', type: 'date' as any, width: '160px' },
-                    { key: 'actions', header: 'İşlemler', width: '130px', render: (item: any) => (
-                        <TableActions
-                            items={[
-                                { label: 'Detayları Görüntüle', icon: <Eye size={14} />, onClick: () => setSelectedItem(item) },
-                                { label: 'Geri Yükle', icon: <RotateCcw size={14} />, onClick: () => setConfirmRestore({ isOpen: true, item }) },
-                                { label: 'Kalıcı Sil', icon: <Trash2 size={14} />, onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), variant: 'danger' as any }
-                            ]}
-                        />
-                    ) }
+                    {
+                        key: 'actions',
+                        header: 'İşlemler',
+                        width: '130px',
+                        render: (item: TrashItem) => (
+                            <TableActions
+                                items={[
+                                    { label: 'Detayları Görüntüle', icon: <Eye size={14} />, onClick: () => setSelectedItem(item) },
+                                    ...(isManager
+                                        ? [
+                                              { label: 'Geri Yükle', icon: <RotateCcw size={14} />, onClick: () => setConfirmRestore({ isOpen: true, item }) },
+                                              { label: 'Kalıcı Sil', icon: <Trash2 size={14} />, onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), variant: 'danger' as const },
+                                          ]
+                                        : []),
+                                ]}
+                            />
+                        ),
+                    },
                 ]}
                 data={filteredItems}
                 searchTerm={searchTerm}
@@ -196,7 +271,11 @@ function RiskTrashPageContent() {
                         </div>
                         <div className="flex justify-end gap-2 pt-3 border-t">
                             <Button variant="secondary" onClick={() => setSelectedItem(null)}>Kapat</Button>
-                            <Button variant="primary" leftIcon={<RotateCcw size={14} />} onClick={() => { setConfirmRestore({ isOpen: true, item: selectedItem }); setSelectedItem(null); }}>Geri Yükle</Button>
+                            {isManager && (
+                                <Button variant="primary" leftIcon={<RotateCcw size={14} />} onClick={() => { setConfirmRestore({ isOpen: true, item: selectedItem }); setSelectedItem(null); }}>
+                                    Geri Yükle
+                                </Button>
+                            )}
                         </div>
                     </div>
                 </Modal>
@@ -221,13 +300,24 @@ function RiskTrashPageContent() {
                 variant="danger"
                 onConfirm={() => confirmPermanentDelete.item && handlePermanentDelete(confirmPermanentDelete.item)}
             />
+
+            <ConfirmModal
+                isOpen={showEmptyConfirm}
+                onClose={() => setShowEmptyConfirm(false)}
+                title="Geri Dönüşüm Kutusunu Boşalt"
+                message={`Geri dönüşüm kutusundaki ${trashItems.length} kaydın tamamını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`}
+                confirmText="Tümünü Kalıcı Sil"
+                cancelText="Vazgeç"
+                variant="danger"
+                onConfirm={handleEmptyTrash}
+            />
         </div>
     );
 }
 
 export default function RiskTrashPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['ADMIN', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'RISK_UZMANI', 'RISK_YONETICISI', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <RiskTrashPageContent />
         </RequireRole>
     );

@@ -136,9 +136,9 @@ export default function ConciliationResponseModal({ isOpen, onClose, selectedIte
                                 <h3 className="font-bold text-gray-700">Mutabakat Durumu</h3>
                             </div>
 
-                            <div className="flex items-center gap-4 bg-gray-50 px-4 py-3 rounded-xl border border-gray-200 shadow-sm transition-colors hover:border-primary/20 group cursor-pointer">
-                                <div className="flex flex-col items-end mr-2" onClick={() => setIsAgreed(false)}>
-                                    <span className={`text-[10px] font-bold uppercase tracking-wider transition-colors ${isAgreed === false ? 'text-red-500' : 'text-gray-400'}`}>Mutabık Değiliz</span>
+                            <div className="flex items-center gap-4 bg-gray-50 px-4 py-3 rounded-xl border border-gray-200 shadow-sm transition-colors hover:border-primary/20 group">
+                                <div className="flex flex-col items-end mr-2 cursor-pointer" onClick={() => setIsAgreed(false)}>
+                                    <span className={`text-[10px] font-bold transition-colors ${isAgreed === false ? 'text-red-500' : 'text-gray-400'}`}>Mutabık Değiliz</span>
                                 </div>
 
                                 <Switch
@@ -147,8 +147,8 @@ export default function ConciliationResponseModal({ isOpen, onClose, selectedIte
                                     activeColor="bg-[#009c45]"
                                 />
 
-                                <div className="flex flex-col items-start ml-2" onClick={() => setIsAgreed(true)}>
-                                    <span className={`text-[10px] font-bold uppercase tracking-wider transition-colors ${isAgreed === true ? 'text-[#009c45]' : 'text-gray-400'}`}>Mutabıkız</span>
+                                <div className="flex flex-col items-start ml-2 cursor-pointer" onClick={() => setIsAgreed(true)}>
+                                    <span className={`text-[10px] font-bold transition-colors ${isAgreed === true ? 'text-[#009c45]' : 'text-gray-400'}`}>Mutabıkız</span>
                                 </div>
                             </div>
                         </div>
@@ -221,7 +221,7 @@ export default function ConciliationResponseModal({ isOpen, onClose, selectedIte
                                 <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto shadow-sm">
                                     <ClipboardCheck size={24} className="opacity-30" />
                                 </div>
-                                <p className="text-xs font-bold uppercase tracking-[0.2em]">Lütfen Mutabakat Durumu Seçiniz</p>
+                                <p className="text-xs font-bold tracking-[0.2em]">Lütfen Mutabakat Durumu Seçiniz</p>
                             </div>
                         )}
                     </div>

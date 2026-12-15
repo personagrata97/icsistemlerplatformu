@@ -19,12 +19,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     constructor(private userService: UserService) {
         super({
-            jwtFromRequest: ExtractJwt.fromExtractors([
-                ExtractJwt.fromAuthHeaderAsBearerToken(),
-                (req: any) => {
-                    return req?.query?.token || null;
-                }
-            ]),
+            jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false,
             secretOrKey: jwtConstants.secret,
             passReqToCallback: true
@@ -35,25 +30,28 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         // Token'daki user hala aktif mi kontrol et
         const user = await this.userService.findById(payload.sub);
 
-        if (!user || !user.isActive) {
-            this.logger.error('JWT_STRATEGY_ERROR: User not found or inactive', { sub: payload.sub });
+        if (!user || !user.isActive || (user as any).isDeleted) {
+            this.logger.error('JWT_STRATEGY_ERROR: User not found, deleted or inactive', { sub: payload.sub });
             throw new UnauthorizedException('Kullanıcı bulunamadı veya deaktif edilmiş.');
         }
 
-        // Flatten Roles and Permissions from DB User (Source of Truth)
-        const roles = user.roles.map(ur => ur.role.code);
+        // Flatten Roles and Permissions from DB User (Source of Truth) — exclude soft-deleted roles
+        const activeUserRoles = (user.roles || []).filter(ur => ur.role && !(ur.role as any).isDeleted);
+        const roles = activeUserRoles.map(ur => ur.role.code);
 
+        const scopeRank: Record<string, number> = { OWN: 1, DEPARTMENT: 2, ALL: 3 };
         const permissionsMap = new Map<string, any>();
-        user.roles.forEach(ur => {
+        activeUserRoles.forEach(ur => {
             ur.role.permissions.forEach(rp => {
                 const key = `${rp.permission.module}:${rp.permission.action}`;
-                // Simple merge: Last one wins or logic to keep 'ALL' > 'DEPARTMENT' > 'OWN'
-                // For now, just accumulation is enough as AuditService checks for existence
-                if (!permissionsMap.has(key)) {
+                const existing = permissionsMap.get(key);
+                const incomingRank = scopeRank[rp.scope || 'ALL'] || 3;
+                const existingRank = existing ? (scopeRank[existing.scope || 'ALL'] || 3) : 0;
+                if (!existing || incomingRank > existingRank) {
                     permissionsMap.set(key, {
                         module: rp.permission.module,
                         action: rp.permission.action,
-                        scope: rp.scope
+                        scope: rp.scope || 'ALL'
                     });
                 }
             });

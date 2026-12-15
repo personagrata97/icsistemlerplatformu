@@ -197,13 +197,21 @@ export default function QualityMetrics() {
                                             </div>
                                         </div>
                                         <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2 overflow-hidden">
-                                            <div
-                                                className={`h-full transition-all duration-500 ${
-                                                    metric.actual >= metric.target ? 'bg-green-500' :
-                                                    metric.actual >= metric.target * 0.8 ? 'bg-yellow-500' : 'bg-red-500'
-                                                }`}
-                                                style={{ width: `${Math.min(metric.target > 0 ? (metric.actual / metric.target) * 100 : 0, 100)}%` }}
-                                            />
+                                            {(() => {
+                                                const isLowerBetter = metric.id === 'auto-avg-duration' || metric.id === 'auto-open-critical' || metric.target === 0;
+                                                const barColor = isLowerBetter
+                                                    ? (metric.actual <= metric.target ? 'bg-green-500' : metric.actual <= Math.max(metric.target * 1.2, 2) ? 'bg-yellow-500' : 'bg-red-500')
+                                                    : (metric.actual >= metric.target ? 'bg-green-500' : metric.actual >= metric.target * 0.8 ? 'bg-yellow-500' : 'bg-red-500');
+                                                const barWidth = isLowerBetter
+                                                    ? (metric.actual <= metric.target ? 100 : Math.min(100, Math.max(15, metric.target > 0 ? (metric.target / metric.actual) * 100 : 100)))
+                                                    : Math.min(metric.target > 0 ? (metric.actual / metric.target) * 100 : 0, 100);
+                                                return (
+                                                    <div
+                                                        className={`h-full transition-all duration-500 ${barColor}`}
+                                                        style={{ width: `${barWidth}%` }}
+                                                    />
+                                                );
+                                            })()}
                                         </div>
                                     </div>
                                     <div className="shrink-0">

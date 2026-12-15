@@ -28,6 +28,7 @@ interface FollowUpModalProps {
 export default function FollowUpModal({ isOpen, onClose, onSubmit, initialData, isEditing }: FollowUpModalProps) {
     const defaultState: FollowUpFormData = { action: '', findingCode: '', deadline: '', priority: 'Orta', assignee: '', notes: '' };
     const [formData, setFormData] = useState<FollowUpFormData>(defaultState);
+    const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
         if (isOpen && initialData) {
@@ -39,7 +40,15 @@ export default function FollowUpModal({ isOpen, onClose, onSubmit, initialData, 
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        await onSubmit(formData);
+        if (submitting) return;
+        setSubmitting(true);
+        try {
+            await onSubmit(formData);
+        } catch (err) {
+            console.error('FollowUpModal submit error:', err);
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     return (
@@ -50,7 +59,7 @@ export default function FollowUpModal({ isOpen, onClose, onSubmit, initialData, 
             size="lg"
             footer={
                 <div className="flex justify-end w-full">
-                    <Button type="submit" form="followUpForm" variant="primary" className="px-8 shadow-md">Kaydet</Button>
+                    <Button type="submit" form="followUpForm" variant="primary" isLoading={submitting} disabled={submitting} className="px-8 shadow-md">Kaydet</Button>
                 </div>
             }
         >
@@ -69,7 +78,7 @@ export default function FollowUpModal({ isOpen, onClose, onSubmit, initialData, 
                         onChange={e => setFormData({ ...formData, findingCode: e.target.value })}
                     />
                     <div>
-                        <label className="text-sm font-semibold text-slate-700 mb-1.5 block">Son Tarih *</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Son Tarih *</label>
                         <DatePicker
                             value={formData.deadline}
                             onChange={val => setFormData({ ...formData, deadline: val })}

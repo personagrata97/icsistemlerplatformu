@@ -30,13 +30,14 @@ export class RiskCronService {
         select: { tarih: true }
     });
 
-    if (latestSummary && latestSummary.tarih < sevenDaysAgo) {
-        await this.notificationService.notifyByRole('Risk Uzmanı', {
+    if (!latestSummary || latestSummary.tarih < sevenDaysAgo) {
+        const lastDateText = latestSummary ? latestSummary.tarih.toLocaleDateString('tr-TR') : 'Kayıt bulunamadı';
+        await this.notificationService.notifyByRole('Risk Yöneticisi', {
             title: 'Veri Yüklemesi Gecikti',
-            description: `Sisteme 7 günden uzun süredir risk verisi yüklenmemiştir. (Son veri tarihi: ${latestSummary.tarih.toLocaleDateString('tr-TR')}). Lütfen veri aktarımını kontrol edin.`,
+            description: `Sisteme 7 günden uzun süredir risk verisi yüklenmemiştir. (Son veri tarihi: ${lastDateText}). Lütfen veri aktarımını kontrol edin.`,
             type: 'error',
             module: 'risk',
-            link: `/risk/data-upload`
+            link: `/risk/cockpit`
         });
         this.logger.warn('Stale risk data notification sent.');
     }

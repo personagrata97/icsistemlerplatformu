@@ -19,7 +19,7 @@ export function parsePaginationParams(params?: PaginationParams) {
 
     const page = isNaN(rawPage) || rawPage < 1 ? 1 : Math.floor(rawPage);
     let pageSize = isNaN(rawPageSize) || rawPageSize < 1 ? 50 : Math.floor(rawPageSize);
-    if (pageSize > 200) pageSize = 200;
+    if (pageSize > 1000) pageSize = 1000;
 
     const skip = (page - 1) * pageSize;
     const take = pageSize;
@@ -30,7 +30,7 @@ export function parsePaginationParams(params?: PaginationParams) {
         skip,
         take,
         sortBy: params?.sortBy,
-        sortDir: params?.sortDir || 'desc'
+        sortDir: (params?.sortDir === 'asc' ? 'asc' : 'desc') as 'asc' | 'desc'
     };
 }
 

@@ -62,13 +62,14 @@ export class ImapService implements OnModuleInit, OnModuleDestroy {
     }
 
     private initializeImap() {
+        const rejectUnauthorized = this.configService.get('ETHICS_IMAP_REJECT_UNAUTHORIZED') !== 'false';
         const config = {
             user: this.configService.get('ETHICS_EMAIL_USER'),
             password: this.configService.get('ETHICS_EMAIL_PASSWORD'),
             host: this.configService.get('ETHICS_EMAIL_HOST'),
             port: parseInt(this.configService.get('ETHICS_IMAP_PORT') || '993'),
             tls: true,
-            tlsOptions: { rejectUnauthorized: false },
+            tlsOptions: { rejectUnauthorized },
             authTimeout: 30000,
         };
 
@@ -172,15 +173,23 @@ export class ImapService implements OnModuleInit, OnModuleDestroy {
         const savedAttachments: ParsedEthicsEmail['attachments'] = [];
 
         if (parsed.attachments && parsed.attachments.length > 0) {
+            const baseUploadDir = path.resolve(this.uploadDir);
             for (const attachment of parsed.attachments) {
                 try {
-                    const filename = `${Date.now()}_${attachment.filename || 'attachment'}`;
-                    const filepath = path.join(this.uploadDir, filename);
+                    const rawName = path.basename(String(attachment.filename || 'attachment').replace(/\\/g, '/'));
+                    const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'attachment';
+                    const filename = `${Date.now()}_${safeName}`;
+                    const filepath = path.resolve(baseUploadDir, filename);
 
-                    fs.writeFileSync(filepath, attachment.content);
+                    if (!filepath.startsWith(baseUploadDir + path.sep)) {
+                        this.logger.error(`[SECURITY] IMAP attachment path traversal blocked: ${attachment.filename}`);
+                        continue;
+                    }
+
+                    await fs.promises.writeFile(filepath, attachment.content);
 
                     savedAttachments.push({
-                        filename: attachment.filename || 'attachment',
+                        filename: safeName,
                         contentType: attachment.contentType,
                         size: attachment.size,
                         content: attachment.content,

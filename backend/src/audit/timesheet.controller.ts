@@ -39,6 +39,12 @@ export class TimesheetController {
         return this.timesheetService.getStats(req.user.userId);
     }
 
+    @Get('staff-summary')
+    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    async getStaffTimesheetSummary() {
+        return this.timesheetService.getStaffTimesheetSummary();
+    }
+
     // Yönetici: Onay bekleyen tüm girişler
     @Get('pending-approvals')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })

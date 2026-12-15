@@ -4,8 +4,11 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { formatDate } from './audit-utils';
 import { authEvents } from './auth-events';
+import { parseApiError, ApiError } from './error-utils';
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1'; // Backend URL
+import { API_BASE_URL as CENTRAL_API_BASE_URL } from './config';
+
+export const API_BASE_URL = CENTRAL_API_BASE_URL; // Merkezi API Taban Adresi
 
 export const getHeaders = () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
@@ -21,8 +24,18 @@ const transformDecimals = (data: any): any => {
     if (Array.isArray(data)) return data.map(transformDecimals);
     if (typeof data === 'object') {
         // Prisma Decimal object detection ({s, e, d})
-        if (data.hasOwnProperty('s') && data.hasOwnProperty('e') && data.hasOwnProperty('d')) {
-            return Number(data.toString ? data.toString() : JSON.stringify(data));
+        if (
+            typeof data.s === 'number' &&
+            typeof data.e === 'number' &&
+            Array.isArray(data.d) &&
+            data.d.length > 0 &&
+            Object.keys(data).length === 3
+        ) {
+            const digits = data.d
+                .map((chunk: number, idx: number) => (idx === 0 ? String(chunk) : String(chunk).padStart(7, '0')))
+                .join('');
+            const parsed = Number(`${data.s < 0 ? '-' : ''}${digits[0]}.${digits.slice(1)}e${data.e}`);
+            return Number.isFinite(parsed) ? parsed : 0;
         }
         const result: any = {};
         for (const key in data) {
@@ -51,16 +64,7 @@ const handleResponse = async (res: Response) => {
         throw new Error('Oturum süresi doldu');
     }
     if (!res.ok) {
-        // Try to get error message from body
-        let errorMessage = 'Bir hata oluştu';
-        try {
-            const errorData = await res.json();
-            errorMessage = errorData.message || errorMessage;
-            if (errorMessage === 'Internal Server Error') errorMessage = 'Sunucu hatası oluştu';
-        } catch (e) {
-            // ignore
-        }
-        throw new Error(errorMessage);
+        throw await parseApiError(res);
     }
     const text = await res.text();
     const data = text ? JSON.parse(text) : {};
@@ -124,6 +128,8 @@ export interface Finding {
     code: string;
     riskLevel: string;
     category?: string | string[];
+    solutionCategory?: string;
+    department?: string;
     status: string;
     dueDate?: string;
     description?: string;
@@ -210,6 +216,7 @@ export interface CreateFindingDto {
     code?: string; // Optional override
     risk: string;
     category: string | string[];
+    solutionCategory?: string;
     description?: string;
     status?: string;
     criteria?: string;
@@ -528,7 +535,21 @@ export const auditApi = {
     getStaff: async (params?: any): Promise<any> => {
         const query = buildQueryString(params);
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff${query}`, { headers: getHeaders() });
-        return handleResponse(res);
+        const data = await handleResponse(res);
+        const normalizeStaff = (s: any) => {
+            if (!s || typeof s !== 'object') return s;
+            const resolvedName =
+                (typeof s.name === 'string' && s.name.trim()) ||
+                (typeof s.displayName === 'string' && s.displayName.trim()) ||
+                `${s.firstName || ''} ${s.lastName || ''}`.trim() ||
+                s.email ||
+                s.username ||
+                'Personel';
+            return { ...s, name: resolvedName };
+        };
+        if (Array.isArray(data)) return data.map(normalizeStaff);
+        if (data && Array.isArray(data.items)) return { ...data, items: data.items.map(normalizeStaff) };
+        return data;
     },
 
     createStaff: async (data: Partial<AuditStaff>): Promise<AuditStaff> => {
@@ -557,7 +578,7 @@ export const auditApi = {
     },
 
     addStaffPromotion: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${id}/promote`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${id}/promotion`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data)
@@ -873,7 +894,7 @@ export const auditApi = {
             body: formData,
         });
 
-        if (!res.ok) throw new Error('Çalışma kağıdı yüklenemedi');
+        if (!res.ok) throw await parseApiError(res, 'Çalışma kağıdı yüklenemedi.');
         return res.json();
     },
 
@@ -898,7 +919,7 @@ export const auditApi = {
             headers,
             body: formData,
         });
-        if (!res.ok) throw new Error('Dosya güncellenemedi');
+        if (!res.ok) throw await parseApiError(res, 'Dosya güncellenemedi.');
         return res.json();
     },
 
@@ -981,12 +1002,19 @@ export const auditApi = {
     },
     downloadReport: async (id: string) => {
         const res = await fetch(`${API_BASE_URL}/audit/reports/download/${id}`, { headers: getHeaders() });
-        if (!res.ok) throw new Error('Rapor indirilemedi');
+        if (!res.ok) throw await parseApiError(res, 'Rapor indirilemedi.');
         return res.blob();
     },
     deleteReport: async (id: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/reports/${id}`, {
             method: 'DELETE',
+            headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
+    restoreReport: async (id: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/reports/${id}/restore`, {
+            method: 'POST',
             headers: getHeaders(),
         });
         return handleResponse(res);
@@ -1073,7 +1101,7 @@ export const auditApi = {
     },
     downloadMultiYearPlanFile: async (filename: string) => {
         const res = await fetch(`${API_BASE_URL}/audit/multi-year-plans/download/${filename}`, { headers: getHeaders() });
-        if (!res.ok) throw new Error('Dosya indirilemedi');
+        if (!res.ok) throw await parseApiError(res, 'Dosya indirilemedi.');
         return res.blob();
     },
     addMultiYearPlanItem: async (planId: string, data: any) => {
@@ -1270,6 +1298,41 @@ export const auditApi = {
             method: 'PUT',
             headers: getHeaders(),
             body: JSON.stringify(data)
+        });
+        return handleResponse(res);
+    },
+
+    submitProgramForControl: async (programId: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program/${programId}/submit-control`, {
+            method: 'POST',
+            headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
+
+    supervisorApproveProgram: async (programId: string, note?: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program/${programId}/supervisor-approve`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({ note }),
+        });
+        return handleResponse(res);
+    },
+
+    managerApproveProgram: async (programId: string, note?: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program/${programId}/manager-approve`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({ note }),
+        });
+        return handleResponse(res);
+    },
+
+    returnProgramForRevision: async (programId: string, note: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program/${programId}/return-revision`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({ note }),
         });
         return handleResponse(res);
     },
@@ -1502,6 +1565,13 @@ export const auditApi = {
         return handleResponse(res);
     },
 
+    async getStaffTimesheetSummary() {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets/staff-summary`, {
+            headers: getHeaders()
+        });
+        return handleResponse(res);
+    },
+
     async logTime(data: any) {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets`, {
             method: 'POST',
@@ -1602,7 +1672,7 @@ export const auditApi = {
 
     // WORKFLOW
     updateFindingStatus: async (id: string, status: string, note?: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/status`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}`, {
             method: 'PUT',
             headers: getHeaders(),
             body: JSON.stringify({ status, note }),
@@ -1749,10 +1819,15 @@ export const auditApi = {
 
     // Review Notes
     createReviewNote: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/review-notes`, {
+        const payload = {
+            targetId: data.targetId || data.testId || data.findingId || data.workpaperId,
+            type: data.type,
+            text: data.text,
+        };
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/notes`, {
             method: 'POST',
             headers: getHeaders(),
-            body: JSON.stringify(data)
+            body: JSON.stringify(payload)
         });
         return handleResponse(res);
     },
@@ -1788,7 +1863,7 @@ export const auditApi = {
 
     // AI
     analyzeFinding: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/ai/analyze-finding`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/pharos/analyze-finding`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data),
@@ -1797,7 +1872,7 @@ export const auditApi = {
     },
 
     chat: async (message: string, history: any[] = []) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/ai/chat`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/pharos/chat`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify({ message, history }),
@@ -2035,6 +2110,30 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
+    generateSampleFromDatabase: async (data: {
+        auditId: string;
+        sourceTable?: string;
+        method?: string;
+        sampleSize?: number;
+        statusFilter?: string;
+        ruleId?: string;
+        periodMode?: 'AUTO' | 'PRE_2025' | 'POST_2025';
+        onlyViolations?: boolean;
+    }) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/from-database`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(data)
+        });
+        return handleResponse(res);
+    },
+    convertSampleToFinding: async (id: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/convert-to-finding`, {
+            method: 'POST',
+            headers: getHeaders()
+        });
+        return handleResponse(res);
+    },
     generateAdvancedSampleWithFile: async (config: any, file: File) => {
         const formData = new FormData();
         formData.append('config', JSON.stringify(config));
@@ -2073,7 +2172,7 @@ export const auditApi = {
         return handleResponse(res);
     },
     calculateSampleSize: async (data: { populationSize: number; confidenceLevel: number; errorRate: number }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/sampling/calculate`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/calculate`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data)
@@ -2081,7 +2180,7 @@ export const auditApi = {
         return handleResponse(res);
     },
     performSampleSelection: async (id: string, data?: { items?: string[] }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/sampling/${id}/select`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/select`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify(data || {})
@@ -2089,7 +2188,7 @@ export const auditApi = {
         return handleResponse(res);
     },
     recordSampleResults: async (id: string, data: { testResult: string; deviationsFound: number; conclusions: string; notes?: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/sampling/${id}/results`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/results`, {
             method: 'PUT',
             headers: getHeaders(),
             body: JSON.stringify(data)
@@ -2101,7 +2200,7 @@ export const auditApi = {
         const res = await fetch(`${API_BASE_URL}/audit/workpapers/${id}/download`, {
             headers: getHeaders()
         });
-        if (!res.ok) throw new Error('Dosya indirilemedi');
+        if (!res.ok) throw await parseApiError(res, 'Dosya indirilemedi.');
         
         let finalFileName = defaultFileName;
         const disposition = res.headers.get('content-disposition');
@@ -2124,7 +2223,7 @@ export const auditApi = {
         document.body.removeChild(a);
     },
     getSamplingStats: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/sampling/stats/summary`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/stats/summary`, {
             headers: getHeaders()
         });
         return handleResponse(res);
@@ -2169,12 +2268,11 @@ export const auditApi = {
         return handleResponse(res);
     },
     updateDocument: async (id: string, formData: FormData) => {
+        const headers = getHeaders();
+        delete (headers as any)['Content-Type'];
         const res = await fetchWithTimeout(`${API_BASE_URL}/documents/${id}/update`, {
             method: 'POST',
-            headers: {
-                ...getHeaders(),
-                'Content-Type': undefined
-            } as any,
+            headers: headers as any,
             body: formData
         });
         return handleResponse(res);
@@ -2183,6 +2281,64 @@ export const auditApi = {
         const query = buildQueryString({ category, ...params });
         const res = await fetchWithTimeout(`${API_BASE_URL}/documents${query}`, { headers: getHeaders() });
         return handleResponse(res);
+    },
+    previewDocument: async (id: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/documents/preview/${id}`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+    getDocumentViewBlobUrl: async (id: string): Promise<string> => {
+        const headers = getHeaders();
+        delete (headers as any)['Content-Type'];
+        const res = await fetch(`${API_BASE_URL}/documents/view/${id}`, { headers: headers as any });
+        if (!res.ok) {
+            let msg = 'Doküman görüntülenemedi.';
+            try {
+                const err = await res.json();
+                msg = err.message || msg;
+            } catch {}
+            throw new Error(msg);
+        }
+        const blob = await res.blob();
+        return window.URL.createObjectURL(blob);
+    },
+    downloadDocument: async (id: string, fallbackName = 'Doküman') => {
+        const headers = getHeaders();
+        delete (headers as any)['Content-Type'];
+        const res = await fetch(`${API_BASE_URL}/documents/download/${id}`, { headers: headers as any });
+        if (!res.ok) {
+            let msg = 'Doküman indirilemedi.';
+            try {
+                const err = await res.json();
+                msg = err.message || msg;
+            } catch {}
+            throw new Error(msg);
+        }
+        const disposition = res.headers.get('Content-Disposition') || '';
+        let fileName = fallbackName;
+        const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+        const stdMatch = disposition.match(/filename="?([^";]+)"?/i);
+        if (utf8Match?.[1]) {
+            try {
+                fileName = decodeURIComponent(utf8Match[1]);
+            } catch {
+                fileName = utf8Match[1];
+            }
+        } else if (stdMatch?.[1]) {
+            try {
+                fileName = decodeURIComponent(stdMatch[1]);
+            } catch {
+                fileName = stdMatch[1];
+            }
+        }
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => window.URL.revokeObjectURL(url), 5000);
     },
     deleteDocument: async (id: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/documents/${id}`, {
@@ -2308,9 +2464,11 @@ export const auditApi = {
         XLSX.writeFile(workbook, `${fileName}.xlsx`);
     },
 
-    exportToPDF: (data: any[], title: string) => {
+    exportToPDF: async (data: any[], title: string, departmentName?: string) => {
         const pdfTheme = require('./pdf-theme');
-        const doc = new jsPDF();
+        const doc = new jsPDF('p', 'pt', 'a4');
+        await pdfTheme.registerCorporateArialFont(doc);
+        const font = pdfTheme.getPdfFontFamily();
         let y = pdfTheme.PDF_CONTENT_START_Y as number;
         const reportTitle = title;
         const C = pdfTheme.PDF_COLORS;
@@ -2326,8 +2484,8 @@ export const auditApi = {
                     head: [headers],
                     body: rows as any,
                     startY: y,
-                    headStyles: { fillColor: C.primary, textColor: C.white, fontStyle: 'bold' },
-                    styles: { fontSize: 8, lineColor: C.border, lineWidth: 0.3 },
+                    headStyles: { fillColor: C.primary, textColor: C.white, fontStyle: 'bold', font, fontSize: 10 },
+                    styles: { fontSize: 9.5, font, lineColor: C.border, lineWidth: 0.3 },
                     alternateRowStyles: { fillColor: C.bgLight },
                 });
             } else {
@@ -2337,20 +2495,20 @@ export const auditApi = {
 
                 Object.entries(audit).forEach(([key, value]) => {
                     if (typeof value !== 'object' && value !== null) {
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(9);
+                        doc.setFont(font, 'bold');
+                        doc.setFontSize(10);
                         doc.setTextColor(C.textSecondary[0], C.textSecondary[1], C.textSecondary[2]);
-                        doc.text(`${key}:`, 14, y);
-                        doc.setFont('helvetica', 'normal');
+                        doc.text(`${key}:`, 36, y);
+                        doc.setFont(font, 'normal');
                         doc.setTextColor(C.text[0], C.text[1], C.text[2]);
-                        doc.text(String(value), 80, y);
-                        y += 12;
+                        doc.text(String(value), 110, y, { maxWidth: doc.internal.pageSize.getWidth() - 150, align: 'justify' });
+                        y += 16;
                     }
                 });
             }
         }
 
-        pdfTheme.applyPdfTemplate(doc, reportTitle);
+        pdfTheme.applyPdfTemplate(doc, reportTitle, false, departmentName);
         doc.save(`${title}.pdf`);
     },
 
@@ -2390,12 +2548,11 @@ export const auditApi = {
     uploadPlanDocument: async (id: string, file: File) => {
         const formData = new FormData();
         formData.append('file', file);
+        const headers = getHeaders();
+        delete (headers as any)['Content-Type'];
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/plans/${id}/document`, {
             method: 'POST',
-            headers: {
-                ...getHeaders(),
-                'Content-Type': undefined
-            } as any,
+            headers: headers as any,
             body: formData
         });
         return handleResponse(res);
@@ -2626,6 +2783,107 @@ export const auditApi = {
     getDocumentReferences: async (kaynakTuru: string, kaynakId: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/references?kaynakTuru=${encodeURIComponent(kaynakTuru)}&kaynakId=${encodeURIComponent(kaynakId)}`, {
             headers: getHeaders()
+        });
+        return handleResponse(res);
+    },
+    uploadCompanyDocument: async (formData: FormData) => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/upload`, {
+            method: 'POST',
+            headers,
+            body: formData,
+        });
+        return handleResponse(res);
+    },
+    uploadCompanyDocumentVersion: async (id: string, formData: FormData) => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/${id}/upload-version`, {
+            method: 'POST',
+            headers,
+            body: formData,
+        });
+        return handleResponse(res);
+    },
+    downloadCompanyDocument: async (id: string, fallbackName = 'mevzuat_dokumani') => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/${id}/download`, { headers });
+        if (!res.ok) throw await parseApiError(res, 'Doküman indirilemedi.');
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fallbackName;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+    },
+
+    // Air-Gapped Parametric Governance Engine API
+    getGovernanceConfig: async () => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/config`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+    getGovernanceVersions: async () => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/versions`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+    saveGovernanceConfig: async (payload: { config: any; title?: string; changeSummary?: string; sourceDocumentId?: string; publish?: boolean }) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/config`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(payload),
+        });
+        return handleResponse(res);
+    },
+    rollbackGovernanceVersion: async (id: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/versions/${id}/rollback`, {
+            method: 'POST',
+            headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
+    exportGovernanceBundle: async () => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/export`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+    importGovernanceBundle: async (bundle: any) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/import`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(bundle),
+        });
+        return handleResponse(res);
+    },
+    uploadGovernanceLogo: async (file: File) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/upload-logo`, {
+            method: 'POST',
+            headers,
+            body: formData,
+        });
+        return handleResponse(res);
+    },
+    runGovernanceDiagnostics: async () => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/diagnostics`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+    runGovernanceSelfHeal: async () => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/self-heal`, {
+            method: 'POST',
+            headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
+    getCombinedAssuranceSignals: async () => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/combined-assurance/signals`, {
+            headers: getHeaders(),
         });
         return handleResponse(res);
     },

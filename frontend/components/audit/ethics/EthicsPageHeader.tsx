@@ -24,7 +24,7 @@ export const EthicsPageHeader: React.FC<EthicsPageHeaderProps> = ({
             />
 
             <div className="text-right flex flex-col items-end">
-                {/* <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">{title}</span> */}
+                {/* <span className="text-xs font-bold text-gray-400">{title}</span> */}
                 <div className={`h-1.5 w-12 rounded-full mt-1 ${variant === 'green' ? 'bg-primary' : 'bg-blue-500'}`} />
                 {rightContent && <div className="mt-2">{rightContent}</div>}
             </div>

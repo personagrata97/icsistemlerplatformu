@@ -78,7 +78,7 @@ const TimelineGroupComponent = ({ group, config }: { group: any, config: any }) 
                     {/* Value Change Block (if exists) */}
                     {event.details && (event.details.oldValue || event.details.newValue) && (
                         <div className="flex flex-col items-center gap-1 bg-slate-50 p-2.5 rounded-lg border border-slate-100 shrink-0 min-w-[120px]">
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                            <span className="text-[11px] font-semibold text-slate-400">
                                 {event.details.label || 'Değişim'}
                             </span>
                             <div className="flex items-center gap-2 font-bold text-[15px]">
@@ -102,7 +102,7 @@ const TimelineGroupComponent = ({ group, config }: { group: any, config: any }) 
                                 <div className="absolute -left-1.5 top-4 w-3 h-3 bg-indigo-50/40 border-t border-l border-indigo-100/50 transform -rotate-45 hidden sm:block"></div>
                             )}
                             {event.details && (
-                                <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider block mb-1">Gerekçe / Açıklama</span>
+                                <span className="text-[11px] font-semibold text-indigo-500 block mb-1">Gerekçe / Açıklama</span>
                             )}
                             {event.description}
                         </div>
@@ -139,7 +139,7 @@ const TimelineGroupComponent = ({ group, config }: { group: any, config: any }) 
                                                 {/* Details Line */}
                                                 {sub.details && (sub.details.oldValue || sub.details.newValue) && (
                                                     <div className="mt-2 flex items-center flex-wrap gap-2 text-[12px]">
-                                                        <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10px] bg-slate-200/50 px-2 py-0.5 rounded">
+                                                        <span className="font-semibold text-slate-500 text-[10px] bg-slate-200/50 px-2 py-0.5 rounded">
                                                             {sub.details.label || 'Değişim'}
                                                         </span>
                                                         {sub.details.oldValue && (

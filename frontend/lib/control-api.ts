@@ -1,4 +1,5 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+import { API_BASE_URL } from './config';
+import { parseApiError } from './error-utils';
 
 const getHeaders = (): HeadersInit => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
@@ -8,10 +9,9 @@ const getHeaders = (): HeadersInit => {
     };
 };
 
-async function handleResponse(res: Response) {
+async function handleResponse(res: Response, fallback?: string) {
     if (!res.ok) {
-        const error = await res.json().catch(() => ({ message: 'İstek başarısız oldu' }));
-        throw new Error(error.message || 'API Hatası');
+        throw await parseApiError(res, fallback);
     }
     return res.json();
 }
@@ -159,6 +159,81 @@ export const controlApi = {
             method: 'PUT',
             headers: getHeaders(),
             body: JSON.stringify({ result }),
+        });
+        return handleResponse(res);
+    },
+
+    submitActionPlan: async (id: string, actionPlan: string, dueDate?: string) => {
+        const res = await fetch(`${API_BASE_URL}/control/deficiencies/${id}/action-plan`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({ actionPlan, dueDate }),
+        });
+        return handleResponse(res);
+    },
+
+    getStaff: async () => {
+        const res = await fetch(`${API_BASE_URL}/control/staff`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+
+    createStaff: async (data: any) => {
+        const res = await fetch(`${API_BASE_URL}/control/staff`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(data),
+        });
+        return handleResponse(res);
+    },
+
+    updateStaff: async (id: string, data: any) => {
+        const res = await fetch(`${API_BASE_URL}/control/staff/${id}`, {
+            method: 'PUT',
+            headers: getHeaders(),
+            body: JSON.stringify(data),
+        });
+        return handleResponse(res);
+    },
+
+    addStaffTraining: async (staffId: string, data: any) => {
+        const res = await fetch(`${API_BASE_URL}/control/staff/${staffId}/trainings`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(data),
+        });
+        return handleResponse(res);
+    },
+
+    getTimesheets: async () => {
+        const res = await fetch(`${API_BASE_URL}/control/timesheets`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+
+    getTrash: async () => {
+        const res = await fetch(`${API_BASE_URL}/control/trash`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+
+    restoreTrashItem: async (entityType: string, id: string) => {
+        const res = await fetch(`${API_BASE_URL}/control/trash/${entityType}/${id}/restore`, {
+            method: 'POST',
+            headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
+
+    permanentDeleteTrashItem: async (entityType: string, id: string) => {
+        const res = await fetch(`${API_BASE_URL}/control/trash/${entityType}/${id}/permanent`, {
+            method: 'DELETE',
+            headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
+
+    emptyTrash: async () => {
+        const res = await fetch(`${API_BASE_URL}/control/trash/empty`, {
+            method: 'DELETE',
+            headers: getHeaders(),
         });
         return handleResponse(res);
     },

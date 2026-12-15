@@ -9,6 +9,10 @@ import { PdfReportService } from './pdf-report.service';
 import * as fs from 'fs';
 
 jest.mock('fs');
+jest.mock('bcrypt', () => ({
+    compare: jest.fn(),
+    hash: jest.fn(),
+}));
 
 describe('FindingService', () => {
     let service: FindingService;
@@ -34,6 +38,10 @@ describe('FindingService', () => {
             findMany: jest.fn(),
             update: jest.fn(),
             deleteMany: jest.fn(),
+        },
+        findingAction: {
+            count: jest.fn().mockResolvedValue(0),
+            findMany: jest.fn().mockResolvedValue([]),
         },
         auditConciliation: {
             upsert: jest.fn(),
@@ -142,7 +150,7 @@ describe('FindingService', () => {
         it('should block self-approval (Segregation of Duties)', async () => {
              mockPrisma.finding.findUnique.mockResolvedValue({ id: 'f1', status: 'Onay Bekliyor', assignedUserId: mockUser.id });
              await expect(service.updateFinding('f1', { status: 'Onaylandı' }, mockUser))
-                .rejects.toThrow('Kendi bulgunuzu onaylayamazsınız');
+                .rejects.toThrow('Kendi hazırladığınız bulguyu onaylayamazsınız');
         });
     });
 

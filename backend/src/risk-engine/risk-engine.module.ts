@@ -21,7 +21,6 @@ import { NotificationModule } from '../common/notification/notification.module';
 @Module({
     imports: [NotificationModule],
     providers: [
-        PrismaService,
         RiskEngineService,
         NplCalculator,
         LiquidityCalculator,

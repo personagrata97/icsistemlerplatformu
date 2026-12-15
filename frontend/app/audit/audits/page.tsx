@@ -11,7 +11,7 @@ import Tooltip from '@/components/ui/Tooltip';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { auditApi, AuditStaff } from '@/lib/audit-api';
 import RefreshButton from '@/components/ui/RefreshButton';
-import { getStatusColor, formatDate } from '@/lib/audit-utils';
+import { getStatusColor, formatDate, getAuditCode } from '@/lib/audit-utils';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
@@ -20,7 +20,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import EmptyState from '@/components/ui/EmptyState';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
@@ -31,6 +31,7 @@ import Pagination from '@/components/ui/Pagination';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 import { getStatusBadgeClass } from '@/lib/audit-utils';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function AuditsPageInner() {
     const router = useRouter();
@@ -102,13 +103,13 @@ function AuditsPageInner() {
             const total = data?.total ?? rawItems.length;
             const mappedData = rawItems.map((audit: any) => ({
                 ...audit,
-                code: audit.auditCode || `D-${audit.id}`
+                code: getAuditCode(audit)
             }));
             setAudits(mappedData);
             setTotalItems(total);
         } catch (error) {
             console.error('Denetimler yüklenirken hata:', error);
-            showToast('Veriler yüklenemedi. Backend bağlantısını kontrol edin.', 'error');
+            showToast(getUserErrorMessage(error, 'Veriler yüklenemedi. Backend bağlantısını kontrol edin.'), 'error');
             setAudits([]);
             setTotalItems(0);
         } finally {
@@ -184,7 +185,7 @@ function AuditsPageInner() {
             showToast('Denetim başarıyla silindi', 'success');
         } catch (error) {
             console.error(error);
-            showToast('Denetim silinirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Denetim silinirken hata oluştu'), 'error');
         } finally {
             setDeleteConfirm({ isOpen: false, id: null });
         }
@@ -306,49 +307,35 @@ function AuditsPageInner() {
                 showExportButton={true}
                 onExportClick={() => auditApi.exportToExcel(filteredAudits.map(a => ({ No: a.code, Başlık: a.title, Tür: a.type, Tarih: a.dates, Durum: a.status })), 'Denetimler')}
                 filters={
-                    <FilterDropdown
-                        activeCount={filterType.length + filterStatus.length + filterInspector.length}
+                    <DataFilterPanel
+                        data={audits}
                         onClear={() => { setFilterType([]); setFilterStatus([]); setFilterInspector([]); setSearchTerm(''); }}
-                    >
-                        <CustomSelect
-                            label="Denetim Türü"
-                            value={filterType}
-                            onChange={(val) => setFilterType(val as string[])}
-                            placeholder="Tümü"
-                            isMulti
-                            options={[
-                                { value: 'Süreç Denetimi', label: 'Süreç Denetimi' },
-                                { value: 'Şube Denetimi', label: 'Şube Denetimi' },
-                                { value: 'Birim Denetimi', label: 'Birim Denetimi' },
-                                { value: 'Danışmanlık Denetimi', label: 'Danışmanlık Denetimi' },
-                                { value: 'Takip Denetimi', label: 'Takip Denetimi' },
-                                { value: 'Soruşturma', label: 'Soruşturma' },
-                                { value: 'İnceleme', label: 'İnceleme' }
-                            ]}
-                        />
-                        <CustomSelect
-                            label="Durum"
-                            value={filterStatus}
-                            onChange={(val) => setFilterStatus(val as string[])}
-                            placeholder="Tümü"
-                            isMulti
-                            options={[
-                                { value: 'Taslak', label: 'Taslak' },
-                                { value: 'Planlandı', label: 'Planlandı' },
-                                { value: 'Devam Ediyor', label: 'Devam Ediyor' },
-                                { value: 'Gözden Geçirme', label: 'Gözden Geçirme' },
-                                { value: 'Tamamlandı', label: 'Tamamlandı' }
-                            ]}
-                        />
-                        <CustomSelect
-                            label="Sorumlu Müfettiş"
-                            value={filterInspector}
-                            onChange={(val) => setFilterInspector(val as string[])}
-                            placeholder="Tümü"
-                            isMulti
-                            options={staffList.map(s => ({ value: s.id, label: s.name }))}
-                        />
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'type',
+                                label: 'Denetim Türü',
+                                accessor: 'type',
+                                value: filterType,
+                                onChange: setFilterType,
+                            },
+                            {
+                                id: 'status',
+                                label: 'Durum',
+                                accessor: 'status',
+                                value: filterStatus,
+                                onChange: setFilterStatus,
+                                labelMap: { 'CAE Onayı Bekliyor': 'Kurul Başkanı Onayı Bekliyor' },
+                            },
+                            {
+                                id: 'inspector',
+                                label: 'Sorumlu Müfettiş',
+                                accessor: (item: any) => Array.isArray(item.auditors) ? item.auditors : (item.supervisorId ? [item.supervisorId] : []),
+                                value: filterInspector,
+                                onChange: setFilterInspector,
+                                baseOptions: staffList.map(s => ({ value: s.id, label: s.name })),
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -377,7 +364,7 @@ function AuditsPageInner() {
                                     {item.linkedEthicsReportId && (
                                         <>
                                             <span className="w-1 h-1 rounded-full bg-blue-300"></span>
-                                            <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 uppercase tracking-tight">
+                                            <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 tracking-tight">
                                                 <Search size={10} /> Etik Bağlantılı
                                             </span>
                                         </>

@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SanctionService } from './sanction.service';
 import { PrismaService } from '../common/prisma.service';
+import { NotificationService } from '../common/notification/notification.service';
 
 describe('SanctionService', () => {
     let service: SanctionService;
@@ -9,7 +10,14 @@ describe('SanctionService', () => {
         sanctionLog: {
             create: jest.fn(),
             findMany: jest.fn(),
+            count: jest.fn(),
         },
+    };
+
+    const mockNotificationService = {
+        create: jest.fn().mockResolvedValue({}),
+        notifyByRole: jest.fn().mockResolvedValue(undefined),
+        notifyByDepartment: jest.fn().mockResolvedValue(undefined),
     };
 
     beforeEach(async () => {
@@ -17,6 +25,7 @@ describe('SanctionService', () => {
             providers: [
                 SanctionService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: NotificationService, useValue: mockNotificationService },
             ],
         }).compile();
 
@@ -122,7 +131,9 @@ describe('SanctionService', () => {
                 }
             ]);
 
-            const logs = await service.getLogs();
+            mockPrisma.sanctionLog.count.mockResolvedValue(3);
+            const result = await service.getLogs();
+            const logs = (result as any).items || result;
             expect(logs).toHaveLength(3);
             expect(logs[0].details).toBe(originalDetails);
             expect(logs[1].details).toBeNull();
@@ -130,6 +141,7 @@ describe('SanctionService', () => {
         });
 
         it('should return warning placeholder when decryption fails due to corrupted data', async () => {
+            mockPrisma.sanctionLog.count.mockResolvedValue(1);
             mockPrisma.sanctionLog.findMany.mockResolvedValue([
                 {
                     id: 1,
@@ -141,7 +153,8 @@ describe('SanctionService', () => {
                 }
             ]);
 
-            const logs = await service.getLogs();
+            const result = await service.getLogs();
+            const logs = (result as any).items || result;
             expect(logs[0].details).toBe('*** ŞİFRELİ VERİ (DEŞİFRE EDİLEMEDİ) ***');
         });
     });

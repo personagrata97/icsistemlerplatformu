@@ -10,19 +10,28 @@ import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import CustomSelect from '@/components/ui/CustomSelect';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { RefreshCw, Database, Clock, Globe } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/Toast';
 import Link from 'next/link';
 import { sanctionApi } from '@/lib/sanction-api';
 
+const LIST_CODE_TO_ROUTE: Record<string, string> = {
+    MASAK_6415_7262: 'masak',
+    MASAK_5549_6415_7262: 'masak',
+    OFAC_SDN: 'ofac',
+    UN_SECURITY_COUNCIL: 'un',
+    EU_CONSOLIDATED: 'eu',
+    INTERNAL_BLACK_LIST: 'custom',
+};
+
 function SanctionListsOverviewPageContent() {
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState('ALL');
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
+    const [syncingKod, setSyncingKod] = useState<string | null>(null);
     const [lists, setLists] = useState<any[]>([]);
 
     const loadData = async () => {
@@ -30,8 +39,8 @@ function SanctionListsOverviewPageContent() {
         try {
             const data = await sanctionApi.getLists();
             setLists(Array.isArray(data) ? data : []);
-        } catch (e) {
-            showToast('Yaptırım listeleri yüklenemedi', 'error');
+        } catch (e: any) {
+            showToast(e?.message || 'Yaptırım listeleri yüklenemedi', 'error');
             setLists([]);
         } finally {
             setLoading(false);
@@ -40,15 +49,25 @@ function SanctionListsOverviewPageContent() {
 
     useEffect(() => {
         loadData();
-    }, [searchTerm, statusFilter]);
+    }, []);
 
-    const handleSync = (kod: string) => {
-        showToast(`${kod} kaynağı ile canlı senkronizasyon başlatıldı...`, 'info');
+    const handleSync = async (kod: string) => {
+        setSyncingKod(kod);
+        try {
+            const res = await sanctionApi.syncList(kod);
+            showToast(`${kod} senkronize edildi (${res?.toplamKayit ?? 0} kayıt).`, 'success');
+            await loadData();
+        } catch (e: any) {
+            showToast(e?.message || `${kod} senkronizasyonu başarısız oldu.`, 'error');
+        } finally {
+            setSyncingKod(null);
+        }
     };
 
     const filteredLists = lists.filter(l => {
-        if (statusFilter !== 'ALL' && l.durum !== statusFilter) return false;
-        if (searchTerm && !l.ad.toLowerCase().includes(searchTerm.toLowerCase()) && !l.kod.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+        if (statusFilter.length > 0 && !statusFilter.includes(l.durum)) return false;
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        if (q && !String(l.ad || '').toLocaleLowerCase('tr-TR').includes(q) && !String(l.kod || '').toLocaleLowerCase('tr-TR').includes(q)) return false;
         return true;
     });
 
@@ -61,24 +80,27 @@ function SanctionListsOverviewPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 filters={
-                    <FilterDropdown
-                        label="Filtrele"
-                        activeCount={statusFilter !== 'ALL' ? 1 : 0}
-                        onClear={() => setStatusFilter('ALL')}
-                    >
-                        <div>
-                            <label className="form-label mb-1">Entegrasyon Durumu</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Durumlar' },
+                    <DataFilterPanel
+                        data={lists}
+                        onClear={() => setStatusFilter([])}
+                        fields={[
+                            {
+                                id: 'durum',
+                                label: 'Entegrasyon Durumu',
+                                accessor: 'durum',
+                                value: statusFilter,
+                                onChange: setStatusFilter,
+                                baseOptions: [
                                     { value: 'AKTIF', label: 'Aktif Entegrasyon' },
                                     { value: 'PASIF', label: 'Pasif Entegrasyon' },
-                                ]}
-                                value={statusFilter}
-                                onChange={(val) => setStatusFilter(val as string)}
-                            />
-                        </div>
-                    </FilterDropdown>
+                                ],
+                                labelMap: {
+                                    AKTIF: 'Aktif Entegrasyon',
+                                    PASIF: 'Pasif Entegrasyon',
+                                },
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -121,7 +143,7 @@ function SanctionListsOverviewPageContent() {
                         width: '130px',
                         align: 'right',
                         render: (item: any) => (
-                            <span className="font-mono text-xs font-bold text-gray-800 bg-gray-100 px-2 py-0.5 rounded">
+                            <span className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 px-2 py-0.5 rounded">
                                 {item.kayitSayisi?.toLocaleString('tr-TR')}
                             </span>
                         )
@@ -131,7 +153,7 @@ function SanctionListsOverviewPageContent() {
                         header: 'Son Güncelleme',
                         width: '160px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500 font-mono">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-500 tabular-nums">
                                 <Clock size={13} className="text-gray-400" />
                                 <span>{item.sonGuncelleme}</span>
                             </div>
@@ -142,18 +164,33 @@ function SanctionListsOverviewPageContent() {
                         header: 'İşlemler',
                         width: '180px',
                         align: 'center',
-                        render: (item: any) => (
-                            <div className="flex gap-2 justify-center">
-                                <Link href={`/sanction/lists/${item.id}`}>
-                                    <Button size="sm" variant="secondary">Detay</Button>
-                                </Link>
-                                <Button size="sm" variant="primary" leftIcon={<RefreshCw size={14} />} onClick={() => handleSync(item.kod)}>Senkronize Et</Button>
-                            </div>
-                        )
+                        render: (item: any) => {
+                            const routeSlug = LIST_CODE_TO_ROUTE[item.kod] || 'masak';
+                            return (
+                                <div className="flex gap-2 justify-center">
+                                    <Link href={`/sanction/lists/${routeSlug}`}>
+                                        <Button size="sm" variant="secondary">Detay</Button>
+                                    </Link>
+                                    <Button
+                                        size="sm"
+                                        variant="primary"
+                                        isLoading={syncingKod === item.kod}
+                                        leftIcon={<RefreshCw size={14} />}
+                                        onClick={() => handleSync(item.kod)}
+                                    >
+                                        Senkronize Et
+                                    </Button>
+                                </div>
+                            );
+                        }
                     }
                 ]}
                 data={filteredLists}
+                loading={loading}
                 rowKey="id"
+                searchTerm={searchTerm}
+                hasActiveFilters={Boolean(searchTerm.trim() || statusFilter.length > 0)}
+                onClearFilters={() => { setStatusFilter([]); setSearchTerm(''); }}
             />
         </div>
     );
@@ -162,7 +199,7 @@ function SanctionListsOverviewPageContent() {
 
 export default function SanctionListsOverviewPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <SanctionListsOverviewPageContent />
         </RequireRole>
     );

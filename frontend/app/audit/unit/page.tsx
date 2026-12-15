@@ -107,7 +107,7 @@ function UnitPortalPageContent() {
                 <DashboardWidget
                     title="Aksiyon Bekleyen Bulgular"
                     subtitle="Öncelikli olarak yanıtlamanız gereken tespitler"
-                    actionHref="/audit/unit/findings"
+                    actionHref="/audit/unit/findings?tab=teblig"
                     actionLabel="Mutabakat Ekranına Git"
                     widgetType="findings"
                 >
@@ -170,7 +170,7 @@ function UnitPortalPageContent() {
 
 export default function UnitPortalPage() {
     return (
-        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'MUFETTIS', 'GOZETIM_SORUMLUSU', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
             <UnitPortalPageContent />
         </RequireRole>
     );

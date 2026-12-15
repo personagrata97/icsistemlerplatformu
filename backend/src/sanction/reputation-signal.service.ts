@@ -1,7 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+
+const ALLOWED_SIGNAL_SORT_FIELDS = ['created_at', 'riskPuani', 'onemDuzeyi', 'durum', 'kuralKodu'];
+const ALLOWED_EDD_SORT_FIELDS = ['created_at', 'updated_at', 'karar', 'ustOnayDurumu'];
+const ALLOWED_EDD_DECISIONS = ['ISLEME_DEVAM', 'SARTLI_DEVAM', 'ISLEMI_REDDET_SIB'];
 
 @Injectable()
 export class ReputationSignalService {
@@ -9,19 +13,27 @@ export class ReputationSignalService {
 
     constructor(private prisma: PrismaService, private notificationService: NotificationService) { }
 
+    private maskIdentity(raw?: string | null): string {
+        if (!raw) return '-';
+        if (raw.includes(':')) return '***';
+        const clean = String(raw).trim();
+        if (clean.length < 4) return '***';
+        return `***${clean.slice(-4)}`;
+    }
+
     // 8-Adımlı İç Sinyal Kural Motoru
     async evaluateSignalsForCustomer(musteriId: string): Promise<any[]> {
         this.logger.log(`İtibar riski ve iç sinyal değerlendirmesi yürütülüyor: ${musteriId}`);
 
         const signals: any[] = [];
-        const musteri: any = await this.prisma.musteri.findUnique({
+        const musteri = await this.prisma.musteri.findUnique({
             where: { musteri_id: musteriId },
             include: { sozlesmeler: { include: { odeme_hareketleri: true } } }
         });
 
         if (!musteri) return [];
 
-        const isTuzel = musteri.musteri_tipi === 'TUZEL' || /A\.Ş|LTD|ŞTİ|INC|CORP/i.test(musteri.ad_soyad);
+        const isTuzel = musteri.musteriTuru === 'TUZEL' || /A\.?Ş\.?|LTD|ŞTİ|INC|CORP/i.test(musteri.ad_soyad);
 
         for (const sozlesme of musteri.sozlesmeler) {
             // KURAL 1: Ödeme Yönlendirme (Tüzel kişi sözleşmesinde ödeme gerçek kişi hesabına isteniyor)
@@ -52,7 +64,7 @@ export class ReputationSignalService {
                 }
             }
 
-            // KURAL 3: Erken Fesih + Yüksek Tutar (İlk 1/3 sürede fesih)
+            // KURAL 3: Erken Fesih + Yüksek Tutar (İlk 90 gün içinde 500.000 TL üzeri fesih)
             if (sozlesme.fesihTalepTarihi && sozlesme.baslangic_tarihi) {
                 const diffDays = (sozlesme.fesihTalepTarihi.getTime() - sozlesme.baslangic_tarihi.getTime()) / (1000 * 3600 * 24);
                 if (diffDays < 90 && Number(sozlesme.toplam_tutar) > 500000) {
@@ -84,10 +96,10 @@ export class ReputationSignalService {
                 }
             }
 
-            // KURAL 5: İlişkili Taraf Göstergesi
+            // KURAL 5: İlişkili Taraf Göstergesi (Türkçe büyük/küçük harf duyarsız)
             if (sozlesme.devralanAdSoyad && musteri.ad_soyad) {
-                const devredenSoyad = musteri.ad_soyad.split(' ').pop() || '';
-                const devralanSoyad = sozlesme.devralanAdSoyad.split(' ').pop() || '';
+                const devredenSoyad = (musteri.ad_soyad.trim().split(/\s+/).pop() || '').toLocaleUpperCase('tr-TR');
+                const devralanSoyad = (sozlesme.devralanAdSoyad.trim().split(/\s+/).pop() || '').toLocaleUpperCase('tr-TR');
                 if (devredenSoyad && devredenSoyad === devralanSoyad) {
                     signals.push(await this.createSignal({
                         musteriId,
@@ -125,15 +137,38 @@ export class ReputationSignalService {
     async getSignals(musteriId?: string, query?: PaginationParams) {
         const { page, pageSize, skip, take } = parsePaginationParams(query);
         const where = musteriId ? { musteriId } : {};
+        const sortBy = query?.sortBy && ALLOWED_SIGNAL_SORT_FIELDS.includes(query.sortBy) ? query.sortBy : 'created_at';
+        const sortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
+
         const total = await this.prisma.reputationSignal.count({ where });
         const items = await this.prisma.reputationSignal.findMany({
             where,
-            orderBy: query?.sortBy ? { [query.sortBy]: query.sortDir || 'desc' } : { created_at: 'desc' },
+            orderBy: { [sortBy]: sortDir },
             skip,
             take,
         });
 
-        return buildPaginatedResponse(items, total, page, pageSize);
+        const musteriIds = Array.from(new Set(items.map((i) => i.musteriId).filter(Boolean)));
+        const musteriler = musteriIds.length > 0 && typeof this.prisma.musteri?.findMany === 'function'
+            ? await this.prisma.musteri.findMany({
+                where: { musteri_id: { in: musteriIds } },
+                select: { musteri_id: true, ad_soyad: true, tckn: true, vergiNo: true, musteriTuru: true }
+            })
+            : [];
+        const musteriMap = new Map(musteriler.map((m) => [m.musteri_id, m]));
+
+        const enriched = items.map((s) => {
+            const m = musteriMap.get(s.musteriId);
+            return {
+                ...s,
+                musteriAd: m?.ad_soyad || `Müşteri (${s.musteriId})`,
+                tcknVkn: this.maskIdentity(m?.vergiNo || m?.tckn),
+                sebeb: s.tetiklenmeSebebi,
+                islemTuru: s.sozlesmeId ? `Sözleşme İşlemi (${s.sozlesmeId})` : 'Müşteri İtibar Sinyali',
+            };
+        });
+
+        return buildPaginatedResponse(enriched, total, page, pageSize);
     }
 
     // Genişletilmiş Durum Tespiti (EDD) Kaydı Oluşturma
@@ -156,16 +191,23 @@ export class ReputationSignalService {
         kararGerekcesi: string;
         user: string;
     }) {
+        if (!data.musteriId || !data.kararGerekcesi?.trim()) {
+            throw new BadRequestException('Müşteri bilgisi ve karar gerekçesi zorunludur.');
+        }
+        if (!ALLOWED_EDD_DECISIONS.includes(data.karar)) {
+            throw new BadRequestException(`Geçersiz EDD kararı: ${data.karar}`);
+        }
+
         const ustOnayGerekli = data.karar === 'ISLEMI_REDDET_SIB' || data.karar === 'SARTLI_DEVAM';
         const edd = await this.prisma.enhancedDueDiligence.create({
             data: {
                 musteriId: data.musteriId,
                 signalId: data.signalId,
-                iddiaTuru: data.iddiaTuru,
-                iddiaAsamasi: data.iddiaAsamasi,
-                kaynakAd: data.kaynakAd,
+                iddiaTuru: data.iddiaTuru || 'DIGER',
+                iddiaAsamasi: data.iddiaAsamasi || 'INCELEME',
+                kaynakAd: data.kaynakAd || 'Kurum İçi İnceleme',
                 kaynakTarih: data.kaynakTarih ? new Date(data.kaynakTarih) : null,
-                guvenilirlikSkoru: data.guvenilirlikSkoru,
+                guvenilirlikSkoru: data.guvenilirlikSkoru || 'ORTA',
                 ticaretSicilKontrol: !!data.ticaretSicilKontrol,
                 resmiGazeteKontrol: !!data.resmiGazeteKontrol,
                 tmsfKontrol: !!data.tmsfKontrol,
@@ -174,42 +216,148 @@ export class ReputationSignalService {
                 kanitDosyaUrl: data.kanitDosyaUrl,
                 kaynakBaglantisi: data.kaynakBaglantisi,
                 karar: data.karar,
-                kararGerekcesi: data.kararGerekcesi,
+                kararGerekcesi: data.kararGerekcesi.trim(),
                 ustOnayGerekli,
-                ustOnayDurumu: ustOnayGerekli ? 'BEKLIYOR' : 'ONAYLANDI',
+                ustOnayDurumu: ustOnayGerekli ? 'BEKLIYOR' : 'ONAY_GEREKMIYOR',
                 inceleyenUser: data.user,
             }
         });
 
+        if (typeof this.prisma.auditLog?.create === 'function') {
+            await this.prisma.auditLog.create({
+                data: {
+                    user: data.user,
+                    action: 'EDD_KARAR_OLUSTURULDU',
+                    targetType: 'EnhancedDueDiligence',
+                    targetId: edd.id,
+                    details: JSON.stringify({
+                        musteriId: data.musteriId,
+                        signalId: data.signalId,
+                        karar: data.karar,
+                        ustOnayGerekli,
+                    }),
+                }
+            }).catch(() => undefined);
+        }
+
         if (ustOnayGerekli) {
-            await this.notificationService.notifyByRole('Uyum Görevlisi', {
-                title: 'EDD Kararı Bekliyor',
-                description: `Müşteri ${data.musteriId} için Genişletilmiş Durum Tespiti (EDD) üst onay kararı bekliyor.`,
-                type: 'warning',
-                module: 'sanction',
-                link: `/sanction/edd/${edd.id}`
-            });
+            await Promise.allSettled([
+                this.notificationService.notifyByRole('Uyum Yöneticisi', {
+                    title: 'EDD Kararı Üst Onay Bekliyor',
+                    description: `Müşteri ${data.musteriId} için Genişletilmiş Durum Tespiti (EDD) kararı (${data.karar}) üst onay bekliyor.`,
+                    type: 'warning',
+                    module: 'sanction',
+                    link: `/sanction/edd?id=${edd.id}`
+                }),
+                this.notificationService.notifyByRole('Yaptırım Tarama Yöneticisi', {
+                    title: 'EDD Kararı Üst Onay Bekliyor',
+                    description: `Müşteri ${data.musteriId} için Genişletilmiş Durum Tespiti (EDD) kararı üst onay bekliyor.`,
+                    type: 'warning',
+                    module: 'sanction',
+                    link: `/sanction/edd?id=${edd.id}`
+                }),
+            ]);
         }
 
         if (data.signalId) {
             await this.prisma.reputationSignal.update({
                 where: { id: data.signalId },
-                data: { durum: 'EDD_ACILDI' }
+                data: { durum: ustOnayGerekli ? 'UST_ONAY_BEKLIYOR' : 'EDD_TAMAMLANDI' }
             });
         }
 
         return edd;
     }
 
+    // 4-Göz İlkesi ile EDD Üst Onay / Red Akışı
+    async approveEDDRecord(
+        id: string,
+        decision: 'ONAYLANDI' | 'REDDEDILDI',
+        approver: string,
+        note?: string,
+    ) {
+        if (decision !== 'ONAYLANDI' && decision !== 'REDDEDILDI') {
+            throw new BadRequestException('Onay kararı yalnızca ONAYLANDI veya REDDEDILDI olabilir.');
+        }
+
+        const existing = await this.prisma.enhancedDueDiligence.findUnique({ where: { id } });
+        if (!existing) throw new NotFoundException('EDD kaydı bulunamadı.');
+        if (existing.ustOnayDurumu !== 'BEKLIYOR') {
+            throw new BadRequestException('Bu EDD kaydı üst onay bekleme aşamasında değil veya zaten sonuçlandırılmış.');
+        }
+        if (existing.inceleyenUser && existing.inceleyenUser.trim().toLocaleLowerCase('tr-TR') === approver.trim().toLocaleLowerCase('tr-TR')) {
+            throw new ForbiddenException('4-Göz İlkesi gereği incelemeyi yapan kişi kendi EDD kararını onaylayamaz veya reddedemez.');
+        }
+
+        const updated = await this.prisma.enhancedDueDiligence.update({
+            where: { id },
+            data: {
+                ustOnayDurumu: decision,
+                onaylayanUser: approver,
+                kararGerekcesi: note?.trim()
+                    ? `${existing.kararGerekcesi}\n[Üst Onay Notu — ${approver}]: ${note.trim()}`
+                    : existing.kararGerekcesi,
+            }
+        });
+
+        if (existing.signalId) {
+            await this.prisma.reputationSignal.update({
+                where: { id: existing.signalId },
+                data: { durum: decision === 'ONAYLANDI' ? 'EDD_ONAYLANDI' : 'ACIK' }
+            }).catch(() => undefined);
+        }
+
+        if (typeof this.prisma.auditLog?.create === 'function') {
+            await this.prisma.auditLog.create({
+                data: {
+                    user: approver,
+                    action: `EDD_UST_ONAY_${decision}`,
+                    targetType: 'EnhancedDueDiligence',
+                    targetId: id,
+                    details: JSON.stringify({
+                        musteriId: existing.musteriId,
+                        inceleyenUser: existing.inceleyenUser,
+                        onaylayanUser: approver,
+                        decision,
+                        note: note || '',
+                    }),
+                }
+            }).catch(() => undefined);
+        }
+
+        return updated;
+    }
+
     async getEDDRecords(query?: PaginationParams) {
         const { page, pageSize, skip, take } = parsePaginationParams(query);
+        const sortBy = query?.sortBy && ALLOWED_EDD_SORT_FIELDS.includes(query.sortBy) ? query.sortBy : 'created_at';
+        const sortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
+
         const total = await this.prisma.enhancedDueDiligence.count();
         const items = await this.prisma.enhancedDueDiligence.findMany({
-            orderBy: query?.sortBy ? { [query.sortBy]: query.sortDir || 'desc' } : { created_at: 'desc' },
+            orderBy: { [sortBy]: sortDir },
             skip,
             take,
         });
 
-        return buildPaginatedResponse(items, total, page, pageSize);
+        const musteriIds = Array.from(new Set(items.map((i) => i.musteriId).filter(Boolean)));
+        const musteriler = musteriIds.length > 0 && typeof this.prisma.musteri?.findMany === 'function'
+            ? await this.prisma.musteri.findMany({
+                where: { musteri_id: { in: musteriIds } },
+                select: { musteri_id: true, ad_soyad: true, tckn: true, vergiNo: true }
+            })
+            : [];
+        const musteriMap = new Map(musteriler.map((m) => [m.musteri_id, m]));
+
+        const enriched = items.map((e) => {
+            const m = musteriMap.get(e.musteriId);
+            return {
+                ...e,
+                musteriAd: m?.ad_soyad || `Müşteri (${e.musteriId})`,
+                tcknVkn: this.maskIdentity(m?.vergiNo || m?.tckn),
+            };
+        });
+
+        return buildPaginatedResponse(enriched, total, page, pageSize);
     }
 }

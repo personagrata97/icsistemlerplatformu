@@ -11,8 +11,7 @@ import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import CustomSelect from '@/components/ui/CustomSelect';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { ShieldAlert, CheckCircle, XCircle, AlertOctagon, Calendar } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
@@ -24,7 +23,7 @@ function SanctionResultsPageContent() {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState('ALL');
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [selectedMatch, setSelectedMatch] = useState<any>(null);
     const [reason, setReason] = useState('');
     const [matches, setMatches] = useState<any[]>([]);
@@ -35,20 +34,21 @@ function SanctionResultsPageContent() {
     const loadData = async () => {
         setLoading(true);
         try {
-            const data = await sanctionApi.getMatches({ search: searchTerm, status: statusFilter, page, pageSize });
+            const apiStatus = statusFilter.length === 1 ? statusFilter[0] : 'ALL';
+            const data = await sanctionApi.getMatches({ search: searchTerm, status: apiStatus, page, pageSize });
             const items = data?.items || (Array.isArray(data) ? data : []);
             setTotal(data?.total || items.length || 0);
             setMatches(items.map((m: any) => ({
                 id: m.id,
                 musteriAd: m.musteriAd || m.musteri?.ad_soyad || 'Müşteri Kaydı',
-                tckn: m.musteri?.tckn ? `${String(m.musteri.tckn).substring(0, 3)}*****${String(m.musteri.tckn).slice(-2)}` : '***8812',
+                tckn: m.tckn || (m.musteri?.tckn ? `***${String(m.musteri.tckn).slice(-4)}` : '-'),
                 liste: m.liste || m.entity?.list?.ad || 'MASAK / OFAC Listesi',
-                skor: m.skor || 95,
+                skor: m.skor ?? 0,
                 durum: m.durum || 'ACIK',
-                tarih: m.created_at ? new Date(m.created_at).toISOString().split('T')[0] : formatDate(new Date())
+                tarih: m.tarih || (m.created_at ? new Date(m.created_at).toISOString().split('T')[0] : formatDate(new Date()))
             })));
-        } catch (e) {
-            showToast('Eşleşmeler yüklenirken hata oluştu', 'error');
+        } catch (e: any) {
+            showToast(e?.message || 'Eşleşmeler yüklenirken hata oluştu', 'error');
             setMatches([]);
             setTotal(0);
         } finally {
@@ -60,10 +60,18 @@ function SanctionResultsPageContent() {
         loadData();
     }, [searchTerm, statusFilter, page]);
 
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm, statusFilter]);
+
     const handleDecide = async (status: 'YANLIS_ESLESME' | 'DOGRULANDI') => {
         if (!selectedMatch) return;
+        if (!reason.trim()) {
+            showToast('Karar gerekçesi yazılması zorunludur.', 'warning');
+            return;
+        }
         try {
-            await sanctionApi.decideMatch(selectedMatch.id, status, reason);
+            await sanctionApi.decideMatch(selectedMatch.id, status, reason.trim());
             showToast(
                 `Karar başarıyla kaydedildi: ${status === 'DOGRULANDI' ? 'Eşleşme Doğrulandı (Malvarlığı Dondurma Süreci Başlatıldı)' : 'Yanlış Eşleşme Olarak Kapatıldı'}`,
                 status === 'DOGRULANDI' ? 'error' : 'success'
@@ -71,29 +79,30 @@ function SanctionResultsPageContent() {
             setSelectedMatch(null);
             setReason('');
             loadData();
-        } catch (e) {
-            showToast('Karar kaydedilemedi', 'error');
+        } catch (e: any) {
+            showToast(e?.message || 'Karar kaydedilemedi', 'error');
         }
     };
 
     const filteredMatches = matches.filter(m => {
-        if (statusFilter !== 'ALL' && m.durum !== statusFilter) return false;
-        if (searchTerm && !m.musteriAd.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+        if (statusFilter.length > 0 && !statusFilter.includes(m.durum)) return false;
+        const q = searchTerm.toLocaleLowerCase('tr-TR');
+        if (q && !(m.musteriAd || '').toLocaleLowerCase('tr-TR').includes(q)) return false;
         return true;
     });
 
     const handleCreateFinding = async (item: any) => {
         try {
             await sanctionApi.createFindingFromMatch(item.id);
-            showToast('Denetim bulgusu başarıyla oluşturuldu.', 'success');
-        } catch (error) {
-            showToast('Bulgu oluşturulurken hata oluştu.', 'error');
+            showToast('Uyum eksikliği kaydı oluşturuldu ve Teftiş Kuruluna bildirim iletildi.', 'success');
+        } catch (error: any) {
+            showToast(error?.message || 'Uyum kaydı oluşturulurken hata oluştu.', 'error');
         }
     };
 
     const handleClearAll = () => {
         setSearchTerm('');
-        setStatusFilter('ALL');
+        setStatusFilter([]);
     };
 
     return (
@@ -105,26 +114,25 @@ function SanctionResultsPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 filters={
-                    <FilterDropdown
-                        label="Filtrele"
-                        activeCount={statusFilter !== 'ALL' ? 1 : 0}
+                    <DataFilterPanel
+                        data={matches}
                         onClear={handleClearAll}
-                    >
-                        <div>
-                            <label className="form-label mb-1">Karar Durumu</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'ALL', label: 'Tüm Kayıtlar' },
-                                    { value: 'ACIK', label: 'Kritik Uyarular' },
-                                    { value: 'INCELEMEDE', label: 'İncelemedekiler' },
-                                    { value: 'YANLIS_ESLESME', label: 'Yanlış Eşleşme (Kapatılan)' },
-                                    { value: 'DOGRULANDI', label: 'Doğrulandı (Dondurulan)' },
-                                ]}
-                                value={statusFilter}
-                                onChange={(val) => setStatusFilter(val as string)}
-                            />
-                        </div>
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'durum',
+                                label: 'Karar Durumu',
+                                accessor: 'durum',
+                                value: statusFilter,
+                                onChange: setStatusFilter,
+                                labelMap: {
+                                    ACIK: 'Kritik Uyarular',
+                                    INCELEMEDE: 'İncelemedekiler',
+                                    YANLIS_ESLESME: 'Yanlış Eşleşme (Kapatılan)',
+                                    DOGRULANDI: 'Doğrulandı (Dondurulan)',
+                                },
+                            },
+                        ]}
+                    />
                 }
             />
 
@@ -144,11 +152,19 @@ function SanctionResultsPageContent() {
                     {
                         key: 'durum',
                         header: 'Durum',
-                        width: '140px',
+                        width: '150px',
                         render: (item: any) => (
                             <StatusBadge
-                                value={item.durum === 'ACIK' ? 'Kritik' : item.durum === 'INCELEMEDE' ? 'İnceleniyor' : 'Kapatıldı'}
-                                type={item.durum === 'ACIK' ? 'risk' : 'status'}
+                                value={
+                                    item.durum === 'ACIK'
+                                        ? 'Kritik'
+                                        : item.durum === 'DOGRULANDI'
+                                            ? 'Doğrulandı'
+                                            : item.durum === 'INCELEMEDE'
+                                                ? 'İnceleniyor'
+                                                : 'Yanlış Eşleşme'
+                                }
+                                type={item.durum === 'ACIK' || item.durum === 'DOGRULANDI' ? 'risk' : 'status'}
                             />
                         )
                     },
@@ -157,7 +173,7 @@ function SanctionResultsPageContent() {
                         header: 'Tarih',
                         width: '130px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 font-mono">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
                                 <Calendar size={13} className="text-gray-400" />
                                 <span>{formatDate(item.tarih)}</span>
                             </div>
@@ -166,17 +182,17 @@ function SanctionResultsPageContent() {
                     {
                         key: 'actions',
                         header: 'İşlemler',
-                        width: '180px',
+                        width: '190px',
                         align: 'center',
                         render: (item: any) => (
                             <div className="flex gap-2 justify-center">
-                                {item.durum === 'ACIK' && (
+                                {(item.durum === 'ACIK' || item.durum === 'INCELEMEDE') && (
                                     <Button size="sm" variant="secondary" onClick={() => setSelectedMatch(item)}>İncele & Karar</Button>
                                 )}
                                 {item.durum === 'DOGRULANDI' && (
-                                    <Button size="sm" variant="danger" onClick={() => handleCreateFinding(item)}>Bulgu Oluştur</Button>
+                                    <Button size="sm" variant="danger" onClick={() => handleCreateFinding(item)}>Uyum Kaydı Aç</Button>
                                 )}
-                                {item.durum !== 'ACIK' && item.durum !== 'DOGRULANDI' && (
+                                {item.durum !== 'ACIK' && item.durum !== 'INCELEMEDE' && item.durum !== 'DOGRULANDI' && (
                                     <span className="text-xs text-gray-500">İşlem Yok</span>
                                 )}
                             </div>
@@ -184,13 +200,15 @@ function SanctionResultsPageContent() {
                     }
                 ]}
                 data={filteredMatches}
+                loading={loading}
+                paginated={false}
                 searchTerm={searchTerm}
                 onClearFilters={handleClearAll}
                 rowKey="id"
             />
             <Pagination
                 currentPage={page}
-                totalItems={total || filteredMatches.length}
+                totalItems={total}
                 itemsPerPage={pageSize}
                 onPageChange={setPage}
             />
@@ -225,7 +243,7 @@ function SanctionResultsPageContent() {
                         </div>
 
                         <div>
-                            <label className="form-label mb-1">Karar Gerekçesi (Zorunlu)</label>
+                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Karar Gerekçesi (Zorunlu)</label>
                             <FormTextarea
                                 className="form-input text-xs"
                                 rows={3}
@@ -244,7 +262,7 @@ function SanctionResultsPageContent() {
 
 export default function SanctionResultsPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <SanctionResultsPageContent />
         </RequireRole>
     );

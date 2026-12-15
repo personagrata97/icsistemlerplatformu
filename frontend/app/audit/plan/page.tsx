@@ -10,11 +10,13 @@ import { Calendar, RefreshCw, FileText, CheckCircle, AlertTriangle, Eye, Upload,
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
+import SectionHeader from '@/components/ui/SectionHeader';
 import StatCard from '@/components/ui/StatCard';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 import PageToolbar from '@/components/ui/PageToolbar';
-import { FilterDropdown } from '@/components/ui/FilterDropdown';
+import { FileUpload } from '@/components/ui/FileUpload';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import ActionLink from '@/components/ui/ActionLink';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
@@ -49,6 +51,7 @@ const PLAN_TYPES = ['Yıllık Plan', 'Revizyon-1', 'Revizyon-2', 'Revizyon-3'] a
 const STATUS_OPTIONS = ['Taslak', 'Onay Bekliyor', 'Onaylandı', 'İptal'] as const;
 
 import { AccessDenied } from '@/components/audit/AuditLogComponents';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 function AuditPlanPageContent() {
     const pathname = usePathname();
@@ -60,11 +63,6 @@ function AuditPlanPageContent() {
     const isSupervisor = hasRole('AUDIT_SUPERVISOR');
     const isAuditor = isManager || isInspector || isSupervisor;
     const isUnit = checkRole(hasRole, ROLES.UNIT);
-
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
-
     const canManage = isManager;
 
     const [loading, setLoading] = useState(true);
@@ -106,13 +104,18 @@ function AuditPlanPageContent() {
     const [totalItems, setTotalItems] = useState(0);
 
     useEffect(() => {
+        if (isUnit && !isAuditor) return;
         // Ana sayfaya gelindiğinde veya route değiştiğinde filtreleri varsayılana döndür
         setSearchTerm('');
         setFilterType([]);
         setFilterStatus([]);
         setSelectedYear([]);
         loadData();
-    }, [pathname, page]);
+    }, [pathname, page, isUnit, isAuditor]);
+
+    if (isUnit && !isAuditor) {
+        return <AccessDenied />;
+    }
 
     const loadData = async (showOverlay = true) => {
         if (showOverlay) setLoading(true);
@@ -146,7 +149,7 @@ function AuditPlanPageContent() {
             console.error('Plan listesi yükleme hatası:', error);
             setPlans([]);
             setTotalItems(0);
-            showToast('Planlar yüklenirken hata oluştu', 'error');
+            showToast(getUserErrorMessage(error, 'Planlar yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
         }
@@ -193,7 +196,7 @@ function AuditPlanPageContent() {
             resetForm();
         } catch (error) {
             console.error('Plan kaydetme hatası:', error);
-            showToast('Plan oluşturulurken hata oluştu. Lütfen tüm alanları kontrol edin.', 'error');
+            showToast(getUserErrorMessage(error, 'Plan oluşturulurken hata oluştu. Lütfen tüm alanları kontrol edin.'), 'error');
         }
     };
 
@@ -323,14 +326,16 @@ function AuditPlanPageContent() {
 
             {/* Capacity Analysis */}
             <div className="card mb-6 border-l-4 border-l-indigo-500 hover:shadow-md transition-shadow">
-                <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                        <PieChart size={20} className="text-indigo-600" /> Plan Kapasite Analizi (Adam/Gün)
-                    </h3>
-                    <span className="text-sm font-medium bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full">
-                        %{((plannedCapacity / totalCapacity) * 100).toFixed(1)} Doluluk
-                    </span>
-                </div>
+                <SectionHeader
+                    variant="plain"
+                    icon={PieChart}
+                    title="Plan Kapasite Analizi (Adam/Gün)"
+                    rightContent={
+                        <span className="text-sm font-medium bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full tabular-nums">
+                            %{((plannedCapacity / totalCapacity) * 100).toFixed(1)} Doluluk
+                        </span>
+                    }
+                />
 
                 <div className="flex flex-col gap-2">
                     <div className="flex justify-between text-sm font-medium text-gray-700">
@@ -380,21 +385,36 @@ function AuditPlanPageContent() {
                 onAddClick={() => setShowAddModal(true)}
                 addButtonText={hasAnnualPlan ? 'Revizyon Ekle' : 'Yıllık Plan Oluştur'}
                 filters={
-                    <FilterDropdown
-                        activeCount={selectedYear.length + filterType.length + filterStatus.length}
+                    <DataFilterPanel
+                        data={plans}
                         onClear={() => { setSelectedYear([]); setFilterType([]); setFilterStatus([]); setSearchTerm(''); }}
-                    >
-                        <CustomSelect 
-                            label="Plan Yılı" 
-                            value={selectedYear} 
-                            onChange={(val) => setSelectedYear(val as string[])} 
-                            placeholder="Tümü"
-                            isMulti
-                            options={Array.from(new Set(plans.map(p => p.year))).sort((a, b) => b - a).map(y => ({ value: String(y), label: `${y} Yılı` }))} 
-                        />
-                        <CustomSelect label="Plan Türü" value={filterType} onChange={(val) => setFilterType(val as string[])} placeholder="Tümü" isMulti options={PLAN_TYPES.map(t => ({ value: t, label: t }))} />
-                        <CustomSelect label="Durum" value={filterStatus} onChange={(val) => setFilterStatus(val as string[])} placeholder="Tümü" isMulti options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))} />
-                    </FilterDropdown>
+                        fields={[
+                            {
+                                id: 'year',
+                                label: 'Plan Yılı',
+                                accessor: (p) => (p.year ? String(p.year) : ''),
+                                value: selectedYear,
+                                onChange: setSelectedYear,
+                                baseOptions: Array.from(new Set(plans.map(p => p.year))).sort((a, b) => b - a).map(y => ({ value: String(y), label: `${y} Yılı` })),
+                            },
+                            {
+                                id: 'planType',
+                                label: 'Plan Türü',
+                                accessor: 'planType',
+                                value: filterType,
+                                onChange: setFilterType,
+                                baseOptions: PLAN_TYPES.map(t => ({ value: t, label: t })),
+                            },
+                            {
+                                id: 'status',
+                                label: 'Durum',
+                                accessor: 'status',
+                                value: filterStatus,
+                                onChange: setFilterStatus,
+                                baseOptions: STATUS_OPTIONS.map(s => ({ value: s, label: s })),
+                            },
+                        ]}
+                    />
                 }
                 rightActions={
                     <div className="flex items-center gap-2">
@@ -413,6 +433,7 @@ function AuditPlanPageContent() {
             <DataTable
                 title={`Denetim Planları${selectedYear.length > 0 ? ' (' + selectedYear.join(', ') + ')' : ''}`}
                 description="Hazırlanan yıllık plan ve revizyonların listesi"
+                icon={Calendar}
                 columns={[
                     {
                         key: 'planType',
@@ -430,7 +451,7 @@ function AuditPlanPageContent() {
                         render: (plan: any) => (
                             <div className="flex flex-col gap-0.5">
                                 <div className="cell-title">{plan.title}</div>
-                                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{plan.year} Dönemi</div>
+                                <div className="text-[10px] font-bold text-slate-400">{plan.year} Dönemi</div>
                             </div>
                         )
                     },
@@ -554,7 +575,7 @@ function AuditPlanPageContent() {
 
                     {/* Plan Başlığı */}
                     <div className="form-group">
-                        <label className="form-label">Plan Başlığı *</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Plan Başlığı *</label>
                         <FormInput
                             type="text"
                             className="form-input w-full"
@@ -591,7 +612,7 @@ function AuditPlanPageContent() {
 
                     {/* Açıklama */}
                     <div className="form-group">
-                        <label className="form-label">Açıklama</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
                         <FormTextarea
                             className="form-textarea w-full"
                             rows={3}
@@ -615,37 +636,21 @@ function AuditPlanPageContent() {
                     </div>
                 }
             >
-                <div className="p-4 bg-gray-50/50 rounded-lg border-2 border-dashed border-gray-300 text-center hover:border-primary transition-colors cursor-pointer"
-                     onClick={(e) => {
-                         if (uploading) return;
-                         const input = e.currentTarget.querySelector('input[type="file"]') as HTMLInputElement;
-                         input?.click();
-                     }}>
-                    {uploading ? (
-                        <div className="py-6">
-                            <Loader2 size={32} className="mx-auto text-primary mb-3 animate-spin" />
-                            <p className="text-sm text-gray-700 font-semibold">Belge yükleniyor...</p>
-                        </div>
-                    ) : (
-                        <>
-                            <Upload size={32} className="mx-auto text-gray-400 mb-4 mt-2" />
-                            <p className="text-sm text-gray-800 font-bold mb-1">PDF dosyası seçin veya sürükleyin</p>
-                            <p className="text-xs text-gray-500 mb-2">(Maks. 20MB)</p>
-                        </>
-                    )}
-                    <FormInput
-                        type="file"
+                {uploading ? (
+                    <div className="py-6 text-center">
+                        <Loader2 size={32} className="mx-auto text-primary mb-3 animate-spin" />
+                        <p className="text-sm text-gray-700 font-semibold">Belge yükleniyor...</p>
+                    </div>
+                ) : (
+                    <FileUpload
+                        multiple={false}
                         accept=".pdf"
-                        className="hidden"
-                        disabled={uploading}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={async (e) => {
-                            const file = e.target.files?.[0];
+                        maxSizeMB={20}
+                        label=""
+                        description="PDF dosyasını buraya bırakın veya tıklayarak seçin"
+                        onFileSelect={async (files) => {
+                            const file = files?.[0];
                             if (file && uploadPlanId) {
-                                if (file.size > 20 * 1024 * 1024) {
-                                    showToast('Dosya boyutu 20MB\'\u0131 aşamaz', 'error');
-                                    return;
-                                }
                                 setUploading(true);
                                 try {
                                     const result = await auditApi.uploadPlanDocument(uploadPlanId, file);
@@ -654,19 +659,14 @@ function AuditPlanPageContent() {
                                     setUploadPlanId(null);
                                 } catch (err) {
                                     console.error('Belge yükleme hatası:', err);
-                                    showToast('Belge yüklenirken hata oluştu', 'error');
+                                    showToast(getUserErrorMessage(err, 'Belge yüklenirken hata oluştu'), 'error');
                                 } finally {
                                     setUploading(false);
                                 }
                             }
                         }}
                     />
-                    {!uploading && (
-                        <Button variant="secondary" size="sm" className="mt-2 text-xs" onClick={(e) => { e.stopPropagation(); const input = e.currentTarget.parentElement?.querySelector('input[type="file"]') as HTMLInputElement; input?.click(); }}>
-                            Bilgisayardan Seç
-                        </Button>
-                    )}
-                </div>
+                )}
             </Modal>
 
             {/* Silme Onay Modalı */}

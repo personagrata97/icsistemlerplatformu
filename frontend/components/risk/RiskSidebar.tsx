@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { checkRole, ROLES } from '@/lib/auth-constants';
 import {
     LayoutDashboard,
     Users,
@@ -10,18 +11,18 @@ import {
     AlertTriangle,
     FileText,
     Layers,
-    Building2,
     CheckSquare,
-    Bell,
-    BookOpen
+    UserCircle
 } from 'lucide-react';
 
 export default function RiskSidebar() {
     const pathname = usePathname();
-    const { user } = useAuth();
-    const isUnitUser = user?.roles?.includes('BIRIM_KULLANICISI');
+    const { hasRole } = useAuth();
 
-    const isActive = (path: string) => pathname === path || (path !== '/risk' && pathname.startsWith(path));
+    const isRiskStaff = checkRole(hasRole, ROLES.RISK_ALL);
+    const isUnit = checkRole(hasRole, ROLES.UNIT);
+
+    const isActive = (path: string) => pathname === path || (path !== '/risk' && pathname.startsWith(`${path}/`));
 
     return (
         <aside className="sidebar flex flex-col h-screen overflow-hidden bg-white border-r shadow-sm z-50">
@@ -30,51 +31,61 @@ export default function RiskSidebar() {
             </div>
 
             <div className="sidebar-content flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent hover:scrollbar-thumb-gray-300">
-                <ul className="nav-links space-y-2 px-2 py-3">
-                    {/* BİRİM PORTALI */}
-                    <li>
-                        <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">BİRİM PORTALI</div>
-                        <ul className="space-y-1">
-                            <li className="nav-item">
-                                <Link href="/risk/unit" className={`nav-link ${pathname === '/risk/unit' ? 'active' : ''}`}>
-                                    <Building2 size={18} />
-                                    <span>Birim Paneli</span>
-                                </Link>
-                            </li>
-                            <li className="nav-item">
-                                <Link href="/risk/unit/alerts" className={`nav-link ${isActive('/risk/unit/alerts') ? 'active' : ''}`}>
-                                    <CheckSquare size={18} />
-                                    <span>Birim Uyarıları & Aksiyonlar</span>
-                                </Link>
-                            </li>
-                        </ul>
-                    </li>
-
-                    {/* Show remaining management menus if NOT pure BIRIM_KULLANICISI */}
-                    {!isUnitUser && (
-                        <>
-                            {/* 1. YÖNETİM & ANALİZ */}
-                            <li className="pt-2 border-t border-slate-100">
-                                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">YÖNETİM & ANALİZ</div>
-                                <ul className="space-y-1">
-                                    <li className="nav-item">
-                                        <Link href="/risk/cockpit" className={`nav-link ${isActive('/risk/cockpit') || pathname === '/risk' ? 'active' : ''}`}>
-                                            <LayoutDashboard size={18} />
-                                            <span>Risk Kokpiti</span>
-                                        </Link>
-                                    </li>
+                <ul className="nav-links space-y-2 px-2 py-2">
+                    {/* 1. YÖNETİM & ANALİZ / BİRİM PORTALI (AuditSidebar ile birebir rol ayrımı) */}
+                    {(isRiskStaff || isUnit) && (
+                        <li>
+                            <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">
+                                {isUnit && !isRiskStaff ? 'BİRİM PORTALI' : 'YÖNETİM & ANALİZ'}
+                            </div>
+                            <ul className="space-y-1">
+                                <li className="nav-item">
+                                    <Link
+                                        href={isUnit && !isRiskStaff ? '/risk/unit' : '/risk/cockpit'}
+                                        className={`nav-link ${(pathname === '/risk/unit' || ((isActive('/risk/cockpit') || pathname === '/risk') && isRiskStaff)) ? 'active' : ''}`}
+                                    >
+                                        <LayoutDashboard size={18} />
+                                        <span>{isUnit && !isRiskStaff ? 'Özet Görünüm' : 'Risk Kokpiti'}</span>
+                                    </Link>
+                                </li>
+                                <li className="nav-item">
+                                    <Link href="/risk/profile" className={`nav-link ${isActive('/risk/profile') ? 'active' : ''}`}>
+                                        <UserCircle size={18} />
+                                        <span>Çalışma Alanım</span>
+                                    </Link>
+                                </li>
+                                {isRiskStaff && (
                                     <li className="nav-item">
                                         <Link href="/risk/staff" className={`nav-link ${isActive('/risk/staff') ? 'active' : ''}`}>
                                             <Users size={18} />
-                                            <span>Risk Kadrosu</span>
+                                            <span>Risk Ekibi</span>
                                         </Link>
                                     </li>
-                                </ul>
-                            </li>
+                                )}
+                            </ul>
+                        </li>
+                    )}
 
-                            {/* 2. RİSK ÇERÇEVESİ & İZLEME */}
-                            <li className="pt-2 border-t border-slate-100">
-                                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">RİSK ÇERÇEVESİ & İZLEME</div>
+                    {/* BİRİM KULLANICISI EKRANLARI */}
+                    {(!isRiskStaff && isUnit) && (
+                        <li className="pt-1.5 border-t border-gray-100">
+                            <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Risk İşlemleri</div>
+                            <ul className="space-y-1">
+                                <li className="nav-item">
+                                    <Link href="/risk/unit/alerts" className={`nav-link ${isActive('/risk/unit/alerts') ? 'active' : ''}`}>
+                                        <CheckSquare size={18} />
+                                        <span>Uyarılar (Aksiyonlarım)</span>
+                                    </Link>
+                                </li>
+                            </ul>
+                        </li>
+                    )}
+
+                    {/* 2. RİSK ÇERÇEVESİ & İZLEME */}
+                    {isRiskStaff && (
+                        <>
+                            <li className="pt-1.5 border-t border-gray-100">
+                                <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Risk Çerçevesi</div>
                                 <ul className="space-y-1">
                                     <li className="nav-item">
                                         <Link href="/risk/inventory" className={`nav-link ${isActive('/risk/inventory') ? 'active' : ''}`}>
@@ -98,8 +109,8 @@ export default function RiskSidebar() {
                             </li>
 
                             {/* 3. UYARI & AKSİYONLAR */}
-                            <li className="pt-2 border-t border-slate-100">
-                                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 px-2">UYARI & AKSİYONLAR</div>
+                            <li className="pt-1.5 border-t border-gray-100">
+                                <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Uyarı & Aksiyonlar</div>
                                 <ul className="space-y-1">
                                     <li className="nav-item">
                                         <Link href="/risk/alerts" className={`nav-link ${isActive('/risk/alerts') ? 'active' : ''}`}>
@@ -113,13 +124,6 @@ export default function RiskSidebar() {
                                             <span>Aksiyon Takibi & Kanıtlar</span>
                                         </Link>
                                     </li>
-                                    <li className="nav-item">
-                                        <Link href="/risk/notifications" className={`nav-link ${isActive('/risk/notifications') ? 'active' : ''}`}>
-                                            <Bell size={18} />
-                                            <span>Bildirimler</span>
-                                        </Link>
-                                    </li>
-
                                 </ul>
                             </li>
                         </>

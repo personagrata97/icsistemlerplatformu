@@ -8,7 +8,9 @@ import Button from '@/components/ui/Button';
 import { RiskLogger } from '@/lib/risk-logger';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
+import SectionCard from '@/components/ui/SectionCard';
 import RequireRole from '@/components/auth/RequireRole';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 // Senaryo parametreleri — backend ScenarioParameters tipiyle uyumlu
 const scenarios = [
@@ -109,7 +111,7 @@ function ScenariosPageContent() {
                 user: 'Risk Yönetimi',
                 details: { error: String(error) }
             });
-            showToast('Senaryo çalıştırma hatası! Backend bağlantısını kontrol edin.', 'error');
+            showToast(getUserErrorMessage(error, 'Senaryo çalıştırma hatası! Backend bağlantısını kontrol edin.'), 'error');
         } finally {
             setRunning(false);
             setRunningCode(null);
@@ -123,36 +125,28 @@ function ScenariosPageContent() {
                 subtitle="Baz, Olumsuz ve Şiddetli Stres Senaryo Simülasyonları"
             />
 
-            <div className="card border-l-4 border-primary bg-white">
-                <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div className="flex items-start gap-4">
-                        <div className="p-3 bg-slate-100 rounded-full">
-                            <PlayCircle className="w-8 h-8 text-primary" />
-                        </div>
-                        <div>
-                            <h3 className="text-lg font-semibold text-gray-900">Tüm Senaryoları Çalıştır</h3>
-                            <p className="text-gray-600 mt-1 max-w-xl">
-                                Tüm risk motorları seçili parametrelerle yeniden hesaplanacak ve yeni risk skorları üretilecektir. Bu işlem birkaç saniye sürebilir.
-                            </p>
-                            {lastRun && (
-                                <p className="text-sm text-green-600 mt-2 flex items-center gap-1">
-                                    <CheckCircle className="w-4 h-4" />
-                                    Son çalıştırma: {lastRun.toLocaleTimeString()}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-
+            <SectionCard
+                title="Tüm Senaryoları Çalıştır"
+                subtitle="Tüm risk motorları seçili parametrelerle yeniden hesaplanacak ve yeni risk skorları üretilecektir. Bu işlem birkaç saniye sürebilir."
+                icon={<PlayCircle size={16} />}
+                compact
+                actions={
                     <Button
                         onClick={handleRunAll}
                         isLoading={running}
-                        className="px-8 !py-4 text-lg min-w-[200px]"
-                        leftIcon={<PlayCircle size={18} />}
+                        leftIcon={<PlayCircle size={16} />}
                     >
                         Analizi Başlat
                     </Button>
-                </div>
-            </div>
+                }
+            >
+                {lastRun && (
+                    <p className="text-xs font-medium text-emerald-700 flex items-center gap-1.5 tabular-nums">
+                        <CheckCircle className="w-4 h-4" />
+                        Son çalıştırma: {lastRun.toLocaleTimeString('tr-TR')}
+                    </p>
+                )}
+            </SectionCard>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {scenarios.map((s) => (
@@ -196,7 +190,7 @@ function ScenariosPageContent() {
 
 export default function ScenariosPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'SUPER_ADMIN']}>
+        <RequireRole allowedRoles={['ADMIN', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'RISK_YONETICISI', 'RISK_UZMANI', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
             <ScenariosPageContent />
         </RequireRole>
     );

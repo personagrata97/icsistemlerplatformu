@@ -74,7 +74,7 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
                         {finding.linkedEthicsReportId && (
                             <>
                                 <span className="w-1 h-1 rounded-full bg-blue-300 shrink-0"></span>
-                                <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 uppercase tracking-tight shrink-0">
+                                <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 tracking-tight shrink-0">
                                     <Search size={10} /> Etik Bağlantılı
                                 </span>
                             </>

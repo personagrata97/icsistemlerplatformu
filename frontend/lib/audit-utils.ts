@@ -1,7 +1,21 @@
-// import type { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+// PDF kütüphaneleri yalnızca dışa aktarma fonksiyonlarında dinamik olarak yüklenir
 import { ORG } from './org-config';
-import { AuditStaff } from './audit-api';
+import type { AuditStaff } from './audit-api';
+import {
+    getRiskColorHex,
+    getRiskBadgeClass as _getRiskBadgeClass,
+    getRiskScoreColor as _getRiskScoreColor,
+    getRiskLevelFromScore as _getRiskLevelFromScore,
+} from './risk-colors';
+import { formatDate, formatDateTime, formatPhone, getPhotoUrl } from './format-utils';
+export { formatDate, formatDateTime, formatPhone, getPhotoUrl };
+
+/** Merkezi denetim kodu gösterimi. Ham veritabanı kimliği asla ekrana basılmaz. */
+export const AUDIT_CODE_PLACEHOLDER = 'Kod Atanmamış';
+export const getAuditCode = (audit: any, fallback: string = AUDIT_CODE_PLACEHOLDER): string => {
+    const code = audit?.auditCode || audit?.code;
+    return code && String(code).trim() && String(code) !== 'undefined' ? String(code) : fallback;
+};
 
 export const extractYear = (dateValue: any) => {
     if (!dateValue) return null;
@@ -122,44 +136,12 @@ export const getStatusBadgeClass = (status: string): string => {
     }
 };
 
-// Risk Renkleri - Tutarlı Renk Paleti (Bordo, Kırmızı, Turuncu, Sarı)
-// Tek Kaynak Doğruluk Noktası
-export const getRiskColor = (risk: string): string => {
-    const riskLower = risk?.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '') || '';
-    if (riskLower.includes('kritik')) return '#7f1d1d'; // Bordo (Red-900)
-    if (riskLower.includes('yuksek')) return '#dc2626'; // Kırmızı (Red-600)
-    if (riskLower.includes('orta')) return '#f97316';   // Turuncu (Orange-500)
-    if (riskLower.includes('dusuk')) return '#facc15';  // Sarı (Yellow-400)
-    return '#64748b'; // Gray-500
-};
-
-// Risk Badge Sınıfı (Tailwind)
-export const getRiskBadgeClass = (risk: string | undefined | null): string => {
-    if (!risk) return 'hidden';
-    const riskLower = risk.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    
-    if (riskLower.includes('kritik')) return 'bg-[#7f1d1d] text-white border-[#7f1d1d]';
-    if (riskLower.includes('yuksek')) return 'bg-[#dc2626] text-white border-[#dc2626]';
-    if (riskLower.includes('orta')) return 'bg-[#f97316] text-white border-[#f97316]';
-    if (riskLower.includes('dusuk')) return 'bg-[#facc15] text-gray-900 border-[#facc15]';
-    
-    return 'bg-gray-200 text-gray-700 border-gray-300';
-};
-
-// Risk Skor Rengi (Tailwind - İlerleme çubukları ve skorlar için)
-export const getRiskScoreColor = (score: number): string => {
-    if (score >= 85) return 'text-[#7f1d1d] bg-[#7f1d1d]/10';
-    if (score >= 65) return 'text-[#dc2626] bg-[#dc2626]/10';
-    if (score >= 40) return 'text-[#f97316] bg-[#f97316]/10';
-    return 'text-[#854d0e] bg-[#facc15]/20';
-};
-
-export const getRiskLevelFromScore = (score: number): 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük' => {
-    if (score >= 85) return 'Kritik';
-    if (score >= 65) return 'Yüksek';
-    if (score >= 40) return 'Orta';
-    return 'Düşük';
-};
+// Risk Renkleri - Merkezi frontend/lib/risk-colors.ts Tek Kaynağına Delege Edilir
+// (Düşük=Sarı, Orta=Turuncu, Yüksek=Kırmızı, Kritik=Bordo)
+export const getRiskColor = getRiskColorHex;
+export const getRiskBadgeClass = _getRiskBadgeClass;
+export const getRiskScoreColor = _getRiskScoreColor;
+export const getRiskLevelFromScore = _getRiskLevelFromScore;
 
 export const getAuditCycleFromScore = (score: number): number => {
     if (score >= 85) return 1;
@@ -168,92 +150,7 @@ export const getAuditCycleFromScore = (score: number): number => {
     return 5;
 };
 
-// Date formatting utility - Returns format: 23.09.2026 (dd.MM.yyyy)
-export const formatDate = (dateString?: string | Date | null): string => {
-    if (!dateString) return '-';
-    try {
-        const date = dateString instanceof Date ? dateString : new Date(dateString);
-        
-        // Handle standard invalid dates
-        if (isNaN(date.getTime())) {
-            // Attempt manual parse if it's a string in a common Turkish format (e.g. DD.MM.YYYY)
-            if (typeof dateString === 'string' && dateString.includes('.')) {
-                const parts = dateString.split(/[.\s-]/);
-                if (parts.length >= 3) {
-                    // Try to construct YYYY-MM-DD
-                    const day = parts[0].padStart(2, '0');
-                    const month = parts[1].padStart(2, '0');
-                    const year = parts[2].length === 2 ? `20${parts[2]}` : parts[2];
-                    const testDate = new Date(`${year}-${month}-${day}`);
-                    if (!isNaN(testDate.getTime())) return `${day}.${month}.${year}`;
-                }
-            }
-            return '-';
-        }
-
-        const day = date.getDate().toString().padStart(2, '0');
-        const month = (date.getMonth() + 1).toString().padStart(2, '0');
-        const year = date.getFullYear();
-        return `${day}.${month}.${year}`;
-    } catch {
-        return '-';
-    }
-};
-
-// Date & Time formatting utility - Returns format: 23.09.2026 - 14:30
-// Adheres to Corporate Rule #11: "Gün Ay Yıl (01.01.2024 - 14:30) şeklinde olmalı."
-export const formatDateTime = (dateString?: any): string => {
-    if (dateString === null || dateString === undefined || dateString === '') return '-';
-    
-    try {
-        let date = (dateString instanceof Date || Object.prototype.toString.call(dateString) === '[object Date]' || (dateString && typeof dateString.getTime === 'function')) 
-            ? dateString 
-            : new Date(dateString);
-        
-        // Eğer geçersizse ve string ise manuel ayrıştırma dene (DD.MM.YYYY formatı için)
-        if (isNaN(date.getTime()) && typeof dateString === 'string') {
-            const parts = dateString.split(/[.\s-:]+/).filter(Boolean);
-            if (parts.length >= 3) {
-                const day = parts[0].padStart(2, '0');
-                const month = parts[1].padStart(2, '0');
-                const year = parts[2].length === 2 ? `20${parts[2]}` : parts[2];
-                const hours = parts[3]?.padStart(2, '0') || '00';
-                const minutes = parts[4]?.padStart(2, '0') || '00';
-                date = new Date(`${year}-${month}-${day}T${hours}:${minutes}:00`);
-            }
-        }
-
-        if (isNaN(date.getTime())) return '-';
-
-        const day = date.getDate().toString().padStart(2, '0');
-        const month = (date.getMonth() + 1).toString().padStart(2, '0');
-        const year = date.getFullYear();
-        const hours = date.getHours().toString().padStart(2, '0');
-        const minutes = date.getMinutes().toString().padStart(2, '0');
-        
-        return `${day}.${month}.${year} - ${hours}:${minutes}`;
-    } catch (e) {
-        return '-';
-    }
-};
-
-// Telefon numarası formatlama (05XX XXX XX XX)
-export const formatPhone = (phone?: string): string => {
-    if (!phone) return '-';
-    // Remove all non-numeric characters
-    const cleaned = phone.replace(/\D/g, '');
-    
-    // Check if it's a standard length mobile or landline
-    if (cleaned.length === 11 && cleaned.startsWith('0')) {
-        return `${cleaned.substring(0, 4)} ${cleaned.substring(4, 7)} ${cleaned.substring(7, 9)} ${cleaned.substring(9, 11)}`;
-    }
-    // If it's 10 digits without leading zero: 5321234567 -> 0532 123 45 67
-    if (cleaned.length === 10) {
-        return `0${cleaned.substring(0, 3)} ${cleaned.substring(3, 6)} ${cleaned.substring(6, 8)} ${cleaned.substring(8, 10)}`;
-    }
-    
-    return phone;
-};
+// formatDate, formatDateTime, formatPhone ve getPhotoUrl merkezi ./format-utils modülünden re-export edilir.
 
 // ============================================================
 // LOG FORMATTING & SMART TEXT (Merkezi Log Ayrıştırıcıları)
@@ -261,24 +158,354 @@ export const formatPhone = (phone?: string): string => {
 
 export const translateLogKey = (key: string): string => {
     const dictionary: Record<string, string> = {
-        title: 'Başlık', status: 'Durum', code: 'Denetim No', type: 'Tür', period: 'Dönem', objective: 'Amaç', scope: 'Kapsam',
-        methodology: 'Metodoloji', expectedStartDate: 'Beklenen Başlangıç', expectedEndDate: 'Beklenen Bitiş',
-        assignedTo: 'Atanan', targetType: 'Hedef Türü', targetId: 'Hedef ID', targetValue: 'Hedef Değer', resultValue: 'Sonuç',
-        comments: 'Yorumlar', conclusion: 'Sonuç', riskScore: 'Risk Skoru', priority: 'Öncelik', recommendedAction: 'Önerilen Aksiyon',
-        dueDate: 'Son Tarih', actualStartDate: 'Gerçekleşen Başlangıç', actualEndDate: 'Gerçekleşen Bitiş', totalHours: 'Toplam Saat',
-        team: 'Denetim Ekibi', createdAt: 'Oluşturulma Tarihi', updatedAt: 'Güncellenme Tarihi', startDate: 'Başlangıç Tarihi',
-        endDate: 'Bitiş Tarihi', auditCode: 'Denetim Kodu', creatorId: 'Oluşturan ID', isDeleted: 'Silinme Durumu',
-        description: 'Açıklama', name: 'İsim'
+        // Genel & Durum
+        title: 'Başlık',
+        name: 'Ad',
+        description: 'Açıklama',
+        details: 'Detay',
+        status: 'Durum',
+        oldStatus: 'Önceki Durum',
+        newStatus: 'Yeni Durum',
+        justification: 'Gerekçe',
+        reason: 'Neden',
+        deleteReason: 'Silme Nedeni',
+        comment: 'Yorum',
+        comments: 'Yorumlar',
+        notes: 'Notlar',
+        note: 'Not',
+        result: 'Sonuç',
+        conclusion: 'Sonuç',
+        summary: 'Özet',
+        type: 'Tür',
+        category: 'Kategori',
+        level: 'Seviye',
+        priority: 'Öncelik',
+        severity: 'Önem Seviyesi',
+        risk: 'Risk Seviyesi',
+        riskLevel: 'Risk Seviyesi',
+        riskScore: 'Risk Skoru',
+        score: 'Puan',
+        frequency: 'Frekans',
+        source: 'Kaynak',
+        method: 'Yöntem',
+        methodology: 'Metodoloji',
+        // Denetim & Bulgu
+        code: 'Kod',
+        auditCode: 'Denetim Kodu',
+        findingCode: 'Bulgu Kodu',
+        period: 'Dönem',
+        year: 'Yıl',
+        quarter: 'Çeyrek',
+        objective: 'Amaç',
+        scope: 'Kapsam',
+        criteria: 'Kriterler',
+        condition: 'Mevcut Durum',
+        rootCause: 'Kök Neden',
+        effect: 'Etki',
+        impact: 'Etki',
+        recommendation: 'Öneri',
+        recommendedAction: 'Önerilen Aksiyon',
+        actionPlan: 'Aksiyon Planı',
+        opinion: 'Denetim Görüşü',
+        progress: 'İlerleme',
+        financialImpact: 'Finansal Etki',
+        isRecurring: 'Tekrarlayan Bulgu',
+        isRepeatFinding: 'Tekrarlayan Bulgu',
+        rootCauseCategory: 'Kök Neden Kategorisi',
+        rootCauseSubCategory: 'Kök Neden Alt Kategorisi',
+        findingType: 'Bulgu Türü',
+        controlEffectiveness: 'Kontrol Etkinliği',
+        isConfidential: 'Gizlilik',
+        isDeleted: 'Silinme Durumu',
+        auditId: 'Denetim Kaydı',
+        findingId: 'Bulgu Kaydı',
+        workpaperId: 'Çalışma Kağıdı',
+        controlId: 'Kontrol Kaydı',
+        riskId: 'Risk Kaydı',
+        responsiblePersonId: 'Sorumlu Kişi',
+        assignedUserId: 'Atanan Kullanıcı',
+        submittedById: 'Gönderen Kullanıcı',
+        approvedById: 'Onaylayan Kullanıcı',
+        uploadedById: 'Yükleyen Kullanıcı',
+        verifierId: 'Doğrulayan Kullanıcı',
+        verifierName: 'Doğrulayan Kişi',
+        verificationResult: 'Doğrulama Sonucu',
+        verifiedAt: 'Doğrulama Tarihi',
+        selfRating: 'Öz Değerlendirme Puanı',
+        samplingMethod: 'Örnekleme Yöntemi',
+        populationSize: 'Ana Kütle Boyutu',
+        sampleSize: 'Örneklem Boyutu',
+        deviationCount: 'Sapma Adedi',
+        deviationRate: 'Sapma Oranı',
+        tolerableRate: 'Kabul Edilebilir Sapma',
+        expectedRate: 'Beklenen Sapma',
+        confidenceLevel: 'Güven Düzeyi',
+        testMethod: 'Test Yöntemi',
+        effectiveness: 'Etkinlik',
+        deficiencyType: 'Eksiklik Türü',
+        conciliationStatus: 'Mutabakat Durumu',
+        unitResponse: 'Birim Yanıtı',
+        unitResponseReason: 'Birim Yanıt Gerekçesi',
+        managerDecision: 'Yönetici Kararı',
+        supervisorDecision: 'Gözetim Kararı',
+        trackingCode: 'Takip Kodu',
+        isAnonymous: 'Anonim Bildirim',
+        changeSummary: 'Değişiklik Özeti',
+        isActive: 'Aktiflik Durumu',
+        isSystem: 'Sistem Kaydı',
+        isLatest: 'Güncel Sürüm',
+        filePath: 'Dosya Yolu',
+        storedFileName: 'Sunucu Dosya Adı',
+        mimeType: 'Dosya Biçimi',
+        sha256Hash: 'SHA-256 Özet Kodu',
+        esik_deger: 'Eşik Değer',
+        kpi_kodu: 'KPI Kodu',
+        senaryo_kodu: 'Senaryo Kodu',
+        risk_seviyesi: 'Risk Seviyesi',
+        onayDurumu: 'Onay Durumu',
+        aksiyonTanimi: 'Aksiyon Tanımı',
+        sorumluBirimId: 'Sorumlu Birim',
+        terminTarihi: 'Termin Tarihi',
+        kapanisGerekcesi: 'Kapanış Gerekçesi',
+        tamamlanmaTarihi: 'Tamamlanma Tarihi',
+        // Tarihler & Süreler
+        date: 'Tarih',
+        startDate: 'Başlangıç Tarihi',
+        endDate: 'Bitiş Tarihi',
+        plannedStartDate: 'Planlanan Başlangıç',
+        plannedEndDate: 'Planlanan Bitiş',
+        expectedStartDate: 'Beklenen Başlangıç',
+        expectedEndDate: 'Beklenen Bitiş',
+        actualStartDate: 'Gerçekleşen Başlangıç',
+        actualEndDate: 'Gerçekleşen Bitiş',
+        oldStart: 'Önceki Başlangıç',
+        newStart: 'Yeni Başlangıç',
+        oldEnd: 'Önceki Bitiş',
+        newEnd: 'Yeni Bitiş',
+        dueDate: 'Termin Tarihi',
+        nextDueDate: 'Sonraki Planlanan Tarih',
+        completedAt: 'Tamamlanma Tarihi',
+        meetingDate: 'Toplantı Tarihi',
+        createdAt: 'Oluşturulma Tarihi',
+        updatedAt: 'Güncellenme Tarihi',
+        deletedAt: 'Silinme Tarihi',
+        totalHours: 'Toplam Saat',
+        hours: 'Süre (Saat)',
+        plannedDays: 'Planlanan Gün',
+        actualDays: 'Gerçekleşen Gün',
+        // Kişi, Birim & Yetki
+        user: 'Kullanıcı',
+        username: 'Kullanıcı Adı',
+        displayName: 'Ad Soyad',
+        firstName: 'Ad',
+        lastName: 'Soyad',
+        email: 'E-Posta',
+        phone: 'Telefon',
+        position: 'Unvan',
+        department: 'Birim / Departman',
+        unit: 'Birim',
+        unitName: 'Birim Adı',
+        unitId: 'İlgili Birim',
+        auditableUnitId: 'Denetlenen Birim',
+        responsibleUnit: 'Sorumlu Birim',
+        responsible: 'Sorumlu',
+        owner: 'Sahibi',
+        assignedTo: 'Atanan',
+        supervisor: 'Gözetim Sorumlusu',
+        supervisorId: 'Gözetim Sorumlusu',
+        auditors: 'Müfettişler',
+        team: 'Denetim Ekibi',
+        participants: 'Katılımcılar',
+        approvedBy: 'Onaylayan',
+        rejectedBy: 'Reddeden',
+        deletedBy: 'Silen Kullanıcı',
+        creatorId: 'Oluşturan',
+        roles: 'Roller',
+        roleIds: 'Atanan Roller',
+        permissions: 'Yetkiler',
+        // Dosya & İletişim
+        fileName: 'Dosya Adı',
+        fileType: 'Dosya Türü',
+        fileSize: 'Dosya Boyutu',
+        fileUrl: 'Dosya Bağlantısı',
+        version: 'Versiyon',
+        location: 'Konum / Bağlantı',
+        subject: 'Konu',
+        recipient: 'Alıcı',
+        sender: 'Gönderen',
+        targetType: 'Hedef Türü',
+        targetId: 'Hedef Kayıt',
+        targetValue: 'Hedef Değer',
+        resultValue: 'Gerçekleşen Değer',
+        // Türkçe snake/camel alanlar
+        durum: 'Durum',
+        karar: 'Karar',
+        gerekce: 'Gerekçe',
+        aciklama: 'Açıklama',
+        hedefTarih: 'Hedef Tarih',
+        yeniTermin: 'Yeni Termin',
+        eskiTermin: 'Önceki Termin',
+        birimYaniti: 'Birim Yanıtı',
+        mufettisGorusu: 'Müfettiş Görüşü',
+        kararGerekce: 'Karar Gerekçesi',
+        gerceklesenGun: 'Gerçekleşen Gün',
+        planlananGun: 'Planlanan Gün',
     };
-    return dictionary[key] || key;
+    if (dictionary[key]) return dictionary[key];
+    // Bilinmeyen camelCase veya snake_case anahtarları okunabilir yap
+    const spaced = key
+        .replace(/_/g, ' ')
+        .replace(/([a-zğüşöçı])([A-ZĞÜŞÖÇİ])/g, '$1 $2')
+        .trim();
+    return spaced.charAt(0).toLocaleUpperCase('tr-TR') + spaced.slice(1);
 };
 
 export const formatTargetType = (type: string): string => {
     const map: Record<string, string> = {
-        'Audit': 'Denetim', 'AuditTeam': 'Denetim Ekip Üyesi', 'Finding': 'Bulgu', 'Action': 'Aksiyon',
-        'User': 'Kullanıcı', 'Report': 'Rapor'
+        'AUDIT': 'Denetim',
+        'Audit': 'Denetim',
+        'AUDITTEAM': 'Denetim Ekibi',
+        'AuditTeam': 'Denetim Ekibi',
+        'FINDING': 'Bulgu',
+        'Finding': 'Bulgu',
+        'ACTION': 'Aksiyon',
+        'Action': 'Aksiyon',
+        'USER': 'Kullanıcı',
+        'User': 'Kullanıcı',
+        'REPORT': 'Rapor',
+        'Report': 'Rapor',
+        'ATTACHMENT': 'Ek',
+        'PROCESS': 'Süreç',
+        'RISK': 'Risk',
+        'CONTROL': 'Kontrol',
+        'DOCUMENT': 'Doküman',
     };
-    return map[type] || type;
+    return map[type] || map[type?.toUpperCase()] || type;
+};
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+    'YENİ KAYIT': 'Oluşturuldu',
+    'YENI KAYIT': 'Oluşturuldu',
+    'YENİ KAYIT EKLENDİ': 'Oluşturuldu',
+    'YENI KAYIT EKLENDI': 'Oluşturuldu',
+    'CREATE': 'Oluşturuldu',
+    'GÜNCELLEME': 'Güncellendi',
+    'UPDATE': 'Güncellendi',
+    'EDIT': 'Düzenlendi',
+    'SİLME': 'Silindi',
+    'SİLİNME': 'Silindi',
+    'DELETE': 'Silindi',
+    'VIEW': 'Görüntülendi',
+    'READ': 'Görüntülendi',
+    'APPROVE': 'Onaylandı',
+    'MANAGE': 'Yönetildi',
+    'SUPERVISE': 'Gözetim İşlemi',
+    'SCAN': 'Tarama Yapıldı',
+    'LOGIN': 'Sisteme Giriş',
+    'LOGIN_SUCCESS': 'Başarılı Giriş',
+    'LOGIN_FAILED': 'Hatalı Giriş',
+    'LOGOUT': 'Sistemden Çıkış',
+    'STATUS_CHANGE': 'Durum Değişikliği',
+    'STATUS CHANGED': 'Durum Güncellendi',
+    'TEAM MEMBER REMOVED': 'Ekip Üyesi Çıkarıldı',
+    'TEAM MEMBER ADDED': 'Ekip Üyesi Eklendi',
+    'ASSIGNMENT': 'Görev Ataması',
+    'EVIDENCE_UPLOADED': 'Kanıt Yüklendi',
+    'MESSAGE_SENT': 'Mesaj Gönderildi',
+    'REPORT_VIEWED': 'Rapor Görüntülendi',
+    'RAPOR_İNDİRİLDİ': 'Rapor İndirildi',
+    'ÇALIŞMA_KAĞIDI_İNDİRİLDİ': 'Çalışma Kâğıdı İndirildi',
+    'BULGU_GOZETIM_ONAYINA_GUNDERILDI': 'Bulgu Gözetim Onayına Gönderildi',
+    'BULGU_GOZETIM_ONAYINA_GONDERILDI': 'Bulgu Gözetim Onayına Gönderildi',
+    'BULGU_GOZETIM_ONAYLADI': 'Bulgu Gözetim Tarafından Onaylandı',
+    'BULGU_GOZETIM_IADE_ETTI': 'Bulgu Gözetim Tarafından İade Edildi',
+    'BULGU_MUDUR_ONAYLADI': 'Bulgu Müdür Tarafından Onaylandı',
+    'BULGU_MUDUR_IADE_ETTI': 'Bulgu Müdür Tarafından İade Edildi',
+    'BULGU_SURE_UZATMA_TALEBI_OLUSTURULDU': 'Bulgu Süre Uzatma Talebi Oluşturuldu',
+    'MUTABAKAT_BIRIM_YANITI_GIRILDI': 'Birim Mutabakat Yanıtı Girildi',
+    'MUTABAKAT_KARARI_VERILDI': 'Mutabakat Kararı Verildi',
+    'KONTROL_TANIMI_OLUSTURULDU': 'Kontrol Tanımı Oluşturuldu',
+    'KONTROL_TESTI_KAYDEDILDI': 'Kontrol Testi Kaydedildi',
+    'KONTROL_EKSIKLIGI_GUNCELLESTI': 'Kontrol Eksikliği Güncellendi',
+    'KONTROL_EKSIKLIGI_MUTABAKATA_GONDERILDI': 'Kontrol Eksikliği Mutabakata Gönderildi',
+    'KONTROL_EKSIKLIGI_RESMEN_TEBLIG_EDILDI': 'Kontrol Eksikliği Resmen Tebliğ Edildi',
+    'OTOMATIK_KONTROL_EKSIKLIGI_OLUSTURULDU': 'Otomatik Kontrol Eksikliği Oluşturuldu',
+    'BIRIM_OZ_DEGERLENDIRMESI_GIRILDI': 'Birim Öz Değerlendirmesi Girildi',
+    'OZ_DEGERLENDIRME_DOGRULANDI': 'Öz Değerlendirme Doğrulandı',
+    'TEST_KANITI_YUKLENDI': 'Test Kanıtı Yüklendi',
+    'TEST_KANITI_DEGERLENDIRILDI': 'Test Kanıtı Değerlendirildi',
+    'RISK_ACTION_CREATED': 'Risk Aksiyonu Oluşturuldu',
+    'RISK_ACTION_STATUS_UPDATED': 'Risk Aksiyon Durumu Güncellendi',
+    'RISK_ACTION_EVIDENCE_UPLOADED': 'Risk Aksiyon Kanıtı Yüklendi',
+    'RISK_ACTION_EVIDENCE_APPROVED': 'Risk Aksiyon Kanıtı Onaylandı',
+    'RISK_ALERT_ASSIGNED': 'Risk Uyarısı Atandı',
+    'RISK_ALERT_CLOSED': 'Risk Uyarısı Kapatıldı',
+    'RISK_ALERT_UNIT_RESPONSE': 'Risk Uyarısı Birim Yanıtı Girildi',
+    'RISK_ERKEN_UYARI': 'Risk Erken Uyarı Üretildi',
+    'ETHICS_QUERY': 'Etik Bildirim Sorgulandı',
+    'ETHICS_SUBMITTED': 'Etik Bildirim Gönderildi',
+    'ETHICS_VIEWED': 'Etik Bildirim Görüntülendi',
+    'ETHICS_NOTE_ADDED': 'Etik Bildirime Not Eklendi',
+    'ETHICS_CLOSED': 'Etik Bildirim Kapatıldı',
+    'ETHICS_CONFLICT_DECLARED': 'Çıkar Çatışması Beyan Edildi',
+    'ETHICS_EMAIL_RECEIVED': 'Etik E-Posta Bildirimi Alındı',
+    'ETHICS_ABUSE_WARNING': 'Etik Portal Suistimal Uyarısı',
+    'ETHICS_ABUSE_CRITICAL': 'Etik Portal Kritik Güvenlik Uyarısı',
+    'ETHICS_IP_CLEANUP': 'Etik IP Kayıt Temizliği',
+    'KVKK_BASVURU_ALINDI': 'KVKK Başvurusu Alındı',
+    'KVKK_BASVURU_GUNCELLENDI': 'KVKK Başvurusu Güncellendi',
+    'KVKK_POLITIKA_OLUSTURULDU': 'KVKK Politikası Oluşturuldu',
+    'KVKK_POLITIKA_GUNCELLENDI': 'KVKK Politikası Güncellendi',
+    'KVKK_SURE_ASIMI': 'KVKK Süre Aşımı',
+    'KVKK_SURE_DOLDU': 'KVKK Süresi Doldu',
+    'PERSONEL_EGITIMI_EKLENDI': 'Personel Eğitimi Eklendi',
+    'PERSONEL_EGITIMI_GUNCELLESTI': 'Personel Eğitimi Güncellendi',
+    'PERSONEL_EGITIMI_SILINDI': 'Personel Eğitimi Silindi',
+    'PERSONEL_IZNI_EKLENDI': 'Personel İzni Eklendi',
+    'PERSONEL_IZNI_GUNCELLESTI': 'Personel İzni Güncellendi',
+    'PERSONEL_IZNI_SILINDI': 'Personel İzni Silindi',
+    'ROL_OLUSTURULDU': 'Rol Oluşturuldu',
+    'ROL_SILINDI': 'Rol Silindi',
+    'ROL_GERI_YUKLENDI': 'Rol Geri Yüklendi',
+    'ROL_YETKILERI_GUNCELLESTI': 'Rol Yetkileri Güncellendi',
+    'KULLANICI_ROLLERINI_GUNCELLE': 'Kullanıcı Rolleri Güncellendi',
+    'AYRICALIKLI_ERISIM_BYPASS': 'Yönetici Yetkili Erişim',
+    'BILGI_NOTU_URETILDI': 'Bilgi Notu Üretildi',
+    'ESKALASYON': 'Üst Yönetime Eskalasyon',
+    'HESAP_KİLİTLENDİ': 'Hesap Kilitlendi',
+    'TARİHİ_GEÇMİŞ_GÜNCELLEME': 'Tarihi Geçmiş Kayıt Güncellendi',
+};
+
+export const formatAuditActionLabel = (action: string, targetType?: string): string => {
+    if (!action) return '-';
+    const trimmed = String(action).trim();
+    const upperKey = trimmed.toUpperCase();
+
+    let label = AUDIT_ACTION_LABELS[upperKey] || AUDIT_ACTION_LABELS[trimmed];
+
+    if (!label) {
+        if (trimmed.includes('_')) {
+            label = trimmed
+                .split('_')
+                .filter(Boolean)
+                .map((w) => w.charAt(0).toLocaleUpperCase('tr-TR') + w.slice(1).toLocaleLowerCase('tr-TR'))
+                .join(' ');
+        } else {
+            label = trimmed;
+        }
+    }
+
+    if (targetType) {
+        const targetLabel = formatTargetType(targetType);
+        if (
+            targetLabel &&
+            !label.toLocaleLowerCase('tr-TR').startsWith(targetLabel.toLocaleLowerCase('tr-TR'))
+        ) {
+            return `${targetLabel} — ${label}`;
+        }
+    }
+
+    return label;
 };
 
 export const formatLogDetails = (details: string): string => {
@@ -380,9 +607,17 @@ export const calculateBusinessDays = async (startDate?: string, endDate?: string
 export const calculateDuration = (startDate?: string, endDate?: string): number => {
     if (!startDate || !endDate) return 0;
     try {
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        const diffTime = Math.abs(end.getTime() - start.getTime());
+        const parseDateSafe = (val: string): Date => {
+            const trMatch = String(val).trim().match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+            if (trMatch) {
+                return new Date(Number(trMatch[3]), Number(trMatch[2]) - 1, Number(trMatch[1]));
+            }
+            return new Date(val);
+        };
+        const start = parseDateSafe(startDate);
+        const end = parseDateSafe(endDate);
+        if (isNaN(start.getTime()) || isNaN(end.getTime())) return 0;
+        const diffTime = Math.max(0, end.getTime() - start.getTime());
         return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     } catch {
         return 0;
@@ -583,7 +818,7 @@ export const DISCIPLINARY_ACTIONS = [
     { value: 'İşten Çıkarma (Haklı Fesih)', label: 'İşten Çıkarma (Haklı Fesih, 4857/25)' },
     { value: 'İhraç (Disiplin Kurulu)', label: 'İhraç — Disiplin Kurulu Kararıyla' },
     { value: 'Mali Sorumluluk Tespiti', label: 'Mali Sorumluluk Tespiti (Zararın İadesi)' },
-    { value: 'BDDK Bildirimi', label: 'BDDK / MASAK’ya Zorunlu Bildirim' },
+    { value: 'BDDK Bildirimi', label: 'Düzenleyici Otoriteye Zorunlu Bildirim' },
     { value: 'Savcılığa Suç Duyurusu', label: 'Savcılığa Suç Duyurusu' },
     { value: 'Diğer', label: 'Diğer' }
 ];
@@ -591,9 +826,11 @@ export const DISCIPLINARY_ACTIONS = [
 export const generateSamplingReport = async (plan: any) => {
     const { jsPDF } = await import('jspdf');
     const { default: autoTable } = await import('jspdf-autotable');
-    const { PDF_COLORS, applyPdfTemplate, drawPdfSectionHeader, PDF_CONTENT_START_Y } = await import('./pdf-theme');
+    const { PDF_COLORS, applyPdfTemplate, drawPdfSectionHeader, PDF_CONTENT_START_Y, registerCorporateArialFont, getPdfFontFamily } = await import('./pdf-theme');
 
     const doc = new jsPDF({ orientation: "landscape" });
+    await registerCorporateArialFont(doc);
+    const font = getPdfFontFamily();
     const pageWidth = doc.internal.pageSize.width;
     const reportTitle = 'Denetim Örnekleme Raporu';
 
@@ -620,8 +857,8 @@ export const generateSamplingReport = async (plan: any) => {
         startY: currentY,
         body: details,
         theme: 'plain',
-        styles: { fontSize: 9, cellPadding: 2, textColor: [75, 85, 99] },
-        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50, textColor: PDF_COLORS.text as any } },
+        styles: { font, fontSize: 9.5, cellPadding: 2, textColor: [75, 85, 99] },
+        columnStyles: { 0: { font, fontStyle: 'bold', cellWidth: 50, textColor: PDF_COLORS.text as any } },
         margin: { left: 14 },
         tableWidth: pageWidth / 2 - 20
     });
@@ -630,8 +867,8 @@ export const generateSamplingReport = async (plan: any) => {
         startY: currentY,
         body: metrics,
         theme: 'plain',
-        styles: { fontSize: 9, cellPadding: 2, textColor: [75, 85, 99] },
-        columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50, textColor: PDF_COLORS.text as any } },
+        styles: { font, fontSize: 9.5, cellPadding: 2, textColor: [75, 85, 99] },
+        columnStyles: { 0: { font, fontStyle: 'bold', cellWidth: 50, textColor: PDF_COLORS.text as any } },
         margin: { left: pageWidth / 2 },
         tableWidth: pageWidth / 2 - 20
     });
@@ -641,12 +878,12 @@ export const generateSamplingReport = async (plan: any) => {
     // ----- INSPECTOR EVALUATION / TEST RESULTS -----
     currentY = drawPdfSectionHeader(doc, 'Müfettiş İnceleme Bulguları & Değerlendirmeler', currentY);
 
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setFont(font, "normal");
     doc.setTextColor(...PDF_COLORS.textSecondary);
     doc.text(
         "Aşağıdaki tablo, oluşturulan örneklem listesi üzerinde yapılan iç denetim testlerinin özet sonuçlarını içermektedir.",
-        14, currentY, { maxWidth: pageWidth - 28 }
+        14, currentY, { maxWidth: pageWidth - 28, align: 'justify' }
     );
 
     currentY += 12;
@@ -727,10 +964,10 @@ export const generateSamplingReport = async (plan: any) => {
 
     doc.setFontSize(10);
     doc.setTextColor(...PDF_COLORS.text);
-    doc.setFont("helvetica", "bold");
+    doc.setFont(font, "bold");
     doc.text("Hazırlayan / İmza", pageWidth - 70, currentY);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
+    doc.setFont(font, "normal");
+    doc.setFontSize(9.5);
     doc.text("Ad Soyad: ................................", pageWidth - 70, currentY + 12);
     doc.text("Tarih: ....../....../...........", pageWidth - 70, currentY + 22);
     doc.setDrawColor(...PDF_COLORS.border);
@@ -739,15 +976,18 @@ export const generateSamplingReport = async (plan: any) => {
     // Apply unified template
     applyPdfTemplate(doc, reportTitle);
 
-    doc.save(`Orneklem_${plan.title?.substring(0, 15).replace(/\s+/g, '-') || 'Raporu'}.pdf`);
+    const safePlanTitle = String(plan.title || 'Rapor').replace(/[\\/:*?"<>|]/g, '').trim() || 'Rapor';
+    doc.save(`Denetim Örnekleme Raporu - ${safePlanTitle}.pdf`);
 };
 
 export const exportSamplingPlans = async (plans: any[]) => {
     const { jsPDF } = await import('jspdf');
     const { default: autoTable } = await import('jspdf-autotable');
-    const { PDF_COLORS, applyPdfTemplate, drawPdfSectionHeader, PDF_CONTENT_START_Y } = await import('./pdf-theme');
+    const { PDF_COLORS, applyPdfTemplate, drawPdfSectionHeader, PDF_CONTENT_START_Y, registerCorporateArialFont, getPdfFontFamily } = await import('./pdf-theme');
 
-    const doc = new jsPDF();
+    const doc = new jsPDF('p', 'pt', 'a4');
+    await registerCorporateArialFont(doc);
+    const font = getPdfFontFamily();
     const reportTitle = 'Örnekleme Planları Listesi';
     let y = PDF_CONTENT_START_Y;
 
@@ -765,15 +1005,16 @@ export const exportSamplingPlans = async (plans: any[]) => {
 
     autoTable(doc, {
         startY: y,
+        margin: { left: 36, right: 36 },
         head: [['Denetim', 'Popülasyon', 'Yöntem', 'Pop. N', 'Örnek n', 'Güven', 'Durum']],
         body: rows,
-        headStyles: { fillColor: PDF_COLORS.primary as any, textColor: PDF_COLORS.white as any, fontStyle: 'bold' },
-        styles: { fontSize: 8, lineColor: PDF_COLORS.border as any, lineWidth: 0.3 },
+        headStyles: { fillColor: PDF_COLORS.primary as any, textColor: PDF_COLORS.white as any, fontStyle: 'bold', font, fontSize: 10 },
+        styles: { font, fontSize: 9.5, lineColor: PDF_COLORS.border as any, lineWidth: 0.3 },
         alternateRowStyles: { fillColor: PDF_COLORS.bgLight as any },
     });
 
     applyPdfTemplate(doc, reportTitle);
-    doc.save("tum-ornekleme-planlari.pdf");
+    doc.save("Örnekleme Planları Listesi.pdf");
 };
 
 export const generateEnhancedSamplingExcel = async (plan: any, rawData?: any[]) => {
@@ -855,15 +1096,6 @@ export const generateEnhancedSamplingExcel = async (plan: any, rawData?: any[]) 
     XLSX.writeFile(workbook, fileName);
 };
 
-// Fotoğraf URL yardımcısı
-export const getPhotoUrl = (url?: string) => {
-    if (!url) return null;
-    if (url.startsWith('http')) return url;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-    const origin = apiUrl.replace(/\/api\/v1\/?$/, '');
-    return `${origin}${url}`;
-};
-
 // Skill Engine: Dinamik Yetkinlik Hesaplama Motoru (Auto-Scoring - Teammate/Pentana Standardı)
 export const calculateDynamicSkills = (row: AuditStaff) => {
     // 1. Temel Puanlar (Yöneticinin manuel verdiği baz puanlar)
@@ -899,16 +1131,18 @@ export const calculateDynamicSkills = (row: AuditStaff) => {
             // Geçmiş yıllara ait eğitimler arşivlenir, bu yılın Dinamik Çarpanına katılmaz
             if (tYear !== currentYear) return;
 
-            const h = Number(t.duration || t.hours || t.cpeCredits || 0);
-            const name = (t.name || t.title || '').toLowerCase();
-            if (name.includes('veri') || name.includes('data') || name.includes('sql') || name.includes('analiz') || name.includes('python') || name.includes('yapay zeka') || name.includes(' ai') || name.includes('machine learning') || name.includes('powerbi') || name.includes('tableau')) dataHours += h;
-            if (name.includes('siber') || name.includes('it ') || name.includes('bilgi') || name.includes('cyber') || name.includes('network') || name.includes('ağ') || name.includes('pentest')) itHours += h;
-            if (name.includes('risk') || name.includes('kontrol') || name.includes('mevzuat') || name.includes('uyum') || name.includes('compliance') || name.includes('fraud') || name.includes('suistimal') || name.includes('denetim')) riskHours += h;
+            const rawH = Number(t.duration || t.hours || t.cpeCredits || 0);
+            const h = Number.isFinite(rawH) && rawH > 0 ? rawH : 0;
+            const name = (t.name || t.title || '').toLocaleLowerCase('tr-TR');
+            if (name.includes('veri') || name.includes('data') || name.includes('sql') || name.includes('analiz') || name.includes('analitik') || name.includes('python') || name.includes('yapay zeka') || name.includes(' ai') || name.includes('machine learning') || name.includes('powerbi') || name.includes('tableau')) dataHours += h;
+            if (name.includes('siber') || name.includes('it ') || name.includes('bt ') || name.includes('bilgi') || name.includes('cyber') || name.includes('network') || name.includes('ağ') || name.includes('pentest')) itHours += h;
+            if (name.includes('risk') || name.includes('kontrol') || name.includes('mevzuat') || name.includes('uyum') || name.includes('compliance') || name.includes('fraud') || name.includes('suistimal') || name.includes('denetim') || name.includes('tfş') || name.includes('bddk')) riskHours += h;
         });
     }
 
     keys.forEach(key => {
-        const base = Number(baseSkills[key] || 0);
+        const rawBase = Number(baseSkills[key] || 0);
+        const base = Number.isFinite(rawBase) ? rawBase : 0;
         let bonus = 0;
         const reasons: string[] = [];
 
@@ -921,7 +1155,7 @@ export const calculateDynamicSkills = (row: AuditStaff) => {
             titleBonus = 1.0;
             reasons.push('Yönetici Katsayısı (+1.0)');
         } else {
-            reasons.push('Ünvan/Kıdem Katsayısı (+0.0)');
+            reasons.push('Unvan/Kıdem Katsayısı (+0.0)');
         }
         bonus += titleBonus;
 
@@ -955,4 +1189,59 @@ export const calculateDynamicSkills = (row: AuditStaff) => {
     });
 
     return hybridSkills;
+};
+
+export const exportMutabakatFormuPDF = async (finding: any, audit?: any) => {
+    const { jsPDF } = await import('jspdf');
+    const { default: autoTable } = await import('jspdf-autotable');
+    const { PDF_COLORS, applyPdfTemplate, drawPdfSectionHeader, PDF_CONTENT_START_Y, registerCorporateArialFont, getPdfFontFamily } = await import('./pdf-theme');
+
+    const doc = new jsPDF('p', 'pt', 'a4');
+    await registerCorporateArialFont(doc);
+    const font = getPdfFontFamily();
+    const reportTitle = 'Bulgu Mutabakat ve Aksiyon Formu';
+    let currentY = PDF_CONTENT_START_Y;
+
+    currentY = drawPdfSectionHeader(doc, '1. Bulgu ve Denetim Künyesi', currentY);
+
+    const summaryRows = [
+        ['Bulgu Kodu', finding.code || finding.id || '-'],
+        ['Bulgu Başlığı', finding.title || '-'],
+        ['İlgili Denetim', audit ? `${audit.title} (${audit.auditCode})` : '-'],
+        ['İlgili Birim / Sorumlu', finding.department || finding.assignedTo || '-'],
+        ['Risk Seviyesi ve Durum', `${finding.risk || '-'} / ${finding.status || '-'}`],
+        ['Termin Tarihi', formatDate(finding.dueDate)],
+    ];
+
+    autoTable(doc, {
+        startY: currentY,
+        margin: { left: 36, right: 36 },
+        body: summaryRows,
+        theme: 'grid',
+        styles: { font, fontSize: 9.5, cellPadding: 5, lineColor: PDF_COLORS.border as any, lineWidth: 0.3 },
+        columnStyles: { 0: { cellWidth: 140, fontStyle: 'bold', fillColor: PDF_COLORS.bgLight as any } },
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 20;
+    currentY = drawPdfSectionHeader(doc, '2. Bulgu Tespitleri ve Mutabakat Yanıtı', currentY);
+
+    const detailRows = [
+        ['Bulgu Açıklaması', finding.description || 'Açıklama bulunmuyor.'],
+        ['Birim Yanıtı / Aksiyon Planı', finding.departmentResponse || finding.actionPlan || 'Henüz birim yanıtı girilmemiştir.'],
+        ['Müfettiş Değerlendirmesi', finding.rejectionNote || 'Birim yanıtı ve aksiyon takibi kapsamında değerlendirilmektedir.'],
+    ];
+
+    autoTable(doc, {
+        startY: currentY,
+        margin: { left: 36, right: 36 },
+        head: [['Bölüm', 'İçerik ve Değerlendirme']],
+        body: detailRows,
+        theme: 'grid',
+        headStyles: { font, fillColor: PDF_COLORS.primary as any, textColor: PDF_COLORS.white as any, fontStyle: 'bold' },
+        styles: { font, fontSize: 9.5, cellPadding: 6, lineColor: PDF_COLORS.border as any, lineWidth: 0.3 },
+        columnStyles: { 0: { cellWidth: 140, fontStyle: 'bold' } },
+    });
+
+    applyPdfTemplate(doc, reportTitle);
+    doc.save(`${finding.code || finding.id || 'Bulgu'} - Bulgu Mutabakat ve Aksiyon Formu.pdf`);
 };

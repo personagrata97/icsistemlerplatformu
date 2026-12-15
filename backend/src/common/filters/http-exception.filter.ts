@@ -27,18 +27,48 @@ export class HttpExceptionFilter implements ExceptionFilter {
             }
         }
 
-        // Translate common errors if no specific message is provided
-        if (status === 401) {
-            // Sadece varsayılan "Unauthorized" mesajı varsa veya mesaj boşsa genel çeviriyi yap
-            if (!message || message === 'Unauthorized' || message === 'Sunucu hatası') {
-                message = 'Oturum süreniz dolmuş veya giriş yapmadınız.';
+        // Sadece genel/İngilizce varsayılan mesajlar varsa Türkçe standart mesaja çevir; özel iş kuralı mesajlarını koru
+        if (status === 400) {
+            if (!message || message === 'Bad Request' || message === 'Sunucu hatası') {
+                message = 'Girilen bilgiler eksik veya geçersiz. Lütfen formu kontrol edip tekrar deneyiniz.';
             }
-        }
-        else if (status === 403) message = 'Bu işlem için yetkiniz bulunmamaktadır.';
-        else if (status === 404) message = 'İstenen kaynak bulunamadı.';
-        else if (status === 429) message = 'Çok fazla istek gönderdiniz. Lütfen daha sonra tekrar deneyiniz.';
-        else if (status === 500) {
-            message = 'Sunucu tarafında bir hata oluştu. Lütfen teknik ekibe bildiriniz.';
+        } else if (status === 401) {
+            if (!message || message === 'Unauthorized' || message === 'Sunucu hatası') {
+                message = 'Oturum süreniz doldu veya giriş yapmanız gerekiyor. Lütfen yeniden giriş yapınız.';
+            }
+        } else if (status === 403) {
+            if (!message || message === 'Forbidden' || message === 'Forbidden resource' || message === 'Sunucu hatası') {
+                message = 'Bu işlem için yetkiniz bulunmamaktadır. Gerekli yetki için sistem yöneticinizle iletişime geçiniz.';
+            }
+        } else if (status === 404) {
+            if (!message || message === 'Not Found' || message.startsWith('Cannot ') || message === 'Sunucu hatası') {
+                message = 'İstenen kayıt veya kaynak bulunamadı. Sayfayı yenileyip tekrar kontrol ediniz.';
+            }
+        } else if (status === 409) {
+            if (!message || message === 'Conflict' || message === 'Sunucu hatası') {
+                message = 'İşlem mevcut bir kayıt veya durumla çakışıyor. Lütfen güncel bilgileri kontrol ediniz.';
+            }
+        } else if (status === 413) {
+            if (!message || message === 'Payload Too Large' || message === 'Sunucu hatası') {
+                message = 'Yüklemeye çalıştığınız dosya izin verilen boyut sınırını aşıyor. Lütfen daha küçük bir dosya seçiniz.';
+            }
+        } else if (status === 429) {
+            if (!message || message.includes('ThrottlerException') || message === 'Too Many Requests' || message === 'Sunucu hatası') {
+                const reqUrl = String(request.url || '');
+                if (reqUrl.includes('/ethics/query/') && reqUrl.includes('/message')) {
+                    message = 'Üst üste çok fazla mesaj gönderdiniz. Güvenlik koruması nedeniyle lütfen 1 dakika bekleyip tekrar deneyiniz.';
+                } else if (reqUrl.includes('/ethics/query/') && reqUrl.includes('/evidence')) {
+                    message = 'Kısa sürede çok fazla dosya yüklediniz. Güvenlik koruması nedeniyle lütfen 1 dakika bekleyip tekrar deneyiniz.';
+                } else if (reqUrl.includes('/ethics')) {
+                    message = 'Üst üste çok fazla etik bildirim veya sorgulama işlemi yaptınız. Güvenlik koruması nedeniyle lütfen 1 dakika bekleyip tekrar deneyiniz.';
+                } else if (reqUrl.includes('/auth/login')) {
+                    message = 'Üst üste çok fazla giriş denemesi yaptınız. Güvenlik koruması nedeniyle lütfen 1 dakika bekleyip tekrar deneyiniz.';
+                } else {
+                    message = 'Üst üste çok fazla istek gönderdiniz. Güvenlik sınırına ulaşıldı; lütfen 1 dakika bekleyip tekrar deneyiniz.';
+                }
+            }
+        } else if (status === 500) {
+            message = 'Sunucu tarafında beklenmeyen bir hata oluştu. Lütfen biraz sonra tekrar deneyiniz; sorun sürerse teknik ekibe bildiriniz.';
             if (exception instanceof Error) {
                 this.logger.error(`[500] ${request.method} ${request.url} — ${exception.message}`, exception.stack);
             }

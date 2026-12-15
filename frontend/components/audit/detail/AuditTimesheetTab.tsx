@@ -5,14 +5,17 @@ import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
+import SectionHeader from '@/components/ui/SectionHeader';
+import DateDisplay from '@/components/ui/DateDisplay';
 
 import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
 import ConfirmModal from '@/components/ConfirmModal';
 import FormInput from "@/components/ui/FormInput";
+import DatePicker from "@/components/ui/DatePicker";
 
 import { checkRole, ROLES } from '@/lib/auth-constants';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface AuditTimesheetTabProps {
     auditId: string;
@@ -28,12 +31,10 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
     const [showConfirmDelete, setShowConfirmDelete] = useState(false);
     const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
-    const isManager = hasRole('ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('SYSTEM_ADMIN');
-    const isInspector = hasRole('AUDIT_INSPECTOR');
-    const isSupervisor = hasRole('AUDIT_SUPERVISOR');
-    const isAuditor = isInspector || isSupervisor || isManager;
+    const isManager = checkRole(hasRole, ROLES.BASIC_MANAGER) || hasRole('ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('SYSTEM_ADMIN');
+    const isAuditor = checkRole(hasRole, ROLES.AUDITOR_ALL) || isManager;
     const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const canManageTimesheet = !isUnit || isAuditor;
+    const canManageTimesheet = isAuditor && !isUnit;
 
     useEffect(() => {
         loadTimesheets();
@@ -49,7 +50,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
             setEntries(filtered);
         } catch (error) {
             console.error('Failed to load timesheets:', error);
-            showToast('Efor kayıtları yüklenemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Efor kayıtları yüklenemedi.'), 'error');
         } finally {
             setLoading(false);
         }
@@ -100,7 +101,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
             showToast('Kayıt silindi.', 'success');
         } catch (error) {
             console.error('Delete timesheet error:', error);
-            showToast('Silinemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Silinemedi.'), 'error');
         } finally {
             setShowConfirmDelete(false);
             setDeleteTargetId(null);
@@ -140,7 +141,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
             await loadTimesheets(); // Reload to get real IDs for new entries
         } catch (error) {
             console.error('Save timesheets error:', error);
-            showToast('Kaydedilirken hata oluştu.', 'error');
+            showToast(getUserErrorMessage(error, 'Kaydedilirken hata oluştu.'), 'error');
         } finally {
             setSaving(false);
         }
@@ -171,12 +172,12 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
             render: (row: any) => {
                 const isEditable = canManageTimesheet && (isManager || row.userId === user?.id || row.isNew);
                 return isEditable ? (
-                    <FormInput type="date"  
-                        value={row.date} 
-                        onChange={(e) => handleUpdateEntry(row.id, 'date', e.target.value)} 
+                    <DatePicker
+                        value={row.date}
+                        onChange={(date) => handleUpdateEntry(row.id, 'date', date)}
                     />
                 ) : (
-                    <span className="text-slate-700 text-sm font-medium pl-2">{row.date}</span>
+                    <DateDisplay date={row.date} className="text-slate-700 text-xs pl-2" />
                 );
             }
         },
@@ -187,10 +188,11 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
             render: (row: any) => {
                 const isEditable = canManageTimesheet && (isManager || row.userId === user?.id || row.isNew);
                 return isEditable ? (
-                    <FormInput type="text" className="form-input" 
+                    <FormInput
+                        type="text"
                         placeholder="Görev veya harcanan efor detayı"
-                        value={row.activityType || ''} 
-                        onChange={(e) => handleUpdateEntry(row.id, 'activityType', e.target.value)} 
+                        value={row.activityType || ''}
+                        onChange={(e) => handleUpdateEntry(row.id, 'activityType', e.target.value)}
                     />
                 ) : (
                     <span className="text-slate-700 text-sm font-medium pl-2">{row.activityType || ''}</span>
@@ -206,9 +208,13 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
             render: (row: any) => {
                 const isEditable = canManageTimesheet && (isManager || row.userId === user?.id || row.isNew);
                 return isEditable ? (
-                    <FormInput type="number" min="0" step="0.5" className="form-input text-center" 
-                        value={row.hours} 
-                        onChange={(e) => handleUpdateEntry(row.id, 'hours', e.target.value)} 
+                    <FormInput
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        inputClassName="text-center tabular-nums"
+                        value={row.hours}
+                        onChange={(e) => handleUpdateEntry(row.id, 'hours', e.target.value)}
                     />
                 ) : (
                     <span className="text-slate-700 text-sm font-semibold">{row.hours}</span>
@@ -253,26 +259,28 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
     const personSummaryArray = Object.values(personSummary);
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className="p-4 border-b flex flex-wrap justify-between items-center gap-3 bg-gray-50/50 rounded-t-lg">
-                <h3 className="text-lg font-semibold flex items-center gap-2 text-gray-800">
-                    <Clock size={20} className="text-primary" /> Efor Çizelgesi
-                </h3>
-                {canManageTimesheet && (
-                    <div className="flex gap-2">
-                        <Button size="sm" onClick={handleAddEntry} leftIcon={<Plus size={16} />}>
-                            Yeni Efor Ekle
-                        </Button>
-                        <Button size="sm" variant="primary" onClick={handleSave} isLoading={saving} leftIcon={<Save size={16} />}>
-                            Değişiklikleri Kaydet
-                        </Button>
-                    </div>
-                )}
-            </div>
+        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden animate-in fade-in duration-300">
+            <SectionHeader
+                title="Efor Çizelgesi"
+                subtitle="Denetim kapsamında harcanan günlük efor ve aktivite kayıtları"
+                icon={Clock}
+                rightContent={
+                    canManageTimesheet ? (
+                        <div className="flex gap-2">
+                            <Button size="sm" variant="secondary" onClick={handleAddEntry} leftIcon={<Plus size={15} />}>
+                                Yeni Efor Ekle
+                            </Button>
+                            <Button size="sm" variant="primary" onClick={handleSave} isLoading={saving} leftIcon={<Save size={15} />}>
+                                Değişiklikleri Kaydet
+                            </Button>
+                        </div>
+                    ) : undefined
+                }
+            />
 
             {personSummaryArray.length > 0 && (
                 <div className="p-4 bg-slate-50/50 border-b border-gray-100">
-                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
+                    <div className="text-xs font-semibold text-slate-500 mb-3">
                         Kişi Bazlı Efor Dağılımı
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -280,15 +288,15 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
                             const days = (summary.hours / 8).toFixed(1).replace('.0', '');
                             return (
                                 <div key={idx} className="bg-white p-3 rounded-xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center font-bold text-xs shrink-0">
-                                        {summary.name ? summary.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : '?'}
+                                    <div className="w-8 h-8 rounded-full bg-primary/10 text-primary border border-primary/15 flex items-center justify-center font-bold text-xs shrink-0">
+                                        {summary.name ? summary.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toLocaleUpperCase('tr-TR') : '?'}
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <p className="font-semibold text-slate-800 text-xs truncate leading-tight mb-1">{summary.name}</p>
                                         <p className="text-[11px] text-slate-500 flex items-center gap-1.5 flex-wrap">
-                                            <span className="font-bold text-indigo-600">{summary.hours} saat</span>
+                                            <span className="font-bold text-primary tabular-nums">{summary.hours} saat</span>
                                             <span>•</span>
-                                            <span className="font-medium bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap">
+                                            <span className="font-medium bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap tabular-nums">
                                                 {days} Gün
                                             </span>
                                         </p>

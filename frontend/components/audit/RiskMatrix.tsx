@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Shield, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { RISK_PALETTE, RiskLevel } from '@/lib/risk-colors';
 
 interface RiskItem {
     id: string;
@@ -18,28 +19,7 @@ interface RiskMatrixProps {
 }
 
 const CATEGORIES = ['Operasyonel', 'BT / Siber Güvenlik', 'Kredi / Finansal', 'Uyum / Mevzuat', 'Stratejik / İtibar'];
-const LEVELS = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
-
-const LEVEL_COLORS: Record<string, string> = {
-    'Kritik': 'bg-[#7f1d1d] shadow-red-200',
-    'Yüksek': 'bg-[#dc2626] shadow-orange-200',
-    'Orta': 'bg-[#f97316] shadow-yellow-200',
-    'Düşük': 'bg-[#facc15] shadow-emerald-200',
-};
-
-const LEVEL_TEXT_COLORS: Record<string, string> = {
-    'Kritik': 'text-[#7f1d1d]',
-    'Yüksek': 'text-[#dc2626]',
-    'Orta': 'text-[#f97316]',
-    'Düşük': 'text-[#854d0e]',
-};
-
-const LEVEL_BG_LIGHT: Record<string, string> = {
-    'Kritik': 'bg-red-50',
-    'Yüksek': 'bg-orange-50',
-    'Orta': 'bg-yellow-50',
-    'Düşük': 'bg-[#facc15]/10',
-};
+const LEVELS: RiskLevel[] = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
 
 export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
     const matrixData = useMemo(() => {
@@ -68,7 +48,7 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
                 <div className="flex gap-4">
                     {LEVELS.map(level => (
                         <div key={level} className="flex items-center gap-1.5">
-                            <div className={`w-3 h-3 rounded-full ${LEVEL_COLORS[level]}`}></div>
+                            <div className={`w-3 h-3 rounded-full ${RISK_PALETTE[level].dot}`}></div>
                             <span className="text-xs font-semibold text-gray-600">{level}</span>
                         </div>
                     ))}
@@ -81,7 +61,7 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
                         <tr>
                             <th className="w-24 p-4 border-b border-r border-gray-200 bg-gray-50/50"></th>
                             {CATEGORIES.map(cat => (
-                                <th key={cat} className="p-4 border-b border-gray-100 bg-gray-50/30 text-xs font-bold text-gray-500 uppercase tracking-widest text-center">
+                                <th key={cat} className="p-4 border-b border-gray-100 bg-gray-50/30 text-xs font-bold text-gray-500 text-center">
                                     {cat}
                                 </th>
                             ))}
@@ -91,7 +71,7 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
                         {LEVELS.map(level => (
                             <tr key={level}>
                                 <td className="p-4 border-r border-gray-100 bg-gray-50/30 text-xs font-bold text-gray-700 text-center">
-                                    <div className={`px-2 py-1 rounded-md ${LEVEL_BG_LIGHT[level]} ${LEVEL_TEXT_COLORS[level]} border border-${level === 'Kritik' ? 'red' : level === 'Yüksek' ? 'orange' : level === 'Orta' ? 'yellow' : 'emerald'}-200`}>
+                                    <div className={`px-2 py-1 rounded-md border ${RISK_PALETTE[level].cardLight}`}>
                                         {level}
                                     </div>
                                 </td>
@@ -112,7 +92,7 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
                                                             className={`
                                                                 relative px-3 py-1.5 rounded-lg text-[11px] font-bold 
                                                                 shadow-sm border border-white/40
-                                                                ${LEVEL_COLORS[level]} text-white
+                                                                ${RISK_PALETTE[level].solidBadge}
                                                                 flex items-center gap-1.5 transition-all
                                                             `}
                                                         >

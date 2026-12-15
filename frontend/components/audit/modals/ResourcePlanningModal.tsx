@@ -66,10 +66,10 @@ export default function ResourcePlanningModal({
                             }))
                         }
                     />
-                    <p className="text-xs text-gray-500 mt-1">Personelin ünvanı otomatik olarak kaydedilir.</p>
+                    <p className="text-xs text-gray-500 mt-1">Personelin unvanı otomatik olarak kaydedilir.</p>
                 </div>
                 <div className="form-group">
-                    <label className="form-label">Planlanan Süre (Adam/Gün)</label>
+                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Planlanan Süre (Adam/Gün)</label>
                     <FormInput
                         type="number"
                         className="form-input w-full"

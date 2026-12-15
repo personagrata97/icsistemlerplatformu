@@ -32,7 +32,8 @@ import {
     CalendarDays,
     Mail,
     Wrench,
-    Bot
+    Bot,
+    UserCircle
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -73,12 +74,18 @@ export default function AuditSidebar() {
                     {/* 1. YÖNETİM VE ANALİZ / PORTAL */}
                     {(isAuditor || isUnit) && (
                         <li>
-                            <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">{isUnit && !isAuditor ? 'BİRİM PORTALI' : 'YÖNETİM & ANALİZ'}</div>
+                            <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">{isUnit && !isAuditor ? 'BİRİM PORTALI' : 'YÖNETİM & ANALİZ'}</div>
                             <ul className="space-y-1">
                                 <li className="nav-item">
                                     <Link href={isUnit && !isAuditor ? '/audit/unit' : '/audit'} className={`nav-link ${(pathname === '/audit/unit' || (pathname === '/audit' && !isUnit)) ? 'active' : ''}`}>
                                         <LayoutDashboard size={18} />
                                         <span>{isUnit && !isAuditor ? 'Özet Görünüm' : 'Ana Panel'}</span>
+                                    </Link>
+                                </li>
+                                <li className="nav-item">
+                                    <Link href="/audit/profile" className={`nav-link ${isActive('/audit/profile') ? 'active' : ''}`}>
+                                        <UserCircle size={18} />
+                                        <span>Çalışma Alanım</span>
                                     </Link>
                                 </li>
                             {isAuditor && (isManager || hasRole('EXECUTIVE')) && (
@@ -104,7 +111,7 @@ export default function AuditSidebar() {
                 {/* 2. PLANLAMA BAĞLAMI */}
                 {isAuditor && (
                     <li className="pt-1.5 border-t border-gray-100">
-                        <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Planlama</div>
+                        <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Planlama</div>
                         <ul className="space-y-1">
                             <li className="nav-item">
                                 <Link href="/audit/universe" className={`nav-link ${isActive('/audit/universe') ? 'active' : ''}`}>
@@ -131,7 +138,7 @@ export default function AuditSidebar() {
                 {/* 3. SAHA BAĞLAMI */}
                 {isAuditor && (
                     <li className="pt-1.5 border-t border-gray-100">
-                        <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Denetim İşlemleri</div>
+                        <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Denetim İşlemleri</div>
                         <ul className="space-y-1">
                             <li className="nav-item">
                                 <Link href="/audit/audits" className={`nav-link ${isActive('/audit/audits') ? 'active' : ''}`}>
@@ -152,7 +159,7 @@ export default function AuditSidebar() {
                 {/* AUDITEE (İLGİLİ BİRİM) EKRANLARI */}
                 {(!isAuditor && isUnit) && (
                     <li className="pt-1.5 border-t border-gray-100">
-                        <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Denetim İşlemleri</div>
+                        <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Denetim İşlemleri</div>
                         <ul className="space-y-1">
                             <li className="nav-item">
                                 <Link href="/audit/unit/audits" className={`nav-link ${isActive('/audit/unit/audits') ? 'active' : ''}`}>
@@ -173,7 +180,7 @@ export default function AuditSidebar() {
                 {/* 4. RAPORLAMA BAĞLAMI */}
                 {isAuditor && (
                     <li className="pt-1.5 border-t border-gray-100">
-                        <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Raporlama & Kalite</div>
+                        <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Raporlama & Kalite</div>
                         <ul className="space-y-1">
                             <li className="nav-item">
                                 <Link href="/audit/reports" className={`nav-link ${isActive('/audit/reports') ? 'active' : ''}`}>
@@ -202,7 +209,7 @@ export default function AuditSidebar() {
 
                 {/* 5. ETİK VE İHBAR PORTALI */}
                 <li className="pt-1.5 border-t border-gray-100">
-                    <div className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 px-2">Etik & İhbar Portalı</div>
+                    <div className="text-[11px] font-bold text-gray-400 mb-1.5 px-2">Etik & İhbar Portalı</div>
                     <ul className="space-y-1">
                         <li className="nav-item">
                             <Link href="/audit/ethics/submit" className={`nav-link ${isActive('/audit/ethics/submit') ? 'active' : ''}`}>

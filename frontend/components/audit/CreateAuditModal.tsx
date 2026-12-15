@@ -9,6 +9,8 @@ import StaffSelect from '@/components/audit/StaffSelect';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
+import DatePicker from '@/components/ui/DatePicker';
+import SectionCard from '@/components/ui/SectionCard';
 import { organizationApi } from '@/lib/organization-api';
 import { calculateDynamicSkills } from '@/lib/audit-utils';
 
@@ -32,12 +34,28 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
     const [hasSubUnits, setHasSubUnits] = useState(true);
 
 
+    const parsePeriodRange = (periodStr?: string): { start: string; end: string } => {
+        if (!periodStr) return { start: '', end: '' };
+        const m = periodStr.match(/(\d{2})\.(\d{2})\.(\d{4})\s*[-–]\s*(\d{2})\.(\d{2})\.(\d{4})/);
+        if (!m) return { start: '', end: '' };
+        return { start: `${m[3]}-${m[2]}-${m[1]}`, end: `${m[6]}-${m[5]}-${m[4]}` };
+    };
+
+    const formatIsoToTr = (iso?: string): string => {
+        if (!iso) return '';
+        const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+    };
+
+    const [periodStart, setPeriodStart] = useState('');
+    const [periodEnd, setPeriodEnd] = useState('');
+
     const [formData, setFormData] = useState({
         code: '',
         title: '',
-        type: 'Şube Denetimi',
+        type: 'Süreç Denetimi',
         status: 'Planlandı',
-        period: '2026-Q1',
+        period: '',
         // Scope & Objectives
         objective: '',
         scope: '',
@@ -61,25 +79,33 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                 let auditorIds = Array.isArray(initialData.auditors) ? initialData.auditors : [];
 
                 if (initialData.team) {
-                    const teamMembers = typeof initialData.team === 'string'
-                        ? JSON.parse(initialData.team)
-                        : initialData.team;
+                    let teamMembers: any[] = [];
+                    try {
+                        teamMembers = typeof initialData.team === 'string'
+                            ? JSON.parse(initialData.team)
+                            : initialData.team;
+                    } catch { teamMembers = []; }
                     
                     if (Array.isArray(teamMembers)) {
-                        const supervisor = teamMembers.find(m => m.role?.includes('Gözetmen') || m.role?.includes('Yönetici'));
+                        const supervisor = teamMembers.find(m =>
+                            m?.role?.includes('Gözetim') || m?.role?.includes('Gözetmen') || m?.role?.includes('Yönetici')
+                        );
                         if (supervisor) supervisorId = supervisor.id;
 
-                        const auditors = teamMembers.filter(m => m.role?.includes('Müfettiş'));
+                        const auditors = teamMembers.filter(m => m?.role?.includes('Müfettiş'));
                         if (auditors.length > 0) auditorIds = auditors.map(m => m.id);
                     }
                 }
 
+                const parsedPeriod = parsePeriodRange(initialData.period);
+                setPeriodStart(parsedPeriod.start);
+                setPeriodEnd(parsedPeriod.end);
                 setFormData({
-                    code: initialData.code || '',
+                    code: initialData.auditCode || initialData.code || '',
                     title: initialData.title || '',
-                    type: initialData.type || 'Şube Denetimi',
+                    type: initialData.type || 'Süreç Denetimi',
                     status: initialData.status || 'Planlandı',
-                    period: initialData.period || '2026-Q1',
+                    period: initialData.period || '',
                     objective: initialData.objective || '',
                     scope: initialData.scope || '',
                     methodology: initialData.methodology || '',
@@ -97,18 +123,22 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                     setSelectedParentDept(initialData.department);
                 }
             } else {
+                const todayIso = new Date().toISOString().split('T')[0];
+                const yearStartIso = `${new Date().getFullYear()}-01-01`;
+                setPeriodStart(yearStartIso);
+                setPeriodEnd(todayIso);
                 setFormData({
                     code: '',
                     title: '',
-                    type: 'Şube Denetimi',
+                    type: 'Süreç Denetimi',
                     status: 'Planlandı',
-                    period: '2026-Q1',
+                    period: `${formatIsoToTr(yearStartIso)} - ${formatIsoToTr(todayIso)}`,
                     objective: '',
                     scope: '',
                     methodology: '',
                     criteria: '',
                     riskLevel: 'Orta',
-                    plannedStartDate: new Date().toISOString().split('T')[0],
+                    plannedStartDate: todayIso,
                     plannedEndDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
                     supervisor: '',
                     auditors: [],
@@ -124,7 +154,9 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
     // Fetch units to map department names to IDs
     useEffect(() => {
         if (isOpen) {
-            auditApi.getAuditableUnits().then(setUnits).catch(console.error);
+            auditApi.getAuditableUnits()
+                .then((d: any) => setUnits(Array.isArray(d) ? d : (d?.items || [])))
+                .catch(console.error);
         }
     }, [isOpen]);
 
@@ -227,6 +259,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                 teamArray.push({
                     id: staff.id,
                     name: staff.name,
+                    title: staff.title || '',
                     role: 'Gözetim Sorumlusu',
                     email: staff.email,
                     phone: staff.phone
@@ -242,6 +275,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                 teamArray.push({
                     id: staff.id,
                     name: staff.name,
+                    title: staff.title || '',
                     role: 'Müfettiş',
                     email: staff.email,
                     phone: staff.phone
@@ -249,6 +283,9 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
             }
         });
         payload.team = teamArray;
+        if (periodStart && periodEnd) {
+            payload.period = `${formatIsoToTr(periodStart)} - ${formatIsoToTr(periodEnd)}`;
+        }
 
         // Backend expects startDate (required)
         payload.startDate = formData.plannedStartDate || new Date().toISOString();
@@ -273,9 +310,9 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
 
             onSuccess(payload);
             onClose();
-        } catch (error) {
+        } catch (error: any) {
             console.error('Save audit error:', error);
-            showToast('İşlem başarısız oldu', 'error');
+            showToast(error?.message || 'İşlem başarısız oldu', 'error');
         } finally {
             setLoading(false);
         }
@@ -325,17 +362,16 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                 />
             </div>
 
-            <form id="createAuditForm" onSubmit={handleSubmit} className="space-y-6">
+            <form id="createAuditForm" onSubmit={handleSubmit} className="space-y-6 min-h-[420px]">
 
                 {/* GENERAL TAB */}
                 {activeTab === 'general' && (
                     <div className="space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormInput
-                                label="Denetim No"
-                                required
-                                inputClassName="font-medium font-mono uppercase"
-                                placeholder="Örn: 2025-SUBE-01"
+                                label="Denetim No (Opsiyonel)"
+                                inputClassName="font-medium tabular-nums uppercase"
+                                placeholder="Boş bırakılırsa otomatik (Örn: SÜR-2026-01)"
                                 value={formData.code}
                                 onChange={e => setFormData({ ...formData, code: e.target.value })}
                             />
@@ -347,6 +383,8 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                                     { value: 'Süreç Denetimi', label: 'Süreç Denetimi' },
                                     { value: 'Şube Denetimi', label: 'Şube Denetimi' },
                                     { value: 'Birim Denetimi', label: 'Birim Denetimi' },
+                                    { value: 'Bilgi Teknolojileri Denetimi', label: 'Bilgi Teknolojileri Denetimi' },
+                                    { value: 'Uyum Denetimi', label: 'Uyum Denetimi' },
                                     { value: 'Danışmanlık Denetimi', label: 'Danışmanlık Denetimi' },
                                     { value: 'Takip Denetimi', label: 'Takip Denetimi' },
                                     { value: 'Soruşturma', label: 'Soruşturma' },
@@ -402,16 +440,32 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                             onChange={e => setFormData({ ...formData, title: e.target.value })}
                         />
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <CustomSelect
-                                label="Dönem"
-                                value={formData.period}
-                                onChange={(val) => setFormData({ ...formData, period: val as string })}
-                                options={[
-                                    '2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4',
-                                    '2027-Q1', '2027-Q2', '2027-Q3', '2027-Q4'
-                                ].map(p => ({ value: p, label: p }))}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <DatePicker
+                                label="Denetim Dönemi - Başlangıç"
+                                value={periodStart}
+                                onChange={(val) => {
+                                    setPeriodStart(val);
+                                    if (val && periodEnd) {
+                                        setFormData(prev => ({ ...prev, period: `${formatIsoToTr(val)} - ${formatIsoToTr(periodEnd)}` }));
+                                    }
+                                }}
+                                placeholder="Örn: 30.01.2025"
                             />
+                            <DatePicker
+                                label="Denetim Dönemi - Bitiş"
+                                value={periodEnd}
+                                onChange={(val) => {
+                                    setPeriodEnd(val);
+                                    if (periodStart && val) {
+                                        setFormData(prev => ({ ...prev, period: `${formatIsoToTr(periodStart)} - ${formatIsoToTr(val)}` }));
+                                    }
+                                }}
+                                placeholder="Örn: 23.11.2026"
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <CustomSelect
                                 label="Durum"
                                 value={formData.status}
@@ -477,21 +531,19 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
 
                 {/* SCHEDULE TAB */}
                 {activeTab === 'schedule' && (
-                    <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
+                    <div className="space-y-4 min-h-[400px] animate-in fade-in slide-in-from-right-4 duration-300">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormInput
+                            <DatePicker
                                 label="Planlanan Başlangıç"
-                                type="date"
-                                required
                                 value={formData.plannedStartDate}
-                                onChange={e => setFormData({ ...formData, plannedStartDate: e.target.value })}
-                            />
-                            <FormInput
-                                label="Planlanan Bitiş"
-                                type="date"
+                                onChange={(date) => setFormData({ ...formData, plannedStartDate: date })}
                                 required
+                            />
+                            <DatePicker
+                                label="Planlanan Bitiş"
                                 value={formData.plannedEndDate}
-                                onChange={e => setFormData({ ...formData, plannedEndDate: e.target.value })}
+                                onChange={(date) => setFormData({ ...formData, plannedEndDate: date })}
+                                required
                             />
                         </div>
 
@@ -513,11 +565,12 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                             </div>
                         )}
 
-                        <div className="bg-orange-50/50 p-4 rounded-xl border border-orange-100">
-                            <h4 className="text-sm font-bold text-orange-800 mb-3 flex items-center gap-2">
-                                <Users size={16} /> Denetim Ekibi
-                            </h4>
-
+                        <SectionCard
+                            title="Denetim Ekibi"
+                            subtitle="Gözetim sorumlusu ve görevli müfettiş atamaları"
+                            icon={<Users size={16} />}
+                            compact
+                        >
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <StaffSelect
@@ -580,9 +633,9 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                                         if (ranked.length === 0) return null;
 
                                         return (
-                                            <div className="mt-3 bg-indigo-50/60 p-3 rounded-lg border border-indigo-100 animate-in fade-in slide-in-from-top-2 duration-300">
-                                                <div className="text-[11px] font-bold text-indigo-800 flex items-center gap-1.5 mb-2.5">
-                                                    <Sparkles size={13} className="text-indigo-500" />
+                                            <div className="mt-3 bg-primary/5 p-3 rounded-lg border border-primary/15 animate-in fade-in slide-in-from-top-2 duration-300">
+                                                <div className="text-[11px] font-bold text-primary flex items-center gap-1.5 mb-2.5">
+                                                    <Sparkles size={13} className="text-primary" />
                                                     Akıllı Önerme (En Yüksek {skillNames[targetSkill]} Puanı)
                                                 </div>
                                                 <div className="flex flex-wrap gap-2">
@@ -591,10 +644,10 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                                                             key={rec.id}
                                                             type="button"
                                                             onClick={() => setFormData({...formData, auditors: [...formData.auditors, rec.id]})}
-                                                            className="group flex items-center gap-2 bg-white border border-indigo-200 text-indigo-700 pl-2.5 pr-1 py-1 rounded-full hover:bg-indigo-500 hover:text-white hover:border-indigo-600 transition-all shadow-sm"
+                                                            className="group flex items-center gap-2 bg-white border border-primary/25 text-slate-700 pl-2.5 pr-1 py-1 rounded-full hover:bg-primary hover:text-white hover:border-primary transition-all shadow-xs"
                                                         >
                                                             <span className="text-[11px] font-medium">{rec.name}</span>
-                                                            <span className="text-[10px] font-bold bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded-full group-hover:bg-indigo-600 group-hover:text-white transition-colors">{rec.score}</span>
+                                                            <span className="text-[10px] font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded-full group-hover:bg-white/20 group-hover:text-white transition-colors">{rec.score}</span>
                                                         </button>
                                                     ))}
                                                 </div>
@@ -603,7 +656,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                                     })()}
                                 </div>
                             </div>
-                        </div>
+                        </SectionCard>
                     </div>
                 )}
             </form>

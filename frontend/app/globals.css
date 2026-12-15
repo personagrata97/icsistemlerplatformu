@@ -27,6 +27,17 @@ body {
     font-family: var(--font-family);
 }
 
+@layer base {
+    code,
+    pre,
+    kbd,
+    samp,
+    .font-mono {
+        font-family: var(--font-poppins), sans-serif !important;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
 /* COMPONENT RESTORATION */
 @layer components {
     .card {
@@ -82,25 +93,32 @@ body {
         margin-bottom: 1.25rem;
     }
 
+    .grid > .form-group,
+    [class*="space-y-"] > .form-group {
+        margin-bottom: 0;
+    }
+
     .form-label {
         display: block;
-        font-size: 0.875rem;
-        font-weight: 500;
-        color: #374151;
-        margin-bottom: 0.5rem;
+        font-size: 0.75rem;
+        line-height: 1.25rem;
+        font-weight: 600;
+        color: #334155;
+        margin-bottom: 0.375rem;
     }
 
     .form-input,
     .form-select,
     .form-textarea {
         width: 100%;
-        padding: 0.875rem 1rem;
+        padding: 0.625rem 0.875rem;
         border: 1px solid #e2e8f0;
         border-radius: 0.75rem;
         font-family: var(--font-family);
-        font-size: 0.9375rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
         transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        background-color: #f8fafc;
+        background-color: var(--white);
         color: #1e293b;
     }
 
@@ -110,8 +128,7 @@ body {
         outline: none;
         background-color: var(--white);
         border-color: var(--primary);
-        box-shadow: 0 0 0 4px rgba(0, 156, 69, 0.08), 0 1px 2px rgba(0, 0, 0, 0.05);
-        transform: translateY(-1px);
+        box-shadow: 0 0 0 4px rgba(0, 156, 69, 0.1);
     }
 
     /* Premium Tabs */
@@ -354,25 +371,25 @@ body {
         white-space: nowrap;
     }
 
-    /* Risk Badge Colors (solid background) */
+    /* Risk Badge Colors (Düşük=Sarı, Orta=Turuncu, Yüksek=Kırmızı, Kritik=Bordo) */
     .risk-badge-kritik {
-        background-color: #dc2626;
-        color: white;
+        background-color: #7f1d1d;
+        color: #ffffff;
     }
 
     .risk-badge-yuksek {
-        background-color: #ea580c;
-        color: white;
+        background-color: #dc2626;
+        color: #ffffff;
     }
 
     .risk-badge-orta {
-        background-color: #f59e0b;
-        color: white;
+        background-color: #f97316;
+        color: #ffffff;
     }
 
     .risk-badge-dusuk {
-        background-color: #16a34a;
-        color: white;
+        background-color: #facc15;
+        color: #111827;
     }
 
     /* Page Header */
@@ -468,7 +485,7 @@ body {
 
     /* Tablo Başlığı (Standart) */
     .tbl-header {
-        @apply py-4 px-4 text-left text-xs font-bold text-gray-600 uppercase tracking-wider bg-gray-50 border-b border-gray-200 select-none;
+        @apply py-3.5 px-4 text-left text-xs font-semibold text-gray-600 tracking-tight bg-gray-50 border-b border-gray-200 select-none;
     }
 
     /* Tablo Satırı (Yeşil Hover Efekti) */
@@ -521,5 +538,26 @@ body {
 
     .animate-tooltip-in {
         animation: tooltip-in 0.2s cubic-bezier(0, 0, 0.2, 1) forwards;
+    }
+}
+
+
+/* KURUMSAL YAZDIRMA STANDARDI (Sistemin Poppins tasarım dili ile uyumlu) */
+@media print {
+    @page {
+        size: A4;
+        margin: 10mm;
+    }
+
+    body {
+        font-family: var(--font-poppins), sans-serif !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    table {
+        border-collapse: collapse !important;
     }
 }

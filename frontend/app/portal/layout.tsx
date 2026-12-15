@@ -2,7 +2,7 @@
 
 import { ToastProvider } from '@/components/Toast';
 import PortalLayoutComponent from '@/components/portal/PortalLayout';
-import { AuditTitleProvider } from '@/context/AuditTitleContext';
+import { PageTitleProvider } from '@/context/PageTitleContext';
 
 export default function PortalLayout({
     children,
@@ -11,11 +11,11 @@ export default function PortalLayout({
 }) {
     return (
         <ToastProvider>
-            <AuditTitleProvider>
+            <PageTitleProvider initialTitle="Birim Portalı">
                 <PortalLayoutComponent>
                     {children}
                 </PortalLayoutComponent>
-            </AuditTitleProvider>
+            </PageTitleProvider>
         </ToastProvider>
     )
 }

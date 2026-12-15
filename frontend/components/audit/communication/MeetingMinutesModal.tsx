@@ -17,13 +17,20 @@ interface MeetingMinutesModalProps {
     initialData?: any;
 }
 
+const toDateTimeLocalValue = (val?: string | Date | null): string => {
+    const d = val ? new Date(val) : new Date();
+    const safe = isNaN(d.getTime()) ? new Date() : d;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${safe.getFullYear()}-${pad(safe.getMonth() + 1)}-${pad(safe.getDate())}T${pad(safe.getHours())}:${pad(safe.getMinutes())}`;
+};
+
 export default function MeetingMinutesModal({ isOpen, onClose, onSubmit, auditDetails, initialData }: MeetingMinutesModalProps) {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         type: initialData?.type || 'OPENING',
         title: initialData?.title || 'Açılış Toplantısı',
-        meetingDate: initialData?.meetingDate ? new Date(initialData.meetingDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        meetingDate: toDateTimeLocalValue(initialData?.meetingDate),
         location: initialData?.location || '',
         attendees: initialData?.attendees || '',
         agenda: initialData?.agenda || '',
@@ -36,7 +43,7 @@ export default function MeetingMinutesModal({ isOpen, onClose, onSubmit, auditDe
             setFormData({
                 type: initialData.type || 'OPENING',
                 title: initialData.title || 'Açılış Toplantısı',
-                meetingDate: initialData.meetingDate ? new Date(initialData.meetingDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+                meetingDate: toDateTimeLocalValue(initialData.meetingDate),
                 location: initialData.location || '',
                 attendees: initialData.attendees || '',
                 agenda: initialData.agenda || '',
@@ -47,7 +54,7 @@ export default function MeetingMinutesModal({ isOpen, onClose, onSubmit, auditDe
             setFormData({
                 type: 'OPENING',
                 title: 'Açılış Toplantısı',
-                meetingDate: new Date().toISOString().split('T')[0],
+                meetingDate: toDateTimeLocalValue(),
                 location: '',
                 attendees: '',
                 agenda: '',
@@ -119,7 +126,7 @@ export default function MeetingMinutesModal({ isOpen, onClose, onSubmit, auditDe
                         />
                     </div>
                     <div className="form-group">
-                        <label className="form-label">Tarih</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Tarih</label>
                         <FormInput
                             type="datetime-local"
                             required
@@ -132,7 +139,7 @@ export default function MeetingMinutesModal({ isOpen, onClose, onSubmit, auditDe
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="form-group">
-                        <label className="form-label flex gap-2 items-center"><Users size={16} /> Katılımcılar (Özet)</label>
+                        <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5"><Users size={16} /> Katılımcılar (Özet)</label>
                         <FormTextarea
                             className="form-textarea"
                             rows={2}

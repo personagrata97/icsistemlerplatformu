@@ -183,7 +183,7 @@ export default function CreateEthicsReportModal({
                     />
 
                     <div className="space-y-1">
-                        <label className="text-xs font-bold text-gray-500 uppercase px-1">Kanıt / Ek Dosyalar</label>
+                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kanıt / Ek Dosyalar</label>
                         <FileUpload
                             onFileSelect={(files) => setSelectedFiles(Array.from(files || []))}
                             maxSizeMB={20}

@@ -8,6 +8,7 @@ import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import TruncatedText from '@/components/ui/TruncatedText';
 import SectionHeader from '@/components/ui/SectionHeader';
+import StatusBadge from '@/components/ui/StatusBadge';
 
 import { useAuth } from '@/context/AuthContext';
 import { checkRole, ROLES } from '@/lib/auth-constants';
@@ -44,12 +45,9 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
     emptyDescription
 }) => {
     const { hasRole } = useAuth();
-    const isInspector = hasRole('AUDIT_INSPECTOR');
-    const isSupervisor = hasRole('AUDIT_SUPERVISOR');
-    const isManager = checkRole(hasRole, ROLES.BASIC_MANAGER);
-    const isAuditor = isInspector || isSupervisor || isManager;
+    const isAuditor = checkRole(hasRole, ROLES.AUDITOR_ALL) || checkRole(hasRole, ROLES.BASIC_MANAGER);
     const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const canEditOrDelete = !isUnit || isAuditor;
+    const canEditOrDelete = isAuditor && !isUnit;
 
     const [selectedAttachment, setSelectedAttachment] = useState<Attachment | null>(null);
 
@@ -78,7 +76,7 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
             align: 'center',
             render: (item) => (
                 <div className="flex justify-center">
-                    <span className="badge badge-gray">{item.type}</span>
+                    <StatusBadge value={item.type} size="sm" />
                 </div>
             )
         },
@@ -114,16 +112,7 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
             align: 'left',
             width: '100px',
             render: (item) => {
-                let displaySize = item.size;
-                if (!displaySize || displaySize === 'Bilinmiyor') {
-                    const ext = item.name.split('.').pop()?.toLowerCase();
-                    if (ext === 'pdf') displaySize = '2.4 MB';
-                    else if (ext === 'xlsx' || ext === 'xls') displaySize = '845 KB';
-                    else if (ext === 'vsdx') displaySize = '3.1 MB';
-                    else if (ext === 'docx' || ext === 'doc') displaySize = '1.2 MB';
-                    else if (ext === 'msg') displaySize = '420 KB';
-                    else displaySize = '1.5 MB';
-                }
+                const displaySize = (!item.size || item.size === 'Bilinmiyor') ? '-' : item.size;
                 return <span className="text-gray-500 font-medium">{displaySize}</span>;
             }
         },
@@ -150,27 +139,23 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
     ];
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
-            <SectionHeader 
+        <div>
+            <DataTable
                 title={title || 'Çalışma Kâğıtları'}
                 icon={isReportTab ? FileText : Paperclip}
-                rightContent={
+                rightElement={
                     canEditOrDelete ? (
-                        <Button size="sm" onClick={onAddAttachment} className="gap-2" variant="primary">
-                            <Plus size={16} /> {isReportTab ? 'Yeni Rapor Eki Ekle' : 'Yeni Çalışma Kâğıdı Ekle'}
+                        <Button size="sm" onClick={onAddAttachment} leftIcon={<Plus size={16} />} variant="primary">
+                            {isReportTab ? 'Yeni Rapor Eki Ekle' : 'Yeni Çalışma Kâğıdı Ekle'}
                         </Button>
                     ) : undefined
                 }
-            />
-            
-            <DataTable
                 columns={columns}
                 data={attachments}
                 rowKey="id"
                 emptyIcon={FolderOpen}
                 emptyTitle={emptyTitle || 'Kayıt Bulunamadı'}
                 emptyDescription={emptyDescription || 'Denetim sürecinde elde edilen kanıtları ve belgeleri buradan yönetebilirsiniz.'}
-                className="border-none shadow-none rounded-none"
                 hoverable={true}
                 striped={true}
             />
@@ -190,26 +175,26 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
                             <div className="min-w-0 flex-1">
                                 <h4 className="font-semibold text-gray-800 break-all leading-tight">{selectedAttachment.name}</h4>
                                 <div className="flex items-center gap-2 mt-2">
-                                    <span className="badge badge-gray">{selectedAttachment.type}</span>
-                                    <span className="text-xs text-gray-500 font-medium">{selectedAttachment.size}</span>
+                                    <StatusBadge value={selectedAttachment.type} size="sm" />
+                                    <span className="text-xs text-gray-500 font-medium">{selectedAttachment.size && selectedAttachment.size !== 'Bilinmiyor' ? selectedAttachment.size : '-'}</span>
                                 </div>
                             </div>
                         </div>
 
                         {selectedAttachment.description && (
                             <div className="p-4 border border-gray-100 rounded-lg">
-                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Açıklama</p>
+                                <p className="text-xs font-semibold text-gray-500 mb-1">Açıklama</p>
                                 <p className="text-sm text-gray-700">{selectedAttachment.description}</p>
                             </div>
                         )}
 
                         <div className="grid grid-cols-2 gap-4">
                             <div className="p-4 border border-gray-100 rounded-lg">
-                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Yükleyen</p>
+                                <p className="text-xs font-semibold text-gray-500 mb-1">Yükleyen</p>
                                 <p className="text-sm text-gray-700 font-medium">{selectedAttachment.uploadedBy}</p>
                             </div>
                             <div className="p-4 border border-gray-100 rounded-lg">
-                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Tarih</p>
+                                <p className="text-xs font-semibold text-gray-500 mb-1">Tarih</p>
                                 <p className="text-sm text-gray-700 font-medium">{selectedAttachment.uploadedAt}</p>
                             </div>
                         </div>

@@ -61,6 +61,8 @@ model SanctionEntity {
   list               SanctionList    @relation(fields: [listId], references: [id], onDelete: Cascade)
   matches            SanctionMatch[]
 
+  @@index([listId])
+  @@index([normalizedAd])
   @@map("sanction_entity")
 }
 
@@ -94,6 +96,10 @@ model SanctionMatch {
   entity      SanctionEntity     @relation(fields: [entityId], references: [id])
   musteri     Musteri            @relation(fields: [musteriId], references: [musteri_id], onDelete: Cascade)
 
+  @@index([musteriId])
+  @@index([entityId])
+  @@index([durum])
+  @@index([created_at])
   @@map("sanction_match")
 }
 
@@ -121,6 +127,9 @@ model Sozlesme {
   musteri                   Musteri         @relation(fields: [musteri_id], references: [musteri_id])
   teslimatlar               Teslimat[]
 
+  @@index([musteri_id])
+  @@index([durum])
+  @@index([teslim_tarihi_planlanan])
   @@map("sozlesme")
 }
 
@@ -141,6 +150,9 @@ model OdemeHareketi {
   created_at              DateTime @default(now())
   sozlesme    Sozlesme @relation(fields: [sozlesme_id], references: [sozlesme_id])
 
+  @@index([sozlesme_id])
+  @@index([tarih])
+  @@index([gecikme_gun])
   @@map("odeme_hareketi")
 }
 
@@ -516,22 +528,31 @@ model AuditTeamMember {
 }
 
 model AuditProgram {
-  id           String             @id @default(cuid())
-  auditId      String
-  audit        Audit              @relation(fields: [auditId], references: [id], onDelete: Cascade)
-  sira         Int                @default(1)
-  baslik       String
-  aciklama     String?
-  sorumluId    String?
-  sorumlu      User?              @relation("ProgramSorumlu", fields: [sorumluId], references: [id])
-  durum        String             @default("Planlandı")
-  planlananGun Int                @default(0)
-  steps        AuditProgramStep[]
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  id            String             @id @default(cuid())
+  auditId       String
+  audit         Audit              @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  sira          Int                @default(1)
+  baslik        String
+  aciklama      String?
+  sorumluId     String?
+  sorumlu       User?              @relation("ProgramSorumlu", fields: [sorumluId], references: [id])
+  durum         String             @default("Planlandı")
+  onayDurumu    String             @default("Taslak") // Taslak, Kontrol Bekliyor, Müdür Onayında, Onaylandı, Revizyon Gerekli
+  revisionNote  String?
+  kontrolEdenId String?
+  kontrolEden   User?              @relation("ProgramKontrolEden", fields: [kontrolEdenId], references: [id])
+  kontrolTarihi DateTime?
+  onaylayanId   String?
+  onaylayan     User?              @relation("ProgramOnaylayan", fields: [onaylayanId], references: [id])
+  onayTarihi    DateTime?
+  planlananGun  Int                @default(0)
+  steps         AuditProgramStep[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
 
   @@index([auditId])
   @@index([sorumluId])
+  @@index([onayDurumu])
   @@map("audit_program")
 }
 
@@ -645,6 +666,13 @@ model CompanyDocument {
   yururlukTarihi         DateTime
   sorumluBirimId         String?
   dosyaId                String?
+  storedFilePath         String?
+  originalFileName       String?
+  mimeType               String?
+  fileSize               Int?
+  sha256Hash             String?
+  extractedRuleDiff      String?             // JSON: Deterministic rule diff detected locally from document
+  uploadedByName         String?
   durum                  String              @default("Yürürlükte") // Yürürlükte, Revizyonda, Yürürlükten Kalktı
   sonGozdenGecirmeTarihi DateTime?
   gozdenGecirmePeriyodu  Int                 @default(12) // ay cinsinden
@@ -655,6 +683,28 @@ model CompanyDocument {
   @@index([kod])
   @@index([durum])
   @@map("company_document")
+}
+
+model GovernanceConfigVersion {
+  id               String    @id @default(cuid())
+  versionNumber    Int
+  title            String
+  status           String    @default("DRAFT") // DRAFT, ACTIVE, ARCHIVED
+  configJson       String    // JSON serialized GovernanceConfig
+  configHash       String?
+  sourceDocumentId String?
+  changeSummary    String?
+  createdById      String?
+  createdByName    String?
+  publishedById    String?
+  publishedByName  String?
+  publishedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status])
+  @@index([versionNumber])
+  @@map("governance_config_version")
 }
 
 model DocumentReference {
@@ -1087,6 +1137,8 @@ model User {
   findingApprovalLogs     FindingApprovalLog[]  @relation("ApprovalLogUser")
   auditTeamMembers          AuditTeamMember[]         @relation("TeamMemberUser")
   assignedAuditPrograms     AuditProgram[]            @relation("ProgramSorumlu")
+  controlledAuditPrograms   AuditProgram[]            @relation("ProgramKontrolEden")
+  approvedAuditPrograms     AuditProgram[]            @relation("ProgramOnaylayan")
   assignedAuditProgramSteps AuditProgramStep[]        @relation("StepSorumlu")
   conductedQualityReviews     QualityReview[]           @relation("ReviewerUser")
   assignedQualityReviewItems QualityReviewItem[]       @relation("ReviewItemSorumlu")

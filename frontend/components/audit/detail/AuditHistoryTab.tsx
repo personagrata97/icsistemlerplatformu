@@ -1,10 +1,10 @@
 'use client';
 
 import React from 'react';
-import { formatDateTime } from '@/lib/audit-utils';
+import { formatDateTime, formatAuditActionLabel, formatLogDetails, translateLogKey } from '@/lib/audit-utils';
 import Timeline, { TimelineEvent, TimelineActionType } from '@/components/ui/Timeline';
 import SectionHeader from '@/components/ui/SectionHeader';
-import { Clock, User, FileEdit, CheckCircle2, History, AlertCircle, ArrowRight } from 'lucide-react';
+import { Clock, ArrowRight } from 'lucide-react';
 import DateDisplay from '@/components/ui/DateDisplay';
 
 interface AuditLog {
@@ -22,82 +22,15 @@ interface AuditHistoryTabProps {
     auditLogs: AuditLog[];
 }
 
+const HIDDEN_LOG_KEYS = new Set([
+    'id', 'createdAt', 'updatedAt', 'created_at', 'updated_at', 'password', 'passwordHash',
+    'supervisorId', 'creatorId', 'unitId', 'auditableUnitId', 'auditId', 'userId',
+    'findingId', 'preparerId', 'rootId', 'parentId', 'departmentId', 'assigneeId'
+]);
+
 const AuditHistoryTab: React.FC<AuditHistoryTabProps> = ({
     auditLogs
 }) => {
-    // Backend'den gelen teknik işlem adlarını kullanıcı dostu formata çevir
-    const formatActionName = (action: string) => {
-        const map: Record<string, string> = {
-            'YENİ KAYIT': 'Oluşturdu',
-            'YENI KAYIT': 'Oluşturdu',
-            'YENİ KAYIT EKLENDİ': 'Oluşturdu',
-            'YENI KAYIT EKLENDI': 'Oluşturdu',
-            'CREATE': 'Oluşturdu',
-            'GÜNCELLEME': 'Güncelledi',
-            'UPDATE': 'Güncelledi',
-            'SİLME': 'Sildi',
-            'SİLİNME': 'Sildi',
-            'DELETE': 'Sildi',
-            'TEAM MEMBER REMOVED': 'Ekip Üyesi Çıkardı',
-            'TEAM MEMBER ADDED': 'Ekip Üyesi Ekledi',
-            'STATUS CHANGED': 'Durum Güncelledi'
-        };
-        
-        const mapped = map[action.toUpperCase()];
-        if (mapped) return mapped;
-        
-        return action.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
-    };
-
-    const translateLogKey = (key: string) => {
-        const map: Record<string, string> = {
-            'title': 'Başlık',
-            'code': 'Denetim No',
-            'type': 'Denetim Türü',
-            'status': 'Durum',
-            'period': 'Dönem',
-            'riskLevel': 'Risk Seviyesi',
-            'plannedStartDate': 'Planlanan Başlangıç',
-            'plannedEndDate': 'Planlanan Bitiş',
-            'supervisor': 'Gözetim Sorumlusu',
-            'auditors': 'Müfettişler',
-            'department': 'Birim/Departman',
-            'scope': 'Kapsam',
-            'objective': 'Amaç',
-            'methodology': 'Metodoloji',
-            'criteria': 'Kriterler',
-            'description': 'Açıklama',
-            'name': 'Adı',
-            'owner': 'Sahibi',
-            'category': 'Kategori',
-            'level': 'Seviye',
-            'frequency': 'Frekans',
-            'source': 'Kaynak',
-            'method': 'Yöntem'
-        };
-        return map[key] || key;
-    };
-
-    const formatTargetType = (targetType: string) => {
-        const map: Record<string, string> = {
-            'AUDIT': 'Denetim',
-            'FINDING': 'Bulgu',
-            'ATTACHMENT': 'Ek',
-            'PROCESS': 'Süreç',
-            'RISK': 'Risk',
-            'CONTROL': 'Kontrol'
-        };
-        return map[targetType.toUpperCase()] || targetType;
-    };
-
-    const renderSmartText = (text: string) => {
-        return text;
-    };
-
-    const formatLogDetails = (details: string) => {
-        return details;
-    };
-
     const renderChangesList = (parsedChanges: any) => {
         if (!parsedChanges || Object.keys(parsedChanges).length === 0) return null;
 
@@ -105,7 +38,7 @@ const AuditHistoryTab: React.FC<AuditHistoryTabProps> = ({
             <div className="mt-3 bg-white p-3 rounded border border-slate-100">
                 <ul className="space-y-2">
                     {Object.entries(parsedChanges).map(([key, val]) => {
-                        if (key === 'createdAt' || key === 'updatedAt' || key === 'id') return null;
+                        if (HIDDEN_LOG_KEYS.has(key)) return null;
                         
                         let displayVal = String(val);
                         let parsedVal = val;
@@ -151,7 +84,7 @@ const AuditHistoryTab: React.FC<AuditHistoryTabProps> = ({
                                 
                                 return (
                                     <li key={key} className="flex flex-col gap-1 mt-1">
-                                        <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">{translateLogKey(key)}</span>
+                                        <span className="text-slate-500 font-semibold text-xs">{translateLogKey(key)}</span>
                                         <div className="flex flex-wrap items-center gap-2 mt-1">
                                             <span className="text-xs bg-rose-50 text-rose-700 px-2 py-1 rounded border border-rose-100 line-through decoration-rose-300 opacity-80">
                                                 {oldStr}
@@ -183,7 +116,7 @@ const AuditHistoryTab: React.FC<AuditHistoryTabProps> = ({
                         
                         return (
                             <li key={key} className="flex flex-col gap-1 mt-1">
-                                <span className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">{translateLogKey(key)}</span>
+                                <span className="text-slate-500 font-semibold text-xs">{translateLogKey(key)}</span>
                                 <span className="text-xs font-semibold text-slate-700 bg-slate-50 px-2 py-1 rounded border border-slate-200 w-fit">{displayVal}</span>
                             </li>
                         );
@@ -208,7 +141,7 @@ const AuditHistoryTab: React.FC<AuditHistoryTabProps> = ({
         else if (actionStr.includes('UPDATE') || actionStr.includes('GÜNCEL')) actionType = 'update';
         else if (actionStr.includes('STATUS')) actionType = 'status_change';
 
-        const title = `${formatTargetType(log.targetType || '')} ${formatActionName(log.action)}`.trim();
+    const title = formatAuditActionLabel(log.action, log.targetType);
 
         return {
             id: log.id,
@@ -218,7 +151,7 @@ const AuditHistoryTab: React.FC<AuditHistoryTabProps> = ({
             actionType: actionType,
             description: (
                 <div>
-                    <div className="leading-relaxed">{renderSmartText(formatLogDetails(log.details))}</div>
+                    <div className="leading-relaxed">{formatLogDetails(log.details)}</div>
                     {parsedChanges && renderChangesList(parsedChanges)}
                 </div>
             )
@@ -227,7 +160,11 @@ const AuditHistoryTab: React.FC<AuditHistoryTabProps> = ({
 
     return (
         <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
-            <SectionHeader title="Süreç Geçmişi" icon={Clock} />
+            <SectionHeader
+                title="Süreç Geçmişi"
+                subtitle="Denetim, bulgu ve onay aşamalarına ait tüm işlem kayıtları"
+                icon={Clock}
+            />
             
             {/* Tab Content */}
             <div className="p-6 max-h-[80vh] overflow-y-auto">
