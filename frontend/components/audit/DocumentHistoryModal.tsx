@@ -5,6 +5,7 @@ import { useToast } from '@/components/Toast';
 import { formatDateTime } from '@/lib/audit-utils';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import ConfirmModal from '@/components/ConfirmModal';
 import Timeline, { TimelineEvent } from '@/components/ui/Timeline';
 import Tooltip from '@/components/ui/Tooltip';
@@ -111,7 +112,7 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
 
                 {loading ? (
                     <div className="flex justify-center py-8">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                        <LoadingSpinner size="md" />
                     </div>
                 ) : (
                     <div className="mt-2 max-h-[400px] overflow-y-auto px-1.5 py-1 -mx-1.5 custom-scrollbar">
@@ -134,20 +135,17 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
                                                 {(record.fileSize / 1024).toFixed(1)} KB
                                             </span>
                                             <Tooltip content="Bu versiyona geri dön">
-                                                <button
+                                                <Button
                                                     aria-label="Bu versiyona geri dön"
                                                     onClick={() => handleRestore(record.id, record.version)}
-                                                    className="text-primary hover:bg-primary/5 px-2 py-1 rounded text-xs font-semibold transition-colors flex items-center gap-1 border border-primary/20"
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    isLoading={restoringId === record.id}
                                                     disabled={restoringId === record.id}
-                                                    type="button"
+                                                    leftIcon={<RotateCcw size={12} />}
                                                 >
-                                                    {restoringId === record.id ? (
-                                                        <div className="animate-spin h-3 w-3 border-2 border-primary border-t-transparent rounded-full" />
-                                                    ) : (
-                                                        <RotateCcw size={12} />
-                                                    )}
                                                     Geri Dön
-                                                </button>
+                                                </Button>
                                             </Tooltip>
                                         </div>
                                     </div>

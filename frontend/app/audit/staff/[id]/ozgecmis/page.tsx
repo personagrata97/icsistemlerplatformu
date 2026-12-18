@@ -1,11 +1,13 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { checkRole } from '@/lib/auth-constants';
 import { auditApi } from '@/lib/audit-api';
+import { AccessDeniedState } from '@/components/ui/EmptyState';
+import ResumeReasonModal, { type ResumeModuleKey } from '@/components/shared/ResumeReasonModal';
 import {
     Phone, Mail, Award, Calendar, Shield, Briefcase, GraduationCap, ArrowLeft, Printer, FileText, Globe, MapPin, User, ChevronRight, TrendingUp,
     Users,
@@ -19,18 +21,86 @@ import { useToast } from '@/components/Toast';
 import { BackButton } from '@/components/ui/BackButton';
 import Button from '@/components/ui/Button';
 
+const MODULE_RESUME_META: Record<ResumeModuleKey, {
+    moduleLabel: string;
+    unitLabel: string;
+    defaultBack: string;
+    defaultBackLabel: string;
+}> = {
+    audit: {
+        moduleLabel: 'Teftiş Kurulu Modülü',
+        unitLabel: 'Teftiş Kurulu Müdürlüğü',
+        defaultBack: '/audit/staff',
+        defaultBackLabel: 'Personel Listesine Dön',
+    },
+    control: {
+        moduleLabel: 'İç Kontrol Modülü',
+        unitLabel: 'İç Kontrol ve Uyum Müdürlüğü',
+        defaultBack: '/control/profile',
+        defaultBackLabel: 'Çalışma Alanıma Dön',
+    },
+    risk: {
+        moduleLabel: 'Risk Yönetimi Modülü',
+        unitLabel: 'Risk Yönetimi Müdürlüğü',
+        defaultBack: '/risk/profile',
+        defaultBackLabel: 'Çalışma Alanıma Dön',
+    },
+    sanction: {
+        moduleLabel: 'Yaptırım Tarama ve Uyum Modülü',
+        unitLabel: 'İç Kontrol ve Uyum Müdürlüğü — Uyum Birimi',
+        defaultBack: '/sanction/profile',
+        defaultBackLabel: 'Çalışma Alanıma Dön',
+    },
+    portal: {
+        moduleLabel: 'Birim Portalı',
+        unitLabel: 'Emlak Katılım Tasarruf Finansman AŞ',
+        defaultBack: '/portal/profile',
+        defaultBackLabel: 'Çalışma Alanıma Dön',
+    },
+};
+
 function StaffProfilePageContent() {
     const { id } = useParams();
     const router = useRouter();
     const searchParams = useSearchParams();
     const urlReason = searchParams.get('reason');
-    const { user } = useAuth();
+    const rawModule = (searchParams.get('module') || 'audit') as ResumeModuleKey;
+    const activeModule: ResumeModuleKey = rawModule in MODULE_RESUME_META ? rawModule : 'audit';
+    const moduleMeta = MODULE_RESUME_META[activeModule];
+    const returnToParam = searchParams.get('returnTo');
+    const safeReturnTo = returnToParam && returnToParam.startsWith('/') ? returnToParam : moduleMeta.defaultBack;
+    const backLabel = safeReturnTo.includes('/profile') ? 'Çalışma Alanıma Dön' : moduleMeta.defaultBackLabel;
+    const isFromProfile = safeReturnTo.includes('/profile');
+
+    const { user, hasRole, isLoading: authLoading } = useAuth();
     const { showToast } = useToast();
     const [staff, setStaff] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [creationReason] = useState<string>(urlReason || '');
+    const [creationReason, setCreationReason] = useState<string>(urlReason || '');
     const [currentUrl, setCurrentUrl] = useState('');
+
+    const staffId = Array.isArray(id) ? id[0] : id;
+    const isSelfAccess = Boolean(user?.id && staffId && user.id === staffId);
+    const canViewOtherStaff = checkRole(hasRole, [
+        'GOZETIM_SORUMLUSU',
+        'KURUL_BASKANI',
+        'AUDIT_MANAGER',
+        'AUDIT_SUPERVISOR',
+        'CONTROL_ADMIN',
+        'CONTROL_MANAGER',
+        'KONTROL_YONETICISI',
+        'RISK_ADMIN',
+        'RISK_MANAGER',
+        'RISK_YONETICISI',
+        'SANCTION_ADMIN',
+        'COMPLIANCE_ADMIN',
+        'UYUM_YONETICISI',
+        'ADMIN',
+        'SUPER_ADMIN',
+        'SYSTEM_ADMIN',
+    ]);
+    const hasAccess = isSelfAccess || canViewOtherStaff;
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -39,16 +109,18 @@ function StaffProfilePageContent() {
     }, []);
 
     useEffect(() => {
-        if (id) {
+        if (!authLoading && staffId && hasAccess) {
             loadStaffProfile();
+        } else if (!authLoading && !hasAccess) {
+            setLoading(false);
         }
-    }, [id]);
+    }, [staffId, authLoading, hasAccess]);
 
     const loadStaffProfile = async () => {
         try {
             setLoading(true);
             setError(null);
-            const data = await auditApi.getStaffProfile(id as string);
+            const data = await auditApi.getStaffProfile(staffId as string);
             setStaff(data);
         } catch (error: any) {
             console.error('Personel profili yükleme hatası:', error);
@@ -63,17 +135,22 @@ function StaffProfilePageContent() {
     };
 
     const handlePrint = () => {
+        if (!creationReason.trim()) return;
         setTimeout(() => {
             window.print();
         }, 300);
     };
 
-    if (loading) return <LoadingState message="Özgeçmiş Hazırlanıyor..." />;
+    if (authLoading || loading) return <LoadingState message="Özgeçmiş Hazırlanıyor..." />;
+
+    if (!user || !hasAccess) {
+        return <AccessDeniedState onBack={() => router.back()} />;
+    }
 
     if (error) {
         return (
             <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-8">
-                <PageHeader title="Müfettiş Özgeçmişi" subtitle="Müfettiş mesleki deneyim ve eğitim ayrıntıları" />
+                <PageHeader title="Kurumsal Özgeçmiş" subtitle="Personel mesleki deneyim ve eğitim ayrıntıları" />
                 <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-4">
                     <AlertCircle size={32} className="text-red-500" />
                 </div>
@@ -94,19 +171,35 @@ function StaffProfilePageContent() {
 
     return (
         <div className="min-h-screen bg-gray-50 pb-20 print:bg-white print:pb-0 print:min-h-0 overflow-x-hidden">
+            {!creationReason.trim() && (
+                <ResumeReasonModal
+                    isOpen={true}
+                    onClose={() => router.push(safeReturnTo)}
+                    staffId={staffId}
+                    module={activeModule}
+                    returnTo={safeReturnTo}
+                    onConfirm={(enteredReason) => setCreationReason(enteredReason)}
+                />
+            )}
+
             {/* Üst Eylem Çubuğu - Yazdırmada Gizli */}
             <div className="bg-white border-b sticky top-0 z-30 print:hidden shadow-sm">
                 <div className="max-w-4xl mx-auto px-4 h-12 flex items-center justify-between">
-                    <BackButton href="/audit/staff" label="Personel Listesine Dön" />
+                    <BackButton href={safeReturnTo} label={backLabel} />
                     <div className="flex items-center gap-3">
                         <div className="hidden md:flex items-center gap-2 text-xs text-blue-600 bg-blue-50 px-3 py-1.5 rounded-full mr-2">
                             <AlertCircle size={14} />
-                            <span>Bilgileri düzenlemek için Personel Listesi üzerinden "Düzenle" butonunu kullanınız.</span>
+                            <span>
+                                {isFromProfile
+                                    ? 'Bilgileri düzenlemek için Çalışma Alanım > Özgeçmiş & Güvenlik sekmesini kullanınız.'
+                                    : 'Bilgileri düzenlemek için Personel Listesi üzerinden "Düzenle" butonunu kullanınız.'}
+                            </span>
                         </div>
                         <Button
                             onClick={handlePrint}
                             variant="primary"
                             leftIcon={<Printer size={18} />}
+                            disabled={!creationReason.trim()}
                         >
                             Yazdır / PDF
                         </Button>
@@ -114,8 +207,8 @@ function StaffProfilePageContent() {
                 </div>
             </div>
 
-            {/* Özgeçmiş İçeriği */}
-            <div className="max-w-4xl mx-auto mt-4 bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden flex flex-col print-layout-enforcer">
+            {/* Özgeçmiş İçeriği — karanlık modda bile resmi beyaz kağıt korunur */}
+            <div data-theme="light-lock" className="max-w-4xl mx-auto mt-4 bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden flex flex-col print-layout-enforcer">
 
                 {/* Üst Kurumsal Vurgu Şeridi */}
                 <div className="h-1.5 w-full bg-primary shrink-0"></div>
@@ -218,7 +311,7 @@ function StaffProfilePageContent() {
                                                 <div className="text-[13px] font-bold text-gray-600 mt-0.5">
                                                     <span className="text-primary">{String(staff.title || '')}</span>
                                                     <span className="text-gray-400 font-normal mx-1.5">•</span>
-                                                    <span className="text-gray-500 font-medium italic">Teftiş Kurulu</span>
+                                                    <span className="text-gray-500 font-medium italic">{String(staff.department || moduleMeta.unitLabel)}</span>
                                                 </div>
                                             </div>
                                             <div className="text-right shrink-0">
@@ -431,8 +524,7 @@ function StaffProfilePageContent() {
                                                         const [y, m, d] = rawDate.split('T')[0].split('-');
                                                         dateStr = `${d.trim()}.${m.trim()}.${y.trim()}`;
                                                     } else {
-                                                        const d = new Date(rawDate);
-                                                        if (!isNaN(d.getTime())) dateStr = d.toLocaleDateString('tr-TR');
+                                                        dateStr = formatDate(rawDate);
                                                     }
 
                                                     return (
@@ -526,12 +618,12 @@ function StaffProfilePageContent() {
                 <div className="p-4 bg-slate-50/70 border-t border-gray-100 text-center print-footer mt-auto">
                     <div className="flex flex-col gap-1 px-4">
                         <p className="text-[11px] text-gray-500 italic leading-relaxed font-medium print:text-slate-600 flex items-center justify-center gap-1 flex-wrap">
-                            <span>Bu belge, İç Sistemler Platformu - Teftiş Kurulu Modülü üzerinden, {creationReason ? `"${String(creationReason)}"` : 'Yasal Mevzuat ve Kurumsal Denetim hazırlığı'} nedeniyle {String(user?.displayName || user?.username || 'Sistem Yöneticisi')} tarafından</span>
+                            <span>Bu belge, İç Sistemler Platformu - {moduleMeta.moduleLabel} üzerinden, {creationReason ? `"${String(creationReason)}"` : 'Yasal Mevzuat ve Kurumsal Denetim hazırlığı'} nedeniyle {String(user?.displayName || user?.username || 'Sistem Yöneticisi')} tarafından</span>
                             <DateDisplay value={new Date()} format="datetime" className="italic font-bold" />
                             <span>tarihinde oluşturulmuştur.</span>
                         </p>
                         <div className="hidden print:flex justify-between items-center text-[10px] text-slate-400 tabular-nums mt-1.5 border-t border-slate-200 pt-1.5">
-                            <span>Emlak Katılım Tasarruf Finansman AŞ • Teftiş Kurulu Müdürlüğü</span>
+                            <span>{moduleMeta.unitLabel === 'Emlak Katılım Tasarruf Finansman AŞ' ? moduleMeta.unitLabel : `Emlak Katılım Tasarruf Finansman AŞ • ${moduleMeta.unitLabel}`}</span>
                             <span className="font-semibold text-slate-500">Resmi Evrak - Gizli</span>
                         </div>
                     </div>
@@ -666,9 +758,5 @@ function StaffProfilePageContent() {
 
 
 export default function StaffProfilePage() {
-    return (
-        <RequireRole allowedRoles={['GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <StaffProfilePageContent />
-        </RequireRole>
-    );
+    return <StaffProfilePageContent />;
 }

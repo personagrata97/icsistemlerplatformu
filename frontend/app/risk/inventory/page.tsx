@@ -6,7 +6,6 @@ import PageHeader from '@/components/ui/PageHeader';
 import RequireRole from '@/components/auth/RequireRole';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -36,6 +35,7 @@ function RiskInventoryContent() {
 
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedCategory, setSelectedCategory] = useState<string[]>([]);
+    const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [kpiList, setKpiList] = useState<any[]>([]);
 
@@ -63,26 +63,29 @@ function RiskInventoryContent() {
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm, selectedCategory]);
+    }, [searchTerm, selectedCategory, selectedStatus]);
 
     const clearFilters = () => {
         setSearchTerm('');
         setSelectedCategory([]);
+        setSelectedStatus([]);
     };
 
     const filtered = kpiList.filter((k: any) => {
         const name = k.kpi_adi || k.name || '';
         const code = k.kpi_kodu || k.code || '';
         const category = k.kategori || k.category || '';
+        const durum = k.durum || 'Aktif';
         const q = searchTerm.toLocaleLowerCase('tr-TR');
 
         const matchesSearch = name.toLocaleLowerCase('tr-TR').includes(q) || code.toLocaleLowerCase('tr-TR').includes(q);
         const matchesCategory = selectedCategory.length === 0 || selectedCategory.includes(category);
+        const matchesStatus = selectedStatus.length === 0 || selectedStatus.includes(durum);
 
-        return matchesSearch && matchesCategory;
+        return matchesSearch && matchesCategory && matchesStatus;
     });
 
-    const isFiltered = searchTerm !== '' || selectedCategory.length > 0;
+    const isFiltered = searchTerm !== '' || selectedCategory.length > 0 || selectedStatus.length > 0;
     const paginatedItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     const columns: Column<any>[] = [
@@ -149,18 +152,22 @@ function RiskInventoryContent() {
                     value={kpiList.length}
                     icon={Layers}
                     color="blue"
+                    active={!isFiltered}
+                    onClick={clearFilters}
                 />
                 <StatCard
                     title="İzleme Dönemi"
                     value={MODULE_TERMS.risk.calismaBirimi}
                     icon={BarChart2}
-                    color="indigo"
+                    tone="planned"
                 />
                 <StatCard
                     title="Aktif Limit Kontrolleri"
                     value={kpiList.filter(k => (k.durum || 'Aktif') === 'Aktif').length}
                     icon={Shield}
                     color="emerald"
+                    active={selectedStatus.length === 1 && selectedStatus[0] === 'Aktif'}
+                    onClick={() => setSelectedStatus(selectedStatus.length === 1 && selectedStatus[0] === 'Aktif' ? [] : ['Aktif'])}
                 />
             </div>
 
@@ -184,9 +191,20 @@ function RiskInventoryContent() {
                                 onChange: setSelectedCategory,
                                 baseOptions: [
                                     { value: 'Likidite', label: 'Likidite Riskleri' },
-                                    { value: 'Piyasa', label: 'Piyasa & Faiz Riski' },
-                                    { value: 'Kredi', label: 'Kredi Riski' },
+                                    { value: 'Piyasa', label: 'Piyasa & Kâr Payı / Getiri Riski' },
+                                    { value: 'Kredi', label: 'Alacak & Tahsilat Performansı Riski' },
                                     { value: 'Operasyonel', label: 'Operasyonel Risk' },
+                                ],
+                            },
+                            {
+                                id: 'durum',
+                                label: 'İzleme Durumu',
+                                accessor: (k: any) => k.durum || 'Aktif',
+                                value: selectedStatus,
+                                onChange: setSelectedStatus,
+                                baseOptions: [
+                                    { value: 'Aktif', label: 'Aktif' },
+                                    { value: 'Pasif', label: 'Pasif' },
                                 ],
                             },
                         ]}
@@ -194,34 +212,30 @@ function RiskInventoryContent() {
                 }
             />
 
-            {/* Content Table or EmptyState */}
-            {filtered.length === 0 && !loading ? (
-                <EmptyState
-                    icon={Layers}
-                    title="Risk Göstergesi Bulunamadı"
-                    description={isFiltered ? 'Arama kriterlerinize uygun risk göstergesi bulunamadı. Filtreleri temizleyebilirsiniz.' : 'Sistemde henüz tanımlı risk göstergesi bulunmuyor.'}
-                    action={isFiltered ? { label: 'Filtreleri Temizle', onClick: clearFilters } : undefined}
+            {/* Content Table */}
+            <div className="space-y-4">
+                <DataTable
+                    data={paginatedItems}
+                    columns={columns}
+                    loading={loading}
+                    paginated={false}
+                    rowKey="kpi_kodu"
+                    searchTerm={searchTerm}
+                    hasActiveFilters={isFiltered}
+                    onClearFilters={clearFilters}
+                    emptyIcon={Layers}
+                    emptyTitle="Risk Göstergesi Bulunamadı"
+                    emptyDescription="Sistemde henüz tanımlı risk göstergesi bulunmuyor."
                 />
-            ) : (
-                <div className="space-y-4">
-                    <DataTable
-                        data={paginatedItems}
-                        columns={columns}
-                        loading={loading}
-                        paginated={false}
-                        rowKey="kpi_kodu"
-                        searchTerm={searchTerm}
-                        hasActiveFilters={isFiltered}
-                        onClearFilters={clearFilters}
-                    />
+                {filtered.length > 0 && (
                     <Pagination
                         currentPage={currentPage}
                         totalItems={filtered.length}
                         itemsPerPage={pageSize}
                         onPageChange={setCurrentPage}
                     />
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }

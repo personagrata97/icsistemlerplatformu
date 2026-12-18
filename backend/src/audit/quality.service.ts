@@ -5,6 +5,30 @@ import { AuditLogService } from './audit-log.service';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 
+export const IIA_GIAS_2024_CHECKLIST: Array<{
+    ad: string;
+    kategori: string;
+    kontrolMetni: string;
+    sira: number;
+}> = [
+    // Alan II — Etik ve Profesyonellik (İlke 1-3) + Yönetişim (İlke 6-8) + Yönetim (İlke 9-12) + Uygulama (İlke 13-15)
+    { ad: 'Alan II — Etik & Profesyonellik', kategori: 'Alan II: Etik', kontrolMetni: '[GIAS İlke 1] Dürüstlük: İç denetçiler görevlerini dürüstlük ve mesleki cesaretle yerine getiriyor mu?', sira: 1 },
+    { ad: 'Alan II — Etik & Profesyonellik', kategori: 'Alan II: Etik', kontrolMetni: '[GIAS İlke 2] Tarafsızlık: Denetim ekibinden bağımsızlık beyanı alındı ve 2 yıl bağımsızlık bekleme süresi doğrulandı mı?', sira: 2 },
+    { ad: 'Alan II — Etik & Profesyonellik', kategori: 'Alan II: Etik', kontrolMetni: '[GIAS İlke 3] Yetkinlik: Denetlenen TFŞ sürecine uygun sertifikalı/yetkin personel atandı mı?', sira: 3 },
+    { ad: 'Alan II — Etik & Profesyonellik', kategori: 'Alan II: Etik', kontrolMetni: '[GIAS İlke 4] Mesleki Özen: Çalışma kağıtları, örnekleme (CAATs) ve bulgu kök nedenleri yeterli mesleki özenle belgelendi mi?', sira: 4 },
+    { ad: 'Alan II — Etik & Profesyonellik', kategori: 'Alan II: Etik', kontrolMetni: '[GIAS İlke 5] Gizlilik: Hassas müşteri, TCKN/VKN ve etik ihbar verileri KVKK/WORM ilkelerine uygun korundu mu?', sira: 5 },
+    { ad: 'Alan III — İç Denetim Yönetişimi', kategori: 'Alan III: Yönetişim', kontrolMetni: '[GIAS İlke 6] Yönetim Kurulu Yetkilendirmesi: Denetim yönetmeliği ve görev kapsamı Denetim Komitesi onaylı mı?', sira: 6 },
+    { ad: 'Alan III — İç Denetim Yönetişimi', kategori: 'Alan III: Yönetişim', kontrolMetni: '[GIAS İlke 7] Bağımsız Konumlanma: Teftiş Kurulu fonksiyonel olarak Denetim Komitesine doğrudan raporlama yapabiliyor mu?', sira: 7 },
+    { ad: 'Alan III — İç Denetim Yönetişimi', kategori: 'Alan III: Yönetişim', kontrolMetni: '[GIAS İlke 8] Kalite Gözetimi: İç ve dış QAIP değerlendirmeleri yıllık/5-yıllık takvime göre yürütülüyor mu?', sira: 8 },
+    { ad: 'Alan IV — İç Denetimin Yönetimi', kategori: 'Alan IV: Yönetim', kontrolMetni: '[GIAS İlke 9] Risk Esaslı Yıllık Planlama: Risk ve İç Kontrol sinyallerini kapsayan risk esaslı denetim planı güncellendi mi?', sira: 9 },
+    { ad: 'Alan IV — İç Denetim Yönetişimi', kategori: 'Alan IV: Yönetim', kontrolMetni: '[GIAS İlke 10] Kaynak Yönetimi: Müfettiş iş yükü, izin ve eğitim (CPE) saatleri planla uyumlu mu?', sira: 10 },
+    { ad: 'Alan IV — İç Denetimin Yönetişimi', kategori: 'Alan IV: Yönetim', kontrolMetni: '[GIAS İlke 11] Etkili İletişim & 3 Hat Koordinasyonu: İkinci savunma hatlarıyla (Risk/Kontrol/Uyum) birleşik güvence koordinasyonu sağlandı mı?', sira: 11 },
+    { ad: 'Alan IV — İç Denetimin Yönetişimi', kategori: 'Alan IV: Yönetim', kontrolMetni: '[GIAS İlke 12] Kalite İyileştirme: Gözden geçirme notları ve aksiyon planları zamanında kapatılıyor mu?', sira: 12 },
+    { ad: 'Alan V — İç Denetim Hizmetlerinin Yürütülmesi', kategori: 'Alan V: Uygulama', kontrolMetni: '[GIAS İlke 13] Görev Planlaması: Denetim başlangıç/kapsam mektubu, risk-kontrol matrisi ve iş programı oluşturuldu mu?', sira: 13 },
+    { ad: 'Alan V — İç Denetim Hizmetlerinin Yürütülmesi', kategori: 'Alan V: Uygulama', kontrolMetni: '[GIAS İlke 14] Saha Çalışması & Kanıt: Denetim bulguları yeterli, güvenilir, ilgili ve faydalı kanıtlarla desteklendi mi?', sira: 14 },
+    { ad: 'Alan V — İç Denetim Hizmetlerinin Yürütülmesi', kategori: 'Alan V: Uygulama', kontrolMetni: '[GIAS İlke 15] Raporlama & İzleme: Bulgu mutabakatı, kök neden, tekerrür analizi ve aksiyon takibi tamamlandı mı?', sira: 15 },
+];
+
 @Injectable()
 export class QualityService {
     constructor(
@@ -708,5 +732,128 @@ export class QualityService {
         });
 
         return updated;
+    }
+
+    // ==================== IIA GIAS 2024 (5 ALAN / 15 İLKE) ====================
+
+    async seedGias2024Checklist(user?: any) {
+        const existing = await this.prisma.qualityChecklist.findMany({
+            where: { aktif: true },
+            select: { kontrolMetni: true },
+        });
+        const existingSet = new Set(existing.map((e) => e.kontrolMetni));
+
+        let inserted = 0;
+        for (const item of IIA_GIAS_2024_CHECKLIST) {
+            if (existingSet.has(item.kontrolMetni)) continue;
+            await this.prisma.qualityChecklist.create({
+                data: {
+                    ad: item.ad,
+                    kategori: item.kategori,
+                    kontrolMetni: item.kontrolMetni,
+                    sira: item.sira,
+                    aktif: true,
+                },
+            });
+            inserted++;
+        }
+
+        if (user) {
+            await this.auditLogService.createLog({
+                user: user.displayName || user.username || 'Sistem',
+                action: 'IIA_GIAS_2024_KONTROL_LISTESI_YUKLENDI',
+                details: `IIA GIAS 2024 (5 Alan / 15 İlke) kontrol listesi yüklendi (${inserted} yeni ilke eklendi).`,
+                targetType: 'QualityChecklist',
+                targetId: 'GIAS-2024',
+            });
+        }
+
+        return { inserted, total: IIA_GIAS_2024_CHECKLIST.length };
+    }
+
+    async getAnnualAssuranceSummary(yearInput?: number) {
+        const year = Number.isFinite(yearInput) && yearInput! > 2000 ? Number(yearInput) : new Date().getFullYear();
+        const yearStart = new Date(Date.UTC(year, 0, 1));
+        const yearEnd = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+
+        const [audits, findings, reviews, assessments, checklistItems] = await Promise.all([
+            this.prisma.audit.findMany({
+                where: { isDeleted: false, created_at: { gte: yearStart, lte: yearEnd } },
+                select: { id: true, status: true },
+            }),
+            this.prisma.finding.findMany({
+                where: { isDeleted: false, created_at: { gte: yearStart, lte: yearEnd } },
+                select: { id: true, risk: true, status: true, isRecurring: true },
+            }),
+            this.prisma.qualityReview.findMany({
+                where: { createdAt: { gte: yearStart, lte: yearEnd } },
+                select: { id: true, durum: true, genelSonuc: true },
+            }),
+            this.prisma.qualityAssessment.findMany({
+                where: { isDeleted: false },
+                select: { id: true, type: true, result: true, score: true, date: true },
+            }),
+            this.prisma.qualityChecklist.findMany({
+                where: { aktif: true },
+                select: { kategori: true, kontrolMetni: true },
+            }),
+        ]);
+
+        const completedAudits = audits.filter((a) => a.status === 'Tamamlandı' || a.status === 'Raporlandı').length;
+        const closedStatuses = new Set(['Kapatıldı', 'Kapalı', 'Tamamlandı', 'Mühürlendi', 'İptal', 'İptal Edildi']);
+        const openCriticalFindings = findings.filter((f) => f.risk === 'Kritik' && !closedStatuses.has(f.status)).length;
+        const openHighFindings = findings.filter((f) => f.risk === 'Yüksek' && !closedStatuses.has(f.status)).length;
+        const recurringFindings = findings.filter((f) => f.isRecurring).length;
+
+        const completedReviews = reviews.filter((r) => r.durum === 'Tamamlandı');
+        const sufficientReviews = completedReviews.filter((r) => r.genelSonuc === 'Yeterli').length;
+        const qaipPassRate = completedReviews.length > 0
+            ? Math.round((sufficientReviews / completedReviews.length) * 100)
+            : 100;
+
+        let assuranceOpinion: 'Tam Güvence' | 'Makul Güvence' | 'Sınırlı Güvence' | 'Güvence Verilemiyor' = 'Tam Güvence';
+        if (openCriticalFindings > 5 || qaipPassRate < 50) {
+            assuranceOpinion = 'Güvence Verilemiyor';
+        } else if (openCriticalFindings > 2 || qaipPassRate < 75) {
+            assuranceOpinion = 'Sınırlı Güvence';
+        } else if (openCriticalFindings > 0 || qaipPassRate < 90) {
+            assuranceOpinion = 'Makul Güvence';
+        }
+
+        const domains = [
+            { domain: 'Alan I: İç Denetimin Amacı', desc: 'Yönetim Kuruluna ve üst yönetime bağımsız güvence ve öngörü sağlama' },
+            { domain: 'Alan II: Etik ve Profesyonellik', desc: 'Dürüstlük, tarafsızlık, yetkinlik, mesleki özen ve gizlilik (İlke 1–5)' },
+            { domain: 'Alan III: İç Denetim Yönetişimi', desc: 'Yetkilendirme, bağımsız konumlanma ve kalite gözetimi (İlke 6–8)' },
+            { domain: 'Alan IV: İç Denetimin Yönetimi', desc: 'Risk esaslı planlama, kaynak yönetimi ve 3 hat koordinasyonu (İlke 9–12)' },
+            { domain: 'Alan V: İç Denetim Hizmetlerinin Yürütülmesi', desc: 'Görev planlama, saha kanıtları, raporlama ve izleme (İlke 13–15)' },
+        ].map((d) => {
+            const prefix = d.domain.split(':')[0];
+            const mappedCount = checklistItems.filter((c) => c.kategori.startsWith(prefix)).length;
+            return {
+                ...d,
+                checklistPrinciplesCount: mappedCount,
+                status: mappedCount > 0 || prefix === 'Alan I' ? 'Uyumlu' : 'Eksik Liste',
+            };
+        });
+
+        const giasSeededCount = checklistItems.filter((c) => c.kontrolMetni.includes('[GIAS İlke')).length;
+
+        return {
+            year,
+            assuranceOpinion,
+            metrics: {
+                totalAudits: audits.length,
+                completedAudits,
+                totalFindings: findings.length,
+                openCriticalFindings,
+                openHighFindings,
+                recurringFindings,
+                completedReviews: completedReviews.length,
+                qaipPassRate,
+                totalAssessments: assessments.length,
+                giasSeededCount,
+            },
+            domains,
+        };
     }
 }

@@ -9,13 +9,15 @@ import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import WorkflowStepper from '@/components/ui/WorkflowStepper';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import TableActions from '@/components/ui/TableActions';
 import ConfirmModal from '@/components/ConfirmModal';
 import PersonCell from '@/components/ui/PersonCell';
@@ -55,6 +57,7 @@ function ControlConciliationPageContent() {
     // State
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
+    const [onlyPendingResponse, setOnlyPendingResponse] = useState(false);
     const [selectedSeverity, setSelectedSeverity] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -221,6 +224,7 @@ function ControlConciliationPageContent() {
     const clearFilters = () => {
         setSearchTerm('');
         setSelectedStatus([]);
+        setOnlyPendingResponse(false);
         setSelectedSeverity([]);
     };
 
@@ -232,12 +236,13 @@ function ControlConciliationPageContent() {
 
         const matchesSearch = title.toLowerCase().includes(q) || code.toLowerCase().includes(q) || unit.toLowerCase().includes(q);
         const matchesStatus = selectedStatus.length === 0 || selectedStatus.includes(d.status);
+        const matchesPending = !onlyPendingResponse || (d.unitResponse === 'BEKLEMEDE' && d.status === 'Mutabakata Gönderildi');
         const matchesSeverity = selectedSeverity.length === 0 || selectedSeverity.includes(d.severity);
 
-        return matchesSearch && matchesStatus && matchesSeverity;
+        return matchesSearch && matchesStatus && matchesPending && matchesSeverity;
     });
 
-    const isFiltered = searchTerm !== '' || selectedStatus.length > 0 || selectedSeverity.length > 0;
+    const isFiltered = searchTerm !== '' || selectedStatus.length > 0 || onlyPendingResponse || selectedSeverity.length > 0;
     const paginatedItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     const getStageStep = (d: any) => {
@@ -331,24 +336,57 @@ function ControlConciliationPageContent() {
                     value={deficienciesList.filter(d => d.status === 'Mutabakata Gönderildi').length}
                     icon={Send}
                     color="blue"
+                    active={!onlyPendingResponse && selectedStatus.length === 1 && selectedStatus[0] === 'Mutabakata Gönderildi'}
+                    onClick={() => {
+                        if (!onlyPendingResponse && selectedStatus.length === 1 && selectedStatus[0] === 'Mutabakata Gönderildi') {
+                            setSelectedStatus([]);
+                        } else {
+                            setOnlyPendingResponse(false);
+                            setSelectedStatus(['Mutabakata Gönderildi']);
+                        }
+                    }}
                 />
                 <StatCard
                     title="Birim Yanıtı Bekleyen"
                     value={deficienciesList.filter(d => d.unitResponse === 'BEKLEMEDE' && d.status === 'Mutabakata Gönderildi').length}
                     icon={Clock}
                     color="amber"
+                    active={onlyPendingResponse}
+                    onClick={() => {
+                        if (onlyPendingResponse) {
+                            setOnlyPendingResponse(false);
+                            setSelectedStatus([]);
+                        } else {
+                            setOnlyPendingResponse(true);
+                            setSelectedStatus(['Mutabakata Gönderildi']);
+                        }
+                    }}
                 />
                 <StatCard
                     title="Tebliğ Edilen & Aksiyonda"
                     value={deficienciesList.filter(d => d.status === 'Tebliğ Edildi' || d.status === 'Aksiyonda').length}
                     icon={ShieldCheck}
                     color="indigo"
+                    active={!onlyPendingResponse && selectedStatus.length === 2 && selectedStatus.includes('Tebliğ Edildi') && selectedStatus.includes('Aksiyonda')}
+                    onClick={() => {
+                        setOnlyPendingResponse(false);
+                        setSelectedStatus(
+                            selectedStatus.length === 2 && selectedStatus.includes('Tebliğ Edildi') && selectedStatus.includes('Aksiyonda')
+                                ? []
+                                : ['Tebliğ Edildi', 'Aksiyonda']
+                        );
+                    }}
                 />
                 <StatCard
                     title="Kapanan Eksiklikler"
                     value={deficienciesList.filter(d => d.status === 'Kapalı').length}
                     icon={CheckCircle2}
                     color="emerald"
+                    active={!onlyPendingResponse && selectedStatus.length === 1 && selectedStatus[0] === 'Kapalı'}
+                    onClick={() => {
+                        setOnlyPendingResponse(false);
+                        setSelectedStatus(selectedStatus.length === 1 && selectedStatus[0] === 'Kapalı' ? [] : ['Kapalı']);
+                    }}
                 />
             </div>
 
@@ -400,34 +438,30 @@ function ControlConciliationPageContent() {
                 }
             />
 
-            {/* Table or EmptyState */}
-            {filtered.length === 0 && !loading ? (
-                <EmptyState
-                    icon={Scale}
-                    title="Mutabakat Kaydı Bulunamadı"
-                    description={isFiltered ? 'Arama kriterlerinize uygun kontrol eksikliği kaydı bulunamadı. Filtreleri temizleyebilirsiniz.' : 'Sistemde henüz kayıtlı mutabakat veya tebliğ süreci bulunmuyor.'}
-                    action={isFiltered ? { label: 'Filtreleri Temizle', onClick: clearFilters } : undefined}
+            {/* Table */}
+            <div className="space-y-4">
+                <DataTable
+                    data={paginatedItems}
+                    columns={columns}
+                    loading={loading}
+                    rowKey="id"
+                    searchTerm={searchTerm}
+                    hasActiveFilters={isFiltered}
+                    onClearFilters={clearFilters}
+                    emptyIcon={Scale}
+                    emptyTitle="Mutabakat Kaydı Bulunamadı"
+                    emptyDescription="Sistemde henüz kayıtlı mutabakat veya tebliğ süreci bulunmuyor."
+                    onRowClick={(row) => { setSelectedDeficiency(row); setShowDetailModal(true); }}
                 />
-            ) : (
-                <div className="space-y-4">
-                    <DataTable
-                        data={paginatedItems}
-                        columns={columns}
-                        loading={loading}
-                        rowKey="id"
-                        searchTerm={searchTerm}
-                        hasActiveFilters={isFiltered}
-                        onClearFilters={clearFilters}
-                        onRowClick={(row) => { setSelectedDeficiency(row); setShowDetailModal(true); }}
-                    />
+                {filtered.length > 0 && (
                     <Pagination
                         currentPage={currentPage}
                         totalItems={filtered.length}
                         itemsPerPage={pageSize}
                         onPageChange={setCurrentPage}
                     />
-                </div>
-            )}
+                )}
+            </div>
 
             {/* Detail & Stage Tracker Modal */}
             {showDetailModal && selectedDeficiency && (
@@ -441,42 +475,60 @@ function ControlConciliationPageContent() {
                         </div>
                     }
                     size="lg"
+                    footer={
+                        <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
+                            {isControlStaff && (selectedDeficiency.status === 'Taslak' || selectedDeficiency.status === 'Açık') && (
+                                <Button variant="primary" size="sm" onClick={() => handleSendToConciliation(selectedDeficiency.id)} disabled={submitting}>
+                                    Mutabakata Gönder
+                                </Button>
+                            )}
+
+                            {isControlStaff && (['Uzlaşıldı', 'Uyuşmazlık'].includes(selectedDeficiency.status) || (selectedDeficiency.status === 'Mutabakata Gönderildi' && selectedDeficiency.unitResponse && selectedDeficiency.unitResponse !== 'BEKLEMEDE')) && (
+                                <Button variant="primary" size="sm" onClick={() => setShowDecisionModal(true)}>
+                                    Mutabakat Kararı Ver
+                                </Button>
+                            )}
+
+                            {isControlStaff && ['Uzlaşıldı', 'Uyuşmazlık', 'Üst Yönetim Değerlendirmesinde', 'Mutabakata Gönderildi'].includes(selectedDeficiency.status) && selectedDeficiency.status !== 'Tebliğ Edildi' && selectedDeficiency.status !== 'Kapalı' && (
+                                <Button variant="secondary" size="sm" onClick={() => handleOfficiallyNotify(selectedDeficiency.id)} disabled={submitting}>
+                                    Resmen Tebliğ Et
+                                </Button>
+                            )}
+
+                            {selectedDeficiency.status !== 'Kapalı' && (
+                                <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
+                                    Kanıt Yükle
+                                </Button>
+                            )}
+                        </ModalFooter>
+                    }
                 >
                     <div className="space-y-6">
                         {/* Stage Stepper */}
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                            <h4 className="text-xs font-bold text-slate-700 mb-3">
-                                İş Akış Aşamaları & İzlenebilirlik
-                            </h4>
-                            <div className="grid grid-cols-6 gap-2 text-center text-[11px]">
-                                {[
-                                    { stage: 'Taslak', step: 0, detail: (selectedDeficiency.created_at || selectedDeficiency.createdAt) ? <DateDisplay date={selectedDeficiency.created_at || selectedDeficiency.createdAt} /> : '-' },
-                                    { stage: 'Mutabakat', step: 1, detail: selectedDeficiency.sentToUnitAt ? <DateDisplay date={selectedDeficiency.sentToUnitAt} /> : 'Bekliyor' },
-                                    { stage: 'Karar', step: 2, detail: selectedDeficiency.conciliationStatus || 'Karar Bekliyor' },
-                                    { stage: 'Tebliğ', step: 3, detail: selectedDeficiency.notifiedAt ? <DateDisplay date={selectedDeficiency.notifiedAt} /> : 'Yapılmadı' },
-                                    { stage: 'Aksiyonda', step: 4, detail: selectedDeficiency.status === 'Aksiyonda' ? 'Aksiyon Sürüyor' : '-' },
-                                    { stage: 'Kapalı', step: 5, detail: selectedDeficiency.closedAt ? <DateDisplay date={selectedDeficiency.closedAt} /> : '-' }
-                                ].map((item, idx) => {
-                                    const currentStep = getStageStep(selectedDeficiency);
-                                    const isDone = currentStep >= item.step;
-                                    const isCurrent = currentStep === item.step;
-                                    return (
-                                        <div key={idx} className={`p-2 rounded-lg border ${isCurrent ? 'bg-teal-50 border-teal-300 text-teal-900 font-bold' : isDone ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-white border-slate-200 text-slate-400'}`}>
-                                            <div className="text-[10px]">{item.stage}</div>
-                                            <div className="mt-1 tabular-nums text-[10px]">{item.detail}</div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
+                        <WorkflowStepper
+                            variant="cards"
+                            title="İş Akış Aşamaları ve İzlenebilirlik"
+                            currentIndex={getStageStep(selectedDeficiency)}
+                            steps={[
+                                { label: 'Taslak', detail: (selectedDeficiency.created_at || selectedDeficiency.createdAt) ? <DateDisplay date={selectedDeficiency.created_at || selectedDeficiency.createdAt} /> : '-' },
+                                { label: 'Mutabakat', detail: selectedDeficiency.sentToUnitAt ? <DateDisplay date={selectedDeficiency.sentToUnitAt} /> : 'Bekliyor' },
+                                { label: 'Karar', detail: selectedDeficiency.conciliationStatus || 'Karar Bekliyor' },
+                                { label: 'Tebliğ', detail: selectedDeficiency.notifiedAt ? <DateDisplay date={selectedDeficiency.notifiedAt} /> : 'Yapılmadı' },
+                                { label: 'Aksiyonda', detail: selectedDeficiency.status === 'Aksiyonda' ? 'Aksiyon Sürüyor' : '-' },
+                                { label: 'Kapalı', detail: selectedDeficiency.closedAt ? <DateDisplay date={selectedDeficiency.closedAt} /> : '-' }
+                            ]}
+                        />
 
                         {/* Def Details Grid */}
-                        <div className="grid grid-cols-2 gap-4 text-xs bg-white p-4 rounded-xl border border-slate-200">
-                            <div><strong>Sorumlu Birim:</strong> {selectedDeficiency.responsibleUnit || selectedDeficiency.control?.department || '-'}</div>
-                            <div><strong>Önem Düzeyi:</strong> <StatusBadge type="risk" value={selectedDeficiency.severity} /></div>
-                            <div><strong>Durum:</strong> <StatusBadge type="status" value={selectedDeficiency.status} /></div>
-                            <div><strong>Birim Yanıtı:</strong> <StatusBadge type="status" value={selectedDeficiency.unitResponse || 'BEKLEMEDE'} /></div>
-                        </div>
+                        <DetailMetaGrid
+                            columns={2}
+                            items={[
+                                { label: 'Sorumlu Birim', value: selectedDeficiency.responsibleUnit || selectedDeficiency.control?.department || '-' },
+                                { label: 'Önem Düzeyi', value: <StatusBadge type="risk" value={selectedDeficiency.severity} /> },
+                                { label: 'Durum', value: <StatusBadge type="status" value={selectedDeficiency.status} /> },
+                                { label: 'Birim Yanıtı', value: <StatusBadge type="status" value={selectedDeficiency.unitResponse || 'BEKLEMEDE'} /> },
+                            ]}
+                        />
 
                         {/* Unit Response Rationale */}
                         {selectedDeficiency.unitResponseReason && (
@@ -510,33 +562,6 @@ function ControlConciliationPageContent() {
                                 </div>
                             </div>
                         )}
-
-                        {/* Workflow Action Buttons */}
-                        <div className="flex items-center justify-end gap-3 pt-4 border-t">
-                            {isControlStaff && (selectedDeficiency.status === 'Taslak' || selectedDeficiency.status === 'Açık') && (
-                                <Button variant="primary" size="sm" onClick={() => handleSendToConciliation(selectedDeficiency.id)} disabled={submitting}>
-                                    Mutabakata Gönder
-                                </Button>
-                            )}
-
-                            {isControlStaff && (['Uzlaşıldı', 'Uyuşmazlık'].includes(selectedDeficiency.status) || (selectedDeficiency.status === 'Mutabakata Gönderildi' && selectedDeficiency.unitResponse && selectedDeficiency.unitResponse !== 'BEKLEMEDE')) && (
-                                <Button variant="primary" size="sm" onClick={() => setShowDecisionModal(true)}>
-                                    Mutabakat Kararı Ver
-                                </Button>
-                            )}
-
-                            {isControlStaff && ['Uzlaşıldı', 'Uyuşmazlık', 'Üst Yönetim Değerlendirmesinde', 'Mutabakata Gönderildi'].includes(selectedDeficiency.status) && selectedDeficiency.status !== 'Tebliğ Edildi' && selectedDeficiency.status !== 'Kapalı' && (
-                                <Button variant="secondary" size="sm" onClick={() => handleOfficiallyNotify(selectedDeficiency.id)} disabled={submitting}>
-                                    Resmen Tebliğ Et
-                                </Button>
-                            )}
-
-                            {selectedDeficiency.status !== 'Kapalı' && (
-                                <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                    Kanıt Yükle
-                                </Button>
-                            )}
-                        </div>
 
                         {/* Evidence List & Approval */}
                         {selectedDeficiency.evidences && selectedDeficiency.evidences.length > 0 && (
@@ -574,38 +599,35 @@ function ControlConciliationPageContent() {
                     onClose={() => setShowDecisionModal(false)}
                     title="İç Kontrol Mutabakat Kararı"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowDecisionModal(false)}
+                            onSubmit={handleDecideConciliation}
+                            submitText={submitting ? 'Kaydediliyor...' : 'Kararı Kaydet'}
+                            loading={submitting}
+                        />
+                    }
                 >
                     <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Karar Türü *</label>
-                            <CustomSelect
-                                value={decisionType}
-                                onChange={(val) => setDecisionType(val as any)}
-                                options={[
-                                    { value: 'UZLASILDI', label: 'Uzlaşıldı (Mutabık Kalındı)' },
-                                    { value: 'UST_YONETIM', label: 'Uyuşmazlık (Üst Yönetime Sevk)' }
-                                ]}
-                            />
-                        </div>
+                        <CustomSelect
+                            label="Karar Türü"
+                            required
+                            value={decisionType}
+                            onChange={(val) => setDecisionType(val as any)}
+                            options={[
+                                { value: 'UZLASILDI', label: 'Uzlaşıldı (Mutabık Kalındı)' },
+                                { value: 'UST_YONETIM', label: 'Uyuşmazlık (Üst Yönetime Sevk)' }
+                            ]}
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Karar Gerekçesi {decisionType === 'UST_YONETIM' && '*'}
-                            </label>
-                            <FormTextarea
-                                value={decisionReason}
-                                onChange={(e) => setDecisionReason(e.target.value)}
-                                placeholder="Karar açıklamasını ve görüşlerinizi yazınız..."
-                                rows={3}
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowDecisionModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleDecideConciliation} disabled={submitting}>
-                                {submitting ? 'Kaydediliyor...' : 'Kararı Kaydet'}
-                            </Button>
-                        </div>
+                        <FormTextarea
+                            label="Karar Gerekçesi"
+                            required={decisionType === 'UST_YONETIM'}
+                            value={decisionReason}
+                            onChange={(e) => setDecisionReason(e.target.value)}
+                            placeholder="Karar açıklamasını ve görüşlerinizi yazınız..."
+                            rows={3}
+                        />
                     </div>
                 </Modal>
             )}
@@ -617,44 +639,41 @@ function ControlConciliationPageContent() {
                     onClose={() => setShowUploadModal(false)}
                     title="Aksiyon / Test Kanıtı Yükle"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowUploadModal(false)}
+                            onSubmit={handleUploadEvidence}
+                            submitText={submitting ? 'Yükleniyor...' : 'Kanıtı Kaydet'}
+                            loading={submitting}
+                        />
+                    }
                 >
                     <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Adı *</label>
-                            <FormInput
-                                type="text"
-                                value={evidenceFileName}
-                                onChange={(e) => setEvidenceFileName(e.target.value)}
-                                placeholder="Örn: Prosedür_Revizyon_Onayı.pdf"
-                            />
-                        </div>
+                        <FormInput
+                            label="Dosya Adı"
+                            required
+                            type="text"
+                            value={evidenceFileName}
+                            onChange={(e) => setEvidenceFileName(e.target.value)}
+                            placeholder="Örn: Prosedür_Revizyon_Onayı.pdf"
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kanıt Açıklaması *</label>
-                            <FormTextarea
-                                value={evidenceDesc}
-                                onChange={(e) => setEvidenceDesc(e.target.value)}
-                                placeholder="Giderilen eksiklik ve tamamlanan aksiyon detayları..."
-                                rows={3}
-                            />
-                        </div>
+                        <FormTextarea
+                            label="Kanıt Açıklaması"
+                            required
+                            value={evidenceDesc}
+                            onChange={(e) => setEvidenceDesc(e.target.value)}
+                            placeholder="Giderilen eksiklik ve tamamlanan aksiyon detayları..."
+                            rows={3}
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Yolu / Bağlantı</label>
-                            <FormInput
-                                type="text"
-                                value={evidenceFilePath}
-                                onChange={(e) => setEvidenceFilePath(e.target.value)}
-                                placeholder="/uploads/evidences/file.pdf"
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowUploadModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleUploadEvidence} disabled={submitting}>
-                                {submitting ? 'Yükleniyor...' : 'Kanıtı Kaydet'}
-                            </Button>
-                        </div>
+                        <FormInput
+                            label="Dosya Yolu / Bağlantı"
+                            type="text"
+                            value={evidenceFilePath}
+                            onChange={(e) => setEvidenceFilePath(e.target.value)}
+                            placeholder="/uploads/evidences/file.pdf"
+                        />
                     </div>
                 </Modal>
             )}
@@ -666,6 +685,15 @@ function ControlConciliationPageContent() {
                     onClose={() => setShowApprovalModal(false)}
                     title="Kanıt Değerlendirme Kararı"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowApprovalModal(false)}
+                            onSubmit={handleApproveEvidence}
+                            submitText={submitting ? 'İşleniyor...' : 'Kararı Onayla'}
+                            loading={submitting}
+                            disabled={selectedEvidence.uploadedById === user?.id}
+                        />
+                    }
                 >
                     <div className="space-y-4">
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
@@ -682,40 +710,27 @@ function ControlConciliationPageContent() {
                             </div>
                         )}
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Onay Kararı *</label>
-                            <CustomSelect
-                                value={approvalStatus}
-                                onChange={(val) => setApprovalStatus(val as any)}
-                                options={[
-                                    { value: 'ONAYLANDI', label: 'Onayla & Eksikliği Kapat' },
-                                    { value: 'REDDEDILDI', label: 'Reddet (Yetersiz Kanıt)' }
-                                ]}
-                            />
-                        </div>
+                        <CustomSelect
+                            label="Onay Kararı"
+                            required
+                            value={approvalStatus}
+                            onChange={(val) => setApprovalStatus(val as any)}
+                            options={[
+                                { value: 'ONAYLANDI', label: 'Onayla & Eksikliği Kapat' },
+                                { value: 'REDDEDILDI', label: 'Reddet (Yetersiz Kanıt)' }
+                            ]}
+                        />
 
                         {approvalStatus === 'REDDEDILDI' && (
-                            <div>
-                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Red Gerekçesi *</label>
-                                <FormTextarea
-                                    value={rejectionReason}
-                                    onChange={(e) => setRejectionReason(e.target.value)}
-                                    placeholder="Kanıtın neden yetersiz olduğunu yazınız..."
-                                    rows={3}
-                                />
-                            </div>
+                            <FormTextarea
+                                label="Red Gerekçesi"
+                                required
+                                value={rejectionReason}
+                                onChange={(e) => setRejectionReason(e.target.value)}
+                                placeholder="Kanıtın neden yetersiz olduğunu yazınız..."
+                                rows={3}
+                            />
                         )}
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowApprovalModal(false)}>İptal</Button>
-                            <Button
-                                variant="primary"
-                                onClick={handleApproveEvidence}
-                                disabled={submitting || selectedEvidence.uploadedById === user?.id}
-                            >
-                                {submitting ? 'İşleniyor...' : 'Kararı Onayla'}
-                            </Button>
-                        </div>
                     </div>
                 </Modal>
             )}

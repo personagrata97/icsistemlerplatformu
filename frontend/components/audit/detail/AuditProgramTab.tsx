@@ -235,7 +235,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
     return (
         <div className="space-y-5">
             {/* Header */}
-            <div className="card !p-0 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                 <SectionHeader
                     title="Denetim Programı ve Test Adımları"
                     subtitle="Saha çalışmasında uygulanacak denetim prosedürleri ve test adımlarının takibi"
@@ -254,7 +254,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
             {/* Programs List */}
             {programs.length > 0 ? (
                 programs.map((program: any, pIdx: number) => (
-                    <div key={program.id} className="card !p-0 shadow-sm overflow-hidden">
+                    <div key={program.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                         <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
                             <div className="flex items-center gap-3">
                                 <span className="w-7 h-7 rounded-lg bg-primary text-white flex items-center justify-center font-bold text-xs">
@@ -432,7 +432,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                     </div>
                 ))
             ) : (
-                <div className="card shadow-sm">
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
                     <EmptyState
                         icon={ListChecks}
                         title="Henüz Denetim Programı Tanımlanmadı"
@@ -460,10 +460,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
             >
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Program Başlığı *
-                        </label>
-                        <FormInput
+                        <FormInput label="Program Başlığı" required
                             type="text"
                             value={programBaslik}
                             onChange={e => setProgramBaslik(e.target.value)}
@@ -472,10 +469,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Açıklama / Amaç
-                        </label>
-                        <FormTextarea
+                        <FormTextarea label="Açıklama / Amaç"
                             rows={3}
                             value={programAciklama}
                             onChange={e => setProgramAciklama(e.target.value)}
@@ -484,10 +478,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Sorumlu Müfettiş
-                        </label>
-                        <CustomSelect
+                        <CustomSelect label="Sorumlu Müfettiş"
                             value={programSorumluId}
                             onChange={(val) => setProgramSorumluId(val as string)}
                             options={allStaff.map(s => ({ value: s.id, label: s.name || s.displayName }))}
@@ -516,10 +507,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
             >
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Test Adımı Açıklaması *
-                        </label>
-                        <FormTextarea
+                        <FormTextarea label="Test Adımı Açıklaması" required
                             rows={2}
                             value={stepTestAdimi}
                             onChange={e => setStepTestAdimi(e.target.value)}
@@ -528,10 +516,8 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Test Yöntemi (Sorgulama, Örnekleme vb.)
-                        </label>
-                        <FormInput
+                        <FormInput label="Test Yöntemi"
+                            helperText="Sorgulama, örnekleme, gözlem vb."
                             type="text"
                             value={stepYontem}
                             onChange={e => setStepYontem(e.target.value)}
@@ -540,10 +526,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Beklenen Kanıt / Belge
-                        </label>
-                        <FormInput
+                        <FormInput label="Beklenen Kanıt / Belge"
                             type="text"
                             value={stepBeklenenKanit}
                             onChange={e => setStepBeklenenKanit(e.target.value)}
@@ -572,10 +555,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
             >
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Test Durumu *
-                        </label>
-                        <CustomSelect
+                        <CustomSelect label="Test Durumu"
                             value={stepDurum}
                             onChange={(val) => setStepDurum(val as string)}
                             options={[
@@ -588,10 +568,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Test Sonucu / Tespiti
-                        </label>
-                        <FormTextarea
+                        <FormTextarea label="Test Sonucu / Tespiti"
                             rows={4}
                             value={stepSonuc}
                             onChange={e => setStepSonuc(e.target.value)}

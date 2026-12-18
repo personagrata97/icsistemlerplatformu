@@ -1,15 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import {
     Briefcase,
     GraduationCap,
     TrendingUp,
     ShieldCheck,
-    KeyRound,
     Plus,
     Trash2,
-    Download,
+    Printer,
     Save,
     User,
 } from 'lucide-react';
@@ -25,7 +25,8 @@ import Checkbox from '@/components/ui/Checkbox';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import { useToast } from '@/components/Toast';
 import { profileApi, type ProfileWorkspaceData } from '@/lib/profile-api';
-import { exportPersonalCvPdf } from '@/lib/profile-cv-pdf';
+import { auditApi } from '@/lib/audit-api';
+import ResumeReasonModal from '@/components/shared/ResumeReasonModal';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 export function ProfileCvSecurityTab({
@@ -35,6 +36,7 @@ export function ProfileCvSecurityTab({
     workspace: ProfileWorkspaceData;
     onRefresh: () => Promise<void>;
 }) {
+    const pathname = usePathname();
     const { showToast } = useToast();
     const p = workspace.profile;
 
@@ -45,7 +47,7 @@ export function ProfileCvSecurityTab({
         skills: (p.skills || []).join(', '),
     });
     const [savingProfile, setSavingProfile] = useState(false);
-    const [exportingPdf, setExportingPdf] = useState(false);
+    const [isResumeReasonOpen, setIsResumeReasonOpen] = useState(false);
 
     // Deneyim & Öğrenim modalları
     const [showExpModal, setShowExpModal] = useState(false);
@@ -72,16 +74,37 @@ export function ProfileCvSecurityTab({
     const [indForm, setIndForm] = useState({
         declarationType: 'Yıllık',
         year: String(new Date().getFullYear()),
+        auditId: '',
         hasConflict: false,
         hasFinancialLink: false,
         hasFamilyLink: false,
         hasPreviousRole: false,
         conflictDetails: '',
     });
+    const [availableAudits, setAvailableAudits] = useState<{ id: string; auditCode?: string; title: string }[]>([]);
 
-    // Parola değiştirme
-    const [pwdForm, setPwdForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    const [changingPwd, setChangingPwd] = useState(false);
+    useEffect(() => {
+        if (!showIndModal || workspace.module !== 'audit') return;
+        let cancelled = false;
+        auditApi.getAudits({ page: 1, pageSize: 100 })
+            .then((res: any) => {
+                if (cancelled) return;
+                const raw = Array.isArray(res) ? res : (Array.isArray(res?.items) ? res.items : []);
+                if (raw.length > 0) {
+                    setAvailableAudits(raw.map((a: any) => ({ id: a.id, auditCode: a.auditCode || a.code, title: a.title })));
+                } else {
+                    setAvailableAudits((workspace.moduleData.tasks || []).map((t: any) => ({ id: t.id, auditCode: t.code, title: t.title })));
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setAvailableAudits((workspace.moduleData.tasks || []).map((t: any) => ({ id: t.id, auditCode: t.code, title: t.title })));
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [showIndModal, workspace.module, workspace.moduleData.tasks]);
 
     const showIndependence = workspace.module === 'audit' || workspace.module === 'control';
 
@@ -100,18 +123,6 @@ export function ProfileCvSecurityTab({
             showToast(getUserErrorMessage(err, 'Profil bilgileri güncellenemedi.'), 'error');
         } finally {
             setSavingProfile(false);
-        }
-    };
-
-    const handleDownloadCv = async () => {
-        setExportingPdf(true);
-        try {
-            await exportPersonalCvPdf(workspace);
-            showToast('Kurumsal antetli Özgeçmiş (PDF) indirildi.', 'success');
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'Özgeçmiş PDF oluşturulamadı.'), 'error');
-        } finally {
-            setExportingPdf(false);
         }
     };
 
@@ -186,11 +197,16 @@ export function ProfileCvSecurityTab({
     const handleCreateIndependence = async (e: React.FormEvent) => {
         e.preventDefault();
         if (submitting) return;
+        if (indForm.declarationType === 'Görev Bazlı' && !indForm.auditId && availableAudits.length > 0) {
+            showToast('Görev bazlı beyan için ilgili denetimi seçmeniz gerekmektedir.', 'warning');
+            return;
+        }
         setSubmitting(true);
         try {
             await profileApi.createIndependence({
                 declarationType: indForm.declarationType,
                 year: Number(indForm.year) || new Date().getFullYear(),
+                auditId: indForm.declarationType === 'Görev Bazlı' ? (indForm.auditId || undefined) : undefined,
                 hasConflict: indForm.hasConflict,
                 hasFinancialLink: indForm.hasFinancialLink,
                 hasFamilyLink: indForm.hasFamilyLink,
@@ -202,6 +218,7 @@ export function ProfileCvSecurityTab({
             setIndForm({
                 declarationType: 'Yıllık',
                 year: String(new Date().getFullYear()),
+                auditId: '',
                 hasConflict: false,
                 hasFinancialLink: false,
                 hasFamilyLink: false,
@@ -216,23 +233,7 @@ export function ProfileCvSecurityTab({
         }
     };
 
-    const handleChangePassword = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (pwdForm.newPassword !== pwdForm.confirmPassword) {
-            showToast('Yeni parola ve tekrar alanı birbiriyle eşleşmiyor.', 'error');
-            return;
-        }
-        setChangingPwd(true);
-        try {
-            const res = await profileApi.changePassword(pwdForm.currentPassword, pwdForm.newPassword);
-            showToast(res.message || 'Parolanız başarıyla güncellendi.', 'success');
-            setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'Parola değiştirilemedi.'), 'error');
-        } finally {
-            setChangingPwd(false);
-        }
-    };
+    const hasConflictSelected = indForm.hasFinancialLink || indForm.hasFamilyLink || indForm.hasPreviousRole;
 
     return (
         <div className="space-y-5">
@@ -243,8 +244,14 @@ export function ProfileCvSecurityTab({
                     subtitle="İletişim, özet ve yetkinlik bilgileri"
                     icon={User}
                     rightContent={
-                        <Button type="button" variant="primary" size="sm" leftIcon={<Download size={14} />} isLoading={exportingPdf} onClick={handleDownloadCv}>
-                            Özgeçmiş PDF İndir
+                        <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            leftIcon={<Printer size={14} />}
+                            onClick={() => setIsResumeReasonOpen(true)}
+                        >
+                            Özgeçmiş PDF
                         </Button>
                     }
                 />
@@ -255,7 +262,7 @@ export function ProfileCvSecurityTab({
                             <span className="font-bold text-slate-800">{p.registerNumber || '-'}</span>
                         </div>
                         <div>
-                            <span className="text-slate-400 block">Unvan (Salt Okunur)</span>
+                            <span className="text-slate-400 block">Ünvan (Salt Okunur)</span>
                             <span className="font-bold text-slate-800">{p.title || '-'}</span>
                         </div>
                         <div>
@@ -270,7 +277,7 @@ export function ProfileCvSecurityTab({
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                         <FormInput
                             label="Telefon Numarası"
                             value={profileForm.phoneNumber}
@@ -278,7 +285,8 @@ export function ProfileCvSecurityTab({
                             placeholder="05XX XXX XX XX"
                         />
                         <FormInput
-                            label="Yetkinlikler / Uzmanlıklar (virgülle ayırın)"
+                            label="Yetkinlikler / Uzmanlıklar"
+                            helperText="Virgülle ayırarak giriniz"
                             value={profileForm.skills}
                             onChange={(e) => setProfileForm({ ...profileForm, skills: e.target.value })}
                             placeholder="Örn: İç Denetim, 6361 Mevzuatı, MASAK, Veri Analizi"
@@ -392,12 +400,14 @@ export function ProfileCvSecurityTab({
                     data={workspace.cv.promotions}
                     rowKey={(r: any) => r.id}
                     columns={[
-                        { key: 'promotionDate', header: 'Tarih', width: '125px', sortable: true, render: (r: any) => <DateDisplay date={r.promotionDate} /> },
+                        { key: 'promotionDate', header: 'Tarih', width: '125px', sortable: true, render: (r: any) => <DateDisplay date={r.promotionDate}/> },
                         { key: 'type', header: 'İşlem Türü', sortable: true, render: (r: any) => <StatusBadge value={r.type || 'Terfi'} size="sm" /> },
-                        { key: 'title', header: 'Yeni Unvan', sortable: true, align: 'left', render: (r: any) => <span className="text-xs font-bold text-slate-800">{r.title}</span> },
+                        { key: 'title', header: 'Yeni Ünvan', sortable: true, align: 'left', render: (r: any) => <span className="text-xs font-bold text-slate-800">{r.title}</span> },
                         { key: 'department', header: 'Birim', sortable: true, render: (r: any) => <span className="text-xs text-slate-600">{r.department || '-'}</span> },
                         { key: 'notes', header: 'Not', align: 'left', render: (r: any) => <span className="text-xs text-slate-500">{r.notes || '-'}</span> },
                     ]}
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
 
@@ -408,7 +418,7 @@ export function ProfileCvSecurityTab({
                     description="Yıllık ve görev bazlı bağımsızlık beyan kayıtları"
                     icon={ShieldCheck}
                     rightElement={
-                        <Button type="button" variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowIndModal(true)}>
+                        <Button type="button" variant="primary" size="sm" leftIcon={<Plus size={14}/>} onClick={() => setShowIndModal(true)}>
                             Yeni Beyan İmzala
                         </Button>
                     }
@@ -417,55 +427,56 @@ export function ProfileCvSecurityTab({
                     emptyTitle="Henüz imzalanmış bağımsızlık beyanınız bulunmuyor."
                     emptyDescription="Yıllık veya görev bazlı bağımsızlık beyanı imzaladığınızda burada görünecektir."
                     columns={[
-                        { key: 'year', header: 'Yıl / Tür', sortable: true, align: 'left', render: (r: any) => <span className="text-xs font-semibold text-slate-800 tabular-nums">{r.year || '-'} • {r.declarationType}</span> },
-                        { key: 'audit', header: 'Kapsam', align: 'left', render: (r: any) => <span className="text-xs text-slate-600">{r.audit ? `${r.audit.auditCode || ''} ${r.audit.title}` : 'Yıllık Genel Beyan'}</span> },
-                        { key: 'hasConflict', header: 'Çıkar Çatışması', sortable: true, render: (r: any) => <StatusBadge value={r.hasConflict ? 'Riskli' : 'Uyumlu'} size="sm" /> },
+                        {
+                            key: 'year',
+                            header: 'Yıl / Tür',
+                            sortable: true,
+                            align: 'left',
+                            sortValue: (r: any) => `${r.year || 0}-${r.declarationType || ''}`,
+                            render: (r: any) => <span className="text-xs font-semibold text-slate-800 tabular-nums">{r.year || '-'} • {r.declarationType}</span>,
+                        },
+                        {
+                            key: 'audit',
+                            header: 'Kapsam',
+                            sortable: true,
+                            align: 'left',
+                            sortValue: (r: any) => (
+                                r.audit
+                                    ? `${r.audit.auditCode ? `${r.audit.auditCode} — ` : ''}${r.audit.title}`
+                                    : r.declarationType === 'Görev Bazlı'
+                                      ? 'Görev Bazlı Beyan'
+                                      : 'Yıllık Genel Beyan'
+                            ),
+                            render: (r: any) => (
+                                <span className="text-xs text-slate-600">
+                                    {r.audit
+                                        ? `${r.audit.auditCode ? `${r.audit.auditCode} — ` : ''}${r.audit.title}`
+                                        : r.declarationType === 'Görev Bazlı'
+                                          ? 'Görev Bazlı Beyan'
+                                          : 'Yıllık Genel Beyan'}
+                                </span>
+                            ),
+                        },
+                        {
+                            key: 'hasConflict',
+                            header: 'Çıkar Çatışması',
+                            sortable: true,
+                            sortValue: (r: any) => (r.hasConflict ? 1 : 0),
+                            render: (r: any) => <StatusBadge value={r.hasConflict ? 'Riskli' : 'Uyumlu'} size="sm" />,
+                        },
                         { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
-                        { key: 'declaredAt', header: 'Beyan Tarihi', sortable: true, render: (r: any) => r.declaredAt ? <DateDisplay date={r.declaredAt} /> : '-' },
+                        {
+                            key: 'declaredAt',
+                            header: 'Beyan Tarihi',
+                            sortable: true,
+                            sortValue: (r: any) => r.declaredAt || '',
+                            render: (r: any) => r.declaredAt ? <DateDisplay date={r.declaredAt} /> : '-',
+                        },
                     ]}
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
-
-            {/* 5. Hesap Güvenliği & Parola Değiştirme */}
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-                <SectionHeader
-                    title="Hesap Güvenliği"
-                    subtitle={p.isAdUser ? 'Hesap Active Directory üzerinden yönetilmektedir' : 'Parola değişikliği ve hesap erişim güvenliği'}
-                    icon={KeyRound}
-                />
-                {!p.isAdUser && (
-                    <form onSubmit={handleChangePassword} className="p-5 space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <FormInput
-                                label="Mevcut Parola"
-                                type="password"
-                                value={pwdForm.currentPassword}
-                                onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
-                                required
-                            />
-                            <FormInput
-                                label="Yeni Parola"
-                                type="password"
-                                value={pwdForm.newPassword}
-                                onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
-                                required
-                            />
-                            <FormInput
-                                label="Yeni Parola (Tekrar)"
-                                type="password"
-                                value={pwdForm.confirmPassword}
-                                onChange={(e) => setPwdForm({ ...pwdForm, confirmPassword: e.target.value })}
-                                required
-                            />
-                        </div>
-                        <div className="flex justify-end">
-                            <Button type="submit" variant="primary" size="sm" isLoading={changingPwd}>
-                                Parolayı Güncelle
-                            </Button>
-                        </div>
-                    </form>
-                )}
-            </div>
 
             {/* Deneyim Ekle Modalı */}
             <Modal
@@ -490,7 +501,7 @@ export function ProfileCvSecurityTab({
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormInput
-                            label="Pozisyon / Unvan"
+                            label="Pozisyon / Ünvan"
                             value={expForm.position}
                             onChange={(e) => setExpForm({ ...expForm, position: e.target.value })}
                             placeholder="Örn: Kıdemli Müfettiş"
@@ -581,7 +592,7 @@ export function ProfileCvSecurityTab({
                 isOpen={showIndModal}
                 onClose={() => setShowIndModal(false)}
                 title="Bağımsızlık ve Tarafsızlık Beyanı İmzala"
-                size="md"
+                size="lg"
                 footer={
                     <div className="flex justify-end gap-2 w-full">
                         <Button type="button" variant="secondary" onClick={() => setShowIndModal(false)}>Vazgeç</Button>
@@ -595,7 +606,7 @@ export function ProfileCvSecurityTab({
                             label="Beyan Türü"
                             required
                             value={indForm.declarationType}
-                            onChange={(v) => setIndForm({ ...indForm, declarationType: String(v) })}
+                            onChange={(v) => setIndForm({ ...indForm, declarationType: String(v), auditId: String(v) === 'Görev Bazlı' ? indForm.auditId : '' })}
                             options={[
                                 { value: 'Yıllık', label: 'Yıllık Genel Beyan' },
                                 { value: 'Görev Bazlı', label: 'Görev Bazlı Beyan' },
@@ -609,26 +620,48 @@ export function ProfileCvSecurityTab({
                             required
                         />
                     </div>
-                    <div className="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-                        <Checkbox checked={indForm.hasFinancialLink} onChange={(v) => setIndForm({ ...indForm, hasFinancialLink: v })} label="Denetlenen/izlenen alanla finansal çıkar ilişkim bulunmaktadır" />
-                        <Checkbox checked={indForm.hasFamilyLink} onChange={(v) => setIndForm({ ...indForm, hasFamilyLink: v })} label="İlgili birimlerde birinci/ikinci derece yakınım görev yapmaktadır" />
-                        <Checkbox checked={indForm.hasPreviousRole} onChange={(v) => setIndForm({ ...indForm, hasPreviousRole: v })} label="Son 2 yıl içinde ilgili iş biriminde icrai görev aldım" />
+                    <CustomSelect
+                        label={indForm.declarationType === 'Görev Bazlı' ? 'İlgili Denetim / Görev' : 'İlgili Denetim / Görev (Yalnızca Görev Bazlı)'}
+                        required={indForm.declarationType === 'Görev Bazlı' && availableAudits.length > 0}
+                        disabled={indForm.declarationType !== 'Görev Bazlı'}
+                        value={indForm.auditId}
+                        onChange={(v) => setIndForm({ ...indForm, auditId: String(v) })}
+                        options={availableAudits.map((a) => ({
+                            value: a.id,
+                            label: a.auditCode ? `${a.auditCode} — ${a.title}` : a.title,
+                        }))}
+                        placeholder={indForm.declarationType === 'Görev Bazlı' ? 'Denetim seçiniz...' : 'Yıllık genel beyan — tüm görevler için geçerli'}
+                    />
+                    <div className="flex flex-col gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <Checkbox className="w-full" checked={indForm.hasFinancialLink} onChange={(v) => setIndForm({ ...indForm, hasFinancialLink: v })} label="Denetlenen/izlenen alanla finansal çıkar ilişkim bulunmaktadır" />
+                        <Checkbox className="w-full" checked={indForm.hasFamilyLink} onChange={(v) => setIndForm({ ...indForm, hasFamilyLink: v })} label="İlgili birimlerde birinci/ikinci derece yakınım görev yapmaktadır" />
+                        <Checkbox className="w-full" checked={indForm.hasPreviousRole} onChange={(v) => setIndForm({ ...indForm, hasPreviousRole: v })} label="Son 2 yıl içinde ilgili iş biriminde icrai görev aldım" />
                     </div>
-                    {(indForm.hasFinancialLink || indForm.hasFamilyLink || indForm.hasPreviousRole) && (
-                        <FormTextarea
-                            label="Açıklama"
-                            rows={3}
-                            required
-                            value={indForm.conflictDetails}
-                            onChange={(e) => setIndForm({ ...indForm, conflictDetails: e.target.value })}
-                            placeholder="Beyan ettiğiniz çıkar çatışması veya önceki görev detaylarını yazınız..."
-                        />
-                    )}
+                    <FormTextarea
+                        label={hasConflictSelected ? 'Açıklama' : 'Açıklama (İsteğe Bağlı)'}
+                        rows={3}
+                        required={hasConflictSelected}
+                        value={indForm.conflictDetails}
+                        onChange={(e) => setIndForm({ ...indForm, conflictDetails: e.target.value })}
+                        placeholder={
+                            hasConflictSelected
+                                ? 'Beyan ettiğiniz çıkar çatışması veya önceki görev detaylarını yazınız...'
+                                : 'Varsa ek beyan veya açıklama girebilirsiniz...'
+                        }
+                    />
                     <p className="text-[11px] text-slate-500 leading-relaxed">
                         Bu beyanı onaylayarak görevimi mesleki özen, bağımsızlık ve tarafsızlık ilkeleri çerçevesinde yürüteceğimi taahhüt ederim.
                     </p>
                 </form>
             </Modal>
+
+            <ResumeReasonModal
+                isOpen={isResumeReasonOpen}
+                onClose={() => setIsResumeReasonOpen(false)}
+                staffId={p.id}
+                module={workspace.module}
+                returnTo={pathname || `/${workspace.module}/profile`}
+            />
         </div>
     );
 }

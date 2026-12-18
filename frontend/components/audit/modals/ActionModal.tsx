@@ -56,8 +56,7 @@ export default function ActionModal({ isOpen, onClose, onSave, findingId }: Acti
                     onChange={e => setAction({ ...action, responsible: e.target.value })}
                 />
                 <div>
-                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Termin Tarihi *</label>
-                    <DatePicker
+                    <DatePicker label="Termin Tarihi" required
                         value={action.dueDate}
                         onChange={val => setAction({ ...action, dueDate: val })}
                     />

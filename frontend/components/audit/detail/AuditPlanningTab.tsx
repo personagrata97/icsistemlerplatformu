@@ -58,7 +58,7 @@ export default function AuditPlanningTab({
                     title="Denetlenen Birim"
                     value={auditData.department || auditData.AuditableUnit?.name || 'Birim Seçilmedi'}
                     icon={Map}
-                    color="indigo"
+                    tone="planned"
                     valueClassName="text-base font-bold text-gray-800 tracking-tight line-clamp-1"
                     infoTooltip="Denetimin gerçekleştirileceği ana departman veya denetim evreni kaydıdır."
                 />
@@ -66,14 +66,14 @@ export default function AuditPlanningTab({
                     title="Denetim Türü"
                     value={<StatusBadge value={auditData.type || 'Süreç Denetimi'} type="plan-type" size="md" className="mt-1" />}
                     icon={Target}
-                    color="blue"
+                    tone="info"
                     infoTooltip="Süreç, Şube, Birim, BT veya Uyum denetimi gibi görevin ana kategorisini belirler."
                 />
                 <StatCard
                     title="Denetim Dönemi"
                     value={auditData.period || `${formatDate(auditData.plannedStartDate || auditData.startDate)} - ${formatDate(auditData.plannedEndDate || auditData.endDate)}`}
                     icon={Calendar}
-                    color="emerald"
+                    tone="success"
                     valueClassName="text-sm font-bold text-gray-800 tracking-tight tabular-nums"
                     infoTooltip="İnceleme kapsamına giren işlem dönemi (Denetim Başlangıç/Bitiş tarihinden ayrıdır)."
                 />
@@ -81,7 +81,7 @@ export default function AuditPlanningTab({
 
             {/* Resmi Denetim Başlangıç Belgeleri (Teftiş Kurulu Standart Yazışmaları) */}
             {!isUnit && (
-                <div className="card !p-0 border border-emerald-200/80 shadow-sm overflow-hidden bg-gradient-to-r from-emerald-50/50 via-white to-white">
+                <div className="rounded-2xl border border-emerald-200/80 shadow-sm overflow-hidden bg-gradient-to-r from-emerald-50/50 via-white to-white">
                     <SectionHeader
                         title="Resmi Görevlendirme ve Başlangıç Belgeleri"
                         icon={FileText}
@@ -134,7 +134,7 @@ export default function AuditPlanningTab({
                 </div>
             )}
 
-            <div className="card !p-0 border border-gray-100 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <SectionHeader title="Denetim Amacı" icon={Target} />
                 <div className="p-5">
                     <div className="text-sm text-gray-600 bg-gray-50 p-3.5 rounded-lg border border-gray-100 whitespace-pre-wrap min-h-[72px]">
@@ -143,7 +143,7 @@ export default function AuditPlanningTab({
                 </div>
             </div>
 
-            <div className="card !p-0 border border-gray-100 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <SectionHeader title="Denetim Kapsamı" icon={List} />
                 <div className="p-5">
                     <div className="text-sm text-gray-600 bg-gray-50 p-3.5 rounded-lg border border-gray-100 whitespace-pre-wrap min-h-[72px]">
@@ -153,7 +153,7 @@ export default function AuditPlanningTab({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="card !p-0 border border-gray-100 shadow-sm overflow-hidden">
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                     <SectionHeader title="Metodoloji" icon={Activity} />
                     <div className="p-5">
                         <div className="text-sm text-gray-600 bg-gray-50 p-3.5 rounded-lg border border-gray-100 whitespace-pre-wrap min-h-[72px]">
@@ -161,7 +161,7 @@ export default function AuditPlanningTab({
                         </div>
                     </div>
                 </div>
-                <div className="card !p-0 border border-gray-100 shadow-sm overflow-hidden">
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                     <SectionHeader title="Denetim Kriterleri" icon={ShieldAlert} />
                     <div className="p-5">
                         <div className="text-sm text-gray-600 bg-gray-50 p-3.5 rounded-lg border border-gray-100 whitespace-pre-wrap min-h-[72px]">

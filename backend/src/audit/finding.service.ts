@@ -436,17 +436,42 @@ export class FindingService {
                 });
             }
 
+            const effectiveDepartment = data.department || audit.department || user?.department || 'Genel';
+            const categoryStr = Array.isArray(data.category) ? data.category.join(', ') : (data.category || null);
+            let autoRecurring = Boolean(data.isRecurring || data.isRepeatFinding);
+            let autoRecurringFindingId = data.recurringFindingId || data.relatedFindingId || null;
+            let autoRecurringNote = data.recurringNote || null;
+
+            if (!autoRecurring && !autoRecurringFindingId && data.title) {
+                try {
+                    const repeats = await this.findPotentialRepeatFindings({
+                        department: effectiveDepartment,
+                        title: data.title,
+                        category: categoryStr || undefined,
+                        excludeAuditId: data.auditId,
+                    });
+                    if (repeats.length > 0 && repeats[0].similarity >= 0.45) {
+                        const topMatch = repeats[0];
+                        autoRecurring = true;
+                        autoRecurringFindingId = topMatch.id;
+                        autoRecurringNote = `Otomatik Tekerrür Tespiti: Önceki bulgu ${topMatch.code || topMatch.id} (${topMatch.title}) ile %${Math.round(topMatch.similarity * 100)} benzerlik.`;
+                    }
+                } catch {
+                    // Tekerrür kontrolü başarısız olursa bulgu oluşturmayı bloklamaz
+                }
+            }
+
             const findingData: any = {
                 auditId: data.auditId,
                 title: data.title,
                 code: code,
                 risk: data.risk,
-                category: Array.isArray(data.category) ? data.category.join(', ') : (data.category || null),
+                category: categoryStr,
                 status: data.status === 'Mutabakat Bekliyor' ? 'Taslak' : (data.status || 'Taslak'),
                 dueDate: data.dueDate ? new Date(data.dueDate) : null,
                 description: data.description || null,
                 assignedUserId: data.assignedUserId || null,
-                department: data.department || audit.department || user?.department || 'Genel',
+                department: effectiveDepartment,
                 criteria: data.criteria || null,
                 rootCause: data.rootCause || null,
                 financialImpact: data.financialImpact !== undefined && data.financialImpact !== '' && data.financialImpact !== null ? Number(data.financialImpact) : null,
@@ -461,9 +486,9 @@ export class FindingService {
                 riskId: data.riskId || null,
                 controlId: data.controlId || null,
                 reviewerId: data.reviewerId || null,
-                isRecurring: Boolean(data.isRecurring || data.isRepeatFinding),
-                recurringFindingId: data.recurringFindingId || data.relatedFindingId || null,
-                recurringNote: data.recurringNote || null,
+                isRecurring: autoRecurring,
+                recurringFindingId: autoRecurringFindingId,
+                recurringNote: autoRecurringNote,
             };
 
             const finding = await this.prisma.finding.create({ data: findingData });
@@ -990,6 +1015,73 @@ export class FindingService {
         return { recurring: matchedFindings.length > 0, count: matchedFindings.length, findings: matchedFindings };
     }
 
+    async findPotentialRepeatFindings(params: {
+        department?: string;
+        title?: string;
+        category?: string;
+        excludeAuditId?: string;
+    }) {
+        if (!params.title?.trim() && !params.department && !params.category) return [];
+        const threeYearsAgo = new Date();
+        threeYearsAgo.setFullYear(threeYearsAgo.getFullYear() - 3);
+
+        const whereClause: any = {
+            created_at: { gte: threeYearsAgo },
+            isDeleted: false,
+            status: { notIn: ['İptal', 'Taslak', 'Silindi'] },
+        };
+        if (params.department) {
+            whereClause.department = params.department;
+        } else if (params.category) {
+            whereClause.category = { contains: params.category };
+        }
+        if (params.excludeAuditId) {
+            whereClause.auditId = { not: params.excludeAuditId };
+        }
+
+        const prior = await this.prisma.finding.findMany({
+            where: whereClause,
+            orderBy: { created_at: 'desc' },
+            take: 50,
+            select: { id: true, code: true, title: true, risk: true, status: true, category: true, department: true, created_at: true },
+        });
+
+        const tokenize = (raw?: string | null): Set<string> => {
+            if (!raw) return new Set();
+            const norm = raw
+                .toLocaleLowerCase('tr-TR')
+                .replace(/[^a-zçğıöşü0-9\s]/gi, ' ')
+                .split(/\s+/)
+                .filter((w) => w.length >= 3);
+            return new Set(norm);
+        };
+
+        const targetTokens = tokenize(params.title);
+        const normCategory = (params.category || '').toLocaleLowerCase('tr-TR');
+
+        const scored = prior
+            .map((f) => {
+                const fTokens = tokenize(f.title);
+                if (targetTokens.size === 0 || fTokens.size === 0) return { ...f, similarity: 0 };
+                let intersection = 0;
+                for (const tok of targetTokens) {
+                    if (fTokens.has(tok)) intersection++;
+                }
+                const union = new Set([...targetTokens, ...fTokens]).size;
+                const jaccard = union > 0 ? intersection / union : 0;
+                const sameCatBoost =
+                    normCategory && (f.category || '').toLocaleLowerCase('tr-TR').includes(normCategory) && jaccard >= 0.25
+                        ? 0.1
+                        : 0;
+                return { ...f, similarity: Math.min(1, Number((jaccard + sameCatBoost).toFixed(3))) };
+            })
+            .filter((f) => f.similarity >= 0.35)
+            .sort((a, b) => b.similarity - a.similarity)
+            .slice(0, 5);
+
+        return scored;
+    }
+
     async getConciliationMessages(findingId: string) {
         return this.prisma.conciliationMessage.findMany({ where: { findingId }, orderBy: { created_at: 'asc' } });
     }
@@ -1422,7 +1514,7 @@ export class FindingService {
         doc.text('DİJİTAL MÜHÜRLÜ RESMİ MUTABAKAT BELGESİ', 30, y, { align: 'center', width: W - 60 });
         
         y += 24;
-        doc.moveTo(40, y).lineTo(W - 40, y).lineWidth(1).strokeColor(colors.gold).stroke();
+        doc.moveTo(40, y).lineTo(W - 40, y).lineWidth(0.5).strokeColor(colors.border).stroke();
         y += 12;
 
         // 1. Bulgu Bilgileri Panel (Arial 10pt)
@@ -1673,7 +1765,7 @@ export class FindingService {
         const workflowCfg = getActiveGovernanceConfig().workflow;
 
         // Kendi bulgusunu onaylayamaz engeli (4 Göz İlkesi)
-        if (workflowCfg.enforceFourEyesOnApprovals && (finding.submittedById === user.id || finding.assignedUserId === user.id) && !this.isAdmin(user)) {
+        if (workflowCfg.enforceFourEyesOnApprovals && (finding.submittedById === user.id || finding.assignedUserId === user.id) && !this.getRoleCodes(user).includes('ADMIN')) {
             throw new ForbiddenException('Kendi hazırladığınız bulguyu gözetim sorumlusu olarak onaylayamazsınız (4 Göz İlkesi).');
         }
 

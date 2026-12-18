@@ -13,7 +13,7 @@ export const ORG = {
     /** Şirket kısa/tüzel adı */
     companyName: process.env.ORG_COMPANY_NAME || 'Emlak Katılım Tasarruf Finansman AŞ',
 
-    /** Şirket tam ticaret unvanı */
+    /** Şirket tam ticaret ünvanı */
     companyFullName: process.env.ORG_COMPANY_FULL_NAME || 'Emlak Katılım Tasarruf Finansman AŞ',
 
     /** İç Denetim / Teftiş biriminin adı */
@@ -25,7 +25,7 @@ export const ORG = {
     /** Rapor gizlilik derecesi */
     confidentiality: process.env.ORG_CONFIDENTIALITY || 'HİZMETE ÖZEL — GİZLİ',
 
-    /** En üst amirin unvanı (imza sayfası vb.) */
+    /** En üst amirin ünvanı (imza sayfası vb.) */
     headTitle: process.env.ORG_HEAD_TITLE || 'Teftiş Kurulu Müdürü',
 
     /** Rapor alt bilgi notu */

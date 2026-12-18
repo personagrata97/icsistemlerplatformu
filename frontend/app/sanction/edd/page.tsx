@@ -16,8 +16,12 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import CustomSelect from '@/components/ui/CustomSelect';
+import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import Badge from '@/components/ui/Badge';
+import Alert from '@/components/ui/Alert';
+import MoneyText from '@/components/ui/MoneyText';
 import ConfirmModal from '@/components/ConfirmModal';
-import { ShieldAlert, FileText, CheckSquare, Upload, AlertOctagon, Send, FileCheck, Layers, Eye, UserCheck, ShieldCheck } from 'lucide-react';
+import { ShieldAlert, FileText, CheckSquare, Upload, AlertOctagon, Send, FileCheck, Layers, Eye, UserCheck, ShieldCheck, Activity, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { formatDate } from '@/lib/audit-utils';
 import { TERMS } from '@/lib/terminology';
@@ -34,6 +38,7 @@ function EnhancedDueDiligencePageContent() {
     const { showToast } = useToast();
     const { user, hasRole } = useAuth();
     const isComplianceManager = checkRole(hasRole, ['UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']);
+    const [activeTab, setActiveTab] = useState<'edd' | 'kyc'>('edd');
     const [searchTerm, setSearchTerm] = useState('');
     const [riskFilter, setRiskFilter] = useState<string[]>([]);
     const [selectedSignal, setSelectedSignal] = useState<any>(null);
@@ -49,6 +54,19 @@ function EnhancedDueDiligencePageContent() {
     const [page, setPage] = useState(1);
     const [pageSize] = useState(10);
     const [total, setTotal] = useState(0);
+
+    // KYC Risk Skorlama state
+    const [kycLoading, setKycLoading] = useState(false);
+    const [kycEvaluating, setKycEvaluating] = useState(false);
+    const [kycSummary, setKycSummary] = useState<{ total: number; yuksek: number; orta: number; dusuk: number; autoEddCreated: number }>({
+        total: 0,
+        yuksek: 0,
+        orta: 0,
+        dusuk: 0,
+        autoEddCreated: 0,
+    });
+    const [kycItems, setKycItems] = useState<any[]>([]);
+    const [kycSearch, setKycSearch] = useState('');
 
     // Form States
     const [iddiaTuru, setIddiaTuru] = useState('KARAPARA');
@@ -113,6 +131,46 @@ function EnhancedDueDiligencePageContent() {
     useEffect(() => {
         loadData();
     }, [page]);
+
+    const loadKycScores = async () => {
+        setKycLoading(true);
+        try {
+            const res = await sanctionApi.getKycRiskScores();
+            if (res?.summary) setKycSummary(res.summary);
+            setKycItems(Array.isArray(res?.items) ? res.items : []);
+        } catch (e: any) {
+            showToast(e?.message || 'KYC risk skorları yüklenemedi.', 'error');
+        } finally {
+            setKycLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (activeTab === 'kyc') {
+            loadKycScores();
+        }
+    }, [activeTab]);
+
+    const handleEvaluateAllKyc = async () => {
+        setKycEvaluating(true);
+        try {
+            const res = await sanctionApi.evaluateAllKyc();
+            if (res?.summary) setKycSummary(res.summary);
+            setKycItems(Array.isArray(res?.items) ? res.items : []);
+            const createdCount = res?.summary?.autoEddCreated ?? 0;
+            showToast(
+                createdCount > 0
+                    ? `Portföy KYC risk skorları hesaplandı ve ${createdCount} yüksek riskli müşteri için otomatik EDD kaydı oluşturuldu.`
+                    : 'Portföy KYC risk skorları güncellendi (yeni otomatik EDD gerektiren kayıt oluşmadı).',
+                createdCount > 0 ? 'warning' : 'success'
+            );
+            if (createdCount > 0) await loadData();
+        } catch (e: any) {
+            showToast(e?.message || 'KYC değerlendirmesi çalıştırılamadı.', 'error');
+        } finally {
+            setKycEvaluating(false);
+        }
+    };
 
     const handleOpenEDD = (sig: any) => {
         setSelectedSignal(sig);
@@ -200,13 +258,27 @@ function EnhancedDueDiligencePageContent() {
                 </div>
             </div>
 
+            <SegmentedTabs
+                activeTab={activeTab}
+                onChange={(id) => setActiveTab(id as 'edd' | 'kyc')}
+                tabs={[
+                    { id: 'edd', label: 'İtibar Sinyalleri & EDD Kayıtları', icon: ShieldAlert, count: openSignalsCount },
+                    { id: 'kyc', label: 'Müşteri KYC/AML Risk Skorlama', icon: Activity, count: kycSummary.yuksek || undefined },
+                ]}
+            />
+
+            {activeTab === 'edd' && (
+                <>
+
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard
                     title="Açık EDD İnceleme Sinyalleri"
                     value={openSignalsCount}
                     icon={ShieldAlert}
                     color="red"
-                    infoTooltip="Kural motoru tarafından otomatik üretilmiş açık yüksek riskli iç sinyaller"
+                    infoTooltip="Sistem tarafından otomatik üretilmiş açık yüksek riskli iç sinyaller"
+                    active={riskFilter.length === 1 && riskFilter[0] === 'Yüksek'}
+                    onClick={() => setRiskFilter(riskFilter.length === 1 && riskFilter[0] === 'Yüksek' ? [] : ['Yüksek'])}
                 />
                 <StatCard
                     title="Toplam EDD Kaydı"
@@ -214,6 +286,8 @@ function EnhancedDueDiligencePageContent() {
                     icon={ShieldCheck}
                     color="emerald"
                     infoTooltip="Uyum görevlisi tarafından denetlenebilir biçimde kayıt altına alınan vakalar"
+                    active={riskFilter.length === 0}
+                    onClick={() => setRiskFilter([])}
                 />
                 <StatCard
                     title="Üst Onay Bekleyen Kararlar"
@@ -264,7 +338,7 @@ function EnhancedDueDiligencePageContent() {
                             header: 'Sinyal Kodu',
                             width: '130px',
                             render: (item: any) => (
-                                <code className="font-mono text-xs font-bold text-red-800 bg-red-50 px-2 py-1 rounded">
+                                <code className="tabular-nums text-xs font-bold text-red-800 bg-red-50 px-2 py-1 rounded">
                                     {item.id}
                                 </code>
                             )
@@ -407,13 +481,130 @@ function EnhancedDueDiligencePageContent() {
                     rowKey="id"
                 />
             </div>
+                </>
+            )}
+
+            {activeTab === 'kyc' && (
+                <div className="space-y-5">
+                    <Alert
+                        variant="info"
+                        title="Dinamik KYC/AML Müşteri Risk Skorlaması (Otomatik EDD Tetiklemeli)"
+                        description="Yaptırım eşleşmesi, aktif MASAK ŞİB vakaları, itibar sinyalleri, FATF yüksek riskli ülke uyruğu, tüzel sözleşme hacmi ve hızlı devir/cayma örüntüleri üzerinden her müşteri için 0–100 KYC/AML skoru hesaplanır. Skoru 75 ve üzeri olan müşteriler için otomatik EDD inceleme sinyali üretilir."
+                    />
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <StatCard title="Skorlanan Müşteri" value={kycSummary.total} icon={UserCheck} color="blue" />
+                        <StatCard title="Yüksek Risk (EDD Zorunlu)" value={kycSummary.yuksek} icon={ShieldAlert} color="red" />
+                        <StatCard title="Orta Risk" value={kycSummary.orta} icon={AlertOctagon} color="amber" />
+                        <StatCard title="Düşük Risk" value={kycSummary.dusuk} icon={ShieldCheck} color="emerald" />
+                    </div>
+
+                    <PageToolbar
+                        searchPlaceholder="Müşteri adı, uyruk veya risk faktörü ara..."
+                        searchValue={kycSearch}
+                        onSearchChange={setKycSearch}
+                        onRefresh={loadKycScores}
+                        rightActions={
+                            <Button
+                                variant="primary"
+                                isLoading={kycEvaluating}
+                                leftIcon={<RefreshCw size={16} />}
+                                onClick={handleEvaluateAllKyc}
+                            >
+                                Portföy KYC Risk Skorlarını Hesapla & Otomatik EDD Üret
+                            </Button>
+                        }
+                    />
+
+                    <DataTable
+                        loading={kycLoading}
+                        data={kycItems.filter((item) => {
+                            const q = kycSearch.trim().toLocaleLowerCase('tr-TR');
+                            if (!q) return true;
+                            return (
+                                String(item.musteriAd || '').toLocaleLowerCase('tr-TR').includes(q) ||
+                                String(item.uyruk || '').toLocaleLowerCase('tr-TR').includes(q) ||
+                                (item.factors || []).some((f: string) => f.toLocaleLowerCase('tr-TR').includes(q))
+                            );
+                        })}
+                        rowKey="musteriId"
+                        searchTerm={kycSearch}
+                        onClearFilters={() => setKycSearch('')}
+                        columns={[
+                            {
+                                key: 'musteriAd',
+                                header: 'Müşteri Ad Soyad',
+                                sortable: true,
+                                render: (item: any) => (
+                                    <div>
+                                        <div className="font-bold text-slate-900">{item.musteriAd}</div>
+                                        <div className="text-[11px] text-slate-500 tabular-nums">
+                                            {item.musteriTuru} • Uyruk: {item.uyruk} • {item.tckn}
+                                        </div>
+                                    </div>
+                                )
+                            },
+                            {
+                                key: 'toplamPortfoy',
+                                header: 'Toplam Sözleşme Hacmi',
+                                align: 'right',
+                                width: '170px',
+                                render: (item: any) => <MoneyText value={item.toplamPortfoy || 0} />
+                            },
+                            {
+                                key: 'score',
+                                header: 'KYC/AML Skoru',
+                                width: '130px',
+                                sortable: true,
+                                align: 'center',
+                                render: (item: any) => (
+                                    <Badge variant={item.score >= 75 ? 'danger' : item.score >= 40 ? 'warning' : 'success'} size="sm">
+                                        {item.score} / 100
+                                    </Badge>
+                                )
+                            },
+                            {
+                                key: 'riskTier',
+                                header: 'Risk Seviyesi',
+                                width: '130px',
+                                render: (item: any) => (
+                                    <StatusBadge
+                                        value={item.riskTier === 'YUKSEK' ? 'Yüksek' : item.riskTier === 'ORTA' ? 'Orta' : 'Düşük'}
+                                        type="risk"
+                                    />
+                                )
+                            },
+                            {
+                                key: 'factors',
+                                header: 'Tetikleyici Risk Faktörleri',
+                                render: (item: any) => (
+                                    <div className="text-xs text-slate-600">
+                                        {item.factors?.length > 0 ? item.factors.join(' • ') : 'Standart müşteri profili'}
+                                    </div>
+                                )
+                            },
+                            {
+                                key: 'eddTriggered',
+                                header: 'EDD Durumu',
+                                width: '140px',
+                                align: 'center',
+                                render: (item: any) => (
+                                    <Badge variant={item.eddTriggered ? 'danger' : item.eddRequired ? 'warning' : 'gray'} size="sm">
+                                        {item.eddTriggered ? 'EDD Kuyruğunda' : item.eddRequired ? 'EDD Gerekli' : 'Standart Takip'}
+                                    </Badge>
+                                )
+                            }
+                        ]}
+                    />
+                </div>
+            )}
 
             {/* Modal: EDD Workspace */}
             {selectedSignal && (
                 <Modal
                     isOpen={!!selectedSignal}
                     onClose={() => setSelectedSignal(null)}
-                    title={`Genişletilmiş Durum Tespiti (EDD) İnceleme Kartı — ${selectedSignal.musteriAd}`}
+                    title={`Genişletilmiş Durum Tespiti (EDD) İnceleme Kartı - ${selectedSignal.musteriAd}`}
                     size="xl"
                     footer={
                         <div className="flex justify-between w-full">
@@ -435,7 +626,7 @@ function EnhancedDueDiligencePageContent() {
 
                         {/* Checklist Block */}
                         <div>
-                            <label className="form-label mb-2 block font-bold text-gray-900">1. Resmî Araştırma Kontrol Listesi (Checklist)</label>
+                            <div className="text-xs font-bold text-gray-900 mb-2">1. Resmî Araştırma Kontrol Listesi (Checklist)</div>
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-2 bg-gray-50 p-3 rounded-xl text-xs border border-gray-200">
                                 <Checkbox label="Ticaret Sicil Gazetesi" checked={ticaretSicil} onChange={checked => setTicaretSicil(checked)} />
                                 <Checkbox label="Resmî Gazete İlanları" checked={resmiGazete} onChange={checked => setResmiGazete(checked)} />
@@ -447,11 +638,10 @@ function EnhancedDueDiligencePageContent() {
 
                         {/* Structured Claim Block */}
                         <div className="space-y-3">
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">2. Yapılandırılmış İddia & Bulgu Kaydı (KVKK Uyumlu)</label>
-                            <div className="grid grid-cols-2 gap-3 text-xs">
+                            <div className="text-xs font-semibold leading-5 text-slate-700 mb-1.5">2. Yapılandırılmış İddia & Bulgu Kaydı (KVKK Uyumlu)</div>
+                            <div className="grid grid-cols-2 gap-3 text-xs items-start">
                                 <div>
-                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">İddia Türü</label>
-                                    <CustomSelect
+                                    <CustomSelect label="İddia Türü"
                                         options={[
                                             { value: 'KARAPARA', label: 'Kara Para Aklama İddiası' },
                                             { value: 'MUVAZAA', label: 'Muvazaalı İşlem / Konut Devri' },
@@ -465,8 +655,7 @@ function EnhancedDueDiligencePageContent() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">İddia Aşaması (Hukuki Aşama Ayrımı)</label>
-                                    <CustomSelect
+                                    <CustomSelect label="İddia Aşaması"
                                         options={[
                                             { value: 'HABER_IDDIA', label: 'Haber / Basın İddiası' },
                                             { value: 'SORUSTURMA', label: 'Savcılık Soruşturması' },
@@ -479,14 +668,15 @@ function EnhancedDueDiligencePageContent() {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3 text-xs">
+                            <div className="grid grid-cols-2 gap-3 text-xs items-start">
                                 <FormInput
                                     label="Kaynak Adı & Belge Numarası"
                                     value={kaynakAd}
                                     onChange={e => setKaynakAd(e.target.value)}
                                 />
                                 <FormInput
-                                    label="Kaynak Bağlantısı (Metin Olarak Saklanır)"
+                                    label="Kaynak Bağlantısı"
+                                    helperText="Metin olarak saklanır"
                                     value={kaynakBaglantisi}
                                     onChange={e => setKaynakBaglantisi(e.target.value)}
                                     inputClassName="tabular-nums"
@@ -496,29 +686,35 @@ function EnhancedDueDiligencePageContent() {
 
                         {/* Decision Block */}
                         <div>
-                            <label className="form-label mb-2 block font-bold text-gray-900">3. Uyum Görevlisi Kararı (İnsan Kararı Zorunludur)</label>
-                            <div className="flex gap-3 mb-3">
-                                <button
+                            <div className="text-xs font-bold text-gray-900 mb-2">3. Uyum Görevlisi Kararı (İnsan Kararı Zorunludur)</div>
+                            <div className="flex flex-wrap gap-3 mb-3">
+                                <Button
                                     type="button"
+                                    variant={karar === 'ISLEME_DEVAM' ? 'success' : 'secondary'}
+                                    size="md"
                                     onClick={() => setKarar('ISLEME_DEVAM')}
-                                    className={`flex-1 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${karar === 'ISLEME_DEVAM' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-gray-700 border-gray-200'}`}
+                                    className="flex-1 whitespace-nowrap"
                                 >
                                     ✓ İşleme Devam
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                     type="button"
+                                    variant={karar === 'SARTLI_DEVAM' ? 'warning' : 'secondary'}
+                                    size="md"
                                     onClick={() => setKarar('SARTLI_DEVAM')}
-                                    className={`flex-1 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${karar === 'SARTLI_DEVAM' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-gray-700 border-gray-200'}`}
+                                    className="flex-1 whitespace-nowrap"
                                 >
                                     ! Şartlı Devam (Ek Belge / Üst Onay)
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                     type="button"
+                                    variant={karar === 'ISLEMI_REDDET_SIB' ? 'danger' : 'secondary'}
+                                    size="md"
                                     onClick={() => setKarar('ISLEMI_REDDET_SIB')}
-                                    className={`flex-1 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${karar === 'ISLEMI_REDDET_SIB' ? 'bg-red-700 text-white border-red-700' : 'bg-white text-gray-700 border-gray-200'}`}
+                                    className="flex-1 whitespace-nowrap"
                                 >
-                                    ✕ İşlemi Reddet & ŞİB'e Al
-                                </button>
+                                    ✕ İşlemi Reddet & ŞİB&apos;e Al
+                                </Button>
                             </div>
 
                             <FormTextarea
@@ -539,7 +735,7 @@ function EnhancedDueDiligencePageContent() {
                 <Modal
                     isOpen={!!selectedEddForApproval}
                     onClose={() => setSelectedEddForApproval(null)}
-                    title={`EDD Üst Onay Kararı — ${selectedEddForApproval.musteriAd || selectedEddForApproval.musteriId}`}
+                    title={`EDD Üst Onay Kararı - ${selectedEddForApproval.musteriAd || selectedEddForApproval.musteriId}`}
                     size="md"
                     footer={
                         <div className="flex justify-between w-full">

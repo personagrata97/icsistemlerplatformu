@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { Prisma } from '@prisma/client';
 import { AuditLogService } from './audit-log.service';
@@ -79,7 +79,7 @@ export class IndependenceService {
     // Get pending declarations (for admin review)
     async getPending(params?: PaginationParams) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        const where = { status: 'Bekliyor' };
+        const where = { status: { in: ['Bekliyor', 'İnceleme Bekliyor', 'Sorun Var'] } };
         const [items, total] = await Promise.all([
             this.prisma.independenceDeclaration.findMany({
                 where,
@@ -258,7 +258,7 @@ export class IndependenceService {
 
     // Review declaration (admin only)
     async review(id: string, user: any, data: {
-        status: 'Onaylandı' | 'Sorun Var';
+        status: 'Onaylandı' | 'Sorun Var' | 'Reddedildi';
         reviewNotes?: string;
     }) {
         const reviewerId = user.userId || user.id;
@@ -268,24 +268,49 @@ export class IndependenceService {
             throw new ForbiddenException('Görev ayrılığı (4 Göz) ilkesi gereği kendi bağımsızlık beyanınızı inceleyip onaylayamazsınız.');
         }
 
+        if (data.status !== 'Onaylandı' && !data.reviewNotes?.trim()) {
+            throw new BadRequestException('Çıkar çatışması / atama kısıtı kararı için yönetici gerekçesi zorunludur.');
+        }
+
         const reviewed = await this.prisma.independenceDeclaration.update({
             where: { id },
             data: {
                 status: data.status,
                 reviewedBy: reviewerId,
                 reviewedAt: new Date(),
-                reviewNotes: data.reviewNotes,
+                reviewNotes: data.reviewNotes?.trim() || null,
             },
         });
 
         // Y2: Loglama
-        await this.auditLogService.createLog({ 
+        await this.auditLogService.createLog({
             user: user.displayName || user.username || 'Sistem',
             action: 'Bağımsızlık Beyanı İncelendi',
-            details: `Bağımsızlık beyanı incelendi. Yeni durum: ${data.status}`,
+            details: `Bağımsızlık beyanı incelendi. Yeni durum: ${data.status}${data.reviewNotes?.trim() ? ` (${data.reviewNotes.trim()})` : ''}`,
             targetType: declaration.auditId ? 'Audit' : 'IndependenceDeclaration',
             targetId: declaration.auditId || declaration.id
         });
+
+        try {
+            await this.prisma.notification.create({
+                data: {
+                    userId: declaration.userId,
+                    title: data.status === 'Onaylandı'
+                        ? 'Bağımsızlık Beyanınız Onaylandı'
+                        : 'Bağımsızlık Beyanınız Hakkında Kısıt / İnceleme Kararı',
+                    description: data.status === 'Onaylandı'
+                        ? `${declaration.year || ''} ${declaration.declarationType} bağımsızlık beyanınız yönetici tarafından onaylandı.`
+                        : `${declaration.year || ''} ${declaration.declarationType} bağımsızlık beyanınız "${data.status}" olarak değerlendirildi. Not: ${data.reviewNotes?.trim() || '-'}`,
+                    type: data.status === 'Onaylandı' ? 'success' : 'warning',
+                    category: 'BAĞIMSIZLIK',
+                    link: '/audit/profile',
+                    module: 'audit',
+                    isRead: false,
+                },
+            });
+        } catch (notifyErr) {
+            this.logger.warn(`Bağımsızlık inceleme bildirimi oluşturulamadı: ${notifyErr}`);
+        }
 
         return reviewed;
     }

@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import NotificationDropdown from '@/components/NotificationDropdown';
 import useOnClickOutside from '@/hooks/useOnClickOutside';
 import DropdownHeader from '@/components/ui/DropdownHeader';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export const PLATFORM_ROLE_LABELS: Record<string, string> = {
     'ADMIN': 'Sistem Yöneticisi',
@@ -136,6 +137,8 @@ export default function ModuleHeader({
                 )}
 
                 <div className="w-px h-6 bg-gray-200 mx-2 hidden md:block"></div>
+
+                <ThemeToggle />
 
                 <NotificationDropdown textColor="text-gray-400" badgeRingColor="ring-white" />
 

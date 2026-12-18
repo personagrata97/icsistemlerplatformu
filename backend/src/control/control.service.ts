@@ -3,6 +3,15 @@ import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../audit/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import {
+    CONTROL_COSO_META_CODE,
+    COSO_COMPONENTS,
+    COSO_PRINCIPLES,
+    ControlCosoKciMeta,
+    TFS_6361_CONTROL_LIBRARY,
+    extractTestType,
+    formatTestMethodWithType,
+} from './control-coso.util';
 
 @Injectable()
 export class ControlService {
@@ -162,13 +171,19 @@ export class ControlService {
             }
         });
 
-        return buildPaginatedResponse(items, total, page, pageSize);
+        return buildPaginatedResponse(
+            items.map((t) => ({ ...t, testType: extractTestType(t.testMethod) })),
+            total,
+            page,
+            pageSize
+        );
     }
 
     async createControlTest(data: {
         controlId: string;
         period: string;
         testMethod: string;
+        testType?: 'ToD' | 'ToE';
         sampleSize?: number;
         testerId?: string;
         testerName?: string;
@@ -179,11 +194,12 @@ export class ControlService {
         const control = await this.prisma.controlItem.findUnique({ where: { id: data.controlId } });
         if (!control) throw new NotFoundException('Kontrol tanımı bulunamadı');
 
+        const storedMethod = formatTestMethodWithType(data.testMethod || 'Örneklem', data.testType);
         const test = await this.prisma.controlTest.create({
             data: {
                 controlId: data.controlId,
                 period: data.period || '2026-Q2',
-                testMethod: data.testMethod || 'Örneklem',
+                testMethod: storedMethod,
                 sampleSize: data.sampleSize || 25,
                 testerId: userId,
                 testerName: data.testerName || 'Kontrolör',
@@ -1028,5 +1044,299 @@ export class ControlService {
                 }
             }
         });
+    }
+
+    // ─── COSO 2013 / KCI / 5×5 RCSA & 6361 SK TFŞ KONTROL KÜTÜPHANESİ ────
+    private async loadCosoMetadataMap(): Promise<Record<string, ControlCosoKciMeta>> {
+        if (typeof this.prisma.auditParameter?.findUnique !== 'function') return {};
+        try {
+            const row = await this.prisma.auditParameter.findUnique({ where: { code: CONTROL_COSO_META_CODE } });
+            if (row?.value) {
+                const parsed = JSON.parse(row.value);
+                if (parsed && typeof parsed === 'object') return parsed;
+            }
+        } catch {
+            // Geçersiz JSON durumunda boş harita dön
+        }
+        return {};
+    }
+
+    private async saveCosoMetadataMap(map: Record<string, ControlCosoKciMeta>, userId: string) {
+        if (typeof this.prisma.auditParameter?.upsert !== 'function') return;
+        await this.prisma.auditParameter.upsert({
+            where: { code: CONTROL_COSO_META_CODE },
+            create: {
+                code: CONTROL_COSO_META_CODE,
+                name: 'İç Kontrol COSO 2013, KCI ve 5x5 RCSA Meta Verisi',
+                value: JSON.stringify(map),
+                description: 'Kontrol bazlı COSO bileşeni, ilke, KCI eşiği ve doğal/artık risk puanları',
+                updatedBy: userId,
+            },
+            update: {
+                value: JSON.stringify(map),
+                updatedBy: userId,
+            },
+        });
+    }
+
+    async seedTfsControlLibrary(userId: string) {
+        let created = 0;
+        let skipped = 0;
+        const metaMap = await this.loadCosoMetadataMap();
+
+        for (const item of TFS_6361_CONTROL_LIBRARY) {
+            const existing = await this.prisma.controlItem.findFirst({ where: { code: item.code } });
+            let controlId: string;
+            if (existing) {
+                controlId = existing.id;
+                skipped++;
+            } else {
+                const createdItem = await this.prisma.controlItem.create({
+                    data: {
+                        code: item.code,
+                        title: item.title,
+                        description: item.description,
+                        processName: item.processName,
+                        riskTitle: item.riskTitle,
+                        type: item.type,
+                        method: item.method,
+                        frequency: item.frequency,
+                        owner: item.owner,
+                        department: item.department,
+                        status: 'Aktif',
+                        creatorId: userId,
+                    }
+                });
+                controlId = createdItem.id;
+                created++;
+            }
+
+            if (!metaMap[controlId]) {
+                metaMap[controlId] = {
+                    ...item.meta,
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: userId,
+                };
+            }
+        }
+
+        await this.saveCosoMetadataMap(metaMap, userId);
+
+        await this.auditLogService.createLog({
+            user: userId,
+            action: 'TFS_KONTROL_KUTUPHANESI_YUKLENDI',
+            details: `6361 SK TFŞ kontrol kütüphanesi yüklendi (${created} yeni, ${skipped} mevcut, toplam ${TFS_6361_CONTROL_LIBRARY.length} kontrol).`,
+            targetType: 'Control',
+            targetId: 'TFS_LIBRARY',
+        });
+
+        return { created, skipped, total: TFS_6361_CONTROL_LIBRARY.length };
+    }
+
+    async updateControlCosoKci(
+        controlId: string,
+        payload: Partial<ControlCosoKciMeta>,
+        userId: string
+    ) {
+        const control = await this.prisma.controlItem.findFirst({
+            where: { id: controlId, isDeleted: false },
+        });
+        if (!control) throw new NotFoundException('Kontrol tanımı bulunamadı.');
+
+        const clampScore = (v: any, fallback: number) => {
+            const n = Number(v);
+            if (!Number.isFinite(n)) return fallback;
+            return Math.min(5, Math.max(1, Math.round(n)));
+        };
+
+        const metaMap = await this.loadCosoMetadataMap();
+        const prev = metaMap[controlId] || {
+            cosoComponent: 'Kontrol Faaliyetleri',
+            cosoPrinciple: 10,
+            kciName: 'Kontrol Sapma Oranı',
+            kciThreshold: 0,
+            kciActual: 0,
+            kciUnit: 'Adet',
+            inherentLikelihood: 3,
+            inherentImpact: 4,
+            residualLikelihood: 2,
+            residualImpact: 2,
+        };
+
+        const cosoComponent = COSO_COMPONENTS.includes(payload.cosoComponent as any)
+            ? payload.cosoComponent!
+            : prev.cosoComponent;
+        const principleNum = Number(payload.cosoPrinciple ?? prev.cosoPrinciple);
+        const cosoPrinciple = Number.isFinite(principleNum) && principleNum >= 1 && principleNum <= 17
+            ? Math.round(principleNum)
+            : prev.cosoPrinciple;
+
+        const nextMeta: ControlCosoKciMeta = {
+            cosoComponent,
+            cosoPrinciple,
+            kciName: payload.kciName !== undefined ? String(payload.kciName).trim() || prev.kciName : prev.kciName,
+            kciThreshold: payload.kciThreshold !== undefined ? Number(payload.kciThreshold) : prev.kciThreshold,
+            kciActual: payload.kciActual !== undefined ? Number(payload.kciActual) : prev.kciActual,
+            kciUnit: payload.kciUnit !== undefined ? String(payload.kciUnit).trim() || prev.kciUnit : prev.kciUnit,
+            inherentLikelihood: clampScore(payload.inherentLikelihood, prev.inherentLikelihood),
+            inherentImpact: clampScore(payload.inherentImpact, prev.inherentImpact),
+            residualLikelihood: clampScore(payload.residualLikelihood, prev.residualLikelihood),
+            residualImpact: clampScore(payload.residualImpact, prev.residualImpact),
+            updatedAt: new Date().toISOString(),
+            updatedBy: userId,
+        };
+
+        metaMap[controlId] = nextMeta;
+        await this.saveCosoMetadataMap(metaMap, userId);
+
+        await this.auditLogService.createLog({
+            user: userId,
+            action: 'KONTROL_COSO_KCI_GUNCELLENDI',
+            details: `${control.code} kontrolü için COSO/KCI/RCSA profili güncellendi (${nextMeta.cosoComponent} / İlke ${nextMeta.cosoPrinciple}).`,
+            targetType: 'Control',
+            targetId: controlId,
+        });
+
+        return { controlId, ...nextMeta };
+    }
+
+    async getCosoRcsaMatrix() {
+        const [controls, tests, metaMap] = await Promise.all([
+            this.prisma.controlItem.findMany({
+                where: { isDeleted: false },
+                orderBy: { code: 'asc' },
+            }),
+            this.prisma.controlTest.findMany({
+                where: { isDeleted: false },
+                orderBy: { testDate: 'desc' },
+            }),
+            this.loadCosoMetadataMap(),
+        ]);
+
+        const latestTestByControl = new Map<string, any>();
+        let todCount = 0;
+        let toeCount = 0;
+        let todEffective = 0;
+        let toeEffective = 0;
+
+        for (const t of tests) {
+            if (!latestTestByControl.has(t.controlId)) {
+                latestTestByControl.set(t.controlId, t);
+            }
+            const tType = extractTestType(t.testMethod);
+            if (tType === 'ToD') {
+                todCount++;
+                if (t.result === 'ETKIN') todEffective++;
+            } else {
+                toeCount++;
+                if (t.result === 'ETKIN') toeEffective++;
+            }
+        }
+
+        const buildGrid = () => {
+            const cells: Array<{ likelihood: number; impact: number; score: number; count: number; controlCodes: string[] }> = [];
+            for (let l = 5; l >= 1; l--) {
+                for (let imp = 1; imp <= 5; imp++) {
+                    cells.push({ likelihood: l, impact: imp, score: l * imp, count: 0, controlCodes: [] });
+                }
+            }
+            return cells;
+        };
+
+        const inherentMatrix = buildGrid();
+        const residualMatrix = buildGrid();
+        const cosoBuckets = new Map<string, { controlCount: number; effectiveCount: number }>();
+        for (const comp of COSO_COMPONENTS) {
+            cosoBuckets.set(comp, { controlCount: 0, effectiveCount: 0 });
+        }
+
+        const kciAlerts: any[] = [];
+        const controlsMeta: Record<string, any> = {};
+
+        for (const c of controls) {
+            const latestTest = latestTestByControl.get(c.id);
+            const fallbackComp: ControlCosoKciMeta['cosoComponent'] =
+                c.type === 'Tespit Edici' ? 'İzleme Faaliyetleri' : 'Kontrol Faaliyetleri';
+            const meta: ControlCosoKciMeta = metaMap[c.id] || {
+                cosoComponent: fallbackComp,
+                cosoPrinciple: c.type === 'Tespit Edici' ? 16 : 10,
+                kciName: 'Test Sapma Sayısı',
+                kciThreshold: 0,
+                kciActual: Number(latestTest?.deviationCount || 0),
+                kciUnit: 'Adet',
+                inherentLikelihood: 4,
+                inherentImpact: 4,
+                residualLikelihood: latestTest?.result === 'ETKIN_DEGIL' ? 4 : latestTest?.result === 'KISMEN_ETKIN' ? 3 : 2,
+                residualImpact: latestTest?.result === 'ETKIN_DEGIL' ? 4 : 2,
+            };
+
+            const isEffective = latestTest ? latestTest.result === 'ETKIN' : c.status === 'Aktif';
+            const bucket = cosoBuckets.get(meta.cosoComponent) || cosoBuckets.get('Kontrol Faaliyetleri')!;
+            bucket.controlCount++;
+            if (isEffective) bucket.effectiveCount++;
+
+            const inhCell = inherentMatrix.find(
+                (cell) => cell.likelihood === meta.inherentLikelihood && cell.impact === meta.inherentImpact
+            );
+            if (inhCell) {
+                inhCell.count++;
+                inhCell.controlCodes.push(c.code);
+            }
+
+            const resCell = residualMatrix.find(
+                (cell) => cell.likelihood === meta.residualLikelihood && cell.impact === meta.residualImpact
+            );
+            if (resCell) {
+                resCell.count++;
+                resCell.controlCodes.push(c.code);
+            }
+
+            const isKciBreached = Number(meta.kciActual) > Number(meta.kciThreshold);
+            if (isKciBreached) {
+                kciAlerts.push({
+                    controlId: c.id,
+                    code: c.code,
+                    title: c.title,
+                    department: c.department,
+                    kciName: meta.kciName,
+                    kciActual: meta.kciActual,
+                    kciThreshold: meta.kciThreshold,
+                    kciUnit: meta.kciUnit,
+                });
+            }
+
+            controlsMeta[c.id] = {
+                ...meta,
+                inherentScore: meta.inherentLikelihood * meta.inherentImpact,
+                residualScore: meta.residualLikelihood * meta.residualImpact,
+                isKciBreached,
+                latestTestResult: latestTest?.result || null,
+            };
+        }
+
+        const cosoSummary = COSO_COMPONENTS.map((component) => {
+            const b = cosoBuckets.get(component)!;
+            return {
+                component,
+                controlCount: b.controlCount,
+                effectiveCount: b.effectiveCount,
+                effectivenessRate: b.controlCount > 0 ? Math.round((b.effectiveCount / b.controlCount) * 100) : 0,
+            };
+        });
+
+        return {
+            cosoPrinciples: COSO_PRINCIPLES,
+            cosoSummary,
+            inherentMatrix,
+            residualMatrix,
+            kciAlerts,
+            todToeSummary: {
+                todCount,
+                toeCount,
+                todEffective,
+                toeEffective,
+            },
+            controlsMeta,
+        };
     }
 }

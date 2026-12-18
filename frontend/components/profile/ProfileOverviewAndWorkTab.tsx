@@ -15,6 +15,9 @@ import {
 } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
 import SectionHeader from '@/components/ui/SectionHeader';
+import DashboardWidget from '@/components/ui/DashboardWidget';
+import DashboardListItem from '@/components/ui/DashboardListItem';
+import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import DataTable from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
@@ -43,7 +46,7 @@ const MODULE_LABELS: Record<
         findingsSubtitle: 'Sorumluluğunuzdaki bulgular ve aksiyon vadeleri',
         queueAssignedLabel: 'Üzerimdeki Denetimler',
         queueRevisionLabel: 'Revizyon Bekleyenler',
-        queueApprovalLabel: 'Onayım Bekleyenler',
+        queueApprovalLabel: 'Onay Bekleyenler',
     },
     control: {
         tasksTitle: 'Kontroller ve Testler',
@@ -86,7 +89,6 @@ const MODULE_LABELS: Record<
 const KPI_ICONS = [Briefcase, AlertTriangle, Clock, CheckCircle2];
 
 export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceData }) {
-    const router = useRouter();
     const labels = MODULE_LABELS[workspace.module];
     const { kpis, queue, tasks, findings } = workspace.moduleData;
 
@@ -122,190 +124,182 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                 })}
             </div>
 
-            {/* Kişisel Çalışma ve Onay Kuyruğu (Tüm Modüllerle Uyumlu Merkezi Kart) */}
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-                <SectionHeader
-                    title="Kişisel Çalışma ve Onay Kuyruğu"
-                    subtitle="Atanan işler, revizyon iadeleri ve onay bekleyen kayıtlar"
-                    icon={Activity}
-                    rightContent={
-                        <div className="flex flex-wrap gap-2 text-xs">
-                            {queue.revisionCount > 0 && (
-                                <span className="px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 font-semibold">
-                                    {queue.revisionCount} {labels.queueRevisionLabel}
-                                </span>
-                            )}
-                            {queue.approvalCount > 0 && (
-                                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
-                                    {queue.approvalCount} {labels.queueApprovalLabel}
-                                </span>
-                            )}
-                            {queue.revisionCount === 0 && queue.approvalCount === 0 && (
-                                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-                                    Bekleyen acil onay yok
-                                </span>
-                            )}
+            {/* Kişisel Çalışma ve Onay Kuyruğu (Merkezi DashboardWidget & DashboardListItem) */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <DashboardWidget
+                    title={labels.queueAssignedLabel}
+                    subtitle={`${tasks.length} aktif kayıt`}
+                    icon={Briefcase}
+                    color="blue"
+                >
+                    {tasks.length === 0 ? (
+                        <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <EmptyState
+                                variant="minimal"
+                                icon={Briefcase}
+                                title="Aktif Görev Yok"
+                                description="Üzerinize atanmış aktif görev bulunmuyor."
+                            />
                         </div>
-                    }
-                />
+                    ) : (
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                            {tasks.slice(0, 6).map((item: any) => (
+                                <DashboardListItem
+                                    key={item.id}
+                                    href={item.href}
+                                    title={item.title}
+                                    subtitle={item.code}
+                                    status={item.status}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </DashboardWidget>
 
-                <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {/* Kolon 1: Aktif Görevlerim */}
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-2.5">
-                        <div className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                            <span>{labels.queueAssignedLabel}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 text-[11px]">{tasks.length}</span>
+                <DashboardWidget
+                    title={labels.queueRevisionLabel}
+                    subtitle={`${queue.revisions.length} revizyon kaydı`}
+                    icon={AlertTriangle}
+                    color="rose"
+                >
+                    {queue.revisions.length === 0 ? (
+                        <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <EmptyState
+                                variant="minimal"
+                                icon={CheckCircle2}
+                                title="Revizyon Bekleyen Yok"
+                                description="Revizyon bekleyen kaydınız bulunmuyor."
+                            />
                         </div>
-                        {tasks.length === 0 ? (
-                            <p className="text-xs text-slate-400 py-4 text-center">Üzerinize atanmış aktif görev bulunmuyor.</p>
-                        ) : (
-                            <div className="space-y-1.5 max-h-56 overflow-y-auto px-1.5 py-1 -mx-1.5">
-                                {tasks.slice(0, 6).map((item: any) => (
-                                    <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() => item.href && router.push(item.href)}
-                                        className="w-full text-left p-2.5 rounded-lg bg-white border border-slate-200 hover:border-primary/50 hover:shadow-xs transition-all text-xs"
-                                    >
-                                        <div className="font-semibold text-slate-800 truncate">{item.title}</div>
-                                        <div className="text-[11px] text-slate-500 flex items-center justify-between mt-1 gap-2">
-                                            <span className="tabular-nums font-medium truncate">{item.code}</span>
-                                            <StatusBadge value={item.status} size="sm" />
-                                        </div>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    ) : (
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                            {queue.revisions.slice(0, 6).map((rev: any) => (
+                                <DashboardListItem
+                                    key={rev.id}
+                                    href={rev.href}
+                                    title={`${rev.type}: ${rev.title}`}
+                                    subtitle={rev.note}
+                                    rightContent={<Badge variant="danger" size="sm">Revizyon</Badge>}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </DashboardWidget>
 
-                    {/* Kolon 2: Revizyon / İade Edilenler */}
-                    <div className="rounded-xl border border-red-200/80 bg-red-50/30 p-4 space-y-2.5">
-                        <div className="text-xs font-bold text-red-800 flex items-center justify-between">
-                            <span>{labels.queueRevisionLabel}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px]">{queue.revisions.length}</span>
+                <DashboardWidget
+                    title={labels.queueApprovalLabel}
+                    subtitle={`${queue.approvals.length} onay kaydı`}
+                    icon={Clock}
+                    color="amber"
+                >
+                    {queue.approvals.length === 0 ? (
+                        <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <EmptyState
+                                variant="minimal"
+                                icon={CheckCircle2}
+                                title="Onay Bekleyen Yok"
+                                description="Onayınızı bekleyen kayıt bulunmuyor."
+                            />
                         </div>
-                        {queue.revisions.length === 0 ? (
-                            <p className="text-xs text-slate-400 py-4 text-center">Revizyon bekleyen kaydınız bulunmuyor.</p>
-                        ) : (
-                            <div className="space-y-1.5 max-h-56 overflow-y-auto px-1.5 py-1 -mx-1.5">
-                                {queue.revisions.slice(0, 6).map((rev: any) => (
-                                    <button
-                                        key={rev.id}
-                                        type="button"
-                                        onClick={() => rev.href && router.push(rev.href)}
-                                        className="w-full text-left p-2.5 rounded-lg bg-white border border-red-200 hover:border-red-400 transition-all text-xs"
-                                    >
-                                        <div className="font-semibold text-slate-800 truncate">
-                                            {rev.type}: {rev.title}
-                                        </div>
-                                        <div className="text-[11px] text-red-600 truncate mt-1">{rev.note}</div>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Kolon 3: Onayım Bekleyenler */}
-                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/30 p-4 space-y-2.5">
-                        <div className="text-xs font-bold text-amber-900 flex items-center justify-between">
-                            <span>{labels.queueApprovalLabel}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px]">{queue.approvals.length}</span>
+                    ) : (
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                            {queue.approvals.slice(0, 6).map((app: any) => (
+                                <DashboardListItem
+                                    key={app.id}
+                                    href={app.href}
+                                    title={`${app.type}: ${app.title}`}
+                                    subtitle={app.status}
+                                    rightContent={app.risk ? <StatusBadge value={app.risk} type="risk" size="sm" /> : undefined}
+                                />
+                            ))}
                         </div>
-                        {queue.approvals.length === 0 ? (
-                            <p className="text-xs text-slate-400 py-4 text-center">Onayınızı bekleyen kayıt bulunmuyor.</p>
-                        ) : (
-                            <div className="space-y-1.5 max-h-56 overflow-y-auto px-1.5 py-1 -mx-1.5">
-                                {queue.approvals.slice(0, 6).map((app: any) => (
-                                    <button
-                                        key={app.id}
-                                        type="button"
-                                        onClick={() => app.href && router.push(app.href)}
-                                        className="w-full text-left p-2.5 rounded-lg bg-white border border-amber-200 hover:border-amber-400 transition-all text-xs"
-                                    >
-                                        <div className="font-semibold text-slate-800 truncate">
-                                            {app.type}: {app.title}
-                                        </div>
-                                        <div className="text-[11px] text-amber-700 flex items-center justify-between mt-1">
-                                            <span>{app.status}</span>
-                                            {app.risk && <StatusBadge value={app.risk} type="risk" size="sm" />}
-                                        </div>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
+                    )}
+                </DashboardWidget>
             </div>
 
-            {/* Alt Satır: Yaklaşan Terminler + Kişisel İzin/CPE Özet Bandı */}
+            {/* Alt Satır: Yaklaşan Terminler + Yıllık Eğitim/İzin Özet Bandı */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-                    <SectionHeader
-                        title="Yaklaşan ve Geciken Terminler"
-                        subtitle="Açık kayıtların vade takibi"
-                        icon={Clock}
-                    />
-                    <div className="p-4">
-                        {upcomingDeadlines.length === 0 ? (
+                <DashboardWidget
+                    title="Yaklaşan ve Geciken Terminler"
+                    subtitle="Açık kayıtların vade takibi"
+                    icon={Clock}
+                    color="amber"
+                >
+                    {upcomingDeadlines.length === 0 ? (
+                        <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
                             <EmptyState
+                                variant="minimal"
                                 icon={CheckCircle2}
                                 title="Yaklaşan termin bulunmuyor"
                                 description="Üzerinizdeki açık kayıtlarda vadesi yaklaşan veya gecikmiş bir termin yoktur."
                             />
-                        ) : (
-                            <div className="divide-y divide-slate-100">
-                                {upcomingDeadlines.map((d: any) => (
-                                    <button
-                                        key={d.id}
-                                        type="button"
-                                        onClick={() => d.href && router.push(d.href)}
-                                        className="w-full py-2.5 px-2 flex items-center justify-between gap-3 hover:bg-slate-50 rounded-lg text-left transition-colors"
-                                    >
-                                        <div className="min-w-0">
-                                            <div className="text-xs font-semibold text-slate-800 truncate">{d.title}</div>
-                                            <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2">
-                                                <span className="tabular-nums font-medium">{d.code}</span>
-                                                <span>•</span>
-                                                <DateDisplay date={d.dueDate} />
-                                            </div>
-                                        </div>
-                                        <span
-                                            className={`shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full border ${
-                                                d.daysLeft < 0
-                                                    ? 'bg-red-50 text-red-700 border-red-200'
-                                                    : d.daysLeft <= 7
-                                                        ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                            }`}
+                        </div>
+                    ) : (
+                        <div className="space-y-2">
+                            {upcomingDeadlines.map((d: any) => (
+                                <DashboardListItem
+                                    key={d.id}
+                                    href={d.href}
+                                    title={d.title}
+                                    subtitle={
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <span className="tabular-nums font-medium">{d.code}</span>
+                                            <span>•</span>
+                                            <DateDisplay date={d.dueDate} />
+                                        </span>
+                                    }
+                                    rightContent={
+                                        <Badge
+                                            variant={d.daysLeft < 0 ? 'danger' : d.daysLeft <= 7 ? 'warning' : 'success'}
+                                            size="md"
                                         >
                                             {d.daysLeft < 0 ? `${Math.abs(d.daysLeft)} gün gecikti` : `${d.daysLeft} gün kaldı`}
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
+                                        </Badge>
+                                    }
+                                />
+                            ))}
+                        </div>
+                    )}
+                </DashboardWidget>
 
-                {/* Yıllık CPE ve İzin Durum Özeti */}
-                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-                    <SectionHeader
-                        title={`${workspace.trainingSummary.year} Yılı Eğitim ve İzin Özeti`}
-                        subtitle="Yıllık CPE saatleri ve izin bakiyesi"
-                        icon={ShieldAlert}
-                    />
-                    <div className="p-5 space-y-5">
+                <DashboardWidget
+                    title={`${workspace.trainingSummary.year} Yılı Eğitim ve İzin Özeti`}
+                    subtitle={
+                        workspace.module === 'audit'
+                            ? 'Yıllık CPE saatleri ve izin bakiyesi'
+                            : workspace.module === 'sanction'
+                              ? 'Uyum eğitimleri ve izin bakiyesi'
+                              : 'Tamamlanan eğitim saatleri ve izin bakiyesi'
+                    }
+                    icon={ShieldAlert}
+                    color="emerald"
+                >
+                    <div className="space-y-5">
                         <div>
                             <div className="flex items-center justify-between text-xs mb-1.5">
-                                <span className="font-semibold text-slate-700">Yıllık CPE Eğitim İlerlemesi</span>
+                                <span className="font-semibold text-slate-700">
+                                    {workspace.module === 'audit'
+                                        ? 'Yıllık CPE Eğitim İlerlemesi'
+                                        : workspace.module === 'sanction'
+                                          ? 'Yıllık Uyum & MASAK Eğitimi'
+                                          : 'Yıllık Mesleki Eğitim Toplamı'}
+                                </span>
                                 <span className="font-bold text-primary">
-                                    {workspace.trainingSummary.cpeCompletedHours} / {workspace.trainingSummary.cpeTargetHours} saat (%{workspace.trainingSummary.cpeProgressPercent})
+                                    {workspace.module === 'audit'
+                                        ? `${workspace.trainingSummary.cpeCompletedHours} / ${workspace.trainingSummary.cpeTargetHours} saat (%${workspace.trainingSummary.cpeProgressPercent})`
+                                        : `${workspace.trainingSummary.cpeCompletedHours} saat`}
                                 </span>
                             </div>
                             <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                                 <div
                                     className="h-full bg-primary rounded-full transition-all"
-                                    style={{ width: `${workspace.trainingSummary.cpeProgressPercent}%` }}
+                                    style={{
+                                        width: `${
+                                            workspace.module === 'audit'
+                                                ? workspace.trainingSummary.cpeProgressPercent
+                                                : Math.min(100, workspace.trainingSummary.cpeCompletedHours > 0 ? 100 : 0)
+                                        }%`,
+                                    }}
                                 />
                             </div>
                             <p className="text-[11px] text-slate-500 mt-1">
@@ -316,19 +310,19 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                         <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100">
                             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-center">
                                 <div className="text-[11px] text-slate-500">Yıllık Hak</div>
-                                <div className="text-lg font-bold text-slate-900 mt-0.5">{workspace.leaveSummary.entitledDays} gün</div>
+                                <div className="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">{workspace.leaveSummary.entitledDays} gün</div>
                             </div>
-                            <div className="bg-amber-50/70 rounded-xl p-3 border border-amber-200/70 text-center">
-                                <div className="text-[11px] text-amber-800">Kullanılan</div>
-                                <div className="text-lg font-bold text-amber-900 mt-0.5">{workspace.leaveSummary.usedDays} gün</div>
+                            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-center">
+                                <div className="text-[11px] text-slate-500">Kullanılan</div>
+                                <div className="text-lg font-bold text-amber-600 mt-0.5 tabular-nums">{workspace.leaveSummary.usedDays} gün</div>
                             </div>
-                            <div className="bg-emerald-50/70 rounded-xl p-3 border border-emerald-200/70 text-center">
-                                <div className="text-[11px] text-emerald-800">Kalan İzin</div>
-                                <div className="text-lg font-bold text-emerald-900 mt-0.5">{workspace.leaveSummary.remainingDays} gün</div>
+                            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-center">
+                                <div className="text-[11px] text-slate-500">Kalan İzin</div>
+                                <div className="text-lg font-bold text-emerald-600 mt-0.5 tabular-nums">{workspace.leaveSummary.remainingDays} gün</div>
                             </div>
                         </div>
                     </div>
-                </div>
+                </DashboardWidget>
             </div>
         </div>
     );

@@ -6,13 +6,14 @@ import PageHeader from '@/components/ui/PageHeader';
 import RequireRole from '@/components/auth/RequireRole';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -146,9 +147,12 @@ function RiskActionsContent() {
         const desc = a.aksiyonTanimi || '';
         const unit = a.sorumluBirimId || '';
         const q = searchTerm.toLocaleLowerCase('tr-TR');
+        const isOverdue = a.durum !== 'Tamamlandı' && a.terminTarihi && new Date(a.terminTarihi) < new Date();
 
         const matchesSearch = desc.toLocaleLowerCase('tr-TR').includes(q) || unit.toLocaleLowerCase('tr-TR').includes(q);
-        const matchesStatus = selectedStatus.length === 0 || selectedStatus.includes(a.durum);
+        const matchesStatus = selectedStatus.length === 0 ||
+            selectedStatus.includes(a.durum) ||
+            (selectedStatus.includes('Gecikmiş') && isOverdue);
 
         return matchesSearch && matchesStatus;
     });
@@ -239,18 +243,32 @@ function RiskActionsContent() {
                     value={pendingCount}
                     icon={Clock}
                     color="amber"
+                    active={selectedStatus.length === 2 && selectedStatus.includes('Planlandı') && selectedStatus.includes('Devam')}
+                    onClick={() => setSelectedStatus(
+                        selectedStatus.length === 2 && selectedStatus.includes('Planlandı') && selectedStatus.includes('Devam')
+                            ? []
+                            : ['Planlandı', 'Devam']
+                    )}
                 />
                 <StatCard
                     title="Geciken Aksiyonlar"
                     value={delayedCount}
                     icon={AlertTriangle}
                     color="red"
+                    active={selectedStatus.length === 1 && selectedStatus[0] === 'Gecikmiş'}
+                    onClick={() => setSelectedStatus(
+                        selectedStatus.length === 1 && selectedStatus[0] === 'Gecikmiş' ? [] : ['Gecikmiş']
+                    )}
                 />
                 <StatCard
                     title="Tamamlanan Aksiyonlar"
                     value={completedCount}
                     icon={CheckCircle2}
                     color="emerald"
+                    active={selectedStatus.length === 1 && selectedStatus[0] === 'Tamamlandı'}
+                    onClick={() => setSelectedStatus(
+                        selectedStatus.length === 1 && selectedStatus[0] === 'Tamamlandı' ? [] : ['Tamamlandı']
+                    )}
                 />
             </div>
 
@@ -286,34 +304,30 @@ function RiskActionsContent() {
             />
 
             {/* Content */}
-            {filtered.length === 0 && !loading ? (
-                <EmptyState
-                    icon={Activity}
-                    title="Aksiyon Kaydı Bulunamadı"
-                    description={isFiltered ? 'Arama kriterlerinize uygun risk aksiyonu bulunamadı. Filtreleri temizleyebilirsiniz.' : 'Henüz tanımlanmış aktif bir risk aksiyon kaydı bulunmuyor.'}
-                    action={isFiltered ? { label: 'Filtreleri Temizle', onClick: clearFilters } : undefined}
+            <div className="space-y-4">
+                <DataTable
+                    data={paginatedItems}
+                    columns={columns}
+                    loading={loading}
+                    paginated={false}
+                    rowKey="id"
+                    searchTerm={searchTerm}
+                    hasActiveFilters={isFiltered}
+                    onClearFilters={clearFilters}
+                    emptyIcon={Activity}
+                    emptyTitle="Aksiyon Kaydı Bulunamadı"
+                    emptyDescription="Henüz tanımlanmış aktif bir risk aksiyon kaydı bulunmuyor."
+                    onRowClick={(row) => { setSelectedAction(row); setShowDetailModal(true); }}
                 />
-            ) : (
-                <div className="space-y-4">
-                    <DataTable
-                        data={paginatedItems}
-                        columns={columns}
-                        loading={loading}
-                        paginated={false}
-                        rowKey="id"
-                        searchTerm={searchTerm}
-                        hasActiveFilters={isFiltered}
-                        onClearFilters={clearFilters}
-                        onRowClick={(row) => { setSelectedAction(row); setShowDetailModal(true); }}
-                    />
+                {filtered.length > 0 && (
                     <Pagination
                         currentPage={currentPage}
                         totalItems={filtered.length}
                         itemsPerPage={pageSize}
                         onPageChange={setCurrentPage}
                     />
-                </div>
-            )}
+                )}
+            </div>
 
             {/* Action Detail Modal */}
             {showDetailModal && selectedAction && (
@@ -326,14 +340,24 @@ function RiskActionsContent() {
                         </div>
                     }
                     size="lg"
+                    footer={
+                        <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
+                            <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
+                                Kanıt Yükle
+                            </Button>
+                        </ModalFooter>
+                    }
                 >
                     <div className="space-y-6">
-                        <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs border border-slate-200">
-                            <div><strong>Sorumlu Birim:</strong> {selectedAction.sorumluBirimId || 'Belirtilmedi'}</div>
-                            <div><strong>Sorumlu Kişi:</strong> <PersonCell name={selectedAction.sorumluId || 'Atanmadı'} /></div>
-                            <div><strong>Durum:</strong> <StatusBadge type="status" value={selectedAction.durum} /></div>
-                            <div><strong>Termin Tarihi:</strong> {selectedAction.terminTarihi ? <DateDisplay date={selectedAction.terminTarihi} /> : 'Belirtilmedi'}</div>
-                        </div>
+                        <DetailMetaGrid
+                            columns={2}
+                            items={[
+                                { label: 'Sorumlu Birim', value: selectedAction.sorumluBirimId || 'Belirtilmedi' },
+                                { label: 'Sorumlu Kişi', value: <PersonCell name={selectedAction.sorumluId || 'Atanmadı'} /> },
+                                { label: 'Durum', value: <StatusBadge type="status" value={selectedAction.durum} /> },
+                                { label: 'Termin Tarihi', value: selectedAction.terminTarihi ? <DateDisplay date={selectedAction.terminTarihi} /> : 'Belirtilmedi' },
+                            ]}
+                        />
 
                         {/* Evidence List & Approval */}
                         {selectedAction.evidences && selectedAction.evidences.length > 0 ? (
@@ -364,12 +388,6 @@ function RiskActionsContent() {
                                 Bu aksiyona henüz doğrulama kanıt belgesi yüklenmedi.
                             </div>
                         )}
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                Kanıt Yükle
-                            </Button>
-                        </div>
                     </div>
                 </Modal>
             )}
@@ -381,44 +399,41 @@ function RiskActionsContent() {
                     onClose={() => setShowUploadModal(false)}
                     title="Aksiyon Kanıt Belgesi Yükle"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowUploadModal(false)}
+                            onSubmit={handleUploadEvidence}
+                            submitText={submitting ? 'Yükleniyor...' : 'Kanıtı Yükle'}
+                            loading={submitting}
+                        />
+                    }
                 >
                     <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Adı / Kodu *</label>
-                            <FormInput
-                                type="text"
-                                value={evidenceFileName}
-                                onChange={(e) => setEvidenceFileName(e.target.value)}
-                                placeholder="Örn: Risk_Limit_Aksiyon_Raporu.pdf"
-                            />
-                        </div>
+                        <FormInput
+                            label="Dosya Adı / Kodu"
+                            required
+                            type="text"
+                            value={evidenceFileName}
+                            onChange={(e) => setEvidenceFileName(e.target.value)}
+                            placeholder="Örn: Risk_Limit_Aksiyon_Raporu.pdf"
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama *</label>
-                            <FormTextarea
-                                value={evidenceDesc}
-                                onChange={(e) => setEvidenceDesc(e.target.value)}
-                                placeholder="Aksiyonun nasıl tamamlandığına dair detaylar..."
-                                rows={3}
-                            />
-                        </div>
+                        <FormTextarea
+                            label="Açıklama"
+                            required
+                            value={evidenceDesc}
+                            onChange={(e) => setEvidenceDesc(e.target.value)}
+                            placeholder="Aksiyonun nasıl tamamlandığına dair detaylar..."
+                            rows={3}
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Yolu</label>
-                            <FormInput
-                                type="text"
-                                value={evidenceFilePath}
-                                onChange={(e) => setEvidenceFilePath(e.target.value)}
-                                placeholder="/uploads/risk/doc.pdf"
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowUploadModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleUploadEvidence} disabled={submitting}>
-                                {submitting ? 'Yükleniyor...' : 'Kanıtı Yükle'}
-                            </Button>
-                        </div>
+                        <FormInput
+                            label="Dosya Yolu"
+                            type="text"
+                            value={evidenceFilePath}
+                            onChange={(e) => setEvidenceFilePath(e.target.value)}
+                            placeholder="/uploads/risk/doc.pdf"
+                        />
                     </div>
                 </Modal>
             )}
@@ -430,6 +445,15 @@ function RiskActionsContent() {
                     onClose={() => setShowApprovalModal(false)}
                     title="Kanıt Değerlendirme Kararı"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowApprovalModal(false)}
+                            onSubmit={handleApproveEvidence}
+                            submitText={submitting ? 'İşleniyor...' : 'Kararı Kaydet'}
+                            loading={submitting}
+                            disabled={selectedEvidence.yukleyenId === user?.id}
+                        />
+                    }
                 >
                     <div className="space-y-4">
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
@@ -446,40 +470,27 @@ function RiskActionsContent() {
                             </div>
                         )}
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Değerlendirme Kararı *</label>
-                            <CustomSelect
-                                value={approvalStatus}
-                                onChange={(val) => setApprovalStatus(val as any)}
-                                options={[
-                                    { value: 'ONAYLANDI', label: 'Onayla & Aksiyonu Tamamla' },
-                                    { value: 'REDDEDILDI', label: 'Reddet (Yetersiz Kanıt)' }
-                                ]}
-                            />
-                        </div>
+                        <CustomSelect
+                            label="Değerlendirme Kararı"
+                            required
+                            value={approvalStatus}
+                            onChange={(val) => setApprovalStatus(val as any)}
+                            options={[
+                                { value: 'ONAYLANDI', label: 'Onayla & Aksiyonu Tamamla' },
+                                { value: 'REDDEDILDI', label: 'Reddet (Yetersiz Kanıt)' }
+                            ]}
+                        />
 
                         {approvalStatus === 'REDDEDILDI' && (
-                            <div>
-                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Red Gerekçesi *</label>
-                                <FormTextarea
-                                    value={rejectionReason}
-                                    onChange={(e) => setRejectionReason(e.target.value)}
-                                    placeholder="Kanıtın neden yetersiz olduğunu yazınız..."
-                                    rows={3}
-                                />
-                            </div>
+                            <FormTextarea
+                                label="Red Gerekçesi"
+                                required
+                                value={rejectionReason}
+                                onChange={(e) => setRejectionReason(e.target.value)}
+                                placeholder="Kanıtın neden yetersiz olduğunu yazınız..."
+                                rows={3}
+                            />
                         )}
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowApprovalModal(false)}>İptal</Button>
-                            <Button
-                                variant="primary"
-                                onClick={handleApproveEvidence}
-                                disabled={submitting || selectedEvidence.yukleyenId === user?.id}
-                            >
-                                {submitting ? 'İşleniyor...' : 'Kararı Kaydet'}
-                            </Button>
-                        </div>
                     </div>
                 </Modal>
             )}

@@ -161,26 +161,29 @@ function TimesheetPageContent() {
                 <StatCard 
                     title="Toplam Gerçekleşen Efor" 
                     value={`${totalAllHours.toLocaleString('tr-TR')} Saat`} 
-                    entityType="METRIC" 
+                    entityType="METRIC"
+                    tone="info"
                     subtext="Son 30 günlük toplam çalışma" 
+                    active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 0 ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
                 <StatCard 
                     title="Denetim Görevleri" 
                     value={`${totalAuditHours.toLocaleString('tr-TR')} Saat`} 
-                    entityType="ACTIVITY" 
+                    entityType="ACTIVITY"
+                    tone="success"
                     subtext={`%${auditSharePct} Görev Dağılımı`} 
+                    active={statusFilter.length === 1 && statusFilter[0] === 'approved'}
                     onClick={() => setStatusFilter(['approved'])}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'approved' ? 'ring-2 ring-emerald-500 scale-[1.02] bg-emerald-50/10' : ''}`}
                 />
                 <StatCard 
                     title="İdari / Diğer" 
                     value={`${totalAdminHours.toLocaleString('tr-TR')} Saat`} 
-                    entityType="WORKPAPER" 
+                    entityType="WORKPAPER"
+                    tone="warning"
                     subtext="Eğitim, toplantı ve idari" 
+                    active={statusFilter.length === 1 && statusFilter[0] === 'pending'}
                     onClick={() => setStatusFilter(['pending'])}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'pending' ? 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' : ''}`}
                 />
             </div>
 
@@ -204,7 +207,17 @@ function TimesheetPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 showExportButton={true}
-                onExportClick={() => auditApi.exportToExcel(filteredList, 'Efor_Zaman_Izleme_Raporu')}
+                onExportClick={() => {
+                    const rows = filteredList.map((s: any) => ({
+                        'Ad Soyad': s.name || s.displayName || '-',
+                        'Ünvan': s.title || '-',
+                        'Aylık Gerçekleşen Efor (Saat)': s.totalHours ?? 0,
+                        'Denetim Görevleri (Saat)': s.auditHours ?? 0,
+                        'İdari / Eğitim (Saat)': s.adminHours ?? 0,
+                        'Çizelge Durumu': s.status === 'Onaylandı' ? 'Tamamlandı' : (s.status || 'Bekliyor'),
+                    }));
+                    auditApi.exportToExcel(rows, 'Efor ve Zaman İzleme Raporu');
+                }}
                 filters={
                     <DataFilterPanel
                         data={enrichedList}

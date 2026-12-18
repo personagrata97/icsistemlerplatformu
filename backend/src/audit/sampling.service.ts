@@ -316,12 +316,29 @@ export class SamplingService {
             data: { findingId: finding.id, status: 'Bulguya Dönüştürüldü' }
         });
 
+        // CAATs Kanıt Oluşturma (Örneklem / Kural Sapması Otomatik Kanıtı)
+        if (typeof (this.prisma as any).evidence?.create === 'function') {
+            await (this.prisma as any).evidence.create({
+                data: {
+                    kaynakTuru: 'BULGU',
+                    kaynakId: finding.id,
+                    ad: `CAATs Örneklem Sapma Çıktısı — ${sample.title}`,
+                    aciklama: `Evren: ${sample.populationSize || 0}, Örneklem: ${sample.sampleSize || 0}, Sapma: ${sample.deviationsFound || 0}.${violatingRowsSummary}`,
+                    kanitTuru: 'Sistem Çıktısı',
+                    eldeEdilmeYontemi: sample.method || 'CAATs / Veri Analitiği',
+                    kaynagi: 'Pharos Audit CAATs Örnekleme Motoru',
+                    yukleyenId: user?.id || 'SYSTEM',
+                    dogrulandiMi: true,
+                }
+            }).catch(() => undefined);
+        }
+
         // Y2: Loglama
         if (user) {
             await this.auditLogService.createLog({ 
                 user: user.displayName || user.username || 'Sistem',
-                action: 'Örneklemden Bulgu Oluşturuldu',
-                details: `"${sample.title}" örneklemi sonucunda tespit edilen hatalar için bulgu oluşturuldu.`,
+                action: 'CAATS_BULGU_TASLAGI_OLUSTURULDU',
+                details: `"${sample.title}" örneklemi sonucunda tespit edilen hatalar için Taslak bulgu (${finding.id}) ve sistem kanıtı oluşturuldu.`,
                 targetType: 'AuditSample',
                 targetId: sample.id
             });

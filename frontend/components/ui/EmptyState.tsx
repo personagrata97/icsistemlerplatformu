@@ -120,17 +120,24 @@ export default function EmptyState({
                     {description}
                 </p>
             )}
-            {finalAction && (
-                <Button
-                    variant={variant === 'search' ? 'ghost' : 'primary'}
-                    size={variant === 'search' ? 'sm' : 'md'}
-                    onClick={finalAction.onClick}
-                    leftIcon={finalAction.icon ? <finalAction.icon size={16} /> : undefined}
-                    className={variant === 'search' ? "mt-2 text-primary hover:bg-primary/5 font-bold" : "mt-4 shadow-sm"}
-                >
-                    {finalAction.label}
-                </Button>
-            )}
+            {finalAction && (() => {
+                const isClearAction = Boolean(
+                    finalAction.label.toLowerCase().includes('temizle') ||
+                    finalAction.label.toLowerCase().includes('clear')
+                );
+                const useSearchButtonStyle = variant === 'search' || isFiltered || isClearAction;
+                return (
+                    <Button
+                        variant={useSearchButtonStyle ? 'ghost' : 'primary'}
+                        size={useSearchButtonStyle ? 'sm' : 'md'}
+                        onClick={finalAction.onClick}
+                        leftIcon={finalAction.icon ? <finalAction.icon size={16} /> : undefined}
+                        className={useSearchButtonStyle ? "mt-2 text-primary hover:bg-primary/5 font-bold" : "mt-4 shadow-sm"}
+                    >
+                        {finalAction.label}
+                    </Button>
+                );
+            })()}
         </div>
     );
 }

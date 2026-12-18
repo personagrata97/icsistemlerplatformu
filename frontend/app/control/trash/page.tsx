@@ -8,9 +8,12 @@ import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import ConfirmModal from '@/components/ConfirmModal';
 import DateDisplay from '@/components/ui/DateDisplay';
 import CodeBadge from '@/components/ui/CodeBadge';
+import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -133,10 +136,38 @@ function ControlTrashPageContent() {
         <div className="space-y-6">
             <PageHeader title="Çöp Kutusu" subtitle="Silinen iç kontrol kayıtları ve geri yükleme merkezi" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam Silinen Kayıt" value={trashItems.length} icon={Trash2} color="rose" />
-                <StatCard title="Kontrol Noktaları" value={trashItems.filter(t => t.entityType === 'control').length} icon={ShieldX} color="blue" />
-                <StatCard title="Test Kayıtları" value={trashItems.filter(t => t.entityType === 'test').length} icon={Trash2} color="emerald" />
-                <StatCard title="Eksiklik Kayıtları" value={trashItems.filter(t => t.entityType === 'deficiency').length} icon={AlertTriangle} color="amber" />
+                <StatCard
+                    title="Toplam Silinen Kayıt"
+                    value={trashItems.length}
+                    icon={Trash2}
+                    color="rose"
+                    active={filterType.length === 0}
+                    onClick={() => setFilterType([])}
+                />
+                <StatCard
+                    title="Kontrol Noktaları"
+                    value={trashItems.filter(t => t.entityType === 'control').length}
+                    icon={ShieldX}
+                    color="blue"
+                    active={filterType.length === 1 && filterType[0] === 'control'}
+                    onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'control' ? [] : ['control'])}
+                />
+                <StatCard
+                    title="Test Kayıtları"
+                    value={trashItems.filter(t => t.entityType === 'test').length}
+                    icon={Trash2}
+                    color="emerald"
+                    active={filterType.length === 1 && filterType[0] === 'test'}
+                    onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'test' ? [] : ['test'])}
+                />
+                <StatCard
+                    title="Eksiklik Kayıtları"
+                    value={trashItems.filter(t => t.entityType === 'deficiency').length}
+                    icon={AlertTriangle}
+                    color="amber"
+                    active={filterType.length === 1 && filterType[0] === 'deficiency'}
+                    onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'deficiency' ? [] : ['deficiency'])}
+                />
             </div>
 
             <PageToolbar
@@ -175,11 +206,11 @@ function ControlTrashPageContent() {
             ) : (
                 <DataTable
                     columns={[
-                        { key: 'code', header: 'Kayıt Kodu', width: '150px', render: (item: any) => <CodeBadge code={item.code} /> },
+                        { key: 'code', header: 'Kayıt Kodu', width: '150px', render: (item: any) => <CodeBadge code={item.code}/> },
                         { key: 'type', header: 'Tür', width: '180px', render: (item: any) => (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            <Badge variant="secondary" size="sm">
                                 {ENTITY_LABELS[item.entityType] || item.type}
-                            </span>
+                            </Badge>
                         ) },
                         { key: 'title', header: 'Kayıt Başlığı & Silme Nedeni', sortable: true, render: (item: any) => (
                             <div>
@@ -202,34 +233,42 @@ function ControlTrashPageContent() {
                     searchTerm={searchTerm}
                     onClearFilters={() => { setSearchTerm(''); setFilterType([]); }}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
 
             {selectedItem && (
-                <Modal isOpen={!!selectedItem} onClose={() => setSelectedItem(null)} title={`Silinen Kayıt Detayı — ${selectedItem.code}`} size="lg">
+                <Modal
+                    isOpen={!!selectedItem}
+                    onClose={() => setSelectedItem(null)}
+                    title={`Silinen Kayıt Detayı - ${selectedItem.code}`}
+                    size="lg"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setSelectedItem(null)}
+                            cancelText="Kapat"
+                            onSubmit={() => {
+                                setConfirmRestore({ isOpen: true, item: selectedItem });
+                                setSelectedItem(null);
+                            }}
+                            submitText="Geri Yükle"
+                        />
+                    }
+                >
                     <div className="space-y-4 text-xs">
                         <div className="bg-rose-50/60 p-4 rounded-xl border border-rose-200/80 space-y-2">
                             <h4 className="font-bold text-sm text-slate-900">{selectedItem.title}</h4>
                             <StatusBadge value={ENTITY_LABELS[selectedItem.entityType] || selectedItem.type} type="status" />
                         </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Silen Kullanıcı</span>
-                                <span className="font-bold text-slate-900">{selectedItem.deletedBy}</span>
-                            </div>
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Silme Nedeni</span>
-                                <span className="font-bold text-slate-900">{selectedItem.reason}</span>
-                            </div>
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1 col-span-2">
-                                <span className="text-slate-500 font-medium block">Silinme Tarihi</span>
-                                <DateDisplay value={selectedItem.deletedAt} format="datetime" className="font-bold text-slate-900" />
-                            </div>
-                        </div>
-                        <div className="flex justify-end gap-2 pt-3 border-t">
-                            <Button variant="secondary" onClick={() => setSelectedItem(null)}>Kapat</Button>
-                            <Button variant="primary" leftIcon={<RotateCcw size={14} />} onClick={() => { setConfirmRestore({ isOpen: true, item: selectedItem }); setSelectedItem(null); }}>Geri Yükle</Button>
-                        </div>
+                        <DetailMetaGrid
+                            columns={2}
+                            items={[
+                                { label: 'Silen Kullanıcı', value: selectedItem.deletedBy },
+                                { label: 'Silme Nedeni', value: selectedItem.reason },
+                                { label: 'Silinme Tarihi', value: <DateDisplay value={selectedItem.deletedAt} format="datetime" className="font-bold text-slate-900" />, colSpan: 2 },
+                            ]}
+                        />
                     </div>
                 </Modal>
             )}

@@ -161,7 +161,7 @@ export default function ControlSidebar() {
                                     <li className="nav-item">
                                         <Link href="/control/training" className={`nav-link ${isActive('/control/training') ? 'active' : ''}`}>
                                             <BookOpen size={18} />
-                                            <span>Eğitim Kataloğu & CPE</span>
+                                            <span>Eğitim & Gelişim</span>
                                         </Link>
                                     </li>
                                 </ul>

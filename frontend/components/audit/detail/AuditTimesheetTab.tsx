@@ -259,7 +259,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
     const personSummaryArray = Object.values(personSummary);
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden animate-in fade-in duration-300">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-in fade-in duration-300">
             <SectionHeader
                 title="Efor Çizelgesi"
                 subtitle="Denetim kapsamında harcanan günlük efor ve aktivite kayıtları"
@@ -317,6 +317,8 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
                 emptyTitle="Kayıt Bulunamadı"
                 emptyDescription="Yeni efor satırı ekleyerek başlayabilirsiniz."
                 className="border-none shadow-none rounded-none"
+                paginated
+                itemsPerPage={10}
             />
 
             <ConfirmModal

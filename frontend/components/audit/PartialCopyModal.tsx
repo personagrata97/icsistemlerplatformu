@@ -9,6 +9,7 @@ import { FileText, Download, Layers, Building2 } from 'lucide-react';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { auditApi, API_BASE_URL } from '@/lib/audit-api';
 import { getAuditCode } from '@/lib/audit-utils';
+import { extractDownloadFileName } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface PartialCopyModalProps {
@@ -83,7 +84,10 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
             const a = document.createElement('a');
             a.href = url;
             const ext = format === 'docx' ? 'docx' : 'pdf';
-            a.download = `Rapor_Nusha_${mode}_${selectedUnit}.${ext}`;
+            a.download = extractDownloadFileName(
+                response.headers.get('content-disposition'),
+                `Kısmi Rapor Nüshası - ${selectedUnitObj?.label || selectedUnit}.${ext}`
+            );
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);
@@ -128,8 +132,7 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
 
                 {audits.length > 0 && (
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kaynak Denetim / Rapor</label>
-                        <CustomSelect
+                        <CustomSelect label="Kaynak Denetim / Rapor"
                             options={audits}
                             value={selectedReportId}
                             onChange={(val) => setSelectedReportId(val as string)}
@@ -152,8 +155,7 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
 
                 {mode === 'BIRIM' && (
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Hedef Alıcı Birim</label>
-                        <CustomSelect
+                        <CustomSelect label="Hedef Alıcı Birim"
                             options={units}
                             value={selectedUnit}
                             onChange={(val) => setSelectedUnit(val as string)}
@@ -165,8 +167,7 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
                 )}
 
                 <div>
-                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Biçimi</label>
-                    <CustomSelect
+                    <CustomSelect label="Dosya Biçimi"
                         options={[
                             { value: 'pdf', label: 'PDF Formatı (Kurumsal Standart Rapor Kabuğu)' },
                             { value: 'docx', label: 'Word (DOCX) Düzenlenebilir Nüsha' },

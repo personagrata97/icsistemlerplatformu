@@ -443,7 +443,7 @@ export default function ModuleKnowledgeBase({
                         srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#1e293b;line-height:1.6;font-size:14px;}</style></head><body>${String(previewDoc.html || '')}</body></html>`}
                     />
                 ) : previewDoc?.previewType === 'text' ? (
-                    <pre className="max-h-[70vh] overflow-y-auto p-6 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-800 whitespace-pre-wrap font-mono">
+                    <pre className="max-h-[70vh] overflow-y-auto p-6 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-800 whitespace-pre-wrap tabular-nums">
                         {previewDoc.text}
                     </pre>
                 ) : previewBlobUrl ? (

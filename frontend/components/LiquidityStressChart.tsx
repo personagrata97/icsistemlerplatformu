@@ -3,6 +3,7 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 import { BarChart3 } from 'lucide-react';
 import SectionCard from '@/components/ui/SectionCard';
+import { useTheme } from '@/context/ThemeContext';
 
 interface LiquidityStressChartProps {
     data: Array<{
@@ -13,6 +14,10 @@ interface LiquidityStressChartProps {
 }
 
 export default function LiquidityStressChart({ data }: LiquidityStressChartProps) {
+    const { isDark } = useTheme();
+    const axisTickColor = isDark ? '#94a3b8' : '#4b5563';
+    const gridStroke = isDark ? '#1e293b' : '#e5e7eb';
+
     // Senaryo adlarını daha okunaklı hale getir
     const formattedData = data.map(item => {
         let name = item.senaryo_ad;
@@ -40,14 +45,18 @@ export default function LiquidityStressChart({ data }: LiquidityStressChartProps
             <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={formattedData}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                        <XAxis dataKey="name" fontSize={12} />
-                        <YAxis domain={[0, 'auto']} />
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
+                        <XAxis dataKey="name" fontSize={12} tick={{ fill: axisTickColor }} stroke={gridStroke} />
+                        <YAxis domain={[0, 'auto']} tick={{ fill: axisTickColor }} stroke={gridStroke} />
                         <Tooltip
-                            cursor={{ fill: 'transparent' }}
-                            contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                            cursor={{ fill: isDark ? 'rgba(148,163,184,0.08)' : 'transparent' }}
+                            contentStyle={
+                                isDark
+                                    ? { backgroundColor: '#1e293b', border: '1px solid #334155', color: '#f1f5f9', borderRadius: '8px' }
+                                    : { borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }
+                            }
                         />
-                        <Legend />
+                        <Legend wrapperStyle={{ color: isDark ? '#cbd5e1' : '#374151' }} />
                         <Bar dataKey="lcr_deger" name="LCR Değeri" radius={[4, 4, 0, 0]}>
                             {formattedData.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={getBarColor(entry.risk_seviyesi)} />

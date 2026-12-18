@@ -153,7 +153,7 @@ function CustomListPageContent() {
                         header: 'TCKN / VKN',
                         width: '150px',
                         render: (item: any) => (
-                            <code className="font-mono text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-md">
+                            <code className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-md">
                                 {item.tckn}
                             </code>
                         )

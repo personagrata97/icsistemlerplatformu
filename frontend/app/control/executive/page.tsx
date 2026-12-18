@@ -231,7 +231,7 @@ function ControlExecutiveDashboardContent() {
                                     {yTests.slice(0, 3).map((t) => (
                                         <DashboardListItem
                                             key={t.id}
-                                            title={`${t.control?.code || 'KNT'} — ${t.control?.title || 'Kontrol Testi'}`}
+                                            title={`${t.control?.code || 'KNT'} - ${t.control?.title || 'Kontrol Testi'}`}
                                             subtitle={`Dönem: ${t.period || '-'} • Yöntem: ${t.testMethod || 'Örneklem'}`}
                                             rightContent={<StatusBadge value={t.result || 'Etkin'} type="status" />}
                                         />
@@ -239,7 +239,7 @@ function ControlExecutiveDashboardContent() {
                                     {yDefs.slice(0, 2).map((d) => (
                                         <DashboardListItem
                                             key={d.id}
-                                            title={`${d.code || 'EKS'} — ${d.title || 'Kontrol Eksikliği'}`}
+                                            title={`${d.code || 'EKS'} - ${d.title || 'Kontrol Eksikliği'}`}
                                             subtitle={`Birim: ${d.responsibleUnit || d.control?.department || '-'} • Önem: ${d.severity || 'Orta'}`}
                                             rightContent={<StatusBadge value={d.status || 'Açık'} type="status" />}
                                         />
@@ -259,7 +259,7 @@ function ControlExecutiveDashboardContent() {
                                 <StatCard title="Kayıtlı Personel" value={controlTeamRows.length} icon={Users} color="blue" />
                                 <StatCard title="Aktif Kadro" value={controlTeamRows.filter((r) => r.durum === 'AKTİF').length} icon={Shield} color="purple" />
                                 <StatCard title="Ortalama Test/Kişi" value={controlTeamRows.length > 0 ? (totalTests / controlTeamRows.length).toFixed(1) : '0.0'} icon={BarChart3} color="emerald" />
-                                <StatCard title="Toplam CPE Saati" value={`${controlTeamRows.reduce((s, r) => s + r.egitimSaat, 0)}s`} icon={Award} color="amber" />
+                                <StatCard title="Toplam Eğitim Saati" value={`${controlTeamRows.reduce((s, r) => s + r.egitimSaat, 0)}s`} icon={Award} color="amber" />
                             </div>
 
                             <DataTable
@@ -270,7 +270,7 @@ function ControlExecutiveDashboardContent() {
                                             <div className="text-[11px] text-slate-500">{item.unvan}</div>
                                         </div>
                                     ) },
-                                    { key: 'birim', header: 'Birim', width: '220px', render: (item: any) => <UnitBadge name={item.birim} /> },
+                                    { key: 'birim', header: 'Birim', width: '220px', render: (item: any) => <UnitBadge name={item.birim}/> },
                                     { key: 'testSayisi', header: 'Test Sayısı', width: '120px', sortable: true, render: (item: any) => <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">{item.testSayisi}</span> },
                                     { key: 'acikEksiklik', header: 'Birim Açık Eksikliği', width: '150px', render: (item: any) => (
                                         <span className={`tabular-nums text-xs font-bold px-2 py-0.5 rounded ${item.acikEksiklik > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
@@ -282,6 +282,8 @@ function ControlExecutiveDashboardContent() {
                                 ]}
                                 data={controlTeamRows}
                                 rowKey="id"
+                                paginated
+                                itemsPerPage={10}
                             />
                         </div>
                     )}
@@ -318,12 +320,14 @@ function ControlExecutiveDashboardContent() {
                                 <DashboardWidget title="RCSA Gönderim ve Doğrulama Durumu" icon={FileBarChart}>
                                     <DataTable
                                         columns={[
-                                            { key: 'department', header: 'Birim', render: (item: any) => <UnitBadge name={item.department} /> },
+                                            { key: 'department', header: 'Birim', render: (item: any) => <UnitBadge name={item.department}/> },
                                             { key: 'period', header: 'Dönem', width: '110px' },
                                             { key: 'status', header: 'Durum', width: '150px', render: (item: any) => <StatusBadge value={item.verificationResult === 'BEKLEMEDE' || !item.verificationResult ? 'Doğrulama Bekliyor' : item.verificationResult} type="status" /> },
                                         ]}
                                         data={yAssessments.slice(0, 10)}
                                         rowKey="id"
+                                        paginated
+                                        itemsPerPage={10}
                                     />
                                 </DashboardWidget>
                             </div>

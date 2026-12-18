@@ -13,6 +13,8 @@ import Badge from '@/components/ui/Badge';
 import UnitBadge from '@/components/ui/UnitBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import ConfirmModal from '@/components/ConfirmModal';
 import TableActions from '@/components/ui/TableActions';
 import LoadingState from '@/components/ui/LoadingState';
@@ -219,13 +221,27 @@ function RiskStaffPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Risk Yönetimi Kadrosu & Yetkinlik" subtitle="Risk Yönetimi Müdürlüğü personel envanteri, mesleki sertifikalar ve sürekli eğitim (CPE) takibi" />
+            <PageHeader title="Risk Yönetimi Kadrosu & Yetkinlik" subtitle="Risk Yönetimi Müdürlüğü personel envanteri, mesleki sertifikalar ve eğitim takibi" />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam Personel" value={staffList.length} icon={Users} color="blue" />
-                <StatCard title="Aktif Kadro" value={staffList.filter((s) => s.status === 'Aktif').length} icon={ShieldCheck} color="emerald" />
+                <StatCard
+                    title="Toplam Personel"
+                    value={staffList.length}
+                    icon={Users}
+                    color="blue"
+                    active={statusFilter.length === 0}
+                    onClick={() => setStatusFilter([])}
+                />
+                <StatCard
+                    title="Aktif Kadro"
+                    value={staffList.filter((s) => s.status === 'Aktif').length}
+                    icon={ShieldCheck}
+                    color="emerald"
+                    active={statusFilter.length === 1 && statusFilter[0] === 'Aktif'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Aktif' ? [] : ['Aktif'])}
+                />
                 <StatCard title="Mesleki Sertifikalar" value={totalCerts} icon={Award} color="purple" />
-                <StatCard title="Toplam CPE Saati" value={`${totalCpe} Saat`} icon={Activity} color="amber" />
+                <StatCard title="Toplam Eğitim Saati" value={`${totalCpe} Saat`} icon={Activity} color="amber" />
             </div>
 
             <PageToolbar
@@ -257,8 +273,8 @@ function RiskStaffPageContent() {
             ) : (
                 <DataTable
                     columns={[
-                        { key: 'registrationNumber', header: 'Sicil No', width: '120px', render: (item: RiskStaffMember) => <CodeBadge code={item.registrationNumber} /> },
-                        { key: 'displayName', header: 'Ad Soyad & Unvan', sortable: true, render: (item: RiskStaffMember) => (
+                        { key: 'registrationNumber', header: 'Sicil No', width: '120px', render: (item: RiskStaffMember) => <CodeBadge code={item.registrationNumber}/> },
+                        { key: 'displayName', header: 'Ad Soyad & Ünvan', sortable: true, render: (item: RiskStaffMember) => (
                             <div>
                                 <div className="font-bold text-slate-900 text-xs">{item.displayName}</div>
                                 <div className="text-[11px] text-slate-500">{item.title}</div>
@@ -272,7 +288,7 @@ function RiskStaffPageContent() {
                                 )) : <span className="text-xs text-slate-400">-</span>}
                             </div>
                         ) },
-                        { key: 'cpeHours', header: 'CPE', width: '90px', render: (item: RiskStaffMember) => <span className="tabular-nums text-xs font-bold text-slate-800">{item.cpeHours}s</span> },
+                        { key: 'cpeHours', header: 'Eğitim', width: '90px', render: (item: RiskStaffMember) => <span className="tabular-nums text-xs font-bold text-slate-800">{item.cpeHours}s</span> },
                         { key: 'status', header: 'Durum', width: '110px', render: (item: RiskStaffMember) => <StatusBadge value={item.status} type="status" /> },
                         { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: RiskStaffMember) => (
                             <TableActions items={[
@@ -289,36 +305,56 @@ function RiskStaffPageContent() {
                     hasActiveFilters={statusFilter.length > 0 || deptFilter.length > 0}
                     onClearFilters={() => { setStatusFilter([]); setDeptFilter([]); setSearchTerm(''); }}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
 
-            <Modal isOpen={!!detailStaff} onClose={() => setDetailStaff(null)} title={detailStaff ? `Personel Detayı — ${detailStaff.displayName}` : ''} size="md">
+            <Modal
+                isOpen={!!detailStaff}
+                onClose={() => setDetailStaff(null)}
+                title={detailStaff ? `Personel Detayı - ${detailStaff.displayName}` : ''}
+                size="md"
+                footer={<ModalFooter onCancel={() => setDetailStaff(null)} cancelText="Kapat" />}
+            >
                 {detailStaff && (
-                    <div className="space-y-3 text-xs">
-                        <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                            <div><span className="text-slate-500 block">Sicil No</span><span className="font-bold text-slate-900">{detailStaff.registrationNumber}</span></div>
-                            <div><span className="text-slate-500 block">Unvan</span><span className="font-bold text-slate-900">{detailStaff.title}</span></div>
-                            <div><span className="text-slate-500 block">Birim</span><span className="font-bold text-slate-900">{detailStaff.department}</span></div>
-                            <div><span className="text-slate-500 block">E-Posta</span><span className="font-bold text-slate-900">{detailStaff.email}</span></div>
-                            <div><span className="text-slate-500 block">Telefon</span><span className="font-bold text-slate-900">{detailStaff.phone}</span></div>
-                            <div><span className="text-slate-500 block">CPE Saati</span><span className="font-bold text-slate-900">{detailStaff.cpeHours} Saat</span></div>
-                        </div>
-                        <div className="flex justify-end pt-2 border-t">
-                            <Button variant="secondary" onClick={() => setDetailStaff(null)}>Kapat</Button>
-                        </div>
-                    </div>
+                    <DetailMetaGrid
+                        columns={2}
+                        items={[
+                            { label: 'Sicil No', value: detailStaff.registrationNumber },
+                            { label: 'Ünvan', value: detailStaff.title },
+                            { label: 'Birim', value: detailStaff.department },
+                            { label: 'E-Posta', value: detailStaff.email },
+                            { label: 'Telefon', value: detailStaff.phone },
+                            { label: 'Eğitim Saati', value: `${detailStaff.cpeHours} Saat` },
+                        ]}
+                    />
                 )}
             </Modal>
 
-            <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title={isEditing ? 'Personel Bilgilerini Düzenle' : 'Yeni Risk Yönetimi Personeli'} size="lg">
-                <form onSubmit={handleSaveStaff} className="space-y-4">
+            <Modal
+                isOpen={isAddModalOpen}
+                onClose={() => setIsAddModalOpen(false)}
+                title={isEditing ? 'Personel Bilgilerini Düzenle' : 'Yeni Risk Yönetimi Personeli'}
+                size="lg"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setIsAddModalOpen(false)}
+                        submitType="submit"
+                        submitForm="risk-staff-form"
+                        submitText={saving ? 'Kaydediliyor...' : 'Kaydet'}
+                        loading={saving}
+                    />
+                }
+            >
+                <form id="risk-staff-form" onSubmit={handleSaveStaff} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <FormInput label="Ad Soyad" required value={formData.displayName} onChange={(e) => setFormData({ ...formData, displayName: e.target.value })} />
                         {!isEditing && (
                             <FormInput label="Kullanıcı Adı" placeholder="Örn: ayse_risk" value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} />
                         )}
                         <CustomSelect
-                            label="Unvan"
+                            label="Ünvan"
                             options={RISK_TITLES.map((t) => ({ value: t, label: t }))}
                             value={formData.title}
                             onChange={(val) => setFormData({ ...formData, title: val as string })}
@@ -333,10 +369,6 @@ function RiskStaffPageContent() {
                         <FormInput label="Telefon" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
                         <FormInput label="Sicil No" value={formData.registerNumber} onChange={(e) => setFormData({ ...formData, registerNumber: e.target.value })} />
                         <FormInput label="Sertifikalar (virgülle ayırın)" value={formData.certificationsText} onChange={(e) => setFormData({ ...formData, certificationsText: e.target.value })} />
-                    </div>
-                    <div className="flex justify-end gap-2 pt-3 border-t">
-                        <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)}>İptal</Button>
-                        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</Button>
                     </div>
                 </form>
             </Modal>

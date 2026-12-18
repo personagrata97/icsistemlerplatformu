@@ -1,4 +1,5 @@
 'use client';
+import { formatDate } from '@/lib/format-utils';
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -90,7 +91,7 @@ export default function GovernanceEngineTab() {
             setSaving(true);
             await auditApi.saveGovernanceConfig({
                 config,
-                title: versionTitle.trim() || `Yönetişim Güncellemesi (${new Date().toLocaleDateString('tr-TR')})`,
+                title: versionTitle.trim() || `Yönetişim Güncellemesi (${formatDate(new Date())})`,
                 changeSummary: changeSummary.trim() || 'Yönetici paneli üzerinden parametre güncellemesi yapıldı.',
                 publish: true,
             });
@@ -131,7 +132,7 @@ export default function GovernanceEngineTab() {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `kurumsal-yonetisim-paketi-v${activeVersion?.versionNumber || 1}.json`;
+            a.download = `Sistem Parametre Paketi v${activeVersion?.versionNumber || 1}.json`;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -318,7 +319,7 @@ export default function GovernanceEngineTab() {
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, companyName: e.target.value } })}
                             />
                             <FormInput
-                                label="Kurum Tam Unvanı"
+                                label="Kurum Tam Ünvanı"
                                 value={identity.companyFullName || ''}
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, companyFullName: e.target.value } })}
                             />
@@ -333,7 +334,7 @@ export default function GovernanceEngineTab() {
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, platformName: e.target.value } })}
                             />
                             <FormInput
-                                label="Birim Başkanı Unvanı"
+                                label="Birim Başkanı Ünvanı"
                                 value={identity.headTitle || ''}
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, headTitle: e.target.value } })}
                             />
@@ -408,11 +409,14 @@ export default function GovernanceEngineTab() {
                         icon={Layers}
                         rowKey="key"
                         data={reportTypes}
+                        paginated
+                        itemsPerPage={10}
                         columns={[
                             {
                                 key: 'key',
                                 header: 'Anahtar',
                                 align: 'left',
+                                sortable: true,
                                 render: (rt: any) => <span className="tabular-nums text-xs text-slate-500">{rt.key}</span>,
                             },
                             {
@@ -420,6 +424,7 @@ export default function GovernanceEngineTab() {
                                 header: 'Önek (3 Harf / Kodsuz)',
                                 width: '160px',
                                 align: 'left',
+                                sortable: true,
                                 render: (rt: any, idx: number) => (
                                     <div className="w-24">
                                         <FormInput
@@ -442,6 +447,7 @@ export default function GovernanceEngineTab() {
                                 key: 'label',
                                 header: 'Rapor Adı',
                                 align: 'left',
+                                sortable: true,
                                 render: (rt: any, idx: number) => (
                                     <FormInput
                                         type="text"
@@ -459,7 +465,8 @@ export default function GovernanceEngineTab() {
                                 key: 'numberFormat',
                                 header: 'Numara Formatı',
                                 align: 'left',
-                                render: (rt: any) => <span className="font-mono text-xs text-slate-500">{rt.numberFormat || '— (Kodsuz)'}</span>,
+                                sortable: true,
+                                render: (rt: any) => <span className="tabular-nums text-xs text-slate-500">{rt.numberFormat || '- (Kodsuz)'}</span>,
                             },
                         ]}
                     />
@@ -477,7 +484,7 @@ export default function GovernanceEngineTab() {
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <FormInput
-                            label="Eski Birimde Denetim Soğuma Süresi (Yıl — En Az 2)"
+                            label="Eski Birimde Denetim Soğuma Süresi (Yıl - En Az 2)"
                             type="number"
                             min={2}
                             max={10}
@@ -485,7 +492,7 @@ export default function GovernanceEngineTab() {
                             onChange={(e) => setConfig({ ...config, workflow: { ...workflow, coolingOffAssignmentYears: Math.max(2, Number(e.target.value) || 2) } })}
                         />
                         <FormInput
-                            label="Danışmanlık Sonrası Güvence Denetimi Yasağı (Yıl — En Az 1)"
+                            label="Danışmanlık Sonrası Güvence Denetimi Yasağı (Yıl - En Az 1)"
                             type="number"
                             min={1}
                             max={10}

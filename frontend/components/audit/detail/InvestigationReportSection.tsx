@@ -13,7 +13,7 @@ import Button from '@/components/ui/Button';
 import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { auditApi } from '@/lib/audit-api';
-import { DISCIPLINARY_ACTIONS, getAuditCode } from '@/lib/audit-utils';
+import { INVESTIGATION_DISCIPLINARY_OPTIONS, getAuditCode, formatDate } from '@/lib/audit-utils';
 import { ORG } from '@/lib/org-config';
 import { useAuth } from '@/context/AuthContext';
 import { checkRole, ROLES } from '@/lib/auth-constants';
@@ -159,7 +159,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
             subjectsHtml = [
                 '<div class="section-title">DOSYA İLGİLİLERİ</div>',
                 '<table class="subjects-list">',
-                '<thead><tr><th>Adı Soyadı</th><th>Unvanı</th><th>Rolü</th></tr></thead>',
+                '<thead><tr><th>Adı Soyadı</th><th>Ünvanı</th><th>Rolü</th></tr></thead>',
                 '<tbody>',
                 subjects.map(s => '<tr><td><strong>' + escapeHtml(s.name) + '</strong></td><td>' + escapeHtml(s.title) + '</td><td>' + escapeHtml(s.role) + '</td></tr>').join(''),
                 '</tbody></table>'
@@ -189,8 +189,8 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
             ".signature-block { text-align: center; width: 45%; border: 0.5pt solid #cbd5e0; background-color: #f8fafc; padding: 14px; border-radius: 4px; }",
             ".signature-line { margin-top: 36px; border-top: 0.8pt solid #94a3b8; padding-top: 6px; font-size: 10pt; font-weight: 700; color: #1a1a2e; }",
             '</style></head><body><div class="page-frame">',
-            '<div class="header"><div style="text-align: center; margin-bottom: 6px;"><img src="/logo.png" style="max-height: 38px; filter: brightness(0) invert(1);" alt="Logo" onerror="this.style.display=\'none\'" /></div><h1>' + escapeHtml(ORG.companyFullName.toLocaleUpperCase('tr-TR')) + '</h1><h2>' + escapeHtml(ORG.departmentName.toLocaleUpperCase('tr-TR')) + ' — SORUŞTURMA VE İNCELEME RAPORU</h2></div>',
-            '<table class="meta-table"><tr><td class="label">Rapor No</td><td>' + safeAuditCode + '</td><td class="label">Tarih</td><td>' + escapeHtml(new Date().toLocaleDateString('tr-TR')) + '</td></tr>',
+            '<div class="header"><div style="text-align: center; margin-bottom: 6px;"><img src="/logo.png" style="max-height: 38px; filter: brightness(0) invert(1);" alt="Logo" onerror="this.style.display=\'none\'" /></div><h1>' + escapeHtml(ORG.companyFullName.toLocaleUpperCase('tr-TR')) + '</h1><h2>' + escapeHtml(ORG.departmentName.toLocaleUpperCase('tr-TR')) + ' - SORUŞTURMA VE İNCELEME RAPORU</h2></div>',
+            '<table class="meta-table"><tr><td class="label">Rapor No</td><td>' + safeAuditCode + '</td><td class="label">Tarih</td><td>' + escapeHtml(formatDate(new Date())) + '</td></tr>',
             '<tr><td class="label">Olay Türü</td><td>' + escapeHtml(fraudType || 'Belirtilmedi') + '</td><td class="label">Zarar Tutarı</td><td>' + escapeHtml(impactTxt) + '</td></tr>',
             '<tr><td class="label">Disiplin Durumu</td><td colspan="3"><strong>' + escapeHtml(disciplinaryDecision) + '</strong></td></tr></table>',
             subjectsHtml,
@@ -209,7 +209,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
     };
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden bg-white">
+        <div className="rounded-2xl shadow-sm border border-gray-100 overflow-hidden bg-white">
             <SectionHeader
                 icon={ShieldAlert}
                 title="İnceleme & Soruşturma Raporlama Merkezi"
@@ -308,7 +308,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                 <CustomSelect
                                     value={disciplinaryDecision}
                                     onChange={(val) => setDisciplinaryDecision(val as string)}
-                                    options={DISCIPLINARY_ACTIONS}
+                                    options={INVESTIGATION_DISCIPLINARY_OPTIONS}
                                     placeholder="Disiplin Kararı"
                                 />
                             </div>
@@ -338,7 +338,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                     <div className="md:col-span-1">
                                         <FormInput
                                             type="text"
-                                            placeholder="Unvan / Birim"
+                                            placeholder="Ünvan / Birim"
                                             value={newSubject.title}
                                             onChange={(e) => setNewSubject({...newSubject, title: e.target.value})}
                                             className="w-full p-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
@@ -386,17 +386,21 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                                         }`}>
                                                             {s.role}
                                                         </span>
-                                                        <span className="text-[11px] text-slate-500 font-medium">{s.title || 'Unvan Belirtilmedi'}</span>
+                                                        <span className="text-[11px] text-slate-500 font-medium">{s.title || 'Ünvan Belirtilmedi'}</span>
                                                     </div>
                                                 </div>
                                             </div>
                                             <Tooltip content="Listeden Sil">
-                                                <button 
-                                                    onClick={() => removeSubject(idx)} 
-                                                    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    aria-label="Listeden Sil"
+                                                    onClick={() => removeSubject(idx)}
+                                                    className="h-8 w-8 !p-0 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl"
                                                 >
                                                     <Trash2 size={16} />
-                                                </button>
+                                                </Button>
                                             </Tooltip>
                                         </div>
                                     ))}

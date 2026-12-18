@@ -72,10 +72,38 @@ function ControlsPageContent() {
             />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam Kontrol" value={stats.total} icon={<Shield size={20} />} color="blue" />
-                <StatCard title="Önleyici Kontroller" value={stats.preventive} icon={<ShieldCheck size={20} />} color="emerald" />
-                <StatCard title="Tespit Edici Kontroller" value={stats.detective} icon={<Target size={20} />} color="amber" />
-                <StatCard title="Düzeltici Kontroller" value={stats.corrective} icon={<AlertTriangle size={20} />} color="rose" />
+                <StatCard
+                    title="Toplam Kontrol"
+                    value={stats.total}
+                    icon={<Shield size={20} />}
+                    color="blue"
+                    active={typeFilter.length === 0}
+                    onClick={() => setTypeFilter([])}
+                />
+                <StatCard
+                    title="Önleyici Kontroller"
+                    value={stats.preventive}
+                    icon={<ShieldCheck size={20} />}
+                    color="emerald"
+                    active={typeFilter.length === 1 && typeFilter[0] === 'Önleyici'}
+                    onClick={() => setTypeFilter(typeFilter.length === 1 && typeFilter[0] === 'Önleyici' ? [] : ['Önleyici'])}
+                />
+                <StatCard
+                    title="Tespit Edici Kontroller"
+                    value={stats.detective}
+                    icon={<Target size={20} />}
+                    color="amber"
+                    active={typeFilter.length === 1 && typeFilter[0] === 'Tespit Edici'}
+                    onClick={() => setTypeFilter(typeFilter.length === 1 && typeFilter[0] === 'Tespit Edici' ? [] : ['Tespit Edici'])}
+                />
+                <StatCard
+                    title="Düzeltici Kontroller"
+                    value={stats.corrective}
+                    icon={<AlertTriangle size={20} />}
+                    color="rose"
+                    active={typeFilter.length === 1 && typeFilter[0] === 'Düzeltici'}
+                    onClick={() => setTypeFilter(typeFilter.length === 1 && typeFilter[0] === 'Düzeltici' ? [] : ['Düzeltici'])}
+                />
             </div>
 
             <PageToolbar
@@ -128,7 +156,7 @@ function ControlsPageContent() {
                 itemsPerPage={20}
                 columns={[
                     { key: 'code', header: 'Kontrol Kodu',
-            sortable: true, render: (row: any) => <span className="font-mono text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-1 rounded">{row.code || '-'}</span> },
+            sortable: true, render: (row: any) => <span className="tabular-nums text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-1 rounded">{row.code || '-'}</span> },
                     { key: 'name', header: 'Kontrol Adı',
             sortable: true, render: (row: any) => <span className="font-medium text-gray-800">{row.name}</span> },
                     { key: 'type', header: 'Tür',

@@ -127,7 +127,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
                         AuditConciliation: 'Mutabakat kaydı',
                         EthicsReport: 'Etik bildirim',
                         OrganizationNode: 'Organizasyon birimi',
-                        JobTitle: 'Unvan tanımı',
+                        JobTitle: 'Ünvan tanımı',
                         MultiYearAuditPlan: 'Çok yıllı denetim planı',
                         IndependenceDeclaration: 'Bağımsızlık beyanı',
                         QualityAssessment: 'Kalite değerlendirmesi',

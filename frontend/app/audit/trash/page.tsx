@@ -7,6 +7,7 @@ import RequireRole from '@/components/auth/RequireRole';
 import { useState, useEffect } from 'react';
 import { Trash2, RotateCcw, AlertTriangle, Loader2, FileText, AlertCircle, X, ShieldX, Calendar, Search, Filter, RefreshCw, ChevronDown, User, Eye } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import StructuredText from '@/components/ui/StructuredText';
@@ -345,47 +346,47 @@ function TrashPageContent() {
                 <StatCard
                     title="Toplam Silinen"
                     value={deletedItems.audits.length + deletedItems.findings.length + deletedItems.ethics.length + deletedItems.plans.length}
-                    color="gray"
+                    tone="neutral"
                     icon={<Trash2 size={20} />}
                     infoTooltip="Çöp kutusunda yer alan tüm türlerdeki (denetim, bulgu, vb.) toplam kayıt sayısıdır."
+                    active={selectedRecordTypes.length === 0}
                     onClick={() => setSelectedRecordTypes([])}
-                    className={`transition-all hover:scale-[1.02] ${selectedRecordTypes.length === 0 ? 'ring-2 ring-gray-400 scale-[1.02] bg-gray-50/10' : ''}`}
                 />
                 <StatCard
                     title="Silinen Denetim"
                     value={deletedItems.audits.length}
-                    color="blue"
+                    tone="info"
                     icon={<FileText size={20} />}
                     infoTooltip="Kullanıcılar tarafından sistemden silinmiş ve kalıcı olarak silinmeyi/geri yüklenmeyi bekleyen denetim görevleridir."
+                    active={selectedRecordTypes.includes('audits')}
                     onClick={() => toggleRecordTypeFilter('audits')}
-                    className={`transition-all hover:scale-[1.02] ${selectedRecordTypes.includes('audits') ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/10' : ''}`}
                 />
                 <StatCard
                     title="Silinen Bulgu"
                     value={deletedItems.findings.length}
-                    color="rose"
+                    tone="critical"
                     icon={<AlertTriangle size={20} />}
                     infoTooltip="Denetimler sırasında eklenmiş ancak sonradan geçersiz kılınarak silinen bulgu kayıtlarıdır."
+                    active={selectedRecordTypes.includes('findings')}
                     onClick={() => toggleRecordTypeFilter('findings')}
-                    className={`transition-all hover:scale-[1.02] ${selectedRecordTypes.includes('findings') ? 'ring-2 ring-rose-500 scale-[1.02] bg-rose-50/10' : ''}`}
                 />
                 <StatCard
                     title="Silinen Etik"
                     value={deletedItems.ethics.length}
-                    color="amber"
+                    tone="warning"
                     icon={<AlertCircle size={20} />}
                     infoTooltip="Etik bildirim sisteminden silinen ancak kalıcı olarak yok edilmeyi bekleyen ihbar dosyalarıdır."
+                    active={selectedRecordTypes.includes('ethics')}
                     onClick={() => toggleRecordTypeFilter('ethics')}
-                    className={`transition-all hover:scale-[1.02] ${selectedRecordTypes.includes('ethics') ? 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' : ''}`}
                 />
                 <StatCard
                     title="Silinen Plan"
                     value={deletedItems.plans.length}
-                    color="indigo"
+                    tone="planned"
                     icon={<Calendar size={20} />}
                     infoTooltip="Denetim evreninden veya yıllık plandan silinmiş, aktif olmayan taslak planların sayısıdır."
+                    active={selectedRecordTypes.includes('plans')}
                     onClick={() => toggleRecordTypeFilter('plans')}
-                    className={`transition-all hover:scale-[1.02] ${selectedRecordTypes.includes('plans') ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
             </div>
 
@@ -490,7 +491,7 @@ function TrashPageContent() {
                             <div className="flex items-center justify-start gap-3">
                                 {(selectedRecordTypes.length !== 1 || (selectedRecordTypes.length === 1 && selectedRecordTypes[0] !== 'findings')) && (item.code || item.auditCode) && (
                                     <div className="shrink-0">
-                                        <CodeBadge code={item.code || item.auditCode} size="sm" />
+                                        <CodeBadge code={item.code || item.auditCode} size="sm"/>
                                     </div>
                                 )}
                                 <Tooltip content={item.title}>
@@ -577,6 +578,8 @@ function TrashPageContent() {
                     setTypeFilter([]);
                     setSelectedRecordTypes([]);
                 }}
+                paginated
+                itemsPerPage={10}
             />
 
             {/* View Modal */}
@@ -585,6 +588,7 @@ function TrashPageContent() {
                 isOpen={showViewModal && !!selectedItem}
                 onClose={() => setShowViewModal(false)}
                 size="lg"
+                footer={<ModalFooter onCancel={() => setShowViewModal(false)} cancelText="Kapat" />}
                 title={
                     selectedItem && (
                         <div>

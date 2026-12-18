@@ -1,7 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '@/lib/api-client';
-import { PlayCircle, AlertTriangle, CheckCircle, Loader2 } from 'lucide-react';
+import { riskApi } from '@/lib/risk-api';
+import { TFS_KPI_GUIDE } from '@/lib/risk-tfs-guide';
+import { PlayCircle, AlertTriangle, CheckCircle, BarChart3, RefreshCw } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
@@ -9,6 +11,10 @@ import { RiskLogger } from '@/lib/risk-logger';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
 import SectionCard from '@/components/ui/SectionCard';
+import DataTable from '@/components/ui/DataTable';
+import StatusBadge from '@/components/ui/StatusBadge';
+import Badge from '@/components/ui/Badge';
+import Alert from '@/components/ui/Alert';
 import RequireRole from '@/components/auth/RequireRole';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
@@ -63,7 +69,27 @@ function ScenariosPageContent() {
     const [running, setRunning] = useState(false);
     const [runningCode, setRunningCode] = useState<string | null>(null);
     const [lastRun, setLastRun] = useState<Date | null>(null);
+    const [compareLoading, setCompareLoading] = useState(true);
+    const [compareRows, setCompareRows] = useState<any[]>([]);
+    const [bilancoKaynagi, setBilancoKaynagi] = useState<string>('LIKIDITE_FALLBACK');
     const router = useRouter();
+
+    const loadComparison = useCallback(async () => {
+        setCompareLoading(true);
+        try {
+            const res = await riskApi.compareScenarios();
+            setCompareRows(Array.isArray(res?.rows) ? res.rows : []);
+            setBilancoKaynagi(res?.bilanco_kaynagi || 'LIKIDITE_FALLBACK');
+        } catch (err) {
+            showToast(getUserErrorMessage(err, 'Karşılaştırmalı stres testi verisi alınamadı.'), 'error');
+        } finally {
+            setCompareLoading(false);
+        }
+    }, [showToast]);
+
+    useEffect(() => {
+        loadComparison();
+    }, [loadComparison]);
 
     const handleRunAll = async () => {
         try {
@@ -154,7 +180,7 @@ function ScenariosPageContent() {
                         <div className="flex items-start justify-between mb-4">
                             <div>
                                 <h3 className="font-bold text-lg text-gray-900">{s.title}</h3>
-                                <span className="text-[10px] font-mono font-bold text-gray-400 uppercase tracking-widest">{s.code}</span>
+                                <span className="text-[10px] tabular-nums font-bold text-gray-400 uppercase tracking-widest">{s.code}</span>
                             </div>
                             <AlertTriangle className={clsx('w-6 h-6', s.iconColor)} />
                         </div>
@@ -184,6 +210,120 @@ function ScenariosPageContent() {
                     </div>
                 ))}
             </div>
+
+            <SectionCard
+                title="Çoklu Senaryo Karşılaştırmalı Stres Matrisi (Baz / Ilımlı / Ağır)"
+                subtitle="Yüksek enflasyon, erken cayma/ayrılma dalgası ve tahsilat yavaşlamasının 16 TFŞ risk göstergesi üzerindeki karşılaştırmalı şok etkisi"
+                icon={<BarChart3 size={18} className="text-primary" />}
+                actions={
+                    <div className="flex items-center gap-2">
+                        <Badge variant={bilancoKaynagi === 'GERCEK_BILANCO' ? 'success' : 'warning'} size="sm">
+                            {bilancoKaynagi === 'GERCEK_BILANCO' ? 'Kaynak: Gerçek Bilanço' : 'Kaynak: Likidite Yedeği'}
+                        </Badge>
+                        <Button variant="secondary" size="sm" leftIcon={<RefreshCw size={14} />} onClick={loadComparison} isLoading={compareLoading}>
+                            Matrisi Yenile
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <Alert
+                        variant="info"
+                        title="Konjonktürel TFŞ Stres Parametreleri"
+                        description="Ilımlı Stres: İptal +%15, Gecikme +%15, Teslimat +%15, Likidite -%10 | Ağır Stres: İptal +%30, Gecikme +%35, Teslimat +%30, Likidite -%25."
+                    />
+                    <DataTable
+                        loading={compareLoading}
+                        data={compareRows}
+                        rowKey="kpi_kodu"
+                        paginated={false}
+                        columns={[
+                            {
+                                key: 'kpi_kodu',
+                                header: 'TFŞ Risk Göstergesi',
+                                render: (r: any) => {
+                                    const guide = TFS_KPI_GUIDE[r.kpi_kodu];
+                                    return (
+                                        <div>
+                                            <div className="font-bold text-slate-900">{guide?.label || r.kpi_kodu}</div>
+                                            <div className="text-[11px] text-slate-500">{guide?.conjuncturalImpact || '-'}</div>
+                                        </div>
+                                    );
+                                }
+                            },
+                            {
+                                key: 'baz',
+                                header: 'Baz',
+                                align: 'right',
+                                width: '115px',
+                                render: (r: any) => (
+                                    <span className="font-semibold tabular-nums">
+                                        {r.kpi_kodu === 'TESLIMAT_YUKUMLULUGU'
+                                            ? `₺${Number(r.baz?.deger || 0).toLocaleString('tr-TR')}`
+                                            : r.kpi_kodu === 'VADE_SINIRI_MEVZUAT_UYUM'
+                                                ? Number(r.baz?.deger || 0)
+                                                : `%${Number(r.baz?.deger || 0).toFixed(2)}`}
+                                    </span>
+                                )
+                            },
+                            {
+                                key: 'ilimli',
+                                header: 'Ilımlı Stres',
+                                align: 'right',
+                                width: '125px',
+                                render: (r: any) => (
+                                    <span className="font-semibold tabular-nums text-amber-700">
+                                        {r.kpi_kodu === 'TESLIMAT_YUKUMLULUGU'
+                                            ? `₺${Number(r.ilimli?.deger || 0).toLocaleString('tr-TR')}`
+                                            : r.kpi_kodu === 'VADE_SINIRI_MEVZUAT_UYUM'
+                                                ? Number(r.ilimli?.deger || 0)
+                                                : `%${Number(r.ilimli?.deger || 0).toFixed(2)}`}
+                                    </span>
+                                )
+                            },
+                            {
+                                key: 'agir',
+                                header: 'Ağır Stres',
+                                align: 'right',
+                                width: '125px',
+                                render: (r: any) => (
+                                    <span className="font-bold tabular-nums text-red-700">
+                                        {r.kpi_kodu === 'TESLIMAT_YUKUMLULUGU'
+                                            ? `₺${Number(r.agir?.deger || 0).toLocaleString('tr-TR')}`
+                                            : r.kpi_kodu === 'VADE_SINIRI_MEVZUAT_UYUM'
+                                                ? Number(r.agir?.deger || 0)
+                                                : `%${Number(r.agir?.deger || 0).toFixed(2)}`}
+                                    </span>
+                                )
+                            },
+                            {
+                                key: 'delta_agir',
+                                header: 'Şok Farkı',
+                                align: 'right',
+                                width: '110px',
+                                render: (r: any) => (
+                                    <span className="text-xs font-semibold tabular-nums text-slate-600">
+                                        {Number(r.delta_agir) > 0 ? `+${r.delta_agir}` : r.delta_agir}
+                                    </span>
+                                )
+                            },
+                            {
+                                key: 'en_kritik_seviye',
+                                header: 'En Kritik Seviye',
+                                align: 'center',
+                                width: '130px',
+                                render: (r: any) => (
+                                    <StatusBadge
+                                        type="risk"
+                                        size="sm"
+                                        value={r.en_kritik_seviye === 'RED' ? 'Kritik' : r.en_kritik_seviye === 'YELLOW' ? 'Orta' : 'Düşük'}
+                                    />
+                                )
+                            }
+                        ]}
+                    />
+                </div>
+            </SectionCard>
         </div>
     );
 }

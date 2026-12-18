@@ -102,9 +102,4 @@ export class ProfileController {
     createMyIndependence(@Request() req: any, @Body() body: any) {
         return this.profileService.createMyIndependence(req.user, body);
     }
-
-    @Post('change-password')
-    changeMyPassword(@Request() req: any, @Body() body: { currentPassword: string; newPassword: string }) {
-        return this.profileService.changeMyPassword(req.user, body.currentPassword, body.newPassword);
-    }
 }

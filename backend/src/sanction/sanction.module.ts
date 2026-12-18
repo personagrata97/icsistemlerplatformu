@@ -12,6 +12,6 @@ import { NotificationModule } from '../common/notification/notification.module';
     imports: [NotificationModule],
     controllers: [SanctionController],
     providers: [SanctionService, MasakService, SanctionImportService, SanctionCronService, ReputationSignalService],
-    exports: [SanctionService, SanctionImportService, SanctionCronService, ReputationSignalService]
+    exports: [SanctionService, MasakService, SanctionImportService, SanctionCronService, ReputationSignalService]
 })
 export class SanctionModule { }

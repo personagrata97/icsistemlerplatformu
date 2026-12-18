@@ -67,12 +67,12 @@ export class IndependenceGuard implements CanActivate {
             }
         });
 
-        // "Sorun Var" statüsünde beyan var mı kontrol et
+        // "Sorun Var" / "İnceleme Bekliyor" / "Reddedildi" statüsünde beyan var mı kontrol et
         const problemDeclaration = await this.prisma.independenceDeclaration.findFirst({
             where: {
                 userId,
                 year: currentYear,
-                status: 'Sorun Var',
+                status: { in: ['Sorun Var', 'İnceleme Bekliyor', 'Reddedildi'] },
             }
         });
 
@@ -97,7 +97,10 @@ export class IndependenceGuard implements CanActivate {
                 where: {
                     userId,
                     auditId,
-                    OR: [{ hasConflict: true }, { status: 'Sorun Var' }],
+                    OR: [
+                        { hasConflict: true, status: { not: 'Onaylandı' } },
+                        { status: { in: ['Sorun Var', 'İnceleme Bekliyor', 'Reddedildi'] } },
+                    ],
                 }
             });
 

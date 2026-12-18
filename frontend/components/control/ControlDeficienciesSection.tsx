@@ -22,6 +22,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 export default function ControlDeficienciesSection() {
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
+    const [quickFilter, setQuickFilter] = useState<'ALL' | 'ACTIVE' | 'CLOSED' | 'HIGH'>('ALL');
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [deficienciesList, setDeficienciesList] = useState<any[]>([]);
@@ -74,9 +75,15 @@ export default function ControlDeficienciesSection() {
         const unit = d.responsibleUnit || d.control?.department || '';
         const query = searchTerm.toLowerCase();
 
-        return title.toLowerCase().includes(query) ||
+        const matchesSearch = title.toLowerCase().includes(query) ||
             code.toLowerCase().includes(query) ||
             unit.toLowerCase().includes(query);
+
+        if (!matchesSearch) return false;
+        if (quickFilter === 'ACTIVE') return d.status !== 'Kapalı';
+        if (quickFilter === 'CLOSED') return d.status === 'Kapalı';
+        if (quickFilter === 'HIGH') return d.severity === 'Yüksek' || d.severity === 'Kritik';
+        return true;
     });
 
     const activeDeficiencies = deficienciesList.filter((d: any) => d.status !== 'Kapalı');
@@ -85,10 +92,38 @@ export default function ControlDeficienciesSection() {
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam Kontrol Eksikliği" value={deficienciesList.length} icon={AlertOctagon} color="red" />
-                <StatCard title="Aksiyondaki Eksiklikler" value={activeDeficiencies.length} icon={Clock} color="amber" />
-                <StatCard title="Kapatılan Eksiklikler" value={closedDeficiencies.length} icon={CheckCircle2} color="emerald" />
-                <StatCard title="Kritik/Yüksek Eksiklikler" value={deficienciesList.filter((d: any) => d.severity === 'Yüksek' || d.severity === 'Kritik').length} icon={Sliders} color="purple" />
+                <StatCard
+                    title="Toplam Kontrol Eksikliği"
+                    value={deficienciesList.length}
+                    icon={AlertOctagon}
+                    color="red"
+                    active={quickFilter === 'ALL'}
+                    onClick={() => setQuickFilter('ALL')}
+                />
+                <StatCard
+                    title="Aksiyondaki Eksiklikler"
+                    value={activeDeficiencies.length}
+                    icon={Clock}
+                    color="amber"
+                    active={quickFilter === 'ACTIVE'}
+                    onClick={() => setQuickFilter(quickFilter === 'ACTIVE' ? 'ALL' : 'ACTIVE')}
+                />
+                <StatCard
+                    title="Kapatılan Eksiklikler"
+                    value={closedDeficiencies.length}
+                    icon={CheckCircle2}
+                    color="emerald"
+                    active={quickFilter === 'CLOSED'}
+                    onClick={() => setQuickFilter(quickFilter === 'CLOSED' ? 'ALL' : 'CLOSED')}
+                />
+                <StatCard
+                    title="Kritik/Yüksek Eksiklikler"
+                    value={deficienciesList.filter((d: any) => d.severity === 'Yüksek' || d.severity === 'Kritik').length}
+                    icon={Sliders}
+                    color="purple"
+                    active={quickFilter === 'HIGH'}
+                    onClick={() => setQuickFilter(quickFilter === 'HIGH' ? 'ALL' : 'HIGH')}
+                />
             </div>
 
             <PageToolbar
@@ -133,7 +168,8 @@ export default function ControlDeficienciesSection() {
                     ]}
                     data={filteredDeficiencies}
                     searchTerm={searchTerm}
-                    onClearFilters={() => setSearchTerm('')}
+                    hasActiveFilters={quickFilter !== 'ALL'}
+                    onClearFilters={() => { setSearchTerm(''); setQuickFilter('ALL'); }}
                     rowKey="id"
                     paginated={true}
                     itemsPerPage={10}
@@ -144,7 +180,7 @@ export default function ControlDeficienciesSection() {
                 <Modal
                     isOpen={!!selectedDeficiency}
                     onClose={() => setSelectedDeficiency(null)}
-                    title={`Kontrol Eksikliği Detayı — ${selectedDeficiency.code || selectedDeficiency.id}`}
+                    title={`Kontrol Eksikliği Detayı - ${selectedDeficiency.code || selectedDeficiency.id}`}
                     size="lg"
                     footer={
                         <div className="flex justify-between w-full">
@@ -177,8 +213,7 @@ export default function ControlDeficienciesSection() {
                         )}
 
                         <div className="space-y-1">
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Düzeltici Aksiyon Planı:</label>
-                            <FormTextarea
+                            <FormTextarea label="Düzeltici Aksiyon Planı:"
                                 className="w-full p-2.5 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                                 rows={3}
                                 placeholder="Düzeltici aksiyon planı ve çözüm adımlarını giriniz..."

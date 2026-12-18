@@ -222,8 +222,8 @@ function CpePageContent() {
                     value={`${totalCpe} Saat`}
                     entityType="SKILL_IT"
                     subtext={`${selectedYear} Yılı Geneli`}
+                    active={!cpeFilterMode}
                     onClick={() => setCpeFilterMode('')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${!cpeFilterMode ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
 
                 <StatCard
@@ -231,8 +231,8 @@ function CpePageContent() {
                     value={`${avgCpe} Saat`}
                     entityType="SKILL_FINANCE"
                     subtext="Kurum Ortalaması"
+                    active={cpeFilterMode === 'above_avg'}
                     onClick={() => setCpeFilterMode(prev => prev === 'above_avg' ? '' : 'above_avg')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${cpeFilterMode === 'above_avg' ? 'ring-2 ring-emerald-500 scale-[1.02] bg-emerald-50/10' : ''}`}
                 />
 
                 <StatCard
@@ -271,12 +271,25 @@ function CpePageContent() {
             </div>
 
             <PageToolbar
-                searchPlaceholder="Personel veya unvan ara..."
+                searchPlaceholder="Personel veya ünvan ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 showExportButton={true}
-                onExportClick={() => auditApi.exportToExcel(stats, 'Egitim_Raporu')}
+                onExportClick={() => {
+                    const rows = filteredStats.map((s: any) => {
+                        const visible = canManage || checkIsSelf(s);
+                        return {
+                            'Ad Soyad': s.name || '-',
+                            'Ünvan': s.title || '-',
+                            'Dönem Yılı': selectedYear,
+                            'Toplam Eğitim Süresi (Saat)': visible ? (s.totalHours ?? 0) : 'Gizli',
+                            [`Geçen Yıl (${parseInt(selectedYear, 10) - 1}) (Saat)`]: visible ? (s.previousYearHours ?? 0) : 'Gizli',
+                            'Yıllık Değişim (Saat)': visible ? ((s.totalHours ?? 0) - (s.previousYearHours ?? 0)) : 'Gizli',
+                        };
+                    });
+                    auditApi.exportToExcel(rows, 'Eğitim ve CPE Raporu');
+                }}
                 filters={
                     <DataFilterPanel
                         data={stats}
@@ -300,10 +313,9 @@ function CpePageContent() {
                             },
                             {
                                 id: 'title',
-                                label: 'Unvan',
+                                label: 'Ünvan',
                                 accessor: 'title',
-                                baseOptions: TITLES.map(t => ({ value: t, label: t })),
-                                placeholder: 'Unvan seçiniz...',
+                                placeholder: 'Ünvan seçiniz...',
                                 value: selectedTitleFilter,
                                 onChange: setSelectedTitleFilter,
                             },

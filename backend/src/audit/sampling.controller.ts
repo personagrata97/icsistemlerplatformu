@@ -20,6 +20,7 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { SamplingService } from './sampling.service';
+import { validateUploadedFileSecurity } from '../common/file-security.validator';
 
 @Controller('audit/sampling')
 @UseGuards(JwtAuthGuard, PermissionsGuard, IndependenceGuard)
@@ -125,6 +126,9 @@ export class SamplingController {
         @Request() req: any
     ) {
         try {
+            if (file) {
+                validateUploadedFileSecurity(file, ['.csv', '.xlsx', '.xls', '.json', '.pdf', '.txt', '.zip', '.docx', '.doc']);
+            }
             const config = JSON.parse(body.config);
             return await this.samplingService.generateAdvancedSampleWithFile(config, file, req.user);
         } catch (error: any) {

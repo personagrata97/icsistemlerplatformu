@@ -70,7 +70,7 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
     const openCriticalCount = (findings || []).filter(f => (f.riskLevel || f.risk) === 'Kritik' && !CLOSED_FINDING_STATUSES.includes(f.status)).length;
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <SectionHeader title="Denetim Görüşü" icon={Award} />
 
             <div className="p-5 space-y-4">
@@ -81,19 +81,21 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
                         <div>
                             <p className="text-sm font-semibold text-blue-800">Önerilen Görüş: {suggestion.value}</p>
                             <p className="text-xs text-blue-600 mt-0.5">{suggestion.reason}</p>
-                            <button
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => setSelectedOpinion(suggestion.value)}
-                                className="text-xs text-blue-700 font-bold underline mt-1 hover:text-blue-900"
+                                className="!h-auto !px-0 !py-0.5 text-xs text-blue-700 font-bold underline mt-1 hover:bg-transparent hover:text-blue-900"
                             >
                                 Bu öneriyi kullan →
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 )}
 
                 <div className="form-group">
-                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Görüş Türü *</label>
-                    <CustomSelect
+                    <CustomSelect label="Görüş Türü"
                         value={selectedOpinion}
                         onChange={(val) => setSelectedOpinion(val as string)}
                         options={opinionOptions}

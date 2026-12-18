@@ -1,4 +1,5 @@
 'use client';
+import { formatDate } from '@/lib/format-utils';
 import UnitBadge from '@/components/ui/UnitBadge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import PageHeader from '@/components/ui/PageHeader';
@@ -11,6 +12,8 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import ConfirmModal from '@/components/ConfirmModal';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -24,6 +27,7 @@ import { useAuth } from '@/context/AuthContext';
 import { exportCorporateSummaryReportToPdf } from '@/lib/pdf-export';
 import { API_BASE_URL } from '@/lib/config';
 import { controlApi } from '@/lib/control-api';
+import { sanitizeTurkishFileName } from '@/lib/export-utils';
 
 interface ControlReportItem {
     id: string;
@@ -66,12 +70,12 @@ function downloadWordReport(report: ControlReportItem) {
   .summary { background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; white-space: pre-wrap; }
 </style></head>
 <body>
-  <h1>EMLAK KATILIM TASARRUF FİNANSMAN AŞ — İÇ KONTROL VE UYUM MÜDÜRLÜĞÜ</h1>
+  <h1>EMLAK KATILIM TASARRUF FİNANSMAN AŞ - İÇ KONTROL VE UYUM MÜDÜRLÜĞÜ</h1>
   <table>
     <tr><th>Rapor Kodu</th><td>${escapeHtml(report.code)}</td></tr>
     <tr><th>Rapor Başlığı</th><td>${escapeHtml(report.ad)}</td></tr>
     <tr><th>İlgili Birim</th><td>${escapeHtml(report.birim)}</td></tr>
-    <tr><th>Rapor Tarihi</th><td>${escapeHtml(new Date(report.tarih).toLocaleDateString('tr-TR'))}</td></tr>
+    <tr><th>Rapor Tarihi</th><td>${escapeHtml(formatDate(report.tarih))}</td></tr>
     <tr><th>Durum</th><td>${escapeHtml(report.durum)}</td></tr>
     <tr><th>Hazırlayan</th><td>${escapeHtml(report.yazar)}</td></tr>
   </table>
@@ -82,7 +86,7 @@ function downloadWordReport(report: ControlReportItem) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${report.code.replace(/[^a-zA-Z0-9_-]/g, '_')}.doc`;
+    link.download = `${sanitizeTurkishFileName(report.ad || report.code || 'İç Kontrol Raporu')}.doc`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -137,7 +141,7 @@ function ControlReportsPageContent() {
                     tarih: d.uploadedAt || d.createdAt || new Date().toISOString(),
                     durum: meta.durum || 'ONAYLANDI',
                     yazar: d.uploadedBy || 'İç Kontrol ve Uyum Müdürlüğü',
-                    icerik: meta.icerik || `${d.title} — Bilgi Bankası kayıtlı iç kontrol dokümanı (${d.fileName || '-'}).`,
+                    icerik: meta.icerik || `${d.title} - Bilgi Bankası kayıtlı iç kontrol dokümanı (${d.fileName || '-'}).`,
                     isPersistedDoc: true,
                 };
             });
@@ -152,7 +156,7 @@ function ControlReportsPageContent() {
                 birim: 'İç Kontrol ve Uyum Müdürlüğü',
                 tarih: new Date().toISOString(),
                 durum: 'ONAYLANDI',
-                yazar: 'Sistem (Canlı Veri Motoru)',
+                yazar: 'Sistem (Otomatik)',
                 icerik: `Canlı veritabanı özetine göre sistemde ${statsRes?.totalControls ?? 0} aktif kontrol noktası, ${testCount} kontrol testi ve ${defCount} kontrol eksikliği kayıtlıdır. Genel kontrol etkinlik oranı %${Number(statsRes?.effectivenessRate ?? 0).toFixed(1)} olarak hesaplanmıştır.`,
                 isPersistedDoc: false,
             };
@@ -274,9 +278,37 @@ function ControlReportsPageContent() {
             <PageHeader title="İç Kontrol Raporları" subtitle="Dönemsel kontrol değerlendirme raporları, PDF/Word dışa aktarım ve Denetim Komitesi sunumları" />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <StatCard title="Onaylanan / Sunulan" value={reportsList.filter((r) => r.durum === 'ONAYLANDI' || r.durum === 'KURULA SUNULDU').length} icon={FileBarChart} color="emerald" subtext="Onaylanan ve Kurula sunulan raporlar" />
-                <StatCard title="Hazırlanan Taslaklar" value={reportsList.filter((r) => r.durum === 'TASLAK').length} icon={CheckCircle2} color="amber" subtext="İnceleme aşamasındaki raporlar" />
-                <StatCard title="Toplam Kontrol Raporu" value={reportsList.length} icon={Download} color="blue" subtext="Kayıtlı ve canlı rapor sayısı" />
+                <StatCard
+                    title="Onaylanan / Sunulan"
+                    value={reportsList.filter((r) => r.durum === 'ONAYLANDI' || r.durum === 'KURULA SUNULDU').length}
+                    icon={FileBarChart}
+                    color="emerald"
+                    subtext="Onaylanan ve Kurula sunulan raporlar"
+                    active={statusFilter.length === 2 && statusFilter.includes('ONAYLANDI') && statusFilter.includes('KURULA SUNULDU')}
+                    onClick={() => setStatusFilter(
+                        statusFilter.length === 2 && statusFilter.includes('ONAYLANDI') && statusFilter.includes('KURULA SUNULDU')
+                            ? []
+                            : ['ONAYLANDI', 'KURULA SUNULDU']
+                    )}
+                />
+                <StatCard
+                    title="Hazırlanan Taslaklar"
+                    value={reportsList.filter((r) => r.durum === 'TASLAK').length}
+                    icon={CheckCircle2}
+                    color="amber"
+                    subtext="İnceleme aşamasındaki raporlar"
+                    active={statusFilter.length === 1 && statusFilter[0] === 'TASLAK'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'TASLAK' ? [] : ['TASLAK'])}
+                />
+                <StatCard
+                    title="Toplam Kontrol Raporu"
+                    value={reportsList.length}
+                    icon={Download}
+                    color="blue"
+                    subtext="Kayıtlı ve canlı rapor sayısı"
+                    active={statusFilter.length === 0}
+                    onClick={() => setStatusFilter([])}
+                />
             </div>
 
             <PageToolbar
@@ -307,7 +339,7 @@ function ControlReportsPageContent() {
                     hasActiveFilters={statusFilter.length > 0 || unitFilter.length > 0}
                     onClearFilters={() => { setStatusFilter([]); setUnitFilter([]); setSearchTerm(''); }}
                     columns={[
-                        { key: 'code', header: 'Rapor Kodu', sortable: true, render: (item) => <CodeBadge code={item.code} /> },
+                        { key: 'code', header: 'Rapor Kodu', sortable: true, render: (item) => <CodeBadge code={item.code}/> },
                         { key: 'ad', header: 'Rapor Başlığı / Konusu', sortable: true, render: (item) => <span className="font-semibold text-slate-900 hover:text-emerald-700 cursor-pointer" onClick={() => setSelectedReport(item)}>{item.ad}</span> },
                         { key: 'birim', header: 'İlgili Birim', sortable: true, render: (item) => <UnitBadge name={item.birim} /> },
                         { key: 'tarih', header: 'Tarih', sortable: true, render: (item) => <DateDisplay value={item.tarih} /> },
@@ -362,37 +394,19 @@ function ControlReportsPageContent() {
                     ]}
                     data={filteredReports}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
 
             {selectedReport && (
-                <Modal isOpen={!!selectedReport} onClose={() => setSelectedReport(null)} title={`Rapor Detayı — ${selectedReport.code}`} size="lg">
-                    <div className="space-y-4 text-xs">
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-2">
-                            <div className="flex justify-between items-start gap-3">
-                                <div>
-                                    <h4 className="font-bold text-sm text-slate-900">{selectedReport.ad}</h4>
-                                    <p className="text-slate-500 font-medium mt-0.5">Hazırlayan: {selectedReport.yazar}</p>
-                                </div>
-                                <StatusBadge value={selectedReport.durum} type="status" />
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Sorumlu Birim</span>
-                                <UnitBadge name={selectedReport.birim} />
-                            </div>
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Rapor Tarihi</span>
-                                <DateDisplay value={selectedReport.tarih} className="font-bold text-slate-900" />
-                            </div>
-                        </div>
-                        <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                            <span className="text-slate-700 font-bold block">Rapor Özeti:</span>
-                            <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">{selectedReport.icerik}</p>
-                        </div>
-                        <div className="flex justify-end gap-2 pt-3 border-t">
-                            <Button variant="secondary" onClick={() => setSelectedReport(null)}>Kapat</Button>
+                <Modal
+                    isOpen={!!selectedReport}
+                    onClose={() => setSelectedReport(null)}
+                    title={`Rapor Detayı - ${selectedReport.code}`}
+                    size="lg"
+                    footer={
+                        <ModalFooter onCancel={() => setSelectedReport(null)} cancelText="Kapat">
                             <Button variant="secondary" leftIcon={<FileText size={14} />} onClick={() => downloadWordReport(selectedReport)}>Word İndir</Button>
                             <Button variant="primary" leftIcon={<Download size={14} />} onClick={async () => {
                                 await exportCorporateSummaryReportToPdf({
@@ -408,13 +422,50 @@ function ControlReportsPageContent() {
                                 });
                                 showToast(`${selectedReport.ad} PDF olarak indirildi.`, 'success');
                             }}>PDF İndir</Button>
+                        </ModalFooter>
+                    }
+                >
+                    <div className="space-y-4 text-xs">
+                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-2">
+                            <div className="flex justify-between items-start gap-3">
+                                <div>
+                                    <h4 className="font-bold text-sm text-slate-900">{selectedReport.ad}</h4>
+                                    <p className="text-slate-500 font-medium mt-0.5">Hazırlayan: {selectedReport.yazar}</p>
+                                </div>
+                                <StatusBadge value={selectedReport.durum} type="status" />
+                            </div>
+                        </div>
+                        <DetailMetaGrid
+                            columns={2}
+                            items={[
+                                { label: 'Sorumlu Birim', value: <UnitBadge name={selectedReport.birim} /> },
+                                { label: 'Rapor Tarihi', value: <DateDisplay value={selectedReport.tarih} className="font-bold text-slate-900" /> },
+                            ]}
+                        />
+                        <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
+                            <span className="text-slate-700 font-bold block">Rapor Özeti:</span>
+                            <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">{selectedReport.icerik}</p>
                         </div>
                     </div>
                 </Modal>
             )}
 
-            <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Yeni İç Kontrol Dönem Raporu Oluştur" size="lg">
-                <form onSubmit={handleSaveReport} className="space-y-4">
+            <Modal
+                isOpen={isAddModalOpen}
+                onClose={() => setIsAddModalOpen(false)}
+                title="Yeni İç Kontrol Dönem Raporu Oluştur"
+                size="lg"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setIsAddModalOpen(false)}
+                        submitType="submit"
+                        submitForm="control-report-form"
+                        submitText={saving ? 'Kaydediliyor...' : 'Raporu Kaydet'}
+                        loading={saving}
+                    />
+                }
+            >
+                <form id="control-report-form" onSubmit={handleSaveReport} className="space-y-4">
                     <FormInput
                         label="Rapor Başlığı / Tanımı"
                         required
@@ -446,12 +497,6 @@ function ControlReportsPageContent() {
                         value={newReport.icerik}
                         onChange={(e) => setNewReport({ ...newReport, icerik: e.target.value })}
                     />
-                    <div className="flex justify-end gap-2 pt-3 border-t">
-                        <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)}>İptal</Button>
-                        <Button variant="primary" type="submit" disabled={saving}>
-                            {saving ? 'Kaydediliyor...' : 'Raporu Kaydet'}
-                        </Button>
-                    </div>
                 </form>
             </Modal>
 

@@ -12,7 +12,8 @@ import {
     FileText,
     Layers,
     CheckSquare,
-    UserCircle
+    UserCircle,
+    Scale
 } from 'lucide-react';
 
 export default function RiskSidebar() {
@@ -45,7 +46,7 @@ export default function RiskSidebar() {
                                         className={`nav-link ${(pathname === '/risk/unit' || ((isActive('/risk/cockpit') || pathname === '/risk') && isRiskStaff)) ? 'active' : ''}`}
                                     >
                                         <LayoutDashboard size={18} />
-                                        <span>{isUnit && !isRiskStaff ? 'Özet Görünüm' : 'Risk Kokpiti'}</span>
+                                        <span>{isUnit && !isRiskStaff ? 'Özet Görünüm' : 'Risk Paneli'}</span>
                                     </Link>
                                 </li>
                                 <li className="nav-item">
@@ -97,6 +98,12 @@ export default function RiskSidebar() {
                                         <Link href="/risk/contracts" className={`nav-link ${isActive('/risk/contracts') ? 'active' : ''}`}>
                                             <FileText size={18} />
                                             <span>Sözleşme & Portföy Analizi</span>
+                                        </Link>
+                                    </li>
+                                    <li className="nav-item">
+                                        <Link href="/risk/liquidity" className={`nav-link ${isActive('/risk/liquidity') ? 'active' : ''}`}>
+                                            <Scale size={18} />
+                                            <span>Likidite (LYO) & Rehber</span>
                                         </Link>
                                     </li>
                                     <li className="nav-item">

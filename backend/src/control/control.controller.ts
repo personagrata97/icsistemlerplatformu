@@ -352,4 +352,25 @@ export class ControlController {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.permanentDeleteControlTrashItem(entityType, id, userId);
     }
+
+    // ─── COSO 2013 / KCI / 5×5 RCSA & 6361 SK TFŞ KÜTÜPHANESİ ─────────
+    @Post('seed-tfs-library')
+    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'CREATE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    async seedTfsLibrary(@Request() req: any) {
+        const userId = req.user?.id || req.user?.sub || 'Sistem';
+        return this.controlService.seedTfsControlLibrary(userId);
+    }
+
+    @Get('coso-rcsa')
+    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    async getCosoRcsaMatrix() {
+        return this.controlService.getCosoRcsaMatrix();
+    }
+
+    @Put('inventory/:id/coso-kci')
+    @RequirePermissions({ module: 'CONTROL', action: 'EDIT' }, { module: 'CONTROL', action: 'MANAGE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    async updateControlCosoKci(@Param('id') id: string, @Body() body: any, @Request() req: any) {
+        const userId = req.user?.id || req.user?.sub || 'Sistem';
+        return this.controlService.updateControlCosoKci(id, body, userId);
+    }
 }

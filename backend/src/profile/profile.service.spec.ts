@@ -108,10 +108,6 @@ describe('ProfileService', () => {
         await expect(service.deleteMyTimesheet({ id: 'user-1' }, 'ts-1')).rejects.toThrow(BadRequestException);
     });
 
-    it('zayıf parola değişikliği girişimini reddeder', async () => {
-        await expect(service.changeMyPassword({ id: 'user-1' }, 'Test1234!', 'zayif')).rejects.toThrow(BadRequestException);
-    });
-
     it('izin talebi oluşturulduğunda hem yöneticilere hem vekile canlı bildirim gönderir', async () => {
         prisma.userLeave.create.mockResolvedValue({
             id: 'lv-new',
@@ -133,6 +129,46 @@ describe('ProfileService', () => {
         );
         expect(notificationService.create).toHaveBeenCalledWith(
             expect.objectContaining({ userId: 'colleague-1', category: 'VEKALET' }),
+        );
+    });
+
+    it('risk modülünden girilen izin talebinde bildirimi yalnızca risk modülüne ve risk yöneticilerine gönderir', async () => {
+        prisma.userLeave.create.mockResolvedValue({
+            id: 'lv-risk',
+            userId: 'user-1',
+            type: 'Yıllık İzin',
+            startDate: new Date('2026-12-20'),
+            endDate: new Date('2026-12-22'),
+            status: 'Beklemede',
+        });
+        prisma.user.findMany.mockResolvedValue([{ id: 'risk-mgr-1' }]);
+
+        await service.createMyLeave(
+            { id: 'user-1', displayName: 'Risk Uzmanı' },
+            { type: 'Yıllık İzin', startDate: '2026-12-20', endDate: '2026-12-22', module: 'risk' },
+        );
+
+        expect(prisma.user.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({
+                    roles: {
+                        some: {
+                            role: {
+                                code: {
+                                    in: ['ADMIN', 'SUPER_ADMIN', 'RISK_MANAGER', 'RISK_ADMIN'],
+                                },
+                            },
+                        },
+                    },
+                }),
+            }),
+        );
+        expect(notificationService.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                userId: 'risk-mgr-1',
+                module: 'risk',
+                link: '/risk/staff',
+            }),
         );
     });
 });

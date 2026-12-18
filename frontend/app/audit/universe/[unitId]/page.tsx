@@ -23,6 +23,7 @@ import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import EmptyState from '@/components/ui/EmptyState';
 import Badge from '@/components/ui/Badge';
 import { RISK_PALETTE, normalizeRiskLevel } from '@/lib/risk-colors';
@@ -547,7 +548,7 @@ function UnitRcmPageContent() {
             {/* PROCESS LIST */}
             <div className="space-y-4">
                 {processes.length === 0 ? (
-                    <div className="card text-center py-12">
+                    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 text-center py-12">
                         <Activity size={48} className="mx-auto mb-4 text-gray-300" />
                         <p className="text-gray-500 mb-4">Henüz tanımlanmış bir süreç yok.</p>
                         {canManage && (
@@ -558,7 +559,7 @@ function UnitRcmPageContent() {
                     </div>
                 ) : (
                     processes.map(proc => (
-                        <div key={proc.id} className="card !p-0 overflow-hidden">
+                        <div key={proc.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                             {/* Process Header */}
                             <div
                                 className="flex items-center justify-between p-4 bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors"
@@ -775,9 +776,7 @@ function UnitRcmPageContent() {
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
-                        <FormTextarea
-                            className="form-input"
+                        <FormTextarea label="Açıklama"
                             rows={3}
                             value={formData.description || ''}
                             onChange={e => setFormData({ ...formData, description: e.target.value })}
@@ -858,9 +857,7 @@ function UnitRcmPageContent() {
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
-                        <FormTextarea
-                            className="form-input"
+                        <FormTextarea label="Açıklama"
                             rows={3}
                             value={formData.description || ''}
                             onChange={e => setFormData({ ...formData, description: e.target.value })}
@@ -973,9 +970,7 @@ function UnitRcmPageContent() {
                         </div>
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kontrol Tanımı / Detayı</label>
-                        <FormTextarea
-                            className="form-input"
+                        <FormTextarea label="Kontrol Tanımı / Detayı"
                             rows={4}
                             value={formData.description || ''}
                             onChange={e => setFormData({ ...formData, description: e.target.value })}
@@ -991,6 +986,7 @@ function UnitRcmPageContent() {
                 onClose={() => setShowTemplateModal(false)}
                 title="Şablondan Süreç & Risk & Kontrol Yükle"
                 size="lg"
+                footer={<ModalFooter onCancel={() => setShowTemplateModal(false)} cancelText="Kapat" />}
             >
                 <div className="space-y-4">
                     <div className="bg-blue-50 border border-blue-200 text-blue-800 p-4 rounded-lg flex items-start gap-3">

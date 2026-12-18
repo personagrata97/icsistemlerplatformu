@@ -163,6 +163,8 @@ function FollowUpPageContent() {
                     icon={Clock}
                     color="blue"
                     infoTooltip="Saha çalışması tamamlanıp aksiyon takibine alınan toplam bulgu aksiyonu sayısı."
+                    active={statusFilter.length === 0}
+                    onClick={() => setStatusFilter([])}
                 />
                 <StatCard
                     title="Onay Bekleyen Kanıtlar"
@@ -170,6 +172,8 @@ function FollowUpPageContent() {
                     icon={FileCheck}
                     color="amber"
                     infoTooltip="Birim tarafından tamamlanıp müfettiş doğrulamasına sunulan kanıtlar."
+                    active={statusFilter.length === 1 && statusFilter[0] === 'KANIT_BEKLENIYOR'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'KANIT_BEKLENIYOR' ? [] : ['KANIT_BEKLENIYOR'])}
                 />
                 <StatCard
                     title="Gecikmiş Aksiyonlar"
@@ -177,6 +181,8 @@ function FollowUpPageContent() {
                     icon={AlertTriangle}
                     color="red"
                     infoTooltip="Termin süresi aşıldığı halde kapanışı tamamlanmayan aksiyonlar."
+                    active={statusFilter.length === 1 && statusFilter[0] === 'GECIKMIS'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'GECIKMIS' ? [] : ['GECIKMIS'])}
                 />
                 <StatCard
                     title="Kapanan Aksiyonlar"
@@ -184,6 +190,8 @@ function FollowUpPageContent() {
                     icon={CheckCircle2}
                     color="emerald"
                     infoTooltip="Müfettiş doğrulamasıyla kapatılan toplam aksiyon sayısı."
+                    active={statusFilter.length === 1 && statusFilter[0] === 'TAMAMLANDI'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'TAMAMLANDI' ? [] : ['TAMAMLANDI'])}
                 />
             </div>
 
@@ -304,7 +312,7 @@ function FollowUpPageContent() {
                 <Modal
                     isOpen={!!selectedAction}
                     onClose={() => { setSelectedAction(null); setRejectionNote(''); }}
-                    title={`Aksiyon Kanıt İnceleme ve Kapanış — ${selectedAction.id}`}
+                    title={`Aksiyon Kanıt İnceleme ve Kapanış - ${selectedAction.id}`}
                     size="md"
                     footer={
                         <div className="flex justify-between w-full">
@@ -344,7 +352,7 @@ function FollowUpPageContent() {
                                         <div className="flex items-center gap-2">
                                             <FileCheck size={18} className="text-emerald-700" />
                                             <div>
-                                                <span className="font-mono text-gray-800 font-bold block">{ev.dosyaAdi}</span>
+                                                <span className="tabular-nums text-gray-800 font-bold block">{ev.dosyaAdi}</span>
                                                 {ev.aciklama && <span className="text-[10px] text-gray-500">{ev.aciklama}</span>}
                                             </div>
                                         </div>
@@ -359,8 +367,7 @@ function FollowUpPageContent() {
                         )}
 
                         <div className="space-y-1">
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Revizyon / Değerlendirme Notu:</label>
-                            <FormTextarea
+                            <FormTextarea label="Revizyon / Değerlendirme Notu:"
                                 rows={3}
                                 placeholder="Revizyon talep edilecekse eksik görülen hususları belirtiniz..."
                                 value={rejectionNote}

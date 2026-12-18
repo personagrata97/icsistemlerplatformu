@@ -10,6 +10,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 
 import React, { useState, useEffect, Suspense } from 'react';
 import LoadingState from '@/components/ui/LoadingState';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import Button from '@/components/ui/Button';
 import { useSearchParams } from 'next/navigation';
 import { API_BASE_URL } from '@/lib/config';
 import { useToast } from '@/components/Toast';
@@ -242,7 +244,7 @@ function FastTrackPageContent() {
     if (loading) {
         return (
             <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center text-slate-900 p-6">
-                <RotateCw className="w-12 h-12 text-[#c9a84c] animate-spin mb-4" />
+                <LoadingSpinner size="lg" className="mb-4" />
                 <p className="text-sm font-semibold tracking-wider text-slate-400">EMLAK KATILIM TASARRUF FİNANSMAN AŞ HIZLI MUTABAKAT PORTALI</p>
                 <p className="text-xs text-slate-500 mt-2">Güvenli veriler yükleniyor, lütfen bekleyin...</p>
             </div>
@@ -309,13 +311,14 @@ function FastTrackPageContent() {
                                 </div>
                             )}
 
-                            <button 
-                                type="submit" 
+                            <Button
+                                type="submit"
                                 disabled={authLoading}
-                                className="w-full py-3 bg-gradient-to-r from-[#0A7A4B] to-[#064F31] text-slate-900 font-bold text-sm rounded-xl hover:from-[#0C9A5F] hover:to-[#087A4D] transition-all duration-300 shadow-lg shadow-[#0A7A4B]/20 flex items-center justify-center gap-2 border border-[#055A37] disabled:opacity-50"
+                                isLoading={authLoading}
+                                className="w-full py-3 bg-gradient-to-r from-[#0A7A4B] to-[#064F31] text-white font-bold text-sm rounded-xl shadow-lg"
                             >
-                                {authLoading ? <RotateCw className="w-4 h-4 animate-spin" /> : 'Doğrula ve Devam Et'}
-                            </button>
+                                Doğrula ve Devam Et
+                            </Button>
                         </form>
 
                         <div className="mt-8 text-center text-[10px] text-slate-600 flex items-center gap-1.5 justify-center">
@@ -394,36 +397,37 @@ function FastTrackPageContent() {
                             <SectionHeader variant="plain" title="2. Birim Katılım Beyanı ve Yanıt Girişi" icon={Info} />
 
                             {/* Segmented Control for Agreement */}
-                            <div className="grid grid-cols-2 p-1.5 bg-slate-50 border border-slate-200 rounded-2xl">
-                                <button 
+                            <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-slate-50 border border-slate-200 rounded-2xl">
+                                <Button
                                     type="button"
+                                    variant={isAgreed ? 'primary' : 'ghost'}
                                     onClick={() => setIsAgreed(true)}
-                                    className={`py-3 text-sm font-bold rounded-xl transition-all ${
-                                        isAgreed 
-                                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
-                                            : 'text-slate-500 hover:text-slate-300'
+                                    className={`w-full py-3 rounded-xl font-bold ${
+                                        isAgreed
+                                            ? '!bg-emerald-500/20 !text-emerald-700 border border-emerald-500/30 !shadow-none'
+                                            : 'text-slate-500 hover:text-slate-700'
                                     }`}
                                 >
                                     Mutabıkım (Aksiyon Planı Girişi)
-                                </button>
-                                <button 
+                                </Button>
+                                <Button
                                     type="button"
+                                    variant={!isAgreed ? 'warning' : 'ghost'}
                                     onClick={() => setIsAgreed(false)}
-                                    className={`py-3 text-sm font-bold rounded-xl transition-all ${
-                                        !isAgreed 
-                                            ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' 
-                                            : 'text-slate-500 hover:text-slate-300'
+                                    className={`w-full py-3 rounded-xl font-bold ${
+                                        !isAgreed
+                                            ? '!bg-amber-500/20 !text-amber-700 border border-amber-500/30 !shadow-none'
+                                            : 'text-slate-500 hover:text-slate-700'
                                     }`}
                                 >
                                     Mutabık Değilim (Gerekçeli Yanıt Girişi)
-                                </button>
+                                </Button>
                             </div>
 
                             {/* Response Fields */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kök Neden Analizi</label>
-                                    <FormTextarea 
+                                    <FormTextarea label="Kök Neden Analizi" 
                                         rows={4}
                                         value={rootCause}
                                         onChange={(e) => setRootCause(e.target.value)}
@@ -455,13 +459,15 @@ function FastTrackPageContent() {
                                     title="3. Düzeltici / Önleyici Aksiyon Planları"
                                     icon={Briefcase}
                                     rightContent={
-                                        <button
+                                        <Button
                                             type="button"
+                                            variant="secondary"
+                                            size="sm"
+                                            leftIcon={<Plus className="w-3.5 h-3.5" />}
                                             onClick={addActionRow}
-                                            className="px-3 py-1.5 bg-[#0A7A4B]/20 hover:bg-[#0A7A4B]/30 text-xs font-bold text-[#c9a84c] border border-[#0A7A4B]/40 rounded-xl flex items-center gap-1.5 transition-all"
                                         >
-                                            <Plus className="w-3.5 h-3.5" /> Aksiyon Ekle
-                                        </button>
+                                            Aksiyon Ekle
+                                        </Button>
                                     }
                                 />
 
@@ -473,8 +479,7 @@ function FastTrackPageContent() {
                                             </div>
                                             
                                             <div className="md:col-span-6 space-y-1">
-                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Planı Açıklaması</label>
-                                                <FormInput 
+                                                <FormInput label="Aksiyon Planı Açıklaması" 
                                                     type="text"
                                                     value={act.action}
                                                     onChange={(e) => updateActionRow(index, 'action', e.target.value)}
@@ -484,8 +489,7 @@ function FastTrackPageContent() {
                                             </div>
 
                                             <div className="md:col-span-2 space-y-1">
-                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Sorumlu Birim/Sicil</label>
-                                                <FormInput 
+                                                <FormInput label="Sorumlu Birim/Sicil" 
                                                     type="text"
                                                     value={act.responsible}
                                                     onChange={(e) => updateActionRow(index, 'responsible', e.target.value)}
@@ -495,8 +499,7 @@ function FastTrackPageContent() {
                                             </div>
 
                                             <div className="md:col-span-2 space-y-1">
-                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Vade Tarihi</label>
-                                                <DatePicker
+                                                <DatePicker label="Vade Tarihi"
                                                     value={act.dueDate}
                                                     onChange={(date) => updateActionRow(index, 'dueDate', date)}
                                                 />
@@ -504,15 +507,15 @@ function FastTrackPageContent() {
 
                                             <div className="md:col-span-1 text-center">
                                                 <Tooltip content="Sil">
-                                                    <button
+                                                    <Button
                                                         type="button"
+                                                        variant="ghost"
+                                                        size="sm"
                                                         disabled={actions.length === 1}
                                                         onClick={() => removeActionRow(index)}
                                                         aria-label="Satırı Sil"
-                                                        className="p-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-lg disabled:opacity-30 disabled:pointer-events-none transition-all"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
-                                                    </button>
+                                                        leftIcon={<Trash2 className="w-4 h-4 text-rose-500" />}
+                                                    />
                                                 </Tooltip>
                                             </div>
                                         </div>
@@ -578,24 +581,16 @@ function FastTrackPageContent() {
 
                         {/* Sign Trigger Button */}
                         <div className="pt-4 text-center">
-                            <button
+                            <Button
                                 type="button"
                                 disabled={isSealing || (!isAgreed && !response)}
+                                isLoading={isSealing}
                                 onClick={handleSignAndSubmit}
-                                className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-slate-900 font-extrabold text-base rounded-2xl transition-all duration-300 shadow-xl shadow-emerald-900/20 border border-emerald-500 flex items-center justify-center gap-3 mx-auto disabled:opacity-50 disabled:pointer-events-none"
+                                leftIcon={!isSealing ? <ShieldCheck className="w-5 h-5" /> : undefined}
+                                className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white font-extrabold text-base rounded-2xl shadow-xl mx-auto"
                             >
-                                {isSealing ? (
-                                    <>
-                                        <RotateCw className="w-5 h-5 animate-spin" />
-                                        <span>Güvenlik Mührü İmzalanıyor...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <ShieldCheck className="w-5.5 h-5.5 text-[#c9a84c]" />
-                                        <span>Dijital Olarak Mühürle ve Gönder</span>
-                                    </>
-                                )}
-                            </button>
+                                {isSealing ? 'Güvenlik Mührü İmzalanıyor...' : 'Dijital Olarak Mühürle ve Gönder'}
+                            </Button>
                             {!isAgreed && !response && (
                                 <p className="text-xs text-amber-500 mt-2">Lütfen bulguya katılmama gerekçenizi doldurunuz.</p>
                             )}
@@ -625,7 +620,7 @@ function FastTrackPageContent() {
                             <div className="flex justify-between text-xs"><span className="text-slate-500">Durum / Beyan:</span><span className="font-bold text-emerald-400">{isAgreed ? 'MUTABIK KALINDI' : 'BULGU RED'}</span></div>
                             <div className="border-t border-slate-200 pt-2.5 mt-2.5">
                                 <span className="block text-[9px] font-extrabold text-[#c9a84c] mb-1">DİJİTAL SHA-256 SERTİFİKA İMZASI</span>
-                                <span className="font-mono text-[10px] text-slate-500 break-all select-all">{currentSeal}</span>
+                                <span className="tabular-nums text-[10px] text-slate-500 break-all select-all">{currentSeal}</span>
                             </div>
                         </div>
 
@@ -650,7 +645,7 @@ function FastTrackPageContent() {
 
             {/* Platform branding info */}
             <div className="mt-8 text-center text-[10px] text-slate-600 max-w-md leading-relaxed">
-                İç Sistemler Platformu — Teftiş Kurulu Müdürlüğü Aksiyon Takip, Doğrulama ve Mevzuat Uyum Esasları kapsamında kayıt altına alınmaktadır.
+                İç Sistemler Platformu - Teftiş Kurulu Müdürlüğü Aksiyon Takip, Doğrulama ve Mevzuat Uyum Esasları kapsamında kayıt altına alınmaktadır.
             </div>
         </div>
     );

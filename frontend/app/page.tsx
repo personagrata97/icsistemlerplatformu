@@ -2,9 +2,12 @@
 import Link from 'next/link';
 import { Shield, FileText, ScanLine, ArrowRight, Settings, LogOut, Sliders } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import Button from '@/components/ui/Button';
 import Tooltip from '@/components/ui/Tooltip';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { TERMS } from '@/lib/terminology';
 import { getRoleDisplayName } from '@/components/shared/ModuleHeader';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export default function Home() {
     const { user, isLoading, logout, hasRole, hasPermission } = useAuth();
@@ -12,7 +15,7 @@ export default function Home() {
     if (isLoading || !user) {
         return (
             <div className="min-h-screen bg-slate-50/60 flex items-center justify-center">
-                <div className="w-8 h-8 border-2 border-[#009c45] border-t-transparent rounded-full animate-spin" />
+                <LoadingSpinner size="lg" />
             </div>
         );
     }
@@ -44,19 +47,22 @@ export default function Home() {
                     />
                 </div>
                 <div className="flex items-center gap-4">
+                    <ThemeToggle />
                     <div className="text-right hidden md:block">
                         <div className="text-sm font-bold text-slate-900">{user?.displayName || user?.username}</div>
                         <div className="text-xs text-slate-500 font-medium">{getRoleDisplayName(typeof user?.roles?.[0] === 'string' ? user.roles[0] : (user?.roles?.[0] as any)?.code)}</div>
                     </div>
                     <Tooltip content="Çıkış Yap">
-                        <button
+                        <Button
                             type="button"
+                            variant="danger"
+                            size="sm"
                             aria-label="Çıkış Yap"
                             onClick={handleLogout}
-                            className="p-2 ml-4 text-rose-600 hover:text-rose-700 bg-rose-50/60 hover:bg-rose-100/80 border border-rose-200/60 rounded-xl transition-all shadow-xs"
+                            className="h-10 w-10 !p-0 ml-4 !text-rose-600 hover:!text-rose-700 !bg-rose-50/60 hover:!bg-rose-100/80 border border-rose-200/60 rounded-xl !shadow-xs"
                         >
                             <LogOut size={20} />
-                        </button>
+                        </Button>
                     </Tooltip>
                 </div>
             </header>

@@ -111,7 +111,7 @@ function SanctionListsOverviewPageContent() {
                         header: 'Liste Kodu',
                         width: '210px',
                         render: (item: any) => (
-                            <code className="font-mono text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-md">
+                            <code className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-md">
                                 {item.kod}
                             </code>
                         )
@@ -123,7 +123,7 @@ function SanctionListsOverviewPageContent() {
                         render: (item: any) => (
                             <div className="flex items-center gap-3">
                                 <div className="p-2 bg-emerald-50 text-emerald-700 rounded-lg shrink-0">
-                                    <Database size={18} />
+                                    <Database size={18}/>
                                 </div>
                                 <span className="font-bold text-gray-900">{item.ad}</span>
                             </div>
@@ -191,6 +191,8 @@ function SanctionListsOverviewPageContent() {
                 searchTerm={searchTerm}
                 hasActiveFilters={Boolean(searchTerm.trim() || statusFilter.length > 0)}
                 onClearFilters={() => { setStatusFilter([]); setSearchTerm(''); }}
+                paginated
+                itemsPerPage={10}
             />
         </div>
     );

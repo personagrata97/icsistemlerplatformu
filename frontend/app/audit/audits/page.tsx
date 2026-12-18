@@ -27,6 +27,7 @@ import { DateDisplay } from '@/components/ui/DateDisplay';
 import AuditTable from '@/components/audit/AuditTable'; // Özel mantık için korunuyor
 import AuditActionButtons from '@/components/audit/AuditActionButtons';
 import PageHeader from '@/components/ui/PageHeader';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import Pagination from '@/components/ui/Pagination';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
@@ -262,33 +263,33 @@ function AuditsPageInner() {
                     title="Toplam Denetim"
                     value={statsTotal.length}
                     icon={<FileText size={20} />}
-                    color="blue"
+                    tone="total"
+                    active={filterStatus.length === 0}
                     onClick={() => setFilterStatus([])}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.length === 0 ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/10' : ''}`}
                 />
                 <StatCard
                     title="Devam Eden"
                     value={statsTotal.filter(a => a.status === 'Devam Ediyor').length}
                     icon={<Activity size={20} />}
-                    color="yellow"
+                    tone="warning"
+                    active={filterStatus.includes('Devam Ediyor')}
                     onClick={() => toggleStatusFilter('Devam Ediyor')}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.includes('Devam Ediyor') ? 'ring-2 ring-yellow-500 scale-[1.02] bg-yellow-50/10' : ''}`}
                 />
                 <StatCard
                     title="Tamamlandı"
                     value={statsTotal.filter(a => a.status === 'Tamamlandı').length}
                     icon={<CheckCircle size={20} />}
-                    color="green"
+                    tone="success"
+                    active={filterStatus.includes('Tamamlandı')}
                     onClick={() => toggleStatusFilter('Tamamlandı')}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.includes('Tamamlandı') ? 'ring-2 ring-green-500 scale-[1.02] bg-green-50/10' : ''}`}
                 />
                 <StatCard
                     title="Planlandı"
                     value={statsTotal.filter(a => a.status === 'Planlandı').length}
                     icon={<Calendar size={20} />}
-                    color="purple"
+                    tone="planned"
+                    active={filterStatus.includes('Planlandı')}
                     onClick={() => toggleStatusFilter('Planlandı')}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.includes('Planlandı') ? 'ring-2 ring-purple-500 scale-[1.02] bg-purple-50/10' : ''}`}
                 />
             </div>
 
@@ -465,7 +466,7 @@ function AuditsPageInner() {
 
 function AuditsPageContent() {
     return (
-        <Suspense fallback={<div className="p-8 flex justify-center"><Loader2 className="animate-spin text-primary" size={32} /></div>}>
+        <Suspense fallback={<div className="p-8 flex justify-center"><LoadingSpinner size="md" /></div>}>
             <AuditsPageInner />
         </Suspense>
     );

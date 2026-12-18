@@ -15,7 +15,7 @@ export const ORG = {
             || 'Emlak Katılım Tasarruf Finansman AŞ';
     },
 
-    /** Şirket tam tüzel unvanı */
+    /** Şirket tam tüzel ünvanı */
     get companyFullName(): string {
         return getFrontendGovernanceConfig()?.identity?.companyFullName
             || process.env.NEXT_PUBLIC_ORG_COMPANY_NAME
@@ -29,7 +29,7 @@ export const ORG = {
             || 'Teftiş Kurulu Müdürlüğü';
     },
 
-    /** Birim yöneticisi unvanı */
+    /** Birim yöneticisi ünvanı */
     get headTitle(): string {
         return getFrontendGovernanceConfig()?.identity?.headTitle
             || 'Teftiş Kurulu Müdürü';

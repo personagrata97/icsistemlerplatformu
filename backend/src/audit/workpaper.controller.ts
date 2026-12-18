@@ -5,6 +5,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { buildContentDisposition } from '../common/file-disposition.util';
+import * as path from 'path';
 
 @Controller('audit/workpapers')
 @UseGuards(JwtAuthGuard, PermissionsGuard, IndependenceGuard)
@@ -141,7 +143,12 @@ export class WorkpaperController {
         // Denetim loglama (Download Audit Log)
         await this.service.logDownload(wp, req.user);
 
+        const ext = path.extname(filePath) || '';
+        const baseName = wp.title || 'Çalışma Kağıdı';
+        const downloadName = ext && !baseName.toLowerCase().endsWith(ext.toLowerCase()) ? `${baseName}${ext}` : baseName;
+
         res.set('Access-Control-Expose-Headers', 'Content-Disposition');
-        return res.download(filePath, wp.title);
+        res.setHeader('Content-Disposition', buildContentDisposition(downloadName, 'attachment'));
+        return res.sendFile(filePath);
     }
 }

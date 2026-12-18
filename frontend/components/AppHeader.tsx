@@ -8,6 +8,7 @@ import { ORG } from '@/lib/org-config';
 import NotificationDropdown from './NotificationDropdown';
 import Tooltip from '@/components/ui/Tooltip';
 import { getRoleDisplayName } from '@/components/shared/ModuleHeader';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export default function AppHeader() {
     const { user, hasRole, logout } = useAuth();
@@ -27,7 +28,7 @@ export default function AppHeader() {
         audit: ORG.departmentName,
         control: 'İç Kontrol ve Uyum Müdürlüğü',
         risk: 'Risk Yönetimi Müdürlüğü',
-        sanction: 'İç Kontrol ve Uyum Müdürlüğü — Uyum Birimi',
+        sanction: 'İç Kontrol ve Uyum Müdürlüğü - Uyum Birimi',
         platform: ORG.companyName,
     };
 
@@ -71,6 +72,7 @@ export default function AppHeader() {
                 <div className="w-px h-8 bg-gray-700 mx-2 hidden md:block"></div>
 
                 <div className="flex items-center gap-3">
+                    <ThemeToggle variant="dark-bar" />
                     <NotificationDropdown textColor="text-gray-300" badgeRingColor="ring-[#0b1120]" />
 
                     {user && (

@@ -9,12 +9,15 @@ const ALLOWED_ENTITY_SORT_FIELDS = ['created_at', 'adSoyad', 'tur', 'listeyeGiri
 const ALLOWED_HISTORY_SORT_FIELDS = ['baslangic', 'bitis', 'tarananKayitSayisi', 'eslesmeSayisi', 'tetikleyici'];
 const ALLOWED_LOG_SORT_FIELDS = ['timestamp', 'category', 'action', 'user'];
 const ALLOWED_MATCH_DECISIONS = ['YANLIS_ESLESME', 'DOGRULANDI'] as const;
+const HIGH_RISK_COUNTRIES = new Set(['IR', 'KP', 'MM', 'SY', 'AF', 'YE', 'LY', 'SO', 'SS', 'VE', 'RU', 'BY', 'LB', 'IQ', 'SD']);
 
 @Injectable()
 export class SanctionService {
     private readonly IV_LENGTH = 16;
+    private readonly GCM_IV_LENGTH = 12;
     private readonly logger = new Logger(SanctionService.name);
     private cachedDerivedKey: Buffer | null = null;
+    private cachedGcmKey: Buffer | null = null;
 
     constructor(
         private prisma: PrismaService,
@@ -40,15 +43,24 @@ export class SanctionService {
         return this.cachedDerivedKey;
     }
 
+    private getDerivedKeyGcm(): Buffer {
+        if (!this.cachedGcmKey) {
+            const salt = process.env.ENCRYPTION_SALT || 'icsistemler-platformu-kdf-salt-v2';
+            this.cachedGcmKey = crypto.scryptSync(this.getEncryptionKey(), salt, 32);
+        }
+        return this.cachedGcmKey;
+    }
+
     private encrypt(text: string | null | undefined): string | null {
         if (!text) return null;
         try {
-            const iv = crypto.randomBytes(this.IV_LENGTH);
-            const key = this.getDerivedKey();
-            const cipher = crypto.createCipheriv('aes-256-cbc', key, iv);
+            const iv = crypto.randomBytes(this.GCM_IV_LENGTH);
+            const key = this.getDerivedKeyGcm();
+            const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
             let encrypted = cipher.update(text, 'utf8', 'hex');
             encrypted += cipher.final('hex');
-            return iv.toString('hex') + ':' + encrypted;
+            const authTag = cipher.getAuthTag().toString('hex');
+            return `gcm:${iv.toString('hex')}:${authTag}:${encrypted}`;
         } catch (e) {
             this.logger.error('Sanction Şifreleme hatası', e);
             throw new Error('Veri güvenliği ihlali: Şifreleme başarısız.');
@@ -59,6 +71,23 @@ export class SanctionService {
         if (!text) return null;
         if (!text.includes(':')) return text;
         try {
+            if (text.startsWith('gcm:')) {
+                const [, ivHex, tagHex, encryptedHex] = text.split(':');
+                if (!ivHex || !tagHex || encryptedHex === undefined) {
+                    throw new Error('Geçersiz GCM şifre biçimi');
+                }
+                const decipher = crypto.createDecipheriv(
+                    'aes-256-gcm',
+                    this.getDerivedKeyGcm(),
+                    Buffer.from(ivHex, 'hex')
+                );
+                decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+                let decrypted = decipher.update(Buffer.from(encryptedHex, 'hex'));
+                decrypted = Buffer.concat([decrypted, decipher.final()]);
+                return decrypted.toString('utf8');
+            }
+
+            // Eski AES-256-CBC formatıyla geriye dönük uyumluluk
             const textParts = text.split(':');
             const iv = Buffer.from(textParts.shift()!, 'hex');
             const encryptedText = Buffer.from(textParts.join(':'), 'hex');
@@ -104,7 +133,7 @@ export class SanctionService {
         str = str.replace(/\bA\.\s*S\.?/g, ' ').replace(/\bS\.\s*A\.?/g, ' ');
         str = str.replace(/[^A-Z0-9\s]/g, ' ');
 
-        // 3. Unvan / Şirket Ekleri Temizliği (tamamen ASCII sınırlar)
+        // 3. Ünvan / Şirket Ekleri Temizliği (tamamen ASCII sınırlar)
         const titles = [
             /\bDR\b/g, /\bAV\b/g, /\bPROF\b/g, /\bDOC\b/g, /\bLTD\b/g, /\bSTI\b/g,
             /\bAS\b/g, /\bINC\b/g, /\bLLC\b/g, /\bCORP\b/g
@@ -114,10 +143,41 @@ export class SanctionService {
         return str.replace(/\s+/g, ' ').trim();
     }
 
-    // Levenshtein Benzerlik Oranı (%0 - 100)
-    public calculateSimilarity(str1: string, str2: string): number {
-        const s1 = this.normalizeName(str1);
-        const s2 = this.normalizeName(str2);
+    // Arapça/Latin/Türkçe Transliterasyon ve Fonetik Normalizasyon
+    public normalizePhonetic(name: string): string {
+        let s = this.normalizeName(name);
+        if (!s) return '';
+
+        const wordAliases: Array<[RegExp, string]> = [
+            [/\b(MUHAMMAD|MOHAMMED|MOHAMAD|MOHAMMAD|MUHAMMED|MEHMET|MEHMED)\b/g, 'MUHAMED'],
+            [/\b(AHMAD|AHMED|AHMET)\b/g, 'AHMED'],
+            [/\b(HASSAN|HASAN)\b/g, 'HASAN'],
+            [/\b(HUSSAIN|HUSSEIN|HUSEYIN|HUSAYN)\b/g, 'HUSEYIN'],
+            [/\b(YOUSSEF|YUSUF|YOUSEF)\b/g, 'YUSUF'],
+            [/\b(ABDALLAH|ABDULLAH)\b/g, 'ABDULAH'],
+        ];
+        for (const [rx, rep] of wordAliases) {
+            s = s.replace(rx, rep);
+        }
+
+        s = s
+            .replace(/PH/g, 'F')
+            .replace(/KH/g, 'H')
+            .replace(/GH/g, 'G')
+            .replace(/SH/g, 'S')
+            .replace(/CH/g, 'C')
+            .replace(/ZH/g, 'Z')
+            .replace(/Q/g, 'K')
+            .replace(/W/g, 'V')
+            .replace(/X/g, 'KS')
+            .replace(/OU|OO/g, 'U')
+            .replace(/EE|IE/g, 'I')
+            .replace(/([A-Z])\1+/g, '$1');
+
+        return s.replace(/\s+/g, ' ').trim();
+    }
+
+    private calculateLevenshteinNormalized(s1: string, s2: string): number {
         if (s1 === s2) return 100;
         if (!s1 || !s2) return 0;
 
@@ -141,8 +201,213 @@ export class SanctionService {
         return Math.round(((maxLength - distance) / maxLength) * 100);
     }
 
+    // Jaro-Winkler Benzerlik Skoru (%0 - 100)
+    public calculateJaroWinkler(raw1: string, raw2: string): number {
+        const s1 = this.normalizeName(raw1);
+        const s2 = this.normalizeName(raw2);
+        return this.calculateJaroWinklerNormalized(s1, s2);
+    }
+
+    private calculateJaroWinklerNormalized(s1: string, s2: string): number {
+        if (s1 === s2) return 100;
+        if (!s1 || !s2) return 0;
+
+        const matchDistance = Math.max(0, Math.floor(Math.max(s1.length, s2.length) / 2) - 1);
+        const s1Matches = new Array<boolean>(s1.length).fill(false);
+        const s2Matches = new Array<boolean>(s2.length).fill(false);
+
+        let matches = 0;
+        for (let i = 0; i < s1.length; i++) {
+            const start = Math.max(0, i - matchDistance);
+            const end = Math.min(i + matchDistance + 1, s2.length);
+            for (let j = start; j < end; j++) {
+                if (s2Matches[j] || s1[i] !== s2[j]) continue;
+                s1Matches[i] = true;
+                s2Matches[j] = true;
+                matches++;
+                break;
+            }
+        }
+
+        if (matches === 0) return 0;
+
+        let transpositions = 0;
+        let k = 0;
+        for (let i = 0; i < s1.length; i++) {
+            if (!s1Matches[i]) continue;
+            while (!s2Matches[k]) k++;
+            if (s1[i] !== s2[k]) transpositions++;
+            k++;
+        }
+
+        const jaro = ((matches / s1.length) + (matches / s2.length) + ((matches - transpositions / 2) / matches)) / 3;
+        let prefix = 0;
+        for (let i = 0; i < Math.min(4, s1.length, s2.length); i++) {
+            if (s1[i] === s2[i]) prefix++;
+            else break;
+        }
+        const jw = jaro + prefix * 0.1 * (1 - jaro);
+        return Math.round(Math.min(1, jw) * 100);
+    }
+
+    // Kelime Sırasından Bağımsız Token-Set Benzerliği (%0 - 100)
+    public calculateTokenSetSimilarity(raw1: string, raw2: string): number {
+        const s1 = this.normalizeName(raw1);
+        const s2 = this.normalizeName(raw2);
+        if (!s1 || !s2) return 0;
+        if (s1 === s2) return 100;
+
+        const tokens1 = s1.split(' ').filter(Boolean);
+        const tokens2 = s2.split(' ').filter(Boolean);
+        if (tokens1.length === 0 || tokens2.length === 0) return 0;
+
+        const [shorter, longer] = tokens1.length <= tokens2.length ? [tokens1, tokens2] : [tokens2, tokens1];
+        const usedLonger = new Set<number>();
+        let totalPairScore = 0;
+
+        for (const t1 of shorter) {
+            let bestIdx = -1;
+            let bestScore = -1;
+            const p1 = this.normalizePhonetic(t1);
+            for (let j = 0; j < longer.length; j++) {
+                if (usedLonger.has(j)) continue;
+                const t2 = longer[j];
+                const p2 = this.normalizePhonetic(t2);
+                const pairScore = p1 === p2
+                    ? (t1 === t2 ? 100 : 96)
+                    : Math.max(
+                        this.calculateLevenshteinNormalized(t1, t2),
+                        this.calculateJaroWinklerNormalized(t1, t2),
+                        this.calculateLevenshteinNormalized(p1, p2)
+                    );
+                if (pairScore > bestScore) {
+                    bestScore = pairScore;
+                    bestIdx = j;
+                }
+            }
+            if (bestIdx >= 0) {
+                usedLonger.add(bestIdx);
+                totalPairScore += bestScore;
+            }
+        }
+
+        const extraTokens = longer.length - shorter.length;
+        const effectiveDenom = shorter.length + extraTokens * 0.25;
+        return Math.round(Math.min(100, totalPairScore / effectiveDenom));
+    }
+
+    private parseAliases(raw?: string | null): string[] {
+        if (!raw) return [];
+        const trimmed = String(raw).trim();
+        if (!trimmed) return [];
+        if (trimmed.startsWith('[')) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed)) {
+                    return parsed.map((v) => String(v || '').trim()).filter(Boolean);
+                }
+            } catch {
+                // JSON parse başarısızsa ayırıcılarla böl
+            }
+        }
+        return trimmed.split(/[;|,]/).map((v) => v.trim()).filter(Boolean);
+    }
+
+    public computeCompositeNameMatch(
+        customerName: string,
+        entity: { adSoyad?: string; normalizedAd?: string; takmaAdlar?: string | null }
+    ): { score: number; eslesmeTuru: 'TAM' | 'TAKMA_AD' | 'FONETIK' | 'BULANIK' } {
+        const custNorm = this.normalizeName(customerName);
+        if (!custNorm) return { score: 0, eslesmeTuru: 'BULANIK' };
+
+        const targetPrimary = entity.normalizedAd || this.normalizeName(entity.adSoyad || '');
+        if (!targetPrimary) return { score: 0, eslesmeTuru: 'BULANIK' };
+
+        if (custNorm === targetPrimary) {
+            return { score: 95, eslesmeTuru: 'TAM' };
+        }
+
+        const custPhon = this.normalizePhonetic(custNorm);
+        const targetPhon = this.normalizePhonetic(targetPrimary);
+
+        if (custPhon && targetPhon && custPhon === targetPhon) {
+            return { score: 93, eslesmeTuru: 'FONETIK' };
+        }
+
+        const rawPrimaryScore = Math.max(
+            this.calculateLevenshteinNormalized(custNorm, targetPrimary),
+            this.calculateJaroWinklerNormalized(custNorm, targetPrimary),
+            this.calculateTokenSetSimilarity(custNorm, targetPrimary),
+        );
+        const phonPrimaryScore = Math.max(
+            this.calculateLevenshteinNormalized(custPhon, targetPhon),
+            this.calculateJaroWinklerNormalized(custPhon, targetPhon),
+            this.calculateTokenSetSimilarity(custPhon, targetPhon),
+        );
+
+        let bestScore = Math.max(rawPrimaryScore, phonPrimaryScore);
+        let bestType: 'TAM' | 'TAKMA_AD' | 'FONETIK' | 'BULANIK' =
+            phonPrimaryScore > rawPrimaryScore ? 'FONETIK' : 'BULANIK';
+
+        for (const alias of this.parseAliases(entity.takmaAdlar)) {
+            const aliasNorm = this.normalizeName(alias);
+            if (!aliasNorm) continue;
+            if (custNorm === aliasNorm) {
+                return { score: 93, eslesmeTuru: 'TAKMA_AD' };
+            }
+            const aliasPhon = this.normalizePhonetic(aliasNorm);
+            const aliasScore = Math.max(
+                this.calculateLevenshteinNormalized(custNorm, aliasNorm),
+                this.calculateJaroWinklerNormalized(custNorm, aliasNorm),
+                this.calculateTokenSetSimilarity(custNorm, aliasNorm),
+                aliasPhon === custPhon ? 92 : this.calculateTokenSetSimilarity(custPhon, aliasPhon)
+            );
+            if (aliasScore > bestScore) {
+                bestScore = aliasScore;
+                bestType = 'TAKMA_AD';
+            }
+        }
+
+        return { score: bestScore, eslesmeTuru: bestType };
+    }
+
+    // Birleşik Benzerlik Oranı (Levenshtein + Jaro-Winkler + Kelime Sırası Bağımsız Token-Set)
+    public calculateSimilarity(str1: string, str2: string): number {
+        const s1 = this.normalizeName(str1);
+        const s2 = this.normalizeName(str2);
+        if (s1 === s2) return 100;
+        if (!s1 || !s2) return 0;
+
+        return Math.max(
+            this.calculateLevenshteinNormalized(s1, s2),
+            this.calculateJaroWinklerNormalized(s1, s2),
+            this.calculateTokenSetSimilarity(s1, s2),
+        );
+    }
+
+    private async getThresholds(): Promise<{ kesinEsigi: number; supheliEsigi: number }> {
+        let kesinEsigi = 95;
+        let supheliEsigi = 85;
+        if (typeof this.prisma.sanctionParameter?.findMany === 'function') {
+            try {
+                const params = await this.prisma.sanctionParameter.findMany({
+                    where: { kod: { in: ['eslesmeKesinEsigi', 'eslesmeSupheliEsigi'] } },
+                });
+                for (const p of params) {
+                    const num = Number(p.deger);
+                    if (!Number.isFinite(num)) continue;
+                    if (p.kod === 'eslesmeKesinEsigi') kesinEsigi = num;
+                    if (p.kod === 'eslesmeSupheliEsigi') supheliEsigi = num;
+                }
+            } catch {
+                // Varsayılan eşikler kullanılır
+            }
+        }
+        return { kesinEsigi, supheliEsigi };
+    }
+
     // ============================================================
-    // MÜŞTERİ / PORTFÖY TARAMA MOTORU (6 ADIMLI ALGORİTMA)
+    // MÜŞTERİ / PORTFÖY TARAMA MOTORU (GELİŞMİŞ EŞLEŞTİRME + BEYAZ LİSTE)
     // ============================================================
     async screenCustomer(musteriId: string, preloadedEntities?: any[], screeningId?: string): Promise<any[]> {
         const musteri = await this.prisma.musteri.findUnique({
@@ -150,27 +415,50 @@ export class SanctionService {
         });
         if (!musteri) throw new NotFoundException('Müşteri bulunamadı');
 
-        const entities = preloadedEntities ?? await this.prisma.sanctionEntity.findMany({
-            where: { list: { aktif: true } },
-            include: { list: true }
-        });
+        const [{ kesinEsigi, supheliEsigi }, entities, existingMatches] = await Promise.all([
+            this.getThresholds(),
+            preloadedEntities
+                ? Promise.resolve(preloadedEntities)
+                : this.prisma.sanctionEntity.findMany({
+                    where: { list: { aktif: true } },
+                    include: { list: true }
+                }),
+            this.prisma.sanctionMatch.findMany({
+                where: {
+                    musteriId: musteri.musteri_id,
+                    durum: { in: ['ACIK', 'INCELEMEDE', 'YANLIS_ESLESME'] },
+                },
+                select: { entityId: true, durum: true, kararTarihi: true }
+            }),
+        ]);
 
-        const existingMatches = await this.prisma.sanctionMatch.findMany({
-            where: {
-                musteriId: musteri.musteri_id,
-                durum: { in: ['ACIK', 'INCELEMEDE'] },
-            },
-            select: { entityId: true }
-        });
-        const existingEntityIds = new Set(existingMatches.map((m) => m.entityId));
+        const activeEntityIds = new Set(
+            existingMatches
+                .filter((m) => m.durum === 'ACIK' || m.durum === 'INCELEMEDE')
+                .map((m) => m.entityId)
+        );
+        const whitelistByEntity = new Map<string, Date | null>();
+        for (const m of existingMatches) {
+            if (m.durum === 'YANLIS_ESLESME') {
+                whitelistByEntity.set(m.entityId, m.kararTarihi ?? null);
+            }
+        }
 
-        const normMusteriAd = this.normalizeName(musteri.ad_soyad);
         const plainTckn = this.decryptPlainOrNull(musteri.tckn);
         const plainPasaport = this.decryptPlainOrNull(musteri.pasaportNo);
         const matches: any[] = [];
 
         for (const entity of entities) {
-            if (existingEntityIds.has(entity.id)) continue;
+            if (activeEntityIds.has(entity.id)) continue;
+
+            // Beyaz Liste (Yanlış Eşleşme Muafiyeti): liste kaydı karardan sonra güncellenmemişse atla
+            if (whitelistByEntity.has(entity.id)) {
+                const decidedAt = whitelistByEntity.get(entity.id);
+                const entityUpdatedAt = entity.updated_at || entity.created_at;
+                if (!decidedAt || !entityUpdatedAt || decidedAt >= new Date(entityUpdatedAt)) {
+                    continue;
+                }
+            }
 
             let score = 0;
             let eslesmeTuru = 'BULANIK';
@@ -185,30 +473,24 @@ export class SanctionService {
                 score = 100;
                 eslesmeTuru = 'KIMLIK';
             } else {
-                // 2. Tam İsim Eşleşmesi -> Skor 95
-                if (normMusteriAd && normMusteriAd === entity.normalizedAd) {
-                    score = 95;
-                    eslesmeTuru = 'TAM';
-                } else {
-                    // 3. Bulanık Eşleşme (Levenshtein)
-                    const sim = this.calculateSimilarity(normMusteriAd, entity.normalizedAd);
-                    if (sim >= 85) {
-                        score = sim;
-                        eslesmeTuru = 'BULANIK';
-                    }
+                // 2. Birleşik İsim / Takma Ad / Fonetik / Jaro-Winkler / Token-Set Eşleşmesi
+                const composite = this.computeCompositeNameMatch(musteri.ad_soyad, entity);
+                if (composite.score >= supheliEsigi) {
+                    score = composite.score;
+                    eslesmeTuru = composite.eslesmeTuru;
                 }
             }
 
-            // 4. Doğum Tarihi Teyidi (Skor Ayarlama)
-            if (score >= 85 && musteri.dogumTarihi && entity.dogumTarihi) {
+            // 3. Doğum Tarihi Teyidi (Skor Ayarlama)
+            if (score >= supheliEsigi && musteri.dogumTarihi && entity.dogumTarihi) {
                 const d1 = new Date(musteri.dogumTarihi).toDateString();
                 const d2 = new Date(entity.dogumTarihi).toDateString();
                 if (d1 === d2) score = Math.min(100, score + 10);
                 else score = Math.max(0, score - 15);
             }
 
-            // 5. Kayıt Oluşturma (Skor >= 85 ise Eşleşme Kaydedilir)
-            if (score >= 85) {
+            // 4. Kayıt Oluşturma (Skor >= şüpheli eşiği ise Eşleşme Kaydedilir)
+            if (score >= supheliEsigi) {
                 const match = await this.prisma.sanctionMatch.create({
                     data: {
                         screeningId: screeningId || null,
@@ -216,13 +498,13 @@ export class SanctionService {
                         entityId: entity.id,
                         skor: score,
                         eslesmeTuru,
-                        durum: score >= 95 ? 'ACIK' : 'INCELEMEDE',
+                        durum: score >= kesinEsigi ? 'ACIK' : 'INCELEMEDE',
                     }
                 });
-                existingEntityIds.add(entity.id);
+                activeEntityIds.add(entity.id);
                 matches.push(match);
 
-                if (score >= 95) {
+                if (score >= kesinEsigi) {
                     await this.notificationService.notifyByRole('Uyum Görevlisi', {
                         title: 'Kesin Eşleşme Tespit Edildi',
                         description: `Müşteri taramasında (Skor: ${score}) kesin eşleşme bulundu. İvedilikle inceleme gereklidir.`,
@@ -285,11 +567,11 @@ export class SanctionService {
                 score = 98;
                 eslesmeTuru = 'TAM';
             } else if (normQuery) {
-                const sim = this.calculateSimilarity(normQuery, entity.normalizedAd);
+                const composite = this.computeCompositeNameMatch(cleanQuery, entity);
                 const partial = entity.normalizedAd.includes(normQuery) || normQuery.includes(entity.normalizedAd);
-                if (sim >= 75) {
-                    score = sim;
-                    eslesmeTuru = 'BULANIK';
+                if (composite.score >= 75) {
+                    score = composite.score;
+                    eslesmeTuru = composite.eslesmeTuru;
                 } else if (partial && normQuery.length >= 4) {
                     score = 85;
                     eslesmeTuru = 'BULANIK';
@@ -381,6 +663,307 @@ export class SanctionService {
             eslesmeSayisi: allMatches.length,
             matches: allMatches,
             sure: `${((Date.now() - start.getTime()) / 1000).toFixed(2)} saniye`
+        };
+    }
+
+    // ============================================================
+    // VERİ YÜKLEME SONRASI TOPLU MÜŞTERİ TARAMA KANCASI
+    // ============================================================
+    async screenCustomersBatch(
+        musteriIds: string[],
+        calistiran: string = 'Otomatik Veri Yükleme',
+        tetikleyici: string = 'VERI_YUKLEME_OTOMATIK'
+    ): Promise<any> {
+        const uniqueIds = Array.from(new Set((musteriIds || []).filter(Boolean)));
+        if (uniqueIds.length === 0) {
+            return { screeningId: null, tarananKayitSayisi: 0, eslesmeSayisi: 0, matches: [] };
+        }
+
+        const start = new Date();
+        const activeEntities = await this.prisma.sanctionEntity.findMany({
+            where: { list: { aktif: true } },
+            include: { list: true },
+        });
+
+        const screening = await this.prisma.sanctionScreening.create({
+            data: {
+                tetikleyici,
+                calistiran,
+                tarananKayitSayisi: uniqueIds.length,
+            }
+        });
+
+        const allMatches: any[] = [];
+        for (const id of uniqueIds) {
+            try {
+                const matches = await this.screenCustomer(id, activeEntities, screening.id);
+                allMatches.push(...matches);
+            } catch (err) {
+                this.logger.warn(`Toplu taramada müşteri atlandı (${id}): ${(err as Error).message}`);
+            }
+        }
+
+        await this.prisma.sanctionScreening.update({
+            where: { id: screening.id },
+            data: {
+                bitis: new Date(),
+                eslesmeSayisi: allMatches.length,
+            }
+        });
+
+        await this.createLog({
+            user: calistiran,
+            category: 'OTOMATIK_TARAMA',
+            action: tetikleyici,
+            details: `Veri yükleme sonrası ${uniqueIds.length} müşteri yaptırım listelerinde tarandı; ${allMatches.length} eşleşme üretildi.`,
+        });
+
+        return {
+            screeningId: screening.id,
+            tarananKayitSayisi: uniqueIds.length,
+            eslesmeSayisi: allMatches.length,
+            matches: allMatches,
+            sure: `${((Date.now() - start.getTime()) / 1000).toFixed(2)} saniye`,
+        };
+    }
+
+    // ============================================================
+    // BEYAZ LİSTE (YANLIŞ EŞLEŞME MUAFİYETİ) & YENİDEN AÇMA
+    // ============================================================
+    async getWhitelist(query?: PaginationParams) {
+        const { page, pageSize, skip, take } = parsePaginationParams(query);
+        const where = { durum: 'YANLIS_ESLESME' };
+        const [total, rows] = await Promise.all([
+            this.prisma.sanctionMatch.count({ where }),
+            this.prisma.sanctionMatch.findMany({
+                where,
+                include: {
+                    musteri: true,
+                    entity: { include: { list: true } },
+                },
+                orderBy: { kararTarihi: 'desc' },
+                skip,
+                take,
+            }),
+        ]);
+
+        const formatted = rows.map((m) => ({
+            id: m.id,
+            musteriId: m.musteriId,
+            musteriAd: m.musteri?.ad_soyad || 'Bilinmeyen Müşteri',
+            tckn: this.maskIdentity(m.musteri?.tckn),
+            entityAd: m.entity?.adSoyad || '-',
+            liste: m.entity?.list?.ad || 'Yaptırım Listesi',
+            skor: m.skor,
+            eslesmeTuru: m.eslesmeTuru,
+            karariVeren: m.karariVeren || '-',
+            kararTarihi: m.kararTarihi ? m.kararTarihi.toISOString().split('T')[0] : '-',
+            gerekce: m.gerekce || '-',
+        }));
+
+        return buildPaginatedResponse(formatted, total, page, pageSize);
+    }
+
+    async reopenWhitelistEntry(matchId: string, reason: string, username: string = 'Sistem') {
+        if (!reason?.trim()) {
+            throw new BadRequestException('Beyaz liste muafiyetini kaldırmak için gerekçe yazılması zorunludur.');
+        }
+
+        const existing = await this.prisma.sanctionMatch.findUnique({ where: { id: matchId } });
+        if (!existing) throw new NotFoundException('Beyaz liste kaydı bulunamadı.');
+        if (existing.durum !== 'YANLIS_ESLESME') {
+            throw new BadRequestException('Yalnızca Yanlış Eşleşme (Beyaz Liste) statüsündeki kayıtlar yeniden incelemeye alınabilir.');
+        }
+
+        const cleanReason = reason.trim();
+        const updatedGerekce = existing.gerekce
+            ? `${existing.gerekce}\n[Muafiyet Kaldırıldı — ${username}]: ${cleanReason}`
+            : `[Muafiyet Kaldırıldı — ${username}]: ${cleanReason}`;
+
+        const updated = await this.prisma.sanctionMatch.update({
+            where: { id: matchId },
+            data: {
+                durum: 'INCELEMEDE',
+                karar: null,
+                karariVeren: username,
+                kararTarihi: new Date(),
+                gerekce: updatedGerekce,
+            },
+        });
+
+        await this.createLog({
+            user: username,
+            category: 'BEYAZ_LISTE_IPTAL',
+            action: 'REOPEN',
+            details: `Beyaz liste muafiyeti kaldırıldı (${matchId}). Gerekçe: ${cleanReason}`,
+        });
+
+        if (typeof this.prisma.auditLog?.create === 'function') {
+            await this.prisma.auditLog.create({
+                data: {
+                    user: username,
+                    action: 'SANCTION_WHITELIST_REVOKED',
+                    targetType: 'SanctionMatch',
+                    targetId: matchId,
+                    details: JSON.stringify({ matchId, reason: cleanReason }),
+                }
+            }).catch(() => undefined);
+        }
+
+        return updated;
+    }
+
+    // ============================================================
+    // DİNAMİK MÜŞTERİ KYC / AML RİSK SKORLAMASI & OTOMATİK EDD
+    // ============================================================
+    async calculateCustomerKycRisks(options?: { persistAutoEdd?: boolean; limit?: number }) {
+        const takeLimit = Math.min(Math.max(options?.limit || 200, 1), 1000);
+        const musteriler = await this.prisma.musteri.findMany({
+            include: {
+                sozlesmeler: true,
+                matches: { select: { id: true, durum: true, skor: true } },
+            },
+            take: takeLimit,
+            orderBy: { created_at: 'desc' },
+        });
+
+        const musteriIds = musteriler.map((m) => m.musteri_id);
+        const [openSignals, openMasakCases] = await Promise.all([
+            typeof this.prisma.reputationSignal?.findMany === 'function' && musteriIds.length > 0
+                ? this.prisma.reputationSignal.findMany({
+                    where: { musteriId: { in: musteriIds }, durum: { in: ['ACIK', 'UST_ONAY_BEKLIYOR'] } },
+                    select: { musteriId: true, kuralKodu: true },
+                })
+                : Promise.resolve([]),
+            typeof this.prisma.suspiciousTransaction?.findMany === 'function' && musteriIds.length > 0
+                ? this.prisma.suspiciousTransaction.findMany({
+                    where: { customerId: { in: musteriIds }, status: { not: 'Kapatildi_Suphesiz' } },
+                    select: { customerId: true },
+                })
+                : Promise.resolve([]),
+        ]);
+
+        const signalsByCustomer = new Map<string, Array<{ kuralKodu: string }>>();
+        for (const s of openSignals) {
+            const arr = signalsByCustomer.get(s.musteriId) || [];
+            arr.push({ kuralKodu: s.kuralKodu });
+            signalsByCustomer.set(s.musteriId, arr);
+        }
+
+        const masakCountByCustomer = new Map<string, number>();
+        for (const c of openMasakCases) {
+            if (!c.customerId) continue;
+            masakCountByCustomer.set(c.customerId, (masakCountByCustomer.get(c.customerId) || 0) + 1);
+        }
+
+        let autoEddCreated = 0;
+        const items: any[] = [];
+
+        for (const m of musteriler) {
+            let score = 0;
+            const factors: string[] = [];
+
+            const hasConfirmedMatch = m.matches.some((x) => x.durum === 'DOGRULANDI');
+            const hasOpenMatch = m.matches.some((x) => x.durum === 'ACIK' || x.durum === 'INCELEMEDE');
+            if (hasConfirmedMatch) {
+                score += 60;
+                factors.push('Doğrulanmış Yaptırım Eşleşmesi (+60)');
+            } else if (hasOpenMatch) {
+                score += 35;
+                factors.push('Açık/İncelemede Yaptırım Uyarısı (+35)');
+            }
+
+            const masakCount = masakCountByCustomer.get(m.musteri_id) || 0;
+            if (masakCount > 0) {
+                score += 30;
+                factors.push(`Aktif MASAK ŞİB Vakası (${masakCount} adet, +30)`);
+            }
+
+            const custSignals = signalsByCustomer.get(m.musteri_id) || [];
+            if (custSignals.length > 0) {
+                const sigPoints = Math.min(30, custSignals.length * 15);
+                score += sigPoints;
+                factors.push(`Açık İtibar/Uyum Sinyali (${custSignals.length} adet, +${sigPoints})`);
+            }
+
+            const uyruk = (m.uyruk || 'TR').trim().toUpperCase();
+            if (HIGH_RISK_COUNTRIES.has(uyruk)) {
+                score += 25;
+                factors.push(`Yüksek Riskli Ülke/FATF Uyruk (${uyruk}, +25)`);
+            }
+
+            const toplamPortfoy = m.sozlesmeler.reduce((acc, s) => acc + Number(s.toplam_tutar || 0), 0);
+            if (m.musteriTuru === 'TUZEL' && toplamPortfoy >= 2_000_000) {
+                score += 15;
+                factors.push('Yüksek Hacimli Tüzel Müşteri (+15)');
+            } else if (toplamPortfoy >= 5_000_000) {
+                score += 10;
+                factors.push('Yüksek Tasarruf/Finansman Hacmi (+10)');
+            }
+
+            const hasEarlyDevirOrFesih = m.sozlesmeler.some((s) => Boolean(s.devirVarMi || s.fesihTalepTarihi));
+            if (hasEarlyDevirOrFesih) {
+                score += 15;
+                factors.push('Sözleşme Devri veya Fesih/Cayma Geçmişi (+15)');
+            }
+
+            score = Math.min(100, score);
+            const riskTier: 'YUKSEK' | 'ORTA' | 'DUSUK' =
+                score >= 75 ? 'YUKSEK' : score >= 40 ? 'ORTA' : 'DUSUK';
+
+            const alreadyHasAutoKycSignal = custSignals.some((s) => s.kuralKodu === 'KYC_YUKSEK_RISK');
+            let eddTriggered = alreadyHasAutoKycSignal;
+
+            if (options?.persistAutoEdd && score >= 75 && !alreadyHasAutoKycSignal && typeof this.prisma.reputationSignal?.create === 'function') {
+                await this.prisma.reputationSignal.create({
+                    data: {
+                        musteriId: m.musteri_id,
+                        kuralKodu: 'KYC_YUKSEK_RISK',
+                        kuralAd: 'Yüksek Riskli Müşteri KYC/AML Skoru (Otomatik EDD)',
+                        riskPuani: score,
+                        onemDuzeyi: 'YUKSEK',
+                        tetiklenmeSebebi: `Dinamik KYC/AML skoru ${score}/100 düzeyine ulaştı. Tetikleyiciler: ${factors.join(', ')}.`,
+                        durum: 'ACIK',
+                    }
+                });
+                autoEddCreated++;
+                eddTriggered = true;
+
+                await this.notificationService.notifyByRole('Uyum Görevlisi', {
+                    title: 'Otomatik EDD Tetiklendi (Yüksek KYC Riski)',
+                    description: `${m.ad_soyad} için dinamik KYC skoru ${score}/100 olarak hesaplandı ve EDD incelemesine alındı.`,
+                    type: 'warning',
+                    module: 'sanction',
+                    link: '/sanction/edd',
+                }).catch(() => undefined);
+            }
+
+            items.push({
+                musteriId: m.musteri_id,
+                musteriAd: m.ad_soyad,
+                tckn: this.maskIdentity(m.vergiNo || m.tckn),
+                musteriTuru: m.musteriTuru,
+                uyruk,
+                toplamPortfoy,
+                score,
+                riskTier,
+                eddRequired: score >= 75,
+                eddTriggered,
+                factors,
+            });
+        }
+
+        items.sort((a, b) => b.score - a.score);
+
+        return {
+            summary: {
+                total: items.length,
+                yuksek: items.filter((i) => i.riskTier === 'YUKSEK').length,
+                orta: items.filter((i) => i.riskTier === 'ORTA').length,
+                dusuk: items.filter((i) => i.riskTier === 'DUSUK').length,
+                autoEddCreated,
+            },
+            items,
         };
     }
 

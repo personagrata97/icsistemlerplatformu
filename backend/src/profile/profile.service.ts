@@ -5,7 +5,6 @@ import {
     ForbiddenException,
     Logger,
 } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../audit/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
@@ -91,6 +90,22 @@ export function calculateAnnualLeaveEntitlement(jobStartDate?: string | null): {
     return { seniorityYears: years, seniorityLabel, entitledDays };
 }
 
+const MODULE_MANAGER_ROLES: Record<ProfileModuleKey, string[]> = {
+    audit: ['ADMIN', 'SUPER_ADMIN', 'AUDIT_MANAGER', 'AUDIT_ADMIN'],
+    control: ['ADMIN', 'SUPER_ADMIN', 'CONTROL_MANAGER', 'CONTROL_ADMIN'],
+    risk: ['ADMIN', 'SUPER_ADMIN', 'RISK_MANAGER', 'RISK_ADMIN'],
+    sanction: ['ADMIN', 'SUPER_ADMIN', 'SANCTION_MANAGER', 'SANCTION_ADMIN', 'COMPLIANCE_ADMIN'],
+    portal: ['ADMIN', 'SUPER_ADMIN', 'UNIT_MANAGER', 'AUDIT_MANAGER', 'CONTROL_MANAGER'],
+};
+
+const MODULE_LEAVE_ROUTES: Record<ProfileModuleKey, { managerLink: string; proxyLink: string }> = {
+    audit: { managerLink: '/audit/executive', proxyLink: '/audit/profile' },
+    control: { managerLink: '/control/executive', proxyLink: '/control/profile' },
+    risk: { managerLink: '/risk/staff', proxyLink: '/risk/profile' },
+    sanction: { managerLink: '/sanction/profile', proxyLink: '/sanction/profile' },
+    portal: { managerLink: '/portal/profile', proxyLink: '/portal/profile' },
+};
+
 @Injectable()
 export class ProfileService {
     private readonly logger = new Logger(ProfileService.name);
@@ -101,6 +116,17 @@ export class ProfileService {
         private readonly notificationService: NotificationService,
     ) {}
 
+    private resolveModuleKey(requestedModule?: string, reqUser?: any): ProfileModuleKey {
+        const normalized = String(requestedModule || '').toLowerCase() as ProfileModuleKey;
+        if (VALID_MODULES.has(normalized)) return normalized;
+        const roles = this.extractRoleCodes(reqUser);
+        if (roles.some((r) => r.startsWith('RISK_'))) return 'risk';
+        if (roles.some((r) => r.startsWith('CONTROL_'))) return 'control';
+        if (roles.some((r) => r.startsWith('SANCTION_') || r.startsWith('COMPLIANCE_'))) return 'sanction';
+        if (roles.some((r) => r === 'UNIT_MANAGER' || r === 'UNIT_USER' || r === 'AUDIT_UNIT')) return 'portal';
+        return 'audit';
+    }
+
     private async notifyManagers(
         reqUser: any,
         payload: {
@@ -109,10 +135,13 @@ export class ProfileService {
             type?: 'success' | 'warning' | 'info' | 'error';
             category: string;
             link?: string;
-            module?: string;
+            module?: ProfileModuleKey;
         },
     ) {
         try {
+            const targetModule: ProfileModuleKey =
+                payload.module && VALID_MODULES.has(payload.module) ? payload.module : 'audit';
+            const roleCodes = MODULE_MANAGER_ROLES[targetModule] || MODULE_MANAGER_ROLES.audit;
             const managers = await this.prisma.user.findMany({
                 where: {
                     isActive: true,
@@ -122,15 +151,7 @@ export class ProfileService {
                         some: {
                             role: {
                                 code: {
-                                    in: [
-                                        'ADMIN',
-                                        'SUPER_ADMIN',
-                                        'AUDIT_MANAGER',
-                                        'AUDIT_ADMIN',
-                                        'CONTROL_MANAGER',
-                                        'RISK_ADMIN',
-                                        'COMPLIANCE_ADMIN',
-                                    ],
+                                    in: roleCodes,
                                 },
                             },
                         },
@@ -146,7 +167,7 @@ export class ProfileService {
                     type: payload.type || 'info',
                     category: payload.category,
                     link: payload.link,
-                    module: payload.module || 'audit',
+                    module: targetModule,
                 });
             }
         } catch (err) {
@@ -1111,6 +1132,7 @@ export class ProfileService {
         endDate: string;
         proxyUserId?: string;
         description?: string;
+        module?: string;
     }) {
         if (!data.type || !data.startDate || !data.endDate) {
             throw new BadRequestException('İzin türü, başlangıç ve bitiş tarihi zorunludur.');
@@ -1148,14 +1170,16 @@ export class ProfileService {
             targetId: leave.id,
         });
 
+        const targetModule = this.resolveModuleKey(data.module, reqUser);
+        const routes = MODULE_LEAVE_ROUTES[targetModule] || MODULE_LEAVE_ROUTES.audit;
         const requesterName = reqUser.displayName || reqUser.username;
         await this.notifyManagers(reqUser, {
             title: 'Onay Bekleyen Yeni İzin Talebi',
             description: `${requesterName}, ${data.startDate} – ${data.endDate} tarihleri arası "${leave.type}" talebinde bulundu.`,
             type: 'info',
             category: 'İZİN ONAYI',
-            link: '/audit/executive',
-            module: 'audit',
+            link: routes.managerLink,
+            module: targetModule,
         });
 
         if (data.proxyUserId) {
@@ -1166,8 +1190,8 @@ export class ProfileService {
                     description: `${requesterName}, ${data.startDate} – ${data.endDate} tarihleri arasındaki izin talebinde sizi vekil olarak belirledi.`,
                     type: 'info',
                     category: 'VEKALET',
-                    link: '/audit/profile',
-                    module: 'audit',
+                    link: routes.proxyLink,
+                    module: targetModule,
                 });
             } catch (err) {
                 this.logger.warn('Vekil bildirimi gönderilemedi:', err);
@@ -1235,7 +1259,7 @@ export class ProfileService {
 
         await this.auditLogService.createLog({
             user: reqUser.displayName || reqUser.username,
-            action: 'Kişisel Eğitim / CPE Eklendi',
+            action: 'Kişisel Eğitim Kaydı Eklendi',
             details: `"${training.name}" (${training.hours || 0} saat) eğitimi kaydedildi.`,
             targetType: 'UserTraining',
             targetId: training.id,
@@ -1463,12 +1487,22 @@ export class ProfileService {
         if (hasAny && !data.conflictDetails?.trim()) {
             throw new BadRequestException('Çıkar çatışması veya ilişki beyan edildiğinde açıklama girilmesi zorunludur.');
         }
+        const resolvedAuditId = data.declarationType === 'Görev Bazlı' ? (data.auditId || null) : null;
+        if (resolvedAuditId) {
+            const targetAudit = await this.prisma.audit.findFirst({
+                where: { id: resolvedAuditId, isDeleted: false },
+                select: { id: true },
+            });
+            if (!targetAudit) {
+                throw new BadRequestException('Seçilen denetim kaydı bulunamadı.');
+            }
+        }
         const dec = await this.prisma.independenceDeclaration.create({
             data: {
                 userId: reqUser.id,
                 declarationType: data.declarationType || 'Yıllık',
                 year: data.year || new Date().getFullYear(),
-                auditId: data.auditId || null,
+                auditId: resolvedAuditId,
                 hasConflict: hasAny,
                 hasFinancialLink: Boolean(data.hasFinancialLink),
                 hasFamilyLink: Boolean(data.hasFamilyLink),
@@ -1479,17 +1513,18 @@ export class ProfileService {
             },
             include: { audit: { select: { id: true, title: true, auditCode: true } } },
         });
+        const scopeLabel = dec.audit ? `${dec.audit.auditCode || ''} ${dec.audit.title}`.trim() : `${dec.year} ${dec.declarationType}`;
         await this.auditLogService.createLog({
             user: reqUser.displayName || reqUser.username,
             action: 'Bağımsızlık Beyanı İmzalandı',
-            details: `${dec.declarationType} (${dec.year}) bağımsızlık beyanı imzalandı. Çatışma: ${hasAny ? 'Var' : 'Yok'}.`,
+            details: `${dec.declarationType} (${scopeLabel}) bağımsızlık beyanı imzalandı. Çatışma: ${hasAny ? 'Var' : 'Yok'}.`,
             targetType: 'IndependenceDeclaration',
             targetId: dec.id,
         });
         if (hasAny) {
             await this.notifyManagers(reqUser, {
                 title: 'Çıkar Çatışması Beyanı — İnceleme Bekliyor',
-                description: `${reqUser.displayName || reqUser.username}, ${dec.year} yılı ${dec.declarationType} bağımsızlık beyanında çıkar çatışması / ilişki bildiriminde bulundu.`,
+                description: `${reqUser.displayName || reqUser.username}, ${scopeLabel} bağımsızlık beyanında çıkar çatışması / ilişki bildiriminde bulundu.`,
                 type: 'warning',
                 category: 'BAĞIMSIZLIK',
                 link: '/audit/executive',
@@ -1497,35 +1532,5 @@ export class ProfileService {
             });
         }
         return dec;
-    }
-
-    async changeMyPassword(reqUser: any, currentPassword: string, newPassword: string) {
-        if (!currentPassword || !newPassword) {
-            throw new BadRequestException('Mevcut parola ve yeni parola alanları zorunludur.');
-        }
-        if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/\d/.test(newPassword)) {
-            throw new BadRequestException('Yeni parola en az 8 karakter olmalı; en az bir büyük harf, bir küçük harf ve bir rakam içermelidir.');
-        }
-        const user = await this.prisma.user.findUnique({ where: { id: reqUser.id } });
-        if (!user || !user.passwordHash) {
-            throw new BadRequestException('Bu hesap merkezi dizin (Active Directory) üzerinden yönetildiği için parola değişikliği yapılamaz.');
-        }
-        const match = await bcrypt.compare(currentPassword, user.passwordHash);
-        if (!match) {
-            throw new BadRequestException('Mevcut parolanız hatalı. Lütfen kontrol edip tekrar deneyiniz.');
-        }
-        const newHash = await bcrypt.hash(newPassword, 10);
-        await this.prisma.user.update({
-            where: { id: reqUser.id },
-            data: { passwordHash: newHash },
-        });
-        await this.auditLogService.createLog({
-            user: reqUser.displayName || reqUser.username,
-            action: 'Parola Değiştirildi',
-            details: 'Kullanıcı kendi hesap parolasını güvenli biçimde güncelledi.',
-            targetType: 'User',
-            targetId: reqUser.id,
-        });
-        return { success: true, message: 'Parolanız başarıyla güncellendi.' };
     }
 }

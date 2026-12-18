@@ -9,6 +9,7 @@ import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import TableActions from '@/components/ui/TableActions';
 import RatingStars from '@/components/ui/RatingStars';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -206,7 +207,7 @@ function ControlSkillsPageContent() {
                         data={staffList}
                         onClear={() => { setTitleFilter([]); setSearchTerm(''); }}
                         fields={[
-                            { id: 'unvan', label: 'Unvan', accessor: 'unvan', value: titleFilter, onChange: setTitleFilter },
+                            { id: 'unvan', label: 'Ünvan', accessor: 'unvan', value: titleFilter, onChange: setTitleFilter },
                         ]}
                     />
                 }
@@ -217,7 +218,7 @@ function ControlSkillsPageContent() {
             ) : (
                 <DataTable
                     columns={[
-                        { key: 'ad', header: 'Personel', sortable: true, render: (item: StaffSkill) => <PersonCell name={item.ad} title={item.unvan} /> },
+                        { key: 'ad', header: 'Personel', sortable: true, render: (item: StaffSkill) => <PersonCell name={item.ad} title={item.unvan}/> },
                         { key: 'birim', header: 'Birim', render: (item: StaffSkill) => <UnitBadge name={item.birim} /> },
                         { key: 'coso', header: 'İç Kontrol', width: '120px', render: (item: StaffSkill) => <RatingStars level={item.skills.coso_framework} maxLevel={4} size={14} /> },
                         { key: 'risk', header: 'Risk & Kontrol', width: '120px', render: (item: StaffSkill) => <RatingStars level={item.skills.risk_control} maxLevel={4} size={14} /> },
@@ -233,10 +234,25 @@ function ControlSkillsPageContent() {
                     hasActiveFilters={titleFilter.length > 0}
                     onClearFilters={() => { setTitleFilter([]); setSearchTerm(''); }}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
 
-            <Modal isOpen={!!selectedStaff} onClose={() => setSelectedStaff(null)} title={selectedStaff ? `Yetkinlik Değerlendirmesi — ${selectedStaff.ad}` : ''} size="lg">
+            <Modal
+                isOpen={!!selectedStaff}
+                onClose={() => setSelectedStaff(null)}
+                title={selectedStaff ? `Yetkinlik Değerlendirmesi - ${selectedStaff.ad}` : ''}
+                size="lg"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setSelectedStaff(null)}
+                        onSubmit={handleSaveSkills}
+                        submitText="Değerlendirmeyi Kaydet"
+                        loading={saving}
+                    />
+                }
+            >
                 {selectedStaff && (
                     <div className="space-y-4">
                         {(Object.keys(SKILL_LABELS) as Array<keyof SkillRatings>).map((key) => {
@@ -251,7 +267,7 @@ function ControlSkillsPageContent() {
                                         </div>
                                         <div className="w-44 shrink-0">
                                             <CustomSelect
-                                                options={SKILL_LEVELS.map((l) => ({ value: String(l.value), label: `${l.value} — ${l.label}` }))}
+                                                options={SKILL_LEVELS.map((l) => ({ value: String(l.value), label: `${l.value} - ${l.label}` }))}
                                                 value={String(modalSkills[key])}
                                                 onChange={(val) => setModalSkills((prev) => ({ ...prev, [key]: Number(val) }))}
                                             />
@@ -269,12 +285,6 @@ function ControlSkillsPageContent() {
                                 </div>
                             );
                         })}
-                        <div className="flex justify-end gap-2 pt-3 border-t">
-                            <Button variant="secondary" onClick={() => setSelectedStaff(null)}>İptal</Button>
-                            <Button variant="primary" disabled={saving} onClick={handleSaveSkills}>
-                                {saving ? 'Kaydediliyor...' : 'Değerlendirmeyi Kaydet'}
-                            </Button>
-                        </div>
                     </div>
                 )}
             </Modal>

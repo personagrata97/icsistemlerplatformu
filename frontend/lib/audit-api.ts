@@ -1,8 +1,12 @@
 // import { toast } from '@/components/Toast'; // Moved to components
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
 import { formatDate } from './audit-utils';
+import {
+    exportRecordsToExcel,
+    extractDownloadFileName,
+    sanitizeTurkishFileName,
+} from './export-utils';
 import { authEvents } from './auth-events';
 import { parseApiError, ApiError } from './error-utils';
 
@@ -2003,6 +2007,34 @@ export const auditApi = {
         return handleResponse(res);
     },
 
+    seedGias2024Checklist: async () => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/seed-gias-2024`, {
+            method: 'POST',
+            headers: getHeaders()
+        });
+        return handleResponse(res);
+    },
+
+    getAnnualAssuranceSummary: async (year?: number) => {
+        const q = year ? `?year=${year}` : '';
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/annual-assurance${q}`, {
+            headers: getHeaders()
+        });
+        return handleResponse(res);
+    },
+
+    checkRepeatFindings: async (params: { department?: string; title?: string; category?: string; excludeAuditId?: string }) => {
+        const qs = new URLSearchParams();
+        if (params.department) qs.append('department', params.department);
+        if (params.title) qs.append('title', params.title);
+        if (params.category) qs.append('category', params.category);
+        if (params.excludeAuditId) qs.append('excludeAuditId', params.excludeAuditId);
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/check-repeat?${qs.toString()}`, {
+            headers: getHeaders()
+        });
+        return handleResponse(res);
+    },
+
     // ==================== INDEPENDENCE DECLARATION ====================
 
     getIndependenceDeclarations: async (filters?: { status?: string; year?: number; userId?: string; auditId?: string }) => {
@@ -2196,21 +2228,13 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    downloadWorkpaper: async (id: string, defaultFileName: string = 'belge') => {
+    downloadWorkpaper: async (id: string, defaultFileName: string = 'Çalışma Kağıdı') => {
         const res = await fetch(`${API_BASE_URL}/audit/workpapers/${id}/download`, {
             headers: getHeaders()
         });
         if (!res.ok) throw await parseApiError(res, 'Dosya indirilemedi.');
         
-        let finalFileName = defaultFileName;
-        const disposition = res.headers.get('content-disposition');
-        if (disposition && disposition.indexOf('attachment') !== -1) {
-            const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
-            const matches = filenameRegex.exec(disposition);
-            if (matches != null && matches[1]) { 
-                finalFileName = decodeURIComponent(matches[1].replace(/['"]/g, ''));
-            }
-        }
+        const finalFileName = extractDownloadFileName(res.headers.get('content-disposition'), defaultFileName);
 
         const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);
@@ -2313,23 +2337,7 @@ export const auditApi = {
             } catch {}
             throw new Error(msg);
         }
-        const disposition = res.headers.get('Content-Disposition') || '';
-        let fileName = fallbackName;
-        const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
-        const stdMatch = disposition.match(/filename="?([^";]+)"?/i);
-        if (utf8Match?.[1]) {
-            try {
-                fileName = decodeURIComponent(utf8Match[1]);
-            } catch {
-                fileName = utf8Match[1];
-            }
-        } else if (stdMatch?.[1]) {
-            try {
-                fileName = decodeURIComponent(stdMatch[1]);
-            } catch {
-                fileName = stdMatch[1];
-            }
-        }
+        const fileName = extractDownloadFileName(res.headers.get('Content-Disposition'), fallbackName);
         const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -2457,11 +2465,8 @@ export const auditApi = {
     },
 
     // EXPORT UTILS
-    exportToExcel: (data: any[], fileName: string) => {
-        const worksheet = (XLSX.utils as any).json_to_sheet(data);
-        const workbook = (XLSX.utils as any).book_new();
-        (XLSX.utils as any).book_append_sheet(workbook, worksheet, "Sheet1");
-        XLSX.writeFile(workbook, `${fileName}.xlsx`);
+    exportToExcel: (data: any[], fileName: string, sheetName?: string) => {
+        exportRecordsToExcel(data, fileName, sheetName);
     },
 
     exportToPDF: async (data: any[], title: string, departmentName?: string) => {
@@ -2509,7 +2514,7 @@ export const auditApi = {
         }
 
         pdfTheme.applyPdfTemplate(doc, reportTitle, false, departmentName);
-        doc.save(`${title}.pdf`);
+        doc.save(`${sanitizeTurkishFileName(title, 'Rapor')}.pdf`);
     },
 
     // PLANS
@@ -2806,16 +2811,17 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    downloadCompanyDocument: async (id: string, fallbackName = 'mevzuat_dokumani') => {
+    downloadCompanyDocument: async (id: string, fallbackName = 'Mevzuat Dokümanı') => {
         const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
         const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/${id}/download`, { headers });
         if (!res.ok) throw await parseApiError(res, 'Doküman indirilemedi.');
+        const fileName = extractDownloadFileName(res.headers.get('content-disposition'), fallbackName);
         const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = fallbackName;
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         window.URL.revokeObjectURL(url);
@@ -2884,6 +2890,18 @@ export const auditApi = {
     getCombinedAssuranceSignals: async () => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/combined-assurance/signals`, {
             headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
+    importCombinedSignalToAudit: async (payload: {
+        sourceType: 'CONTROL_DEFICIENCY' | 'RISK_ALERT' | 'SANCTION_MATCH' | 'MASAK_STR';
+        sourceId: string;
+        targetAuditId: string;
+    }) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/combined-assurance/import-to-audit`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(payload),
         });
         return handleResponse(res);
     },

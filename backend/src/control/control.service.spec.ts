@@ -375,4 +375,61 @@ describe('ControlService - Kontrol Testleri, Otomatik Eksiklik & Mutabakat Akı�
             expect(res.actionPlan).toBe('Yazılım güncellemesi Q3 sonuna kadar tamamlanacak');
         });
     });
+
+    describe('5. 6361 SK TFŞ Kütüphanesi, COSO 2013 & 5x5 RCSA Isı Haritası', () => {
+        it('seedTfsControlLibrary tüm 10 TFŞ kontrolünü yükleyip COSO meta verisini kaydetmelidir', async () => {
+            (mockPrisma as any).controlItem.findFirst = jest.fn().mockResolvedValue(null);
+            let idx = 0;
+            mockPrisma.controlItem.create.mockImplementation(({ data }: any) => {
+                idx++;
+                return Promise.resolve({ id: `tfs-c-${idx}`, ...data });
+            });
+            (mockPrisma as any).auditParameter = {
+                findUnique: jest.fn().mockResolvedValue(null),
+                upsert: jest.fn().mockResolvedValue({}),
+            };
+
+            const res = await service.seedTfsControlLibrary('ctrl-admin');
+            expect(res.total).toBe(10);
+            expect(res.created).toBe(10);
+            expect(res.skipped).toBe(0);
+            expect((mockPrisma as any).auditParameter.upsert).toHaveBeenCalledTimes(1);
+        });
+
+        it('getCosoRcsaMatrix 5x5 Doğal/Artık matrisi ve KCI eşik aşımlarını hesaplamalıdır', async () => {
+            mockPrisma.controlItem.findMany.mockResolvedValue([
+                { id: 'c1', code: 'KNT-TFS-001', title: '14 Gün Cayma Kontrolü', type: 'Önleyici', department: 'Operasyon', status: 'Aktif' },
+            ]);
+            mockPrisma.controlTest.findMany.mockResolvedValue([
+                { controlId: 'c1', testMethod: '[ToD] Gözlem', result: 'ETKIN', deviationCount: 0 },
+                { controlId: 'c1', testMethod: '[ToE] Örneklem', result: 'ETKIN_DEGIL', deviationCount: 3 },
+            ]);
+            (mockPrisma as any).auditParameter = {
+                findUnique: jest.fn().mockResolvedValue({
+                    value: JSON.stringify({
+                        c1: {
+                            cosoComponent: 'Kontrol Faaliyetleri',
+                            cosoPrinciple: 12,
+                            kciName: 'Süresinde İade Edilmeyen Cayma',
+                            kciThreshold: 0,
+                            kciActual: 2,
+                            kciUnit: 'Adet',
+                            inherentLikelihood: 5,
+                            inherentImpact: 4,
+                            residualLikelihood: 3,
+                            residualImpact: 4,
+                        },
+                    }),
+                }),
+            };
+
+            const matrix = await service.getCosoRcsaMatrix();
+            expect(matrix.inherentMatrix).toHaveLength(25);
+            expect(matrix.residualMatrix).toHaveLength(25);
+            expect(matrix.kciAlerts).toHaveLength(1);
+            expect(matrix.kciAlerts[0].code).toBe('KNT-TFS-001');
+            expect(matrix.todToeSummary.todCount).toBe(1);
+            expect(matrix.todToeSummary.toeCount).toBe(1);
+        });
+    });
 });

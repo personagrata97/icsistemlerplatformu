@@ -13,8 +13,11 @@ import * as XLSX from 'xlsx';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
+import Badge from '@/components/ui/Badge';
 import ConfirmModal from '@/components/ConfirmModal';
+import { useRouter } from 'next/navigation';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import Checkbox from '@/components/ui/Checkbox';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -85,6 +88,7 @@ import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function SamplingPageContent() {
+    const router = useRouter();
     const { hasRole } = useAuth();
     const isInspector = hasRole('AUDIT_INSPECTOR');
     const isSupervisor = hasRole('AUDIT_SUPERVISOR');
@@ -371,34 +375,34 @@ function SamplingPageContent() {
                 <StatCard
                     title="Toplam Plan"
                     value={plans.length}
-                    color="blue"
+                    tone="total"
                     icon={<Layers size={20} />}
+                    active={filterStatus.length === 0 && filterConclusions.length === 0}
                     onClick={() => { setFilterStatus([]); setFilterConclusions([]); }}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.length === 0 && filterConclusions.length === 0 ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/10' : ''}`}
                 />
                 <StatCard
                     title="Tamamlandı"
                     value={plans.filter(p => p.status === 'Tamamlandı').length}
-                    color="green"
+                    tone="success"
                     icon={<CheckCircle size={20} />}
+                    active={filterStatus.includes('Tamamlandı')}
                     onClick={() => toggleStatusFilter('Tamamlandı')}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.includes('Tamamlandı') ? 'ring-2 ring-green-500 scale-[1.02] bg-green-50/10' : ''}`}
                 />
                 <StatCard
                     title="Örnek Seçildi"
                     value={plans.filter(p => p.status === 'Seçildi').length}
-                    color="yellow"
+                    tone="warning"
                     icon={<Target size={20} />}
+                    active={filterStatus.includes('Seçildi')}
                     onClick={() => toggleStatusFilter('Seçildi')}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.includes('Seçildi') ? 'ring-2 ring-yellow-500 scale-[1.02] bg-yellow-50/10' : ''}`}
                 />
                 <StatCard
                     title="Kabul Edilen"
                     value={plans.filter(p => p.conclusions === 'Kabul').length}
-                    color="purple"
+                    tone="planned"
                     icon={<BarChart2 size={20} />}
+                    active={filterConclusions.includes('Kabul')}
                     onClick={() => toggleConclusionFilter('Kabul')}
-                    className={`transition-all hover:scale-[1.02] ${filterConclusions.includes('Kabul') ? 'ring-2 ring-purple-500 scale-[1.02] bg-purple-50/10' : ''}`}
                 />
             </div>
 
@@ -471,7 +475,7 @@ function SamplingPageContent() {
                         render: (plan: any) => (
                             <div className="flex flex-col gap-0.5">
                                 <div className="cell-title">{plan.auditName}</div>
-                                <div className="text-[10px] font-bold text-slate-400 font-mono tracking-tighter">{plan.auditId}</div>
+                                <div className="text-[10px] font-bold text-slate-400 tabular-nums tracking-tighter">{plan.auditId}</div>
                             </div>
                         )
                     },
@@ -534,7 +538,7 @@ function SamplingPageContent() {
                         render: (plan: any) => (
                             plan.deviationsFound !== undefined ? (
                                 <span className={clsx(
-                                    "px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest border",
+ "px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest border",
                                     plan.deviationsFound === 0 ? "bg-emerald-50 text-emerald-600 border-emerald-100" : "bg-rose-50 text-rose-600 border-rose-100"
                                 )}>
                                     {plan.deviationsFound} Sapma
@@ -588,55 +592,45 @@ function SamplingPageContent() {
                 onClose={() => setShowCalculator(false)}
                 title="Örneklem Hesaplayıcı"
                 size="md"
+                footer={<ModalFooter onCancel={() => setShowCalculator(false)} cancelText="Kapat" />}
             >
                 <div className="space-y-4">
-                    <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Popülasyon Büyüklüğü (N)</label>
-                        <FormInput
-                            type="number"
-                            value={calcPopulation}
-                            onChange={(e) => setCalcPopulation(parseInt(e.target.value) || 0)}
-                            className="form-input w-full"
-                        />
-                    </div>
-                    <div>
-                        <CustomSelect
-                            label="Güven Düzeyi"
-                            value={String(calcConfidence)}
-                            onChange={(val) => setCalcConfidence(parseInt(val as string) as 90 | 95 | 99)}
-                            options={[
-                                { value: '90', label: '%90' },
-                                { value: '95', label: '%95' },
-                                { value: '99', label: '%99' }
-                            ]}
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Hata Payı %</label>
-                        <FormInput
-                            type="number"
-                            value={calcTolerableError}
-                            onChange={(e) => setCalcTolerableError(parseFloat(e.target.value) || 0)}
-                            className="form-input w-full"
-                            step="0.5"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Beklenen Hata Oranı (%)</label>
-                        <FormInput
-                            type="number"
-                            value={calcExpectedError}
-                            onChange={(e) => setCalcExpectedError(parseFloat(e.target.value) || 0)}
-                            className="form-input w-full"
-                            step="0.5"
-                        />
-                    </div>
+                    <FormInput
+                        label="Popülasyon Büyüklüğü (N)"
+                        type="number"
+                        value={calcPopulation}
+                        onChange={(e) => setCalcPopulation(parseInt(e.target.value) || 0)}
+                        className="w-full"
+                    />
+                    <CustomSelect
+                        label="Güven Düzeyi"
+                        value={String(calcConfidence)}
+                        onChange={(val) => setCalcConfidence(parseInt(val as string) as 90 | 95 | 99)}
+                        options={[
+                            { value: '90', label: '%90' },
+                            { value: '95', label: '%95' },
+                            { value: '99', label: '%99' }
+                        ]}
+                    />
+                    <FormInput
+                        label="Hata Payı %"
+                        type="number"
+                        value={calcTolerableError}
+                        onChange={(e) => setCalcTolerableError(parseFloat(e.target.value) || 0)}
+                        className="w-full"
+                        step="0.5"
+                    />
+                    <FormInput
+                        label="Beklenen Hata Oranı (%)"
+                        type="number"
+                        value={calcExpectedError}
+                        onChange={(e) => setCalcExpectedError(parseFloat(e.target.value) || 0)}
+                        className="w-full"
+                        step="0.5"
+                    />
                     <div className="bg-primary/10 rounded-lg p-4 text-center">
                         <div className="text-sm text-gray-600 mb-1">Hesaplanan Örneklem Büyüklüğü</div>
                         <div className="text-4xl font-bold text-primary">{calculateSampleSizeValue()}</div>
-                    </div>
-                    <div className="flex justify-end pt-2">
-                        <Button variant="secondary" onClick={() => setShowCalculator(false)}>Kapat</Button>
                     </div>
                 </div>
             </Modal>
@@ -656,7 +650,7 @@ function SamplingPageContent() {
                                 onClick={() => {
                                     auditApi.downloadWorkpaper(
                                         selectedPlan.populationWorkpaperId || '', 
-                                        `Ham_Veri_${selectedPlan.title?.replace(/\s+/g, '_')}.xlsx`
+ `Ham_Veri_${selectedPlan.title?.replace(/\s+/g, '_')}.xlsx`
                                     ).catch(err => {
                                         showToast('Ham veri indirilemedi: ' + err.message, 'error');
                                     });
@@ -745,13 +739,9 @@ function SamplingPageContent() {
                                                                     const val = row[h]?.toString() || '-';
                                                                     if (h === 'Kural Kontrol Sonucu') {
                                                                         return val === 'AYKIRI' ? (
-                                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-red-100 text-red-800 border border-red-200">
-                                                                                AYKIRI
-                                                                            </span>
+                                                                            <Badge variant="danger" size="sm">AYKIRI</Badge>
                                                                         ) : (
-                                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                                                UYGUN
-                                                                            </span>
+                                                                            <Badge variant="success" size="sm">UYGUN</Badge>
                                                                         );
                                                                     }
                                                                     if (h === 'Tespit Edilen Kural İhlali' && val !== 'Tam Uyumlu') {
@@ -903,7 +893,7 @@ function SamplingPageContent() {
                                         <div className="text-xs text-gray-500">Güven Aralığı</div>
                                         <div className="text-sm font-bold text-gray-700">
                                             {selectedPlan.confidenceIntervalLower != null && selectedPlan.confidenceIntervalUpper != null
-                                                ? `%${selectedPlan.confidenceIntervalLower} — %${selectedPlan.confidenceIntervalUpper}`
+                                                ? `%${selectedPlan.confidenceIntervalLower} - %${selectedPlan.confidenceIntervalUpper}`
                                                 : '-'}
                                         </div>
                                     </div>
@@ -951,7 +941,7 @@ function SamplingPageContent() {
                                                 onClick={() => {
                                                     const fid = selectedPlan.findingId;
                                                     setSelectedPlan(null);
-                                                    window.location.href = `/audit/findings/${fid}`;
+                                                    router.push(`/audit/findings/${fid}`);
                                                 }}
                                                 leftIcon={<Eye size={14} />}
                                                 className="whitespace-nowrap"
@@ -977,9 +967,9 @@ function SamplingPageContent() {
                                                         showToast('Örneklem sapmasından taslak bulgu başarıyla oluşturuldu.', 'success');
                                                         setSelectedPlan(null);
                                                         if (finding?.id) {
-                                                            window.location.href = `/audit/findings/${finding.id}`;
+                                                            router.push(`/audit/findings/${finding.id}`);
                                                         } else {
-                                                            window.location.href = `/audit/findings`;
+                                                            router.push('/audit/findings');
                                                         }
                                                     } catch (err: any) {
                                                         showToast(err?.message || 'Örneklem bulguya dönüştürülemedi.', 'error');
@@ -1004,11 +994,9 @@ function SamplingPageContent() {
                                         
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="form-group">
-                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Bulunan Sapma Sayısı</label>
-                                                <FormInput
+                                                <FormInput label="Bulunan Sapma Sayısı"
                                                     type="number"
-                                                    min="0"
-                                                    className="form-input text-sm"
+                                                    min="0" className="text-sm"
                                                     placeholder="Örn: 0"
                                                     value={selectedPlan.deviationsFound ?? ''}
                                                     onChange={(e) => setSelectedPlan({ ...selectedPlan, deviationsFound: e.target.value === '' ? undefined : parseInt(e.target.value) || 0 })}
@@ -1030,9 +1018,7 @@ function SamplingPageContent() {
                                         </div>
 
                                         <div className="form-group">
-                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Test Değerlendirme Özeti ve Karar Gerekçesi</label>
-                                            <FormTextarea
-                                                className="form-input min-h-[100px] text-sm resize-none"
+                                            <FormTextarea label="Test Değerlendirme Özeti ve Karar Gerekçesi" className="min-h-[100px] text-sm resize-none"
                                                 placeholder="İnceleme sonuçlarını ve sapmaların nedenlerini buraya yazınız..."
                                                 value={selectedPlan.testResult || ''}
                                                 onChange={(e) => setSelectedPlan({ ...selectedPlan, testResult: e.target.value })}
@@ -1106,10 +1092,8 @@ function SamplingPageContent() {
                                 />
                             </div>
                             <div className="form-group">
-                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Popülasyon Tanımı *</label>
-                                <FormInput
+                                <FormInput label="Popülasyon Tanımı" required
                                     type="text"
-                                    className="form-input"
                                     placeholder="Örn: 2023 Yılı Satınalma Faturaları"
                                     value={editingPlan.title || ''}
                                     onChange={(e) => setEditingPlan({ ...editingPlan, title: e.target.value })}
@@ -1117,10 +1101,8 @@ function SamplingPageContent() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="form-group">
-                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Popülasyon Büyüklüğü (N)</label>
-                                    <FormInput
+                                    <FormInput label="Popülasyon Büyüklüğü (N)"
                                         type="number"
-                                        className="form-input"
                                         value={editingPlan.populationSize || ''}
                                         onChange={(e) => setEditingPlan({ ...editingPlan, populationSize: parseInt(e.target.value) || 0 })}
                                     />
@@ -1148,11 +1130,9 @@ function SamplingPageContent() {
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Hata Payı %</label>
-                                    <FormInput
+                                    <FormInput label="Hata Payı %"
                                         type="number"
-                                        step="0.1"
-                                        className="form-input text-sm"
+                                        step="0.1" className="text-sm"
                                         value={editingPlan.errorRate}
                                         onChange={(e) => setEditingPlan({ ...editingPlan, errorRate: parseFloat(e.target.value) || 0 })}
                                     />
@@ -1161,13 +1141,14 @@ function SamplingPageContent() {
                                     <label className="form-label text-xs font-bold text-primary">Örneklem (n)</label>
                                     <div className="flex gap-2">
                                         <FormInput
-                                            type="number"
-                                            className="form-input font-bold text-primary"
+                                            type="number" className="font-bold text-primary"
                                             value={editingPlan.sampleSize}
                                             onChange={(e) => setEditingPlan({ ...editingPlan, sampleSize: parseInt(e.target.value) || 0 })}
                                         />
                                         <Tooltip content="Örneklem Büyüklüğünü Hesapla">
-                                            <button
+                                            <Button
+                                                variant="primary"
+                                                size="sm"
                                                 aria-label="Örneklem Büyüklüğünü Hesapla"
                                                 onClick={() => {
                                                     // Trigger local calculation
@@ -1181,11 +1162,11 @@ function SamplingPageContent() {
                                                     }
                                                     setEditingPlan({ ...editingPlan, sampleSize: Math.max(n, 1) });
                                                 }}
-                                                className="bg-primary text-white p-2 rounded-lg hover:bg-primary-dark transition-colors flex items-center justify-center"
+                                                className="h-10 w-10 !p-0 shrink-0"
                                                 type="button"
                                             >
                                                 <RefreshCw size={16} />
-                                            </button>
+                                            </Button>
                                         </Tooltip>
                                     </div>
                                 </div>
@@ -1257,7 +1238,7 @@ function SamplingPageContent() {
             <Modal
                 isOpen={showDbModal}
                 onClose={() => setShowDbModal(false)}
-                title="Tasarruf Finansman Dönemsel Kural Seti ve Canlı Örneklem Motoru"
+                title="Tasarruf Finansman Dönemsel Kuralları ve Örnekleme"
                 size="xl"
                 footer={
                     <div className="flex justify-end w-full gap-3">
@@ -1347,7 +1328,7 @@ function SamplingPageContent() {
                         return (
                             <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3 text-xs">
                                 <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                                    <span className="font-bold text-slate-800">{activeRule.code} — {activeRule.title}</span>
+                                    <span className="font-bold text-slate-800">{activeRule.code} - {activeRule.title}</span>
                                     <StatusBadge type="risk" value={activeRule.riskLevel} size="sm" />
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1379,8 +1360,7 @@ function SamplingPageContent() {
                             options={SAMPLING_METHODS.map(m => ({ value: m.value, label: m.label }))}
                         />
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Örneklem Büyüklüğü (n)</label>
-                            <FormInput
+                            <FormInput label="Örneklem Büyüklüğü (n)"
                                 type="number"
                                 min="1"
                                 value={dbSamplingConfig.sampleSize}

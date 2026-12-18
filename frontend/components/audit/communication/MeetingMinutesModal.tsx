@@ -113,41 +113,33 @@ export default function MeetingMinutesModal({ isOpen, onClose, onSubmit, auditDe
             <form id="meetingMinutesForm" onSubmit={handleSubmit} className="space-y-6">
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="form-group">
-                        <CustomSelect
-                            label="Toplantı Aşaması"
-                            value={formData.type}
-                            onChange={(val) => handleTypeChange(val as string)}
-                            options={[
-                                { value: 'OPENING', label: 'Açılış Toplantısı (Ön Görüşme)' },
-                                { value: 'INTERIM', label: 'Denetim Sırası / Süreç Toplantısı' },
-                                { value: 'CLOSING', label: 'Kapanış Toplantısı (Bulgu Mutabakatı)' }
-                            ]}
-                        />
-                    </div>
-                    <div className="form-group">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Tarih</label>
-                        <FormInput
-                            type="datetime-local"
-                            required
-                            className="form-input"
-                            value={formData.meetingDate}
-                            onChange={e => setFormData({ ...formData, meetingDate: e.target.value })}
-                        />
-                    </div>
+                    <CustomSelect
+                        label="Toplantı Aşaması"
+                        value={formData.type}
+                        onChange={(val) => handleTypeChange(val as string)}
+                        options={[
+                            { value: 'OPENING', label: 'Açılış Toplantısı (Ön Görüşme)' },
+                            { value: 'INTERIM', label: 'Denetim Sırası / Süreç Toplantısı' },
+                            { value: 'CLOSING', label: 'Kapanış Toplantısı (Bulgu Mutabakatı)' }
+                        ]}
+                    />
+                    <FormInput
+                        label="Tarih"
+                        type="datetime-local"
+                        required
+                        value={formData.meetingDate}
+                        onChange={e => setFormData({ ...formData, meetingDate: e.target.value })}
+                    />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="form-group">
-                        <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5"><Users size={16} /> Katılımcılar (Özet)</label>
-                        <FormTextarea
-                            className="form-textarea"
-                            rows={2}
-                            placeholder="Alp Yılmaz (Müfettiş), Kerem (Birim Müdürü)..."
-                            value={formData.attendees}
-                            onChange={e => setFormData({ ...formData, attendees: e.target.value })}
-                        />
-                    </div>
+                    <FormTextarea
+                        label="Katılımcılar (Özet)"
+                        rows={2}
+                        placeholder="Alp Yılmaz (Müfettiş), Kerem (Birim Müdürü)..."
+                        value={formData.attendees}
+                        onChange={e => setFormData({ ...formData, attendees: e.target.value })}
+                    />
                     <FormInput
                         label="Konum / Platform"
                         placeholder="Genel Müdürlük Toplantı Salonu / Teams"
@@ -168,22 +160,20 @@ export default function MeetingMinutesModal({ isOpen, onClose, onSubmit, auditDe
                     label="Toplantı Tutanakları / Alınan Kararlar"
                     required
                     rows={5}
-                    placeholder="Yönetim tespit edilen bulguları kabul etmiştir. Gecikme faizi hesaplamalarındaki sistemsel hatalar düzeltilecektir..."
+                    placeholder="Yönetim tespit edilen bulguları kabul etmiştir. Gecikme ve organizasyon ücreti hesaplamalarındaki sistemsel hatalar düzeltilecektir..."
                     value={formData.minutes}
                     onChange={e => setFormData({ ...formData, minutes: e.target.value })}
                 />
 
-                <div className="form-group">
-                    <CustomSelect
-                        label="Kayıt Durumu"
-                        value={formData.status}
-                        onChange={(val) => setFormData({ ...formData, status: val as string })}
-                        options={[
-                            { value: 'Planlandı', label: 'Planlandı (İleri Tarihli)' },
-                            { value: 'Gerçekleşti', label: 'Gerçekleşti (Tutanak Kaydedildi)' }
-                        ]}
-                    />
-                </div>
+                <CustomSelect
+                    label="Kayıt Durumu"
+                    value={formData.status}
+                    onChange={(val) => setFormData({ ...formData, status: val as string })}
+                    options={[
+                        { value: 'Planlandı', label: 'Planlandı (İleri Tarihli)' },
+                        { value: 'Gerçekleşti', label: 'Gerçekleşti (Tutanak Kaydedildi)' }
+                    ]}
+                />
 
             </form>
         </Modal>

@@ -9,8 +9,6 @@ import {
     GraduationCap,
     Clock,
     FileText,
-    Download,
-    Plus,
     Mail,
     Phone,
     Building2,
@@ -22,9 +20,9 @@ import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import LoadingState from '@/components/ui/LoadingState';
 import RefreshButton from '@/components/ui/RefreshButton';
+import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { useToast } from '@/components/Toast';
 import { profileApi, type ProfileModuleKey, type ProfileWorkspaceData } from '@/lib/profile-api';
-import { exportPersonalCvPdf } from '@/lib/profile-cv-pdf';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import {
     ProfileOverviewTab,
@@ -56,8 +54,6 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
     const [workspace, setWorkspace] = useState<ProfileWorkspaceData | null>(null);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<string>('overview');
-    const [exportingPdf, setExportingPdf] = useState(false);
-    const [openLeaveFromHero, setOpenLeaveFromHero] = useState(false);
 
     const loadWorkspace = useCallback(async (showSpinner = false) => {
         try {
@@ -75,21 +71,13 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
         loadWorkspace(true);
     }, [loadWorkspace]);
 
-    const handleDownloadCv = async () => {
-        if (!workspace) return;
-        setExportingPdf(true);
-        try {
-            await exportPersonalCvPdf(workspace);
-            showToast('Kurumsal Özgeçmiş PDF indirildi.', 'success');
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'Özgeçmiş PDF oluşturulamadı.'), 'error');
-        } finally {
-            setExportingPdf(false);
-        }
-    };
-
     if (loading && !workspace) {
-        return <LoadingState message="Veriler yükleniyor..." />;
+        return (
+            <div className="space-y-5">
+                <PageHeader title="Çalışma Alanım" subtitle={MODULE_SUBTITLES[module]} />
+                <LoadingState message="Veriler yükleniyor..." />
+            </div>
+        );
     }
 
     if (!workspace) {
@@ -118,14 +106,23 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
         (workspace.moduleData.queue.revisionCount || 0) +
         (workspace.moduleData.queue.approvalCount || 0);
 
+    const trainingTabLabel =
+        module === 'audit'
+            ? 'Eğitim & CPE'
+            : module === 'sanction'
+              ? 'Uyum & MASAK Eğitimleri'
+              : module === 'portal'
+                ? 'Eğitimlerim'
+                : 'Eğitim & Gelişim';
+
     const tabs = [
         { id: 'overview', label: 'Genel Bakış & Performans', icon: LayoutDashboard },
         { id: 'tasks', label: 'Görevlerim', icon: Briefcase, badge: workspace.moduleData.tasks.length || undefined },
         { id: 'tracking', label: MODULE_TRACKING_LABELS[module], icon: AlertTriangle, badge: workspace.moduleData.findings.length || undefined },
         { id: 'timesheet', label: module === 'audit' || module === 'control' ? 'Efor & Takvimim' : 'Takvimim', icon: Clock },
         { id: 'leaves', label: 'İzinlerim', icon: Calendar },
-        { id: 'training', label: 'Eğitim & CPE', icon: GraduationCap },
-        { id: 'cv', label: 'Özgeçmiş & Güvenlik', icon: FileText },
+        { id: 'training', label: trainingTabLabel, icon: GraduationCap },
+        { id: 'cv', label: module === 'audit' || module === 'control' ? 'Özgeçmiş & Bağımsızlık' : 'Özgeçmişim', icon: FileText },
     ];
 
     return (
@@ -133,33 +130,6 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
             <PageHeader
                 title="Çalışma Alanım"
                 subtitle={MODULE_SUBTITLES[module]}
-                actions={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <RefreshButton onClick={() => loadWorkspace(false)} />
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            leftIcon={<Plus size={14} />}
-                            onClick={() => {
-                                setActiveTab('leaves');
-                                setOpenLeaveFromHero(true);
-                            }}
-                        >
-                            İzin Talebi
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="primary"
-                            size="sm"
-                            leftIcon={<Download size={14} />}
-                            isLoading={exportingPdf}
-                            onClick={handleDownloadCv}
-                        >
-                            Özgeçmiş PDF
-                        </Button>
-                    </div>
-                }
             />
 
             {/* Kişisel Kimlik & Kıdem Şeridi */}
@@ -170,7 +140,9 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
                     </div>
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-base font-bold text-slate-900 truncate">{p.displayName}</h2>
+                            <OverflowTooltip content={p.displayName} className="text-base font-bold text-slate-900 max-w-[260px]">
+                                {p.displayName}
+                            </OverflowTooltip>
                             {p.title && (
                                 <Badge variant="primary" size="sm">
                                     {p.title}
@@ -224,12 +196,15 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
             </div>
 
             {/* 7 Sekmeli Merkezi Navigasyon */}
-            <div className="overflow-x-auto pb-1">
-                <SegmentedTabs
-                    tabs={tabs}
-                    activeTab={activeTab}
-                    onChange={setActiveTab}
-                />
+            <div className="flex items-center justify-between gap-3">
+                <div className="overflow-x-auto pb-1 flex-1 min-w-0">
+                    <SegmentedTabs
+                        tabs={tabs}
+                        activeTab={activeTab}
+                        onChange={setActiveTab}
+                    />
+                </div>
+                <RefreshButton onClick={() => loadWorkspace(false)} />
             </div>
 
             {/* Aktif Sekme İçeriği */}
@@ -240,12 +215,11 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
             {activeTab === 'leaves' && (
                 <ProfileLeavesTab
                     workspace={workspace}
+                    module={module}
                     onRefresh={() => loadWorkspace(false)}
-                    externalOpenCreate={openLeaveFromHero}
-                    onCloseExternalCreate={() => setOpenLeaveFromHero(false)}
                 />
             )}
-            {activeTab === 'training' && <ProfileTrainingTab workspace={workspace} onRefresh={() => loadWorkspace(false)} />}
+            {activeTab === 'training' && <ProfileTrainingTab workspace={workspace} module={module} onRefresh={() => loadWorkspace(false)} />}
             {activeTab === 'cv' && <ProfileCvSecurityTab workspace={workspace} onRefresh={() => loadWorkspace(false)} />}
         </div>
     );

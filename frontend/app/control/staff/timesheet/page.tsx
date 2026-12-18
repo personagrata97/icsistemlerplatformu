@@ -12,6 +12,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import PersonCell from '@/components/ui/PersonCell';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import LoadingState from '@/components/ui/LoadingState';
 import { Clock, Users, CheckCircle2, AlertTriangle, Eye } from 'lucide-react';
@@ -60,10 +61,24 @@ function ControlStaffTimesheetPageContent() {
             <ControlStaffTabs />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam Girilen Efor" value={`${totalHours.toLocaleString('tr-TR')} Saat`} icon={Clock} color="blue" />
+                <StatCard
+                    title="Toplam Girilen Efor"
+                    value={`${totalHours.toLocaleString('tr-TR')} Saat`}
+                    icon={Clock}
+                    color="blue"
+                    active={statusFilter.length === 0}
+                    onClick={() => setStatusFilter([])}
+                />
                 <StatCard title="Kontrol & Saha Eforu" value={`${controlHours.toLocaleString('tr-TR')} Saat`} icon={CheckCircle2} color="emerald" />
                 <StatCard title="İdari / Eğitim Eforu" value={`${adminHours.toLocaleString('tr-TR')} Saat`} icon={Users} color="purple" />
-                <StatCard title="Onay Bekleyenler" value={pendingCount} icon={AlertTriangle} color="amber" />
+                <StatCard
+                    title="Onay Bekleyenler"
+                    value={pendingCount}
+                    icon={AlertTriangle}
+                    color="amber"
+                    active={statusFilter.length === 1 && statusFilter[0] === 'Onay Bekliyor'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Onay Bekliyor' ? [] : ['Onay Bekliyor'])}
+                />
             </div>
 
             <PageToolbar
@@ -101,7 +116,7 @@ function ControlStaffTimesheetPageContent() {
                     columns={[
                         { key: 'name', header: 'Personel', sortable: true, render: (row: any) => (
                             <div className="flex items-center gap-3">
-                                <PersonCell name={row.name} size="md" />
+                                <PersonCell name={row.name} size="md"/>
                                 <div>
                                     <div className="font-bold text-slate-900 text-xs">{row.name}</div>
                                     <div className="text-[11px] text-slate-500">{row.title}</div>
@@ -122,14 +137,22 @@ function ControlStaffTimesheetPageContent() {
                     searchTerm={searchTerm}
                     onClearFilters={() => { setSearchTerm(''); setStatusFilter([]); }}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
 
             {selectedStaff && (
-                <Modal isOpen={!!selectedStaff} onClose={() => setSelectedStaff(null)} title={`Efor & Zaman Detayı — ${selectedStaff.name}`} size="lg">
+                <Modal
+                    isOpen={!!selectedStaff}
+                    onClose={() => setSelectedStaff(null)}
+                    title={`Efor & Zaman Detayı - ${selectedStaff.name}`}
+                    size="lg"
+                    footer={<ModalFooter onCancel={() => setSelectedStaff(null)} cancelText="Kapat" />}
+                >
                     <div className="p-4 space-y-3 text-xs">
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                            <h4 className="font-bold text-slate-900">{selectedStaff.name} — {selectedStaff.title}</h4>
+                            <h4 className="font-bold text-slate-900">{selectedStaff.name} - {selectedStaff.title}</h4>
                             <div className="text-slate-500 font-medium mt-1"><UnitBadge name={selectedStaff.department} /></div>
                         </div>
                         <div className="grid grid-cols-3 gap-3 text-center">
@@ -145,9 +168,6 @@ function ControlStaffTimesheetPageContent() {
                                 <span className="text-emerald-800 font-bold block">Son 30 Gün Test</span>
                                 <span className="text-xl font-bold text-emerald-900">{selectedStaff.testCount || 0} Test</span>
                             </div>
-                        </div>
-                        <div className="flex justify-end pt-3 border-t">
-                            <Button variant="secondary" onClick={() => setSelectedStaff(null)}>Kapat</Button>
                         </div>
                     </div>
                 </Modal>

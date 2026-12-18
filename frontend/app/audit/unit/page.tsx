@@ -71,7 +71,7 @@ function UnitPortalPageContent() {
                 <StatCard 
                     title="Yanıt Bekleyen" 
                     value={requiresAction} 
-                    color="orange" 
+                    tone="warning" 
                     icon={<AlertCircle size={20} />}
                     href="/audit/unit/findings?tab=teblig"
                     subtext="Yanıtlanması gereken tebliğler"
@@ -79,7 +79,7 @@ function UnitPortalPageContent() {
                 <StatCard 
                     title="Kanıt Bekleyen" 
                     value={followUp} 
-                    color="amber" 
+                    tone="planned" 
                     icon={<Clock size={20} />}
                     href="/audit/unit/findings?tab=aksiyon"
                     subtext="Aksiyon takibinde kanıt bekleyenler"
@@ -87,7 +87,7 @@ function UnitPortalPageContent() {
                 <StatCard 
                     title="Onayda Bekleyen" 
                     value={pendingReview} 
-                    color="blue" 
+                    tone="info" 
                     icon={<CheckCircle size={20} />}
                     href="/audit/unit/findings?tab=teblig"
                     subtext="Müfettiş onayındaki yanıtlar"
@@ -95,7 +95,7 @@ function UnitPortalPageContent() {
                 <StatCard 
                     title="Toplam Bulgu" 
                     value={findings.length} 
-                    color="emerald" 
+                    tone="success" 
                     icon={<FileText size={20} />}
                     href="/audit/unit/findings?tab=all"
                     subtext="Birim sorumluluğundaki tüm bulgular"

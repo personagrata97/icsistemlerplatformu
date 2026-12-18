@@ -82,7 +82,7 @@ function ConciliationPageContent() {
                 durum: decisionType,
                 kararGerekce: auditNote || 'Gözetim değerlendirmesi tamamlandı.',
             });
-            showToast(`İtiraz kararı (${decisionType === 'KABUL_EDILDI' ? 'Kabul Edildi — Risk Kabulü Yapıldı' : 'Reddedildi — Bulgu Korundu'}) başarıyla kaydedildi.`, 'success');
+            showToast(`İtiraz kararı (${decisionType === 'KABUL_EDILDI' ? 'Kabul Edildi - Risk Kabulü Yapıldı' : 'Reddedildi - Bulgu Korundu'}) başarıyla kaydedildi.`, 'success');
             setSelectedObjection(null);
             setAuditNote('');
             await fetchObjections();
@@ -142,6 +142,8 @@ function ConciliationPageContent() {
                     icon={Scale}
                     color="amber"
                     infoTooltip="Birimler tarafından yapılan ve incelemeye alınan toplam itiraz sayısı."
+                    active={statusFilter.length === 0}
+                    onClick={() => setStatusFilter([])}
                 />
                 <StatCard
                     title="Bekleyen İtirazlar"
@@ -149,6 +151,8 @@ function ConciliationPageContent() {
                     icon={Clock}
                     color="purple"
                     infoTooltip="Gözetim sorumlusu onayına sunulan ve karar bekleyen uzlaşmazlıklar."
+                    active={statusFilter.length === 1 && statusFilter[0] === 'BEKLEMEDE'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'BEKLEMEDE' ? [] : ['BEKLEMEDE'])}
                 />
                 <StatCard
                     title="Kabul Edilen İtirazlar"
@@ -156,6 +160,8 @@ function ConciliationPageContent() {
                     icon={CheckCircle2}
                     color="emerald"
                     infoTooltip="Müfettiş veya gözetim sorumlusu tarafından haklı bulunan itirazlar."
+                    active={statusFilter.length === 1 && statusFilter[0] === 'KABUL_EDILDI'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'KABUL_EDILDI' ? [] : ['KABUL_EDILDI'])}
                 />
                 <StatCard
                     title="Reddedilen İtirazlar"
@@ -163,6 +169,8 @@ function ConciliationPageContent() {
                     icon={AlertOctagon}
                     color="red"
                     infoTooltip="Gerekçesi yetersiz görülerek bulgusu aynen korunan itirazlar."
+                    active={statusFilter.length === 1 && statusFilter[0] === 'REDDEDILDI'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'REDDEDILDI' ? [] : ['REDDEDILDI'])}
                 />
             </div>
 
@@ -254,7 +262,7 @@ function ConciliationPageContent() {
                 <Modal
                     isOpen={!!selectedObjection}
                     onClose={() => setSelectedObjection(null)}
-                    title={`Bulgu İtirazı Değerlendirme — ${selectedObjection.id}`}
+                    title={`Bulgu İtirazı Değerlendirme - ${selectedObjection.id}`}
                     size="lg"
                     footer={
                         (selectedObjection.durum === 'BEKLEMEDE' || selectedObjection.durum === 'INCELEMEDE') ? (
@@ -310,8 +318,7 @@ function ConciliationPageContent() {
                         )}
 
                         <div className="space-y-1">
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Müfettiş ve Gözetim Değerlendirme Notu:</label>
-                            <FormTextarea
+                            <FormTextarea label="Müfettiş ve Gözetim Değerlendirme Notu:"
                                 rows={3}
                                 placeholder="İtiraza ilişkin müfettiş görüşü veya gözetim karar gerekçesini giriniz..."
                                 value={auditNote}

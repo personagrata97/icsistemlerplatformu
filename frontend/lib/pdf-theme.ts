@@ -33,6 +33,7 @@ export const PDF_COLORS = {
 let cachedArialRegularB64: string | null = null;
 let cachedArialBoldB64: string | null = null;
 let cachedLogoB64: string | null = null;
+let cachedLogoFormat: 'PNG' | 'JPEG' = 'PNG';
 let cachedLogoAspectRatio = 3.6;
 let activeFontFamily = 'Arial';
 
@@ -66,6 +67,8 @@ export async function registerCorporateArialFont(doc: jsPDF): Promise<string> {
                 }
                 if (logoRes && logoRes.ok) {
                     const logoBuf = await logoRes.arrayBuffer();
+                    const bytes = new Uint8Array(logoBuf);
+                    cachedLogoFormat = (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8) ? 'JPEG' : 'PNG';
                     cachedLogoB64 = arrayBufferToBase64(logoBuf);
                     if (typeof Image !== 'undefined') {
                         await new Promise<void>((resolve) => {
@@ -77,7 +80,7 @@ export async function registerCorporateArialFont(doc: jsPDF): Promise<string> {
                                 resolve();
                             };
                             img.onerror = () => resolve();
-                            img.src = `data:image/png;base64,${cachedLogoB64}`;
+                            img.src = `data:image/${cachedLogoFormat === 'JPEG' ? 'jpeg' : 'png'};base64,${cachedLogoB64}`;
                         });
                     }
                 }
@@ -118,7 +121,7 @@ export function drawCorporatePdfLogo(doc: jsPDF, x: number, y: number, maxW = 10
             }
             const offsetX = x + (maxW - drawW) / 2;
             const offsetY = y + (maxH - drawH) / 2;
-            doc.addImage(cachedLogoB64, 'PNG', offsetX, offsetY, drawW, drawH);
+            doc.addImage(cachedLogoB64, cachedLogoFormat, offsetX, offsetY, drawW, drawH);
             return true;
         } catch {
             return false;
@@ -148,14 +151,14 @@ export function sanitizePdfText(text: string | null | undefined): string {
 }
 
 /**
- * Tüm sayfalara sade kurumsal dış çerçeve (tek ince siyah çizgi) çizer.
+ * Tüm sayfalara sade kurumsal dış çerçeve (tek ince nötr çizgi #CBD5E1) çizer.
  */
 export function drawPdfPageFrame(doc: jsPDF, _isCover = false) {
     if (getFrontendGovernanceConfig()?.identity?.pageBorderEnabled === false) return;
     const W = doc.internal.pageSize.getWidth();
     const H = doc.internal.pageSize.getHeight();
     const s = W < 400 ? (25.4 / 72) : 1;
-    doc.setDrawColor(17, 24, 39); // #111827
+    doc.setDrawColor(203, 213, 225); // #CBD5E1 (backend PdfReportService ile birebir)
     doc.setLineWidth(0.5 * s);
     doc.rect(20 * s, 20 * s, W - 40 * s, H - 40 * s);
 }
@@ -295,3 +298,144 @@ export const PDF_CONTENT_START_Y = 66;
  * Sayfa sonunda güvenli alan (Footer ve dış çerçeve ile çakışmayı önler).
  */
 export const PDF_SAFE_BOTTOM = 56;
+
+/**
+ * Belge birimine (pt vs mm) duyarlı içerik başlangıç Y koordinatı döner.
+ */
+export function getPdfContentStartY(doc: jsPDF): number {
+    const W = doc.internal.pageSize.getWidth();
+    const s = W < 400 ? (25.4 / 72) : 1;
+    return PDF_CONTENT_START_Y * s;
+}
+
+/**
+ * Belge birimine (pt vs mm) duyarlı alt güvenli boşluk döner.
+ */
+export function getPdfSafeBottom(doc: jsPDF): number {
+    const W = doc.internal.pageSize.getWidth();
+    const s = W < 400 ? (25.4 / 72) : 1;
+    return PDF_SAFE_BOTTOM * s;
+}
+
+/**
+ * Backend PdfReportService.drawCoverPage ile birebir senkron sade kurumsal kapak çizer
+ * (kalın yeşil şerit yok, altın çizgi yok, uydurma REF kodu yok).
+ */
+export function drawPdfCoverPage(
+    doc: jsPDF,
+    opts: {
+        reportTitle: string;
+        subtitle?: string;
+        reportCode?: string | null;
+        metaItems: [string, string][];
+        departmentName?: string;
+        includeWatermark?: boolean;
+    }
+) {
+    const W = doc.internal.pageSize.getWidth();
+    const H = doc.internal.pageSize.getHeight();
+    const s = W < 400 ? (25.4 / 72) : 1;
+    const font = getPdfFontFamily();
+    const deptName = opts.departmentName || ORG.departmentName;
+
+    if (opts.reportCode) {
+        doc.setFont(font, 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(...PDF_COLORS.textSecondary);
+        doc.text(sanitizePdfText(`Rapor No: ${opts.reportCode}`), W - 36 * s, 34 * s, { align: 'right' });
+    }
+
+    let y = 78 * s;
+    const hasLogo = drawCorporatePdfLogo(doc, (W - 140 * s) / 2, y, 140 * s, 56 * s);
+    y += hasLogo ? 82 * s : 40 * s;
+
+    doc.setFont(font, 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(...PDF_COLORS.primaryDark);
+    doc.text(sanitizePdfText(ORG.companyFullName.toLocaleUpperCase('tr-TR')), W / 2, y, { align: 'center' });
+    y += 22 * s;
+
+    doc.setFont(font, 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(...PDF_COLORS.textSecondary);
+    doc.text(sanitizePdfText(deptName.toLocaleUpperCase('tr-TR')), W / 2, y, { align: 'center' });
+
+    y += 26 * s;
+    doc.setDrawColor(...PDF_COLORS.primary);
+    doc.setLineWidth(1.2 * s);
+    doc.line(W / 2 - 32 * s, y, W / 2 + 32 * s, y);
+
+    y += 34 * s;
+    doc.setFont(font, 'bold');
+    doc.setFontSize(22);
+    doc.setTextColor(...PDF_COLORS.primary);
+    const reportTitleLines = doc.splitTextToSize(sanitizePdfText(opts.reportTitle.toLocaleUpperCase('tr-TR')), W - 96 * s);
+    doc.text(reportTitleLines, W / 2, y, { align: 'center' });
+    y += reportTitleLines.length * 24 * s + 10 * s;
+
+    if (opts.subtitle) {
+        doc.setFont(font, 'normal');
+        doc.setFontSize(12);
+        doc.setTextColor(...PDF_COLORS.text);
+        const subLines = doc.splitTextToSize(sanitizePdfText(opts.subtitle), W - 140 * s);
+        doc.text(subLines, W / 2, y, { align: 'center' });
+        y += subLines.length * 16 * s + 24 * s;
+    } else {
+        y += 20 * s;
+    }
+
+    const boxX = 90 * s;
+    const boxW = W - 180 * s;
+    const rowH = 23 * s;
+    const boxH = Math.max(60 * s, opts.metaItems.length * rowH + 24 * s);
+    doc.setDrawColor(...PDF_COLORS.border);
+    doc.setFillColor(...PDF_COLORS.bgLight);
+    doc.roundedRect(boxX, y, boxW, boxH, 5 * s, 5 * s, 'FD');
+
+    let metaY = y + 20 * s;
+    opts.metaItems.forEach(([label, value]) => {
+        doc.setFont(font, 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(...PDF_COLORS.textSecondary);
+        doc.text(sanitizePdfText(`${label}:`), boxX + 20 * s, metaY);
+        doc.setFont(font, 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(...PDF_COLORS.text);
+        doc.text(sanitizePdfText(value || '-'), boxX + 140 * s, metaY);
+        metaY += rowH;
+    });
+
+    if (opts.includeWatermark !== false && ORG.confidentiality) {
+        doc.setFont(font, 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(...PDF_COLORS.textMuted);
+        doc.text(sanitizePdfText(ORG.confidentiality), W / 2, H - 50 * s, { align: 'center' });
+    }
+}
+
+/**
+ * Tüm jsPDF AutoTable tabloları için ortak kurumsal tema ayarları döner.
+ */
+export function getCorporateAutoTableTheme(font: string) {
+    return {
+        theme: 'grid' as const,
+        headStyles: {
+            font,
+            fillColor: PDF_COLORS.primary,
+            textColor: PDF_COLORS.white,
+            fontStyle: 'bold' as const,
+            fontSize: 9.5,
+        },
+        styles: {
+            font,
+            fontSize: 9.5,
+            cellPadding: 6,
+            lineColor: PDF_COLORS.border,
+            lineWidth: 0.5,
+            textColor: PDF_COLORS.text,
+        },
+        alternateRowStyles: {
+            fillColor: PDF_COLORS.bgLight,
+        },
+    };
+}

@@ -1,4 +1,5 @@
 'use client';
+import { formatDate } from '@/lib/format-utils';
 import PageHeader from '@/components/ui/PageHeader';
 import RequireRole from '@/components/auth/RequireRole';
 
@@ -100,7 +101,7 @@ function SanctionReportsPageContent() {
                         render: (item: any) => (
                             <div className="flex items-center gap-3">
                                 <div className="p-2 bg-emerald-50 text-emerald-700 rounded-lg shrink-0">
-                                    <FileText size={18} />
+                                    <FileText size={18}/>
                                 </div>
                                 <span className="font-bold text-gray-900">{item.ad || item.title || 'Yaptırım Raporu'}</span>
                             </div>
@@ -144,7 +145,7 @@ function SanctionReportsPageContent() {
                         render: (item: any) => {
                             const reportTitle = item.ad || item.title || 'Yaptırım ve Uyum Raporu';
                             const reportType = item.tur || item.type || 'MASAK UYUM';
-                            const reportDate = item.tarih || item.period || (item.generatedAt ? String(item.generatedAt).slice(0, 10) : new Date().toLocaleDateString('tr-TR'));
+                            const reportDate = item.tarih || item.period || (item.generatedAt ? String(item.generatedAt).slice(0, 10) : formatDate(new Date()));
                             const reportAuthor = item.olusturan || item.generatedBy || 'Uyum Birimi';
                             return (
                                 <Button size="sm" variant="secondary" leftIcon={<Download size={14} />} onClick={async () => {
@@ -173,6 +174,8 @@ function SanctionReportsPageContent() {
                 searchTerm={searchTerm}
                 hasActiveFilters={Boolean(searchTerm.trim() || typeFilter.length > 0)}
                 onClearFilters={() => { setTypeFilter([]); setSearchTerm(''); }}
+                paginated
+                itemsPerPage={10}
             />
         </div>
     );

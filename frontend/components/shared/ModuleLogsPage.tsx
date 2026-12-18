@@ -16,6 +16,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
 import Button from '@/components/ui/Button';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { useToast } from '@/components/Toast';
@@ -23,8 +24,8 @@ import { useAuth } from '@/context/AuthContext';
 import { checkRole } from '@/lib/auth-constants';
 import { auditApi } from '@/lib/audit-api';
 import { getStatusBadgeClass, formatAuditActionLabel } from '@/lib/audit-utils';
+import StatCard from '@/components/ui/StatCard';
 import {
-    StatCard,
     AccessDenied,
     DetailModal,
     TYPE_COLORS,
@@ -192,34 +193,25 @@ export default function ModuleLogsPage({
                     title="Toplam Kayıt"
                     value={totalItems || logs.length}
                     icon={Database}
-                    color="text-blue-600"
-                    bg="bg-blue-50"
+                    tone="total"
+                    active={logFilterMode === 'all'}
                     onClick={() => setLogFilterMode('all')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${
-                        logFilterMode === 'all' ? 'ring-2 ring-blue-500 scale-[1.02]' : ''
-                    }`}
                 />
                 <StatCard
                     title="Bugünkü İşlem"
                     value={todayCount}
                     icon={Clock}
-                    color="text-emerald-600"
-                    bg="bg-emerald-50"
+                    tone="success"
+                    active={logFilterMode === 'today'}
                     onClick={() => setLogFilterMode((prev) => (prev === 'today' ? 'all' : 'today'))}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${
-                        logFilterMode === 'today' ? 'ring-2 ring-emerald-500 scale-[1.02]' : ''
-                    }`}
                 />
                 <StatCard
                     title="Kritik İşlem"
                     value={criticalCount}
                     icon={AlertCircle}
-                    color="text-amber-600"
-                    bg="bg-amber-50"
+                    tone="warning"
+                    active={logFilterMode === 'critical'}
                     onClick={() => setLogFilterMode((prev) => (prev === 'critical' ? 'all' : 'critical'))}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${
-                        logFilterMode === 'critical' ? 'ring-2 ring-amber-500 scale-[1.02]' : ''
-                    }`}
                 />
                 <button
                     onClick={handleIntegrityCheck}
@@ -235,7 +227,7 @@ export default function ModuleLogsPage({
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100 text-slate-700">
                             {integrityLoading ? (
-                                <RefreshCw size={20} className="animate-spin" />
+                                <LoadingSpinner size="sm" />
                             ) : integrityResult?.valid ? (
                                 <CheckCircle size={20} className="text-emerald-600" />
                             ) : (
@@ -265,7 +257,23 @@ export default function ModuleLogsPage({
                 onRefresh={() => loadData(false)}
                 showExportButton={true}
                 onExportClick={() => {
-                    auditApi.exportToExcel(filteredLogs, exportFilePrefix);
+                    const typeLabels: Record<string, string> = {
+                        create: 'Oluşturma',
+                        update: 'Güncelleme',
+                        delete: 'Silme',
+                        status: 'Durum Değişimi',
+                        login: 'Giriş/Çıkış',
+                        system: 'Sistem',
+                    };
+                    const rows = filteredLogs.map((log) => ({
+                        'Tarih / Saat': log.date ? new Date(log.date).toLocaleString('tr-TR') : '-',
+                        'Kullanıcı': log.user || '-',
+                        'İşlem': ACTION_LABELS[log.action] || formatAuditActionLabel(log.action) || log.action || '-',
+                        'İşlem Türü': typeLabels[log.type] || log.type || '-',
+                        'Detay': log.details || '-',
+                        'Hedef Türü': log.entity || '-',
+                    }));
+                    auditApi.exportToExcel(rows, exportFilePrefix);
                     showToast('Excel raporu indirildi', 'success');
                 }}
                 filters={

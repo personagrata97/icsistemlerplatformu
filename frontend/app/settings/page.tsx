@@ -3,7 +3,7 @@ import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
-import { Shield, Users, Save, Plus, ChevronRight, Trash2, RotateCcw, Clock, AlertTriangle, Sliders } from 'lucide-react';
+import { Shield, Users, Save, Plus, ChevronRight, Trash2, RotateCcw, Clock, AlertTriangle } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
@@ -27,7 +27,7 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import * as XLSX from 'xlsx';
 import '@/app/platform-shell.css';
 import { formatDate } from '@/lib/audit-utils';
-import GovernanceEngineTab from '@/components/settings/GovernanceEngineTab';
+import { autoSizeWorksheetColumns } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 // --- Prisma-aligned interfaces ---
@@ -90,12 +90,12 @@ function SettingsPageContent() {
     const { user } = useAuth();
     const { showToast } = useToast();
 
-    const [activeTab, setActiveTab] = useState<'roles' | 'users' | 'trash' | 'governance'>('roles');
+    const [activeTab, setActiveTab] = useState<'roles' | 'users' | 'trash'>('roles');
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const tab = new URLSearchParams(window.location.search).get('tab');
-            if (tab === 'governance' || tab === 'roles' || tab === 'users' || tab === 'trash') {
+            if (tab === 'roles' || tab === 'users' || tab === 'trash') {
                 setActiveTab(tab);
             }
         }
@@ -257,8 +257,8 @@ function SettingsPageContent() {
         try {
             setSaving(true);
             const trToAscii: Record<string, string> = {
-                'ç': 'C', 'Ç': 'C', 'ğ': 'G', 'Ğ': 'G', 'ı': 'I', 'İ': 'I', 'i': 'I',
-                'ö': 'O', 'Ö': 'O', 'ş': 'S', 'Ş': 'S', 'ü': 'U', 'Ü': 'U',
+ 'ç': 'C', 'Ç': 'C', 'ğ': 'G', 'Ğ': 'G', 'ı': 'I', 'İ': 'I', 'i': 'I',
+ 'ö': 'O', 'Ö': 'O', 'ş': 'S', 'Ş': 'S', 'ü': 'U', 'Ü': 'U',
             };
             const asciiName = newRoleData.name
                 .split('')
@@ -404,9 +404,10 @@ function SettingsPageContent() {
                 return row;
             });
             const ws = XLSX.utils.json_to_sheet(data);
+            autoSizeWorksheetColumns(ws, data);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Yetki Matrisi');
-            XLSX.writeFile(wb, `Yetki_Matrisi_${new Date().toISOString().split('T')[0]}.xlsx`);
+            XLSX.writeFile(wb, `Yetki Matrisi - ${new Date().toISOString().split('T')[0]}.xlsx`);
             showToast('Yetki matrisi Excel olarak indirildi', 'success');
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Dışa aktarma başarısız oldu'), 'error');
@@ -416,15 +417,16 @@ function SettingsPageContent() {
     const handleExportUsers = () => {
         try {
             const data = users.map(u => ({
-                'Kullanıcı': u.displayName || u.username,
-                'E-posta': u.email || '',
-                'Departman': u.department || '',
-                'Roller': u.roles?.map(r => r.role?.name).filter(Boolean).join(', ') || 'Atanmamış'
+ 'Kullanıcı': u.displayName || u.username,
+ 'E-posta': u.email || '',
+ 'Departman': u.department || '',
+ 'Roller': u.roles?.map(r => r.role?.name).filter(Boolean).join(', ') || 'Atanmamış'
             }));
             const ws = XLSX.utils.json_to_sheet(data);
+            autoSizeWorksheetColumns(ws, data);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Kullanıcı Rolleri');
-            XLSX.writeFile(wb, `Kullanici_Rolleri_${new Date().toISOString().split('T')[0]}.xlsx`);
+            XLSX.writeFile(wb, `Kullanıcı Rolleri - ${new Date().toISOString().split('T')[0]}.xlsx`);
             showToast('Kullanıcı rol listesi Excel olarak indirildi', 'success');
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Dışa aktarma başarısız oldu'), 'error');
@@ -447,14 +449,12 @@ function SettingsPageContent() {
                 tabs={[
                     { id: 'roles', label: 'Yetki Matrisi', icon: Shield },
                     { id: 'users', label: 'Kullanıcı Rol Atamaları', icon: Users },
-                    { id: 'governance', label: 'Kurumsal Yönetişim Motoru', icon: Sliders },
                     { id: 'trash', label: `Silinen Roller (${deletedRoles.length})`, icon: Trash2 },
                 ]}
                 activeTab={activeTab}
-                onChange={(id) => setActiveTab(id as 'roles' | 'users' | 'trash' | 'governance')}
+                onChange={(id) => setActiveTab(id as 'roles' | 'users' | 'trash')}
             />
 
-            {activeTab !== 'governance' && (
             <PageToolbar
                 searchPlaceholder={activeTab === 'roles' ? "Rol veya yetki ara..." : activeTab === 'trash' ? "Silinen rol veya silme gerekçesi ara..." : "Kullanıcı ara..."}
                 searchValue={searchTerm}
@@ -513,11 +513,7 @@ function SettingsPageContent() {
                     </Button>
                 ) : undefined}
             />
-            )}
 
-            {activeTab === 'governance' ? (
-                <GovernanceEngineTab />
-            ) : (
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                 {activeTab === 'roles' ? (
                     <div className="grid grid-cols-12 min-h-[500px]">
@@ -530,7 +526,7 @@ function SettingsPageContent() {
                                     key={role.id}
                                     onClick={() => setSelectedRoleId(role.id)}
                                     className={clsx(
-                                        "w-full text-left px-4 py-3 rounded-lg transition-all flex items-center justify-between",
+ "w-full text-left px-4 py-3 rounded-lg transition-all flex items-center justify-between",
                                         selectedRoleId === role.id
                                             ? "bg-primary text-white shadow-lg shadow-primary/20"
                                             : "hover:bg-gray-50 text-gray-700 font-medium"
@@ -695,7 +691,7 @@ function SettingsPageContent() {
                         }}
                     />
                 ) : (
-                    /* === TRASH TAB — Silinen Roller (Geri Dönüşüm Kutusu) === */
+                    /* === TRASH TAB - Silinen Roller (Geri Dönüşüm Kutusu) === */
                     <DataTable<DeletedRole>
                         columns={[
                             {
@@ -710,7 +706,7 @@ function SettingsPageContent() {
                                         </div>
                                         <div>
                                             <div className="font-semibold text-gray-900">{r.name}</div>
-                                            <div className="text-[11px] text-gray-400 font-mono uppercase">{r.code}</div>
+                                            <div className="text-[11px] text-gray-400 tabular-nums uppercase">{r.code}</div>
                                         </div>
                                     </div>
                                 )
@@ -775,7 +771,6 @@ function SettingsPageContent() {
                     />
                 )}
             </div>
-            )}
 
             {/* Modal: Yeni Rol */}
             {showNewRoleModal && (

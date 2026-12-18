@@ -47,7 +47,7 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
     return (
         <div className="space-y-5">
             {/* Denetim Görev Detayları */}
-            <div className="card !p-0 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                 <SectionHeader title="Denetim Detayları" icon={FileText} />
                 <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
@@ -79,7 +79,7 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 {/* Risk Dağılımı */}
-                <div className="card !p-0 shadow-sm overflow-hidden">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                     <SectionHeader title="Risk Dağılımı" icon={AlertCircle} />
                     <div className="p-5">
                         <div className="grid grid-cols-4 gap-3">
@@ -103,7 +103,7 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
                 </div>
 
                 {/* Bulgu Durumları */}
-                <div className="card !p-0 shadow-sm overflow-hidden">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                     <SectionHeader title="Bulgu Durumları" icon={FileText} />
                     <div className="p-5">
                         <div className="grid grid-cols-3 gap-3">
@@ -135,7 +135,7 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
 
             {/* Zaman Bütçesi / Efor Özeti */}
             {timesheetSummary && timesheetSummary.totalHours > 0 && (
-                <div className="card !p-0 shadow-sm overflow-hidden">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                     <SectionHeader
                         title="Efor Takibi"
                         icon={Clock}
@@ -187,7 +187,7 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
 
             {/* Kalite Güvence ve İyileştirme Programı */}
             {canSeeQuality && (
-                <div className="card !p-0 shadow-sm overflow-hidden">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                     <SectionHeader
                         title="Kalite Güvence Değerlendirmesi"
                         subtitle="Bu denetim görevinin kalite metrikleri durumu"

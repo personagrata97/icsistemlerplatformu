@@ -80,17 +80,11 @@ export default function ReportGenerationModal({ isOpen, onClose, onGenerate }: R
                 type="button"
                 onClick={handleSubmit}
                 disabled={loading}
+                isLoading={loading}
                 variant="primary"
                 className="min-w-[120px]"
             >
-                {loading ? (
-                    <div className="flex items-center">
-                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
-                        Oluşturuluyor
-                    </div>
-                ) : (
-                    'Rapor Oluştur'
-                )}
+                {loading ? 'Oluşturuluyor...' : 'Rapor Oluştur'}
             </Button>
         </div>
     );
@@ -105,10 +99,7 @@ export default function ReportGenerationModal({ isOpen, onClose, onGenerate }: R
         >
             <div className="space-y-5">
                 <div>
-                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                        Rapor Türü
-                    </label>
-                    <CustomSelect
+                    <CustomSelect label="Rapor Türü"
                         value={type}
                         onChange={(val) => setType(val as string)}
                         options={REPORT_TYPES.map(t => ({ value: t.value, label: t.label }))}
@@ -116,10 +107,7 @@ export default function ReportGenerationModal({ isOpen, onClose, onGenerate }: R
                 </div>
 
                 <div>
-                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                        Dönem
-                    </label>
-                    <CustomSelect
+                    <CustomSelect label="Dönem"
                         value={period}
                         onChange={(val) => setPeriod(val as string)}
                         options={PERIOD_OPTIONS}

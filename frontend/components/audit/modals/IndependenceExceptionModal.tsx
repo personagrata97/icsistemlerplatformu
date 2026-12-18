@@ -89,11 +89,11 @@ export default function IndependenceExceptionModal({ isOpen, onClose, onSubmit }
                     />
                 </div>
 
-                <div className="form-group mt-4">
-                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Detaylı Açıklama *</label>
-                    <FormTextarea 
-                        className="form-textarea min-h-[120px]" 
-                        required 
+                <div className="mt-4">
+                    <FormTextarea
+                        label="Detaylı Açıklama"
+                        className="min-h-[120px]"
+                        required
                         placeholder="Lütfen istisna veya çıkar çatışması durumunuzu detaylandırınız. Bu bildirim ilgili yönetici/kalite güvencesi sorumlusunun incelemesine düşecektir."
                         value={formData.explanation}
                         onChange={e => setFormData({ ...formData, explanation: e.target.value })}

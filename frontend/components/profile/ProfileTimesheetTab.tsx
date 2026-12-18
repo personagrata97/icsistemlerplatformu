@@ -6,6 +6,7 @@ import StatCard from '@/components/ui/StatCard';
 import SectionHeader from '@/components/ui/SectionHeader';
 import DataTable from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
+import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
@@ -17,14 +18,16 @@ import { useToast } from '@/components/Toast';
 import { profileApi, type ProfileWorkspaceData } from '@/lib/profile-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
-const ACTIVITY_TYPES = [
-    { value: 'Saha Çalışması', label: 'Saha Çalışması' },
-    { value: 'Planlama', label: 'Planlama & Risk Analizi' },
-    { value: 'Raporlama', label: 'Raporlama & Gözden Geçirme' },
-    { value: 'Bulgu Takibi', label: 'Bulgu / Eksiklik Takibi' },
-    { value: 'Eğitim / Gelişim', label: 'Eğitim / CPE' },
-    { value: 'İdari / Koordinasyon', label: 'İdari / Koordinasyon' },
-];
+function getActivityTypes(isAudit: boolean) {
+    return [
+        { value: 'Saha Çalışması', label: 'Saha Çalışması' },
+        { value: 'Planlama', label: 'Planlama & Risk Analizi' },
+        { value: 'Raporlama', label: 'Raporlama & Gözden Geçirme' },
+        { value: 'Bulgu Takibi', label: 'Bulgu / Eksiklik Takibi' },
+        { value: 'Eğitim / Gelişim', label: isAudit ? 'Eğitim / CPE' : 'Eğitim / Gelişim' },
+        { value: 'İdari / Koordinasyon', label: 'İdari / Koordinasyon' },
+    ];
+}
 
 export function ProfileTimesheetTab({
     workspace,
@@ -188,7 +191,7 @@ export function ProfileTimesheetTab({
                 paginated
                 itemsPerPage={10}
                 columns={[
-                    { key: 'kind', header: 'Tür', width: '95px', sortable: true, render: (r: any) => <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${r.kind === 'İzin' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-800'}`}>{r.kind}</span> },
+                    { key: 'kind', header: 'Tür', width: '95px', sortable: true, render: (r: any) => <Badge variant={r.kind === 'İzin' ? 'info' : 'warning'} size="sm">{r.kind}</Badge> },
                     { key: 'title', header: 'Etkinlik / Kayıt', sortable: true, align: 'left', render: (r: any) => <span className="text-xs font-semibold text-slate-800">{r.title}</span> },
                     { key: 'date', header: 'Tarih', width: '125px', sortable: true, render: (r: any) => <DateDisplay date={r.date} /> },
                     { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
@@ -232,7 +235,7 @@ export function ProfileTimesheetTab({
                         required
                         value={form.activityType}
                         onChange={(v) => setForm({ ...form, activityType: String(v) })}
-                        options={ACTIVITY_TYPES}
+                        options={getActivityTypes(workspace.module === 'audit')}
                     />
                     {workspace.module === 'audit' && (workspace.moduleData.availableAudits?.length || 0) > 0 && (
                         <CustomSelect

@@ -4,6 +4,7 @@ import { DocumentsService, CreateDocumentDto, DocumentCategory } from './documen
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { buildContentDisposition } from '../common/file-disposition.util';
 
 @Controller('documents')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -98,7 +99,7 @@ export class DocumentsController {
         res.set({
             'X-Content-Type-Options': 'nosniff',
             'Content-Type': fileInfo.mimeType,
-            'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(fileInfo.fileName)}`,
+            'Content-Disposition': buildContentDisposition(fileInfo.fileName, 'attachment'),
         });
         fileInfo.stream.pipe(res);
     }
@@ -116,7 +117,7 @@ export class DocumentsController {
         res.set({
             'X-Content-Type-Options': 'nosniff',
             'Content-Type': fileInfo.mimeType,
-            'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(fileInfo.fileName)}`,
+            'Content-Disposition': buildContentDisposition(fileInfo.fileName, 'inline'),
         });
         fileInfo.stream.pipe(res);
     }

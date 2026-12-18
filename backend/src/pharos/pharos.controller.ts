@@ -80,11 +80,10 @@ export class PharosController {
         const content = String(body?.findingContent || '').trim();
         const queryText = [title, content].filter(Boolean).join(' ').slice(0, 1500);
 
-        let ragMatches: any[] = [];
+        let ragMatches: Array<{ text: string; source: string; category: string; score: number }> = [];
         if (queryText) {
             try {
-                const rag = await this.pharosService.getRagContext(queryText);
-                if (Array.isArray(rag)) ragMatches = rag;
+                ragMatches = await this.pharosService.getRagMatches(queryText);
             } catch {
                 // RAG fallback
             }
@@ -109,25 +108,56 @@ export class PharosController {
             // Yerel kural bazlı mevzuat değerlendirmesiyle devam et
         }
 
-        const suggestedCriteria = ragMatches.slice(0, 4).map((m: any) => ({
-            text: String(m.content || m.text || m.chunk || '').slice(0, 320),
-            source: m.documentTitle || m.fileName || m.source || 'Kurum İç Mevzuatı',
-            category: m.category || 'MEVZUAT',
-        }));
+        const suggestedCriteria = ragMatches
+            .filter((m) => m.text && m.text.trim().length > 0)
+            .slice(0, 4)
+            .map((m) => ({
+                text: m.text.trim().slice(0, 320),
+                source: m.source || 'Kurum İç Mevzuatı',
+                category: m.category || 'MEVZUAT',
+            }));
 
         if (suggestedCriteria.length === 0) {
-            suggestedCriteria.push(
-                {
+            if (/tahsisat|teslimat|havuz|çekiliş|sıra|fon/.test(lower)) {
+                suggestedCriteria.push({
+                    text: 'Tasarruf Finansman Şirketlerinin Kuruluş ve Faaliyet Esasları Hakkında Yönetmelik (Md. 20 - Fon Havuzu Yönetimi) uyarınca tasarruf fon havuzu tutarlarının şirket işletme hesaplarından ayrı takip edilmesi ve tahsisat kurallarına uyulması zorunludur.',
+                    source: 'BDDK TFŞ Faaliyet Esasları Yönetmeliği Md. 20',
+                    category: 'MEVZUAT',
+                });
+            }
+            if (/masak|yaptırım|şüpheli|kimlik|tckn|ofac|pep|kara liste/.test(lower)) {
+                suggestedCriteria.push({
+                    text: '5549 Sayılı Suç Gelirlerinin Aklanmasının Önlenmesi Hakkında Kanun ve MASAK Genel Tebliği (Sıra No: 5, 19) uyarınca kimlik tespiti, yaptırım taraması ve şüpheli işlemlerin 10 iş günü içinde bildirimi zorunludur.',
+                    source: '5549 SK / MASAK Tebliğleri',
+                    category: 'MEVZUAT',
+                });
+            }
+            if (/organizasyon ücreti|cayma|fesih|iade|taksit|sözleşme/.test(lower)) {
+                suggestedCriteria.push({
+                    text: '6361 Sayılı Kanun (Md. 39/A) uyarınca ilk 14 günde cayma halinde organizasyon ücreti dahil iade süreçleri, ayrılma halinde ise yasal iade süreleri ve sözleşme hükümleri eksiksiz uygulanmalıdır.',
+                    source: '6361 Sayılı Kanun Md. 39/A',
+                    category: 'MEVZUAT',
+                });
+            }
+            if (/likidite|lyo|öz kaynak|finansman limiti|mali yükümlülük/.test(lower)) {
+                suggestedCriteria.push({
+                    text: '28.11.2025 RG 33091 Sayılı Likidite Yeterlilik Oranı Tebliği uyarınca haftalık LYO ortalamasının asgari %100, öz kaynak yeterlilik oranının asgari %3 ve toplam finansman sınırının en fazla %200 olması gerekmektedir.',
+                    source: 'RG 33091 LYO Tebliği / TFŞ Yönetmeliği Md. 6, 22',
+                    category: 'MEVZUAT',
+                });
+            }
+            if (suggestedCriteria.length === 0) {
+                suggestedCriteria.push({
                     text: '6361 Sayılı Finansal Kiralama, Faktoring, Finansman ve Tasarruf Finansman Şirketleri Kanunu ve BDDK İç Sistemler Yönetmeliği kapsamında iç kontrol ve risk izleme süreçlerinin etkin yürütülmesi zorunludur.',
                     source: '6361 Sayılı Kanun / BDDK İç Sistemler Yönetmeliği',
                     category: 'MEVZUAT',
-                },
-                {
-                    text: 'IIA 2024 Küresel İç Denetim Standartları uyarınca bulgular kriter, mevcut durum, kök neden, etki ve ölçülebilir aksiyon önerisi içerecek şekilde dokümante edilmelidir.',
-                    source: 'IIA 2024 Küresel İç Denetim Standartları',
-                    category: 'DENETİM STANDARDI',
-                },
-            );
+                });
+            }
+            suggestedCriteria.push({
+                text: 'IIA 2024 Küresel İç Denetim Standartları (GIAS) uyarınca bulgular kriter, mevcut durum, kök neden, etki ve ölçülebilir aksiyon önerisi içerecek şekilde dokümante edilmelidir.',
+                source: 'IIA 2024 Küresel İç Denetim Standartları (GIAS)',
+                category: 'DENETİM STANDARDI',
+            });
         }
 
         const contentSuggestions: string[] = [];

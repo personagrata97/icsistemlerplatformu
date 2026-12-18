@@ -10,6 +10,7 @@ import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import TableActions from '@/components/ui/TableActions';
@@ -144,7 +145,7 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                 description="Denetim kapsamında planlanan ve gerçekleştirilen toplantı kayıtları"
                 icon={Users}
                 rightElement={
-                    <Button size="sm" onClick={openCreate} leftIcon={<Plus size={16} />}>
+                    <Button size="sm" onClick={openCreate} leftIcon={<Plus size={16}/>}>
                         Yeni Toplantı
                     </Button>
                 }
@@ -154,6 +155,8 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                 rowKey="id"
                 hoverable={true}
                 striped={true}
+                paginated
+                itemsPerPage={10}
             />
 
             <ConfirmModal
@@ -173,104 +176,82 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                 onClose={() => setIsModalOpen(false)}
                 title={editingMeeting ? "Toplantıyı Düzenle" : "Yeni Toplantı Planla"}
                 size="md"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setIsModalOpen(false)}
+                        submitText="Kaydet"
+                        submitType="submit"
+                        submitForm="audit-meeting-form"
+                    />
+                }
             >
-                <form onSubmit={handleSave} className="space-y-6 flex flex-col h-full">
+                <form id="audit-meeting-form" onSubmit={handleSave} className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Toplantı Türü <span className="text-red-500">*</span></label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'OPENING', label: 'Açılış Toplantısı' },
-                                    { value: 'INTERIM', label: 'Ara Toplantı' },
-                                    { value: 'CLOSING', label: 'Kapanış Toplantısı' }
-                                ]}
-                                value={form.type}
-                                onChange={(val) => setForm({ ...form, type: val as string })}
-                                placeholder="Tür Seçin"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Durum</label>
-                            <CustomSelect
-                                options={[
-                                    { value: 'Planlandı', label: 'Planlandı' },
-                                    { value: 'Gerçekleşti', label: 'Gerçekleşti' },
-                                    { value: 'İptal Edildi', label: 'İptal Edildi' }
-                                ]}
-                                value={form.status}
-                                onChange={(val) => setForm({ ...form, status: val as string })}
-                                placeholder="Durum"
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Başlık <span className="text-red-500">*</span></label>
-                        <FormInput
-                            type="text"
-                            required
-                            className="w-full text-sm border border-gray-300 rounded-lg p-2 focus:border-primary focus:ring-1 focus:ring-primary"
-                            value={form.title}
-                            onChange={(e) => setForm({ ...form, title: e.target.value })}
-                            placeholder="Zaruri Katılımlı Açılış Toplantısı vb."
+                        <CustomSelect
+                            label="Toplantı Türü *"
+                            options={[
+                                { value: 'OPENING', label: 'Açılış Toplantısı' },
+                                { value: 'INTERIM', label: 'Ara Toplantı' },
+                                { value: 'CLOSING', label: 'Kapanış Toplantısı' }
+                            ]}
+                            value={form.type}
+                            onChange={(val) => setForm({ ...form, type: val as string })}
+                            placeholder="Tür Seçin"
+                        />
+                        <CustomSelect
+                            label="Durum"
+                            options={[
+                                { value: 'Planlandı', label: 'Planlandı' },
+                                { value: 'Gerçekleşti', label: 'Gerçekleşti' },
+                                { value: 'İptal Edildi', label: 'İptal Edildi' }
+                            ]}
+                            value={form.status}
+                            onChange={(val) => setForm({ ...form, status: val as string })}
+                            placeholder="Durum"
                         />
                     </div>
 
+                    <FormInput
+                        label="Başlık"
+                        required
+                        type="text"
+                        value={form.title}
+                        onChange={(e) => setForm({ ...form, title: e.target.value })}
+                        placeholder="Zaruri Katılımlı Açılış Toplantısı vb."
+                    />
+
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Tarih</label>
-                            <DatePicker
+                            <DatePicker label="Tarih"
                                 value={form.meetingDate}
                                 onChange={(date) => setForm({ ...form, meetingDate: date })}
                             />
                         </div>
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Lokasyon / Link</label>
-                            <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><MapPin size={16} /></span>
-                                <FormInput
-                                    type="text"
-                                    className="w-full text-sm border border-gray-300 rounded-lg p-2 pl-9 focus:border-primary focus:ring-1 focus:ring-primary"
-                                    value={form.location}
-                                    onChange={(e) => setForm({ ...form, location: e.target.value })}
-                                    placeholder="Teams Linki / Kat X"
-                                />
-                            </div>
-                        </div>
+                        <FormInput
+                            label="Lokasyon / Link"
+                            type="text"
+                            leftIcon={<MapPin size={16} />}
+                            value={form.location}
+                            onChange={(e) => setForm({ ...form, location: e.target.value })}
+                            placeholder="Teams Linki / Kat X"
+                        />
                     </div>
 
-                    <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Katılımcılar</label>
-                        <div className="relative">
-                            <span className="absolute left-3 top-3 text-gray-400"><Users size={16} /></span>
-                            <FormTextarea
-                                rows={2}
-                                className="w-full text-sm border border-gray-300 rounded-lg p-2 pl-9 focus:border-primary focus:ring-1 focus:ring-primary resize-none"
-                                value={form.attendees}
-                                onChange={(e) => setForm({ ...form, attendees: e.target.value })}
-                                placeholder="Örn: Ali Yılmaz, Ayşe Kaya"
-                            />
-                        </div>
-                    </div>
+                    <FormTextarea
+                        label="Katılımcılar"
+                        rows={2}
+                        value={form.attendees}
+                        onChange={(e) => setForm({ ...form, attendees: e.target.value })}
+                        placeholder="Örn: Ali Yılmaz, Ayşe Kaya"
+                    />
 
-                    <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Gündem / Notlar</label>
-                        <div className="relative">
-                            <span className="absolute left-3 top-3 text-gray-400"><FileText size={16} /></span>
-                            <FormTextarea
-                                rows={3}
-                                className="w-full text-sm border border-gray-300 rounded-lg p-2 pl-9 focus:border-primary focus:ring-1 focus:ring-primary resize-none"
-                                value={form.agenda}
-                                onChange={(e) => setForm({ ...form, agenda: e.target.value })}
-                                placeholder="Gündem maddeleri ve toplantı notları..."
-                            />
-                        </div>
-                    </div>
-
-                    <div className="pt-4 border-t border-gray-100 flex justify-end gap-3 mt-auto">
-                        <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)}>İptal</Button>
-                        <Button type="submit" variant="primary">Kaydet</Button>
-                    </div>
+                    <FormTextarea
+                        label="Gündem / Notlar"
+                        rows={3}
+                        value={form.agenda}
+                        onChange={(e) => setForm({ ...form, agenda: e.target.value })}
+                        placeholder="Gündem maddeleri ve toplantı notları..."
+                    />
                 </form>
             </Modal>
         </div>

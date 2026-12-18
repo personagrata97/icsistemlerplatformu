@@ -136,4 +136,32 @@ describe('PharosService', () => {
               .rejects.toThrow('Desteklenmeyen');
       });
   });
+
+  describe('getRagMatches (Çevrimdışı Yedek Arama)', () => {
+      it('should fall back to deterministic Turkish keyword overlap when extractor fails', async () => {
+          (service as any).vectorCache = [
+              {
+                  id: 'c1',
+                  text: '6361 sayılı Kanun Md. 20 uyarınca tasarruf fon havuzu tahsisat işlemleri ayrı hesapta izlenir.',
+                  vector: [0.1, 0.2],
+                  source: 'TFS_Yonetmelik.pdf',
+                  category: 'Yönetmelik',
+              },
+              {
+                  id: 'c2',
+                  text: 'Bilgi teknolojileri parola politikası ve erişim logları yılda bir gözden geçirilir.',
+                  vector: [0.5, 0.6],
+                  source: 'BT_Politika.pdf',
+                  category: 'Prosedür',
+              },
+          ];
+          jest.spyOn(service as any, 'getEmbedding').mockRejectedValue(new Error('Offline model yok'));
+
+          const matches = await service.getRagMatches('tasarruf havuzu tahsisat işlemleri');
+
+          expect(matches.length).toBeGreaterThan(0);
+          expect(matches[0].source).toBe('TFS_Yonetmelik.pdf');
+          expect(matches[0].text.length).toBeGreaterThan(0);
+      });
+  });
 });

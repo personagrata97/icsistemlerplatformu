@@ -131,7 +131,7 @@ function ContractsPageContent() {
                         align: 'center',
                         sortable: true,
                         render: (contract: any) => (
-                            <span className="cell-id font-mono">#{contract.sozlesme_id.slice(-6).toUpperCase()}</span>
+                            <span className="cell-id tabular-nums">#{contract.sozlesme_id.slice(-6).toUpperCase()}</span>
                         )
                     },
                     {

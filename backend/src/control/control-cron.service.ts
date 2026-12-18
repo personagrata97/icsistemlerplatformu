@@ -28,6 +28,9 @@ export class ControlCronService {
       'Aksiyonda',
     ];
 
+    const todayMidnight = new Date();
+    todayMidnight.setHours(0, 0, 0, 0);
+
     // 7 gün yaklaşanlar
     const sevenDaysLater = new Date();
     sevenDaysLater.setDate(sevenDaysLater.getDate() + 7);
@@ -36,20 +39,22 @@ export class ControlCronService {
         status: { in: ACTIVE_WORKFLOW_STATUSES },
         isDeleted: false,
         dueDate: {
-            gte: new Date(now.setHours(0, 0, 0, 0)),
+            gte: todayMidnight,
             lte: new Date(sevenDaysLater.setHours(23, 59, 59, 999))
         }
       }
     });
 
     for (const def of approachingDeficiencies) {
-      await this.notificationService.notifyByDepartment(def.responsibleUnit, {
-        title: 'Aksiyon Termini Yaklaştı',
-        description: `${def.code || def.id} numaralı eksiklik aksiyon termini 7 günden az kaldı.`,
-        type: 'warning',
-        module: 'control',
-        link: `/control/deficiencies?id=${def.id}`
-      });
+      if (def.responsibleUnit) {
+        await this.notificationService.notifyByDepartment(def.responsibleUnit, {
+          title: 'Aksiyon Termini Yaklaştı',
+          description: `${def.code || def.id} numaralı eksiklik aksiyon termini 7 günden az kaldı.`,
+          type: 'warning',
+          module: 'control',
+          link: `/control/deficiencies?id=${def.id}`
+        });
+      }
     }
 
     // Geçenler
@@ -58,24 +63,48 @@ export class ControlCronService {
           status: { in: ACTIVE_WORKFLOW_STATUSES },
           isDeleted: false,
           dueDate: {
-              lt: new Date(new Date().setHours(0, 0, 0, 0))
+              lt: todayMidnight
           }
         }
     });
 
+    const toMarkOverdueIds = pastDeficiencies
+      .filter((def) => def.status !== 'Gecikmiş')
+      .map((def) => def.id);
+
+    if (toMarkOverdueIds.length > 0 && typeof this.prisma.controlDeficiency.updateMany === 'function') {
+      await this.prisma.controlDeficiency.updateMany({
+        where: { id: { in: toMarkOverdueIds } },
+        data: { status: 'Gecikmiş' },
+      });
+      if (typeof (this.prisma as any).auditLog?.create === 'function') {
+        await (this.prisma as any).auditLog.create({
+          data: {
+            user: 'SYSTEM',
+            action: 'KONTROL_EKSIKLIGI_OTOMATIK_GECIKMIS',
+            details: `Termini geçen ${toMarkOverdueIds.length} kontrol eksikliği otomatik olarak Gecikmiş durumuna alındı.`,
+            targetType: 'ControlDeficiency',
+            targetId: 'BATCH',
+          },
+        }).catch(() => {});
+      }
+    }
+
     for (const def of pastDeficiencies) {
         // Sorumluya ve yöneticiye
-        await this.notificationService.notifyByDepartment(def.responsibleUnit, {
-            title: 'Aksiyon Termini Geçti',
-            description: `${def.code || def.id} numaralı eksiklik aksiyon termini geçmiştir! Lütfen acil aksiyon alın.`,
-            type: 'error',
-            module: 'control',
-            link: `/control/deficiencies?id=${def.id}`
-        });
+        if (def.responsibleUnit) {
+          await this.notificationService.notifyByDepartment(def.responsibleUnit, {
+              title: 'Aksiyon Termini Geçti',
+              description: `${def.code || def.id} numaralı eksiklik aksiyon termini geçmiştir! Lütfen acil aksiyon alın.`,
+              type: 'error',
+              module: 'control',
+              link: `/control/deficiencies?id=${def.id}`
+          });
+        }
 
         await this.notificationService.notifyByRole('Kontrol Yöneticisi', {
             title: 'Gecikmiş Eksiklik',
-            description: `${def.responsibleUnit} birimine ait ${def.code || def.id} numaralı eksikliğin termini geçmiştir.`,
+            description: `${def.responsibleUnit || 'Birim'} birimine ait ${def.code || def.id} numaralı eksikliğin termini geçmiştir.`,
             type: 'error',
             module: 'control',
             link: `/control/deficiencies?id=${def.id}`

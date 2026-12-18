@@ -1,17 +1,42 @@
 import React from 'react';
-import Link from 'next/link';
-import EntityIcon from '@/components/ui/EntityIcon';
-import { EntityType, ENTITY_CONFIG, getColorClasses } from '@/lib/entity-config';
+import { EntityType, ENTITY_CONFIG } from '@/lib/entity-config';
 
+import Link from 'next/link';
 import Tooltip from '@/components/ui/Tooltip';
 import { Info } from 'lucide-react';
+
+export type StatCardTone =
+    | 'total'
+    | 'info'
+    | 'success'
+    | 'primary'
+    | 'warning'
+    | 'danger'
+    | 'critical'
+    | 'planned'
+    | 'tech'
+    | 'neutral';
+
+export const STAT_CARD_TONE_COLOR: Record<StatCardTone, keyof typeof colorMap> = {
+    total: 'blue',
+    info: 'blue',
+    success: 'emerald',
+    primary: 'primary',
+    warning: 'amber',
+    danger: 'red',
+    critical: 'rose',
+    planned: 'purple',
+    tech: 'cyan',
+    neutral: 'slate',
+};
 
 interface StatCardProps {
     title: string;
     value: React.ReactNode;
     icon?: any;
     entityType?: EntityType;
-    color?: 'blue' | 'green' | 'yellow' | 'purple' | 'red' | 'orange' | 'gray' | 'rose' | 'amber' | 'emerald' | 'primary' | 'indigo';
+    tone?: StatCardTone;
+    color?: 'blue' | 'green' | 'yellow' | 'purple' | 'red' | 'orange' | 'gray' | 'rose' | 'amber' | 'emerald' | 'primary' | 'indigo' | 'cyan' | 'slate';
     href?: string;
     subtext?: string;
     badgeText?: string;
@@ -19,24 +44,27 @@ interface StatCardProps {
     infoTooltip?: string;
     breakdowns?: { label: string; value: number }[];
     onClick?: () => void;
+    active?: boolean;
     children?: React.ReactNode;
     valueClassName?: string;
     className?: string;
 }
 
 const colorMap = {
-    blue: { bg: 'bg-blue-50', border: 'border-blue-100', iconBg: 'bg-blue-100', iconText: 'text-blue-600', badgeBg: 'bg-blue-50', badgeText: 'text-blue-600', ring: 'hover:ring-2 hover:ring-blue-500' },
-    green: { bg: 'bg-green-50', border: 'border-green-100', iconBg: 'bg-green-100', iconText: 'text-green-600', badgeBg: 'bg-green-50', badgeText: 'text-green-600', ring: 'hover:ring-2 hover:ring-green-500' },
-    yellow: { bg: 'bg-yellow-50', border: 'border-yellow-100', iconBg: 'bg-yellow-100', iconText: 'text-yellow-600', badgeBg: 'bg-yellow-50', badgeText: 'text-yellow-600', ring: 'hover:ring-2 hover:ring-yellow-500' },
-    purple: { bg: 'bg-purple-50', border: 'border-purple-100', iconBg: 'bg-purple-100', iconText: 'text-purple-600', badgeBg: 'bg-purple-50', badgeText: 'text-purple-600', ring: 'hover:ring-2 hover:ring-purple-500' },
-    red: { bg: 'bg-red-50', border: 'border-red-100', iconBg: 'bg-red-100', iconText: 'text-red-600', badgeBg: 'bg-red-50', badgeText: 'text-red-600', ring: 'hover:ring-2 hover:ring-red-500' },
-    orange: { bg: 'bg-orange-50', border: 'border-orange-100', iconBg: 'bg-orange-100', iconText: 'text-orange-600', badgeBg: 'bg-orange-50', badgeText: 'text-orange-600', ring: 'hover:ring-2 hover:ring-orange-500' },
-    gray: { bg: 'bg-gray-50', border: 'border-gray-200', iconBg: 'bg-gray-100', iconText: 'text-gray-600', badgeBg: 'bg-gray-100', badgeText: 'text-gray-600', ring: 'hover:ring-2 hover:ring-gray-500' },
-    rose: { bg: 'bg-rose-50', border: 'border-rose-100', iconBg: 'bg-rose-100', iconText: 'text-rose-900', badgeBg: 'bg-rose-50', badgeText: 'text-rose-900', ring: 'hover:ring-2 hover:ring-rose-500' },
-    amber: { bg: 'bg-amber-50', border: 'border-amber-100', iconBg: 'bg-amber-100', iconText: 'text-amber-600', badgeBg: 'bg-amber-50', badgeText: 'text-amber-600', ring: 'hover:ring-2 hover:ring-amber-500' },
-    emerald: { bg: 'bg-emerald-50', border: 'border-emerald-100', iconBg: 'bg-emerald-100', iconText: 'text-emerald-600', badgeBg: 'bg-emerald-50', badgeText: 'text-emerald-600', ring: 'hover:ring-2 hover:ring-emerald-500' },
-    primary: { bg: 'bg-primary/5', border: 'border-primary/20', iconBg: 'bg-primary/10', iconText: 'text-primary', badgeBg: 'bg-primary/10', badgeText: 'text-primary', ring: 'hover:ring-2 hover:ring-primary/50' },
-    indigo: { bg: 'bg-indigo-50', border: 'border-indigo-100', iconBg: 'bg-indigo-100', iconText: 'text-indigo-600', badgeBg: 'bg-indigo-50', badgeText: 'text-indigo-600', ring: 'hover:ring-2 hover:ring-indigo-500' },
+    blue: { bg: 'bg-blue-50', border: 'border-blue-100', iconBg: 'bg-blue-100', iconText: 'text-blue-600', badgeBg: 'bg-blue-50', badgeText: 'text-blue-600', ring: 'hover:ring-2 hover:ring-blue-500', activeRing: 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/10' },
+    green: { bg: 'bg-green-50', border: 'border-green-100', iconBg: 'bg-green-100', iconText: 'text-green-600', badgeBg: 'bg-green-50', badgeText: 'text-green-600', ring: 'hover:ring-2 hover:ring-green-500', activeRing: 'ring-2 ring-green-500 scale-[1.02] bg-green-50/10' },
+    yellow: { bg: 'bg-yellow-50', border: 'border-yellow-100', iconBg: 'bg-yellow-100', iconText: 'text-yellow-600', badgeBg: 'bg-yellow-50', badgeText: 'text-yellow-600', ring: 'hover:ring-2 hover:ring-yellow-500', activeRing: 'ring-2 ring-yellow-500 scale-[1.02] bg-yellow-50/10' },
+    purple: { bg: 'bg-purple-50', border: 'border-purple-100', iconBg: 'bg-purple-100', iconText: 'text-purple-600', badgeBg: 'bg-purple-50', badgeText: 'text-purple-600', ring: 'hover:ring-2 hover:ring-purple-500', activeRing: 'ring-2 ring-purple-500 scale-[1.02] bg-purple-50/10' },
+    red: { bg: 'bg-red-50', border: 'border-red-100', iconBg: 'bg-red-100', iconText: 'text-red-600', badgeBg: 'bg-red-50', badgeText: 'text-red-600', ring: 'hover:ring-2 hover:ring-red-500', activeRing: 'ring-2 ring-red-500 scale-[1.02] bg-red-50/10' },
+    orange: { bg: 'bg-orange-50', border: 'border-orange-100', iconBg: 'bg-orange-100', iconText: 'text-orange-600', badgeBg: 'bg-orange-50', badgeText: 'text-orange-600', ring: 'hover:ring-2 hover:ring-orange-500', activeRing: 'ring-2 ring-orange-500 scale-[1.02] bg-orange-50/10' },
+    gray: { bg: 'bg-gray-50', border: 'border-gray-200', iconBg: 'bg-gray-100', iconText: 'text-gray-600', badgeBg: 'bg-gray-100', badgeText: 'text-gray-600', ring: 'hover:ring-2 hover:ring-gray-500', activeRing: 'ring-2 ring-gray-500 scale-[1.02] bg-gray-50/10' },
+    rose: { bg: 'bg-rose-50', border: 'border-rose-100', iconBg: 'bg-rose-100', iconText: 'text-rose-600', badgeBg: 'bg-rose-50', badgeText: 'text-rose-600', ring: 'hover:ring-2 hover:ring-rose-500', activeRing: 'ring-2 ring-rose-500 scale-[1.02] bg-rose-50/10' },
+    amber: { bg: 'bg-amber-50', border: 'border-amber-100', iconBg: 'bg-amber-100', iconText: 'text-amber-600', badgeBg: 'bg-amber-50', badgeText: 'text-amber-600', ring: 'hover:ring-2 hover:ring-amber-500', activeRing: 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' },
+    emerald: { bg: 'bg-emerald-50', border: 'border-emerald-100', iconBg: 'bg-emerald-100', iconText: 'text-emerald-600', badgeBg: 'bg-emerald-50', badgeText: 'text-emerald-600', ring: 'hover:ring-2 hover:ring-emerald-500', activeRing: 'ring-2 ring-emerald-500 scale-[1.02] bg-emerald-50/10' },
+    primary: { bg: 'bg-primary/5', border: 'border-primary/20', iconBg: 'bg-primary/10', iconText: 'text-primary', badgeBg: 'bg-primary/10', badgeText: 'text-primary', ring: 'hover:ring-2 hover:ring-primary/50', activeRing: 'ring-2 ring-primary scale-[1.02] bg-primary/5' },
+    indigo: { bg: 'bg-indigo-50', border: 'border-indigo-100', iconBg: 'bg-indigo-100', iconText: 'text-indigo-600', badgeBg: 'bg-indigo-50', badgeText: 'text-indigo-600', ring: 'hover:ring-2 hover:ring-indigo-500', activeRing: 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' },
+    cyan: { bg: 'bg-cyan-50', border: 'border-cyan-100', iconBg: 'bg-cyan-100', iconText: 'text-cyan-600', badgeBg: 'bg-cyan-50', badgeText: 'text-cyan-600', ring: 'hover:ring-2 hover:ring-cyan-500', activeRing: 'ring-2 ring-cyan-500 scale-[1.02] bg-cyan-50/15' },
+    slate: { bg: 'bg-slate-50', border: 'border-slate-200', iconBg: 'bg-slate-100', iconText: 'text-slate-600', badgeBg: 'bg-slate-100', badgeText: 'text-slate-600', ring: 'hover:ring-2 hover:ring-slate-500', activeRing: 'ring-2 ring-slate-500 scale-[1.02] bg-slate-50/15' },
 };
 
 export default function StatCard({
@@ -44,7 +72,8 @@ export default function StatCard({
     value,
     icon,
     entityType,
-    color = 'blue',
+    tone,
+    color,
     href,
     subtext,
     badgeText,
@@ -53,11 +82,12 @@ export default function StatCard({
     breakdowns,
     className = '',
     onClick,
+    active = false,
     children,
     valueClassName = 'text-2xl font-bold text-gray-800 tracking-tight'
 }: StatCardProps) {
     const config = entityType ? ENTITY_CONFIG[entityType] : null;
-    const themeColor = config ? config.color : color;
+    const themeColor = tone ? STAT_CARD_TONE_COLOR[tone] : (color || config?.color || 'blue');
     const theme = colorMap[themeColor as keyof typeof colorMap] || colorMap.blue;
 
     const processBreakdowns = () => {
@@ -95,7 +125,14 @@ export default function StatCard({
     const isInteractive = !!(onClick || href);
 
     const CardContent = (
-        <div className={`bg-white p-4 rounded-xl border ${theme.border} shadow-sm relative overflow-hidden group hover:shadow-md transition-all duration-300 h-full ${className} ${isInteractive ? `cursor-pointer hover:scale-[1.02] ${theme.ring}` : ''}`} onClick={onClick}>
+        <div
+            className={`bg-white p-4 rounded-xl border ${theme.border} shadow-sm relative overflow-hidden group hover:shadow-md transition-all duration-300 h-full ${className} ${isInteractive ? `cursor-pointer select-none hover:scale-[1.02] ${theme.ring}` : ''} ${active ? theme.activeRing : ''}`}
+            onClick={onClick}
+            role={onClick ? 'button' : undefined}
+            tabIndex={onClick ? 0 : undefined}
+            aria-pressed={onClick ? active : undefined}
+            onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
+        >
             {/* Decorative Corner */}
             <div className={`absolute right-0 top-0 w-24 h-24 ${theme.bg} rounded-bl-full -mr-4 -mt-4 transition-transform duration-500 group-hover:scale-110`}></div>
 
@@ -103,10 +140,11 @@ export default function StatCard({
                 <div>
                     <div className="flex items-start gap-2.5 mb-2">
                         {(() => {
-                            if (entityType) {
+                            if (config) {
+                                const EntityCfgIcon: any = config.icon;
                                 return (
-                                    <div className={`p-2 rounded-lg shrink-0 ${theme.iconBg} transition-transform group-hover:scale-105 duration-300`}>
-                                        <EntityIcon type={entityType} size={18} variant="text-only" />
+                                    <div className={`p-2 rounded-lg shrink-0 ${theme.iconBg} ${theme.iconText} transition-transform group-hover:scale-105 duration-300`}>
+                                        <EntityCfgIcon size={18} />
                                     </div>
                                 );
                             }

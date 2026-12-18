@@ -98,6 +98,8 @@ function EthicsReportsPageContent() {
                     icon={Shield}
                     color="blue"
                     infoTooltip="Sisteme kaydedilen toplam etik ihbar ve bildirim sayısı"
+                    active={statusFilter.length === 0}
+                    onClick={() => setStatusFilter([])}
                 />
                 <StatCard
                     title="Açık Vakalar"
@@ -105,6 +107,8 @@ function EthicsReportsPageContent() {
                     icon={AlertTriangle}
                     color="amber"
                     infoTooltip="Henüz karara bağlanmamış incelemedeki vakalar"
+                    active={statusFilter.length === 1 && statusFilter[0] === 'Yeni'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Yeni' ? [] : ['Yeni'])}
                 />
                 <StatCard
                     title="İncelenen Vakalar"
@@ -112,6 +116,8 @@ function EthicsReportsPageContent() {
                     icon={Users}
                     color="purple"
                     infoTooltip="Müfettiş/Etik Kurul ataması yapılmış detaylı incelemedekiler"
+                    active={statusFilter.length === 1 && statusFilter[0] === 'İnceleniyor'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'İnceleniyor' ? [] : ['İnceleniyor'])}
                 />
                 <StatCard
                     title="Kapatılan Vakalar"
@@ -119,6 +125,12 @@ function EthicsReportsPageContent() {
                     icon={CheckCircle}
                     color="emerald"
                     infoTooltip="Karara bağlanarak arşive kaldırılan bildirimler"
+                    active={statusFilter.length === 2 && statusFilter.includes('Sonuçlandı') && statusFilter.includes('Kapatıldı')}
+                    onClick={() => setStatusFilter(
+                        statusFilter.length === 2 && statusFilter.includes('Sonuçlandı') && statusFilter.includes('Kapatıldı')
+                            ? []
+                            : ['Sonuçlandı', 'Kapatıldı']
+                    )}
                 />
             </div>
 
@@ -148,7 +160,7 @@ function EthicsReportsPageContent() {
                         key: 'id',
                         header: 'Kod',
                         align: 'left',
-                        render: (item: any) => <CodeBadge code={item.trackingCode || item.id} />
+                        render: (item: any) => <CodeBadge code={item.trackingCode || item.id}/>
                     },
                     {
                         key: 'type',
@@ -184,6 +196,8 @@ function EthicsReportsPageContent() {
                 ]}
                 className="border-none"
                 rowKey="id"
+                paginated
+                itemsPerPage={10}
             />
         </div>
     );

@@ -4,7 +4,7 @@ import { APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { DataMaskingInterceptor } from './common/data-masking.interceptor';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PrismaService } from './common/prisma.service'; // Keeping original import
 import { CommonModule } from './common/common.module';
@@ -36,10 +36,10 @@ import { HealthController } from './health.controller';
         ConfigModule.forRoot({
             isGlobal: true,
         }),
-        // Dakikada 60 istek limiti (brute force koruması)
+        // Dakikada 180 genel istek limiti (DoS/brute force koruması; auth uçlarında ayrıca 5/10 dk sınırı vardır)
         ThrottlerModule.forRoot([{
             ttl: 60000,
-            limit: 60,
+            limit: 180,
         }]),
         RiskEngineModule,
         ScenarioEngineModule,
@@ -59,6 +59,10 @@ import { HealthController } from './health.controller';
     ],
     controllers: [HealthController],
     providers: [
+        {
+            provide: APP_GUARD,
+            useClass: ThrottlerGuard,
+        },
         {
             provide: APP_INTERCEPTOR,
             useClass: DataMaskingInterceptor,

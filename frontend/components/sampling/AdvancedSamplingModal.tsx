@@ -308,20 +308,11 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                         {step === 3 && (
                             <Button
                                 variant="primary"
-                                className="gap-2"
                                 onClick={handleGenerate}
                                 disabled={isGenerating}
+                                isLoading={isGenerating}
                             >
-                                {isGenerating ? (
-                                    <>
-                                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                        <span>İşleniyor...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        Örneklemi Oluştur
-                                    </>
-                                )}
+                                {isGenerating ? 'İşleniyor...' : 'Örneklemi Oluştur'}
                             </Button>
                         )}
                     </div>
@@ -339,7 +330,7 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
 
                 {[
                     { num: 1, label: 'Veri Kaynağı', icon: FileSpreadsheet },
-                    { num: 2, label: 'Kural Motoru', icon: Filter },
+                    { num: 2, label: 'Tarama Kuralları', icon: Filter },
                     { num: 3, label: 'Örneklem Çıktısı', icon: Target }
                 ].map((s) => (
                     <div key={s.num} className="flex flex-col items-center relative z-10 w-1/3">
@@ -499,8 +490,7 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                                     {rule.operator === 'between' ? (
                                                         <div className="flex items-center gap-2">
                                                             <FormInput
-                                                                type="text"
-                                                                className="form-input text-sm w-1/2"
+                                                                type="text" className="text-sm w-1/2"
                                                                 placeholder="Min..."
                                                                 value={rule.value ? (rule.value as string).split('-')[0]?.trim() || '' : ''}
                                                                 onChange={(e) => {
@@ -522,8 +512,7 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                                             />
                                                             <span className="text-gray-400">-</span>
                                                             <FormInput
-                                                                type="text"
-                                                                className="form-input text-sm w-1/2"
+                                                                type="text" className="text-sm w-1/2"
                                                                 placeholder="Max..."
                                                                 value={rule.value ? (rule.value as string).split('-')[1]?.trim() || '' : ''}
                                                                 onChange={(e) => {
@@ -555,8 +544,7 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                                         />
                                                     ) : (
                                                         <FormInput
-                                                            type="text"
-                                                            className="form-input text-sm w-full"
+                                                            type="text" className="text-sm w-full"
                                                             placeholder="Değer..."
                                                             value={(columnTypes[rule.column] === 'numeric' && (rule.operator === '>' || rule.operator === '<')) ? formatNumber(Array.isArray(rule.value) ? '' : (rule.value || '')) : (Array.isArray(rule.value) ? rule.value.join(', ') : (rule.value || ''))}
                                                             onChange={(e) => {
@@ -585,12 +573,16 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                         )}
 
                                         <Tooltip content="Kuralı Sil">
-                                            <button
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                aria-label="Kuralı Sil"
                                                 onClick={() => removeRule(rule.id)}
-                                                className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded"
+                                                className="h-8 w-8 !p-0 text-gray-400 hover:text-red-500 hover:bg-red-50"
                                             >
                                                 <Trash2 size={18} />
-                                            </button>
+                                            </Button>
                                         </Tooltip>
                                     </div>
                                 ))}
@@ -699,11 +691,9 @@ export default function AdvancedSamplingModal({ isOpen, onClose, onGenerate, aud
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Hata Payı %</label>
-                                    <FormInput
+                                    <FormInput label="Hata Payı %"
                                         type="number"
                                         step="0.5"
-                                        className="form-input"
                                         value={errorRate}
                                         onChange={(e) => setErrorRate(parseFloat(e.target.value))}
                                     />

@@ -673,8 +673,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             />
                         </div>
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Bulgu Numarası</label>
-                            <FormInput
+                            <FormInput label="Bulgu Numarası"
                                 type="text"
                                 className="w-full border-gray-200 rounded-xl p-3 bg-gray-100/50 text-sm font-bold text-gray-700"
                                 value={form.findingCode}
@@ -699,9 +698,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div className="md:col-span-2 space-y-2 h-full flex flex-col">
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Bulgu Başlığı *</label>
-                            <FormTextarea
-                                className="form-input min-h-[110px] h-full resize-none"
+                            <FormTextarea label="Bulgu Başlığı" className="min-h-[110px] h-full resize-none"
                                 placeholder="Bulgunun özeti (Örn: Yetkisiz Erişim Tespiti)"
                                 value={form.title}
                                 onChange={e => setForm({ ...form, title: e.target.value })}
@@ -726,8 +723,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 </div>
                                 {form.categories.includes('Diğer') && (
                                     <FormInput
-                                        type="text"
-                                        className="form-input text-xs animate-in fade-in slide-in-from-top-1"
+                                        type="text" className="text-xs animate-in fade-in slide-in-from-top-1"
                                         placeholder="Diğer risk kategorisini belirtiniz..."
                                         value={form.otherDescription}
                                         onChange={e => setForm({ ...form, otherDescription: e.target.value })}
@@ -1202,14 +1198,16 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                             <span className="font-medium text-gray-700 truncate">{file.name}</span>
                                         </div>
                                         <Tooltip content="Sil">
-                                            <button
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
                                                 aria-label="Sil"
                                                 onClick={() => removeFile(idx, 'inspector')}
-                                                className="text-gray-400 hover:text-red-500 p-1 transition-colors rounded"
+                                                className="h-7 w-7 !p-0 text-gray-400 hover:text-red-500 hover:bg-red-50"
                                                 type="button"
                                             >
                                                 <Trash2 size={14} />
-                                            </button>
+                                            </Button>
                                         </Tooltip>
                                     </div>
                                 ))}
@@ -1228,7 +1226,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             <div className="space-y-4">
                                 <div>
                                     <CustomSelect
-                                        label="Çözüm Kategorisi (Bulgu Takip Prosedürü)"
+                                        label="Çözüm Kategorisi"
                                         value={form.solutionCategory}
                                         onChange={(val) => {
                                             const cat = val as string;
@@ -1258,13 +1256,15 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     <div className="flex items-center justify-between mb-1.5">
                                         <label className="text-xs font-bold text-gray-700">Öngörülen Kapatma Tarihi</label>
                                         {dueDateCompliance.maxAllowedDate && (
-                                            <button
+                                            <Button
                                                 type="button"
+                                                variant="ghost"
+                                                size="sm"
                                                 onClick={() => setForm(prev => ({ ...prev, dueDate: dueDateCompliance.maxAllowedDate || '' }))}
-                                                className="text-[11px] font-bold text-primary hover:underline"
+                                                className="!h-auto !px-1 !py-0.5 text-[11px] font-bold text-primary hover:bg-transparent hover:underline"
                                             >
                                                 Azami Tarihi Ata ({dueDateCompliance.maxAllowedDate})
-                                            </button>
+                                            </Button>
                                         )}
                                     </div>
                                     <div className="relative">
@@ -1332,8 +1332,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             {form.isAgreed === false && (
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in slide-in-from-top-2 duration-300">
                                     <div className="md:col-span-2 space-y-2">
-                                        <label className="form-label text-red-700">Bulguda Mutabık Olmama Gerekçesi</label>
-                                        <FormTextarea
+                                        <FormTextarea label="Bulguda Mutabık Olmama Gerekçesi"
                                             className="w-full border-red-100 rounded-xl p-4 text-sm focus:ring-2 focus:ring-red-500/10 focus:border-red-400 transition-all bg-red-50/20"
                                             rows={4}
                                             placeholder="Konu hakkında mutabık olmama gerekçenizi ve dayanaklarınızı detaylı olarak açıklayınız..."
@@ -1347,8 +1346,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             {form.isAgreed === true && (
                                 <div className="space-y-8 animate-in slide-in-from-top-2 duration-300">
                                     <div>
-                                        <label className="form-label text-green-700">Birim Cevabı</label>
-                                        <FormTextarea
+                                        <FormTextarea label="Birim Cevabı"
                                             className="w-full border-green-100 rounded-xl p-4 text-sm focus:ring-2 focus:ring-green-500/10 focus:border-green-400 transition-all bg-green-50/20"
                                             rows={3}
                                             placeholder="Bulguya ilişkin açıklamalarınız ve alınacak aksiyonlar..."
@@ -1389,14 +1387,16 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                                     <div key={i} className="flex items-center justify-between text-[10px] bg-gray-50 text-gray-700 p-2 rounded-lg border border-gray-200">
                                                         <span className="truncate max-w-[150px] font-medium">{f.name}</span>
                                                         <Tooltip content="Sil">
-                                                            <button
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
                                                                 aria-label="Sil"
                                                                 onClick={() => removeFile(i, 'unit')}
-                                                                className="cursor-pointer hover:text-red-900 text-gray-400 rounded p-1 transition-colors"
+                                                                className="h-6 w-6 !p-0 hover:text-red-900 hover:bg-red-50 text-gray-400"
                                                                 type="button"
                                                             >
                                                                 <Trash2 size={12} />
-                                                            </button>
+                                                            </Button>
                                                         </Tooltip>
                                                     </div>
                                                 ))}

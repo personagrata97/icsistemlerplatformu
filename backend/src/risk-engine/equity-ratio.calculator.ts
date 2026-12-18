@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { RiskCalculationResult } from './risk-engine.types';
+import { resolveEffectiveEquity } from './balance-sheet.util';
 
 /**
  * Öz Kaynak Yeterlilik Oranı Hesaplama Modülü
@@ -36,14 +37,16 @@ export class EquityRatioCalculator {
             toplamSozlesmeTutari = tumSozlesmeler.reduce((sum, s) => sum + Number(s.toplam_tutar), 0);
         }
 
-        // 2. Öz Kaynak = Son likidite pozisyonundaki nakit + likit varlıklar
-        const pozisyon = await this.prisma.likiditePozisyonu.findFirst({
-            orderBy: { tarih: 'desc' },
-        });
+        // 2. Gerçek Bilanço Öz Kaynak öncelikli; girilmemişse son likidite pozisyonu nakit + likit varlık yedeği
+        const [equityRes, pozisyon] = await Promise.all([
+            resolveEffectiveEquity(this.prisma),
+            this.prisma.likiditePozisyonu.findFirst({ orderBy: { tarih: 'desc' } }),
+        ]);
 
-        const ozkaynak = pozisyon
+        const fallbackOzkaynak = pozisyon
             ? Number(pozisyon.nakit) + Number(pozisyon.likit_varlik)
             : 0;
+        const ozkaynak = equityRes.kaynak === 'GERCEK_BILANCO' ? equityRes.ozkaynak : fallbackOzkaynak;
 
         // 3. Hesaplama
         const ozkaynakOrani = toplamSozlesmeTutari > 0
@@ -68,6 +71,9 @@ export class EquityRatioCalculator {
             risk_seviyesi: riskSeviyesi,
             detay: {
                 ozkaynak: ozkaynak,
+                ozkaynak_kaynagi: equityRes.kaynak,
+                bilanco_donemi: equityRes.donemTarihi,
+                eksik_veri_uyarisi: equityRes.eksikVeriUyarisi,
                 toplam_sozlesme_tutari: toplamSozlesmeTutari,
                 asgari_sinir_yuzde: 3,
                 bddk_mesaji: mesaj,

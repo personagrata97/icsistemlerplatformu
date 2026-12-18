@@ -116,7 +116,7 @@ export default function CreateEthicsReportModal({
                     </div>
                     <div className="p-4 bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl w-full max-w-xs transition-all hover:border-primary/30">
                         <span className="text-xs text-gray-400 font-bold uppercase tracking-widest block mb-1">Takip Kodu</span>
-                        <span className="text-2xl font-mono font-black text-primary tracking-wider">{successData.trackingCode}</span>
+                        <span className="text-2xl tabular-nums font-black text-primary tracking-wider">{successData.trackingCode}</span>
                     </div>
                     <p className="text-xs text-amber-600 font-medium bg-amber-50 p-3 rounded-xl border border-amber-100 flex gap-2 items-center">
                         <AlertCircle size={14} />

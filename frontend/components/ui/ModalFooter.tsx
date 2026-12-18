@@ -1,0 +1,66 @@
+'use client';
+
+import React from 'react';
+import Button from './Button';
+import { clsx } from 'clsx';
+
+export interface ModalFooterProps {
+    onCancel?: () => void;
+    cancelText?: string;
+    hideCancel?: boolean;
+    onSubmit?: () => void;
+    submitText?: string;
+    submitType?: 'button' | 'submit';
+    submitForm?: string;
+    submitVariant?: 'primary' | 'danger' | 'success' | 'warning' | 'secondary';
+    loading?: boolean;
+    disabled?: boolean;
+    extraLeft?: React.ReactNode;
+    extraRight?: React.ReactNode;
+    children?: React.ReactNode;
+    className?: string;
+}
+
+export default function ModalFooter({
+    onCancel,
+    cancelText = 'İptal',
+    hideCancel = false,
+    onSubmit,
+    submitText,
+    submitType = 'button',
+    submitForm,
+    submitVariant = 'primary',
+    loading = false,
+    disabled = false,
+    extraLeft,
+    extraRight,
+    children,
+    className = '',
+}: ModalFooterProps) {
+    return (
+        <div className={clsx('w-full flex flex-wrap items-center justify-between gap-3', className)}>
+            <div className="flex items-center gap-2">{extraLeft}</div>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 ml-auto">
+                {!hideCancel && onCancel && (
+                    <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
+                        {cancelText}
+                    </Button>
+                )}
+                {children}
+                {submitText && (
+                    <Button
+                        type={submitType}
+                        form={submitForm}
+                        variant={submitVariant}
+                        onClick={submitType === 'submit' && !onSubmit ? undefined : onSubmit}
+                        isLoading={loading}
+                        disabled={disabled || loading}
+                    >
+                        {submitText}
+                    </Button>
+                )}
+                {extraRight}
+            </div>
+        </div>
+    );
+}

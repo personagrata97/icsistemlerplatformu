@@ -20,7 +20,7 @@ function ControlLogsPageContent() {
         <ModuleLogsPage
             title="Sistem İz Kayıtları"
             subtitle="İç Kontrol ve Uyum platformu işlem günlükleri, değişiklik kayıtları ve zincir bütünlüğü"
-            exportFilePrefix="Ic_Kontrol_Islem_Kayitlari"
+            exportFilePrefix="İç Kontrol İşlem Kayıtları"
             allowedAdminRoles={ROLES.CONTROL_MANAGER}
             onHeaderSync={handleHeaderSync}
         />

@@ -259,7 +259,7 @@ export class AuditStaffService {
 
         if (!isAdmin && (data.role !== undefined || data.status !== undefined || data.isActive !== undefined || data.department !== undefined || data.title !== undefined)) {
             this.logger.warn(`Privilege escalation / unauthorized restricted field update blocked. Actor: ${userId}, Target: ${id}`);
-            throw new ForbiddenException('Rol, unvan, birim veya aktiflik durumu yalnızca yöneticiler tarafından değiştirilebilir.');
+            throw new ForbiddenException('Rol, ünvan, birim veya aktiflik durumu yalnızca yöneticiler tarafından değiştirilebilir.');
         }
 
         const resolvedIsActive =

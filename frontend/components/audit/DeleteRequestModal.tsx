@@ -69,9 +69,7 @@ export default function DeleteRequestModal({ isOpen, onClose, onConfirm, title, 
                 </div>
 
                 <div>
-                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama (İsteğe Bağlı)</label>
-                    <FormTextarea
-                        className="form-input min-h-[100px]"
+                    <FormTextarea label="Açıklama (İsteğe Bağlı)" className="min-h-[100px]"
                         placeholder="Ek açıklama giriniz..."
                         value={comment}
                         onChange={(e) => setComment(e.target.value)}

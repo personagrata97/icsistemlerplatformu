@@ -128,7 +128,7 @@ function UnitAuditsPageContent() {
                             'Tebliğ Edilen Bulgu Sayısı': Array.isArray(a.findings) ? a.findings.length : 0,
                             'Durum': a.status
                         })),
-                        'Birim_Denetimleri'
+                        'Birim Denetimleri'
                     );
                 }}
                 filters={
@@ -164,7 +164,7 @@ function UnitAuditsPageContent() {
                         key: 'code',
                         header: 'Denetim Kodu',
                         width: '150px',
-                        render: (item: any) => <CodeBadge code={getAuditCode(item)} />
+                        render: (item: any) => <CodeBadge code={getAuditCode(item)}/>
                     },
                     {
                         key: 'title',
@@ -246,6 +246,8 @@ function UnitAuditsPageContent() {
                     setStatusFilter([]);
                 }}
                 rowKey="id"
+                paginated
+                itemsPerPage={10}
             />
 
             {/* Denetim Özeti ve Tebliğ Edilen Bulgular Modalı */}

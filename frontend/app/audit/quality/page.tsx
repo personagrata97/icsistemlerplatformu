@@ -13,6 +13,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import PageHeader from '@/components/ui/PageHeader';
 import SectionHeader from '@/components/ui/SectionHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
+import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatCard from '@/components/ui/StatCard';
@@ -130,6 +131,8 @@ function QualityAssurancePageContent() {
     const [assessments, setAssessments] = useState<QualityAssessment[]>([]);
     const [actions, setActions] = useState<QualityAction[]>([]);
     const [stats, setStats] = useState<any>(null);
+    const [annualAssurance, setAnnualAssurance] = useState<any>(null);
+    const [seedingGias, setSeedingGias] = useState(false);
 
     // Arama ve Filtreleme
     const [searchTerm, setSearchTerm] = useState('');
@@ -174,25 +177,32 @@ function QualityAssurancePageContent() {
 
     useEffect(() => { loadData(); }, []);
 
-    // Sekme değiştiğinde aramayı ve filtreleri sıfırla
-    useEffect(() => {
+    // Sekme kullanıcı tarafından değiştirildiğinde aramayı ve filtreleri sıfırla
+    // Not: StatCard tıklamaları hem sekmeyi değiştirip hem filtre uyguladığı için useEffect yerine explicit handler kullanılır.
+    const resetFilters = () => {
         setSearchTerm('');
         setFilterCategory([]);
         setFilterStatus([]);
         setFilterType([]);
         setFilterResult([]);
         setFilterPriority([]);
-    }, [activeTab]);
+    };
+
+    const handleTabChange = (nextTab: string) => {
+        resetFilters();
+        setActiveTab(nextTab);
+    };
 
     const loadData = async (showOverlay = true) => {
         if (showOverlay) setLoading(true);
         try {
-            const [metricsData, assessmentsData, autoMetricsData, actionsData, statsData] = await Promise.all([
+            const [metricsData, assessmentsData, autoMetricsData, actionsData, statsData, assuranceData] = await Promise.all([
                 auditApi.getQualityMetrics(),
                 auditApi.getQualityAssessments(),
                 auditApi.getAutoMetrics().catch(() => []),
                 auditApi.getQualityActions().catch(() => []),
-                auditApi.getQualityStats().catch(() => null)
+                auditApi.getQualityStats().catch(() => null),
+                auditApi.getAnnualAssuranceSummary().catch(() => null),
             ]);
             const rawMetrics = metricsData?.items || (Array.isArray(metricsData) ? metricsData : []);
             const rawAutoMetrics = autoMetricsData?.items || (Array.isArray(autoMetricsData) ? autoMetricsData : []);
@@ -203,11 +213,25 @@ function QualityAssurancePageContent() {
             setAssessments(rawAssessments);
             setActions(rawActions);
             setStats(statsData);
+            if (assuranceData) setAnnualAssurance(assuranceData);
         } catch (error) {
             console.error('Kalite verisi yükleme hatası:', error);
             showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu.'), 'error');
         } finally {
             if (showOverlay) setLoading(false);
+        }
+    };
+
+    const handleSeedGias2024 = async () => {
+        setSeedingGias(true);
+        try {
+            const res = await auditApi.seedGias2024Checklist();
+            showToast(`IIA GIAS 2024 kontrol listesi güncellendi: ${res?.inserted ?? 0} yeni ilke eklendi (Toplam: ${res?.total ?? 15}).`, 'success');
+            await loadData(false);
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'IIA GIAS 2024 kontrol listesi yüklenemedi.'), 'error');
+        } finally {
+            setSeedingGias(false);
         }
     };
 
@@ -393,18 +417,48 @@ function QualityAssurancePageContent() {
 
     const handleExport = () => {
         switch (activeTab) {
-            case 'metrics':
-                auditApi.exportToExcel(metrics, 'Kalite_Metrikleri');
+            case 'metrics': {
+                const rows = metrics.map((m) => ({
+                    'Gösterge Adı': m.name || '-',
+                    'Kategori': m.category || '-',
+                    'Dönem': m.period || '-',
+                    'Hedef': formatTarget(m.target, m.unit),
+                    'Gerçekleşen': formatMetricValue(m.actual, m.unit),
+                    'Durum': m.status || '-',
+                }));
+                auditApi.exportToExcel(rows, 'Kalite Metrikleri');
                 showToast('Metrikler dışa aktarıldı', 'success');
                 break;
-            case 'assessments':
-                auditApi.exportToExcel(assessments, 'Kalite_Degerlendirmeleri');
+            }
+            case 'assessments': {
+                const rows = assessments.map((a) => ({
+                    'Değerlendirme Türü': a.type === 'İç' ? 'İç Değerlendirme' : 'Dış Değerlendirme',
+                    'Tarih': a.date ? formatDate(a.date) : '-',
+                    'Değerlendirici': a.assessor || '-',
+                    'Kurum': a.assessorOrg || '-',
+                    'Sonuç': a.result || '-',
+                    'Puan': a.score ?? '-',
+                    'Sonraki Değerlendirme Tarihi': a.nextDueDate ? formatDate(a.nextDueDate) : '-',
+                    'Bulgular': a.findings || '-',
+                }));
+                auditApi.exportToExcel(rows, 'Kalite Değerlendirmeleri');
                 showToast('Değerlendirmeler dışa aktarıldı', 'success');
                 break;
-            case 'actions':
-                auditApi.exportToExcel(actions, 'Iyilestirme_Planlari');
+            }
+            case 'actions': {
+                const rows = actions.map((a) => ({
+                    'Aksiyon Başlığı': a.title || '-',
+                    'Sorumlu': a.responsible || '-',
+                    'Öncelik': a.priority || '-',
+                    'Durum': a.status || '-',
+                    'Termin Tarihi': a.dueDate ? formatDate(a.dueDate) : '-',
+                    'Tamamlanma Tarihi': a.completedAt ? formatDate(a.completedAt) : '-',
+                    'Açıklama': a.description || '-',
+                }));
+                auditApi.exportToExcel(rows, 'İyileştirme Planları');
                 showToast('İyileştirme planları dışa aktarıldı', 'success');
                 break;
+            }
         }
     };
 
@@ -416,45 +470,45 @@ function QualityAssurancePageContent() {
             <SegmentedTabs
                 tabs={TABS}
                 activeTab={activeTab}
-                onChange={setActiveTab}
+                onChange={handleTabChange}
             />
 
             {/* 2. Stat Cards (her zaman görünür) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-2">
-                <StatCard title="İyi Performans" value={metrics.filter(m => m.status === 'İyi').length} color="green" icon={<CheckCircle size={20} />}
+                <StatCard title="İyi Performans" value={metrics.filter(m => m.status === 'İyi').length} tone="success" icon={<CheckCircle size={20} />}
                     infoTooltip="Hedefine ulaşan veya hedefini aşan metriklerin sayısıdır."
-                    onClick={() => { setActiveTab('metrics'); setFilterStatus(['İyi']); setFilterCategory([]); }}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${activeTab === 'metrics' && filterStatus.includes('İyi') ? 'ring-2 ring-green-500 scale-[1.02] bg-green-50/30' : ''}`}
+                    active={activeTab === 'metrics' && filterStatus.includes('İyi')}
+                    onClick={() => { resetFilters(); setActiveTab('metrics'); setFilterStatus(['İyi']); }}
                 />
-                <StatCard title="Uyarı" value={metrics.filter(m => m.status === 'Uyarı').length} color="yellow" icon={<AlertTriangle size={20} />}
+                <StatCard title="Uyarı" value={metrics.filter(m => m.status === 'Uyarı').length} tone="warning" icon={<AlertTriangle size={20} />}
                     infoTooltip="Hedefin altında kalan ancak henüz kritik seviyeye ulaşmamış olan metriklerin sayısıdır."
-                    onClick={() => { setActiveTab('metrics'); setFilterStatus(['Uyarı']); setFilterCategory([]); }}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${activeTab === 'metrics' && filterStatus.includes('Uyarı') ? 'ring-2 ring-yellow-500 scale-[1.02] bg-yellow-50/30' : ''}`}
+                    active={activeTab === 'metrics' && filterStatus.includes('Uyarı')}
+                    onClick={() => { resetFilters(); setActiveTab('metrics'); setFilterStatus(['Uyarı']); }}
                 />
-                <StatCard title="Kritik" value={metrics.filter(m => m.status === 'Kritik').length} color="red" icon={<AlertCircle size={20} />}
+                <StatCard title="Kritik" value={metrics.filter(m => m.status === 'Kritik').length} tone="danger" icon={<AlertCircle size={20} />}
                     infoTooltip="Hedefin çok uzağında kalarak acil aksiyon gerektiren metriklerin sayısıdır."
-                    onClick={() => { setActiveTab('metrics'); setFilterStatus(['Kritik']); setFilterCategory([]); }}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${activeTab === 'metrics' && filterStatus.includes('Kritik') ? 'ring-2 ring-red-500 scale-[1.02] bg-red-50/30' : ''}`}
+                    active={activeTab === 'metrics' && filterStatus.includes('Kritik')}
+                    onClick={() => { resetFilters(); setActiveTab('metrics'); setFilterStatus(['Kritik']); }}
                 />
-                <StatCard title="İç Değerlendirme" value={assessments.filter(a => a.type === 'İç').length} color="blue" icon={<ClipboardCheck size={20} />}
+                <StatCard title="İç Değerlendirme" value={assessments.filter(a => a.type === 'İç').length} tone="info" icon={<ClipboardCheck size={20} />}
                     infoTooltip="Kurum içindeki kalite güvence ekibi tarafından yapılan denetim faaliyetlerinin sayısı."
-                    onClick={() => { setActiveTab('assessments'); setFilterType(['İç']); setFilterResult([]); }}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${activeTab === 'assessments' && filterType.includes('İç') ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/30' : ''}`}
+                    active={activeTab === 'assessments' && filterType.includes('İç')}
+                    onClick={() => { resetFilters(); setActiveTab('assessments'); setFilterType(['İç']); }}
                 />
-                <StatCard title="Dış Değerlendirme" value={assessments.filter(a => a.type === 'Dış').length} color="purple" icon={<Shield size={20} />}
+                <StatCard title="Dış Değerlendirme" value={assessments.filter(a => a.type === 'Dış').length} tone="planned" icon={<Shield size={20} />}
                     infoTooltip="Bağımsız dış değerlendiriciler tarafından yapılan kalite değerlendirmelerinin sayısı."
-                    onClick={() => { setActiveTab('assessments'); setFilterType(['Dış']); setFilterResult([]); }}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${activeTab === 'assessments' && filterType.includes('Dış') ? 'ring-2 ring-purple-500 scale-[1.02] bg-purple-50/30' : ''}`}
+                    active={activeTab === 'assessments' && filterType.includes('Dış')}
+                    onClick={() => { resetFilters(); setActiveTab('assessments'); setFilterType(['Dış']); }}
                 />
                 <StatCard title="Açık Aksiyon" value={stats?.actions?.open || actions.filter(a => a.status === 'Açık' || a.status === 'Devam Ediyor').length} color="orange" icon={<ListChecks size={20} />}
                     infoTooltip="Henüz tamamlanmamış ve süreci devam eden kalite iyileştirme planlarının sayısı."
-                    onClick={() => { setActiveTab('actions'); setFilterStatus(['Açık', 'Devam Ediyor']); setFilterPriority([]); }}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${activeTab === 'actions' && (filterStatus.includes('Açık') || filterStatus.includes('Devam Ediyor')) ? 'ring-2 ring-orange-500 scale-[1.02] bg-orange-50/30' : ''}`}
+                    active={activeTab === 'actions' && (filterStatus.includes('Açık') || filterStatus.includes('Devam Ediyor'))}
+                    onClick={() => { resetFilters(); setActiveTab('actions'); setFilterStatus(['Açık', 'Devam Ediyor']); }}
                 />
-                <StatCard title="Gecikmiş Aksiyon" value={stats?.actions?.overdue || overdueActions.length} color="red" icon={<Clock size={20} />}
+                <StatCard title="Gecikmiş Aksiyon" value={stats?.actions?.overdue || overdueActions.length} tone="critical" icon={<Clock size={20} />}
                     infoTooltip="Hedef tarihi geçmiş olmasına rağmen henüz tamamlanmamış olan kalite iyileştirme planlarının sayısı."
-                    onClick={() => { setActiveTab('actions'); setFilterStatus(['Gecikmiş']); setFilterPriority([]); }}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${activeTab === 'actions' && filterStatus.includes('Gecikmiş') ? 'ring-2 ring-red-500 scale-[1.02] bg-red-50/30' : ''}`}
+                    active={activeTab === 'actions' && filterStatus.includes('Gecikmiş')}
+                    onClick={() => { resetFilters(); setActiveTab('actions'); setFilterStatus(['Gecikmiş']); }}
                 />
             </div>
 
@@ -474,7 +528,7 @@ function QualityAssurancePageContent() {
                     icon={<Calendar size={20} />}
                     title="Dış Değerlendirme Yaklaşıyor"
                     description={
-                        <>Bir sonraki zorunlu dış değerlendirmeye <strong>{eqaInfo.daysLeft} gün</strong> kaldı. (Planlanan: {eqaInfo.nextDate?.toLocaleDateString('tr-TR')})</>
+                        <>Bir sonraki zorunlu dış değerlendirmeye <strong>{eqaInfo.daysLeft} gün</strong> kaldı. (Planlanan: {formatDate(eqaInfo.nextDate)})</>
                     }
                 />
             )}
@@ -605,9 +659,87 @@ function QualityAssurancePageContent() {
             {/* ==================== TAB: GENEL BAKIŞ ==================== */}
             {activeTab === 'overview' && (
                 <div className="space-y-6">
+                    {annualAssurance && (
+                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                            <SectionHeader
+                                title={`IIA GIAS 2024 (5 Alan / 15 İlke) & ${annualAssurance.year} Yıllık Güvence Özeti`}
+                                subtitle="Global Internal Audit Standards (2024) uyumluluğu ve yıllık iç denetim güvence görüşü"
+                                icon={Target}
+                                className="!mb-0 px-6 py-4 border-b border-gray-100 bg-white"
+                                rightContent={
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        isLoading={seedingGias}
+                                        leftIcon={<ListChecks size={15} />}
+                                        onClick={handleSeedGias2024}
+                                    >
+                                        IIA GIAS 2024 (15 İlke) Kontrol Listesini Yükle
+                                    </Button>
+                                }
+                            />
+                            <div className="p-6 space-y-5">
+                                <Alert
+                                    variant={
+                                        annualAssurance.assuranceOpinion === 'Tam Güvence'
+                                            ? 'success'
+                                            : annualAssurance.assuranceOpinion === 'Makul Güvence'
+                                                ? 'info'
+                                                : annualAssurance.assuranceOpinion === 'Sınırlı Güvence'
+                                                    ? 'warning'
+                                                    : 'error'
+                                    }
+                                    title={`Yıllık Güvence Görüşü: ${annualAssurance.assuranceOpinion}`}
+                                    description={`${annualAssurance.year} yılı kapsamında ${annualAssurance.metrics?.completedAudits ?? 0}/${annualAssurance.metrics?.totalAudits ?? 0} denetim tamamlandı, ${annualAssurance.metrics?.openCriticalFindings ?? 0} açık kritik bulgu, ${annualAssurance.metrics?.recurringFindings ?? 0} tekerrür eden bulgu mevcuttur. QAIP dosya gözden geçirme yeterlilik oranı: %${annualAssurance.metrics?.qaipPassRate ?? 100}.`}
+                                />
+
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <StatCard
+                                        title="Tamamlanan Denetim"
+                                        value={`${annualAssurance.metrics?.completedAudits ?? 0} / ${annualAssurance.metrics?.totalAudits ?? 0}`}
+                                        icon={CheckCircle}
+                                        color="emerald"
+                                    />
+                                    <StatCard
+                                        title="Tekerrür Eden Bulgu"
+                                        value={annualAssurance.metrics?.recurringFindings ?? 0}
+                                        icon={AlertTriangle}
+                                        color={(annualAssurance.metrics?.recurringFindings ?? 0) > 0 ? 'amber' : 'blue'}
+                                    />
+                                    <StatCard
+                                        title="QAIP Yeterlilik Oranı"
+                                        value={`%${annualAssurance.metrics?.qaipPassRate ?? 100}`}
+                                        icon={BarChart3}
+                                        color={(annualAssurance.metrics?.qaipPassRate ?? 100) >= 85 ? 'emerald' : 'amber'}
+                                    />
+                                    <StatCard
+                                        title="Aktif GIAS 2024 İlkesi"
+                                        value={`${annualAssurance.metrics?.giasSeededCount ?? 0} / 15`}
+                                        icon={ListChecks}
+                                        color="purple"
+                                    />
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                                    {(annualAssurance.domains || []).map((d: any) => (
+                                        <div key={d.domain} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <Badge variant={d.status === 'Uyumlu' ? 'success' : 'warning'} size="sm">
+                                                    {d.status}
+                                                </Badge>
+                                                <span className="text-[11px] text-slate-500 tabular-nums">{d.checklistPrinciplesCount} ilke</span>
+                                            </div>
+                                            <div className="font-bold text-xs text-slate-900">{d.domain}</div>
+                                            <p className="text-[11px] text-slate-600 leading-relaxed">{d.desc}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Uyum Kontrol Listesi */}
-                    <div className="card !p-0 overflow-hidden">
+                    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                         <SectionHeader
                             title="Kalite Uyum Durumu"
                             subtitle="Uluslararası İç Denetim Standartları (IIA) kalite güvence uyum özeti"
@@ -662,8 +794,8 @@ function QualityAssurancePageContent() {
                                 </div>
                                 <p className="text-sm text-gray-500">
                                     {eqaInfo.status === 'NOT_FOUND' ? 'Henüz dış değerlendirme kaydı bulunmamaktadır.' :
-                                     eqaInfo.status === 'OVERDUE' ? `KRİTİK: Süre doldu! (Hedef: ${eqaInfo.nextDate?.toLocaleDateString('tr-TR')})` :
-                                     `Sonraki dış değerlendirme: ${eqaInfo.nextDate?.toLocaleDateString('tr-TR')} (${eqaInfo.daysLeft} Gün Kaldı)`}
+                                     eqaInfo.status === 'OVERDUE' ? `KRİTİK: Süre doldu! (Hedef: ${formatDate(eqaInfo.nextDate)})` :
+                                     `Sonraki dış değerlendirme: ${formatDate(eqaInfo.nextDate)} (${eqaInfo.daysLeft} Gün Kaldı)`}
                                 </p>
                             </div>
                         </div>
@@ -672,7 +804,7 @@ function QualityAssurancePageContent() {
 
                     {/* Gecikmiş Aksiyonlar Uyarısı */}
                     {overdueActions.length > 0 && (
-                        <div className="card border-l-4 border-l-red-500">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 border-l-4 border-l-red-500">
                             <h3 className="font-semibold flex items-center gap-2 mb-3 text-red-700">
                                 <Clock size={20} />
                                 Gecikmiş İyileştirme Aksiyonları ({overdueActions.length})
@@ -697,7 +829,7 @@ function QualityAssurancePageContent() {
 
             {/* ==================== TAB: PERFORMANS METRİKLERİ ==================== */}
             {activeTab === 'metrics' && (
-                <div className="card !p-0 overflow-hidden">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                     <SectionHeader
                         title="Performans Metrikleri (KPI)"
                         subtitle="Otomatik hesaplanan ve manuel izlenen kalite güvence performans göstergeleri"
@@ -971,7 +1103,7 @@ function QualityAssurancePageContent() {
                         <div className="bg-purple-50 p-4 rounded-xl border border-purple-100 space-y-4">
                             <h4 className="text-sm font-semibold text-purple-800">Dış Değerlendirici Yetkinlik Bilgileri</h4>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <FormInput label="Unvanı" type="text" value={assessmentForm.assessorTitle} onChange={e => setAssessmentForm({ ...assessmentForm, assessorTitle: e.target.value })} />
+                                <FormInput label="Ünvanı" type="text" value={assessmentForm.assessorTitle} onChange={e => setAssessmentForm({ ...assessmentForm, assessorTitle: e.target.value })} />
                                 <FormInput label="Sertifikaları" type="text" value={assessmentForm.assessorCertifications} onChange={e => setAssessmentForm({ ...assessmentForm, assessorCertifications: e.target.value })} placeholder="Örn: CIA, CISA, CRMA" />
                             </div>
                             <FormTextarea label="Mesleki Deneyim Özeti" rows={2} value={assessmentForm.assessorExperience} onChange={e => setAssessmentForm({ ...assessmentForm, assessorExperience: e.target.value })} />

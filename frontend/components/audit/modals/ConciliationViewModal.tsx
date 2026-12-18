@@ -3,6 +3,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import React, { useEffect, useState } from 'react';
 import { MessageSquare, FileText, Target, AlertCircle, Calendar, User, Search, CheckCircle, XCircle, Send } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import DateDisplay from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { auditApi, Finding } from '@/lib/audit-api';
@@ -132,6 +133,7 @@ export default function ConciliationViewModal({ isOpen, onClose, selectedItem, o
             onClose={onClose}
             title={`${selectedItem.findingId} - Mutabakat Detayı`}
             size="xl"
+            footer={<ModalFooter onCancel={onClose} cancelText="Kapat" />}
         >
             {loading ? (
                 <div className="py-12">
@@ -143,7 +145,7 @@ export default function ConciliationViewModal({ isOpen, onClose, selectedItem, o
                     <div className="flex flex-col gap-4">
                         <div className="flex items-center justify-between">
                             <StatusBadge type="status" value={selectedItem.status} />
-                            <span className="text-xs text-gray-500 font-mono">{selectedItem.findingId}</span>
+                            <span className="text-xs text-gray-500 tabular-nums">{selectedItem.findingId}</span>
                         </div>
 
                         <h4 className="font-bold text-lg text-gray-900 leading-snug">{selectedItem.findingTitle}</h4>
@@ -265,7 +267,7 @@ export default function ConciliationViewModal({ isOpen, onClose, selectedItem, o
                                     <Send size={16} /> Birim Yanıtını Değerlendir
                                 </h5>
                                 <FormTextarea
-                                    className="form-input resize-none"
+                                    className="resize-none"
                                     rows={3}
                                     placeholder="Yanıtı yeterli bulmadığınız durumlar için açıklama yazarak geri gönderebilirsiniz..."
                                     value={replyText}

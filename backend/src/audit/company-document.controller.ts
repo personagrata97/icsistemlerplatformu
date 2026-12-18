@@ -20,6 +20,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { CompanyDocumentService } from './company-document.service';
+import { buildContentDisposition } from '../common/file-disposition.util';
 
 @Controller('audit/company-documents')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -94,7 +95,7 @@ export class CompanyDocumentController {
         const stream = fs.createReadStream(fileInfo.fullPath);
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Content-Type', fileInfo.mimeType || 'application/octet-stream');
-        res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(fileInfo.originalFileName)}`);
+        res.setHeader('Content-Disposition', buildContentDisposition(fileInfo.originalFileName, 'attachment'));
         stream.pipe(res);
     }
 

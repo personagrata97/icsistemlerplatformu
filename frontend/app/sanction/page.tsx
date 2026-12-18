@@ -66,15 +66,42 @@ function SanctionDashboardPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Yaptırım Taraması ve MASAK Uyum Kokpiti"
+                title="Yaptırım Taraması ve MASAK Uyum Paneli"
                 subtitle="MASAK (5549/6415/7262), Resmî Gazete, OFAC ve BM Listeleri Canlı Uyum Takibi"
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Toplam Taranan Portföy" value={(stats.totalCustomers ?? 0).toLocaleString('tr-TR')} color="blue" icon={<Shield size={20} />} />
-                <StatCard title="Kritik Eşleşme Uyarısı" value={stats.criticalMatches ?? 0} color="red" icon={<AlertTriangle size={20} />} />
-                <StatCard title="İncelemedeki Kayıtlar" value={stats.inReviewMatches ?? 0} color="yellow" icon={<Search size={20} />} />
-                <StatCard title="Aktif Yaptırım Listeleri" value={stats.activeLists ?? 0} color="green" icon={<Database size={20} />} />
+                <StatCard
+                    title="Toplam Taranan Portföy"
+                    value={(stats.totalCustomers ?? 0).toLocaleString('tr-TR')}
+                    color="blue"
+                    icon={<Shield size={20} />}
+                    active={statusFilter === 'ALL' && listFilter === 'ALL'}
+                    onClick={() => { setStatusFilter('ALL'); setListFilter('ALL'); }}
+                />
+                <StatCard
+                    title="Kritik Eşleşme Uyarısı"
+                    value={stats.criticalMatches ?? 0}
+                    color="red"
+                    icon={<AlertTriangle size={20} />}
+                    active={statusFilter === 'ACIK'}
+                    onClick={() => setStatusFilter(statusFilter === 'ACIK' ? 'ALL' : 'ACIK')}
+                />
+                <StatCard
+                    title="İncelemedeki Kayıtlar"
+                    value={stats.inReviewMatches ?? 0}
+                    color="yellow"
+                    icon={<Search size={20} />}
+                    active={statusFilter === 'INCELEMEDE'}
+                    onClick={() => setStatusFilter(statusFilter === 'INCELEMEDE' ? 'ALL' : 'INCELEMEDE')}
+                />
+                <StatCard
+                    title="Aktif Yaptırım Listeleri"
+                    value={stats.activeLists ?? 0}
+                    color="green"
+                    icon={<Database size={20} />}
+                    href="/sanction/lists"
+                />
             </div>
 
             <PageToolbar

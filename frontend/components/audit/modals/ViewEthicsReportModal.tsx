@@ -12,6 +12,7 @@ import { Edit2, CheckCircle, MessageSquare, AlertTriangle, FileText, Link2, User
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import Timeline from '@/components/ui/Timeline';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import Button from '@/components/ui/Button';
 import Switch from '@/components/ui/Switch';
@@ -127,9 +128,10 @@ export default function ViewEthicsReportModal({
     const [message, setMessage] = useState('');
 
     const activeReport = fullReport || report;
-    const isCurrentUserAssignee = activeReport?.assigneeId === user?.id;
-    const isConflictDeclared = !!activeReport?.assigneeConflictDeclared;
-    const isConflictRequiredAndNotDeclared = loading || (isCurrentUserAssignee && !isConflictDeclared);
+    const isCurrentUserAssignee = Boolean(user?.id && activeReport?.assigneeId === user.id);
+    const isConflictDeclared = Boolean(activeReport?.assigneeConflictDeclared);
+    const isConflictRequiredAndNotDeclared = !loading && Boolean(fullReport) && isCurrentUserAssignee && !isConflictDeclared;
+    const isActionLocked = loading || isConflictRequiredAndNotDeclared;
     const canManageEthics =
         hasRole('ADMIN') ||
         hasRole('SUPER_ADMIN') ||
@@ -317,12 +319,12 @@ export default function ViewEthicsReportModal({
 
     // Source translation map
     const sourceMap: Record<string, string> = {
-        'Public Web': 'Açık Web',
-        'Internal Portal': 'İç Portal',
-        'E-posta': 'E-posta',
-        'Yüz Yüze': 'Yüz Yüze',
-        'Web Form': 'Web Formu',
-        'Manuel Giriş': 'Manuel Giriş',
+ 'Public Web': 'Açık Web',
+ 'Internal Portal': 'İç Portal',
+ 'E-posta': 'E-posta',
+ 'Yüz Yüze': 'Yüz Yüze',
+ 'Web Form': 'Web Formu',
+ 'Manuel Giriş': 'Manuel Giriş',
     };
 
     if (!isOpen || !report) return null;
@@ -354,15 +356,15 @@ export default function ViewEthicsReportModal({
                         </div>
                         <span className="text-xl font-bold text-gray-800">
                             {{
-                                'Cikar': 'Çıkar Çatışması',
-                                'Soruşturma': 'Soruşturma',
-                                'Inceleme': 'İnceleme',
-                                'Diger': 'Diğer'
+ 'Cikar': 'Çıkar Çatışması',
+ 'Soruşturma': 'Soruşturma',
+ 'Inceleme': 'İnceleme',
+ 'Diger': 'Diğer'
                             }[report.type] || report.type}
                         </span>
                     </div>
                     {report.trackingCode && (
-                        <span className="text-xs text-gray-400 font-mono pl-11">Takip Kodu: {report.trackingCode}</span>
+                        <span className="text-xs text-gray-400 tabular-nums pl-11">Takip Kodu: {report.trackingCode}</span>
                     )}
                 </div>
             }
@@ -373,7 +375,7 @@ export default function ViewEthicsReportModal({
                         <Button onClick={onClose} variant="secondary">İptal</Button>
                         <Button
                             onClick={handleClose}
-                            disabled={processing || isConflictRequiredAndNotDeclared || !outcome || !closingSummary.trim()}
+                            disabled={processing || isActionLocked || !outcome || !closingSummary.trim()}
                             variant="primary"
                             className="px-6 hover:bg-green-700 bg-green-600 border-none shadow-green-900/10"
                             isLoading={processing}
@@ -407,7 +409,7 @@ export default function ViewEthicsReportModal({
                         )}
                         {canManageEthics && activeReport?.status === 'Yeni' && (
                             <Button
-                                disabled={isConflictRequiredAndNotDeclared}
+                                disabled={isActionLocked}
                                 onClick={() => {
                                     onStatusChange(activeReport, 'İnceleniyor');
                                     onClose();
@@ -419,7 +421,7 @@ export default function ViewEthicsReportModal({
                         )}
                         {activeReport?.status === 'İnceleniyor' && (canManageEthics || isCurrentUserAssignee) && (
                             <Button
-                                disabled={isConflictRequiredAndNotDeclared}
+                                disabled={isActionLocked}
                                 onClick={() => setActiveTab('close')}
                                 className="bg-green-600 hover:bg-green-700 text-white px-6 shadow-sm"
                             >
@@ -725,9 +727,8 @@ export default function ViewEthicsReportModal({
                 {activeTab === 'history' && (
                     <div className="space-y-8 py-4">
                         {loading ? (
-                            <div className="flex flex-col items-center justify-center py-12 text-gray-400">
-                                <div className="h-8 w-8 border-4 border-gray-100 border-t-primary rounded-full animate-spin mb-4" />
-                                <p className="text-sm font-medium">Süreç geçmişi yükleniyor...</p>
+                            <div className="flex flex-col items-center justify-center py-12">
+                                <LoadingSpinner size="md" text="Süreç geçmişi yükleniyor..." />
                             </div>
                         ) : (
                             <div className="relative pl-0">
@@ -803,8 +804,7 @@ export default function ViewEthicsReportModal({
                                                 handleSendMessage();
                                             }
                                         }
-                                    }}
-                                    className="form-input flex-1 h-[46px] min-h-[46px] max-h-[100px] resize-none rounded-xl text-sm py-3 border-gray-200 focus:border-primary focus:ring-primary/20"
+                                    }} className="flex-1 h-[46px] min-h-[46px] max-h-[100px] resize-none rounded-xl text-sm py-3 border-gray-200 focus:border-primary focus:ring-primary/20"
                                     placeholder="Mesajınızı yazınız..."
                                 />
                                 <Tooltip content="Gönder">
@@ -911,8 +911,7 @@ export default function ViewEthicsReportModal({
                             {/* Add New Note - Same style as Messages */}
                             <div className="flex gap-2 items-center">
                                 <FormTextarea
-                                    id="investigation-notes"
-                                    className="form-input flex-1 h-12 min-h-[48px] resize-none rounded-lg text-sm py-3"
+                                    id="investigation-notes" className="flex-1 h-12 min-h-[48px] resize-none rounded-lg text-sm py-3"
                                     placeholder="Yeni not ekleyiniz..."
                                 />
                                 <Button
@@ -1011,11 +1010,9 @@ export default function ViewEthicsReportModal({
                                 />
 
                                 <div>
-                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kapanış Özeti *</label>
-                                    <FormTextarea
+                                    <FormTextarea label="Kapanış Özeti" required
                                         value={closingSummary}
-                                        onChange={(e) => setClosingSummary(e.target.value)}
-                                        className="form-input w-full h-24 resize-none text-sm"
+                                        onChange={(e) => setClosingSummary(e.target.value)} className="w-full h-24 resize-none text-sm"
                                         placeholder="İnceleme bulgularını ve sonucu özetleyiniz..."
                                     />
                                 </div>
@@ -1043,30 +1040,26 @@ export default function ViewEthicsReportModal({
                                                     placeholder="Seçiniz..."
                                                 />
                                                 <div>
-                                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Karar No / Referans</label>
-                                                    <FormInput
+                                                    <FormInput label="Karar No / Referans"
                                                         type="text"
                                                         value={disciplinaryActionDetails.split('|')[1] || ''}
                                                         onChange={(e) => {
                                                             const parts = disciplinaryActionDetails.split('|');
                                                             parts[1] = e.target.value;
                                                             setDisciplinaryActionDetails(parts.join('|'));
-                                                        }}
-                                                        className="form-input w-full text-sm"
+                                                        }} className="w-full text-sm"
                                                         placeholder="örn: DK-2026-0042"
                                                     />
                                                 </div>
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
-                                                <FormTextarea
+                                                <FormTextarea label="Açıklama"
                                                     value={disciplinaryActionDetails.split('|')[2] || ''}
                                                     onChange={(e) => {
                                                         const parts = disciplinaryActionDetails.split('|');
                                                         parts[2] = e.target.value;
                                                         setDisciplinaryActionDetails(parts.join('|'));
-                                                    }}
-                                                    className="form-input w-full h-20 text-sm resize-none"
+                                                    }} className="w-full h-20 text-sm resize-none"
                                                     placeholder="Disiplin işlemi hakkında detay..."
                                                 />
                                             </div>

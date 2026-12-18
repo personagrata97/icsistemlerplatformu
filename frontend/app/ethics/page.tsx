@@ -299,7 +299,7 @@ export default function PublicEthicsPortalPage() {
                         <div className="bg-slate-50 p-5 rounded-xl border border-dashed border-slate-300 mb-6">
                             <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-2.5">Takip Kodunuz</p>
                             <div className="flex items-center justify-center gap-2.5 flex-wrap sm:flex-nowrap">
-                                <div className="text-xl sm:text-2xl font-mono tabular-nums font-bold text-primary tracking-wider select-all break-all">
+                                <div className="text-xl sm:text-2xl tabular-nums font-bold text-primary tracking-wider select-all break-all">
                                     {trackingResult}
                                 </div>
                                 <Tooltip content="Kodu Kopyala">
@@ -498,10 +498,9 @@ export default function PublicEthicsPortalPage() {
 
                         <form onSubmit={handleQuery} className="space-y-5">
                             <div className="text-left">
-                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Takip Kodunuz</label>
-                                <FormInput
+                                <FormInput label="Takip Kodunuz"
                                     type="text"
-                                    className="w-full h-11 text-center text-base font-mono tabular-nums font-bold tracking-wider rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-slate-800 bg-slate-50 transition-all placeholder:text-slate-400"
+                                    className="w-full h-11 text-center text-base tabular-nums font-bold tracking-wider rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-slate-800 bg-slate-50 transition-all placeholder:text-slate-400"
                                     placeholder="XXXX-XXXX-XXXX-XXXX"
                                     value={queryCode}
                                     onChange={(e: any) => setQueryCode(e.target.value)}
@@ -598,7 +597,7 @@ export default function PublicEthicsPortalPage() {
                             <div className="flex items-center gap-4 flex-wrap sm:flex-nowrap">
                                 <div className="bg-white px-5 py-2.5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
                                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Takip No:</span>
-                                    <span className="text-primary font-mono font-black text-lg">{reportDetails.trackingCode}</span>
+                                    <span className="text-primary tabular-nums font-black text-lg">{reportDetails.trackingCode}</span>
                                 </div>
                                 <div className="bg-primary text-white px-5 py-2.5 rounded-2xl text-[10px] font-black shadow-lg shadow-primary/20">
                                     {reportDetails.status || 'YENİ'}
@@ -659,13 +658,16 @@ export default function PublicEthicsPortalPage() {
                                                 <Paperclip size={10} className="text-slate-400 shrink-0" />
                                                 <span className="truncate max-w-[120px]">{file.name}</span>
                                                 <span className="text-[8px] text-slate-400 shrink-0">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
-                                                <button
+                                                <Button
                                                     type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    aria-label="Eki Kaldır"
                                                     onClick={() => handleRemoveChatFile(i)}
-                                                    className="text-slate-400 hover:text-red-500 rounded p-0.5 ml-1 transition-all"
+                                                    className="h-4 w-4 !p-0 text-slate-400 hover:text-red-500 ml-1"
                                                 >
                                                     <X size={10} />
-                                                </button>
+                                                </Button>
                                             </div>
                                         ))}
                                     </div>
@@ -675,14 +677,16 @@ export default function PublicEthicsPortalPage() {
                                     {/* Attachment button - Centralized Upload Modal */}
                                     <div className="shrink-0">
                                         <Tooltip content="Kanıt / Belge Ekle">
-                                            <button
+                                            <Button
                                                 type="button"
+                                                variant="secondary"
+                                                size="sm"
                                                 onClick={() => setIsChatUploadModalOpen(true)}
                                                 aria-label="Kanıt / Belge Ekle"
-                                                className="w-10 h-10 bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 hover:border-slate-300 rounded-xl cursor-pointer transition-all flex items-center justify-center shadow-sm active:scale-95"
+                                                className="w-10 h-10 !p-0 text-slate-500 rounded-xl"
                                             >
                                                 <Paperclip size={16} />
-                                            </button>
+                                            </Button>
                                         </Tooltip>
                                     </div>
 

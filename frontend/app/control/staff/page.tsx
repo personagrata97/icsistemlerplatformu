@@ -11,6 +11,8 @@ import { useToast } from '@/components/Toast';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 import FormInput from '@/components/ui/FormInput';
@@ -234,14 +236,28 @@ function ControlStaffPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="İç Kontrol Kadro Yönetimi" subtitle="İç Kontrol ve Uyum Müdürlüğü personel listesi, sicil, sertifika ve CPE kayıtları" />
+            <PageHeader title="İç Kontrol Kadro Yönetimi" subtitle="İç Kontrol ve Uyum Müdürlüğü personel listesi, sicil, sertifika ve eğitim kayıtları" />
             <ControlStaffTabs />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam Personel" value={staffMembers.length} icon={Users} color="blue" />
-                <StatCard title="Aktif Kadro" value={staffMembers.filter((m) => m.status === 'Aktif').length} icon={ShieldCheck} color="emerald" />
+                <StatCard
+                    title="Toplam Personel"
+                    value={staffMembers.length}
+                    icon={Users}
+                    color="blue"
+                    active={statusFilter.length === 0}
+                    onClick={() => setStatusFilter([])}
+                />
+                <StatCard
+                    title="Aktif Kadro"
+                    value={staffMembers.filter((m) => m.status === 'Aktif').length}
+                    icon={ShieldCheck}
+                    color="emerald"
+                    active={statusFilter.length === 1 && statusFilter[0] === 'Aktif'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Aktif' ? [] : ['Aktif'])}
+                />
                 <StatCard title="Toplam Sertifika" value={totalCerts} icon={Award} color="purple" />
-                <StatCard title="Toplam CPE Saati" value={`${totalCpe} Saat`} icon={Clock} color="amber" />
+                <StatCard title="Toplam Eğitim Saati" value={`${totalCpe} Saat`} icon={Clock} color="amber" />
             </div>
 
             <PageToolbar
@@ -254,7 +270,7 @@ function ControlStaffPageContent() {
                         data={staffMembers}
                         onClear={() => { setTitleFilter([]); setDeptFilter([]); setStatusFilter([]); setSearchTerm(''); }}
                         fields={[
-                            { id: 'title', label: 'Unvan', accessor: 'title', value: titleFilter, onChange: setTitleFilter },
+                            { id: 'title', label: 'Ünvan', accessor: 'title', value: titleFilter, onChange: setTitleFilter },
                             { id: 'department', label: 'Birim', accessor: 'department', value: deptFilter, onChange: setDeptFilter },
                             { id: 'status', label: 'Durum', accessor: 'status', value: statusFilter, onChange: setStatusFilter },
                         ]}
@@ -272,7 +288,7 @@ function ControlStaffPageContent() {
             ) : (
                 <DataTable
                     columns={[
-                        { key: 'registrationNumber', header: 'Sicil No', width: '120px', render: (item: ControlStaffMember) => <CodeBadge code={item.registrationNumber} /> },
+                        { key: 'registrationNumber', header: 'Sicil No', width: '120px', render: (item: ControlStaffMember) => <CodeBadge code={item.registrationNumber}/> },
                         { key: 'displayName', header: 'Personel', sortable: true, render: (item: ControlStaffMember) => <PersonCell name={item.displayName} title={item.title} /> },
                         { key: 'department', header: 'Birim', render: (item: ControlStaffMember) => <UnitBadge name={item.department} /> },
                         { key: 'phone', header: 'İletişim', render: (item: ControlStaffMember) => (
@@ -281,7 +297,7 @@ function ControlStaffPageContent() {
                                 <div className="text-slate-500 text-[11px]">{formatPhone(item.phone)}</div>
                             </div>
                         ) },
-                        { key: 'cpeHours', header: 'CPE', width: '90px', render: (item: ControlStaffMember) => <span className="tabular-nums text-xs font-bold text-slate-800">{item.cpeHours}s</span> },
+                        { key: 'cpeHours', header: 'Eğitim', width: '90px', render: (item: ControlStaffMember) => <span className="tabular-nums text-xs font-bold text-slate-800">{item.cpeHours}s</span> },
                         { key: 'status', header: 'Durum', width: '110px', render: (item: ControlStaffMember) => <StatusBadge value={item.status} type="status" /> },
                         { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: ControlStaffMember) => (
                             <TableActions items={[
@@ -296,20 +312,31 @@ function ControlStaffPageContent() {
                     hasActiveFilters={titleFilter.length > 0 || deptFilter.length > 0 || statusFilter.length > 0}
                     onClearFilters={() => { setTitleFilter([]); setDeptFilter([]); setStatusFilter([]); setSearchTerm(''); }}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
 
-            <Modal isOpen={!!selectedStaff} onClose={() => setSelectedStaff(null)} title={selectedStaff ? `Personel Profili — ${selectedStaff.displayName}` : ''} size="md">
+            <Modal
+                isOpen={!!selectedStaff}
+                onClose={() => setSelectedStaff(null)}
+                title={selectedStaff ? `Personel Profili - ${selectedStaff.displayName}` : ''}
+                size="md"
+                footer={<ModalFooter onCancel={() => setSelectedStaff(null)} cancelText="Kapat" />}
+            >
                 {selectedStaff && (
                     <div className="space-y-3 text-xs">
-                        <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                            <div><span className="text-slate-500 block">Sicil No</span><span className="font-bold text-slate-900">{selectedStaff.registrationNumber}</span></div>
-                            <div><span className="text-slate-500 block">Unvan</span><span className="font-bold text-slate-900">{selectedStaff.title}</span></div>
-                            <div><span className="text-slate-500 block">Birim</span><span className="font-bold text-slate-900">{selectedStaff.department}</span></div>
-                            <div><span className="text-slate-500 block">E-Posta</span><span className="font-bold text-slate-900">{selectedStaff.email}</span></div>
-                            <div><span className="text-slate-500 block">Telefon</span><span className="font-bold text-slate-900">{formatPhone(selectedStaff.phone)}</span></div>
-                            <div><span className="text-slate-500 block">CPE Saati</span><span className="font-bold text-slate-900">{selectedStaff.cpeHours} Saat</span></div>
-                        </div>
+                        <DetailMetaGrid
+                            columns={2}
+                            items={[
+                                { label: 'Sicil No', value: selectedStaff.registrationNumber },
+                                { label: 'Ünvan', value: selectedStaff.title },
+                                { label: 'Birim', value: selectedStaff.department },
+                                { label: 'E-Posta', value: selectedStaff.email },
+                                { label: 'Telefon', value: formatPhone(selectedStaff.phone) },
+                                { label: 'Eğitim Saati', value: `${selectedStaff.cpeHours} Saat` },
+                            ]}
+                        />
                         {selectedStaff.certificates.length > 0 && (
                             <div className="p-3 bg-white rounded-xl border border-slate-200">
                                 <span className="text-slate-500 block mb-1.5 font-medium">Mesleki Sertifikalar</span>
@@ -320,28 +347,37 @@ function ControlStaffPageContent() {
                                 </div>
                             </div>
                         )}
-                        <div className="flex justify-end pt-2 border-t"><Button variant="secondary" onClick={() => setSelectedStaff(null)}>Kapat</Button></div>
                     </div>
                 )}
             </Modal>
 
-            <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title={editingStaff ? 'Personel Bilgilerini Düzenle' : 'Yeni İç Kontrol Personeli'} size="lg">
-                <form onSubmit={handleSave} className="space-y-4">
+            <Modal
+                isOpen={isAddModalOpen}
+                onClose={() => setIsAddModalOpen(false)}
+                title={editingStaff ? 'Personel Bilgilerini Düzenle' : 'Yeni İç Kontrol Personeli'}
+                size="lg"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setIsAddModalOpen(false)}
+                        submitType="submit"
+                        submitForm="control-staff-form"
+                        submitText={saving ? 'Kaydediliyor...' : 'Kaydet'}
+                        loading={saving}
+                    />
+                }
+            >
+                <form id="control-staff-form" onSubmit={handleSave} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <FormInput label="Ad Soyad" required value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
                         {!editingStaff && (
                             <FormInput label="Kullanıcı Adı" placeholder="Örn: zeynep_kontrol" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
                         )}
-                        <CustomSelect label="Unvan" options={CONTROL_TITLES.map((t) => ({ value: t, label: t }))} value={form.title} onChange={(val) => setForm({ ...form, title: val as string })} />
+                        <CustomSelect label="Ünvan" options={CONTROL_TITLES.map((t) => ({ value: t, label: t }))} value={form.title} onChange={(val) => setForm({ ...form, title: val as string })} />
                         <CustomSelect label="Birim" options={CONTROL_DEPARTMENTS.map((d) => ({ value: d, label: d }))} value={form.department} onChange={(val) => setForm({ ...form, department: val as string })} />
                         <FormInput label="Kurumsal E-Posta" placeholder="ad.soyad@emlakkatilimtfs.com.tr" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
                         <FormInput label="Telefon" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
                         <FormInput label="Sicil No" value={form.registrationNumber} onChange={(e) => setForm({ ...form, registrationNumber: e.target.value })} />
                         <FormInput label="Sertifikalar (virgülle ayırın)" value={form.certificatesText} onChange={(e) => setForm({ ...form, certificatesText: e.target.value })} />
-                    </div>
-                    <div className="flex justify-end gap-2 pt-3 border-t">
-                        <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)}>İptal</Button>
-                        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</Button>
                     </div>
                 </form>
             </Modal>

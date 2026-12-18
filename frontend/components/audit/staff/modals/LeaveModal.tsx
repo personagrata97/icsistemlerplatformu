@@ -122,16 +122,14 @@ const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onSave, initia
                     </FormField>
                 </div>
 
-                <div className="form-group">
-                    <FormTextarea
-                        label="Açıklama (Opsiyonel)"
-                        value={leaveForm.description || ''}
-                        onChange={e => setLeaveForm({ ...leaveForm, description: e.target.value })}
-                        disabled={isViewMode}
-                        placeholder="İzin detayları, acil durumda ulaşılacak telefon vb."
-                        className="min-h-[80px]"
-                    />
-                </div>
+                <FormTextarea
+                    label="Açıklama (Opsiyonel)"
+                    value={leaveForm.description || ''}
+                    onChange={e => setLeaveForm({ ...leaveForm, description: e.target.value })}
+                    disabled={isViewMode}
+                    placeholder="İzin detayları, acil durumda ulaşılacak telefon vb."
+                    className="min-h-[80px]"
+                />
             </form>
         </Modal>
     );

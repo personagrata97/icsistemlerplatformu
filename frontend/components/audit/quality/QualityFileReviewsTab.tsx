@@ -14,7 +14,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
-import { getAuditCode } from '@/lib/audit-utils';
+import { getAuditCode, formatDate } from '@/lib/audit-utils';
 
 interface QualityFileReviewsTabProps {
     onRefreshNeeded?: () => void;
@@ -176,12 +176,15 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                 <div className="space-y-6 animate-in fade-in duration-300">
                     <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
                         <div>
-                            <button
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => setActiveReview(null)}
-                                className="text-xs text-primary hover:underline font-semibold flex items-center gap-1 mb-1"
+                                className="!h-auto !px-0 !py-0.5 text-xs text-primary hover:bg-transparent hover:underline font-semibold mb-1"
                             >
                                 ← Gözden Geçirme Listesine Dön
-                            </button>
+                            </Button>
                             <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                                 <FileText className="text-primary" size={22} />
                                 {activeReview.audit?.title || 'Denetim Gözden Geçirme'} ({activeReview.audit?.auditCode})
@@ -253,10 +256,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
 
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                         <div>
-                                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                                                Tespit / Gözlem Notu
-                                                            </label>
-                                                            <FormTextarea
+                                                            <FormTextarea label="Tespit / Gözlem Notu"
                                                                 rows={2}
                                                                 value={st.bulgu}
                                                                 onChange={e => setItemStates({
@@ -306,7 +306,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                 </div>
             ) : (
                 /* Reviews List View */
-                <div className="card !p-0 overflow-hidden">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                     <SectionHeader
                         title="Tamamlanmış Denetim Dosyası Gözden Geçirmeleri"
                         subtitle="Kurum İçi Kalite Güvence ve Denetim Standartlarına göre tamamlanmış denetimlerin dosya bazlı kalite kontrolü"
@@ -348,7 +348,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                                             </div>
                                             <div className="flex items-center gap-1.5">
                                                 <Clock size={14} className="text-slate-400" />
-                                                <span>Başlangıç: {new Date(rev.baslangicTarihi).toLocaleDateString('tr-TR')}</span>
+                                                <span>Başlangıç: {formatDate(rev.baslangicTarihi)}</span>
                                             </div>
                                         </div>
 
@@ -399,10 +399,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
             >
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Tamamlanmış Denetim Seçiniz *
-                        </label>
-                        <CustomSelect
+                        <CustomSelect label="Tamamlanmış Denetim Seçiniz"
                             value={selectedAuditId}
                             onChange={(val) => setSelectedAuditId(val as string)}
                             options={completedAudits.map(a => ({
@@ -414,10 +411,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Gözden Geçirme Türü *
-                        </label>
-                        <CustomSelect
+                        <CustomSelect label="Gözden Geçirme Türü"
                             value={reviewType}
                             onChange={(val) => setReviewType(val as string)}
                             options={[
@@ -453,10 +447,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
             >
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Genel Kalite Değerlendirme Sonucu *
-                        </label>
-                        <CustomSelect
+                        <CustomSelect label="Genel Kalite Değerlendirme Sonucu"
                             value={genelSonuc}
                             onChange={(val) => setGenelSonuc(val as string)}
                             options={[
@@ -468,10 +459,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Genel Sonuç Özeti ve Görüş
-                        </label>
-                        <FormTextarea
+                        <FormTextarea label="Genel Sonuç Özeti ve Görüş"
                             rows={4}
                             value={ozet}
                             onChange={e => setOzet(e.target.value)}

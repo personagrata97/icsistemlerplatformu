@@ -4,9 +4,11 @@ import React, { useState, useEffect } from 'react';
 import { ShieldAlert, X, Edit3, Info, Check } from 'lucide-react';
 import FormInput from '@/components/ui/FormInput';
 import Button from '@/components/ui/Button';
+import Badge from '@/components/ui/Badge';
 import Tooltip from '@/components/ui/Tooltip';
 import MoneyText from '@/components/ui/MoneyText';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import DataTable from '@/components/ui/DataTable';
 import { apiClient } from '@/lib/api-client';
 import { useToast } from '@/components/Toast';
@@ -102,9 +104,7 @@ export default function RiskLimitsModal({ isOpen, onClose, onSuccess }: RiskLimi
                 </div>
             }
             footer={
-                <div className="flex items-center justify-end w-full">
-                    <Button variant="secondary" onClick={onClose}>Kapat</Button>
-                </div>
+                <ModalFooter onCancel={onClose} cancelText="Kapat" />
             }
         >
             <div className="space-y-4">
@@ -131,7 +131,7 @@ export default function RiskLimitsModal({ isOpen, onClose, onSuccess }: RiskLimi
                             render: (limit: RiskLimit) => (
                                 <div>
                                     <div className="font-bold text-slate-900">{limit.kpi?.aciklama || limit.kpi_kodu}</div>
-                                    <div className="text-[10px] font-mono text-slate-400 font-bold uppercase mt-0.5">{limit.kpi_kodu}</div>
+                                    <div className="text-[10px] tabular-nums text-slate-400 font-bold uppercase mt-0.5">{limit.kpi_kodu}</div>
                                 </div>
                             )
                         },
@@ -140,13 +140,12 @@ export default function RiskLimitsModal({ isOpen, onClose, onSuccess }: RiskLimi
                             header: 'Seviye',
                             align: 'center' as const,
                             render: (limit: RiskLimit) => (
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black ${
-                                    limit.seviye === 'RED' || limit.seviye === 'KRITIK'
-                                        ? 'bg-red-50 text-red-700 border border-red-100'
-                                        : 'bg-amber-50 text-amber-700 border border-amber-100'
-                                }`}>
+                                <Badge
+                                    variant={limit.seviye === 'RED' || limit.seviye === 'KRITIK' ? 'danger' : 'warning'}
+                                    size="sm"
+                                >
                                     {limit.seviye === 'RED' || limit.seviye === 'KRITIK' ? 'Kritik / Kırmızı' : 'Yakın İzleme / Sarı'}
-                                </span>
+                                </Badge>
                             )
                         },
                         {
@@ -198,34 +197,40 @@ export default function RiskLimitsModal({ isOpen, onClose, onSuccess }: RiskLimi
                                 editingId === limit.id ? (
                                     <div className="flex items-center justify-center gap-1">
                                         <Tooltip content="Kaydet">
-                                            <button
+                                            <Button
+                                                variant="success"
+                                                size="sm"
                                                 onClick={() => handleSave(limit.id)}
                                                 disabled={savingId === limit.id}
-                                                className="p-1.5 bg-green-50 text-green-600 hover:bg-green-100 border border-green-200 rounded-lg transition-all"
+                                                className="!px-2 !h-7"
                                                 aria-label="Kaydet"
                                             >
                                                 <Check size={14} />
-                                            </button>
+                                            </Button>
                                         </Tooltip>
                                         <Tooltip content="Vazgeç">
-                                            <button
+                                            <Button
+                                                variant="secondary"
+                                                size="sm"
                                                 onClick={() => setEditingId(null)}
-                                                className="p-1.5 bg-gray-50 text-gray-500 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all"
+                                                className="!px-2 !h-7"
                                                 aria-label="Vazgeç"
                                             >
                                                 <X size={14} />
-                                            </button>
+                                            </Button>
                                         </Tooltip>
                                     </div>
                                 ) : (
                                     <Tooltip content="Düzenle">
-                                        <button
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
                                             onClick={() => handleEdit(limit)}
-                                            className="p-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-all flex items-center justify-center mx-auto"
+                                            className="!px-2.5 !h-7 mx-auto"
                                             aria-label="Düzenle"
                                         >
                                             <Edit3 size={14} />
-                                        </button>
+                                        </Button>
                                     </Tooltip>
                                 )
                             )

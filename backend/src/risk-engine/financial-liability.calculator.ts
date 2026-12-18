@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { RiskCalculationResult } from './risk-engine.types';
+import { resolveEffectiveEquity } from './balance-sheet.util';
 
 /**
  * Banka ve Dış Kaynaklı Mali Yükümlülük Sınırı Calculator
@@ -41,12 +42,16 @@ export class FinancialLiabilityCalculator {
             pozisyon = poz;
         }
 
-        // Şirket öz kaynağı (likidite pozisyonundan okunur; 6361 s. Kanun 100M TL asgari ödenmiş sermaye tabanı)
+        // Şirket öz kaynağı ve dış mali yükümlülük (gerçek bilanço verisi varsa önceliklidir; yoksa likidite pozisyonu yedeği)
+        const equityRes = await resolveEffectiveEquity(this.prisma);
         const likitToplam = pozisyon ? Number(pozisyon.nakit || 0) + Number(pozisyon.likit_varlik || 0) : 0;
-        const ozkaynak = Math.max(likitToplam, 100_000_000);
-        
-        // Dış kaynak borçlanma tutarı (gerçek pozisyon 0 ise 0 olarak kabul edilir; sahte %15 varsayımı yapılmaz)
-        const bankaBorclanmaTutar = pozisyon ? Number(pozisyon.kisa_vadeli_yukumluluk || 0) : 0;
+        const fallbackOzkaynak = Math.max(likitToplam, 100_000_000);
+        const ozkaynak = equityRes.kaynak === 'GERCEK_BILANCO' ? equityRes.ozkaynak : fallbackOzkaynak;
+
+        // Dış kaynak borçlanma tutarı
+        const bankaBorclanmaTutar = equityRes.kaynak === 'GERCEK_BILANCO' && equityRes.disMaliYukumluluk !== null
+            ? equityRes.disMaliYukumluluk
+            : (pozisyon ? Number(pozisyon.kisa_vadeli_yukumluluk || 0) : 0);
 
         const borclanmaOzkaynakOrani = ozkaynak > 0 ? (bankaBorclanmaTutar / ozkaynak) * 100 : 0;
 
@@ -68,6 +73,9 @@ export class FinancialLiabilityCalculator {
             detay: {
                 banka_borclanma_tutar: bankaBorclanmaTutar,
                 ozkaynak_tutar: ozkaynak,
+                ozkaynak_kaynagi: equityRes.kaynak,
+                bilanco_donemi: equityRes.donemTarihi,
+                eksik_veri_uyarisi: equityRes.eksikVeriUyarisi,
                 yasal_limit_orani: 30,
                 bddk_mesaji: mesaj,
                 mevzuat_dayanak: 'TFŞ Yönetmeliği m.6 (30/05/2025 değişikliği): Bankalardan sağlanan finansman tutarı öz kaynak tutarının %30’unu aşamaz.'

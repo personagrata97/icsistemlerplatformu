@@ -207,4 +207,18 @@ export class QualityController {
     completeReview(@Param('reviewId') reviewId: string, @Body() body: { genelSonuc: string, ozet?: string }, @Request() req: any) {
         return this.qualityService.completeReview(reviewId, body, req.user);
     }
+
+    // ==================== IIA GIAS 2024 ====================
+
+    @Post('seed-gias-2024')
+    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'AUDIT', action: 'MANAGE' })
+    seedGias2024(@Request() req: any) {
+        return this.qualityService.seedGias2024Checklist(req.user);
+    }
+
+    @Get('annual-assurance')
+    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    getAnnualAssurance(@Query('year') year?: string) {
+        return this.qualityService.getAnnualAssuranceSummary(year ? parseInt(year, 10) : undefined);
+    }
 }

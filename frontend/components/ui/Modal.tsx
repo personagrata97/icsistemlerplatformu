@@ -12,6 +12,9 @@ interface ModalProps {
     size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full';
     className?: string;
     hideCloseButton?: boolean;
+    isBusy?: boolean;
+    allowBackgroundDismiss?: boolean;
+    onBackgroundDismiss?: () => void;
 }
 
 export default function Modal({
@@ -22,13 +25,25 @@ export default function Modal({
     footer,
     size = 'md',
     className = '',
-    hideCloseButton = false
+    hideCloseButton = false,
+    isBusy = false,
+    allowBackgroundDismiss = false,
+    onBackgroundDismiss,
 }: ModalProps) {
     const modalRef = useRef<HTMLDivElement>(null);
+    const canDismiss = !hideCloseButton && (!isBusy || allowBackgroundDismiss);
+
+    const handleAttemptClose = React.useCallback(() => {
+        if (!canDismiss) return;
+        if (isBusy && allowBackgroundDismiss) {
+            onBackgroundDismiss?.();
+        }
+        onClose();
+    }, [canDismiss, isBusy, allowBackgroundDismiss, onBackgroundDismiss, onClose]);
 
     useEffect(() => {
         const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !hideCloseButton) onClose();
+            if (e.key === 'Escape' && canDismiss) handleAttemptClose();
         };
 
         if (isOpen) {
@@ -40,7 +55,7 @@ export default function Modal({
             document.removeEventListener('keydown', handleEscape);
             document.body.style.overflow = 'unset';
         };
-    }, [isOpen, onClose, hideCloseButton]);
+    }, [isOpen, canDismiss, handleAttemptClose]);
 
     if (!isOpen) return null;
 
@@ -58,12 +73,12 @@ export default function Modal({
             className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
             role="dialog"
             aria-modal="true"
-            onClick={!hideCloseButton ? onClose : undefined}
+            onClick={canDismiss ? handleAttemptClose : undefined}
         >
             {/* Modal Overlay / Backdrop */}
             <div
                 className="absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity duration-300"
-                onClick={!hideCloseButton ? onClose : undefined}
+                onClick={canDismiss ? handleAttemptClose : undefined}
                 aria-hidden="true"
             />
 
@@ -84,10 +99,16 @@ export default function Modal({
                         {title}
                     </h3>
                     {!hideCloseButton && (
-                        <Tooltip content="Kapat" position="top">
+                        <Tooltip content={canDismiss ? (isBusy ? 'Arka Plana Al' : 'Kapat') : 'İşlem devam ediyor'} position="top">
                             <button
-                                onClick={onClose}
-                                className="p-2 text-gray-400 bg-gray-50 hover:bg-red-50 hover:text-red-600 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-red-500/10 shadow-sm"
+                                type="button"
+                                disabled={!canDismiss}
+                                onClick={handleAttemptClose}
+                                className={`p-2 rounded-full transition-all focus:outline-none shadow-sm ${
+                                    canDismiss
+                                        ? 'text-gray-400 bg-gray-50 hover:bg-red-50 hover:text-red-600 focus:ring-2 focus:ring-red-500/10'
+                                        : 'text-gray-300 bg-gray-50 cursor-not-allowed opacity-60'
+                                }`}
                                 aria-label="Kapat"
                             >
                                 <X size={20} />

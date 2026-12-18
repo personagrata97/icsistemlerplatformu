@@ -217,5 +217,82 @@ export const riskApi = {
         });
         if (!res.ok) throw await parseApiError(res, 'Uyarı kapatılamadı.');
         return res.json();
+    },
+
+    async getLiquidityPositions(days: number = 30) {
+        const res = await fetch(`${API_BASE_URL}/risk/liquidity-positions?days=${days}`, {
+            headers: getHeaders(),
+        });
+        if (!res.ok) throw await parseApiError(res, 'Likidite pozisyonları alınamadı.');
+        return res.json();
+    },
+
+    async saveLiquidityPosition(payload: {
+        tarih: string;
+        nakit: number;
+        likit_varlik: number;
+        kisa_vadeli_yukumluluk: number;
+        teslimat_yukumlulugu_30gun: number;
+    }) {
+        const res = await fetch(`${API_BASE_URL}/risk/liquidity-positions`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw await parseApiError(res, 'Likidite pozisyonu kaydedilemedi.');
+        return res.json();
+    },
+
+    async deleteLiquidityPosition(id: string) {
+        const res = await fetch(`${API_BASE_URL}/risk/liquidity-positions/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: getHeaders(),
+        });
+        if (!res.ok) throw await parseApiError(res, 'Likidite pozisyonu silinemedi.');
+        return res.json();
+    },
+
+    async getBddkLyoReport() {
+        const res = await fetch(`${API_BASE_URL}/risk/bddk-export/lyo`, {
+            headers: getHeaders(),
+        });
+        if (!res.ok) throw await parseApiError(res, 'BDDK LYO raporu alınamadı.');
+        return res.json();
+    },
+
+    async getBalanceSheet() {
+        const res = await fetch(`${API_BASE_URL}/risk/balance-sheet`, {
+            headers: getHeaders(),
+        });
+        if (!res.ok) throw await parseApiError(res, 'Bilanço ve öz kaynak verileri alınamadı.');
+        return res.json();
+    },
+
+    async saveBalanceSheet(payload: {
+        donemTarihi: string;
+        odenmisSermaye: number;
+        yedekAkceler: number;
+        gecmisYilKarZarar: number;
+        donemNetKarZarar: number;
+        sermayeBenzeriKrediler: number;
+        indirimKalemleri: number;
+        tasarrufFonHavuzu: number;
+        bankaVeDisMaliYukumluluk: number;
+    }) {
+        const res = await fetch(`${API_BASE_URL}/risk/balance-sheet`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw await parseApiError(res, 'Bilanço ve öz kaynak verisi kaydedilemedi.');
+        return res.json();
+    },
+
+    async compareScenarios() {
+        const res = await fetch(`${API_BASE_URL}/risk/scenarios/compare`, {
+            headers: getHeaders(),
+        });
+        if (!res.ok) throw await parseApiError(res, 'Karşılaştırmalı stres testi verileri alınamadı.');
+        return res.json();
     }
 };

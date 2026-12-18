@@ -237,4 +237,28 @@ export const controlApi = {
         });
         return handleResponse(res);
     },
+
+    seedTfsLibrary: async () => {
+        const res = await fetch(`${API_BASE_URL}/control/seed-tfs-library`, {
+            method: 'POST',
+            headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
+
+    getCosoRcsaMatrix: async () => {
+        const res = await fetch(`${API_BASE_URL}/control/coso-rcsa`, {
+            headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
+
+    updateControlCosoKci: async (id: string, payload: any) => {
+        const res = await fetch(`${API_BASE_URL}/control/inventory/${encodeURIComponent(id)}/coso-kci`, {
+            method: 'PUT',
+            headers: getHeaders(),
+            body: JSON.stringify(payload),
+        });
+        return handleResponse(res);
+    },
 };

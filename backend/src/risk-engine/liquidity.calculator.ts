@@ -35,8 +35,13 @@ export class LiquidityCalculator {
         // Nakit Çıkış Kalemleri (Borçlar)
         let kisaVadeliCikis = Number(pozisyon.kisa_vadeli_yukumluluk);
         
-        // 30 Günlük Teslimat Çıkış Yükümlülüğü
-        let teslimatCikis = await this.deliveryLiabilityCalculator.calculateTotalLiability(params);
+        // 30 Günlük Tahsisat / Teslimat Çıkış Yükümlülüğü:
+        // Pozisyon kaydında doğrudan girilmiş 30 günlük teslimat yükümlülüğü varsa onu kullan,
+        // yoksa sözleşme portföyündeki planlanan tahsisatlardan hesapla.
+        const pozisyonTeslimatCikis = Number(pozisyon.teslimat_yukumlulugu_30gun || 0);
+        let teslimatCikis = pozisyonTeslimatCikis > 0
+            ? pozisyonTeslimatCikis
+            : await this.deliveryLiabilityCalculator.calculateTotalLiability(params);
 
         // Şok Senaryoları Uygulama (undefined/NaN korumalı)
         if (params) {
@@ -57,17 +62,17 @@ export class LiquidityCalculator {
 
         // BDDK Eşikleri Belirleme (1 Ocak 2026 Tebliği)
         let riskSeviyesi: 'GREEN' | 'YELLOW' | 'RED' = 'GREEN';
-        let bddkUyariMesaji = '✅ LYO Sağlıklı (Mevzuat Uyumlu)';
+        let bddkUyariMesaji = 'LYO Sağlıklı (Mevzuat Uyumlu)';
 
         if (lyoYuzde < 100) {
             riskSeviyesi = 'RED';
-            bddkUyariMesaji = '🚨 KRİTİK İHLAL: Oran %100 asgari sınırının altına düştü. 2 hafta içinde giderilmelidir. (Yılda en fazla 6 kez ihlal edilebilir)';
+            bddkUyariMesaji = 'KRİTİK İHLAL: Oran %100 asgari sınırının altına düştü. 2 hafta içinde giderilmelidir. (Yılda en fazla 6 kez ihlal edilebilir)';
         } else if (lyoYuzde < 120) {
             riskSeviyesi = 'YELLOW';
-            bddkUyariMesaji = '🔴 BDDK BİLDİRİM EŞİĞİ: Oran %120 sınırının altında. Alınacak önlemlerle birlikte ivedilikle BDDK\'ya bildirilmelidir.';
+            bddkUyariMesaji = 'BDDK BİLDİRİM EŞİĞİ: Oran %120 sınırının altında. Alınacak önlemlerle birlikte ivedilikle BDDK\'ya bildirilmelidir.';
         } else if (lyoYuzde < 200) {
             riskSeviyesi = 'YELLOW';
-            bddkUyariMesaji = '⚠️ ERKEN UYARI EŞİĞİ: Oran %200\'ün altında. 6 hafta üst üste bu seviyede kalırsa gerekçeler BDDK\'ya bildirilmelidir.';
+            bddkUyariMesaji = 'ERKEN UYARI EŞİĞİ: Oran %200\'ün altında. 6 hafta üst üste bu seviyede kalırsa gerekçeler BDDK\'ya bildirilmelidir.';
         }
 
         return {
@@ -75,6 +80,8 @@ export class LiquidityCalculator {
             deger: lyoYuzde,
             risk_seviyesi: riskSeviyesi,
             detay: {
+                pozisyon_tarihi: pozisyon.tarih,
+                kaynak: pozisyonTeslimatCikis > 0 ? 'LIKIDITE_POZISYONU' : 'SOZLESME_PORTFOYU',
                 nakit_giris: nakitGiris,
                 nakit_cikis_borclar: kisaVadeliCikis,
                 nakit_cikis_teslimat: teslimatCikis,

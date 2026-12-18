@@ -118,9 +118,9 @@ export default function DatePicker({ value, onChange, label, placeholder = "Tari
   }, [isOpen])
 
   return (
-    <div className="relative w-full" ref={containerRef}>
+    <div className="relative flex flex-col w-full" ref={containerRef}>
       {label && (
-        <label htmlFor={id} className={clsx('block text-xs font-semibold leading-5 mb-1.5', error ? 'text-rose-600' : 'text-slate-700')}>
+        <label htmlFor={id} title={label} className={clsx('block text-xs font-semibold leading-5 min-h-[20px] mb-1.5', error ? 'text-rose-600' : 'text-slate-700')}>
           {label}
           {required && !label.trim().endsWith('*') && <span className="text-rose-500 ml-0.5">*</span>}
         </label>

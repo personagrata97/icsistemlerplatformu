@@ -12,6 +12,8 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import CustomSelect from '@/components/ui/CustomSelect';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import TableActions from '@/components/ui/TableActions';
@@ -97,7 +99,7 @@ function ControlTrainingPageContent() {
                         tarih: tr.date || tr.completionDate || tr.created_at || new Date().toISOString(),
                         katilimciAd: u.displayName || u.name || u.username || '-',
                         durum: tr.status || 'TAMAMLANDI',
-                        icerik: tr.notes || tr.description || 'Mesleki gelişim ve sürekli eğitim (CPE) kaydı.',
+                        icerik: tr.notes || tr.description || 'Mesleki gelişim ve eğitim kaydı.',
                     });
                 });
 
@@ -189,11 +191,11 @@ function ControlTrainingPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Eğitim Kataloğu & CPE" subtitle="İç kontrol personeli mesleki eğitim kayıtları ve sürekli gelişim (CPE) puan takibi" />
+            <PageHeader title="Eğitim & Gelişim Takibi" subtitle="İç kontrol personeli mesleki eğitim kayıtları ve gelişim saati takibi" />
             <ControlStaffTabs />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard title="Toplam Eğitim Kaydı" value={trainingList.length} icon={BookOpen} color="blue" />
-                <StatCard title="Toplam CPE Saati" value={`${totalHours} Saat`} icon={CheckCircle2} color="emerald" />
+                <StatCard title="Toplam Eğitim Saati" value={`${totalHours} Saat`} icon={CheckCircle2} color="emerald" />
                 <StatCard title="İzlenen Personel" value={personnelTraining.length} icon={Calendar} color="amber" />
                 <StatCard title="Sertifikalı Personel" value={totalCertified} icon={Award} color="purple" />
             </div>
@@ -201,7 +203,7 @@ function ControlTrainingPageContent() {
             <SegmentedTabs
                 tabs={[
                     { id: 'catalog', label: 'Eğitim Kayıtları', icon: BookOpen },
-                    { id: 'personnel', label: 'Kişi Bazlı CPE Takibi', icon: Users }
+                    { id: 'personnel', label: 'Kişi Bazlı Eğitim Takibi', icon: Users }
                 ]}
                 activeTab={activeTab}
                 onChange={(id) => setActiveTab(id)}
@@ -230,11 +232,11 @@ function ControlTrainingPageContent() {
             />
 
             {loading ? (
-                <LoadingState message="Eğitim ve CPE kayıtları yükleniyor..." />
+                <LoadingState message="Eğitim kayıtları yükleniyor..." />
             ) : activeTab === 'catalog' ? (
                 <DataTable
                     columns={[
-                        { key: 'code', header: 'Eğitim Kodu', width: '130px', render: (item: TrainingRow) => <CodeBadge code={item.code} /> },
+                        { key: 'code', header: 'Eğitim Kodu', width: '130px', render: (item: TrainingRow) => <CodeBadge code={item.code}/> },
                         { key: 'ad', header: 'Eğitim Tanımı & Sağlayıcı', sortable: true, render: (item: TrainingRow) => (
                             <div>
                                 <div className="font-bold text-slate-900">{item.ad}</div>
@@ -242,7 +244,7 @@ function ControlTrainingPageContent() {
                             </div>
                         ) },
                         { key: 'katilimciAd', header: 'Katılımcı', width: '170px', render: (item: TrainingRow) => <span className="text-xs font-semibold text-slate-700">{item.katilimciAd}</span> },
-                        { key: 'sure', header: 'CPE Saati', width: '100px', render: (item: TrainingRow) => <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">{item.sure} Saat</span> },
+                        { key: 'sure', header: 'Süre (Saat)', width: '100px', render: (item: TrainingRow) => <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">{item.sure} Saat</span> },
                         { key: 'durum', header: 'Durum', width: '140px', render: (item: TrainingRow) => <StatusBadge value={item.durum} type="status" /> },
                         { key: 'tarih', header: 'Tarih', type: 'date', width: '130px' },
                         { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: TrainingRow) => (
@@ -254,6 +256,8 @@ function ControlTrainingPageContent() {
                     hasActiveFilters={targetFilter.length > 0 || statusFilter.length > 0}
                     onClearFilters={() => { setTargetFilter([]); setStatusFilter([]); setSearchTerm(''); }}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
             ) : (
                 <DataTable
@@ -269,11 +273,11 @@ function ControlTrainingPageContent() {
                                 </div>
                             </div>
                         ) },
-                        { key: 'toplamSaat', header: 'Toplam CPE', width: '150px', sortable: true, render: (item: PersonnelRow) => (
+                        { key: 'toplamSaat', header: 'Toplam Eğitim', width: '150px', sortable: true, render: (item: PersonnelRow) => (
                             <div className="space-y-1">
                                 <span className="tabular-nums text-xs font-bold text-slate-800">{item.toplamSaat}s / {item.hedef}s</span>
                                 <div className="w-full bg-slate-100 rounded-full h-1.5">
-                                    <div className={`h-1.5 rounded-full transition-all ${(item.toplamSaat / item.hedef) >= 0.8 ? 'bg-emerald-500' : (item.toplamSaat / item.hedef) >= 0.5 ? 'bg-amber-500' : 'bg-rose-500'}`} style={{ width: `${Math.min((item.toplamSaat / item.hedef) * 100, 100)}%` }} />
+                                    <div className={`h-1.5 rounded-full transition-all ${(item.toplamSaat / item.hedef) >= 0.8 ? 'bg-emerald-500' : (item.toplamSaat / item.hedef) >= 0.5 ? 'bg-amber-500' : 'bg-rose-500'}`} style={{ width: `${Math.min((item.toplamSaat / item.hedef) * 100, 100)}%` }}/>
                                 </div>
                             </div>
                         ) },
@@ -287,11 +291,27 @@ function ControlTrainingPageContent() {
                     searchTerm={searchTerm}
                     onClearFilters={() => setSearchTerm('')}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
 
-            <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Yeni Mesleki Eğitim / CPE Kaydı Ekle" size="lg">
-                <form onSubmit={handleSaveTraining} className="space-y-4">
+            <Modal
+                isOpen={isAddModalOpen}
+                onClose={() => setIsAddModalOpen(false)}
+                title="Yeni Mesleki Eğitim Kaydı Ekle"
+                size="lg"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setIsAddModalOpen(false)}
+                        submitType="submit"
+                        submitForm="control-training-form"
+                        submitText={saving ? 'Kaydediliyor...' : 'Eğitimi Kaydet'}
+                        loading={saving}
+                    />
+                }
+            >
+                <form id="control-training-form" onSubmit={handleSaveTraining} className="space-y-4">
                     <CustomSelect
                         label="Katılımcı Personel"
                         options={staffList.map((u) => ({ value: u.id, label: `${u.displayName || u.username} (${u.department || '-'})` }))}
@@ -301,18 +321,20 @@ function ControlTrainingPageContent() {
                     <FormInput label="Eğitim Adı" required placeholder="Örn: İç Kontrol Test Metodolojisi Eğitimi" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <FormInput label="Eğitim Kurumu / Eğitmen" value={newProvider} onChange={(e) => setNewProvider(e.target.value)} />
-                        <FormInput label="CPE Saati" type="number" min="1" value={newHours} onChange={(e) => setNewHours(e.target.value)} />
+                        <FormInput label="Eğitim Saati" type="number" min="1" value={newHours} onChange={(e) => setNewHours(e.target.value)} />
                         <FormInput label="Eğitim Tarihi" type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
                     </div>
                     <FormTextarea label="İçerik Özeti / Notlar" rows={3} value={newSummary} onChange={(e) => setNewSummary(e.target.value)} />
-                    <div className="flex justify-end gap-2 pt-3 border-t">
-                        <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)}>İptal</Button>
-                        <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Kaydediliyor...' : 'Eğitimi Kaydet'}</Button>
-                    </div>
                 </form>
             </Modal>
 
-            <Modal isOpen={!!selectedTraining} onClose={() => setSelectedTraining(null)} title={selectedTraining ? `Eğitim Detayı — ${selectedTraining.code}` : ''} size="md">
+            <Modal
+                isOpen={!!selectedTraining}
+                onClose={() => setSelectedTraining(null)}
+                title={selectedTraining ? `Eğitim Detayı - ${selectedTraining.code}` : ''}
+                size="md"
+                footer={<ModalFooter onCancel={() => setSelectedTraining(null)} cancelText="Kapat" />}
+            >
                 {selectedTraining && (
                     <div className="space-y-3 text-xs">
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
@@ -321,22 +343,27 @@ function ControlTrainingPageContent() {
                             <div className="text-slate-600">Katılımcı: {selectedTraining.katilimciAd} • Süre: {selectedTraining.sure} Saat</div>
                         </div>
                         <p className="text-slate-700 leading-relaxed">{selectedTraining.icerik}</p>
-                        <div className="flex justify-end pt-2 border-t"><Button variant="secondary" onClick={() => setSelectedTraining(null)}>Kapat</Button></div>
                     </div>
                 )}
             </Modal>
 
-            <Modal isOpen={!!selectedPerson} onClose={() => setSelectedPerson(null)} title={selectedPerson ? `CPE Özeti — ${selectedPerson.ad}` : ''} size="md">
+            <Modal
+                isOpen={!!selectedPerson}
+                onClose={() => setSelectedPerson(null)}
+                title={selectedPerson ? `Eğitim Özeti - ${selectedPerson.ad}` : ''}
+                size="md"
+                footer={<ModalFooter onCancel={() => setSelectedPerson(null)} cancelText="Kapat" />}
+            >
                 {selectedPerson && (
-                    <div className="space-y-3 text-xs">
-                        <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                            <div><span className="text-slate-500 block">Unvan</span><span className="font-bold text-slate-900">{selectedPerson.unvan}</span></div>
-                            <div><span className="text-slate-500 block">Birim</span><span className="font-bold text-slate-900">{selectedPerson.birim}</span></div>
-                            <div><span className="text-slate-500 block">Toplam CPE</span><span className="font-bold text-slate-900">{selectedPerson.toplamSaat} / {selectedPerson.hedef} Saat</span></div>
-                            <div><span className="text-slate-500 block">Sertifika</span><span className="font-bold text-slate-900">{selectedPerson.sertifika} Adet</span></div>
-                        </div>
-                        <div className="flex justify-end pt-2 border-t"><Button variant="secondary" onClick={() => setSelectedPerson(null)}>Kapat</Button></div>
-                    </div>
+                    <DetailMetaGrid
+                        columns={2}
+                        items={[
+                            { label: 'Ünvan', value: selectedPerson.unvan },
+                            { label: 'Birim', value: selectedPerson.birim },
+                            { label: 'Toplam Eğitim', value: `${selectedPerson.toplamSaat} Saat` },
+                            { label: 'Sertifika', value: `${selectedPerson.sertifika} Adet` },
+                        ]}
+                    />
                 )}
             </Modal>
         </div>

@@ -58,22 +58,22 @@ const getSlaStatus = (item: EthicsReport) => {
 };
 
 const TYPE_MAP: Record<string, string> = {
-    'Cikar': 'Çıkar Çatışması',
-    'Soruşturma': 'Soruşturma',
-    'Inceleme': 'İnceleme',
-    'Diger': 'Diğer',
-    'Yolsuzluk': 'Yolsuzluk',
-    'Mevzuat': 'Mevzuat İhlali',
-    'Genel Sikayet': 'Genel Şikayet'
+ 'Cikar': 'Çıkar Çatışması',
+ 'Soruşturma': 'Soruşturma',
+ 'Inceleme': 'İnceleme',
+ 'Diger': 'Diğer',
+ 'Yolsuzluk': 'Yolsuzluk',
+ 'Mevzuat': 'Mevzuat İhlali',
+ 'Genel Sikayet': 'Genel Şikayet'
 };
 
 const SOURCE_MAP: Record<string, string> = {
-    'Public Web': 'Açık Web',
-    'Internal Portal': 'İç Portal',
-    'E-posta': 'E-posta',
-    'Yüz Yüze': 'Yüz Yüze',
-    'Web Form': 'Web Formu',
-    'Manuel Giriş': 'Manuel Giriş',
+ 'Public Web': 'Açık Web',
+ 'Internal Portal': 'İç Portal',
+ 'E-posta': 'E-posta',
+ 'Yüz Yüze': 'Yüz Yüze',
+ 'Web Form': 'Web Formu',
+ 'Manuel Giriş': 'Manuel Giriş',
 };
 
 function EthicsPageContent() {
@@ -288,8 +288,9 @@ function EthicsPageContent() {
                         <StatCard
                             title="Açık (Yeni)"
                             value={activeOpenCount}
-                            color="red"
+                            tone="danger"
                             icon={<AlertTriangle size={20} />}
+                            active={filterStatus.includes('Yeni')}
                             onClick={() => {
                                 if (filterStatus.includes('Yeni')) {
                                     setFilterStatus(filterStatus.filter(s => s !== 'Yeni'));
@@ -297,13 +298,13 @@ function EthicsPageContent() {
                                     setFilterStatus([...filterStatus, 'Yeni']);
                                 }
                             }}
-                            className={filterStatus.includes('Yeni') ? 'ring-2 ring-red-500 border-red-500 bg-red-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                         />
                         <StatCard
                             title="İnceleniyor"
                             value={activeInvestigatingCount}
-                            color="blue"
+                            tone="info"
                             icon={<Search size={20} />}
+                            active={filterStatus.includes('İnceleniyor')}
                             onClick={() => {
                                 if (filterStatus.includes('İnceleniyor')) {
                                     setFilterStatus(filterStatus.filter(s => s !== 'İnceleniyor'));
@@ -311,13 +312,13 @@ function EthicsPageContent() {
                                     setFilterStatus([...filterStatus, 'İnceleniyor']);
                                 }
                             }}
-                            className={filterStatus.includes('İnceleniyor') ? 'ring-2 ring-blue-500 border-blue-500 bg-blue-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                         />
                         <StatCard
                             title="Kapatılan"
                             value={activeClosedCount}
-                            color="green"
+                            tone="success"
                             icon={<CheckCircle size={20} />}
+                            active={filterStatus.includes('Kapatıldı')}
                             onClick={() => {
                                 if (filterStatus.includes('Kapatıldı')) {
                                     setFilterStatus(filterStatus.filter(s => s !== 'Kapatıldı'));
@@ -325,15 +326,14 @@ function EthicsPageContent() {
                                     setFilterStatus([...filterStatus, 'Kapatıldı']);
                                 }
                             }}
-                            className={filterStatus.includes('Kapatıldı') ? 'ring-2 ring-green-500 border-green-500 bg-green-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                         />
                         <StatCard
                             title="Geciken"
                             value={activeOverdueCount}
-                            color="purple"
+                            tone="planned"
                             icon={<AlertTriangle size={20} />}
+                            active={filterOverdue}
                             onClick={() => setFilterOverdue(!filterOverdue)}
-                            className={filterOverdue ? 'ring-2 ring-purple-500 border-purple-500 bg-purple-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                         />
                     </div>
 
@@ -346,7 +346,21 @@ function EthicsPageContent() {
                         onAddClick={() => setShowAddModal(true)}
                         addButtonText="Manuel Bildirim Ekle"
                         showExportButton={true}
-                        onExportClick={() => { auditApi.exportToExcel(items, 'Etik_Hatti_Bildirimleri'); showToast('Etik bildirimleri dışa aktarıldı', 'success'); }}
+                        onExportClick={() => {
+                            const rows = items.map((item) => ({
+                                'Takip Kodu': item.trackingCode || '-',
+                                'Başlık': item.title || '-',
+                                'Tür': TYPE_MAP[item.type] || item.type || '-',
+                                'Kaynak': SOURCE_MAP[item.source] || item.source || '-',
+                                'Öncelik': item.priority || '-',
+                                'Durum': item.status || '-',
+                                'Sorumlu Müfettiş': item.assignee?.displayName || 'Atanmadı',
+                                'Tarih': item.date || (item.created_at ? new Date(item.created_at).toLocaleDateString('tr-TR') : '-'),
+                                'SLA Bitiş Tarihi': item.slaDeadline ? new Date(item.slaDeadline).toLocaleDateString('tr-TR') : '-',
+                            }));
+                            auditApi.exportToExcel(rows, 'Etik Hattı Bildirimleri');
+                            showToast('Etik bildirimleri dışa aktarıldı', 'success');
+                        }}
                         filters={
                             <DataFilterPanel
                                 data={items}
@@ -397,7 +411,7 @@ function EthicsPageContent() {
                                         </div>
                                         <div className="flex flex-col">
                                             <span className="text-gray-900 font-semibold line-clamp-1">{TYPE_MAP[item.type] || item.type}</span>
-                                            <span className="text-[10px] text-gray-400 font-mono tracking-tighter uppercase">{item.trackingCode || 'NO-CODE'}</span>
+                                            <span className="text-[10px] text-gray-400 tabular-nums tracking-tighter uppercase">{item.trackingCode || 'NO-CODE'}</span>
                                         </div>
                                     </div>
                                 )

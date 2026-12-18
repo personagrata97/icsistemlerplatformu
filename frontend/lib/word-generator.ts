@@ -19,6 +19,8 @@ export const generateAuditWordReport = async (auditData: any, findingsInput: any
     try {
         // Fetch logo (eksikse raporu çökertme)
         const logoBuffer = await fetchImage('/logo.png');
+        const logoBytes = logoBuffer ? new Uint8Array(logoBuffer) : null;
+        const logoType: 'jpg' | 'png' = (logoBytes && logoBytes.length >= 2 && logoBytes[0] === 0xff && logoBytes[1] === 0xd8) ? 'jpg' : 'png';
 
         // Main Document Content
         const doc = new Document({
@@ -28,7 +30,7 @@ export const generateAuditWordReport = async (auditData: any, findingsInput: any
                         run: {
                             font: "Arial",
                             size: 20, // 10pt
-                            color: "374151" // gray-700
+                            color: "1E293B"
                         },
                         paragraph: {
                             spacing: { line: 276, before: 120, after: 120 }
@@ -44,7 +46,7 @@ export const generateAuditWordReport = async (auditData: any, findingsInput: any
                         quickFormat: true,
                         run: {
                             font: "Arial",
-                            size: 32, // 16pt
+                            size: 30, // 15pt
                             bold: true,
                             color: "0A7A4B", // Emlak Katılım Yeşili
                         },
@@ -60,7 +62,7 @@ export const generateAuditWordReport = async (auditData: any, findingsInput: any
                         quickFormat: true,
                         run: {
                             font: "Arial",
-                            size: 26, // 13pt
+                            size: 24, // 12pt
                             bold: true,
                             color: "064F31", // Koyu Yeşil
                         },
@@ -74,10 +76,10 @@ export const generateAuditWordReport = async (auditData: any, findingsInput: any
                 properties: {
                     page: {
                         borders: {
-                            pageBorderTop: { style: BorderStyle.SINGLE, size: 12, color: "0A7A4B", space: 12 },
-                            pageBorderBottom: { style: BorderStyle.SINGLE, size: 12, color: "0A7A4B", space: 12 },
-                            pageBorderLeft: { style: BorderStyle.SINGLE, size: 12, color: "0A7A4B", space: 12 },
-                            pageBorderRight: { style: BorderStyle.SINGLE, size: 12, color: "0A7A4B", space: 12 },
+                            pageBorderTop: { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1", space: 14 },
+                            pageBorderBottom: { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1", space: 14 },
+                            pageBorderLeft: { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1", space: 14 },
+                            pageBorderRight: { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1", space: 14 },
                         }
                     }
                 },
@@ -88,7 +90,7 @@ export const generateAuditWordReport = async (auditData: any, findingsInput: any
                                 width: { size: 100, type: WidthType.PERCENTAGE },
                                 borders: {
                                     top: { style: BorderStyle.NONE, size: 0, color: "ffffff" },
-                                    bottom: { style: BorderStyle.SINGLE, size: 2, color: "e5e7eb" }, // gray-200 border
+                                    bottom: { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1" },
                                     left: { style: BorderStyle.NONE, size: 0, color: "ffffff" },
                                     right: { style: BorderStyle.NONE, size: 0, color: "ffffff" },
                                     insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "ffffff" },
@@ -104,29 +106,35 @@ export const generateAuditWordReport = async (auditData: any, findingsInput: any
                                                             ? [
                                                                 new ImageRun({
                                                                     data: logoBuffer,
-                                                                    transformation: { width: 120, height: 40 },
-                                                                    type: "png"
+                                                                    transformation: { width: 108, height: 26 },
+                                                                    type: logoType
                                                                 }),
                                                             ]
                                                             : [
-                                                                new TextRun({ text: ORG.companyName, bold: true, size: 22, color: "064F31" }),
+                                                                new TextRun({ text: ORG.companyName, bold: true, size: 20, color: "064F31", font: "Arial" }),
                                                             ],
                                                         alignment: AlignmentType.LEFT
                                                     }),
                                                 ],
-                                                width: { size: 50, type: WidthType.PERCENTAGE },
+                                                width: { size: 40, type: WidthType.PERCENTAGE },
                                                 borders: { top: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }
                                             }),
                                             new TableCell({
                                                 children: [
                                                     new Paragraph({
                                                         children: [
-                                                            new TextRun({ text: "İÇ DENETİM RAPORU", bold: true, size: 28, color: "1f2937" }),
+                                                            new TextRun({ text: ORG.companyFullName.toLocaleUpperCase('tr-TR'), bold: true, size: 16, color: "111827", font: "Arial" }),
+                                                        ],
+                                                        alignment: AlignmentType.RIGHT,
+                                                    }),
+                                                    new Paragraph({
+                                                        children: [
+                                                            new TextRun({ text: `${ORG.departmentName.toLocaleUpperCase('tr-TR')}  |  İÇ DENETİM RAPORU`, size: 15, color: "4B5563", font: "Arial" }),
                                                         ],
                                                         alignment: AlignmentType.RIGHT,
                                                     }),
                                                 ],
-                                                width: { size: 50, type: WidthType.PERCENTAGE },
+                                                width: { size: 60, type: WidthType.PERCENTAGE },
                                                 borders: { top: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }
                                             })
                                         ]
@@ -315,8 +323,8 @@ export const generateAuditWordReport = async (auditData: any, findingsInput: any
 
         // Generate and Save
         const blob = await Packer.toBlob(doc);
-        const safeCode = String(auditData?.auditCode || 'TASLAK').replace(/[^a-zA-Z0-9._-]/g, '_');
-        saveAs(blob, `Denetim_Raporu_${safeCode}.docx`);
+        const safeCode = String(auditData?.auditCode || 'Taslak').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim() || 'Taslak';
+        saveAs(blob, `Denetim Raporu - ${safeCode}.docx`);
 
     } catch (e: any) {
         console.error("Word report generation failed", e);

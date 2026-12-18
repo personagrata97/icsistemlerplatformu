@@ -7,6 +7,7 @@ import {
     Link, Eye, Info, X, Ban, RefreshCw
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import Badge from '@/components/ui/Badge';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -291,20 +292,20 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                                                     {ev.ad}
                                                 </h5>
                                                 {ev.gecersizMi ? (
-                                                    <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold flex items-center gap-1">
+                                                    <Badge variant="danger" size="sm" className="gap-1">
                                                         <Ban size={12} />
                                                         Geçersiz Kılındı
-                                                    </span>
+                                                    </Badge>
                                                 ) : ev.dogrulandiMi ? (
-                                                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold flex items-center gap-1">
+                                                    <Badge variant="success" size="sm" className="gap-1">
                                                         <CheckCircle size={12} />
                                                         Doğrulandı
-                                                    </span>
+                                                    </Badge>
                                                 ) : (
-                                                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold flex items-center gap-1">
+                                                    <Badge variant="warning" size="sm" className="gap-1">
                                                         <AlertTriangle size={12} />
                                                         Doğrulama Bekliyor
-                                                    </span>
+                                                    </Badge>
                                                 )}
                                             </div>
 
@@ -452,10 +453,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             >
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Kanıt Adı / Tanımı *
-                        </label>
-                        <FormInput
+                        <FormInput label="Kanıt Adı / Tanımı" required
                             type="text"
                             value={ad}
                             onChange={e => setAd(e.target.value)}
@@ -465,10 +463,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Kanıt Türü *
-                            </label>
-                            <CustomSelect
+                            <CustomSelect label="Kanıt Türü"
                                 value={kanitTuru}
                                 onChange={val => setKanitTuru(val as string)}
                                 options={[
@@ -482,10 +477,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                             />
                         </div>
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Kanıtın Kaynağı (Birim/Kişi)
-                            </label>
-                            <FormInput
+                            <FormInput label="Kanıtın Kaynağı (Birim/Kişi)"
                                 type="text"
                                 value={kaynagi}
                                 onChange={e => setKaynagi(e.target.value)}
@@ -495,10 +487,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Elde Edilme Yöntemi
-                        </label>
-                        <FormInput
+                        <FormInput label="Elde Edilme Yöntemi"
                             type="text"
                             value={eldeEdilmeYontemi}
                             onChange={e => setEldeEdilmeYontemi(e.target.value)}
@@ -507,10 +496,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Açıklama / Detay
-                        </label>
-                        <FormTextarea
+                        <FormTextarea label="Açıklama / Detay"
                             rows={3}
                             value={aciklama}
                             onChange={e => setAciklama(e.target.value)}
@@ -542,10 +528,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                         İç denetim metodolojisi ve veri bütünlüğü ilkeleri gereğince kanıtlar silinemez; yalnızca gerekçe belirtilerek <strong>Geçersiz</strong> olarak işaretlenebilir.
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Geçersiz Kılma Gerekçesi *
-                        </label>
-                        <FormTextarea
+                        <FormTextarea label="Geçersiz Kılma Gerekçesi" required
                             rows={3}
                             value={gerekce}
                             onChange={e => setGerekce(e.target.value)}
@@ -574,10 +557,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             >
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            İlgili Şirket Dokümanı *
-                        </label>
-                        <CustomSelect
+                        <CustomSelect label="İlgili Şirket Dokümanı"
                             value={selectedDocId}
                             onChange={val => setSelectedDocId(val as string)}
                             options={companyDocs.map(d => ({
@@ -589,10 +569,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Atıf Yapılan Madde / İhlal Notu
-                        </label>
-                        <FormInput
+                        <FormInput label="Atıf Yapılan Madde / İhlal Notu"
                             type="text"
                             value={docAtifAciklama}
                             onChange={e => setDocAtifAciklama(e.target.value)}

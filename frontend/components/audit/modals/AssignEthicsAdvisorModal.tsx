@@ -129,14 +129,10 @@ export default function AssignEthicsAdvisorModal({
 
                     {currentAssigneeId && !assigneeIds.includes(currentAssigneeId) && (
                         <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Değişiklik Gerekçesi *
-                            </label>
-                            <FormTextarea
+                            <FormTextarea label="Değişiklik Gerekçesi" required
                                 value={justification}
                                 onChange={(e) => setJustification(e.target.value)}
-                                placeholder="Görevi neden devrettiğinizi/değiştirdiğinizi açıklayınız..."
-                                className="form-input w-full h-20 resize-none text-sm"
+                                placeholder="Görevi neden devrettiğinizi/değiştirdiğinizi açıklayınız..." className="w-full h-20 resize-none text-sm"
                             />
                             <p className="text-xs text-gray-500 mt-1">Eski sorumlu bu bildirime erişimini kaybedecektir.</p>
                         </div>

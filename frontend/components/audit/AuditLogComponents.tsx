@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldAlert, User, Clock, Database, Activity, FileText, X, Lock, ArrowLeft, Info, CheckCircle } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import DataTable from '@/components/ui/DataTable';
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
@@ -171,9 +172,11 @@ export function DiffViewer({ data }: { data: any }) {
             <DataTable<{ field: string; val: any }>
                 rowKey="field"
                 data={rows}
+                paginated
+                itemsPerPage={10}
                 columns={[
-                    { key: 'field', header: 'Alan', width: '35%', render: (r) => <span className="font-semibold text-slate-600">{translateLogKey(r.field)}</span> },
-                    { key: 'val', header: 'Değer', render: (r) => <span className="text-slate-800 break-words">{formatVal(r.val)}</span> },
+                    { key: 'field', header: 'Alan', width: '35%', sortable: true, render: (r) => <span className="font-semibold text-slate-600">{translateLogKey(r.field)}</span> },
+                    { key: 'val', header: 'Değer', sortable: true, render: (r) => <span className="text-slate-800 break-words">{formatVal(r.val)}</span> },
                 ]}
             />
         );
@@ -183,8 +186,10 @@ export function DiffViewer({ data }: { data: any }) {
         <DataTable<{ field: string; val: any }>
             rowKey="field"
             data={rows}
+            paginated
+            itemsPerPage={10}
             columns={[
-                { key: 'field', header: 'Alan', width: '30%', render: (r) => <span className="font-semibold text-slate-600">{translateLogKey(r.field)}</span> },
+                { key: 'field', header: 'Alan', width: '30%', sortable: true, render: (r) => <span className="font-semibold text-slate-600">{translateLogKey(r.field)}</span> },
                 { key: 'old', header: 'Önceki', render: (r) => <span className="text-red-600">{typeof r.val?.old === 'object' && r.val?.old !== null ? '...' : formatVal(r.val?.old)}</span> },
                 { key: 'new', header: 'Yeni', render: (r) => <span className="text-emerald-700">{typeof r.val?.new === 'object' && r.val?.new !== null ? '...' : formatVal(r.val?.new)}</span> },
             ]}
@@ -200,6 +205,7 @@ export function DetailModal({ log, onClose }: { log: AuditLog, onClose: () => vo
             onClose={onClose}
             size="lg"
             title={formatAuditActionLabel(log.action)}
+            footer={<ModalFooter onCancel={onClose} cancelText="Kapat" />}
         >
             <div className="space-y-6">
                 {/* Meta Info Grid */}

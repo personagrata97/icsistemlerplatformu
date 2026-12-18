@@ -295,7 +295,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
     };
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <SectionHeader
                 title="Saha Çalışması"
                 subtitle="Kontrol test adımları, değerlendirme sonuçları ve kanıt belgeleri"
@@ -410,9 +410,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                         </div>
                                         <div className="space-y-3">
                                             <div>
-                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Test Prosedürü</label>
-                                                <FormTextarea
-                                                    className="form-input w-full h-20 text-sm"
+                                                <FormTextarea label="Test Prosedürü" className="w-full h-20 text-sm"
                                                     placeholder="Testin nasıl yapıldığını açıklayın..."
                                                     value={testFormData.procedure || ''}
                                                     onChange={e => setTestFormData({ ...testFormData, procedure: e.target.value })}
@@ -420,10 +418,8 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                             </div>
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div>
-                                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Örneklem Büyüklüğü</label>
-                                                    <FormInput
-                                                        type="number"
-                                                        className="form-input w-full text-sm"
+                                                    <FormInput label="Örneklem Büyüklüğü"
+                                                        type="number" className="w-full text-sm"
                                                         value={testFormData.sampleSize || ''}
                                                         onChange={e => setTestFormData({ ...testFormData, sampleSize: parseInt(e.target.value) })}
                                                     />
@@ -434,8 +430,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
 
                                     <div className="border-t pt-4 grid grid-cols-1 md:grid-cols-4 gap-6">
                                         <div>
-                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">1. Tasarım Etkinliği</label>
-                                            <CustomSelect
+                                            <CustomSelect label="1. Tasarım Etkinliği"
                                                 value={testFormData.designEffectiveness || 'Etkin'}
                                                 onChange={val => { setTestFormData({ ...testFormData, designEffectiveness: String(val) }); setManualTestResult(''); }}
                                                 options={[
@@ -448,8 +443,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">2. İşleyiş Etkinliği</label>
-                                            <CustomSelect
+                                            <CustomSelect label="2. İşleyiş Etkinliği"
                                                 value={testFormData.operatingEffectiveness || 'Etkin'}
                                                 onChange={val => { setTestFormData({ ...testFormData, operatingEffectiveness: String(val) }); setManualTestResult(''); }}
                                                 options={[
@@ -463,8 +457,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                         </div>
                                         {/* #4: Test Sonucu Override */}
                                         <div>
-                                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">3. Manuel Test Sonucu</label>
-                                            <CustomSelect
+                                            <CustomSelect label="3. Manuel Test Sonucu"
                                                 value={manualTestResult || getSuggestedResult()}
                                                 onChange={val => setManualTestResult(String(val))}
                                                 options={[
@@ -476,7 +469,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                                 disabled={test.status === 'Onay Bekliyor' || test.status === 'Onaylandı'}
                                             />
                                             {manualTestResult && manualTestResult !== getSuggestedResult() && (
-                                                <p className="text-[10px] text-amber-600 mt-1">⚠ Otomatik öneri: {getSuggestedResult()} — Müfettiş tarafından değiştirildi</p>
+                                                <p className="text-[10px] text-amber-600 mt-1">⚠ Otomatik öneri: {getSuggestedResult()} - Müfettiş tarafından değiştirildi</p>
                                             )}
                                         </div>
                                         <div className="flex items-end justify-end gap-2 flex-wrap">
@@ -570,16 +563,19 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                                                     {ev.name}
                                                                 </OverflowTooltip>
                                                                 <Tooltip content="Sil">
-                                                                    <button
+                                                                    <Button
                                                                         type="button"
-                                                                        className="text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded relative"
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        aria-label="Kanıtı Sil"
+                                                                        className="h-6 w-6 !p-0 text-gray-400 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100"
                                                                         onClick={() => {
                                                                             const newEvs = evs.filter((_: any, i: number) => i !== idx);
                                                                             setTestFormData({ ...testFormData, evidence: JSON.stringify(newEvs) } as any);
                                                                         }}
                                                                     >
                                                                         <XCircle size={14} />
-                                                                    </button>
+                                                                    </Button>
                                                                 </Tooltip>
                                                             </div>
                                                         )) : null;
@@ -710,7 +706,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             <Modal
                 isOpen={showReviewModal}
                 onClose={() => { setShowReviewModal(false); setReviewNote(''); setReviewTargetTest(null); }}
-                title="Test İnceleme — Gözetim "
+                title="Test İnceleme - Gözetim "
                 size="lg"
                 footer={
                     <div className="w-full flex justify-between items-center">
@@ -760,8 +756,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                 <MessageSquare size={16} className="text-primary" />
                                 İnceleme Notu (Review Note)
                             </label>
-                            <FormTextarea
-                                className="form-input w-full h-28 text-sm resize-none"
+                            <FormTextarea className="w-full h-28 text-sm resize-none"
                                 placeholder="Testle ilgili görüşünüz, eksik gördüğünüz noktalar veya düzeltme talepleriniz..."
                                 value={reviewNote}
                                 onChange={e => setReviewNote(e.target.value)}

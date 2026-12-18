@@ -1,4 +1,5 @@
 'use client';
+import { formatDate } from '@/lib/format-utils';
 import RequireRole from '@/components/auth/RequireRole';
 import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -13,10 +14,15 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
+import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import SectionCard from '@/components/ui/SectionCard';
+import Badge from '@/components/ui/Badge';
+import Alert from '@/components/ui/Alert';
 import TableActions from '@/components/ui/TableActions';
 import LoadingState from '@/components/ui/LoadingState';
-import { FileCheck, CheckCircle2, Clock, Plus, ShieldCheck, XCircle, RotateCcw } from 'lucide-react';
+import { FileCheck, CheckCircle2, Clock, Plus, ShieldCheck, XCircle, RotateCcw, Grid3X3, Activity } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
 
@@ -36,8 +42,10 @@ interface SelfAssessmentRow {
 
 function ControlRCSAPageContent() {
     const { showToast } = useToast();
+    const [activeTab, setActiveTab] = useState<'assessments' | 'heatmap' | 'kci'>('assessments');
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const [cosoData, setCosoData] = useState<any>(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [periodFilter, setPeriodFilter] = useState<string[]>([]);
@@ -58,14 +66,16 @@ function ControlRCSAPageContent() {
     const loadData = useCallback(async () => {
         setLoading(true);
         try {
-            const [saRes, invRes] = await Promise.all([
+            const [saRes, invRes, cosoRes] = await Promise.all([
                 controlApi.getSelfAssessments(undefined, { page: 1, pageSize: 200 }),
                 controlApi.getInventory({ page: 1, pageSize: 200 }),
+                controlApi.getCosoRcsaMatrix().catch(() => null),
             ]);
             const saItems = saRes?.items || (Array.isArray(saRes) ? saRes : []);
             const invItems = invRes?.items || (Array.isArray(invRes) ? invRes : []);
             setSelfAssessments(saItems);
             setControls(invItems);
+            if (cosoRes) setCosoData(cosoRes);
             if (invItems.length > 0 && !newForm.controlId) {
                 setNewForm((prev) => ({
                     ...prev,
@@ -159,14 +169,86 @@ function ControlRCSAPageContent() {
         ? Math.round(normalizedRows.reduce((acc, row) => acc + row.score, 0) / normalizedRows.length)
         : 0;
 
+    const heatCellClass = (score: number) => {
+        if (score >= 20) return 'bg-rose-900 text-white border-rose-950';
+        if (score >= 15) return 'bg-red-100 text-red-900 border-red-300';
+        if (score >= 10) return 'bg-orange-100 text-orange-900 border-orange-300';
+        return 'bg-amber-50 text-amber-900 border-amber-200';
+    };
+
+    const renderHeatmap = (title: string, subtitle: string, cells: any[]) => (
+        <SectionCard title={title} subtitle={subtitle} icon={<Grid3X3 size={18} className="text-primary" />}>
+            <div className="space-y-2">
+                <div className="grid grid-cols-5 gap-1.5">
+                    {(cells || []).map((cell: any) => (
+                        <div
+                            key={`${cell.likelihood}-${cell.impact}`}
+                            title={cell.controlCodes?.length > 0 ? cell.controlCodes.join(', ') : `Olasılık ${cell.likelihood} × Etki ${cell.impact}`}
+                            className={`p-2.5 rounded-lg border text-center transition-all ${heatCellClass(cell.score)}`}
+                        >
+                            <div className="text-[10px] opacity-80 tabular-nums">
+                                O{cell.likelihood}×E{cell.impact} ({cell.score})
+                            </div>
+                            <div className="text-base font-bold tabular-nums mt-0.5">{cell.count}</div>
+                        </div>
+                    ))}
+                </div>
+                <div className="flex flex-wrap gap-3 pt-2 text-[11px] text-slate-600">
+                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-amber-100 border border-amber-300 inline-block" /> Düşük (1–9)</span>
+                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-orange-100 border border-orange-300 inline-block" /> Orta (10–14)</span>
+                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-red-100 border border-red-300 inline-block" /> Yüksek (15–19)</span>
+                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-900 border border-rose-950 inline-block" /> Kritik (20–25)</span>
+                </div>
+            </div>
+        </SectionCard>
+    );
+
     return (
         <div className="space-y-6">
-            <PageHeader title="Birim Öz Değerlendirmeleri (RCSA)" subtitle="İş birimlerinin kendi süreç içi risk ve kontrollerini dönemsel değerlendirme modülü" />
+            <PageHeader
+                title="Birim Öz Değerlendirmeleri (RCSA) & COSO 2013"
+                subtitle="İş birimlerinin kendi süreç içi risk ve kontrollerini dönemsel değerlendirme, 5×5 doğal/artık risk matrisi ve KCI izleme modülü"
+                actions={
+                    <SegmentedTabs
+                        activeTab={activeTab}
+                        onChange={(id) => setActiveTab(id as 'assessments' | 'heatmap' | 'kci')}
+                        tabs={[
+                            { id: 'assessments', label: 'Öz Değerlendirmeler (RCSA)', icon: FileCheck, count: normalizedRows.length },
+                            { id: 'heatmap', label: '5×5 Isı Haritası & COSO', icon: Grid3X3 },
+                            { id: 'kci', label: 'KCI & ToD / ToE İzleme', icon: Activity, count: cosoData?.kciAlerts?.length || undefined },
+                        ]}
+                    />
+                }
+            />
+
+            {activeTab === 'assessments' && (
+                <>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam RCSA Kaydı" value={normalizedRows.length} icon={FileCheck} color="blue" />
-                <StatCard title="Doğrulama Oranı" value={`%${completionPct}`} icon={CheckCircle2} color="emerald" />
+                <StatCard
+                    title="Toplam RCSA Kaydı"
+                    value={normalizedRows.length}
+                    icon={FileCheck}
+                    color="blue"
+                    active={statusFilter.length === 0}
+                    onClick={() => setStatusFilter([])}
+                />
+                <StatCard
+                    title="Doğrulama Oranı"
+                    value={`%${completionPct}`}
+                    icon={CheckCircle2}
+                    color="emerald"
+                    active={statusFilter.length === 1 && statusFilter[0] === 'Onaylandı'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Onaylandı' ? [] : ['Onaylandı'])}
+                />
                 <StatCard title="Ortalama Etkinlik Skoru" value={`%${avgScore}`} icon={ShieldCheck} color="purple" />
-                <StatCard title="Doğrulama Bekleyen" value={pendingCount} icon={Clock} color="amber" />
+                <StatCard
+                    title="Doğrulama Bekleyen"
+                    value={pendingCount}
+                    icon={Clock}
+                    color="amber"
+                    active={statusFilter.length === 1 && statusFilter[0] === 'Doğrulama Bekliyor'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Doğrulama Bekliyor' ? [] : ['Doğrulama Bekliyor'])}
+                />
             </div>
 
             <PageToolbar
@@ -200,7 +282,7 @@ function ControlRCSAPageContent() {
             ) : (
                 <DataTable
                     columns={[
-                        { key: 'codeDisplay', header: 'Kontrol Kodu', width: '140px', render: (item: any) => <CodeBadge code={item.codeDisplay} /> },
+                        { key: 'codeDisplay', header: 'Kontrol Kodu', width: '140px', render: (item: any) => <CodeBadge code={item.codeDisplay}/> },
                         { key: 'controlTitle', header: 'Kontrol & Birim', sortable: true, render: (item: any) => (
                             <div>
                                 <div className="font-semibold text-slate-900 text-xs">{item.controlTitle}</div>
@@ -211,7 +293,7 @@ function ControlRCSAPageContent() {
                         { key: 'selfRating', header: 'Birim Beyanı', width: '140px', render: (item: any) => <StatusBadge value={item.selfRating} type="status" /> },
                         { key: 'verifierName', header: 'Doğrulayan', width: '160px', render: (item: any) => <span className="text-xs font-medium text-slate-700">{item.verifierName || '-'}</span> },
                         { key: 'statusLabel', header: 'Doğrulama Durumu', width: '165px', render: (item: any) => <StatusBadge value={item.statusLabel} type="status" /> },
-                        { key: 'verifiedAt', header: 'Tarih', type: 'date', width: '130px', render: (item: any) => <span className="text-xs text-slate-600 tabular-nums">{item.verifiedAt ? new Date(item.verifiedAt).toLocaleDateString('tr-TR') : (item.created_at ? new Date(item.created_at).toLocaleDateString('tr-TR') : '-')}</span> },
+                        { key: 'verifiedAt', header: 'Tarih', type: 'date', width: '130px', render: (item: any) => <span className="text-xs text-slate-600 tabular-nums">{formatDate(item.verifiedAt || item.created_at)}</span> },
                         { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: any) => (
                             <TableActions items={[
                                 { label: item.statusLabel === 'Onaylandı' ? 'Detayı Gör' : 'Doğrula / İncele', icon: ShieldCheck, onClick: () => setVerifyTarget(item) },
@@ -223,15 +305,127 @@ function ControlRCSAPageContent() {
                     hasActiveFilters={statusFilter.length > 0 || periodFilter.length > 0}
                     onClearFilters={() => { setStatusFilter([]); setPeriodFilter([]); setSearchTerm(''); }}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
+            )}
+                </>
+            )}
+
+            {activeTab === 'heatmap' && (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                        {(cosoData?.cosoSummary || []).map((c: any) => (
+                            <StatCard
+                                key={c.component}
+                                title={c.component}
+                                value={`%${c.effectivenessRate}`}
+                                color={c.effectivenessRate >= 80 ? 'emerald' : c.effectivenessRate >= 50 ? 'amber' : 'red'}
+                                subtext={`${c.effectiveCount} / ${c.controlCount} kontrol etkin`}
+                                icon={ShieldCheck}
+                            />
+                        ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        {renderHeatmap(
+                            'Doğal Risk Isı Haritası (Inherent 5×5)',
+                            'Kontrol uygulanmadan önceki yapısal risk dağılımı',
+                            cosoData?.inherentMatrix || []
+                        )}
+                        {renderHeatmap(
+                            'Artık Risk Isı Haritası (Residual 5×5)',
+                            'Kontroller uygulandıktan sonraki kalıntı risk dağılımı',
+                            cosoData?.residualMatrix || []
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {activeTab === 'kci' && (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <StatCard
+                            title="Tasarım Etkinliği Testi (ToD)"
+                            value={cosoData?.todToeSummary?.todCount ?? 0}
+                            icon={FileCheck}
+                            color="blue"
+                            subtext={`Etkin: ${cosoData?.todToeSummary?.todEffective ?? 0}`}
+                        />
+                        <StatCard
+                            title="İşleyiş Etkinliği Testi (ToE)"
+                            value={cosoData?.todToeSummary?.toeCount ?? 0}
+                            icon={ShieldCheck}
+                            color="emerald"
+                            subtext={`Etkin: ${cosoData?.todToeSummary?.toeEffective ?? 0}`}
+                        />
+                        <StatCard
+                            title="KCI Eşiği Aşan Kontrol"
+                            value={cosoData?.kciAlerts?.length ?? 0}
+                            icon={Activity}
+                            color={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'red' : 'emerald'}
+                        />
+                        <StatCard
+                            title="COSO 2013 İlkeleri"
+                            value={cosoData?.cosoPrinciples?.length ?? 17}
+                            icon={Grid3X3}
+                            color="purple"
+                            subtext="5 Bileşen / 17 İlke kapsamı"
+                        />
+                    </div>
+
+                    <Alert
+                        variant={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'warning' : 'success'}
+                        title={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'KCI Eşik Aşımı Mevcut' : 'Tüm Anahtar Kontrol Göstergeleri (KCI) Eşik Dahilinde'}
+                        description="ToD (Tasarım Etkinliği) ve ToE (İşleyiş Etkinliği) testleri ile KCI değerleri eşzamanlı izlenir; eşik aşan kontroller için otomatik eksiklik veya iyileştirme aksiyonu açılmalıdır."
+                    />
+
+                    <DataTable
+                        data={cosoData?.kciAlerts || []}
+                        rowKey="controlId"
+                        paginated={false}
+                        emptyTitle="KCI Eşik Aşımı Bulunmuyor"
+                        emptyDescription="Tanımlı tüm kontrollerin gerçekleşen KCI değerleri eşik sınırları içindedir."
+                        columns={[
+                            { key: 'code', header: 'Kontrol Kodu', width: '140px', render: (r: any) => <CodeBadge code={r.code} /> },
+                            { key: 'title', header: 'Kontrol Adı' },
+                            { key: 'department', header: 'Sorumlu Birim', width: '200px' },
+                            { key: 'kciName', header: 'KCI Göstergesi' },
+                            {
+                                key: 'kciActual',
+                                header: 'Gerçekleşen / Eşik',
+                                width: '170px',
+                                render: (r: any) => (
+                                    <Badge variant="danger" size="sm">
+                                        {r.kciActual} / {r.kciThreshold} {r.kciUnit}
+                                    </Badge>
+                                )
+                            }
+                        ]}
+                    />
+                </div>
             )}
 
             {/* Yeni RCSA Modalı */}
-            <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Yeni Birim Öz Değerlendirme (RCSA) Kaydı" size="lg">
-                <form onSubmit={handleSaveForm} className="space-y-4">
+            <Modal
+                isOpen={isAddModalOpen}
+                onClose={() => setIsAddModalOpen(false)}
+                title="Yeni Birim Öz Değerlendirme (RCSA) Kaydı"
+                size="lg"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setIsAddModalOpen(false)}
+                        submitType="submit"
+                        submitForm="control-rcsa-form"
+                        submitText={submitting ? 'Kaydediliyor...' : 'Öz Değerlendirmeyi Kaydet'}
+                        loading={submitting}
+                    />
+                }
+            >
+                <form id="control-rcsa-form" onSubmit={handleSaveForm} className="space-y-4">
                     <CustomSelect
                         label="Kontrol Noktası"
-                        options={controls.map((c) => ({ value: c.id, label: `${c.kod || c.code || '-'} — ${c.ad || c.title || 'Kontrol Noktası'}` }))}
+                        options={controls.map((c) => ({ value: c.id, label: `${c.kod || c.code || '-'} - ${c.ad || c.title || 'Kontrol Noktası'}` }))}
                         value={newForm.controlId}
                         onChange={(val) => {
                             const selected = controls.find((c) => c.id === val);
@@ -279,29 +473,18 @@ function ControlRCSAPageContent() {
                         value={newForm.justification}
                         onChange={(e) => setNewForm({ ...newForm, justification: e.target.value })}
                     />
-                    <div className="flex justify-end gap-2 pt-3 border-t">
-                        <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)}>İptal</Button>
-                        <Button variant="primary" type="submit" disabled={submitting}>
-                            {submitting ? 'Kaydediliyor...' : 'Öz Değerlendirmeyi Kaydet'}
-                        </Button>
-                    </div>
                 </form>
             </Modal>
 
             {/* Doğrulama Modalı */}
-            <Modal isOpen={!!verifyTarget} onClose={() => setVerifyTarget(null)} title="İç Kontrol Doğrulama Kararı" size="md">
-                {verifyTarget && (
-                    <div className="space-y-4 text-xs">
-                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
-                            <div className="font-bold text-slate-900">{verifyTarget.control?.code} — {verifyTarget.control?.title}</div>
-                            <div className="text-slate-600">Birim: <span className="font-semibold text-slate-800">{verifyTarget.department}</span> • Dönem: <span className="font-semibold">{verifyTarget.period}</span></div>
-                            <div className="text-slate-600">Birim Beyanı: <StatusBadge value={verifyTarget.selfRating} type="status" /></div>
-                            {verifyTarget.justification && (
-                                <p className="pt-2 text-slate-700 border-t border-slate-200 mt-2">{verifyTarget.justification}</p>
-                            )}
-                        </div>
-                        <div className="flex flex-wrap justify-end gap-2 pt-3 border-t">
-                            <Button variant="secondary" onClick={() => setVerifyTarget(null)}>Kapat</Button>
+            <Modal
+                isOpen={!!verifyTarget}
+                onClose={() => setVerifyTarget(null)}
+                title="İç Kontrol Doğrulama Kararı"
+                size="md"
+                footer={
+                    verifyTarget ? (
+                        <ModalFooter onCancel={() => setVerifyTarget(null)} cancelText="Kapat">
                             {verifyTarget.verificationResult !== 'Onaylandı' ? (
                                 <>
                                     <Button variant="danger" leftIcon={<XCircle size={14} />} disabled={submitting} onClick={() => handleVerify('Reddedildi')}>Reddet</Button>
@@ -313,7 +496,18 @@ function ControlRCSAPageContent() {
                                     Onaylandı (Mühürlü Kayıt)
                                 </span>
                             )}
-                        </div>
+                        </ModalFooter>
+                    ) : undefined
+                }
+            >
+                {verifyTarget && (
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+                        <div className="font-bold text-slate-900">{verifyTarget.control?.code} - {verifyTarget.control?.title}</div>
+                        <div className="text-slate-600">Birim: <span className="font-semibold text-slate-800">{verifyTarget.department}</span> • Dönem: <span className="font-semibold">{verifyTarget.period}</span></div>
+                        <div className="text-slate-600">Birim Beyanı: <StatusBadge value={verifyTarget.selfRating} type="status" /></div>
+                        {verifyTarget.justification && (
+                            <p className="pt-2 text-slate-700 border-t border-slate-200 mt-2">{verifyTarget.justification}</p>
+                        )}
                     </div>
                 )}
             </Modal>

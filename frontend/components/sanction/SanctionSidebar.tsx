@@ -30,7 +30,7 @@ export default function SanctionSidebar() {
                             <li className="nav-item">
                                 <Link href="/sanction" className={`nav-link ${pathname === '/sanction' ? 'active' : ''}`}>
                                     <Shield size={18} />
-                                    <span>Yaptırım Kokpiti</span>
+                                    <span>Yaptırım Paneli</span>
                                 </Link>
                             </li>
                             <li className="nav-item">

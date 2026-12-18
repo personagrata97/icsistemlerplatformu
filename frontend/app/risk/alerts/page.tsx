@@ -6,13 +6,15 @@ import PageHeader from '@/components/ui/PageHeader';
 import RequireRole from '@/components/auth/RequireRole';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import WorkflowStepper from '@/components/ui/WorkflowStepper';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -345,24 +347,42 @@ function RiskAlertsContent() {
                     value={alertsList.filter(a => a.durum === 'OPEN' || a.durum === 'ASSIGNED').length}
                     icon={AlertTriangle}
                     color="amber"
+                    active={selectedStatus.length === 2 && selectedStatus.includes('OPEN') && selectedStatus.includes('ASSIGNED')}
+                    onClick={() => setSelectedStatus(
+                        selectedStatus.length === 2 && selectedStatus.includes('OPEN') && selectedStatus.includes('ASSIGNED')
+                            ? []
+                            : ['OPEN', 'ASSIGNED']
+                    )}
                 />
                 <StatCard
                     title="Birim Yanıtı Verilen"
                     value={alertsList.filter(a => a.durum === 'RESPONSE_SUBMITTED').length}
                     icon={Clock}
                     color="blue"
+                    active={selectedStatus.length === 1 && selectedStatus[0] === 'RESPONSE_SUBMITTED'}
+                    onClick={() => setSelectedStatus(
+                        selectedStatus.length === 1 && selectedStatus[0] === 'RESPONSE_SUBMITTED' ? [] : ['RESPONSE_SUBMITTED']
+                    )}
                 />
                 <StatCard
                     title="Aksiyondaki Limitler"
                     value={alertsList.filter(a => a.durum === 'IN_ACTION').length}
                     icon={ShieldCheck}
-                    color="indigo"
+                    tone="planned"
+                    active={selectedStatus.length === 1 && selectedStatus[0] === 'IN_ACTION'}
+                    onClick={() => setSelectedStatus(
+                        selectedStatus.length === 1 && selectedStatus[0] === 'IN_ACTION' ? [] : ['IN_ACTION']
+                    )}
                 />
                 <StatCard
                     title="Kapanan Limitler"
                     value={alertsList.filter(a => a.durum === 'CLOSED').length}
                     icon={CheckCircle2}
                     color="emerald"
+                    active={selectedStatus.length === 1 && selectedStatus[0] === 'CLOSED'}
+                    onClick={() => setSelectedStatus(
+                        selectedStatus.length === 1 && selectedStatus[0] === 'CLOSED' ? [] : ['CLOSED']
+                    )}
                 />
             </div>
 
@@ -423,35 +443,31 @@ function RiskAlertsContent() {
                 }
             />
 
-            {/* Content Table or EmptyState */}
-            {filtered.length === 0 && !loading ? (
-                <EmptyState
-                    icon={AlertTriangle}
-                    title="Risk Limit Aşımı Bulunamadı"
-                    description={isFiltered ? 'Arama kriterlerinize uygun risk uyarısı bulunamadı. Filtreleri temizleyebilirsiniz.' : 'Sistemde henüz kayıtlı risk limit aşımı veya uyarı bulunmuyor.'}
-                    action={isFiltered ? { label: 'Filtreleri Temizle', onClick: clearFilters } : undefined}
+            {/* Content Table */}
+            <div className="space-y-4">
+                <DataTable
+                    data={paginatedItems}
+                    columns={columns}
+                    loading={loading}
+                    paginated={false}
+                    rowKey="uyari_id"
+                    searchTerm={searchTerm}
+                    hasActiveFilters={isFiltered}
+                    onClearFilters={clearFilters}
+                    emptyIcon={AlertTriangle}
+                    emptyTitle="Risk Limit Aşımı Bulunamadı"
+                    emptyDescription="Sistemde henüz kayıtlı risk limit aşımı veya uyarı bulunmuyor."
+                    onRowClick={(row) => { setSelectedAlert(row); setShowDetailModal(true); }}
                 />
-            ) : (
-                <div className="space-y-4">
-                    <DataTable
-                        data={paginatedItems}
-                        columns={columns}
-                        loading={loading}
-                        paginated={false}
-                        rowKey="uyari_id"
-                        searchTerm={searchTerm}
-                        hasActiveFilters={isFiltered}
-                        onClearFilters={clearFilters}
-                        onRowClick={(row) => { setSelectedAlert(row); setShowDetailModal(true); }}
-                    />
+                {filtered.length > 0 && (
                     <Pagination
                         currentPage={currentPage}
                         totalItems={filtered.length}
                         itemsPerPage={pageSize}
                         onPageChange={setCurrentPage}
                     />
-                </div>
-            )}
+                )}
+            </div>
 
             {/* Detail & Stage Progression Modal */}
             {showDetailModal && selectedAlert && (
@@ -465,41 +481,61 @@ function RiskAlertsContent() {
                         </div>
                     }
                     size="lg"
+                    footer={
+                        <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
+                            {selectedAlert.durum !== 'CLOSED' && (
+                                <>
+                                    {isRiskStaff && selectedAlert.durum === 'OPEN' && (
+                                        <Button variant="primary" size="sm" onClick={() => setShowAssignModal(true)}>
+                                            Birime Ata
+                                        </Button>
+                                    )}
+
+                                    {!isRiskStaff && (
+                                        <Button variant="primary" size="sm" onClick={() => setShowResponseModal(true)}>
+                                            Birim Yanıtı Ver
+                                        </Button>
+                                    )}
+
+                                    {isRiskStaff && (
+                                        <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)}>
+                                            Uyarıyı Kapat
+                                        </Button>
+                                    )}
+
+                                    <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
+                                        Kanıt Yükle
+                                    </Button>
+                                </>
+                            )}
+                        </ModalFooter>
+                    }
                 >
                     <div className="space-y-6">
                         {/* Visual Stage Stepper */}
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                            <h4 className="text-xs font-bold text-slate-700 mb-3">
-                                İş Akış Aşamaları & İzlenebilirlik
-                            </h4>
-                            <div className="grid grid-cols-5 gap-2 text-center text-[11px]">
-                                {[
-                                    { stage: 'Tespit', step: 0, detail: selectedAlert.tarih ? <DateDisplay date={selectedAlert.tarih} /> : '-' },
-                                    { stage: 'Birime Atandı', step: 1, detail: selectedAlert.birimId || 'Bekliyor' },
-                                    { stage: 'Birim Yanıtı', step: 2, detail: selectedAlert.birimYaniti || 'Bekliyor' },
-                                    { stage: 'Aksiyonda', step: 3, detail: selectedAlert.durum === 'IN_ACTION' ? 'Aksiyon Sürüyor' : '-' },
-                                    { stage: 'Kapalı', step: 4, detail: selectedAlert.durum === 'CLOSED' ? 'Kapatıldı' : '-' }
-                                ].map((item, idx) => {
-                                    const currentStep = getStageStep(selectedAlert);
-                                    const isDone = currentStep >= item.step;
-                                    const isCurrent = currentStep === item.step;
-                                    return (
-                                        <div key={idx} className={`p-2 rounded-lg border ${isCurrent ? 'bg-teal-50 border-teal-300 text-teal-900 font-bold' : isDone ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-white border-slate-200 text-slate-400'}`}>
-                                            <div className="text-[10px]">{item.stage}</div>
-                                            <div className="mt-1 tabular-nums text-[10px]">{item.detail}</div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
+                        <WorkflowStepper
+                            variant="cards"
+                            title="İş Akış Aşamaları ve İzlenebilirlik"
+                            currentIndex={getStageStep(selectedAlert)}
+                            steps={[
+                                { label: 'Tespit', detail: selectedAlert.tarih ? <DateDisplay date={selectedAlert.tarih} /> : '-' },
+                                { label: 'Birime Atandı', detail: selectedAlert.birimId || 'Bekliyor' },
+                                { label: 'Birim Yanıtı', detail: selectedAlert.birimYaniti || 'Bekliyor' },
+                                { label: 'Aksiyonda', detail: selectedAlert.durum === 'IN_ACTION' ? 'Aksiyon Sürüyor' : '-' },
+                                { label: 'Kapalı', detail: selectedAlert.durum === 'CLOSED' ? 'Kapatıldı' : '-' }
+                            ]}
+                        />
 
                         {/* Details */}
-                        <div className="grid grid-cols-2 gap-4 text-xs bg-white p-4 rounded-xl border border-slate-200">
-                            <div><strong>Sorumlu Birim:</strong> {selectedAlert.birimId || 'Atanmadı'}</div>
-                            <div><strong>Risk Seviyesi:</strong> <StatusBadge type="risk" value={selectedAlert.risk_seviyesi} /></div>
-                            <div><strong>Durum:</strong> <StatusBadge type="status" value={selectedAlert.durum} /></div>
-                            <div><strong>Birim Yanıtı:</strong> <StatusBadge type="status" value={selectedAlert.birimYaniti || 'BEKLEMEDE'} /></div>
-                        </div>
+                        <DetailMetaGrid
+                            columns={2}
+                            items={[
+                                { label: 'Sorumlu Birim', value: selectedAlert.birimId || 'Atanmadı' },
+                                { label: 'Risk Seviyesi', value: <StatusBadge type="risk" value={selectedAlert.risk_seviyesi} /> },
+                                { label: 'Durum', value: <StatusBadge type="status" value={selectedAlert.durum} /> },
+                                { label: 'Birim Yanıtı', value: <StatusBadge type="status" value={selectedAlert.birimYaniti || 'BEKLEMEDE'} /> },
+                            ]}
+                        />
 
                         {/* Unit Rationale */}
                         {selectedAlert.yanitGerekcesi && (
@@ -543,33 +579,6 @@ function RiskAlertsContent() {
                                 </div>
                             </div>
                         )}
-
-                        {/* Workflow Actions */}
-                        {selectedAlert.durum !== 'CLOSED' && (
-                            <div className="flex items-center justify-end gap-3 pt-4 border-t">
-                                {isRiskStaff && selectedAlert.durum === 'OPEN' && (
-                                    <Button variant="primary" size="sm" onClick={() => setShowAssignModal(true)}>
-                                        Birime Ata
-                                    </Button>
-                                )}
-
-                                {!isRiskStaff && (
-                                    <Button variant="primary" size="sm" onClick={() => setShowResponseModal(true)}>
-                                        Birim Yanıtı Ver
-                                    </Button>
-                                )}
-
-                                {isRiskStaff && (
-                                    <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)}>
-                                        Uyarıyı Kapat
-                                    </Button>
-                                )}
-
-                                <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                    Kanıt Yükle
-                                </Button>
-                            </div>
-                        )}
                     </div>
                 </Modal>
             )}
@@ -581,38 +590,36 @@ function RiskAlertsContent() {
                     onClose={() => setShowAssignModal(false)}
                     title="Risk Uyarısını Birime Ata"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowAssignModal(false)}
+                            onSubmit={handleAssignAlert}
+                            submitText={submitting ? 'Atanıyor...' : 'Atamayı Kaydet'}
+                            loading={submitting}
+                        />
+                    }
                 >
                     <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Sorumlu Birim *</label>
-                            <CustomSelect
-                                value={assignUnitId}
-                                onChange={(val) => setAssignUnitId(val as string)}
-                                options={[
-                                    { value: 'Hazine ve Finansman', label: 'Hazine ve Finansman Müdürlüğü' },
-                                    { value: 'Kredi Tahsis', label: 'Kredi Tahsis Müdürlüğü' },
-                                    { value: 'Operasyon', label: 'Operasyon Müdürlüğü' },
-                                    { value: 'Bilgi Teknolojileri', label: 'Bilgi Teknolojileri Müdürlüğü' }
-                                ]}
-                            />
-                        </div>
+                        <CustomSelect
+                            label="Sorumlu Birim"
+                            required
+                            value={assignUnitId}
+                            onChange={(val) => setAssignUnitId(val as string)}
+                            options={[
+                                { value: 'Hazine ve Finansman', label: 'Hazine ve Finansman Müdürlüğü' },
+                                { value: 'Tahsisat ve Teslimat', label: 'Tahsisat ve Teslimat Müdürlüğü' },
+                                { value: 'Operasyon', label: 'Operasyon Müdürlüğü' },
+                                { value: 'Bilgi Teknolojileri', label: 'Bilgi Teknolojileri Müdürlüğü' }
+                            ]}
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Atanan Sorumlu Kullanıcı ID</label>
-                            <FormInput
-                                type="text"
-                                value={assignUserId}
-                                onChange={(e) => setAssignUserId(e.target.value)}
-                                placeholder="Örn: USR-102"
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowAssignModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleAssignAlert} disabled={submitting}>
-                                {submitting ? 'Atanıyor...' : 'Atamayı Kaydet'}
-                            </Button>
-                        </div>
+                        <FormInput
+                            label="Atanan Sorumlu Kullanıcı ID"
+                            type="text"
+                            value={assignUserId}
+                            onChange={(e) => setAssignUserId(e.target.value)}
+                            placeholder="Örn: USR-102"
+                        />
                     </div>
                 </Modal>
             )}
@@ -624,25 +631,23 @@ function RiskAlertsContent() {
                     onClose={() => setShowCloseModal(false)}
                     title="Risk Uyarısını Kapat"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowCloseModal(false)}
+                            onSubmit={handleCloseAlertWithEvidence}
+                            submitText={submitting ? 'Kapatılıyor...' : 'Uyarıyı Kapat'}
+                            loading={submitting}
+                        />
+                    }
                 >
-                    <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kapanış Gerekçesi *</label>
-                            <FormTextarea
-                                value={closeReason}
-                                onChange={(e) => setCloseReason(e.target.value)}
-                                placeholder="Risk limit aşımının giderildiğine ve aksiyonların tamamlandığına dair açıklama..."
-                                rows={4}
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowCloseModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleCloseAlertWithEvidence} disabled={submitting}>
-                                {submitting ? 'Kapatılıyor...' : 'Uyarıyı Kapat'}
-                            </Button>
-                        </div>
-                    </div>
+                    <FormTextarea
+                        label="Kapanış Gerekçesi"
+                        required
+                        value={closeReason}
+                        onChange={(e) => setCloseReason(e.target.value)}
+                        placeholder="Risk limit aşımının giderildiğine ve aksiyonların tamamlandığına dair açıklama..."
+                        rows={4}
+                    />
                 </Modal>
             )}
 
@@ -653,44 +658,41 @@ function RiskAlertsContent() {
                     onClose={() => setShowUploadModal(false)}
                     title="Aksiyon Kanıt Belgesi Yükle"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowUploadModal(false)}
+                            onSubmit={handleUploadEvidence}
+                            submitText={submitting ? 'Yükleniyor...' : 'Kanıtı Yükle'}
+                            loading={submitting}
+                        />
+                    }
                 >
                     <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Adı / Kodu *</label>
-                            <FormInput
-                                type="text"
-                                value={evidenceFileName}
-                                onChange={(e) => setEvidenceFileName(e.target.value)}
-                                placeholder="Örn: Rasyo_Duzeltme_Raporu.pdf"
-                            />
-                        </div>
+                        <FormInput
+                            label="Dosya Adı / Kodu"
+                            required
+                            type="text"
+                            value={evidenceFileName}
+                            onChange={(e) => setEvidenceFileName(e.target.value)}
+                            placeholder="Örn: Rasyo_Duzeltme_Raporu.pdf"
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama *</label>
-                            <FormTextarea
-                                value={evidenceDesc}
-                                onChange={(e) => setEvidenceDesc(e.target.value)}
-                                placeholder="Kanıt belgesi ve tamamlanan aksiyon detayları..."
-                                rows={3}
-                            />
-                        </div>
+                        <FormTextarea
+                            label="Açıklama"
+                            required
+                            value={evidenceDesc}
+                            onChange={(e) => setEvidenceDesc(e.target.value)}
+                            placeholder="Kanıt belgesi ve tamamlanan aksiyon detayları..."
+                            rows={3}
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Yolu</label>
-                            <FormInput
-                                type="text"
-                                value={evidenceFilePath}
-                                onChange={(e) => setEvidenceFilePath(e.target.value)}
-                                placeholder="/uploads/risk/evidence.pdf"
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowUploadModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleUploadEvidence} disabled={submitting}>
-                                {submitting ? 'Yükleniyor...' : 'Kanıtı Yükle'}
-                            </Button>
-                        </div>
+                        <FormInput
+                            label="Dosya Yolu"
+                            type="text"
+                            value={evidenceFilePath}
+                            onChange={(e) => setEvidenceFilePath(e.target.value)}
+                            placeholder="/uploads/risk/evidence.pdf"
+                        />
                     </div>
                 </Modal>
             )}
@@ -702,6 +704,15 @@ function RiskAlertsContent() {
                     onClose={() => setShowApprovalModal(false)}
                     title="Kanıt Değerlendirme Kararı"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowApprovalModal(false)}
+                            onSubmit={handleApproveEvidence}
+                            submitText={submitting ? 'İşleniyor...' : 'Kararı Kaydet'}
+                            loading={submitting}
+                            disabled={selectedEvidence.yukleyenId === user?.id}
+                        />
+                    }
                 >
                     <div className="space-y-4">
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
@@ -718,40 +729,27 @@ function RiskAlertsContent() {
                             </div>
                         )}
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Değerlendirme Kararı *</label>
-                            <CustomSelect
-                                value={approvalStatus}
-                                onChange={(val) => setApprovalStatus(val as any)}
-                                options={[
-                                    { value: 'ONAYLANDI', label: 'Onayla & Aksiyonu Tamamla' },
-                                    { value: 'REDDEDILDI', label: 'Reddet (Yetersiz Kanıt)' }
-                                ]}
-                            />
-                        </div>
+                        <CustomSelect
+                            label="Değerlendirme Kararı"
+                            required
+                            value={approvalStatus}
+                            onChange={(val) => setApprovalStatus(val as any)}
+                            options={[
+                                { value: 'ONAYLANDI', label: 'Onayla & Aksiyonu Tamamla' },
+                                { value: 'REDDEDILDI', label: 'Reddet (Yetersiz Kanıt)' }
+                            ]}
+                        />
 
                         {approvalStatus === 'REDDEDILDI' && (
-                            <div>
-                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Red Gerekçesi *</label>
-                                <FormTextarea
-                                    value={rejectionReason}
-                                    onChange={(e) => setRejectionReason(e.target.value)}
-                                    placeholder="Kanıtın neden yetersiz olduğunu yazınız..."
-                                    rows={3}
-                                />
-                            </div>
+                            <FormTextarea
+                                label="Red Gerekçesi"
+                                required
+                                value={rejectionReason}
+                                onChange={(e) => setRejectionReason(e.target.value)}
+                                placeholder="Kanıtın neden yetersiz olduğunu yazınız..."
+                                rows={3}
+                            />
                         )}
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowApprovalModal(false)}>İptal</Button>
-                            <Button
-                                variant="primary"
-                                onClick={handleApproveEvidence}
-                                disabled={submitting || selectedEvidence.yukleyenId === user?.id}
-                            >
-                                {submitting ? 'İşleniyor...' : 'Kararı Kaydet'}
-                            </Button>
-                        </div>
                     </div>
                 </Modal>
             )}
@@ -762,37 +760,35 @@ function RiskAlertsContent() {
                     onClose={() => setShowResponseModal(false)}
                     title="Birim Limit Aşımı Yanıtı"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowResponseModal(false)}
+                            onSubmit={handleSubmitUnitResponse}
+                            submitText={submitting ? 'Kaydediliyor...' : 'Yanıtı Gönder'}
+                            loading={submitting}
+                        />
+                    }
                 >
                     <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Görüşünüz *</label>
-                            <CustomSelect
-                                value={unitResponse}
-                                onChange={(val) => setUnitResponse(val as any)}
-                                options={[
-                                    { value: 'KATILIYOR', label: 'Katılıyorum (Düzeltici Aksiyon Alınacak)' },
-                                    { value: 'KISMEN_KATILIYOR', label: 'Kısmen Katılıyorum' },
-                                    { value: 'KATILMIYOR', label: 'Katılmıyorum' }
-                                ]}
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Yanıt Gerekçesi {(unitResponse === 'KISMEN_KATILIYOR' || unitResponse === 'KATILMIYOR') && '*'}
-                            </label>
-                            <FormTextarea
-                                value={unitResponseReason}
-                                onChange={(e) => setUnitResponseReason(e.target.value)}
-                                placeholder="Görüşünüzün detaylı açıklamasını giriniz..."
-                                rows={3}
-                            />
-                        </div>
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowResponseModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleSubmitUnitResponse} disabled={submitting}>
-                                {submitting ? 'Kaydediliyor...' : 'Yanıtı Gönder'}
-                            </Button>
-                        </div>
+                        <CustomSelect
+                            label="Görüşünüz"
+                            required
+                            value={unitResponse}
+                            onChange={(val) => setUnitResponse(val as any)}
+                            options={[
+                                { value: 'KATILIYOR', label: 'Katılıyorum (Düzeltici Aksiyon Alınacak)' },
+                                { value: 'KISMEN_KATILIYOR', label: 'Kısmen Katılıyorum' },
+                                { value: 'KATILMIYOR', label: 'Katılmıyorum' }
+                            ]}
+                        />
+                        <FormTextarea
+                            label="Yanıt Gerekçesi"
+                            required={unitResponse === 'KISMEN_KATILIYOR' || unitResponse === 'KATILMIYOR'}
+                            value={unitResponseReason}
+                            onChange={(e) => setUnitResponseReason(e.target.value)}
+                            placeholder="Görüşünüzün detaylı açıklamasını giriniz..."
+                            rows={3}
+                        />
                     </div>
                 </Modal>
             )}

@@ -3,10 +3,12 @@ import { PrismaService } from '../common/prisma.service';
 import { BRAND_COLORS } from '../common/brand-colors';
 import { ORG } from '../common/org-config';
 import { PdfReportService } from './pdf-report.service';
+import { WordReportService } from './word-report.service';
 
 export interface PartialCopyOptions {
     reportId: string;
     mode: 'TOPLU' | 'BOLUM' | 'BIRIM';
+    format?: 'pdf' | 'docx';
     targetUnitId?: string;
     targetUnitName?: string;
     sectionIds?: string[];
@@ -19,7 +21,8 @@ export class PartialReportService {
 
     constructor(
         private prisma: PrismaService,
-        private pdfReportService: PdfReportService
+        private pdfReportService: PdfReportService,
+        private wordReportService: WordReportService
     ) {}
 
     private parseTeamNames(teamRaw: any, fallback: string): string {
@@ -44,8 +47,16 @@ export class PartialReportService {
         return fallback;
     }
 
-    async createPartialCopy(options: PartialCopyOptions): Promise<{ issueId: string; fileBuffer: Buffer; turevNo: string }> {
-        this.logger.log(`Kısmi Nüsha üretiliyor: Rapor ${options.reportId}, Mod: ${options.mode}, Birim: ${options.targetUnitName || 'Tüm'}`);
+    async createPartialCopy(options: PartialCopyOptions): Promise<{
+        issueId: string;
+        fileBuffer: Buffer;
+        turevNo: string;
+        format: 'pdf' | 'docx';
+        contentType: string;
+        extension: 'pdf' | 'docx';
+    }> {
+        const format: 'pdf' | 'docx' = options.format === 'docx' ? 'docx' : 'pdf';
+        this.logger.log(`Kısmi Nüsha üretiliyor: Rapor ${options.reportId}, Mod: ${options.mode}, Biçim: ${format}, Birim: ${options.targetUnitName || 'Tüm'}`);
 
         // 1. İlgili Denetimi Bul (id veya auditCode üzerinden)
         const audit = await this.prisma.audit.findFirst({
@@ -175,8 +186,18 @@ export class PartialReportService {
             headTitle: headOfAudit?.title || ORG.headTitle
         };
 
-        // 4. PDF Üretimi (Arial 10pt + Kurumsal Çerçeve + Tablo Düzeni)
-        const pdfBuffer = await this.buildPdfDocument(options, turevNo, baseReportCode, filteredSections, filteredFindings, signatories);
+        // 4. Belge Üretimi (DOCX veya Merkezi PDF Motoru)
+        const fileBuffer = format === 'docx'
+            ? await this.wordReportService.buildPartialCopyDocx({
+                mode: options.mode,
+                targetUnitName: options.targetUnitName,
+                turevNo,
+                baseReportCode,
+                sections: filteredSections,
+                findings: filteredFindings,
+                signatories,
+            })
+            : await this.buildPdfDocument(options, turevNo, baseReportCode, filteredSections, filteredFindings, signatories);
 
         // 5. ReportIssue Loglama
         const issue = await this.prisma.reportIssue.create({
@@ -192,8 +213,13 @@ export class PartialReportService {
 
         return {
             issueId: issue.id,
-            fileBuffer: pdfBuffer,
-            turevNo: turevNo,
+            fileBuffer,
+            turevNo,
+            format,
+            contentType: format === 'docx'
+                ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                : 'application/pdf',
+            extension: format,
         };
     }
 
@@ -239,7 +265,7 @@ export class PartialReportService {
                 } catch { /* logo render hatası kritik değil */ }
             }
 
-            // BAŞLIK BLOĞU
+            // BAŞLIK BLOĞU (Temiz kurumsal yeşil ve gri hiyerarşi)
             doc.fillColor(BRAND_COLORS.primary).fontSize(14).font('Bold');
             doc.text(ORG.companyFullName.toLocaleUpperCase('tr-TR'), 60, doc.y, { align: 'center', width: contentW });
             doc.moveDown(0.2);
@@ -249,37 +275,25 @@ export class PartialReportService {
             doc.fontSize(16).fillColor(BRAND_COLORS.primaryDark).text('DENETİM VE İNCELEME RAPORU', 60, doc.y, { align: 'center', width: contentW });
             if (options.mode !== 'TOPLU') {
                 doc.moveDown(0.3);
-                doc.fontSize(10.5).fillColor(BRAND_COLORS.gold).text(`[ KISMİ RAPOR TEBLİĞ NÜSHASI — ${options.targetUnitName || options.mode} ]`, 60, doc.y, { align: 'center', width: contentW });
+                doc.fontSize(10.5).font('Bold').fillColor('#0A7A4B').text(`[ KISMİ RAPOR TEBLİĞ NÜSHASI — ${options.targetUnitName || options.mode} ]`, 60, doc.y, { align: 'center', width: contentW });
             }
 
-            doc.moveDown(1);
+            doc.moveDown(0.9);
 
-            // Çerçeveli Künye Kutusu (Arial 10pt)
-            const metaY = doc.y;
-            const metaH = 68;
-            doc.roundedRect(60, metaY, contentW, metaH, 4).fillAndStroke(BRAND_COLORS.bgLight, BRAND_COLORS.border);
-            doc.font('Bold').fontSize(10).fillColor(BRAND_COLORS.textSecondary);
-            doc.text('Rapor Nüsha No:', 74, metaY + 10);
-            doc.text('Ana Rapor Referansı:', 74, metaY + 28);
-            doc.text('Tebliğ Tarihi:', 74, metaY + 46);
+            // Merkezi Künye Kutusu
+            this.pdfReportService.drawMetadataBox(doc, [
+                { label: 'Rapor Nüsha No', value: turevNo },
+                { label: 'Ana Rapor Referansı', value: baseReportCode },
+                { label: 'Tebliğ Tarihi', value: new Date().toLocaleDateString('tr-TR') },
+            ]);
 
-            doc.font('Regular').fontSize(10).fillColor(BRAND_COLORS.text);
-            doc.text(turevNo, 200, metaY + 10);
-            doc.text(baseReportCode, 200, metaY + 28);
-            doc.text(new Date().toLocaleDateString('tr-TR'), 200, metaY + 46);
-
-            doc.y = metaY + metaH + 18;
-
-            // GÖVDE (BÖLÜMLER — Arial 10pt)
+            // GÖVDE (BÖLÜMLER — Merkezi Section Header + Arial 10pt)
             sections.forEach((sec) => {
                 if (doc.y > doc.page.height - 130) {
                     doc.addPage();
-                    doc.y = 68;
+                    doc.y = 74;
                 }
-                doc.rect(60, doc.y, 3.5, 16).fill(BRAND_COLORS.primary);
-                doc.font('Bold').fontSize(12).fillColor(BRAND_COLORS.primary);
-                doc.text(`${sec.numara} ${sec.baslik.toLocaleUpperCase('tr-TR')}`, 70, doc.y + 1, { width: contentW - 10 });
-                doc.moveDown(0.4);
+                this.pdfReportService.drawSectionHeader(doc, `${sec.numara} ${(sec.baslik || '').toLocaleUpperCase('tr-TR')}`);
                 doc.font('Regular').fontSize(10).fillColor(BRAND_COLORS.text);
                 doc.text(sec.icerik || '-', 60, doc.y, { width: contentW, lineGap: 2.5, align: 'justify' });
                 doc.moveDown(1);
@@ -289,12 +303,9 @@ export class PartialReportService {
             if (findings.length > 0) {
                 if (doc.y > doc.page.height - 160) {
                     doc.addPage();
-                    doc.y = 68;
+                    doc.y = 74;
                 }
-                doc.rect(60, doc.y, 3.5, 16).fill(BRAND_COLORS.primary);
-                doc.font('Bold').fontSize(12).fillColor(BRAND_COLORS.primary);
-                doc.text('TESPİT VE BULGULAR', 70, doc.y + 1, { width: contentW - 10 });
-                doc.moveDown(0.6);
+                this.pdfReportService.drawSectionHeader(doc, 'TESPİT VE BULGULAR');
 
                 findings.forEach((f) => {
                     doc.font('Regular').fontSize(10);
@@ -304,7 +315,7 @@ export class PartialReportService {
 
                     if (doc.y + cardH > doc.page.height - 80) {
                         doc.addPage();
-                        doc.y = 68;
+                        doc.y = 74;
                     }
 
                     const cardY = doc.y;
@@ -330,27 +341,12 @@ export class PartialReportService {
                 });
             }
 
-            // İMZA BLOĞU (Çerçeveli 3 Sütunlu Tablo)
-            if (doc.y > doc.page.height - 150) {
-                doc.addPage();
-                doc.y = 68;
-            }
-            doc.moveDown(1.2);
-            const sigY = doc.y;
-            const colW = (contentW - 20) / 3;
-            const cols = [
+            // İMZA BLOĞU (Merkezi 3 Sütunlu İmza Kartları)
+            this.pdfReportService.drawSignatureBlock(doc, [
                 { role: 'HAZIRLAYAN', name: signatories.preparerName, title: signatories.preparerTitle },
                 { role: 'GÖZETİM SORUMLUSU', name: signatories.supervisorName, title: signatories.supervisorTitle },
                 { role: 'ONAYLAYAN', name: signatories.headName, title: signatories.headTitle },
-            ];
-
-            cols.forEach((c, idx) => {
-                const cx = 60 + idx * (colW + 10);
-                doc.roundedRect(cx, sigY, colW, 74, 4).fillAndStroke(BRAND_COLORS.bgLight, BRAND_COLORS.border);
-                doc.font('Bold').fontSize(9).fillColor(BRAND_COLORS.primary).text(c.role, cx + 8, sigY + 10, { width: colW - 16, align: 'center' });
-                doc.font('Bold').fontSize(10).fillColor(BRAND_COLORS.text).text(c.name, cx + 8, sigY + 28, { width: colW - 16, align: 'center' });
-                doc.font('Regular').fontSize(9).fillColor(BRAND_COLORS.textSecondary).text(c.title, cx + 8, sigY + 46, { width: colW - 16, align: 'center' });
-            });
+            ]);
 
             // Tüm sayfalara kurumsal dış çerçeve, üst bant ve alt bilgi uygula
             this.pdfReportService.addHeaderAndFooter(doc, `Kısmi Rapor Nüshası (${turevNo})`, true, false);

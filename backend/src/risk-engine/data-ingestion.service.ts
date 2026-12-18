@@ -1,8 +1,10 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import * as xlsx from 'xlsx';
+import { saveBalanceSheetSnapshot } from './balance-sheet.util';
 
 export interface DataQualityReport {
+    dataset_type?: 'SOZLESME' | 'LIKIDITE' | 'BILANCO';
     toplam_satir: number;
     kabul_edilen: number;
     reddedilen: number;
@@ -27,7 +29,10 @@ export class DataIngestionService {
             .replace(/ü/g, 'u')
             .replace(/ö/g, 'o')
             .replace(/ç/g, 'c')
-            .replace(/[\s\.\-\_\/]/g, '');
+            .replace(/â/g, 'a')
+            .replace(/î/g, 'i')
+            .replace(/û/g, 'u')
+            .replace(/[\s\.\-\_\/\(\)]/g, '');
     }
 
     /**
@@ -61,6 +66,8 @@ export class DataIngestionService {
                 field = 'ad_soyad';
             } else if (normalized.includes('iptal') || normalized.includes('fesih')) {
                 field = 'iptal_mi';
+            } else if (normalized.includes('erkenteslim') || normalized.includes('teslimatvadesi') || normalized.includes('teslimatayi') || normalized.includes('teslimayi')) {
+                field = 'teslimat_ayi';
             } else if (normalized.includes('vade') || normalized.includes('sure') || normalized.includes('ay') || normalized.includes('period') || normalized.includes('month')) {
                 field = 'vade';
             } else if (normalized.includes('bolge') || normalized.includes('region')) {
@@ -73,8 +80,6 @@ export class DataIngestionService {
                 field = 'en_yuksek_taksit';
             } else if (normalized.includes('endusuktaksit') || normalized.includes('mintaksit') || normalized.includes('minimumtaksit')) {
                 field = 'en_dusuk_taksit';
-            } else if (normalized.includes('erkenteslim') || normalized.includes('teslimatvadesi') || normalized.includes('teslimatayi') || normalized.includes('teslimayi')) {
-                field = 'teslimat_ayi';
             }
 
             if (field && !assignedFields.has(field)) {
@@ -184,6 +189,11 @@ export class DataIngestionService {
                     mappedRow.iptal_mi = ['evet', 'true', 'iptal', 'fesih', '1'].includes(strVal);
                 } else if (field === 'sozlesme_no') {
                     mappedRow.sozlesme_no = String(val);
+                } else if (field === 'segment') {
+                    const segNorm = this.normalizeKey(String(val ?? ''));
+                    if (segNorm.includes('tuzel')) mappedRow.segment = 'TÜZEL';
+                    else if (segNorm.includes('bireysel')) mappedRow.segment = 'BİREYSEL';
+                    else mappedRow.segment = String(val ?? '').trim() || 'BİREYSEL';
                 } else {
                     mappedRow[field] = val;
                 }
@@ -192,10 +202,250 @@ export class DataIngestionService {
         return mappedRow;
     }
 
+    private isLiquidityDataset(rawRows: any[]): boolean {
+        if (!rawRows || rawRows.length === 0) return false;
+        const headers = Object.keys(rawRows[0]).map((h) => this.normalizeKey(h));
+        const hasDate = headers.some((h) => h.includes('tarih') || h === 'date');
+        const liquidityTokens = headers.filter((h) =>
+            h.includes('nakit') ||
+            h.includes('kasanakit') ||
+            h.includes('likitvarlik') ||
+            h.includes('katilimhesap') ||
+            h.includes('bankalar') ||
+            h.includes('girisler') ||
+            h.includes('tahsilat') ||
+            h.includes('kisavadeliyukumluluk') ||
+            h.includes('yukumluluk') ||
+            h.includes('borclar') ||
+            h.includes('ayrilma') ||
+            h.includes('cikislar') ||
+            h.includes('teslimatyukumlulugu') ||
+            h.includes('tahsisatodeme')
+        );
+        const hasContractSignals = headers.some((h) => h.includes('sozlesmeno') || h.includes('adsoyad') || h.includes('gecikme') || h === 'vade' || h.startsWith('vade'));
+        return hasDate && liquidityTokens.length >= 2 && !hasContractSignals;
+    }
+
+    private isBalanceSheetDataset(rawRows: any[]): boolean {
+        if (!rawRows || rawRows.length === 0) return false;
+        const headers = Object.keys(rawRows[0]).map((h) => this.normalizeKey(h));
+        const balanceTokens = headers.filter((h) =>
+            h.includes('odenmissermaye') ||
+            h.includes('yedekakce') ||
+            h.includes('gecmisyilkar') ||
+            h.includes('donemnetkar') ||
+            h.includes('sermayebenzeri') ||
+            h.includes('tasarruffonhavuzu') ||
+            h.includes('dismaliyukumluluk') ||
+            h.includes('bankaborc')
+        );
+        const hasContractSignals = headers.some((h) => h.includes('sozlesmeno') || h.includes('adsoyad') || h.includes('gecikme'));
+        return balanceTokens.length >= 2 && !hasContractSignals;
+    }
+
+    private validateBalanceSheetExcel(validRawRows: any[]): { report: DataQualityReport; mappedData: { datasetType: 'BILANCO'; rows: any[] } } {
+        const headers = validRawRows.length > 0 ? Object.keys(validRawRows[0]) : [];
+        const mapping: Record<string, string> = {};
+        const assigned = new Set<string>();
+
+        for (const h of headers) {
+            const n = this.normalizeKey(h);
+            let target: string | null = null;
+            if (n.includes('donem') && n.includes('tarih') || n === 'tarih' || n === 'donemtarihi') target = 'donemTarihi';
+            else if (n.includes('odenmissermaye')) target = 'odenmisSermaye';
+            else if (n.includes('yedekakce') || n.includes('yedek')) target = 'yedekAkceler';
+            else if (n.includes('gecmisyil')) target = 'gecmisYilKarZarar';
+            else if (n.includes('donemnet') || n.includes('donemkar')) target = 'donemNetKarZarar';
+            else if (n.includes('sermayebenzeri')) target = 'sermayeBenzeriKrediler';
+            else if (n.includes('indirim')) target = 'indirimKalemleri';
+            else if (n.includes('tasarruffonhavuzu') || n.includes('fonhavuzu')) target = 'tasarrufFonHavuzu';
+            else if (n.includes('dismaliyukumluluk') || n.includes('bankave') || n.includes('bankaborc')) target = 'bankaVeDisMaliYukumluluk';
+
+            if (target && !assigned.has(target)) {
+                mapping[h] = target;
+                assigned.add(target);
+            }
+        }
+
+        const report: DataQualityReport = {
+            dataset_type: 'BILANCO',
+            toplam_satir: validRawRows.length,
+            kabul_edilen: 0,
+            reddedilen: 0,
+            hatalar: [],
+            uyarilar: [],
+            eksik_bagimliliklar: [],
+            is_valid: true,
+        };
+
+        const rows: any[] = [];
+        validRawRows.forEach((raw, idx) => {
+            const mapped: any = {
+                donemTarihi: new Date().toISOString().split('T')[0],
+                odenmisSermaye: 0,
+                yedekAkceler: 0,
+                gecmisYilKarZarar: 0,
+                donemNetKarZarar: 0,
+                sermayeBenzeriKrediler: 0,
+                indirimKalemleri: 0,
+                tasarrufFonHavuzu: 0,
+                bankaVeDisMaliYukumluluk: 0,
+            };
+
+            for (const [k, field] of Object.entries(mapping)) {
+                if (field === 'donemTarihi') {
+                    const parsed = this.parseFlexibleDate(raw[k]);
+                    if (parsed) mapped.donemTarihi = parsed.toISOString().split('T')[0];
+                } else {
+                    mapped[field] = Number(raw[k] ?? 0);
+                }
+            }
+
+            if (!Number.isFinite(mapped.odenmisSermaye) || mapped.odenmisSermaye <= 0) {
+                report.reddedilen++;
+                if (report.hatalar.length < 5) report.hatalar.push(`Satır ${idx + 2}: Ödenmiş sermaye sıfırdan büyük geçerli bir tutar olmalıdır.`);
+                return;
+            }
+
+            const balanceFieldLabels: Record<string, string> = {
+                yedekAkceler: 'Yedek Akçeler (TL)',
+                sermayeBenzeriKrediler: 'Sermaye Benzeri Krediler (TL)',
+                indirimKalemleri: 'İndirim Kalemleri (TL)',
+                tasarrufFonHavuzu: 'Tasarruf Fon Havuzu (TL)',
+                bankaVeDisMaliYukumluluk: 'Dış Mali Yükümlülük (TL)',
+            };
+            for (const nonNeg of ['yedekAkceler', 'sermayeBenzeriKrediler', 'indirimKalemleri', 'tasarrufFonHavuzu', 'bankaVeDisMaliYukumluluk']) {
+                if (!Number.isFinite(mapped[nonNeg]) || mapped[nonNeg] < 0) {
+                    report.reddedilen++;
+                    if (report.hatalar.length < 5) report.hatalar.push(`Satır ${idx + 2}: ${balanceFieldLabels[nonNeg] || nonNeg} alanı negatif olamaz.`);
+                    return;
+                }
+            }
+
+            report.kabul_edilen++;
+            rows.push(mapped);
+        });
+
+        if (report.kabul_edilen === 0) {
+            report.is_valid = false;
+            report.hatalar.push('TFŞ bilanço ve öz kaynak için geçerli satır bulunamadı.');
+        }
+
+        return { report, mappedData: { datasetType: 'BILANCO', rows } };
+    }
+
+    private parseFlexibleDate(val: any): Date | null {
+        if (val === null || val === undefined || String(val).trim() === '') return null;
+        if (typeof val === 'number' && Number.isFinite(val)) {
+            const d = new Date((val - 25569) * 86400 * 1000);
+            if (isNaN(d.getTime())) return null;
+            return new Date(`${d.toISOString().split('T')[0]}T00:00:00.000Z`);
+        }
+        const s = String(val).trim();
+        const isoMatch = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+        if (isoMatch) {
+            const y = isoMatch[1];
+            const m = isoMatch[2].padStart(2, '0');
+            const d = isoMatch[3].padStart(2, '0');
+            const dt = new Date(`${y}-${m}-${d}T00:00:00.000Z`);
+            return isNaN(dt.getTime()) ? null : dt;
+        }
+        const trMatch = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+        if (trMatch) {
+            const d = trMatch[1].padStart(2, '0');
+            const m = trMatch[2].padStart(2, '0');
+            const y = trMatch[3];
+            const dt = new Date(`${y}-${m}-${d}T00:00:00.000Z`);
+            return isNaN(dt.getTime()) ? null : dt;
+        }
+        const parsed = new Date(s);
+        if (isNaN(parsed.getTime())) return null;
+        return new Date(`${parsed.toISOString().split('T')[0]}T00:00:00.000Z`);
+    }
+
+    private validateLiquidityExcel(validRawRows: any[]): { report: DataQualityReport; mappedData: { datasetType: 'LIKIDITE'; rows: any[] } } {
+        const headers = validRawRows.length > 0 ? Object.keys(validRawRows[0]) : [];
+        const mapping: Record<string, string> = {};
+        const assigned = new Set<string>();
+
+        for (const h of headers) {
+            const n = this.normalizeKey(h);
+            let target: string | null = null;
+            if (n.includes('tarih') || n === 'date') target = 'tarih';
+            else if (n.includes('nakit') || n.includes('kasanakit') || n.includes('hazirdeger') || n === 'kasa') target = 'nakit';
+            else if (n.includes('likitvarlik') || n.includes('bankalar') || n.includes('katilimhesap') || n.includes('girisler') || n.includes('taksit') || n.includes('organizasyon')) target = 'likit_varlik';
+            else if (n.includes('teslimatyukumlulugu') || n.includes('tahsisatodeme') || n.includes('planlananteslimat') || n.includes('cikislar')) target = 'teslimat_yukumlulugu_30gun';
+            else if (n.includes('kisavadeliyukumluluk') || n.includes('borc') || n.includes('ayrilma') || n.includes('yukumluluk')) target = 'kisa_vadeli_yukumluluk';
+
+            if (target && !assigned.has(target)) {
+                mapping[h] = target;
+                assigned.add(target);
+            }
+        }
+
+        const report: DataQualityReport = {
+            dataset_type: 'LIKIDITE',
+            toplam_satir: validRawRows.length,
+            kabul_edilen: 0,
+            reddedilen: 0,
+            hatalar: [],
+            uyarilar: [],
+            eksik_bagimliliklar: [],
+            is_valid: true,
+        };
+
+        const rows: any[] = [];
+        validRawRows.forEach((raw, idx) => {
+            const mapped: any = {
+                nakit: 0,
+                likit_varlik: 0,
+                kisa_vadeli_yukumluluk: 0,
+                teslimat_yukumlulugu_30gun: 0,
+            };
+            for (const [k, field] of Object.entries(mapping)) {
+                if (field === 'tarih') {
+                    mapped.tarih = this.parseFlexibleDate(raw[k]);
+                } else {
+                    const num = Number(raw[k] ?? 0);
+                    mapped[field] = num;
+                }
+            }
+
+            if (!mapped.tarih) {
+                report.reddedilen++;
+                if (report.hatalar.length < 5) report.hatalar.push(`Satır ${idx + 2}: Geçerli bir tarih (YYYY-AA-GG) bulunamadı.`);
+                return;
+            }
+            const liquidityFieldLabels: Record<string, string> = {
+                nakit: 'Nakit (TL)',
+                likit_varlik: 'Likit Varlık (TL)',
+                kisa_vadeli_yukumluluk: 'Kısa Vadeli Yükümlülük (TL)',
+                teslimat_yukumlulugu_30gun: '30 Günlük Teslimat Yükümlülüğü (TL)',
+            };
+            for (const key of ['nakit', 'likit_varlik', 'kisa_vadeli_yukumluluk', 'teslimat_yukumlulugu_30gun']) {
+                if (!Number.isFinite(mapped[key]) || mapped[key] < 0) {
+                    report.reddedilen++;
+                    if (report.hatalar.length < 5) report.hatalar.push(`Satır ${idx + 2}: ${liquidityFieldLabels[key] || key} tutarı sıfır veya pozitif sayı olmalıdır.`);
+                    return;
+                }
+            }
+
+            report.kabul_edilen++;
+            rows.push(mapped);
+        });
+
+        if (report.kabul_edilen === 0) {
+            report.is_valid = false;
+            report.hatalar.push('Likidite pozisyonu için geçerli satır bulunamadı.');
+        }
+
+        return { report, mappedData: { datasetType: 'LIKIDITE', rows } };
+    }
+
     /**
      * Ön İnceleme (Pre-Flight Check)
      */
-    async validateExcelData(buffer: Buffer): Promise<{ report: DataQualityReport, mappedData: any[] }> {
+    async validateExcelData(buffer: Buffer): Promise<{ report: DataQualityReport, mappedData: any }> {
         const workbook = xlsx.read(buffer, { type: 'buffer' });
         this.logger.log(`Okunan sayfa isimleri: ${workbook.SheetNames.join(', ')}`);
         
@@ -253,10 +503,19 @@ export class DataIngestionService {
             return Object.values(row).some(val => val !== null && val !== undefined && String(val).trim() !== '');
         });
 
+        // Haftalık LYO / Likidite Pozisyonu veya TFŞ Bilanço veri seti tespiti
+        if (this.isBalanceSheetDataset(validRawRows)) {
+            return this.validateBalanceSheetExcel(validRawRows);
+        }
+        if (this.isLiquidityDataset(validRawRows)) {
+            return this.validateLiquidityExcel(validRawRows);
+        }
+
         // Detect column mapping using loose name checks and content heuristics
         const columnMapping = this.detectColumnMapping(validRawRows);
 
         const report: DataQualityReport = {
+            dataset_type: 'SOZLESME',
             toplam_satir: validRawRows.length,
             kabul_edilen: 0,
             reddedilen: 0,
@@ -344,12 +603,75 @@ export class DataIngestionService {
     /**
      * Staging'den Canlıya Aktarım (Process & Load)
      */
-    async processAndLoadData(mappedData: any[]) {
+    async processAndLoadData(mappedData: any): Promise<number> {
+        const res = await this.processAndLoadDataWithDetails(mappedData);
+        return res.processedCount;
+    }
+
+    async processAndLoadDataWithDetails(
+        mappedData: any,
+        actor: string = 'Excel Veri Yükleme',
+        onProgress?: (processed: number, total: number) => void,
+    ): Promise<{ processedCount: number; customerIds: string[]; type: string }> {
+        if (mappedData && !Array.isArray(mappedData) && mappedData.datasetType === 'BILANCO') {
+            const rows: any[] = mappedData.rows || [];
+            let successCount = 0;
+            for (let i = 0; i < rows.length; i++) {
+                const r = rows[i];
+                try {
+                    await saveBalanceSheetSnapshot(this.prisma, { ...r, kaynak: 'EXCEL_BILANCO' }, actor);
+                    successCount++;
+                } catch (err: any) {
+                    this.logger.error(`Bilanço öz kaynak kaydı yazılırken hata: ${err.message}`);
+                }
+                if (onProgress && ((i + 1) % 10 === 0 || i + 1 === rows.length)) {
+                    onProgress(i + 1, rows.length);
+                }
+            }
+            return { processedCount: successCount, customerIds: [], type: 'BILANCO' };
+        }
+
+        if (mappedData && !Array.isArray(mappedData) && mappedData.datasetType === 'LIKIDITE') {
+            const rows: any[] = mappedData.rows || [];
+            this.logger.log(`Likidite pozisyonu yazılıyor... ${rows.length} günlük kayıt.`);
+            let successCount = 0;
+            for (let i = 0; i < rows.length; i++) {
+                const r = rows[i];
+                try {
+                    await this.prisma.likiditePozisyonu.upsert({
+                        where: { tarih: r.tarih },
+                        update: {
+                            nakit: r.nakit,
+                            likit_varlik: r.likit_varlik,
+                            kisa_vadeli_yukumluluk: r.kisa_vadeli_yukumluluk,
+                            teslimat_yukumlulugu_30gun: r.teslimat_yukumlulugu_30gun,
+                        },
+                        create: {
+                            tarih: r.tarih,
+                            nakit: r.nakit,
+                            likit_varlik: r.likit_varlik,
+                            kisa_vadeli_yukumluluk: r.kisa_vadeli_yukumluluk,
+                            teslimat_yukumlulugu_30gun: r.teslimat_yukumlulugu_30gun,
+                        },
+                    });
+                    successCount++;
+                } catch (err) {
+                    this.logger.error(`Likidite pozisyonu yazılırken hata: ${err.message}`);
+                }
+                if (onProgress && ((i + 1) % 25 === 0 || i + 1 === rows.length)) {
+                    onProgress(i + 1, rows.length);
+                }
+            }
+            return { processedCount: successCount, customerIds: [], type: 'LIKIDITE' };
+        }
+
         this.logger.log(`Tabloya yazılıyor... ${mappedData.length} kayıt.`);
         
         let successCount = 0;
+        const customerIds = new Set<string>();
         
-        for (const data of mappedData) {
+        for (let rowIndex = 0; rowIndex < mappedData.length; rowIndex++) {
+            const data = mappedData[rowIndex];
             try {
                 // Müşteriyi önce TCKN ile, yoksa ad_soyad ile bul (farklı müşterilerin yanlış birleşmesini önle)
                 const cleanTckn = data.tc_kimlik ? String(data.tc_kimlik).replace(/\D/g, '') : '';
@@ -367,6 +689,9 @@ export class DataIngestionService {
                             sube: data.sube || 'Merkez'
                         }
                     });
+                }
+                if (musteri?.musteri_id) {
+                    customerIds.add(musteri.musteri_id);
                 }
 
                 const toplamTutar = Number(data.sozlesme_tutari);
@@ -453,9 +778,13 @@ export class DataIngestionService {
                 successCount++;
             } catch (err) {
                 this.logger.error(`Veri yazılırken hata: ${err.message}`);
+            } finally {
+                if (onProgress && ((rowIndex + 1) % 25 === 0 || rowIndex + 1 === mappedData.length)) {
+                    onProgress(rowIndex + 1, mappedData.length);
+                }
             }
         }
 
-        return successCount;
+        return { processedCount: successCount, customerIds: Array.from(customerIds), type: 'SOZLESME' };
     }
 }

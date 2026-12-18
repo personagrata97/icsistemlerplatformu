@@ -22,7 +22,7 @@ export const UnitBadge: React.FC<UnitBadgeProps> = ({ name, type, code, classNam
                         </Badge>
                     )}
                     {code && (
-                        <span className="text-xs text-slate-500 font-mono">{code}</span>
+                        <span className="text-xs text-slate-500 tabular-nums">{code}</span>
                     )}
                 </div>
             )}

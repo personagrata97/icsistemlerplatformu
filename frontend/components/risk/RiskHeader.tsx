@@ -3,6 +3,7 @@ import React from 'react';
 import { Menu, LogOut, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import Tooltip from '@/components/ui/Tooltip';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 interface RiskHeaderProps {
     title: string;
@@ -46,6 +47,7 @@ export default function RiskHeader({
             </div>
 
             <div className="flex items-center gap-4">
+                <ThemeToggle />
                 <div className="hidden sm:flex flex-col items-end mr-2">
                     <span className="text-sm font-semibold text-gray-900">{user?.displayName || 'Kullanıcı'}</span>
                     <span className="text-xs text-indigo-600 font-medium bg-indigo-50 px-2 py-0.5 rounded-full mt-0.5">

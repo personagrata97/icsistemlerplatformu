@@ -5,9 +5,11 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
+import Button from '@/components/ui/Button';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { Lock, User, Eye, EyeOff, ShieldCheck, ArrowRight } from 'lucide-react';
 import { API_BASE_URL as API_URL } from '@/lib/config';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export default function LoginPage() {
     const [username, setUsername] = useState('');
@@ -69,7 +71,10 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4 font-sans">
+        <div className="min-h-screen relative flex items-center justify-center bg-gray-50 p-4 font-sans">
+            <div className="fixed top-4 right-4 z-40">
+                <ThemeToggle className="bg-white border border-gray-200 shadow-sm rounded-xl h-10 w-10" />
+            </div>
             <div className="w-full max-w-md">
                 <div className="bg-white border border-gray-200 rounded-2xl shadow-xl p-8 transform transition-all hover:shadow-2xl">
 
@@ -114,27 +119,25 @@ export default function LoginPage() {
                             </div>
                         </div>
 
-                        <button
+                        <Button
                             type="submit"
-                            disabled={loading}
-                            className="w-full bg-primary hover:bg-primary-dark text-white text-base font-semibold py-4 rounded-xl shadow-lg hover:shadow-primary/30 transition-all duration-200 flex items-center justify-center gap-2 group disabled:opacity-70 disabled:cursor-not-allowed"
+                            variant="primary"
+                            isLoading={loading}
+                            className="w-full !py-4 !h-auto text-base font-semibold rounded-xl shadow-lg hover:shadow-primary/30 group"
                         >
                             {loading ? (
-                                <div className="flex items-center justify-center gap-2">
-                                    <LoadingSpinner size="sm" />
-                                    <span>Giriş Yapılıyor...</span>
-                                </div>
+                                <span>Giriş Yapılıyor...</span>
                             ) : (
                                 <>
                                     Giriş Yap <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
                                 </>
                             )}
-                        </button>
+                        </Button>
 
                         {process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS === 'true' && (
                             <div className="pt-4 border-t border-gray-100 text-center">
                                 <p className="text-[11px] text-gray-500 leading-relaxed font-medium mb-1">
-                                    <strong>GELİŞTİRME ORTAMI — TEST HESAPLARI AKTİF</strong>
+                                    <strong>GELİŞTİRME ORTAMI - TEST HESAPLARI AKTİF</strong>
                                 </p>
                                 <p className="text-[11px] text-gray-400 leading-relaxed font-medium">
                                     Müfettiş: <strong>mufettis</strong> | Gözetmen: <strong>gozetmen</strong> | Müdür: <strong>mudur</strong> | Admin: <strong>admin</strong>
@@ -158,8 +161,9 @@ export default function LoginPage() {
                                 </div>
                             </div>
 
-                            <button
+                            <Button
                                 type="button"
+                                variant="secondary"
                                 onClick={() => {
                                     const ethicsUrl = process.env.NEXT_PUBLIC_ETHICS_URL?.trim();
                                     if (ethicsUrl && /^https?:\/\//i.test(ethicsUrl)) {
@@ -168,11 +172,11 @@ export default function LoginPage() {
                                         router.push('/ethics');
                                     }
                                 }}
-                                className="w-full py-3 bg-white border border-gray-200 rounded-xl text-primary text-xs font-black tracking-widest hover:bg-primary hover:text-white hover:border-primary transition-all duration-300 shadow-sm flex items-center justify-center gap-2"
+                                className="w-full !py-3 !h-auto !text-primary text-xs font-black tracking-widest hover:!bg-primary hover:!text-white hover:!border-primary rounded-xl"
                             >
                                 PORTALA GİT
                                 <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 </div>

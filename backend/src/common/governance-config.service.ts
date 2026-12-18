@@ -37,13 +37,13 @@ export class GovernanceConfigService implements OnModuleInit {
 
     private validateConfig(config: GovernanceConfig): void {
         if (!config.identity?.companyName?.trim() || !config.identity?.companyFullName?.trim()) {
-            throw new BadRequestException('Kurum kısa adı ve tam unvanı boş olamaz.');
+            throw new BadRequestException('Kurum kısa adı ve tam ünvanı boş olamaz.');
         }
         if (config.identity.bodyFontSizePt < 8 || config.identity.bodyFontSizePt > 14) {
             throw new BadRequestException('Gövde yazı puntosu 8 ile 14 arasında olmalıdır.');
         }
         if (config.workflow.coolingOffAssignmentYears < 0 || config.workflow.coolingOffConsultingYears < 0) {
-            throw new BadRequestException('Bağımsızlık soğuma süreleri negatif olamaz.');
+            throw new BadRequestException('Bağımsızlık bekleme süreleri negatif olamaz.');
         }
         const seenPrefixes = new Set<string>();
         for (const rt of config.reportTypes || []) {
@@ -365,16 +365,16 @@ export class GovernanceConfigService implements OnModuleInit {
         const diffs: RuleDiffProposal[] = [];
         const matchedSections: string[] = [];
 
-        // 1. Bağımsızlık Soğuma Süreleri
+        // 1. Bağımsızlık Bekleme Süreleri
         const assignMatch = text.match(/(?:görev\s+yaptığı|görevlendirildiği|çalıştığı)\s+birim[^.\n]{0,80}?(\d+)\s*yıl/i);
         if (assignMatch) {
-            matchedSections.push('Bağımsızlık (Görev Soğuma Süresi)');
+            matchedSections.push('Bağımsızlık (Görev Bekleme Süresi)');
             const val = parseInt(assignMatch[1], 10);
             if (!isNaN(val) && val > 0 && val <= 10 && val !== current.workflow.coolingOffAssignmentYears) {
                 diffs.push({
                     path: 'workflow.coolingOffAssignmentYears',
                     section: 'İş Akışı & Bağımsızlık',
-                    label: 'Görev Yapılan Birimde Denetim Soğuma Süresi (Yıl)',
+                    label: 'Görev Yapılan Birimde Denetim Bekleme Süresi (Yıl)',
                     currentValue: current.workflow.coolingOffAssignmentYears,
                     proposedValue: val,
                     evidenceSnippet: assignMatch[0].trim(),
@@ -385,13 +385,13 @@ export class GovernanceConfigService implements OnModuleInit {
 
         const consultMatch = text.match(/danışmanlık[^.\n]{0,80}?(\d+)\s*yıl/i);
         if (consultMatch) {
-            matchedSections.push('Bağımsızlık (Danışmanlık Soğuma Süresi)');
+            matchedSections.push('Bağımsızlık (Danışmanlık Bekleme Süresi)');
             const val = parseInt(consultMatch[1], 10);
             if (!isNaN(val) && val > 0 && val <= 10 && val !== current.workflow.coolingOffConsultingYears) {
                 diffs.push({
                     path: 'workflow.coolingOffConsultingYears',
                     section: 'İş Akışı & Bağımsızlık',
-                    label: 'Danışmanlık Sonrası Güvence Denetimi Soğuma Süresi (Yıl)',
+                    label: 'Danışmanlık Sonrası Güvence Denetimi Bekleme Süresi (Yıl)',
                     currentValue: current.workflow.coolingOffConsultingYears,
                     proposedValue: val,
                     evidenceSnippet: consultMatch[0].trim(),

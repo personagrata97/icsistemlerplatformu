@@ -1,4 +1,5 @@
 'use client';
+import { formatDate } from '@/lib/format-utils';
 import RequireRole from '@/components/auth/RequireRole';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -247,7 +248,7 @@ function PharosControlDashboardContent() {
                             title={t.control?.title || 'Kontrol Testi'}
                             subtitle={
                                 <span className="text-xs text-slate-500 tabular-nums">
-                                    Kod: {t.control?.code || '-'} • Tarih: {t.testDate ? new Date(t.testDate).toLocaleDateString('tr-TR') : '-'}
+                                    Kod: {t.control?.code || '-'} • Tarih: {formatDate(t.testDate)}
                                 </span>
                             }
                             rightContent={<StatusBadge value={t.result === 'ETKIN' ? 'Etkin' : t.result === 'KISMEN_ETKIN' ? 'Kısmen Etkin' : 'Etkin Değil'} type="status" />}

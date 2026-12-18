@@ -253,7 +253,6 @@ function OfficialReportingPageContent() {
                     subtext={`${completedAudits} tamamlandı`}
                     infoTooltip="Seçili dönem (yıl) içerisindeki onaylanmış toplam denetim sayısıdır."
                     onClick={() => router.push('/audit')}
-                    className="transition-all hover:scale-[1.02] cursor-pointer hover:ring-2 hover:ring-blue-500"
                 />
                 <StatCard
                     title="Toplam Bulgu"
@@ -262,7 +261,6 @@ function OfficialReportingPageContent() {
                     subtext={`${openFindings} açık`}
                     infoTooltip="Dönem içerisindeki denetimlerden elde edilen veya raporlanmış olan toplam bulgu sayısıdır."
                     onClick={() => router.push('/audit/findings')}
-                    className="transition-all hover:scale-[1.02] cursor-pointer hover:ring-2 hover:ring-yellow-500"
                 />
                 <StatCard
                     title="Oluşturulan Rapor"
@@ -271,7 +269,6 @@ function OfficialReportingPageContent() {
                     subtext="Bu dönem"
                     infoTooltip="Resmi kurumlar için sistem üzerinden otomatik oluşturulmuş ve kaydedilmiş resmi rapor sayısıdır."
                     onClick={() => router.push('/audit/reports')}
-                    className="transition-all hover:scale-[1.02] cursor-pointer hover:ring-2 hover:ring-emerald-500"
                 />
                 <StatCard
                     title="Plan Uyum Oranı"
@@ -280,7 +277,6 @@ function OfficialReportingPageContent() {
                     subtext="Gerçekleşme Oranı"
                     infoTooltip="Yıllık denetim planında yer alan denetimlerden tamamlananların yüzdesel oranıdır."
                     onClick={() => router.push('/audit')}
-                    className="transition-all hover:scale-[1.02] cursor-pointer hover:ring-2 hover:ring-purple-500"
                 />
             </div>
 
@@ -321,9 +317,10 @@ function OfficialReportingPageContent() {
                                 <Button
                                     onClick={() => handleGenerateReport(report.id)}
                                     disabled={isGenerating}
+                                    isLoading={isGenerating}
                                     variant="secondary"
                                     className="w-full bg-white text-gray-700 border border-gray-200"
-                                    leftIcon={isGenerating ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
+                                    leftIcon={<Download size={14} />}
                                 >
                                     {isGenerating ? 'Oluşturuluyor...' : 'Rapor Oluştur'}
                                 </Button>
@@ -423,16 +420,10 @@ function OfficialReportingPageContent() {
                     totalItems={totalItems}
                     onPageChange={setPage}
                     itemsPerPage={10}
+                    emptyTitle="Oluşturulmuş rapor bulunamadı"
+                    emptyDescription="Yukarıdaki şablonlardan birini kullanarak ilk raporunuzu oluşturabilirsiniz."
                     className="border-none shadow-none"
                 />
-
-                {reportHistory.length === 0 && (
-                    <EmptyState
-                        title="Sonuç bulunamadı"
-                        description="Yukarıdaki şablonlardan birini kullanarak ilk raporunuzu oluşturabilirsiniz."
-                        variant="search"
-                    />
-                )}
             </DashboardWidget>
 
             <ConfirmModal

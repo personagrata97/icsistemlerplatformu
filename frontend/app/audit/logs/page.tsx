@@ -20,7 +20,7 @@ function AuditLogsPageContent() {
         <ModuleLogsPage
             title="Sistem İz Kayıtları"
             subtitle="Teftiş Kurulu platformu işlem günlükleri, değişiklik kayıtları ve zincir bütünlüğü"
-            exportFilePrefix="Teftis_Islem_Kayitlari"
+            exportFilePrefix="Teftiş İşlem Kayıtları"
             allowedAdminRoles={ROLES.LOGS_ADMIN}
             onHeaderSync={handleHeaderSync}
         />

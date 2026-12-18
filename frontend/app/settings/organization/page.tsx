@@ -10,8 +10,10 @@ import { useToast } from '@/components/Toast';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { organizationApi } from '@/lib/organization-api';
 import Button from '@/components/ui/Button';
+import Badge from '@/components/ui/Badge';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
 import EmptyState from '@/components/ui/EmptyState';
@@ -193,12 +195,15 @@ function OrganizationSettingsPageContent() {
                             >
                                 <div className="flex items-center gap-3">
                                     {hasChildren ? (
-                                        <button
+                                        <Button
                                             type="button"
-                                            className="w-6 h-6 flex items-center justify-center rounded-md bg-gray-50 text-gray-500 hover:bg-gray-200 hover:text-gray-900 transition-colors"
+                                            variant="ghost"
+                                            size="sm"
+                                            className="!w-6 !h-6 !p-0 bg-gray-50 text-gray-500 hover:bg-gray-200 hover:text-gray-900"
+                                            aria-label={isExpanded ? 'Daralt' : 'Genişlet'}
                                         >
                                             {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                                        </button>
+                                        </Button>
                                     ) : (
                                         <div className="w-6 h-6" /> // Spacer
                                     )}
@@ -208,13 +213,13 @@ function OrganizationSettingsPageContent() {
                                             <span className={`font-medium ${node.isActive === false ? 'text-gray-400 line-through' : level === 0 ? 'text-gray-900' : 'text-gray-700'}`}>
                                                 {node.name}
                                             </span>
-                                            <span className="text-[10px] font-semibold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">
+                                            <Badge variant="secondary" size="sm">
                                                 {node.type}
-                                            </span>
+                                            </Badge>
                                             {node.isActive === false && (
-                                                <span className="text-[10px] font-semibold bg-red-50 text-red-600 px-2 py-0.5 rounded-full">
+                                                <Badge variant="danger" size="sm">
                                                     Pasif
-                                                </span>
+                                                </Badge>
                                             )}
                                         </div>
                                         {node.manager && (
@@ -228,28 +233,40 @@ function OrganizationSettingsPageContent() {
 
                                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <Tooltip content="Alt Birim Ekle">
-                                        <button
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
                                             onClick={(e) => handleAddChild(node.id, e)}
-                                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                            className="!px-2 !h-7 text-blue-600 hover:!bg-blue-50 hover:!text-blue-700"
+                                            aria-label="Alt Birim Ekle"
                                         >
                                             <Plus size={16} />
-                                        </button>
+                                        </Button>
                                     </Tooltip>
                                     <Tooltip content="Düzenle">
-                                        <button
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
                                             onClick={(e) => handleEdit(node, e)}
-                                            className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                            className="!px-2 !h-7 text-gray-600 hover:!bg-gray-100"
+                                            aria-label="Düzenle"
                                         >
                                             <Edit2 size={16} />
-                                        </button>
+                                        </Button>
                                     </Tooltip>
                                     <Tooltip content="Sil">
-                                        <button
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
                                             onClick={(e) => handleDelete(node.id, e)}
-                                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                            className="!px-2 !h-7 text-red-600 hover:!bg-red-50 hover:!text-red-700"
+                                            aria-label="Sil"
                                         >
                                             <Trash2 size={16} />
-                                        </button>
+                                        </Button>
                                     </Tooltip>
                                 </div>
                             </div>
@@ -312,8 +329,16 @@ function OrganizationSettingsPageContent() {
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
                 title={modalMode === 'create' ? (parentNodeId ? 'Alt Birim Ekle' : 'Ana Birim Ekle') : 'Birim Düzenle'}
+                footer={
+                    <ModalFooter
+                        onCancel={() => setIsModalOpen(false)}
+                        submitText={modalMode === 'create' ? 'Kaydet' : 'Güncelle'}
+                        submitType="submit"
+                        submitForm="org-unit-form"
+                    />
+                }
             >
-                <form onSubmit={handleSave} className="space-y-4">
+                <form id="org-unit-form" onSubmit={handleSave} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormInput
                             label="Birim Kodu"
@@ -380,19 +405,6 @@ function OrganizationSettingsPageContent() {
                                 onChange={e => setFormData({ ...formData, description: e.target.value })}
                             />
                         </div>
-                    </div>
-
-                    <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-gray-100">
-                        <Button
-                            variant="secondary"
-                            type="button"
-                            onClick={() => setIsModalOpen(false)}
-                        >
-                            İptal
-                        </Button>
-                        <Button type="submit">
-                            {modalMode === 'create' ? 'Kaydet' : 'Güncelle'}
-                        </Button>
                     </div>
                 </form>
             </Modal>

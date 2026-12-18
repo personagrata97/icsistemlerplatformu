@@ -12,7 +12,7 @@ import Button from '@/components/ui/Button';
 import DatePicker from '@/components/ui/DatePicker';
 import SectionCard from '@/components/ui/SectionCard';
 import { organizationApi } from '@/lib/organization-api';
-import { calculateDynamicSkills } from '@/lib/audit-utils';
+import { calculateDynamicSkills, formatDate } from '@/lib/audit-utils';
 
 interface CreateAuditModalProps {
     isOpen: boolean;
@@ -195,7 +195,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                 overlappingLeaves.forEach((leave: any) => {
                     warnings.push({
                         name: staff.name,
-                        dateStr: `${new Date(leave.startDate).toLocaleDateString('tr-TR')} - ${new Date(leave.endDate).toLocaleDateString('tr-TR')}`,
+                        dateStr: `${formatDate(leave.startDate)} - ${formatDate(leave.endDate)}`,
                         type: leave.type
                     });
                 });
@@ -636,7 +636,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                                             <div className="mt-3 bg-primary/5 p-3 rounded-lg border border-primary/15 animate-in fade-in slide-in-from-top-2 duration-300">
                                                 <div className="text-[11px] font-bold text-primary flex items-center gap-1.5 mb-2.5">
                                                     <Sparkles size={13} className="text-primary" />
-                                                    Akıllı Önerme (En Yüksek {skillNames[targetSkill]} Puanı)
+                                                    Yetkinliğe Göre Öner (En Yüksek {skillNames[targetSkill]} Puanı)
                                                 </div>
                                                 <div className="flex flex-wrap gap-2">
                                                     {ranked.map(rec => (

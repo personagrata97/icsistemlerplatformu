@@ -21,8 +21,10 @@ import { useRouter } from 'next/navigation';
 import StatCard from '@/components/ui/StatCard';
 import Tooltip from '@/components/ui/Tooltip';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import PageHeader from '@/components/ui/PageHeader';
 import SectionHeader from '@/components/ui/SectionHeader';
 import DataTable from '@/components/ui/DataTable';
@@ -72,6 +74,7 @@ function AuditDashboardContent() {
     const router = useRouter();
     const { showToast } = useToast();
     const { hasRole, user } = useAuth();
+    const { isDark } = useTheme();
     const [loading, setLoading] = useState(true);
     const [audits, setAudits] = useState<any[]>([]);
     const [findings, setFindings] = useState<any[]>([]);
@@ -433,21 +436,21 @@ function AuditDashboardContent() {
                                 subtitle="Rolünüze göre revizyon bekleyen işleriniz, atanan denetimler ve onayınızdaki kayıtlar"
                                 icon={ActivityIcon}
                                 rightContent={
-                                    <div className="flex flex-wrap gap-2 text-xs">
+                                    <div className="flex flex-wrap gap-2">
                                         {myRevCount > 0 && (
-                                            <span className="px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 font-semibold">
+                                            <Badge variant="danger" size="md">
                                                 {myRevCount} Revizyon Bekliyor
-                                            </span>
+                                            </Badge>
                                         )}
                                         {supCount > 0 && (
-                                            <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+                                            <Badge variant="warning" size="md">
                                                 {supCount} Gözetim Onayında
-                                            </span>
+                                            </Badge>
                                         )}
                                         {mgrCount > 0 && (
-                                            <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold">
+                                            <Badge variant="info" size="md">
                                                 {mgrCount} Müdür Onayında
-                                            </span>
+                                            </Badge>
                                         )}
                                     </div>
                                 }
@@ -611,9 +614,17 @@ function AuditDashboardContent() {
                         <div className="flex-1 min-h-[200px] flex flex-col justify-end">
                             <ResponsiveContainer width="100%" height={200}>
                                 <BarChart data={stats.monthlyChartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
-                                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#9ca3af' }} />
-                                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#9ca3af' }} />
-                                    <RechartsTooltip cursor={{ fill: 'transparent' }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
+                                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: isDark ? '#94a3b8' : '#9ca3af' }} />
+                                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: isDark ? '#94a3b8' : '#9ca3af' }} />
+                                    <RechartsTooltip
+                                        cursor={{ fill: isDark ? 'rgba(148,163,184,0.08)' : 'transparent' }}
+                                        contentStyle={
+                                            isDark
+                                                ? { backgroundColor: '#1e293b', border: '1px solid #334155', color: '#f1f5f9', borderRadius: '8px' }
+                                                : { borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }
+                                        }
+                                        itemStyle={{ color: isDark ? '#e2e8f0' : '#111827' }}
+                                    />
                                     <Bar dataKey="open" name="Açık" stackId="a" fill="#ef4444" radius={[0, 0, 4, 4]} barSize={12} onClick={() => router.push('/audit/findings?status=Açık')} style={{ cursor: 'pointer' }} />
                                     <Bar dataKey="closed" name="Kapalı" stackId="a" fill="#10b981" radius={[4, 4, 0, 0]} barSize={12} onClick={() => router.push('/audit/findings?status=Kapalı')} style={{ cursor: 'pointer' }} />
                                 </BarChart>
@@ -739,6 +750,7 @@ function AuditDashboardContent() {
                 onClose={() => setHeatmapModal({ ...heatmapModal, isOpen: false })}
                 title="Risk Kategorisi Detayı"
                 size="md"
+                footer={<ModalFooter onCancel={() => setHeatmapModal({ ...heatmapModal, isOpen: false })} cancelText="Kapat" />}
             >
                 <div className="mb-4">
                     <p className="text-sm text-gray-500 mb-2 font-medium">Seçilen Risk Seviyesi:</p>

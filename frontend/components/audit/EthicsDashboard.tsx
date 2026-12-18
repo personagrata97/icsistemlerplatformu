@@ -1,6 +1,7 @@
 import React from 'react';
 import StatCard from '@/components/ui/StatCard';
 import SectionCard from '@/components/ui/SectionCard';
+import { useTheme } from '@/context/ThemeContext';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
     PieChart, Pie, Cell, AreaChart, Area
@@ -35,6 +36,12 @@ const OUTCOME_COLORS = {
 };
 
 export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
+    const { isDark } = useTheme();
+    const gridStroke = isDark ? '#1e293b' : '#e5e7eb';
+    const axisTickColor = isDark ? '#cbd5e1' : '#374151';
+    const tooltipStyle = isDark
+        ? { backgroundColor: '#1e293b', border: '1px solid #334155', color: '#f1f5f9', borderRadius: '8px' }
+        : { borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' };
 
     // Prepare chart data
     const categoryData = stats.categoryBreakdown || [];
@@ -53,7 +60,7 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     subtext="Sonuçlanan dosyalardan"
                     badgeText={`%${stats.closedReports > 0 ? Math.round(((stats.disciplinaryCount || 0) / stats.closedReports) * 100) : 0} Başarı`}
                     badgeColor="text-red-600 bg-red-50"
-                    infoTooltip="İncelenen ve ihlali doğrulanarak disiplin kurulu/aksiyonu ile sonuçlanan bildirimlerin sayısı."
+                    infoTooltip="İncelenen ve ihlali doğrulanarak Disiplin Komitesi kararı/aksiyonu ile sonuçlanan bildirimlerin sayısı."
                 />
 
                 <StatCard
@@ -106,12 +113,13 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                         {outcomeData.length > 0 ? (
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={outcomeData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
+                                    <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke={gridStroke} />
                                     <XAxis type="number" hide />
-                                    <YAxis dataKey="outcome" type="category" width={150} tick={{ fontSize: 11 }} />
+                                    <YAxis dataKey="outcome" type="category" width={150} tick={{ fontSize: 11, fill: axisTickColor }} />
                                     <Tooltip
-                                        cursor={{ fill: '#f4f4f5' }}
-                                        contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                                        cursor={{ fill: isDark ? 'rgba(148,163,184,0.12)' : '#f4f4f5' }}
+                                        contentStyle={tooltipStyle}
+                                        itemStyle={{ color: isDark ? '#e2e8f0' : '#111827' }}
                                         formatter={(value, name) => [value, name === 'count' ? 'Sayı' : name]}
                                     />
                                     <Bar dataKey="count" name="Sayı" fill="#4F46E5" radius={[0, 4, 4, 0]} barSize={20}>
@@ -154,8 +162,12 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                         ))}
                                     </Pie>
-                                    <Tooltip formatter={(value, name) => [value, name === 'count' ? 'Sayı' : name]} />
-                                    <Legend iconSize={8} wrapperStyle={{ fontSize: '11px' }} />
+                                    <Tooltip
+                                        contentStyle={tooltipStyle}
+                                        itemStyle={{ color: isDark ? '#e2e8f0' : '#111827' }}
+                                        formatter={(value, name) => [value, name === 'count' ? 'Sayı' : name]}
+                                    />
+                                    <Legend iconSize={8} wrapperStyle={{ fontSize: '11px', color: axisTickColor }} />
                                 </PieChart>
                             </ResponsiveContainer>
                         ) : (

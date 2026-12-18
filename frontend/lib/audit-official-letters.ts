@@ -316,14 +316,10 @@ async function renderOfficialLetterPDF(
         kind === 'ASSIGNMENT' ? 'DENETİM GÖREVLENDİRME YAZISI' : 'DENETİM BAŞLANGIÇ VE KAPSAM MEKTUBU';
 
     const drawHeaderAndFooterOnPage = () => {
-        // İnce kurumsal çerçeve
+        // Tek ince nötr kurumsal çerçeve (pdf-theme standardı)
         drawPdfPageFrame(doc);
 
-        // Üst kurumsal yeşil ince aksan şeridi (çerçeve içi modern dokunuş)
-        doc.setFillColor(...PDF_COLORS.primary);
-        doc.rect(20.5, 20.5, pageW - 41, 4, 'F');
-
-        // Sol üst: Emlak Katılım logosu
+        // Sol üst: Emlak Katılım logosu (sade beyaz zemin üzerinde)
         const hasLogo = drawCorporatePdfLogo(doc, 38, 34, 128, 34);
         if (!hasLogo) {
             doc.setFont(font, 'bold');
@@ -336,25 +332,22 @@ async function renderOfficialLetterPDF(
         doc.setFont(font, 'bold');
         doc.setFontSize(12.5);
         doc.setTextColor(...PDF_COLORS.primaryDark);
-        doc.text(headerTitle, pageW - 38, 49, { align: 'right' });
+        doc.text(headerTitle, pageW - 38, 46, { align: 'right' });
 
         doc.setFont(font, 'normal');
         doc.setFontSize(8.5);
         doc.setTextColor(...PDF_COLORS.textMuted);
-        doc.text(`${ORG.departmentName}  |  Tarih: ${docDate}`, pageW - 38, 63, { align: 'right' });
+        doc.text(`${ORG.departmentName}  |  Tarih: ${docDate}`, pageW - 38, 60, { align: 'right' });
 
-        // Modern ince ayırıcı çizgi (yeşil + gri)
-        doc.setDrawColor(...PDF_COLORS.primary);
-        doc.setLineWidth(1.2);
-        doc.line(38, 76, 130, 76);
+        // İnce nötr ayırıcı çizgi (#CBD5E1)
         doc.setDrawColor(...PDF_COLORS.border);
         doc.setLineWidth(0.5);
-        doc.line(130, 76, pageW - 38, 76);
+        doc.line(38, 74, pageW - 38, 74);
 
-        // Alt bilgi: Şirket İçi | Internal Use Only (Kurumsal turuncu/amber tonu)
-        doc.setFont(font, 'bold');
-        doc.setFontSize(8.5);
-        doc.setTextColor(217, 119, 6); // #D97706
+        // Alt bilgi: Gizlilik notu
+        doc.setFont(font, 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(...PDF_COLORS.textMuted);
         doc.text('Şirket İçi | Internal Use Only', pageW / 2, pageH - 29, { align: 'center' });
     };
 
@@ -550,9 +543,9 @@ async function renderOfficialLetterPDF(
     doc.setTextColor(...PDF_COLORS.primaryDark);
     doc.text(ORG.departmentName, marginX, y);
 
-    const safeCode = (auditCode || 'DENETIM').replace(/[^a-zA-Z0-9ÇĞİÖŞÜçğıöşü_-]/g, '_');
-    const suffix = kind === 'ASSIGNMENT' ? 'Denetim_Gorevlendirme_Yazisi' : 'Denetim_Baslangic_ve_Kapsam_Mektubu';
-    doc.save(`${safeCode}_${suffix}.pdf`);
+    const safeCode = (auditCode || 'Denetim').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim() || 'Denetim';
+    const suffix = kind === 'ASSIGNMENT' ? 'Denetim Görevlendirme Yazısı' : 'Denetim Başlangıç ve Kapsam Mektubu';
+    doc.save(`${safeCode} - ${suffix}.pdf`);
 }
 
 export async function exportAssignmentLetterPDF(audit: any, staffList: any[] = []) {

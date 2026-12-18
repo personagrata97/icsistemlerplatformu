@@ -5,11 +5,14 @@ import { auditApi, API_BASE_URL } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import SectionHeader from '@/components/ui/SectionHeader';
 import LoadingState from '@/components/ui/LoadingState';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { FileText, CheckCircle, Trash2, Eye, Plus, Copy, History, Download, X, Paperclip, Calendar, RotateCcw, Upload, MessageSquare } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { formatDate } from '@/lib/audit-utils';
+import { extractDownloadFileName } from '@/lib/export-utils';
 import ConfirmModal from '../ConfirmModal';
 import Modal from '../ui/Modal';
+import ModalFooter from '../ui/ModalFooter';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Tooltip from '@/components/ui/Tooltip';
 import TableActions from '@/components/ui/TableActions';
@@ -54,7 +57,7 @@ const fetchWorkpaperBlob = async (relativeUrl: string, filename: string, mode: '
     } else {
         const link = document.createElement('a');
         link.href = blobUrl;
-        link.download = filename || 'calisma_kagidi';
+        link.download = extractDownloadFileName(res.headers.get('content-disposition'), filename || 'Çalışma Kağıdı');
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -229,7 +232,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                     <div>
                         <div className="cell-title group-hover:text-primary transition-colors">{wp.title}</div>
                         <div className="cell-subtitle flex items-center gap-2 mt-0.5">
-                            {wp.refCode && <span className="font-mono font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">{wp.refCode}</span>}
+                            {wp.refCode && <span className="tabular-nums font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">{wp.refCode}</span>}
                             <span>{wp.fileType}</span>
                         </div>
                     </div>
@@ -268,13 +271,16 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                             <span className="text-[11px] font-semibold text-slate-500">v{wp.version || 1}</span>
                         </div>
                         {noteCount > 0 && (
-                            <button
+                            <Button
                                 type="button"
+                                variant="ghost"
+                                size="sm"
+                                leftIcon={<MessageSquare size={12} />}
                                 onClick={(e) => { e.stopPropagation(); setNotesModal({ isOpen: true, workpaper: wp }); }}
-                                className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 hover:text-amber-900 hover:underline"
+                                className="!h-auto !py-0.5 !px-1.5 text-[11px] font-medium text-amber-700 hover:text-amber-900 hover:bg-amber-50 hover:underline"
                             >
-                                <MessageSquare size={12} /> {noteCount} Revizyon Notu
-                            </button>
+                                {noteCount} Revizyon Notu
+                            </Button>
                         )}
                     </div>
                 );
@@ -352,7 +358,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
     if (loading && workpapers.length === 0 && !hasOpenModal) return <LoadingState message="Çalışma kâğıtları yükleniyor..." />;
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <SectionHeader
                 title="Çalışma Kâğıtları"
                 subtitle="Denetim süresince oluşturulan çalışma kâğıtları, şablonlar ve gözden geçirme notları"
@@ -404,6 +410,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 onClose={() => setShowTemplatesModal(false)}
                 title="Şablon Seçiniz"
                 size="lg"
+                footer={<ModalFooter onCancel={() => setShowTemplatesModal(false)} cancelText="Kapat" />}
             >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {templates.map((tpl) => (
@@ -463,10 +470,16 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 onClose={() => setHistoryModal({ ...historyModal, isOpen: false })}
                 title={`Versiyon Geçmişi - ${historyModal.workpaper?.title || ''}`}
                 size="lg"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setHistoryModal({ ...historyModal, isOpen: false })}
+                        cancelText="Kapat"
+                    />
+                }
             >
                 {historyModal.loading ? (
                     <div className="flex justify-center items-center py-10">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                        <LoadingSpinner size="md" />
                     </div>
                 ) : (
                     <div className="space-y-4">
@@ -507,13 +520,13 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                                             </div>
                                         </div>
                                         <Tooltip content="Versiyonu Görüntüle / İndir">
-                                            <button
+                                            <Button
                                                 type="button"
+                                                variant="ghost"
+                                                size="sm"
                                                 onClick={() => fetchWorkpaperBlob(h.fileUrl, h.storedFileName || historyModal.workpaper?.title || 'versiyon', 'download').catch((e) => showToast(e?.message || 'Dosya indirilemedi', 'error'))}
-                                                className="p-2 text-gray-400 hover:text-primary hover:bg-primary/10 rounded-md transition-colors block"
-                                            >
-                                                <Download size={18} />
-                                            </button>
+                                                leftIcon={<Download size={16} />}
+                                            />
                                         </Tooltip>
                                     </div>
                                 ))}
@@ -534,32 +547,23 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 title={reuploadWpId ? 'Revize Çalışma Kâğıdı Yükle' : 'Yeni Çalışma Kâğıdı Yükle'}
                 size="md"
                 footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
-                                setShowNewUploadModal(false);
-                                setReuploadWpId(null);
-                                setPendingWpFile(null);
-                            }}
-                        >
-                            İptal
-                        </Button>
-                        <Button
-                            variant="primary"
-                            disabled={!pendingWpFile || loading}
-                            isLoading={loading}
-                            onClick={() => {
-                                if (reuploadWpId) {
-                                    handleConfirmReupload();
-                                } else {
-                                    handleConfirmNewUpload();
-                                }
-                            }}
-                        >
-                            Yükle ve Kaydet
-                        </Button>
-                    </div>
+                    <ModalFooter
+                        onCancel={() => {
+                            setShowNewUploadModal(false);
+                            setReuploadWpId(null);
+                            setPendingWpFile(null);
+                        }}
+                        submitText="Yükle ve Kaydet"
+                        loading={loading}
+                        disabled={!pendingWpFile || loading}
+                        onSubmit={() => {
+                            if (reuploadWpId) {
+                                handleConfirmReupload();
+                            } else {
+                                handleConfirmNewUpload();
+                            }
+                        }}
+                    />
                 }
             >
                 <FileUpload
@@ -577,6 +581,15 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 onClose={() => setRevisionModal({ isOpen: false, workpaper: null, note: '', submitting: false })}
                 title={`Revizyon Talebi: ${revisionModal.workpaper?.title || ''}`}
                 size="md"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setRevisionModal({ isOpen: false, workpaper: null, note: '', submitting: false })}
+                        submitText="Revizyon İste ve İade Et"
+                        loading={revisionModal.submitting}
+                        disabled={revisionModal.submitting}
+                        onSubmit={handleRequestRevisionSubmit}
+                    />
+                }
             >
                 <div className="space-y-4">
                     <p className="text-sm text-gray-600">
@@ -589,23 +602,6 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                         onChange={(e: any) => setRevisionModal(prev => ({ ...prev, note: e.target.value }))}
                         placeholder="Eksik kanıt, yeniden hesaplama veya düzeltilmesi gereken hususları detaylı belirtiniz..."
                     />
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => setRevisionModal({ isOpen: false, workpaper: null, note: '', submitting: false })}
-                        >
-                            İptal
-                        </Button>
-                        <Button
-                            variant="primary"
-                            size="sm"
-                            disabled={revisionModal.submitting}
-                            onClick={handleRequestRevisionSubmit}
-                        >
-                            {revisionModal.submitting ? 'Gönderiliyor...' : 'Revizyon İste ve İade Et'}
-                        </Button>
-                    </div>
                 </div>
             </Modal>
 
@@ -615,6 +611,12 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 onClose={() => setNotesModal({ isOpen: false, workpaper: null })}
                 title={`Gözden Geçirme ve Revizyon Notları: ${notesModal.workpaper?.title || ''}`}
                 size="md"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setNotesModal({ isOpen: false, workpaper: null })}
+                        cancelText="Kapat"
+                    />
+                }
             >
                 <div className="space-y-3 max-h-96 overflow-y-auto">
                     {Array.isArray(notesModal.workpaper?.notes) && notesModal.workpaper.notes.length > 0 ? (

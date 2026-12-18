@@ -135,7 +135,7 @@ function OfacListPageContent() {
                         header: 'SDN ID',
                         width: '110px',
                         render: (item: any) => (
-                            <code className="font-mono text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded">
+                            <code className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded">
                                 #{item.sdnId}
                             </code>
                         )

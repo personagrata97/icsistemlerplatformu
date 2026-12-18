@@ -177,34 +177,38 @@ function CalendarPageContent() {
                 <StatCard 
                     title="Aktif Personel" 
                     value={staffList.filter(s => s.status !== 'İzinli' && s.status !== 'İzinde' && s.status !== 'Geçici Görevlendirmede').length.toString()} 
-                    entityType="USER" 
+                    entityType="USER"
+                    tone="success"
                     subtext="Sahada görevli müfettişler" 
+                    active={statusFilter.length === 1 && statusFilter[0] === 'active'}
                     onClick={() => setStatusFilter(['active'])}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'active' ? 'ring-2 ring-emerald-500 scale-[1.02] bg-emerald-50/10' : ''}`}
                 />
                 <StatCard 
                     title="İzindeki Personel" 
                     value={staffList.filter(s => s.status === 'İzinli' || s.status === 'İzinde').length.toString()} 
-                    entityType="ACTIVITY" 
+                    entityType="ACTIVITY"
+                    tone="warning"
                     subtext="Yıllık izinde olanlar" 
+                    active={statusFilter.length === 1 && statusFilter[0] === 'leave'}
                     onClick={() => setStatusFilter(['leave'])}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'leave' ? 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' : ''}`}
                 />
                 <StatCard 
                     title="Geçici Görevlendirme" 
                     value={staffList.filter(s => s.status === 'Geçici Görevlendirmede' || s.status === 'Geçici Görevlendirme').length.toString()} 
-                    entityType="AUDIT" 
+                    entityType="AUDIT"
+                    tone="planned"
                     subtext="Özel görev / eğitimde olanlar" 
+                    active={statusFilter.length === 1 && statusFilter[0] === 'secondment'}
                     onClick={() => setStatusFilter(['secondment'])}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 1 && statusFilter[0] === 'secondment' ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
                 <StatCard 
                     title="Kapasite Kullanımı" 
                     value="%85" 
-                    entityType="METRIC" 
+                    entityType="METRIC"
+                    tone="info"
                     subtext="Aylık ortalama efor" 
+                    active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter.length === 0 ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/10' : ''}`}
                 />
             </div>
 
@@ -228,7 +232,20 @@ function CalendarPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 showExportButton={true}
-                onExportClick={() => auditApi.exportToExcel(filteredList, 'Kapasite_ve_Takvim_Raporu')}
+                onExportClick={() => {
+                    const rows = filteredList.map((s: any) => {
+                        const isLeave = s.status === 'İzinli' || s.status === 'İzinde';
+                        const isSecondment = s.status === 'Geçici Görevlendirmede' || s.status === 'Geçici Görevlendirme';
+                        return {
+                            'Sicil No': s.registerNumber || s.employeeId || '-',
+                            'Ad Soyad': s.name || s.displayName || '-',
+                            'Ünvan': s.title || '-',
+                            'Mevcut Durum': isLeave ? 'Yıllık İzinde' : isSecondment ? 'Geçici Görevlendirmede' : 'Aktif Görevde',
+                            'Kapasite Kullanımı (%)': isLeave ? 0 : 85,
+                        };
+                    });
+                    auditApi.exportToExcel(rows, 'Kapasite ve Takvim Raporu');
+                }}
                 filters={
                     <DataFilterPanel
                         data={staffList}

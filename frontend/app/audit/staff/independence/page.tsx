@@ -167,26 +167,29 @@ function IndependencePageContent() {
                 <StatCard 
                     title="İmzalanan Beyanlar" 
                     value={signedCount.toString()} 
-                    entityType="WORKPAPER" 
+                    entityType="WORKPAPER"
+                    tone="success"
                     subtext="2026 Yılı Dönemi" 
+                    active={statusFilter === 'signed'}
                     onClick={() => setStatusFilter('signed')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter === 'signed' ? 'ring-2 ring-emerald-500 scale-[1.02] bg-emerald-50/10' : ''}`}
                 />
                 <StatCard 
                     title="Çıkar Çatışması Bildirimi" 
                     value={conflictCount.toString()} 
-                    entityType="RISK" 
+                    entityType="RISK"
+                    tone="critical"
                     subtext="İncelenmesi gerekenler" 
+                    active={statusFilter === 'conflict'}
                     onClick={() => setStatusFilter('conflict')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${statusFilter === 'conflict' ? 'ring-2 ring-rose-500 scale-[1.02] bg-rose-50/10' : ''}`}
                 />
                 <StatCard 
                     title="Uyum Oranı" 
                     value={`%${complianceRate}`} 
-                    entityType="METRIC" 
+                    entityType="METRIC"
+                    tone="info"
                     subtext="Kurum geneli beyan oranı" 
+                    active={!statusFilter}
                     onClick={() => setStatusFilter('')}
-                    className={`transition-all hover:scale-[1.02] cursor-pointer ${!statusFilter ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
             </div>
 
@@ -210,7 +213,18 @@ function IndependencePageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 showExportButton={true}
-                onExportClick={() => auditApi.exportToExcel(filteredList, 'Bagimsizlik_Izleme_Raporu')}
+                onExportClick={() => {
+                    const rows = filteredList.map((s: any) => ({
+                        'Ad Soyad': s.name || s.displayName || '-',
+                        'Ünvan': s.title || '-',
+                        'Beyan Dönemi': s.period || `${new Date().getFullYear()} Yılı`,
+                        'İmza Durumu': s.hasSigned ? 'Tamamlandı' : 'Bekliyor',
+                        'İmza Tarihi': s.date ? new Date(s.date).toLocaleDateString('tr-TR') : '-',
+                        'Çıkar Çatışması Bildirimi': s.conflict || '-',
+                        'Bildirim Detayı': s.conflictDetails || '-',
+                    }));
+                    auditApi.exportToExcel(rows, 'Bağımsızlık İzleme Raporu');
+                }}
                 filters={
                     <DataFilterPanel
                         data={declarations}

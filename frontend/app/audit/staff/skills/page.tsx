@@ -1,4 +1,5 @@
 'use client';
+import { formatDate } from '@/lib/format-utils';
 import FormTextarea from '@/components/ui/FormTextarea';
 import RequireRole from '@/components/auth/RequireRole';
 
@@ -14,6 +15,7 @@ import Button from '@/components/ui/Button';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import TableActions from '@/components/ui/TableActions';
 import StatCard from '@/components/ui/StatCard';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -180,7 +182,7 @@ function SkillsMatrixPageContent() {
             let newNotes = selectedStaff.notes || '';
             if (changedKeys.length > 0) {
                 const now = new Date();
-                const dateStr = now.toLocaleDateString('tr-TR');
+                const dateStr = formatDate(now);
                 const timeStr = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
                 const userName = user?.displayName || (user as any)?.name || user?.username || 'Sistem Yöneticisi';
                 
@@ -419,8 +421,8 @@ function SkillsMatrixPageContent() {
                         value={`${getAvgSkill(key).toFixed(1)} / 4.0`}
                         entityType={config.entityType}
                         subtext={`${countExperts(key)} İleri/Uzman Seviye Personel`}
+                        active={selectedSkillFilter === key}
                         onClick={() => setSelectedSkillFilter(prev => prev === key ? '' : key)}
-                        className={`transition-all hover:scale-[1.02] cursor-pointer ${selectedSkillFilter === key ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                     />
                 ))}
             </div>
@@ -434,18 +436,35 @@ function SkillsMatrixPageContent() {
                         Dinamik Yetkinlik Değerlendirmesi
                     </h4>
                     <p className="text-sm text-indigo-800/80 leading-relaxed max-w-none">
-                        Personelin yetkinlik seviyeleri; yöneticiler tarafından atanan temel değerlendirme puanlarına ek olarak, tamamlanan <strong>Mesleki Eğitimler (CPE)</strong> ve <strong>Kıdem/Unvan</strong> durumu dikkate alınarak sistem tarafından otomatik olarak güncellenmektedir. Hesaplama detaylarını görmek için tablodaki seviye etiketlerinin üzerine gelebilirsiniz.
+                        Personelin yetkinlik seviyeleri; yöneticiler tarafından atanan temel değerlendirme puanlarına ek olarak, tamamlanan <strong>Mesleki Eğitimler (CPE)</strong> ve <strong>Kıdem/Ünvan</strong> durumu dikkate alınarak sistem tarafından otomatik olarak güncellenmektedir. Hesaplama detaylarını görmek için tablodaki seviye etiketlerinin üzerine gelebilirsiniz.
                     </p>
                 </div>
             </div>
 
             <PageToolbar
-                searchPlaceholder="Personel veya unvan ara..."
+                searchPlaceholder="Personel veya ünvan ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 onRefresh={loadData}
                 showExportButton={true}
-                onExportClick={() => auditApi.exportToExcel(filteredStaff, 'Yetkinlik_Matrisi')}
+                onExportClick={() => {
+                    const rows = filteredStaff.map((s: any) => {
+                        const dyn = calculateDynamicSkills(s);
+                        const certs = Array.isArray(s.certifications) ? s.certifications.join(', ') : (s.certifications || '-');
+                        return {
+                            'Sicil No': s.registerNumber || s.employeeId || '-',
+                            'Ad Soyad': s.name || s.displayName || '-',
+                            'Ünvan': s.title || '-',
+                            'Risk Yönetimi ve İç Kontrol': dyn.risk_assessment ?? '-',
+                            'Bilgi Sistemleri ve Siber Güvenlik': dyn.it_audit ?? '-',
+                            'Finansal, Operasyonel ve Uyum Denetimi': dyn.financial_audit ?? '-',
+                            'Veri Analitiği ve Denetim Teknikleri': dyn.data_analysis ?? '-',
+                            'Raporlama ve İletişim': dyn.reporting_english ?? '-',
+                            'Sertifikalar': certs || '-',
+                        };
+                    });
+                    auditApi.exportToExcel(rows, 'Yetkinlik Matrisi');
+                }}
                 filters={
                     <DataFilterPanel
                         data={staffList}
@@ -469,10 +488,9 @@ function SkillsMatrixPageContent() {
                             },
                             {
                                 id: 'title',
-                                label: 'Unvan',
+                                label: 'Ünvan',
                                 accessor: 'title',
-                                baseOptions: TITLES.map(t => ({ value: t, label: t })),
-                                placeholder: 'Unvan seçiniz...',
+                                placeholder: 'Ünvan seçiniz...',
                                 value: selectedTitleFilter,
                                 onChange: setSelectedTitleFilter,
                             },
@@ -544,12 +562,13 @@ function SkillsMatrixPageContent() {
                 }
                 size="lg"
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setSelectedStaff(null)} disabled={saving}>{canEditStaff ? 'İptal' : 'Kapat'}</Button>
-                        {canEditStaff && (
-                            <Button onClick={handleSaveSkills} isLoading={saving}>Değişiklikleri Kaydet</Button>
-                        )}
-                    </div>
+                    <ModalFooter
+                        onCancel={() => setSelectedStaff(null)}
+                        cancelText={canEditStaff ? 'İptal' : 'Kapat'}
+                        submitText={canEditStaff ? 'Değişiklikleri Kaydet' : undefined}
+                        onSubmit={canEditStaff ? handleSaveSkills : undefined}
+                        loading={saving}
+                    />
                 }
             >
                 {selectedStaff && (
@@ -645,6 +664,12 @@ function SkillsMatrixPageContent() {
                     </div>
                 }
                 size="lg"
+                footer={
+                    <ModalFooter
+                        onCancel={() => { setHistoryModalOpen(false); setHistoryStaff(null); }}
+                        cancelText="Kapat"
+                    />
+                }
             >
                 <div className="bg-slate-50/50 border rounded-xl overflow-hidden p-6 max-h-[60vh] overflow-y-auto min-h-[300px]">
                     <Timeline events={

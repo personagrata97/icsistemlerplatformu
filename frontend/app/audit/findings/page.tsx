@@ -451,44 +451,44 @@ function FindingsPageInner() {
                     <StatCard
                         title="Mutabakat Toplamı"
                         value={baseFindings.length}
-                        color="blue"
+                        tone="total"
+                        active={filterStatus.length === 0}
                         onClick={() => setFilterStatus([])}
-                        className={filterStatus.length === 0 ? 'ring-2 ring-blue-500 border-blue-500 bg-blue-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Tebliğ Edildi"
                         value={baseFindings.filter(f => f.status === 'Tebliğ Edildi').length}
-                        color="amber"
+                        tone="warning"
+                        active={filterStatus.includes('Tebliğ Edildi')}
                         onClick={() => toggleStatusFilter('Tebliğ Edildi')}
-                        className={filterStatus.includes('Tebliğ Edildi') ? 'ring-2 ring-amber-500 border-amber-500 bg-amber-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Birim Yanıtladı"
                         value={baseFindings.filter(f => f.status === 'Birim Yanıtladı').length}
-                        color="blue"
+                        tone="info"
+                        active={filterStatus.includes('Birim Yanıtladı')}
                         onClick={() => toggleStatusFilter('Birim Yanıtladı')}
-                        className={filterStatus.includes('Birim Yanıtladı') ? 'ring-2 ring-blue-500 border-blue-500 bg-blue-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Cevaplandı"
                         value={baseFindings.filter(f => f.status === 'Cevaplandı').length}
-                        color="indigo"
+                        tone="planned"
+                        active={filterStatus.includes('Cevaplandı')}
                         onClick={() => toggleStatusFilter('Cevaplandı')}
-                        className={filterStatus.includes('Cevaplandı') ? 'ring-2 ring-indigo-500 border-indigo-500 bg-indigo-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Risk Kabul"
                         value={baseFindings.filter(f => f.status === 'Risk Kabul Edildi').length}
-                        color="emerald"
+                        tone="success"
+                        active={filterStatus.includes('Risk Kabul Edildi')}
                         onClick={() => toggleStatusFilter('Risk Kabul Edildi')}
-                        className={filterStatus.includes('Risk Kabul Edildi') ? 'ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Mutabık Değil"
                         value={baseFindings.filter(f => f.status === 'Mutabık Değil').length}
-                        color="rose"
+                        tone="critical"
+                        active={filterStatus.includes('Mutabık Değil')}
                         onClick={() => toggleStatusFilter('Mutabık Değil')}
-                        className={filterStatus.includes('Mutabık Değil') ? 'ring-2 ring-rose-500 border-rose-500 bg-rose-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                 </div>
             );
@@ -519,42 +519,43 @@ function FindingsPageInner() {
                     <StatCard
                         title="Takip Toplamı"
                         value={baseFindings.length}
-                        color="blue"
+                        tone="total"
+                        active={filterStatus.length === 0}
                         onClick={() => setFilterStatus([])}
-                        className={filterStatus.length === 0 ? 'ring-2 ring-blue-500 border-blue-500 bg-blue-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Takip Ediliyor"
                         value={baseFindings.filter(f => f.status === 'Takip Ediliyor').length}
                         color="orange"
+                        active={filterStatus.includes('Takip Ediliyor')}
                         onClick={() => toggleStatusFilter('Takip Ediliyor')}
-                        className={filterStatus.includes('Takip Ediliyor') ? 'ring-2 ring-orange-500 border-orange-500 bg-orange-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Doğrulama Bekliyor"
                         value={baseFindings.filter(f => f.status === 'Doğrulama Bekliyor').length}
-                        color="amber"
+                        tone="planned"
+                        active={filterStatus.includes('Doğrulama Bekliyor')}
                         onClick={() => toggleStatusFilter('Doğrulama Bekliyor')}
-                        className={filterStatus.includes('Doğrulama Bekliyor') ? 'ring-2 ring-amber-500 border-amber-500 bg-amber-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Revizyon Gerekli"
                         value={baseFindings.filter(f => f.status === 'Revizyon Gerekli').length}
-                        color="rose"
+                        tone="critical"
+                        active={filterStatus.includes('Revizyon Gerekli')}
                         onClick={() => toggleStatusFilter('Revizyon Gerekli')}
-                        className={filterStatus.includes('Revizyon Gerekli') ? 'ring-2 ring-rose-500 border-rose-500 bg-rose-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Tamamlandı"
                         value={baseFindings.filter(f => f.status === 'Tamamlandı').length}
-                        color="green"
+                        tone="success"
+                        active={filterStatus.includes('Tamamlandı')}
                         onClick={() => toggleStatusFilter('Tamamlandı')}
-                        className={filterStatus.includes('Tamamlandı') ? 'ring-2 ring-green-500 border-green-500 bg-green-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                     <StatCard
                         title="Kapalı"
                         value={baseFindings.filter(f => f.status === 'Kapalı' || f.status === 'Kapalı (Mutabık Değil)').length}
-                        color="emerald"
+                        tone="neutral"
+                        active={filterStatus.includes('Kapalı')}
                         onClick={() => {
                             if (filterStatus.includes('Kapalı')) {
                                 setFilterStatus(filterStatus.filter(s => s !== 'Kapalı' && s !== 'Kapalı (Mutabık Değil)'));
@@ -562,7 +563,6 @@ function FindingsPageInner() {
                                 setFilterStatus([...filterStatus, 'Kapalı', 'Kapalı (Mutabık Değil)']);
                             }
                         }}
-                        className={filterStatus.includes('Kapalı') ? 'ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                     />
                 </div>
             );
@@ -600,49 +600,50 @@ function FindingsPageInner() {
                 <StatCard
                     title="Toplam"
                     value={baseFindings.length}
-                    color="blue"
+                    tone="total"
+                    active={filterRisk.length === 0 && filterStatus.length === 0}
                     onClick={() => { setFilterRisk([]); setFilterStatus([]); }}
-                    className={filterRisk.length === 0 && filterStatus.length === 0 ? 'ring-2 ring-blue-500 border-blue-500 bg-blue-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                 />
                 <StatCard
                     title="Kritik"
                     value={baseFindings.filter(f => f.riskLevel === 'Kritik').length}
                     color="rose"
+                    active={filterRisk.includes('Kritik')}
                     onClick={() => toggleRiskFilter('Kritik')}
-                    className={filterRisk.includes('Kritik') ? 'ring-2 ring-rose-500 border-rose-500 bg-rose-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                 />
                 <StatCard
                     title="Yüksek"
                     value={baseFindings.filter(f => f.riskLevel === 'Yüksek').length}
                     color="red"
+                    active={filterRisk.includes('Yüksek')}
                     onClick={() => toggleRiskFilter('Yüksek')}
-                    className={filterRisk.includes('Yüksek') ? 'ring-2 ring-red-500 border-red-500 bg-red-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                 />
                 <StatCard
                     title="Orta"
                     value={baseFindings.filter(f => f.riskLevel === 'Orta').length}
                     color="orange"
+                    active={filterRisk.includes('Orta')}
                     onClick={() => toggleRiskFilter('Orta')}
-                    className={filterRisk.includes('Orta') ? 'ring-2 ring-orange-500 border-orange-500 bg-orange-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                 />
                 <StatCard
                     title="Taslak"
                     value={baseFindings.filter(f => f.status === 'Taslak').length}
-                    color="gray"
+                    tone="neutral"
+                    active={filterStatus.includes('Taslak')}
                     onClick={() => toggleStatusFilter('Taslak')}
-                    className={filterStatus.includes('Taslak') ? 'ring-2 ring-gray-500 border-gray-500 bg-gray-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                 />
                 <StatCard
                     title="Onay Bekliyor"
                     value={baseFindings.filter(f => f.status === 'Onay Bekliyor').length}
-                    color="amber"
+                    tone="warning"
+                    active={filterStatus.includes('Onay Bekliyor')}
                     onClick={() => toggleStatusFilter('Onay Bekliyor')}
-                    className={filterStatus.includes('Onay Bekliyor') ? 'ring-2 ring-amber-500 border-amber-500 bg-amber-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                 />
                 <StatCard
                     title="Takip Ediliyor"
                     value={baseFindings.filter(f => f.status === 'Takip Ediliyor' || f.status === 'Doğrulama Bekliyor').length}
-                    color="blue"
+                    tone="info"
+                    active={filterStatus.includes('Takip Ediliyor')}
                     onClick={() => {
                         if (filterStatus.includes('Takip Ediliyor')) {
                             setFilterStatus(filterStatus.filter(s => s !== 'Takip Ediliyor' && s !== 'Doğrulama Bekliyor'));
@@ -650,14 +651,13 @@ function FindingsPageInner() {
                             setFilterStatus([...filterStatus, 'Takip Ediliyor', 'Doğrulama Bekliyor']);
                         }
                     }}
-                    className={filterStatus.includes('Takip Ediliyor') ? 'ring-2 ring-blue-500 border-blue-500 bg-blue-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                 />
                 <StatCard
                     title="Tamamlandı"
                     value={baseFindings.filter(f => f.status === 'Tamamlandı').length}
-                    color="emerald"
+                    tone="success"
+                    active={filterStatus.includes('Tamamlandı')}
                     onClick={() => toggleStatusFilter('Tamamlandı')}
-                    className={filterStatus.includes('Tamamlandı') ? 'ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/30 scale-[1.02] transition-all' : 'hover:scale-[1.02] transition-all'}
                 />
             </div>
         );
@@ -926,17 +926,15 @@ function FindingsPageInner() {
                             <p className="font-bold text-primary">{selectedFinding.code} - {selectedFinding.title}</p>
                             <p className="text-sm text-gray-600 mt-1">Bu bulgu ilgili birime tebliğ edilecek ve mutabakat süreci başlayacaktır.</p>
                         </div>
-                        <div className="form-group">
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Tebliğ Edilecek E-posta / Birim</label>
-                            <FormInput
-                                type="email"
-                                required
-                                className="form-input focus:ring-primary/20 focus:border-primary w-full"
-                                value={notifyEmail}
-                                onChange={e => setNotifyEmail(e.target.value)}
-                                placeholder="ornek@kurum.com.tr"
-                            />
-                        </div>
+                        <FormInput
+                            label="Tebliğ Edilecek E-posta / Birim"
+                            type="email"
+                            required
+                            className="w-full"
+                            value={notifyEmail}
+                            onChange={e => setNotifyEmail(e.target.value)}
+                            placeholder="ornek@kurum.com.tr"
+                        />
                     </div>
                 )}
             </Modal>

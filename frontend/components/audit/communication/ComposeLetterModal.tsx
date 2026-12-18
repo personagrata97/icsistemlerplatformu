@@ -42,7 +42,7 @@ export default function ComposeLetterModal({
         (type: string) => {
             const auditTitle = auditDetails?.title || 'Denetim';
             const auditCode = getAuditCode(auditDetails, '');
-            const codePrefix = auditCode && auditCode !== 'Kod Atanmamış' ? `${auditCode} — ` : '';
+            const codePrefix = auditCode && auditCode !== 'Kod Atanmamış' ? `${auditCode} - ` : '';
 
             if (type === 'ASSIGNMENT_LETTER') {
                 return {

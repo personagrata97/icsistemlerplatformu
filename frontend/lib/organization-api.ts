@@ -75,7 +75,7 @@ export const organizationApi = {
             headers: getHeaders(),
             body: JSON.stringify(data)
         });
-        if (!response.ok) throw await parseApiError(response, 'Unvan oluşturulamadı.');
+        if (!response.ok) throw await parseApiError(response, 'Ünvan oluşturulamadı.');
         return response.json();
     },
 
@@ -85,7 +85,7 @@ export const organizationApi = {
             headers: getHeaders(),
             body: JSON.stringify(data)
         });
-        if (!response.ok) throw await parseApiError(response, 'Unvan güncellenemedi.');
+        if (!response.ok) throw await parseApiError(response, 'Ünvan güncellenemedi.');
         return response.json();
     },
 
@@ -94,7 +94,7 @@ export const organizationApi = {
             method: 'DELETE',
             headers: getHeaders()
         });
-        if (!response.ok) throw await parseApiError(response, 'Unvan silinemedi.');
+        if (!response.ok) throw await parseApiError(response, 'Ünvan silinemedi.');
         return response.json();
     }
 };

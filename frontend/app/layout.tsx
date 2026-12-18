@@ -1,12 +1,16 @@
 import './globals.css'
+import './dark-mode.css'
 import type { Metadata } from 'next'
 import localFont from 'next/font/local'
 import LayoutWrapper from '@/components/LayoutWrapper'
 import { ToastProvider } from '@/components/Toast'
+import { BackgroundTaskProvider } from '@/context/BackgroundTaskContext'
+import BackgroundTaskTray from '@/components/ui/BackgroundTaskTray'
 import { ModalProvider } from '@/context/ModalContext'
 import { GlobalModalPresenter } from '@/components/modals/GlobalModalPresenter'
 import { AuthProvider } from '@/context/AuthContext'
 import { PageTitleProvider } from '@/context/PageTitleContext'
+import { ThemeProvider } from '@/context/ThemeContext'
 
 const poppins = localFont({
     src: [
@@ -41,7 +45,7 @@ const poppins = localFont({
 })
 
 export const metadata: Metadata = {
-    title: 'Emlak Katılım Tasarruf Finansman AŞ — İç Sistemler Platformu',
+    title: 'Emlak Katılım Tasarruf Finansman AŞ - İç Sistemler Platformu',
     description: 'Entegre Teftiş, İç Kontrol, Risk ve Yaptırım Yönetimi',
 }
 
@@ -52,19 +56,31 @@ export default function RootLayout({
 }) {
     return (
         <html lang="tr" suppressHydrationWarning>
+            <head>
+                <script
+                    dangerouslySetInnerHTML={{
+                        __html: `try{var t=localStorage.getItem('pharos-theme');var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}}catch(e){}`,
+                    }}
+                />
+            </head>
             <body className={`${poppins.variable} font-sans antialiased text-main-text bg-gray-50`}>
-                <AuthProvider>
-                    <PageTitleProvider>
-                        <ToastProvider>
-                            <ModalProvider>
-                                <LayoutWrapper>
-                                    {children}
-                                </LayoutWrapper>
-                                <GlobalModalPresenter />
-                            </ModalProvider>
-                        </ToastProvider>
-                    </PageTitleProvider>
-                </AuthProvider>
+                <ThemeProvider>
+                    <AuthProvider>
+                        <PageTitleProvider>
+                            <ToastProvider>
+                                <BackgroundTaskProvider>
+                                    <ModalProvider>
+                                        <LayoutWrapper>
+                                            {children}
+                                        </LayoutWrapper>
+                                        <GlobalModalPresenter />
+                                        <BackgroundTaskTray />
+                                    </ModalProvider>
+                                </BackgroundTaskProvider>
+                            </ToastProvider>
+                        </PageTitleProvider>
+                    </AuthProvider>
+                </ThemeProvider>
             </body>
         </html>
     )

@@ -82,10 +82,8 @@ const ActionList: React.FC<ActionListProps> = ({ actions, onChange, readOnly = f
                             )}
 
                             <div className="md:col-span-5 pl-2">
-                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Tanımı</label>
-                                <FormInput
-                                    type="text"
-                                    className="form-input text-xs bg-gray-50/30"
+                                <FormInput label="Aksiyon Tanımı"
+                                    type="text" className="text-xs bg-gray-50/30"
                                     value={action.action}
                                     onChange={e => updateAction(action.id, 'action', e.target.value)}
                                     placeholder="Yapılacak işlem..."
@@ -109,11 +107,10 @@ const ActionList: React.FC<ActionListProps> = ({ actions, onChange, readOnly = f
                                     <User size={14} /> Sorumlu
                                 </label>
                                 <FormInput
-                                    type="text"
-                                    className="form-input text-xs bg-gray-50/30"
+                                    type="text" className="text-xs bg-gray-50/30"
                                     value={action.responsible}
                                     onChange={e => updateAction(action.id, 'responsible', e.target.value)}
-                                    placeholder="İsim / Unvan"
+                                    placeholder="İsim / Ünvan"
                                     readOnly={readOnly}
                                     required
                                 />
@@ -121,14 +118,16 @@ const ActionList: React.FC<ActionListProps> = ({ actions, onChange, readOnly = f
                             {!readOnly && (
                                 <div className="md:col-span-1 flex justify-end">
                                     <Tooltip content="Sil">
-                                        <button
+                                        <Button
                                             type="button"
+                                            variant="ghost"
+                                            size="sm"
                                             aria-label="Aksiyonu Sil"
-                                            className="h-9 w-9 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                            className="h-9 w-9 !p-0 text-gray-400 hover:text-red-500 hover:bg-red-50"
                                             onClick={() => removeAction(action.id)}
                                         >
                                             <Trash2 size={18} />
-                                        </button>
+                                        </Button>
                                     </Tooltip>
                                 </div>
                             )}

@@ -5,6 +5,7 @@ import { FileText, Eye, Download, FileType, PenTool, Upload } from 'lucide-react
 import Button from '@/components/ui/Button';
 import Tooltip from '@/components/ui/Tooltip';
 import SectionHeader from '@/components/ui/SectionHeader';
+import { extractDownloadFileName } from '@/lib/export-utils';
 
 interface AuditReportSectionProps {
     status: string;
@@ -31,7 +32,7 @@ const AuditReportSection: React.FC<AuditReportSectionProps> = ({
                 try { parsed = JSON.parse(parsed); } catch {}
             }
             const fileUrl = parsed?.url || parsed?.path || '';
-            const fileName = parsed?.fileName || 'imzali_rapor.pdf';
+            const fallbackName = parsed?.fileName || 'İmzalı Rapor.pdf';
             const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
             const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/api(\/v1)?\/?$/, '');
             const isAbsolute = /^https?:\/\//i.test(fileUrl);
@@ -41,6 +42,7 @@ const AuditReportSection: React.FC<AuditReportSectionProps> = ({
             const isTrustedOrigin = !isAbsolute || targetUrl.startsWith(apiOrigin) || (typeof window !== 'undefined' && targetUrl.startsWith(window.location.origin));
             const res = await fetch(targetUrl, { headers: token && isTrustedOrigin ? { Authorization: `Bearer ${token}` } : {} });
             if (!res.ok) throw new Error('Rapor dosyasına erişilemedi.');
+            const fileName = extractDownloadFileName(res.headers.get('content-disposition'), fallbackName);
             const blob = await res.blob();
             const blobUrl = window.URL.createObjectURL(blob);
             if (mode === 'view') {
@@ -59,7 +61,7 @@ const AuditReportSection: React.FC<AuditReportSectionProps> = ({
     };
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <SectionHeader title="Denetim Raporu" icon={FileText} />
             <div className="p-5">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

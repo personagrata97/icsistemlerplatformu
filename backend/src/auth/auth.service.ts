@@ -5,6 +5,7 @@ import { UserService, UserWithRoles } from './user.service';
 import { jwtConstants } from './jwt.constants';
 import { PrismaService } from '../common/prisma.service';
 import { LdapService } from './ldap.service';
+import { computeAuditLogHash } from '../common/audit-log-chain.util';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 
@@ -104,20 +105,13 @@ export class AuthService {
         // Son giriş zamanını güncelle
         await this.userService.updateLastLogin(user.id);
 
-        // Sisteme Giriş Logu Ekle
-        try {
-            await this.prisma.auditLog.create({
-                data: {
-                    user: user.displayName || user.username,
-                    action: 'Sisteme Giriş',
-                    details: `${user.username} kullanıcı adıyla sisteme başarılı giriş (veya MFA adımı) başladı.`,
-                    targetType: 'Auth',
-                    targetId: user.id
-                }
-            });
-        } catch (logError) {
-            this.logger.error('AuditLog insert error:', logError);
-        }
+        // Sisteme Giriş Logu Ekle (WORM Hash-Zincirli)
+        await this.createWormAuthLog({
+            user: user.displayName || user.username,
+            action: 'Sisteme Giriş',
+            details: `${user.username} kullanıcı adıyla sisteme başarılı giriş yapıldı.`,
+            targetId: user.id,
+        });
 
         // Token'ları oluştur
         return this.generateTokens(user);
@@ -141,20 +135,13 @@ export class AuthService {
 
             this.logger.warn(`Hesap kilitlendi: ${user.username} (${currentAttempts} başarısız deneme)`);
 
-            // Kilitleme olayını logla
-            try {
-                await this.prisma.auditLog.create({
-                    data: {
-                        user: 'SYSTEM',
-                        action: 'HESAP_KİLİTLENDİ',
-                        details: `${user.username} hesabı ${currentAttempts} başarısız giriş denemesi nedeniyle ${LOCK_DURATION_MINUTES} dakika süreyle kilitlendi.`,
-                        targetType: 'Auth',
-                        targetId: user.id
-                    }
-                });
-            } catch (e) {
-                this.logger.error('Kilitleme logu yazılamadı:', e);
-            }
+            // Kilitleme olayını WORM hash-zincirli logla
+            await this.createWormAuthLog({
+                user: 'SYSTEM',
+                action: 'HESAP_KİLİTLENDİ',
+                details: `${user.username} hesabı ${currentAttempts} başarısız giriş denemesi nedeniyle ${LOCK_DURATION_MINUTES} dakika süreyle kilitlendi.`,
+                targetId: user.id,
+            });
         }
 
         await this.prisma.user.update({
@@ -289,19 +276,50 @@ export class AuthService {
         }
 
         if (user) {
-            try {
-                await this.prisma.auditLog.create({
-                    data: {
-                        user: user.displayName || user.username,
-                        action: 'Sistemden Çıkış',
-                        details: `${user.username} kullanıcı adıyla sistemden çıkış yapıldı.`,
-                        targetType: 'Auth',
-                        targetId: user.id
-                    }
+            await this.createWormAuthLog({
+                user: user.displayName || user.username,
+                action: 'Sistemden Çıkış',
+                details: `${user.username} kullanıcı adıyla sistemden çıkış yapıldı.`,
+                targetId: user.id,
+            });
+        }
+    }
+
+    private async createWormAuthLog(payload: {
+        user: string;
+        action: string;
+        details: string;
+        targetId?: string;
+    }) {
+        try {
+            let previousHash = '0';
+            if (typeof this.prisma.auditLog?.findFirst === 'function') {
+                const last = await this.prisma.auditLog.findFirst({
+                    orderBy: { id: 'desc' },
+                    select: { hash: true },
                 });
-            } catch (logError) {
-                this.logger.error('AuditLog insert error:', logError);
+                if (last?.hash) previousHash = last.hash;
             }
+            const hash = computeAuditLogHash(previousHash, {
+                user: payload.user,
+                action: payload.action,
+                details: payload.details,
+                targetType: 'Auth',
+                targetId: payload.targetId || null,
+            });
+            await this.prisma.auditLog.create({
+                data: {
+                    user: payload.user,
+                    action: payload.action,
+                    details: payload.details,
+                    targetType: 'Auth',
+                    targetId: payload.targetId,
+                    previousHash,
+                    hash,
+                }
+            });
+        } catch (logError) {
+            this.logger.error('WORM Auth AuditLog insert error:', logError);
         }
     }
 

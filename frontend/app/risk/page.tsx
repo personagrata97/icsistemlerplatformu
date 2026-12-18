@@ -1,4 +1,5 @@
 'use client';
+import { formatDate } from '@/lib/format-utils';
 import PageHeader from '@/components/ui/PageHeader';
 import RequireRole from '@/components/auth/RequireRole';
 
@@ -74,7 +75,7 @@ function RiskDashboardPageContent() {
                 .pop();
             if (latestDate) {
                 const d = new Date(latestDate);
-                setLastUpdated(isNaN(d.getTime()) ? '-' : d.toLocaleDateString('tr-TR'));
+                setLastUpdated(formatDate(d));
             } else {
                 setLastUpdated('-');
             }
@@ -102,15 +103,15 @@ function RiskDashboardPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Risk Motoru & Kokpit" subtitle="Genel risk ısı haritası, yasal rasyolar, KRI izleme ve stres testleri" />
+            <PageHeader title="Risk Yönetimi Paneli" subtitle="Genel risk ısı haritası, yasal rasyolar, KRI izleme ve stres testleri" />
             <SectionCard
-                title={`${TERMS.riskModule} — Risk İzleme ve Erken Uyarı Paneli`}
+                title={`${TERMS.riskModule} - Risk İzleme ve Erken Uyarı Paneli`}
                 subtitle={TERMS.riskModuleDescription}
                 icon={<ShieldAlert size={16} />}
                 compact
                 actions={
                     <span className="px-3 py-1.5 bg-blue-50 text-blue-800 rounded-lg text-xs font-semibold border border-blue-200">
-                        Mevzuat Uyumlu Risk Kokpiti
+                        Mevzuat Uyumlu Risk Paneli
                     </span>
                 }
             />
@@ -122,6 +123,8 @@ function RiskDashboardPageContent() {
                     icon={AlertTriangle}
                     color="red"
                     infoTooltip="Kritik risk eşiğini aşmış mevzuat ve operasyonel uyarılardır"
+                    active={levelFilter.length === 1 && levelFilter[0] === 'KIRMIZI'}
+                    onClick={() => setLevelFilter(levelFilter.length === 1 && levelFilter[0] === 'KIRMIZI' ? [] : ['KIRMIZI'])}
                 />
                 <StatCard
                     title="Sarı KPI Sayısı (Erken Uyarı)"
@@ -129,6 +132,8 @@ function RiskDashboardPageContent() {
                     icon={ShieldAlert}
                     color="amber"
                     infoTooltip="Kritik eşiğe yaklaşan izleme uyarısı verilen metrikler"
+                    active={levelFilter.length === 1 && levelFilter[0] === 'SARI'}
+                    onClick={() => setLevelFilter(levelFilter.length === 1 && levelFilter[0] === 'SARI' ? [] : ['SARI'])}
                 />
                 <StatCard
                     title="Açık Limit Aşımı Uyarıları"
@@ -136,13 +141,16 @@ function RiskDashboardPageContent() {
                     icon={TrendingUp}
                     color="purple"
                     infoTooltip="Aktif takip ve aksiyon sürecindeki risk limit ihlalleri"
+                    href="/risk/alerts"
                 />
                 <StatCard
                     title="Son Hesaplama Tarihi"
                     value={lastUpdated}
                     icon={RefreshCw}
                     color="emerald"
-                    infoTooltip="Risk motorunun en son hesaplama zamanı"
+                    infoTooltip="Risk göstergelerinin en son hesaplama zamanı"
+                    active={levelFilter.length === 0}
+                    onClick={() => setLevelFilter([])}
                 />
             </div>
 
@@ -186,7 +194,7 @@ function RiskDashboardPageContent() {
                         header: 'KPI Kodu',
                         width: '160px',
                         render: (item: RiskKpiRow) => (
-                            <code className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded">
+                            <code className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded">
                                 {item.kod}
                             </code>
                         ),
@@ -223,7 +231,7 @@ function RiskDashboardPageContent() {
                             <StatusBadge
                                 value={item.seviye === 'KIRMIZI' ? 'Kritik' : item.seviye === 'SARI' ? 'Yüksek' : 'Düşük'}
                                 type="risk"
-                            />
+/>
                         ),
                     },
                     {
@@ -239,6 +247,8 @@ function RiskDashboardPageContent() {
                 searchTerm={searchTerm}
                 onClearFilters={() => { setSearchTerm(''); setLevelFilter([]); }}
                 rowKey="id"
+                paginated
+                itemsPerPage={10}
             />
         </div>
     );

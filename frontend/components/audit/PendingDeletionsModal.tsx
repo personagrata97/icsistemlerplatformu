@@ -53,7 +53,7 @@ export default function PendingDeletionsModal({ isOpen, onClose, items, onApprov
                                         <span className={`badge ${item.type === 'Audit' ? 'badge-blue' : 'badge-orange'}`}>
                                             {item.type === 'Audit' ? 'Denetim' : 'Bulgu'}
                                         </span>
-                                        <span className="font-mono text-xs text-gray-500">{item.code}</span>
+                                        <span className="tabular-nums text-xs text-gray-500">{item.code}</span>
                                     </div>
                                     <OverflowTooltip content={item.title || item.code}>
                                         <h4 className="font-medium text-gray-900 mb-2 truncate max-w-full">

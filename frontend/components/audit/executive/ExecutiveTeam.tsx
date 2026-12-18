@@ -6,6 +6,7 @@ import TableActions from '@/components/ui/TableActions';
 import EmptyState from '@/components/ui/EmptyState';
 import ConfirmModal from '@/components/ConfirmModal';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import StatCard from '@/components/ui/StatCard';
 import CapacityCard from '@/components/ui/CapacityCard';
@@ -18,6 +19,7 @@ import { Calendar, CheckSquare, Clock, UserCheck, Users, XCircle, Target, Activi
 import DateDisplay from '@/components/ui/DateDisplay';
 import { formatDate } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
@@ -48,10 +50,13 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
     staffs = [],
     onDataChange
 }) => {
+    const { user: currentUser } = useAuth();
     const { showToast } = useToast();
     const [reviewLeave, setReviewLeave] = useState<any | null>(null);
     const [leaveManagerNote, setLeaveManagerNote] = useState('');
     const [reviewDeclaration, setReviewDeclaration] = useState<any | null>(null);
+    const [declReviewNote, setDeclReviewNote] = useState('');
+    const [isReviewingDecl, setIsReviewingDecl] = useState(false);
     const [rejectLeave, setRejectLeave] = useState<any | null>(null);
     const [rejectReason, setRejectReason] = useState('');
     const [selectedStaffForTimeline, setSelectedStaffForTimeline] = useState<any | null>(null);
@@ -406,11 +411,11 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                     subtitle={[
                                         d.year ? `${d.year}` : null,
                                         d.declarationType || null,
-                                        d.audit?.title || 'Yıllık Genel Beyan',
+                                        d.audit ? `${d.audit.auditCode ? `${d.audit.auditCode} — ` : ''}${d.audit.title}` : d.declarationType === 'Görev Bazlı' ? 'Görev Bazlı Beyan' : 'Yıllık Genel Beyan',
                                         d.hasConflict ? 'Çıkar Çatışması Beyanı Var' : null,
                                     ].filter(Boolean).join(' • ')}
                                     status={d.status || 'Bekliyor'}
-                                    onClick={() => setReviewDeclaration(d)}
+                                    onClick={() => { setReviewDeclaration(d); setDeclReviewNote(d.reviewNotes || ''); }}
                                     rightContent={
                                         <div className="text-right flex flex-col items-end">
                                             <span className="text-xs text-slate-400 font-medium">Tarih</span>
@@ -632,12 +637,69 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
             {/* Bağımsızlık Beyanı Detay Modalı */}
             <Modal
                 isOpen={!!reviewDeclaration}
-                onClose={() => setReviewDeclaration(null)}
+                onClose={() => { setReviewDeclaration(null); setDeclReviewNote(''); }}
                 title="Bağımsızlık Beyanı Detayı"
-                size="md"
+                size="lg"
                 footer={
-                    <div className="flex justify-end w-full">
-                        <Button variant="secondary" onClick={() => setReviewDeclaration(null)}>Kapat</Button>
+                    <div className="flex flex-wrap justify-end gap-2 w-full">
+                        <Button variant="secondary" onClick={() => { setReviewDeclaration(null); setDeclReviewNote(''); }} disabled={isReviewingDecl}>
+                            Kapat
+                        </Button>
+                        {reviewDeclaration && (
+                            <>
+                                <Button
+                                    variant="danger"
+                                    disabled={isReviewingDecl || reviewDeclaration.userId === currentUser?.id || !declReviewNote.trim()}
+                                    onClick={async () => {
+                                        if (!declReviewNote.trim()) {
+                                            showToast('Çıkar çatışması / atama kısıtı kararı için gerekçe yazmanız zorunludur.', 'warning');
+                                            return;
+                                        }
+                                        setIsReviewingDecl(true);
+                                        try {
+                                            await auditApi.reviewIndependenceDeclaration(reviewDeclaration.id, {
+                                                status: 'Sorun Var',
+                                                reviewNotes: declReviewNote.trim(),
+                                            });
+                                            showToast('Çıkar çatışması / denetim atama kısıtı kaydedildi.', 'warning');
+                                            setReviewDeclaration(null);
+                                            setDeclReviewNote('');
+                                            onDataChange();
+                                        } catch (err) {
+                                            showToast(getUserErrorMessage(err, 'Bağımsızlık beyanı güncellenemedi.'), 'error');
+                                        } finally {
+                                            setIsReviewingDecl(false);
+                                        }
+                                    }}
+                                >
+                                    Çıkar Çatışması / Atamayı Engelle
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    isLoading={isReviewingDecl}
+                                    disabled={isReviewingDecl || reviewDeclaration.userId === currentUser?.id}
+                                    onClick={async () => {
+                                        setIsReviewingDecl(true);
+                                        try {
+                                            await auditApi.reviewIndependenceDeclaration(reviewDeclaration.id, {
+                                                status: 'Onaylandı',
+                                                reviewNotes: declReviewNote.trim() || undefined,
+                                            });
+                                            showToast('Bağımsızlık beyanı onaylandı.', 'success');
+                                            setReviewDeclaration(null);
+                                            setDeclReviewNote('');
+                                            onDataChange();
+                                        } catch (err) {
+                                            showToast(getUserErrorMessage(err, 'Bağımsızlık beyanı onaylanamadı.'), 'error');
+                                        } finally {
+                                            setIsReviewingDecl(false);
+                                        }
+                                    }}
+                                >
+                                    Beyanı Onayla
+                                </Button>
+                            </>
+                        )}
                     </div>
                 }
             >
@@ -661,7 +723,11 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                             <div>
                                 <span className="text-slate-500 block mb-0.5">Kapsam</span>
                                 <span className="font-semibold text-slate-800">
-                                    {reviewDeclaration.audit?.title || 'Yıllık Genel Beyan'}
+                                    {reviewDeclaration.audit
+                                        ? `${reviewDeclaration.audit.auditCode ? `${reviewDeclaration.audit.auditCode} — ` : ''}${reviewDeclaration.audit.title}`
+                                        : reviewDeclaration.declarationType === 'Görev Bazlı'
+                                          ? 'Görev Bazlı Beyan'
+                                          : 'Yıllık Genel Beyan'}
                                 </span>
                             </div>
                         </div>
@@ -691,6 +757,18 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                 <p className="text-amber-950 leading-relaxed whitespace-pre-wrap">{reviewDeclaration.conflictDetails}</p>
                             </div>
                         )}
+                        <FormTextarea
+                            label="Yönetici Değerlendirme Notu"
+                            rows={3}
+                            value={declReviewNote}
+                            onChange={(e) => setDeclReviewNote(e.target.value)}
+                            placeholder="Onay veya denetim atama kısıtı gerekçesini yazınız..."
+                        />
+                        {reviewDeclaration.userId === currentUser?.id && (
+                            <p className="text-[11px] font-medium text-amber-700">
+                                Görev ayrılığı (4 Göz) ilkesi gereği kendi beyanınızı onaylayamazsınız.
+                            </p>
+                        )}
                     </div>
                 )}
             </Modal>
@@ -701,6 +779,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 onClose={() => setSelectedStaffForTimeline(null)}
                 title={selectedStaffForTimeline ? `${selectedStaffForTimeline.displayName || selectedStaffForTimeline.firstName} - Aktif Görev Takvimi` : 'Görev Takvimi'}
                 size="xl"
+                footer={<ModalFooter onCancel={() => setSelectedStaffForTimeline(null)} cancelText="Kapat" />}
             >
                 {selectedStaffForTimeline && (
                     <div className="space-y-4">
@@ -748,8 +827,8 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                             assignments.map((assignment: any, idx: number) => {
                                                 const currentAuditId = assignment.id || assignment.auditId;
                                                 const hasValidDates = assignment.startDate && assignment.endDate;
-                                                const sDate = hasValidDates ? new Date(assignment.startDate).toLocaleDateString('tr-TR').slice(0, 5) : null;
-                                                const eDate = hasValidDates ? new Date(assignment.endDate).toLocaleDateString('tr-TR') : null;
+                                                const sDate = hasValidDates ? formatDate(assignment.startDate).slice(0, 5) : null;
+                                                const eDate = hasValidDates ? formatDate(assignment.endDate) : null;
                                                 
                                                 return (
                                                     <DashboardListItem

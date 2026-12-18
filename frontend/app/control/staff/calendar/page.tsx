@@ -1,4 +1,5 @@
 'use client';
+import { formatDate } from '@/lib/format-utils';
 import UnitBadge from '@/components/ui/UnitBadge';
 import PageHeader from '@/components/ui/PageHeader';
 import RequireRole from '@/components/auth/RequireRole';
@@ -10,6 +11,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import PersonCell from '@/components/ui/PersonCell';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -48,7 +50,7 @@ function ControlStaffCalendarPageContent() {
                 const userTests = testsList.filter((t: any) => t.testerId === u.id || t.testerName === u.name);
                 const capacityRate = Math.min(100, Math.round((userTests.length / 5) * 100));
                 const plannedLeaveText = upcomingLeave
-                    ? `${new Date(upcomingLeave.startDate).toLocaleDateString('tr-TR')} - ${new Date(upcomingLeave.endDate).toLocaleDateString('tr-TR')}`
+                    ? `${formatDate(upcomingLeave.startDate)} - ${formatDate(upcomingLeave.endDate)}`
                     : '-';
 
                 return {
@@ -95,10 +97,24 @@ function ControlStaffCalendarPageContent() {
             <ControlStaffTabs />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam Kadro" value={staffCapacity.length} icon={Users} color="blue" />
+                <StatCard
+                    title="Toplam Kadro"
+                    value={staffCapacity.length}
+                    icon={Users}
+                    color="blue"
+                    active={statusFilter.length === 0}
+                    onClick={() => setStatusFilter([])}
+                />
                 <StatCard title="Ort. Kapasite Kullanımı" value={`%${avgCapacity}`} icon={Clock} color="emerald" />
                 <StatCard title="Aktif Test Yürüten" value={activeTestersCount} icon={Calendar} color="purple" />
-                <StatCard title="Planlanan İzinler" value={plannedLeavesCount} icon={Calendar} color="amber" />
+                <StatCard
+                    title="Planlanan İzinler"
+                    value={plannedLeavesCount}
+                    icon={Calendar}
+                    color="amber"
+                    active={statusFilter.length === 1 && statusFilter[0] === 'İzinli'}
+                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'İzinli' ? [] : ['İzinli'])}
+                />
             </div>
 
             <PageToolbar
@@ -135,7 +151,7 @@ function ControlStaffCalendarPageContent() {
                     columns={[
                         { key: 'name', header: 'Personel', sortable: true, render: (row: any) => (
                             <div className="flex items-center gap-3">
-                                <PersonCell name={row.name} size="md" />
+                                <PersonCell name={row.name} size="md"/>
                                 <div>
                                     <div className="font-bold text-slate-900 text-xs">{row.name}</div>
                                     <div className="text-[11px] text-slate-500">{row.title}</div>
@@ -166,11 +182,19 @@ function ControlStaffCalendarPageContent() {
                     searchTerm={searchTerm}
                     onClearFilters={() => { setSearchTerm(''); setStatusFilter([]); }}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                 />
             )}
 
             {selectedStaff && (
-                <Modal isOpen={!!selectedStaff} onClose={() => setSelectedStaff(null)} title={`Kapasite & İzin Takvimi — ${selectedStaff.name}`} size="lg">
+                <Modal
+                    isOpen={!!selectedStaff}
+                    onClose={() => setSelectedStaff(null)}
+                    title={`Kapasite & İzin Takvimi - ${selectedStaff.name}`}
+                    size="lg"
+                    footer={<ModalFooter onCancel={() => setSelectedStaff(null)} cancelText="Kapat" />}
+                >
                     <div className="p-4 space-y-4 text-xs">
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between items-center">
                             <div>
@@ -189,16 +213,12 @@ function ControlStaffCalendarPageContent() {
                                     <div>
                                         <span className="font-semibold text-slate-800">{l.type}</span>
                                         <span className="text-slate-500 ml-2">
-                                            {new Date(l.startDate).toLocaleDateString('tr-TR')} — {new Date(l.endDate).toLocaleDateString('tr-TR')}
+                                            {formatDate(l.startDate)} - {formatDate(l.endDate)}
                                         </span>
                                     </div>
                                     <StatusBadge value={l.status} type="status" />
                                 </div>
                             ))}
-                        </div>
-
-                        <div className="flex justify-end pt-3 border-t">
-                            <Button variant="secondary" onClick={() => setSelectedStaff(null)}>Kapat</Button>
                         </div>
                     </div>
                 </Modal>

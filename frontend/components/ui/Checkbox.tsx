@@ -24,7 +24,8 @@ export default function Checkbox({
     required = false,
     onClick
 }: CheckboxProps) {
-    const inputId = id || `checkbox-${Math.random().toString(36).substring(2, 9)}`;
+    const generatedId = React.useId();
+    const inputId = id || generatedId;
     const inputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -73,7 +74,7 @@ export default function Checkbox({
             </div>
             {label && (
                 <span
-                    className={`text-xs sm:text-sm leading-tight transition-colors ${checked ? 'text-slate-900 font-semibold' : 'text-slate-700 font-medium'}`}
+                    className={`text-xs sm:text-sm leading-tight font-medium transition-colors ${checked ? 'text-slate-900' : 'text-slate-700'}`}
                 >
                     {label}
                     {required && <span className="text-red-500 ml-1">*</span>}

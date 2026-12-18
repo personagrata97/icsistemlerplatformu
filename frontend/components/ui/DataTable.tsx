@@ -25,8 +25,111 @@ export interface Column<T> {
     type?: 'text' | 'date' | 'datetime' | 'currency' | 'status' | 'risk' | 'code' | 'user' | 'number' | 'percentage' | 'email' | 'phone' | 'filesize' | (string & {});
     render?: (item: T, index: number) => React.ReactNode;
     sortable?: boolean;
+    sortValue?: (item: T) => string | number | Date | null | undefined;
     infoTooltip?: string;
     wrapHeader?: boolean;
+}
+
+const NON_SORTABLE_KEYS = new Set(['actions', 'action', 'del', 'islem', 'islemler', 'select']);
+
+const RISK_SORT_ORDER: Record<string, number> = {
+    CRITICAL: 4,
+    KRITIK: 4,
+    HIGH: 3,
+    YUKSEK: 3,
+    MEDIUM: 2,
+    ORTA: 2,
+    LOW: 1,
+    DUSUK: 1,
+    MINOR: 1,
+    MINIMAL: 0,
+};
+
+function getNestedSortValue(obj: unknown, key: string): unknown {
+    if (!obj || typeof obj !== 'object') return undefined;
+    const record = obj as Record<string, unknown>;
+    if (key in record && record[key] !== undefined) return record[key];
+    if (key.includes('.')) {
+        return key.split('.').reduce<unknown>((acc, part) => {
+            if (acc && typeof acc === 'object' && part in (acc as Record<string, unknown>)) {
+                return (acc as Record<string, unknown>)[part];
+            }
+            return undefined;
+        }, obj);
+    }
+    return undefined;
+}
+
+function normalizeSortPrimitive(raw: unknown, col?: Column<any>): { kind: 'empty' | 'number' | 'string'; val: number | string } {
+    if (raw === null || raw === undefined || raw === '') return { kind: 'empty', val: '' };
+
+    let v = raw;
+    if (typeof v === 'object' && !(v instanceof Date)) {
+        const obj = v as Record<string, unknown>;
+        v = obj.name ?? obj.title ?? obj.label ?? obj.fullName ?? obj.code ?? obj.id ?? '';
+        if (v === '' || v === null || v === undefined) return { kind: 'empty', val: '' };
+    }
+
+    if (v instanceof Date) {
+        const t = v.getTime();
+        return Number.isNaN(t) ? { kind: 'empty', val: '' } : { kind: 'number', val: t };
+    }
+
+    if (typeof v === 'boolean') {
+        return { kind: 'number', val: v ? 1 : 0 };
+    }
+
+    if (typeof v === 'number') {
+        return Number.isNaN(v) ? { kind: 'empty', val: '' } : { kind: 'number', val: v };
+    }
+
+    const str = String(v).trim();
+    if (!str) return { kind: 'empty', val: '' };
+
+    if (col?.type === 'risk') {
+        const normRisk = str.toUpperCase().replace(/Ü/g, 'U').replace(/İ/g, 'I').replace(/Ş/g, 'S');
+        for (const [k, rank] of Object.entries(RISK_SORT_ORDER)) {
+            if (normRisk.includes(k)) return { kind: 'number', val: rank };
+        }
+    }
+
+    if (col?.type === 'date' || col?.type === 'datetime') {
+        const trMatch = str.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:[,\s]+(\d{1,2}):(\d{2}))?/);
+        if (trMatch) {
+            const [, d, m, y, hh = '0', mm = '0'] = trMatch;
+            return { kind: 'number', val: new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm)).getTime() };
+        }
+        const parsed = Date.parse(str);
+        if (!Number.isNaN(parsed)) return { kind: 'number', val: parsed };
+    }
+
+    if (col?.type === 'number' || col?.type === 'currency' || col?.type === 'percentage' || col?.type === 'filesize') {
+        const cleaned = str.replace(/[%₺$€\s]/g, '').replace(/\.(?=\d{3}(?:[,.]|$))/g, '').replace(',', '.');
+        const num = Number(cleaned);
+        if (!Number.isNaN(num) && cleaned !== '') return { kind: 'number', val: num };
+    }
+
+    // Auto-detect ISO date strings
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+        const parsed = Date.parse(str);
+        if (!Number.isNaN(parsed)) return { kind: 'number', val: parsed };
+    }
+
+    // Auto-detect Turkish DD.MM.YYYY date strings
+    const autoTrDate = str.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+    if (autoTrDate) {
+        const [, d, m, y] = autoTrDate;
+        return { kind: 'number', val: new Date(Number(y), Number(m) - 1, Number(d)).getTime() };
+    }
+
+    // Auto-detect formatted numbers/percentages/currency even when column type is omitted
+    if (/^[+-]?%?\s*\d[\d.,]*\s*(%|₺|TL)?$/i.test(str)) {
+        const cleaned = str.replace(/[%₺TL\s]/gi, '').replace(/\.(?=\d{3}(?:,|$))/g, '').replace(',', '.');
+        const num = Number(cleaned);
+        if (!Number.isNaN(num) && cleaned !== '') return { kind: 'number', val: num };
+    }
+
+    return { kind: 'string', val: str };
 }
 
 interface DataTableProps<T> {
@@ -133,29 +236,41 @@ export default function DataTable<T>({
 
     const safeData = React.useMemo(() => (Array.isArray(data) ? data : []), [data]);
 
+    const isColSortable = React.useCallback(
+        (col: Column<T>) => (onSort ? Boolean(col.sortable) : col.sortable !== false && !NON_SORTABLE_KEYS.has(col.key)),
+        [onSort]
+    );
+
     // Derived sorted data
     const sortedData = React.useMemo(() => {
         if (onSort || !internalSortCol || !internalSortDir) return safeData;
 
+        const targetCol = columns.find((c) => c.key === internalSortCol);
+
         return [...safeData].sort((a, b) => {
-            const aVal = (a as any)[internalSortCol];
-            const bVal = (b as any)[internalSortCol];
+            const rawA = targetCol?.sortValue ? targetCol.sortValue(a) : getNestedSortValue(a, internalSortCol);
+            const rawB = targetCol?.sortValue ? targetCol.sortValue(b) : getNestedSortValue(b, internalSortCol);
 
-            if (aVal === bVal) return 0;
-            if (aVal === null || aVal === undefined) return 1;
-            if (bVal === null || bVal === undefined) return -1;
+            const normA = normalizeSortPrimitive(rawA, targetCol);
+            const normB = normalizeSortPrimitive(rawB, targetCol);
 
-            // Use localeCompare for strings (Turkish support)
-            if (typeof aVal === 'string' && typeof bVal === 'string') {
-                const comparison = aVal.localeCompare(bVal, 'tr');
-                return internalSortDir === 'asc' ? comparison : -comparison;
+            if (normA.kind === 'empty' && normB.kind === 'empty') return 0;
+            if (normA.kind === 'empty') return 1;
+            if (normB.kind === 'empty') return -1;
+
+            let comparison = 0;
+            if (normA.kind === 'number' && normB.kind === 'number') {
+                comparison = (normA.val as number) - (normB.val as number);
+            } else {
+                comparison = String(normA.val).localeCompare(String(normB.val), 'tr', {
+                    numeric: true,
+                    sensitivity: 'base',
+                });
             }
 
-            // Default comparison for other types
-            const comparison = aVal > bVal ? 1 : -1;
             return internalSortDir === 'asc' ? comparison : -comparison;
         });
-    }, [safeData, internalSortCol, internalSortDir, onSort]);
+    }, [safeData, columns, internalSortCol, internalSortDir, onSort]);
 
     // Client-side pagination hook using potentially sorted data
     const clientPagination = usePagination(sortedData.length, itemsPerPage);
@@ -350,13 +465,13 @@ export default function DataTable<T>({
 
     if (safeData.length === 0) {
         const isFiltered = Boolean(hasActiveFilters || (searchTerm && searchTerm.trim() !== ''));
-        if (isFiltered && onClearFilters) {
+        if (isFiltered) {
             return (
                 <div className={`card !p-0 overflow-hidden ${className}`}>
                     {renderTableHeader()}
-                    <NoResultsState 
-                        searchTerm={searchTerm} 
-                        onClear={onClearFilters} 
+                    <NoResultsState
+                        searchTerm={searchTerm}
+                        onClear={onClearFilters}
                     />
                 </div>
             );
@@ -394,28 +509,31 @@ export default function DataTable<T>({
                                     </div>
                                 </th>
                             )}
-                            {columns.map((col) => (
-                                <th
-                                    key={col.key}
-                                    style={{ width: col.width }}
-                                    className={`tbl-header ${col.align === 'right' ? '!text-right' : col.align === 'left' ? '!text-left' : '!text-center'} ${col.wrapHeader ? '!whitespace-normal leading-tight' : ''} ${col.sortable ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
-                                    onClick={() => col.sortable && handleSort(col.key)}
-                                >
-                                    <div className={`flex items-center gap-1 ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>
-                                        {col.header}
-                                        {col.infoTooltip && (
-                                            <Tooltip content={col.infoTooltip}>
-                                                <Info size={14} className="text-gray-400 cursor-help" />
-                                            </Tooltip>
-                                        )}
-                                        {col.sortable && (
-                                            <span className={`text-[10px] ${activeSortCol === col.key ? 'text-primary opacity-100 font-bold' : 'text-gray-400 opacity-40'}`}>
-                                                {activeSortCol === col.key ? (activeSortDir === 'asc' ? '▲' : '▼') : '▼'}
-                                            </span>
-                                        )}
-                                    </div>
-                                </th>
-                            ))}
+                            {columns.map((col) => {
+                                const canSort = isColSortable(col);
+                                return (
+                                    <th
+                                        key={col.key}
+                                        style={{ width: col.width }}
+                                        className={`tbl-header ${col.align === 'right' ? '!text-right' : col.align === 'left' ? '!text-left' : '!text-center'} ${col.wrapHeader ? '!whitespace-normal leading-tight' : ''} ${canSort ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
+                                        onClick={() => canSort && handleSort(col.key)}
+                                    >
+                                        <div className={`flex items-center gap-1 ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>
+                                            {col.header}
+                                            {col.infoTooltip && (
+                                                <Tooltip content={col.infoTooltip}>
+                                                    <Info size={14} className="text-gray-400 cursor-help" />
+                                                </Tooltip>
+                                            )}
+                                            {canSort && (
+                                                <span className={`text-[10px] leading-none ${activeSortCol === col.key ? 'text-primary opacity-100 font-bold' : 'text-gray-400 opacity-50'}`}>
+                                                    {activeSortCol === col.key ? (activeSortDir === 'asc' ? '▲' : '▼') : '⇅'}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </th>
+                                );
+                            })}
                         </tr>
                     </thead>
                     <tbody className={striped ? 'divide-y divide-gray-100' : ''}>

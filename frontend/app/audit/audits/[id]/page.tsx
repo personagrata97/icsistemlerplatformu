@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
 import { getStatusBadgeClass, getRiskBadgeClass, formatDate, formatDateTime, calculateDuration, calculateBusinessDays, getStatusColor, getAuditCode } from '@/lib/audit-utils';
+import { extractDownloadFileName, sanitizeTurkishFileName } from '@/lib/export-utils';
 import { auditApi, getWorkpaperUrl, Finding, AuditStaff, Workpaper, API_BASE_URL } from '@/lib/audit-api';
 import { getAvailableTransitions } from '@/lib/audit-workflow';
 import StaffMultiSelect from '@/components/audit/StaffMultiSelect';
@@ -486,7 +487,10 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = wp.filename || wp.title || 'indirilen_dosya';
+            a.download = extractDownloadFileName(
+                res.headers.get('content-disposition'),
+                wp.filename || wp.title || 'Çalışma Kağıdı'
+            );
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);
@@ -634,7 +638,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                             coolOffDate.setFullYear(coolOffDate.getFullYear() + 2); // +2 Years (IIA / BDDK)
                             
                             if (new Date() < coolOffDate) {
-                                showToast(`${staff.name}, "${staff.temporaryUnit}" birimine geçici olarak atanmıştı. 2 yıllık soğuma süresi henüz dolmamıştır! (Bitiş: ${coolOffDate.toLocaleDateString('tr-TR')})`, 'error');
+                                showToast(`${staff.name}, "${staff.temporaryUnit}" birimine geçici olarak atanmıştı. 2 yıllık bağımsızlık bekleme süresi henüz dolmamıştır! (Bitiş: ${formatDate(coolOffDate)})`, 'error');
                                 hasCoolOffError = true;
                                 continue; // Block this specific user from being added
                             }
@@ -918,7 +922,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = response.filePath || `Rapor_${auditData.code}.docx`;
+                a.download = response.downloadFileName || `Denetim Raporu - ${sanitizeTurkishFileName(auditData.code || 'Taslak')}.docx`;
                 document.body.appendChild(a);
                 a.click();
                 window.URL.revokeObjectURL(url);
@@ -1608,10 +1612,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             >
                 <div className="space-y-6">
                     <div className="flex flex-col gap-2">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Adı / Başlık</label>
-                        <FormInput
+                        <FormInput label="Dosya Adı / Başlık"
                             type="text"
-                            className="form-input"
                             placeholder="Örn: Açılış Tutanağı"
                             value={newAttachment.name}
                             onChange={e => setNewAttachment(prev => ({ ...prev, name: e.target.value }))}
@@ -1619,9 +1621,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
-                        <FormTextarea
-                            className="form-input resize-none"
+                        <FormTextarea label="Açıklama" className="resize-none"
                             rows={3}
                             placeholder="Dosya içeriği hakkında kısa bilgi..."
                             value={newAttachment.description}
@@ -1664,8 +1664,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             >
                 <div className="space-y-6">
                     <div className="flex flex-col gap-2">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Ek Kategorisi *</label>
-                        <CustomSelect
+                        <CustomSelect label="Ek Kategorisi"
                             value={newReportAttachment.category}
                             onChange={(val) => setNewReportAttachment(prev => ({ ...prev, category: val as string }))}
                             options={[
@@ -1678,9 +1677,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
-                        <FormTextarea
-                            className="form-input resize-none"
+                        <FormTextarea label="Açıklama" className="resize-none"
                             rows={2}
                             placeholder="Ek hakkında kısa bilgi (opsiyonel)..."
                             value={newReportAttachment.description}

@@ -16,6 +16,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
@@ -23,6 +24,7 @@ import { DateDisplay } from '@/components/ui/DateDisplay';
 import { clsx } from 'clsx';
 import ConfirmModal from '@/components/ConfirmModal';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { sanitizeTurkishFileName } from '@/lib/export-utils';
 
 function MultiYearPlanPageContent() {
     const { showToast } = useToast();
@@ -124,7 +126,7 @@ function MultiYearPlanPageContent() {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = filename;
+            a.download = `${sanitizeTurkishFileName(selectedPlan.title || selectedPlan.name || 'Çok Yıllık Denetim Planı')}.xlsx`;
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);
@@ -203,7 +205,7 @@ function MultiYearPlanPageContent() {
                 {/* Right: Plan Details */}
                 <div className="lg:col-span-2">
                     {selectedPlan ? (
-                        <div className="card h-full flex flex-col">
+                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 h-full flex flex-col">
                             <div className="flex justify-between items-start mb-6">
                                 <div>
                                     <h2 className="text-xl font-bold text-gray-900">{selectedPlan.title}</h2>
@@ -249,7 +251,7 @@ function MultiYearPlanPageContent() {
             sortable: true,
                                         width: '120px',
                                         align: 'center',
-                                        render: (item: any) => <StatusBadge value={item.unit?.riskLevel} type="risk" size="sm" />
+                                        render: (item: any) => <StatusBadge value={item.unit?.riskLevel} type="risk" size="sm"/>
                                     },
                                     {
                                         key: 'year',
@@ -289,6 +291,8 @@ function MultiYearPlanPageContent() {
                                 loading={false}
                                 rowKey="id"
                                 className="flex-1 shadow-none border-t-0"
+                                paginated
+                                itemsPerPage={10}
                             />
 
                             {/* IIA Std 2010: Kapsam Boşluk Analizi */}
@@ -296,7 +300,7 @@ function MultiYearPlanPageContent() {
                                 <div className="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
                                     <h4 className="text-sm font-bold text-amber-800 flex items-center gap-2 mb-2">
                                         <AlertCircle size={16} className="text-amber-600" />
-                                        Kapsam Boşluk Analizi — Plana Dahil Edilmemiş Birimler
+                                        Kapsam Boşluk Analizi - Plana Dahil Edilmemiş Birimler
                                     </h4>
                                     <p className="text-xs text-amber-700 mb-3">
                                         Aşağıdaki denetim evreni birimleri bu çok yıllık plana dahil edilmemiştir. Risk durumuna göre değerlendirilmesi önerilir.
@@ -326,58 +330,50 @@ function MultiYearPlanPageContent() {
                 isOpen={isCreateModalOpen}
                 onClose={() => setIsCreateModalOpen(false)}
                 title="Yeni Çok Yıllık Plan"
+                footer={
+                    <ModalFooter
+                        onCancel={() => setIsCreateModalOpen(false)}
+                        submitText="Oluştur"
+                        submitType="submit"
+                        submitForm="multi-year-plan-create-form"
+                    />
+                }
             >
-                <form onSubmit={handleCreate} className="space-y-4">
-                    <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Plan Başlığı</label>
-                        <FormInput
-                            required
-                            type="text"
-                            className="form-input w-full"
-                            placeholder="Örn: 2024-2026 Stratejik Denetim Planı"
-                            value={newPlan.title}
-                            onChange={e => setNewPlan({ ...newPlan, title: e.target.value })}
-                        />
-                    </div>
+                <form id="multi-year-plan-create-form" onSubmit={handleCreate} className="space-y-4">
+                    <FormInput
+                        label="Plan Başlığı"
+                        required
+                        type="text"
+                        className="w-full"
+                        placeholder="Örn: 2024-2026 Stratejik Denetim Planı"
+                        value={newPlan.title}
+                        onChange={e => setNewPlan({ ...newPlan, title: e.target.value })}
+                    />
                     <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Başlangıç Yılı</label>
-                            <FormInput
-                                required
-                                type="number"
-                                className="form-input w-full"
-                                value={newPlan.startYear}
-                                onChange={e => setNewPlan({ ...newPlan, startYear: parseInt(e.target.value) })}
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Bitiş Yılı</label>
-                            <FormInput
-                                required
-                                type="number"
-                                className="form-input w-full"
-                                value={newPlan.endYear}
-                                onChange={e => setNewPlan({ ...newPlan, endYear: parseInt(e.target.value) })}
-                            />
-                        </div>
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
-                        <FormTextarea
-                            className="form-input w-full"
-                            rows={3}
-                            value={newPlan.description}
-                            onChange={e => setNewPlan({ ...newPlan, description: e.target.value })}
+                        <FormInput
+                            label="Başlangıç Yılı"
+                            required
+                            type="number"
+                            className="w-full"
+                            value={newPlan.startYear}
+                            onChange={e => setNewPlan({ ...newPlan, startYear: parseInt(e.target.value) })}
+                        />
+                        <FormInput
+                            label="Bitiş Yılı"
+                            required
+                            type="number"
+                            className="w-full"
+                            value={newPlan.endYear}
+                            onChange={e => setNewPlan({ ...newPlan, endYear: parseInt(e.target.value) })}
                         />
                     </div>
-                    <div className="flex justify-end pt-4">
-                        <Button type="button" variant="secondary" onClick={() => setIsCreateModalOpen(false)} className="mr-2">
-                            İptal
-                        </Button>
-                        <Button type="submit">
-                            Oluştur
-                        </Button>
-                    </div>
+                    <FormTextarea
+                        label="Açıklama"
+                        className="w-full"
+                        rows={3}
+                        value={newPlan.description}
+                        onChange={e => setNewPlan({ ...newPlan, description: e.target.value })}
+                    />
                 </form>
             </Modal>
 

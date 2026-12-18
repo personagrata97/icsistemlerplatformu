@@ -17,6 +17,7 @@ import { MultiYearPlanController } from './multi-year-plan.controller';
 import { MultiYearPlanService } from './multi-year-plan.service';
 import { ReportGeneratorService } from './report-generator.service';
 import { PdfReportService } from './pdf-report.service';
+import { WordReportService } from './word-report.service';
 import { WorkpaperTemplateService } from './workpaper-template.service';
 import { WorkpaperTemplateController } from './workpaper-template.controller';
 
@@ -81,6 +82,7 @@ import { CompanyDocumentService } from './company-document.service';
         MultiYearPlanService,
         ReportGeneratorService,
         PdfReportService,
+        WordReportService,
         WorkpaperTemplateService,
         EthicsService,
         CronService,
@@ -100,6 +102,6 @@ import { CompanyDocumentService } from './company-document.service';
         EvidenceService,
         CompanyDocumentService,
     ],
-    exports: [AuditService, FindingService, AuditTrashService, AuditLogService, AuditRiskService, PdfReportService, PartialReportService, EvidenceService, CompanyDocumentService],
+    exports: [AuditService, FindingService, AuditTrashService, AuditLogService, AuditRiskService, PdfReportService, WordReportService, PartialReportService, EvidenceService, CompanyDocumentService],
 })
 export class AuditModule { }

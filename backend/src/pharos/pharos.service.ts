@@ -148,6 +148,7 @@ export class PharosService implements OnModuleInit {
             this.pipeline = transformers.pipeline;
             this.env = transformers.env;
             this.env.allowLocalModels = true;
+            this.env.allowRemoteModels = process.env.PHAROS_ALLOW_REMOTE_MODELS === 'true';
             this.env.localModelPath = './models';
             this.logger.log('Kurum içi belge karşılaştırma modeli yükleniyor...');
             this.extractor = await this.pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', { quantized: true });
@@ -215,8 +216,8 @@ export class PharosService implements OnModuleInit {
 
         if (!response.ok) {
             const errorText = await response.text();
-            this.logger.error(`AI Motor Hatasi (${response.status}): ${errorText}`);
-            throw new Error(`AI Motoru yanit vermedi (HTTP ${response.status})`);
+            this.logger.error(`Analiz Servisi Hatasi (${response.status}): ${errorText}`);
+            throw new Error(`Mevzuat analiz servisi yanit vermedi (HTTP ${response.status})`);
         }
 
         const data = await response.json();
@@ -324,7 +325,7 @@ export class PharosService implements OnModuleInit {
             return `Başarılı: ${originalName} dosyası kurumsal bilgi hafızasına kalıcı olarak aktarıldı (${chunks.length} parça).`;
         } catch (error: any) {
             this.logger.error(`Doküman okunurken hata (${originalName}):`, error);
-            throw new Error(error?.message || 'Dosya analiz motoru tarafından işlenemedi.');
+            throw new Error(error?.message || 'Dosya işlenemedi.');
         }
     }
 
@@ -420,7 +421,7 @@ Lutfen yaniti SADECE asagidaki JSON formatinda ver:
                         data: {
                             user: user.displayName || user.username,
                             action: 'Otomatik Analiz ile Bulgu Geliştirildi',
-                            details: `"${findingData.title || 'İsimsiz'}" bulgusu mevzuat ve risk motoru ile geliştirildi.`,
+                            details: `"${findingData.title || 'İsimsiz'}" bulgusu mevzuat ve risk analizi ile geliştirildi.`,
                             targetType: 'Auditron',
                             targetId: 'SYSTEM'
                         }
@@ -444,12 +445,30 @@ Lutfen yaniti SADECE asagidaki JSON formatinda ver:
             }
             return null;
         } catch (error) {
-            this.logger.error('Auditron analiz hatası:', error);
-            throw new Error('Auditron analiz motoru devrede değil veya yanıt veremedi. (Yerel AI Servisinin Açık Olduğundan Emin Olun)');
+            this.logger.error('Mevzuat analiz hatası:', error);
+            throw new Error('Mevzuat analiz servisi şu an yanıt veremiyor.');
         }
     }
 
-    async getRagContext(text: string): Promise<string[]> {
+    private computeKeywordOverlapScore(queryText: string, docText: string): number {
+        const tokenize = (s: string) =>
+            String(s || '')
+                .toLocaleLowerCase('tr-TR')
+                .replace(/[^a-zçğıöşü0-9\s]/g, ' ')
+                .split(/\s+/)
+                .filter((w) => w.length >= 3);
+
+        const qTokens = Array.from(new Set(tokenize(queryText)));
+        if (qTokens.length === 0) return 0;
+        const dSet = new Set(tokenize(docText));
+        let hits = 0;
+        for (const t of qTokens) {
+            if (dSet.has(t)) hits++;
+        }
+        return hits / qTokens.length;
+    }
+
+    async getRagMatches(text: string): Promise<Array<{ text: string; source: string; category: string; score: number }>> {
         if (!text || text.trim().length === 0 || this.vectorCache.length === 0) {
             return [];
         }
@@ -457,18 +476,35 @@ Lutfen yaniti SADECE asagidaki JSON formatinda ver:
         try {
             const queryVector = await this.getEmbedding(text);
 
-            const scoredChunks = this.vectorCache.map(doc => ({
-                ...doc,
-                score: this.cosineSimilarity(queryVector, doc.vector)
-            })).sort((a, b) => b.score - a.score);
+            const scoredChunks = this.vectorCache
+                .map((doc) => ({
+                    text: doc.text,
+                    source: doc.source,
+                    category: doc.category || 'Genel',
+                    score: this.cosineSimilarity(queryVector, doc.vector),
+                }))
+                .sort((a, b) => b.score - a.score);
 
-            const topResults = scoredChunks.slice(0, 3).filter(r => r.score > 0.25);
-
-            return topResults.map(d => `[${d.category || 'Genel'} | ${d.source} | Skor: ${d.score.toFixed(2)}] ${d.text}`);
+            return scoredChunks.slice(0, 4).filter((r) => r.score > 0.25 && r.text.trim().length > 0);
         } catch (error) {
-            this.logger.error('RAG context aranirken hata:', error);
-            return [];
+            // Çevrimdışı ortamda lokal embedding ağırlıkları yoksa deterministic kelime örtüşmesiyle ara
+            this.logger.warn(`Embedding yerine yerel kelime benzerliği kullanılıyor: ${(error as Error)?.message}`);
+            return this.vectorCache
+                .map((doc) => ({
+                    text: doc.text,
+                    source: doc.source,
+                    category: doc.category || 'Genel',
+                    score: this.computeKeywordOverlapScore(text, doc.text),
+                }))
+                .filter((r) => r.score >= 0.2 && r.text.trim().length > 0)
+                .sort((a, b) => b.score - a.score)
+                .slice(0, 4);
         }
+    }
+
+    async getRagContext(text: string): Promise<string[]> {
+        const matches = await this.getRagMatches(text);
+        return matches.map((d) => `[${d.category || 'Genel'} | ${d.source} | Skor: ${d.score.toFixed(2)}] ${d.text}`);
     }
 
     // Bilgi Bankası İstatistikleri
@@ -566,8 +602,8 @@ Lutfen SADECE asagidaki JSON formatinda yanit ver:
             }
             return null;
         } catch (error) {
-            this.logger.error('Auditron oneri hatasi:', error);
-            throw new Error('Auditron tavsiye motoru yanit vermedi.');
+            this.logger.error('Oneri hatasi:', error);
+            throw new Error('Öneri servisi yanıt vermedi.');
         }
     }
 

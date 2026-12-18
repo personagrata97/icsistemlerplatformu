@@ -8,7 +8,6 @@ import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import SectionHeader from '@/components/ui/SectionHeader';
-import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -162,7 +161,7 @@ function RiskUnitDashboardContent() {
                     title="Yanıt Verilen"
                     value={responseSubmittedCount}
                     icon={CheckCircle2}
-                    color="indigo"
+                    tone="planned"
                     onClick={() => router.push('/risk/unit/alerts')}
                 />
                 <StatCard
@@ -206,24 +205,19 @@ function RiskUnitDashboardContent() {
                     }
                 />
 
-                {alerts.length === 0 && !loading ? (
-                    <EmptyState
-                        icon={LayoutDashboard}
-                        title="Risk Uyarısı Bulunamadı"
-                        description="Biriminizin sorumluluğunda tanımlı veya bildirilen risk limit aşımı uyarısı bulunmuyor."
-                    />
-                ) : (
-                    <DataTable
-                        data={filteredAlerts.slice(0, 10)}
-                        columns={columns}
-                        loading={loading}
-                        searchTerm={searchTerm}
-                        hasActiveFilters={riskFilter.length > 0 || statusFilter.length > 0}
-                        onClearFilters={() => { setRiskFilter([]); setStatusFilter([]); setSearchTerm(''); }}
-                        rowKey="uyari_id"
-                        onRowClick={() => router.push('/risk/unit/alerts')}
-                    />
-                )}
+                <DataTable
+                    data={filteredAlerts.slice(0, 10)}
+                    columns={columns}
+                    loading={loading}
+                    searchTerm={searchTerm}
+                    hasActiveFilters={riskFilter.length > 0 || statusFilter.length > 0}
+                    onClearFilters={() => { setRiskFilter([]); setStatusFilter([]); setSearchTerm(''); }}
+                    emptyIcon={LayoutDashboard}
+                    emptyTitle="Risk Uyarısı Bulunamadı"
+                    emptyDescription="Biriminizin sorumluluğunda tanımlı veya bildirilen risk limit aşımı uyarısı bulunmuyor."
+                    rowKey="uyari_id"
+                    onRowClick={() => router.push('/risk/unit/alerts')}
+                />
             </div>
         </div>
     );

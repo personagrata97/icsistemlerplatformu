@@ -6,6 +6,7 @@ import Button from '@/components/ui/Button';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import TruncatedText from '@/components/ui/TruncatedText';
 import SectionHeader from '@/components/ui/SectionHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -145,7 +146,7 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
                 icon={isReportTab ? FileText : Paperclip}
                 rightElement={
                     canEditOrDelete ? (
-                        <Button size="sm" onClick={onAddAttachment} leftIcon={<Plus size={16} />} variant="primary">
+                        <Button size="sm" onClick={onAddAttachment} leftIcon={<Plus size={16}/>} variant="primary">
                             {isReportTab ? 'Yeni Rapor Eki Ekle' : 'Yeni Çalışma Kâğıdı Ekle'}
                         </Button>
                     ) : undefined
@@ -158,6 +159,8 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
                 emptyDescription={emptyDescription || 'Denetim sürecinde elde edilen kanıtları ve belgeleri buradan yönetebilirsiniz.'}
                 hoverable={true}
                 striped={true}
+                paginated
+                itemsPerPage={10}
             />
 
             <Modal
@@ -165,6 +168,7 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
                 onClose={() => setSelectedAttachment(null)}
                 title="Çalışma Kâğıdı Detayı"
                 size="md"
+                footer={<ModalFooter onCancel={() => setSelectedAttachment(null)} cancelText="Kapat" />}
             >
                 {selectedAttachment && (
                     <div className="space-y-4">
@@ -197,10 +201,6 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
                                 <p className="text-xs font-semibold text-gray-500 mb-1">Tarih</p>
                                 <p className="text-sm text-gray-700 font-medium">{selectedAttachment.uploadedAt}</p>
                             </div>
-                        </div>
-
-                        <div className="flex justify-end pt-4 border-t border-gray-100 mt-2">
-                            <Button variant="outline" className="min-w-[100px]" onClick={() => setSelectedAttachment(null)}>Kapat</Button>
                         </div>
                     </div>
                 )}

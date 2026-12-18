@@ -252,9 +252,9 @@ export default function CustomSelect({
     const sizeClass = variant !== 'default' ? sizes[size] : '';
 
     return (
-        <div className={`relative ${disabled ? 'opacity-60 pointer-events-none' : ''} ${className}`} ref={dropdownRef}>
+        <div className={`relative flex flex-col w-full ${disabled ? 'opacity-60 pointer-events-none' : ''} ${className}`} ref={dropdownRef}>
             {label && (
-                <label className={labelClassName || "block text-xs font-semibold leading-5 text-slate-700 mb-1.5"}>
+                <label title={label} className={labelClassName || "block text-xs font-semibold leading-5 min-h-[20px] text-slate-700 mb-1.5"}>
                     {label}
                     {required && !label.trim().endsWith('*') && (
                         <span className="text-rose-500 ml-0.5">*</span>

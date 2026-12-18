@@ -8,9 +8,12 @@ import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import ConfirmModal from '@/components/ConfirmModal';
 import DateDisplay from '@/components/ui/DateDisplay';
 import CodeBadge from '@/components/ui/CodeBadge';
+import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -103,7 +106,7 @@ function RiskTrashPageContent() {
         try {
             await riskApi.restoreTrashItem(item.type, item.id);
             setConfirmRestore({ isOpen: false, item: null });
-            showToast(`${item.id} — ${TYPE_LABELS[item.type]} başarıyla geri yüklendi.`, 'success');
+            showToast(`${item.id} - ${TYPE_LABELS[item.type]} başarıyla geri yüklendi.`, 'success');
             await loadTrash();
         } catch (err: any) {
             showToast(err?.message || 'Geri yükleme başarısız oldu.', 'error');
@@ -154,10 +157,38 @@ function RiskTrashPageContent() {
         <div className="space-y-6">
             <PageHeader title="Çöp Kutusu" subtitle="Silinen risk senaryoları ve arşiv kayıtları" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam Silinen Kayıt" value={trashItems.length} icon={Trash2} color="rose" />
-                <StatCard title="Limit Aşımları" value={trashItems.filter((t) => t.type === 'limit').length} icon={ShieldX} color="rose" />
-                <StatCard title="Senaryo Kayıtları" value={trashItems.filter((t) => t.type === 'senaryo').length} icon={Trash2} color="amber" />
-                <StatCard title="Sözleşme Kayıtları" value={trashItems.filter((t) => t.type === 'sozlesme').length} icon={AlertTriangle} color="blue" />
+                <StatCard
+                    title="Toplam Silinen Kayıt"
+                    value={trashItems.length}
+                    icon={Trash2}
+                    tone="neutral"
+                    active={filterType.length === 0}
+                    onClick={() => setFilterType([])}
+                />
+                <StatCard
+                    title="Limit Aşımları"
+                    value={trashItems.filter((t) => t.type === 'limit').length}
+                    icon={ShieldX}
+                    tone="critical"
+                    active={filterType.length === 1 && filterType[0] === 'limit'}
+                    onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'limit' ? [] : ['limit'])}
+                />
+                <StatCard
+                    title="Senaryo Kayıtları"
+                    value={trashItems.filter((t) => t.type === 'senaryo').length}
+                    icon={Trash2}
+                    tone="warning"
+                    active={filterType.length === 1 && filterType[0] === 'senaryo'}
+                    onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'senaryo' ? [] : ['senaryo'])}
+                />
+                <StatCard
+                    title="Sözleşme Kayıtları"
+                    value={trashItems.filter((t) => t.type === 'sozlesme').length}
+                    icon={AlertTriangle}
+                    tone="info"
+                    active={filterType.length === 1 && filterType[0] === 'sozlesme'}
+                    onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'sozlesme' ? [] : ['sozlesme'])}
+                />
             </div>
 
             <PageToolbar
@@ -194,15 +225,18 @@ function RiskTrashPageContent() {
             <DataTable
                 loading={loading}
                 columns={[
-                    { key: 'id', header: 'Kayıt Kodu', width: '150px', render: (item: TrashItem) => <CodeBadge code={item.id} /> },
+                    { key: 'id', header: 'Kayıt Kodu', width: '150px', render: (item: TrashItem) => <CodeBadge code={item.id}/> },
                     {
                         key: 'type',
                         header: 'Tür',
                         width: '170px',
                         render: (item: TrashItem) => (
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide ${TYPE_COLORS[item.type] || 'bg-slate-100 text-slate-700'}`}>
+                            <Badge
+                                variant={item.type === 'limit' ? 'danger' : item.type === 'dokuman' ? 'info' : 'secondary'}
+                                size="sm"
+                            >
                                 {TYPE_LABELS[item.type] || item.type}
-                            </span>
+                            </Badge>
                         ),
                     },
                     {
@@ -240,10 +274,26 @@ function RiskTrashPageContent() {
                 searchTerm={searchTerm}
                 onClearFilters={() => { setSearchTerm(''); setFilterType([]); }}
                 rowKey="id"
+                paginated
+                itemsPerPage={10}
             />
 
             {selectedItem && (
-                <Modal isOpen={!!selectedItem} onClose={() => setSelectedItem(null)} title={`Silinen Risk Kaydı Detayı — ${selectedItem.id}`} size="lg">
+                <Modal
+                    isOpen={!!selectedItem}
+                    onClose={() => setSelectedItem(null)}
+                    title={`Silinen Risk Kaydı Detayı - ${selectedItem.id}`}
+                    size="lg"
+                    footer={
+                        <ModalFooter onCancel={() => setSelectedItem(null)} cancelText="Kapat">
+                            {isManager && (
+                                <Button variant="primary" leftIcon={<RotateCcw size={14} />} onClick={() => { setConfirmRestore({ isOpen: true, item: selectedItem }); setSelectedItem(null); }}>
+                                    Geri Yükle
+                                </Button>
+                            )}
+                        </ModalFooter>
+                    }
+                >
                     <div className="space-y-4 text-xs">
                         <div className="bg-rose-50/60 p-4 rounded-xl border border-rose-200/80 space-y-2">
                             <h4 className="font-bold text-sm text-slate-900">{selectedItem.title}</h4>
@@ -251,32 +301,15 @@ function RiskTrashPageContent() {
                                 <StatusBadge value={TYPE_LABELS[selectedItem.type]} type="status" />
                             </p>
                         </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Silen Kullanıcı</span>
-                                <span className="font-bold text-slate-900">{selectedItem.deletedBy}</span>
-                            </div>
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Silme Nedeni</span>
-                                <span className="font-bold text-slate-900">{selectedItem.reason}</span>
-                            </div>
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Orijinal Durum</span>
-                                <StatusBadge value={selectedItem.originalStatus} type="status" />
-                            </div>
-                            <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                                <span className="text-slate-500 font-medium block">Silinme Tarihi</span>
-                                <DateDisplay value={selectedItem.deletedAt} className="font-bold text-slate-900" />
-                            </div>
-                        </div>
-                        <div className="flex justify-end gap-2 pt-3 border-t">
-                            <Button variant="secondary" onClick={() => setSelectedItem(null)}>Kapat</Button>
-                            {isManager && (
-                                <Button variant="primary" leftIcon={<RotateCcw size={14} />} onClick={() => { setConfirmRestore({ isOpen: true, item: selectedItem }); setSelectedItem(null); }}>
-                                    Geri Yükle
-                                </Button>
-                            )}
-                        </div>
+                        <DetailMetaGrid
+                            columns={2}
+                            items={[
+                                { label: 'Silen Kullanıcı', value: selectedItem.deletedBy },
+                                { label: 'Silme Nedeni', value: selectedItem.reason },
+                                { label: 'Orijinal Durum', value: <StatusBadge value={selectedItem.originalStatus} type="status" /> },
+                                { label: 'Silinme Tarihi', value: <DateDisplay value={selectedItem.deletedAt} className="font-bold text-slate-900" /> },
+                            ]}
+                        />
                     </div>
                 </Modal>
             )}

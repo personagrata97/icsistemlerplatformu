@@ -1,10 +1,10 @@
 import { Controller, Post, Body, Res, UseGuards, Req } from '@nestjs/common';
 import { BilgiNotuService } from './bilgi-notu.service';
 import { Response, Request } from 'express';
-import * as path from 'path';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { buildContentDisposition } from '../common/file-disposition.util';
 
 @Controller('api/audit/bilgi-notu')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -32,9 +32,12 @@ export class BilgiNotuController {
     ) {
         const user = (req as any).user;
         const result = await this.bilgiNotuService.generateBilgiNotu(body, user);
-        
-        res.download(result.filePath, path.basename(result.filePath), (err) => {
-            if (err) {
+
+        const downloadName = `Bilgi Notu - ${(body.konu || 'Resmi Yazı').replace(/[\\/:*?"<>|]/g, '-').trim().slice(0, 80)}.pdf`;
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', buildContentDisposition(downloadName, 'attachment'));
+        res.sendFile(result.filePath, (err) => {
+            if (err && !res.headersSent) {
                 res.status(500).json({ error: 'Bilgi Notu indirilemedi.' });
             }
         });

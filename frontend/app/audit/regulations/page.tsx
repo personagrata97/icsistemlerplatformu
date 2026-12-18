@@ -5,15 +5,13 @@ import FormInput from '@/components/ui/FormInput';
 import DatePicker from '@/components/ui/DatePicker';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Button from '@/components/ui/Button';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import RefreshButton from '@/components/ui/RefreshButton';
+import PageToolbar from '@/components/ui/PageToolbar';
 import RequireRole from '@/components/auth/RequireRole';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import EmptyState from '@/components/ui/EmptyState';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { SearchInput } from '@/components/ui/SearchInput';
 import { FileUpload } from '@/components/ui/FileUpload';
 import Alert from '@/components/ui/Alert';
 import Modal from '@/components/ui/Modal';
@@ -23,7 +21,7 @@ import { auditApi } from '@/lib/audit-api';
 import { useRouter } from 'next/navigation';
 import {
     FileText, Scale, Plus, Edit3, History, Link, X, Eye, Layers, ShieldAlert,
-    Upload, Download, Sliders, CheckCircle2, ShieldCheck
+    Upload, Download, CheckCircle2, ShieldCheck
 } from 'lucide-react';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
@@ -183,7 +181,7 @@ function CompanyDocumentManagementPage() {
                 sourceDocumentId: diffPreviewData.document?.id,
                 publish: true,
             });
-            showToast(`${chosen.length} parametre güncellemesi canlı yönetişim kurallarına uygulandı.`, 'success');
+            showToast(`${chosen.length} kural güncellemesi sistem kayıtlarına uygulandı.`, 'success');
             setDiffPreviewData(null);
         } catch (err: any) {
             showToast(err?.message || 'Kural değişiklikleri uygulanamadı.', 'error');
@@ -326,12 +324,15 @@ function CompanyDocumentManagementPage() {
                             {row.ad}
                         </span>
                         {diffs.length > 0 && (
-                            <button
+                            <Button
+                                type="button"
+                                variant="warning"
+                                size="sm"
                                 onClick={() => openDiffPreview(row, { diffs })}
-                                className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
+                                className="!h-auto !px-2.5 !py-0.5 !rounded-full text-[11px] font-semibold !bg-amber-50 !text-amber-800 border border-amber-200 hover:!bg-amber-100 !shadow-none"
                             >
                                 Kural Farkı İncele ({diffs.length})
-                            </button>
+                            </Button>
                         )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
@@ -347,7 +348,7 @@ function CompanyDocumentManagementPage() {
                         {row.sha256Hash && (
                             <>
                                 <span>•</span>
-                                <span className="font-mono text-[10px] text-slate-500">SHA256: {String(row.sha256Hash).slice(0, 10)}</span>
+                                <span className="tabular-nums text-[10px] text-slate-500">SHA256: {String(row.sha256Hash).slice(0, 10)}</span>
                             </>
                         )}
                     </div>
@@ -448,9 +449,6 @@ function CompanyDocumentManagementPage() {
                 subtitle="Denetimlerde atıf yapılan yönetmelik, prosedür, talimat ve iç mevzuat dokümanlarının versiyon ve kural uyarlama yönetimi."
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="secondary" onClick={() => router.push('/settings?tab=governance')} leftIcon={<Sliders size={16} />}>
-                            Yönetişim Parametreleri
-                        </Button>
                         <Button variant="primary" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>
                             Yeni Doküman / Mevzuat Ekle
                         </Button>
@@ -496,15 +494,12 @@ function CompanyDocumentManagementPage() {
             )}
 
             {/* Filters Toolbar */}
-            <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
-                <div className="flex items-center gap-3 w-full md:w-auto flex-wrap">
-                    <div className="w-full md:w-72">
-                        <SearchInput
-                            value={searchTerm}
-                            onChange={(e: any) => setSearchTerm(typeof e === 'string' ? e : e.target.value)}
-                            placeholder="Doküman adı veya kod arayınız..."
-                        />
-                    </div>
+            <PageToolbar
+                searchValue={searchTerm}
+                onSearchChange={setSearchTerm}
+                searchPlaceholder="Doküman adı veya kod arayınız..."
+                onRefresh={loadData}
+                filters={
                     <DataFilterPanel
                         data={documents}
                         label="Filtrele"
@@ -538,24 +533,18 @@ function CompanyDocumentManagementPage() {
                             },
                         ]}
                     />
-                    {isFiltered && (
-                        <Button variant="ghost" size="sm" onClick={clearFilters} className="text-slate-500 hover:text-slate-700">
-                            Filtreyi Temizle
-                        </Button>
-                    )}
-                </div>
-                <RefreshButton onClick={loadData} loading={loading} />
-            </div>
+                }
+            />
 
             {/* Table or EmptyState */}
-            {filteredDocuments.length === 0 && !loading ? (
+            {filteredDocuments.length === 0 && !loading && !isFiltered ? (
                 <EmptyState
                     icon={FileText}
                     title="Şirket Dokümanı Bulunamadı"
-                    description={isFiltered ? 'Arama kriterlerinize uygun şirket dokümanı bulunamadı. Filtreleri temizleyebilirsiniz.' : 'Sistemde henüz kayıtlı şirket içi mevzuat dokümanı bulunmuyor.'}
+                    description="Sistemde henüz kayıtlı şirket içi mevzuat dokümanı bulunmuyor."
                     action={{
-                        label: isFiltered ? 'Filtreleri Temizle' : 'Yeni Doküman Ekle',
-                        onClick: isFiltered ? clearFilters : () => setShowCreateModal(true)
+                        label: 'Yeni Doküman Ekle',
+                        onClick: () => setShowCreateModal(true)
                     }}
                 />
             ) : (
@@ -564,8 +553,10 @@ function CompanyDocumentManagementPage() {
                     columns={columns}
                     loading={loading}
                     rowKey="id"
+                    paginated
+                    itemsPerPage={10}
                     searchTerm={searchTerm}
-                    hasActiveFilters={Boolean(searchTerm.trim() || selectedTypes.length > 0 || selectedStatuses.length > 0)}
+                    hasActiveFilters={isFiltered}
                     onClearFilters={clearFilters}
                 />
             )}
@@ -590,10 +581,7 @@ function CompanyDocumentManagementPage() {
                 <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Doküman Kod / Referans *
-                            </label>
-                            <FormInput
+                            <FormInput label="Doküman Kod / Referans" required
                                 type="text"
                                 value={kod}
                                 onChange={e => setKod(e.target.value)}
@@ -601,10 +589,7 @@ function CompanyDocumentManagementPage() {
                             />
                         </div>
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Doküman Türü *
-                            </label>
-                            <CustomSelect
+                            <CustomSelect label="Doküman Türü"
                                 value={tur}
                                 onChange={val => setTur(val as string)}
                                 options={[
@@ -619,10 +604,7 @@ function CompanyDocumentManagementPage() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Doküman Adı *
-                        </label>
-                        <FormInput
+                        <FormInput label="Doküman Adı" required
                             type="text"
                             value={ad}
                             onChange={e => setAd(e.target.value)}
@@ -632,29 +614,20 @@ function CompanyDocumentManagementPage() {
 
                     <div className="grid grid-cols-3 gap-3">
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Başlangıç Versiyonu
-                            </label>
-                            <FormInput
+                            <FormInput label="Başlangıç Versiyonu"
                                 type="text"
                                 value={versiyon}
                                 onChange={e => setVersiyon(e.target.value)}
                             />
                         </div>
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Yürürlük Tarihi *
-                            </label>
-                            <DatePicker
+                            <DatePicker label="Yürürlük Tarihi" required
                                 value={yururlukTarihi}
                                 onChange={(date) => setYururlukTarihi(date)}
                             />
                         </div>
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Periyot (Ay)
-                            </label>
-                            <FormInput
+                            <FormInput label="Periyot (Ay)"
                                 type="number"
                                 min={1}
                                 value={gozdenGecirmePeriyodu}
@@ -699,10 +672,7 @@ function CompanyDocumentManagementPage() {
                 {selectedDoc && (
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Yeni Versiyon Numarası *
-                            </label>
-                            <FormInput
+                            <FormInput label="Yeni Versiyon Numarası" required
                                 type="text"
                                 value={newVersion}
                                 onChange={e => setNewVersion(e.target.value)}
@@ -711,10 +681,7 @@ function CompanyDocumentManagementPage() {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Doküman Durumu *
-                            </label>
-                            <CustomSelect
+                            <CustomSelect label="Doküman Durumu"
                                 value={newDurum}
                                 onChange={val => setNewDurum(val as string)}
                                 options={[
@@ -735,7 +702,7 @@ function CompanyDocumentManagementPage() {
                                 onFileSelect={(files) => setVersionFile(files?.[0] || null)}
                             />
                             <p className="text-[11px] text-slate-500">
-                                Yeni dosya yüklendiğinde mevcut yönetişim parametreleriyle kural karşılaştırması yapılır.
+                                Yeni dosya yüklendiğinde mevcut sistem kurallarıyla karşılaştırma yapılır.
                             </p>
                         </div>
 
@@ -752,7 +719,7 @@ function CompanyDocumentManagementPage() {
             <Modal
                 isOpen={Boolean(showDetailModal && selectedDoc)}
                 onClose={() => setShowDetailModal(false)}
-                title={selectedDoc ? `${selectedDoc.kod} — ${selectedDoc.ad}` : 'Doküman Detayı'}
+                title={selectedDoc ? `${selectedDoc.kod} - ${selectedDoc.ad}` : 'Doküman Detayı'}
                 size="xl"
                 footer={
                     <div className="flex justify-end w-full">
@@ -809,32 +776,20 @@ function CompanyDocumentManagementPage() {
                 title={diffPreviewData ? `Çevrimdışı Mevzuat Kural Analizi: ${diffPreviewData.document?.kod || ''}` : 'Kural Analizi'}
                 size="xl"
                 footer={
-                    <div className="flex justify-between items-center w-full">
-                        <Button
-                            variant="secondary"
-                            leftIcon={<Sliders size={14} />}
-                            onClick={() => {
-                                setDiffPreviewData(null);
-                                router.push('/settings?tab=governance');
-                            }}
-                        >
-                            Yönetişim Ekranında Düzenle
+                    <div className="flex justify-end items-center w-full gap-2">
+                        <Button variant="secondary" onClick={() => setDiffPreviewData(null)}>
+                            Kapat
                         </Button>
-                        <div className="flex gap-2">
-                            <Button variant="secondary" onClick={() => setDiffPreviewData(null)}>
-                                Kapat
+                        {diffPreviewData?.diffs && diffPreviewData.diffs.length > 0 && (
+                            <Button
+                                variant="primary"
+                                leftIcon={<CheckCircle2 size={15} />}
+                                disabled={applyingDiffs || selectedDiffPaths.length === 0}
+                                onClick={handleApplySelectedDiffs}
+                            >
+                                {applyingDiffs ? 'Uygulanıyor...' : `Seçili ${selectedDiffPaths.length} Değişikliği Uygula`}
                             </Button>
-                            {diffPreviewData?.diffs && diffPreviewData.diffs.length > 0 && (
-                                <Button
-                                    variant="primary"
-                                    leftIcon={<CheckCircle2 size={15} />}
-                                    disabled={applyingDiffs || selectedDiffPaths.length === 0}
-                                    onClick={handleApplySelectedDiffs}
-                                >
-                                    {applyingDiffs ? 'Uygulanıyor...' : `Seçili ${selectedDiffPaths.length} Değişikliği Yayınla`}
-                                </Button>
-                            )}
-                        </div>
+                        )}
                     </div>
                 }
             >
@@ -842,13 +797,13 @@ function CompanyDocumentManagementPage() {
                     <div className="space-y-4">
                         <Alert
                             variant="info"
-                            title="Kurum İçi Çevrimdışı Kural Eşleştirme Raporu"
-                            description="Yüklenen prosedür metni yerel sunucu belleğinde deterministik kurallarla tarandı. Onayladığınız değişiklikler IT müdahalesi olmadan yeni yönetişim versiyonu olarak yayınlanır."
+                            title="Mevzuat Kural Eşleştirme Raporu"
+                            description="Yüklenen prosedür metni tarandı. Onayladığınız kural değişiklikleri sistem kayıtlarına uygulanır."
                         />
 
                         {diffPreviewData.diffs.length === 0 ? (
                             <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
-                                Doküman içerisinde mevcut sistem parametrelerinden farklılaşan kural önerisi bulunamadı. Diğer parametreleri Yönetişim Parametreleri ekranından güncelleyebilirsiniz.
+                                Doküman içerisinde mevcut sistem kurallarından farklılaşan kural önerisi bulunamadı.
                             </div>
                         ) : (
                             <div className="space-y-2.5 max-h-96 overflow-y-auto px-1.5 py-1 -mx-1.5">

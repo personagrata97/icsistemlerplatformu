@@ -163,27 +163,24 @@ function ReportsPageContent() {
                 <StatCard
                     title="Toplam Denetim"
                     value={stats.totalAudits}
-                    color="blue"
+                    tone="total"
                     icon={<FileBarChart size={20} />}
                     onClick={() => router.push('/audit')}
-                    className="transition-all hover:scale-[1.02] cursor-pointer hover:ring-2 hover:ring-blue-500"
                 />
                 <StatCard
                     title="Tamamlanan"
                     value={stats.completedAudits}
-                    color="green"
+                    tone="success"
                     icon={<CheckCircle size={20} />}
                     subtext={`%${stats.totalAudits > 0 ? Math.round((stats.completedAudits / stats.totalAudits) * 100) : 0} Tamamlanma`}
                     onClick={() => router.push('/audit')}
-                    className="transition-all hover:scale-[1.02] cursor-pointer hover:ring-2 hover:ring-green-500"
                 />
                 <StatCard
                     title="Açık Bulgu"
                     value={stats.openFindings}
-                    color="yellow"
+                    tone="warning"
                     icon={<AlertTriangle size={20} />}
                     onClick={() => router.push('/audit/findings')}
-                    className="transition-all hover:scale-[1.02] cursor-pointer hover:ring-2 hover:ring-yellow-500"
                 />
                 <StatCard
                     title="Kapalı Bulgu"
@@ -191,21 +188,19 @@ function ReportsPageContent() {
                     color="emerald"
                     icon={<Shield size={20} />}
                     onClick={() => router.push('/audit/findings')}
-                    className="transition-all hover:scale-[1.02] cursor-pointer hover:ring-2 hover:ring-emerald-500"
                 />
                 <StatCard
                     title="Kritik Risk"
                     value={stats.criticalFindings}
-                    color="rose"
+                    tone="critical"
                     icon={<Activity size={20} />}
                     onClick={() => router.push('/audit/findings')}
-                    className="transition-all hover:scale-[1.02] cursor-pointer hover:ring-2 hover:ring-rose-500"
                 />
 
                 <StatCard
                     title="Ortalama Süre"
                     value={`${stats.avgDuration || 0} Gün`}
-                    color="purple"
+                    tone="planned"
                     icon={<Activity size={20} />}
                 />
             </div>
@@ -247,14 +242,17 @@ function ReportsPageContent() {
                     {
                         key: 'title',
                         header: 'Rapor Adı',
-                        render: (item: any) => (
-                            <div className="flex items-center gap-3">
-                                <div className="p-2 bg-red-50 text-red-600 rounded-lg shrink-0">
-                                    <FileText size={18} />
+                        render: (item: any) => {
+                            const isWord = item.type === 'audit_docx' || String(item.type || '').includes('Word') || String(item.filePath || '').toLowerCase().endsWith('.docx');
+                            return (
+                                <div className="flex items-center gap-3">
+                                    <div className={`p-2 rounded-lg shrink-0 ${isWord ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-red-600'}`}>
+                                        <FileText size={18} />
+                                    </div>
+                                    <span className="font-medium text-gray-900">{translateTitle(item.title)}</span>
                                 </div>
-                                <span className="font-medium text-gray-900">{translateTitle(item.title)}</span>
-                            </div>
-                        )
+                            );
+                        }
                     },
                     {
                         key: 'type',
@@ -294,7 +292,14 @@ function ReportsPageContent() {
                                     {
                                         label: 'Raporu İndir',
                                         icon: Download,
-                                        onClick: () => handleDownloadReport(item.id, item.filePath || 'rapor.pdf')
+                                        onClick: () => {
+                                            const isWord = item.type === 'audit_docx' || String(item.type || '').includes('Word') || String(item.filePath || '').toLowerCase().endsWith('.docx');
+                                            const fallbackExt = isWord ? 'docx' : 'pdf';
+                                            return handleDownloadReport(
+                                                item.id,
+                                                item.downloadFileName || `${item.title || 'Denetim Raporu'}.${fallbackExt}`
+                                            );
+                                        }
                                     }
                                 ]}
                             />

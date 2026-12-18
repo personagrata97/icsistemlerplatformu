@@ -8,13 +8,14 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import TableActions from '@/components/ui/TableActions';
 import PersonCell from '@/components/ui/PersonCell';
 import { DateDisplay } from '@/components/ui/DateDisplay';
@@ -293,34 +294,30 @@ function ControlUnitDeficienciesContent() {
                 }
             />
 
-            {/* Table or EmptyState */}
-            {filtered.length === 0 && !loading ? (
-                <EmptyState
-                    icon={AlertOctagon}
-                    title="Birim Eksikliği Bulunamadı"
-                    description={isFiltered ? 'Arama kriterlerinize uygun eksiklik kaydı bulunamadı. Filtreleri temizleyebilirsiniz.' : 'Biriminizin sorumluluğunda aktif kontrol eksikliği kaydı bulunmuyor.'}
-                    action={isFiltered ? { label: 'Filtreleri Temizle', onClick: clearFilters } : undefined}
+            {/* Table */}
+            <div className="space-y-4">
+                <DataTable
+                    data={paginatedItems}
+                    columns={columns}
+                    loading={loading}
+                    rowKey="id"
+                    searchTerm={searchTerm}
+                    hasActiveFilters={isFiltered}
+                    onClearFilters={clearFilters}
+                    emptyIcon={AlertOctagon}
+                    emptyTitle="Birim Eksikliği Bulunamadı"
+                    emptyDescription="Biriminizin sorumluluğunda aktif kontrol eksikliği kaydı bulunmuyor."
+                    onRowClick={(row) => { setSelectedDeficiency(row); setShowDetailModal(true); }}
                 />
-            ) : (
-                <div className="space-y-4">
-                    <DataTable
-                        data={paginatedItems}
-                        columns={columns}
-                        loading={loading}
-                        rowKey="id"
-                        searchTerm={searchTerm}
-                        hasActiveFilters={isFiltered}
-                        onClearFilters={clearFilters}
-                        onRowClick={(row) => { setSelectedDeficiency(row); setShowDetailModal(true); }}
-                    />
+                {filtered.length > 0 && (
                     <Pagination
                         currentPage={currentPage}
                         totalItems={filtered.length}
                         itemsPerPage={pageSize}
                         onPageChange={setCurrentPage}
                     />
-                </div>
-            )}
+                )}
+            </div>
 
             {/* Detail & Action Modal */}
             {showDetailModal && selectedDeficiency && (
@@ -334,15 +331,30 @@ function ControlUnitDeficienciesContent() {
                         </div>
                     }
                     size="lg"
+                    footer={
+                        <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
+                            <Button variant="secondary" size="sm" onClick={() => setShowResponseModal(true)}>
+                                Mutabakat Yanıtı Ver
+                            </Button>
+                            <Button variant="primary" size="sm" onClick={() => setShowActionPlanModal(true)}>
+                                Aksiyon Planı Gir
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
+                                Kanıt Yükle
+                            </Button>
+                        </ModalFooter>
+                    }
                 >
                     <div className="space-y-6">
-                        {/* Info Grid */}
-                        <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl text-xs border border-slate-200">
-                            <div><strong>Önem Düzeyi:</strong> <StatusBadge type="risk" value={selectedDeficiency.severity} /></div>
-                            <div><strong>İş Akış Durumu:</strong> <StatusBadge type="status" value={selectedDeficiency.status} /></div>
-                            <div><strong>Birim Yanıtı:</strong> <StatusBadge type="status" value={selectedDeficiency.unitResponse || 'BEKLEMEDE'} /></div>
-                            <div><strong>Termin Tarihi:</strong> {selectedDeficiency.dueDate ? <DateDisplay date={selectedDeficiency.dueDate} /> : 'Belirtilmedi'}</div>
-                        </div>
+                        <DetailMetaGrid
+                            columns={2}
+                            items={[
+                                { label: 'Önem Düzeyi', value: <StatusBadge type="risk" value={selectedDeficiency.severity} /> },
+                                { label: 'İş Akış Durumu', value: <StatusBadge type="status" value={selectedDeficiency.status} /> },
+                                { label: 'Birim Yanıtı', value: <StatusBadge type="status" value={selectedDeficiency.unitResponse || 'BEKLEMEDE'} /> },
+                                { label: 'Termin Tarihi', value: selectedDeficiency.dueDate ? <DateDisplay date={selectedDeficiency.dueDate} /> : 'Belirtilmedi' },
+                            ]}
+                        />
 
                         {/* Description */}
                         <div className="space-y-1 text-xs">
@@ -361,19 +373,6 @@ function ControlUnitDeficienciesContent() {
                                 </div>
                             </div>
                         )}
-
-                        {/* Quick Action Buttons */}
-                        <div className="flex items-center justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" size="sm" onClick={() => setShowResponseModal(true)}>
-                                Mutabakat Yanıtı Ver
-                            </Button>
-                            <Button variant="primary" size="sm" onClick={() => setShowActionPlanModal(true)}>
-                                Aksiyon Planı Gir
-                            </Button>
-                            <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                Kanıt Yükle
-                            </Button>
-                        </div>
                     </div>
                 </Modal>
             )}
@@ -385,39 +384,36 @@ function ControlUnitDeficienciesContent() {
                     onClose={() => setShowResponseModal(false)}
                     title="Birim Mutabakat Yanıtı"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowResponseModal(false)}
+                            onSubmit={handleSubmitResponse}
+                            submitText={submitting ? 'Kaydediliyor...' : 'Yanıtı Gönder'}
+                            loading={submitting}
+                        />
+                    }
                 >
                     <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Mutabakat Görüşünüz *</label>
-                            <CustomSelect
-                                value={unitResponse}
-                                onChange={(val) => setUnitResponse(val as any)}
-                                options={[
-                                    { value: 'KATILIYOR', label: 'Katılıyorum (Aksiyon Alınacak)' },
-                                    { value: 'KISMEN_KATILIYOR', label: 'Kısmen Katılıyorum' },
-                                    { value: 'KATILMIYOR', label: 'Katılmıyorum' }
-                                ]}
-                            />
-                        </div>
+                        <CustomSelect
+                            label="Mutabakat Görüşünüz"
+                            required
+                            value={unitResponse}
+                            onChange={(val) => setUnitResponse(val as any)}
+                            options={[
+                                { value: 'KATILIYOR', label: 'Katılıyorum (Aksiyon Alınacak)' },
+                                { value: 'KISMEN_KATILIYOR', label: 'Kısmen Katılıyorum' },
+                                { value: 'KATILMIYOR', label: 'Katılmıyorum' }
+                            ]}
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                Yanıt Gerekçesi {(unitResponse === 'KISMEN_KATILIYOR' || unitResponse === 'KATILMIYOR') && '*'}
-                            </label>
-                            <FormTextarea
-                                value={unitResponseReason}
-                                onChange={(e) => setUnitResponseReason(e.target.value)}
-                                placeholder="Mutabakat görüşünüzün ayrıntılı gerekçesini yazınız..."
-                                rows={3}
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowResponseModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleSubmitResponse} disabled={submitting}>
-                                {submitting ? 'Kaydediliyor...' : 'Yanıtı Gönder'}
-                            </Button>
-                        </div>
+                        <FormTextarea
+                            label="Yanıt Gerekçesi"
+                            required={unitResponse === 'KISMEN_KATILIYOR' || unitResponse === 'KATILMIYOR'}
+                            value={unitResponseReason}
+                            onChange={(e) => setUnitResponseReason(e.target.value)}
+                            placeholder="Mutabakat görüşünüzün ayrıntılı gerekçesini yazınız..."
+                            rows={3}
+                        />
                     </div>
                 </Modal>
             )}
@@ -429,25 +425,23 @@ function ControlUnitDeficienciesContent() {
                     onClose={() => setShowActionPlanModal(false)}
                     title="Aksiyon Planı Tanımla"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowActionPlanModal(false)}
+                            onSubmit={handleUpdateActionPlan}
+                            submitText={submitting ? 'Kaydediliyor...' : 'Aksiyon Planını Kaydet'}
+                            loading={submitting}
+                        />
+                    }
                 >
-                    <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Planı Açıklaması *</label>
-                            <FormTextarea
-                                value={actionPlanText}
-                                onChange={(e) => setActionPlanText(e.target.value)}
-                                placeholder="Eksikliği gidermek için yapılacak adımlar, sorumlu ve hedeflenen tarih..."
-                                rows={4}
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowActionPlanModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleUpdateActionPlan} disabled={submitting}>
-                                {submitting ? 'Kaydediliyor...' : 'Aksiyon Planını Kaydet'}
-                            </Button>
-                        </div>
-                    </div>
+                    <FormTextarea
+                        label="Aksiyon Planı Açıklaması"
+                        required
+                        value={actionPlanText}
+                        onChange={(e) => setActionPlanText(e.target.value)}
+                        placeholder="Eksikliği gidermek için yapılacak adımlar, sorumlu ve hedeflenen tarih..."
+                        rows={4}
+                    />
                 </Modal>
             )}
 
@@ -458,44 +452,41 @@ function ControlUnitDeficienciesContent() {
                     onClose={() => setShowUploadModal(false)}
                     title="Aksiyon Kanıt Belgesi Yükle"
                     size="md"
+                    footer={
+                        <ModalFooter
+                            onCancel={() => setShowUploadModal(false)}
+                            onSubmit={handleUploadEvidence}
+                            submitText={submitting ? 'Yükleniyor...' : 'Kanıtı Yükle'}
+                            loading={submitting}
+                        />
+                    }
                 >
                     <div className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kanıt Belge Adı *</label>
-                            <FormInput
-                                type="text"
-                                value={evidenceFileName}
-                                onChange={(e) => setEvidenceFileName(e.target.value)}
-                                placeholder="Örn: Ek_Kontrol_Raporu.pdf"
-                            />
-                        </div>
+                        <FormInput
+                            label="Kanıt Belge Adı"
+                            required
+                            type="text"
+                            value={evidenceFileName}
+                            onChange={(e) => setEvidenceFileName(e.target.value)}
+                            placeholder="Örn: Ek_Kontrol_Raporu.pdf"
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama *</label>
-                            <FormTextarea
-                                value={evidenceDesc}
-                                onChange={(e) => setEvidenceDesc(e.target.value)}
-                                placeholder="Yüklenen kanıt belgesinin içeriği ve tamamlanan aksiyon..."
-                                rows={3}
-                            />
-                        </div>
+                        <FormTextarea
+                            label="Açıklama"
+                            required
+                            value={evidenceDesc}
+                            onChange={(e) => setEvidenceDesc(e.target.value)}
+                            placeholder="Yüklenen kanıt belgesinin içeriği ve tamamlanan aksiyon..."
+                            rows={3}
+                        />
 
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Dosya Yolu / URL</label>
-                            <FormInput
-                                type="text"
-                                value={evidenceFilePath}
-                                onChange={(e) => setEvidenceFilePath(e.target.value)}
-                                placeholder="/uploads/evidences/doc.pdf"
-                            />
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-4 border-t">
-                            <Button variant="secondary" onClick={() => setShowUploadModal(false)}>İptal</Button>
-                            <Button variant="primary" onClick={handleUploadEvidence} disabled={submitting}>
-                                {submitting ? 'Yükleniyor...' : 'Kanıtı Yükle'}
-                            </Button>
-                        </div>
+                        <FormInput
+                            label="Dosya Yolu / URL"
+                            type="text"
+                            value={evidenceFilePath}
+                            onChange={(e) => setEvidenceFilePath(e.target.value)}
+                            placeholder="/uploads/evidences/doc.pdf"
+                        />
                     </div>
                 </Modal>
             )}

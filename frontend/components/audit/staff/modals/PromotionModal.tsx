@@ -65,7 +65,7 @@ export default function PromotionModal({
             <form id="promotion-form" onSubmit={onSave} className="space-y-4">
                 {editingStaffTitle && (
                     <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
-                        <div className="text-sm text-blue-800 font-semibold">Mevcut Unvan: {editingStaffTitle}</div>
+                        <div className="text-sm text-blue-800 font-semibold">Mevcut Ünvan: {editingStaffTitle}</div>
                     </div>
                 )}
                 <div className="grid grid-cols-2 gap-4">
@@ -100,7 +100,7 @@ export default function PromotionModal({
                         </FormField>
                     </div>
                 )}
-                <FormField label="Yeni Unvan">
+                <FormField label="Yeni Ünvan">
                     <CustomSelect
                         value={promotionForm.title}
                         onChange={val => setPromotionForm({ ...promotionForm, title: val as string })}

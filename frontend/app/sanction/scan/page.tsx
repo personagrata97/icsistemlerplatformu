@@ -82,11 +82,10 @@ function SanctionScanPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader title="Müşteri & İşlem Taraması" subtitle="Gerçek ve tüzel kişi verilerinin uluslararası yaptırım listelerinde anlık sorgulanması" />
-            <div className="card p-6 bg-white border border-gray-100 shadow-sm space-y-6 rounded-2xl">
+            <div className="p-6 bg-white border border-gray-100 shadow-sm space-y-6 rounded-2xl">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="md:col-span-2">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Müşteri Ad Soyad veya TCKN / Vergi No</label>
-                        <FormInput
+                        <FormInput label="Müşteri Ad Soyad veya TCKN / Vergi No"
                             type="text"
                             leftIcon={<Search size={18} />}
                             placeholder="Örn: Ahmet Yılmaz veya 10928374652"
@@ -96,8 +95,7 @@ function SanctionScanPageContent() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Tarama Modu</label>
-                        <CustomSelect
+                        <CustomSelect label="Tarama Modu"
                             options={[
                                 { value: 'ANLIK', label: 'Anlık Canlı Müşteri Taraması' },
                                 { value: 'PORTFOLIO', label: 'Tüm Portföyü Yeniden Tara (Cron)' },
@@ -157,7 +155,7 @@ function SanctionScanPageContent() {
                                 header: 'Eşleşme Skoru',
                                 width: '130px',
                                 render: (item: any) => (
-                                    <StatusBadge value={item.skor >= 95 ? 'KRİTİK' : 'ORTA'} type="risk" />
+                                    <StatusBadge value={item.skor >= 95 ? 'KRİTİK' : 'ORTA'} type="risk"/>
                                 )
                             },
                             {
@@ -176,6 +174,8 @@ function SanctionScanPageContent() {
                         searchTerm={searchTerm}
                         onClearFilters={() => setScoreFilter([])}
                         rowKey="id"
+                        paginated
+                        itemsPerPage={10}
                     />
                 </div>
             )}

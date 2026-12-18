@@ -10,6 +10,7 @@ import { Calendar, RefreshCw, FileText, CheckCircle, AlertTriangle, Eye, Upload,
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import SectionHeader from '@/components/ui/SectionHeader';
 import StatCard from '@/components/ui/StatCard';
 import Button from '@/components/ui/Button';
@@ -272,37 +273,37 @@ function AuditPlanPageContent() {
                 <StatCard
                     title="Taslak"
                     value={statsTotal.filter(p => p.status === 'Taslak').length}
-                    color="blue"
+                    tone="info"
                     icon={<FileText size={20} />}
+                    active={filterStatus.includes('Taslak')}
                     onClick={() => toggleStatusFilter('Taslak')}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.includes('Taslak') ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/10' : ''}`}
                 />
 
                 <StatCard
                     title="Revizyon"
                     value={statsTotal.filter(p => p.planType?.startsWith('Revizyon') || p.type?.startsWith('Revizyon')).length}
-                    color="amber"
+                    tone="warning"
                     icon={<RefreshCw size={20} />}
+                    active={filterType.some(t => t.startsWith('Revizyon'))}
                     onClick={toggleRevizyonFilter}
-                    className={`transition-all hover:scale-[1.02] ${filterType.some(t => t.startsWith('Revizyon')) ? 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' : ''}`}
                 />
 
                 <StatCard
                     title="Onaylandı"
                     value={statsTotal.filter(p => p.status === 'Onaylandı').length}
-                    color="green"
+                    tone="success"
                     icon={<CheckCircle size={20} />}
+                    active={filterStatus.includes('Onaylandı')}
                     onClick={() => toggleStatusFilter('Onaylandı')}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.includes('Onaylandı') ? 'ring-2 ring-green-500 scale-[1.02] bg-green-50/10' : ''}`}
                 />
 
                 <StatCard
                     title="Onay Bekliyor"
                     value={statsTotal.filter(p => p.status === 'Onay Bekliyor').length}
-                    color="orange"
+                    tone="planned"
                     icon={<Calendar size={20} />}
+                    active={filterStatus.includes('Onay Bekliyor')}
                     onClick={() => toggleStatusFilter('Onay Bekliyor')}
-                    className={`transition-all hover:scale-[1.02] ${filterStatus.includes('Onay Bekliyor') ? 'ring-2 ring-orange-500 scale-[1.02] bg-orange-50/10' : ''}`}
                 />
             </div>
 
@@ -325,7 +326,7 @@ function AuditPlanPageContent() {
             )}
 
             {/* Capacity Analysis */}
-            <div className="card mb-6 border-l-4 border-l-indigo-500 hover:shadow-md transition-shadow">
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 mb-6 border-l-4 border-l-indigo-500 hover:shadow-md transition-shadow">
                 <SectionHeader
                     variant="plain"
                     icon={PieChart}
@@ -380,7 +381,20 @@ function AuditPlanPageContent() {
                 onSearchChange={setSearchTerm}
                 onRefresh={() => loadData(false)}
                 showExportButton={true}
-                onExportClick={() => { auditApi.exportToExcel(filteredPlans, `${selectedYear}_Denetim_Plani`); showToast('Planlar dışa aktarıldı', 'success'); }}
+                onExportClick={() => {
+                    const rows = filteredPlans.map((p) => ({
+                        'Plan Başlığı': p.title || '-',
+                        'Yıl': p.year || '-',
+                        'Plan Türü': p.planType || p.type || '-',
+                        'Durum': p.status || '-',
+                        'Onay Tarihi': p.approvalDate ? new Date(p.approvalDate).toLocaleDateString('tr-TR') : '-',
+                        'Onaylayan': p.approvedBy || '-',
+                        'Açıklama': p.description || '-',
+                    }));
+                    const exportName = selectedYear.length === 1 ? `${selectedYear[0]} Yılı Denetim Planı` : 'Denetim Planları';
+                    auditApi.exportToExcel(rows, exportName);
+                    showToast('Planlar dışa aktarıldı', 'success');
+                }}
                 showAddButton={canManage}
                 onAddClick={() => setShowAddModal(true)}
                 addButtonText={hasAnnualPlan ? 'Revizyon Ekle' : 'Yıllık Plan Oluştur'}
@@ -574,53 +588,45 @@ function AuditPlanPageContent() {
                     </div>
 
                     {/* Plan Başlığı */}
-                    <div className="form-group">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Plan Başlığı *</label>
-                        <FormInput
-                            type="text"
-                            className="form-input w-full"
-                            required
-                            placeholder={`${selectedYear.length > 0 ? selectedYear[0] : currentYear} Yıllık Denetim Planı`}
-                            value={newPlan.title}
-                            onChange={e => setNewPlan({ ...newPlan, title: e.target.value })}
-                        />
-                    </div>
+                    <FormInput
+                        label="Plan Başlığı"
+                        type="text"
+                        className="w-full"
+                        required
+                        placeholder={`${selectedYear.length > 0 ? selectedYear[0] : currentYear} Yıllık Denetim Planı`}
+                        value={newPlan.title}
+                        onChange={e => setNewPlan({ ...newPlan, title: e.target.value })}
+                    />
 
                     {/* Plan Türü ve Durum */}
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="form-group">
-                            <CustomSelect
-                                label="Plan Türü"
-                                value={newPlan.planType}
-                                onChange={(val) => setNewPlan({ ...newPlan, planType: val as any })}
-                                options={PLAN_TYPES.map(t => ({
-                                    value: t,
-                                    label: t + (t === 'Yıllık Plan' && hasAnnualPlan && !editingPlan ? ' (Mevcut)' : ''),
-                                    disabled: editingPlan ? false : (t === 'Yıllık Plan' ? hasAnnualPlan : !hasAnnualPlan)
-                                }))}
-                            />
-                        </div>
-                        <div className="form-group">
-                            <CustomSelect
-                                label="Durum"
-                                value={newPlan.status}
-                                onChange={(val) => setNewPlan({ ...newPlan, status: val as any })}
-                                options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
-                            />
-                        </div>
+                        <CustomSelect
+                            label="Plan Türü"
+                            value={newPlan.planType}
+                            onChange={(val) => setNewPlan({ ...newPlan, planType: val as any })}
+                            options={PLAN_TYPES.map(t => ({
+                                value: t,
+                                label: t + (t === 'Yıllık Plan' && hasAnnualPlan && !editingPlan ? ' (Mevcut)' : ''),
+                                disabled: editingPlan ? false : (t === 'Yıllık Plan' ? hasAnnualPlan : !hasAnnualPlan)
+                            }))}
+                        />
+                        <CustomSelect
+                            label="Durum"
+                            value={newPlan.status}
+                            onChange={(val) => setNewPlan({ ...newPlan, status: val as any })}
+                            options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
+                        />
                     </div>
 
                     {/* Açıklama */}
-                    <div className="form-group">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Açıklama</label>
-                        <FormTextarea
-                            className="form-textarea w-full"
-                            rows={3}
-                            placeholder="Plan hakkında kısa açıklama..."
-                            value={newPlan.description}
-                            onChange={e => setNewPlan({ ...newPlan, description: e.target.value })}
-                        />
-                    </div>
+                    <FormTextarea
+                        label="Açıklama"
+                        className="w-full"
+                        rows={3}
+                        placeholder="Plan hakkında kısa açıklama..."
+                        value={newPlan.description}
+                        onChange={e => setNewPlan({ ...newPlan, description: e.target.value })}
+                    />
                 </form>
             </Modal>
 
@@ -637,9 +643,8 @@ function AuditPlanPageContent() {
                 }
             >
                 {uploading ? (
-                    <div className="py-6 text-center">
-                        <Loader2 size={32} className="mx-auto text-primary mb-3 animate-spin" />
-                        <p className="text-sm text-gray-700 font-semibold">Belge yükleniyor...</p>
+                    <div className="py-6 flex justify-center">
+                        <LoadingSpinner size="md" text="Belge yükleniyor..." />
                     </div>
                 ) : (
                     <FileUpload

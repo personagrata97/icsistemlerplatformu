@@ -8,7 +8,6 @@ import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import SectionHeader from '@/components/ui/SectionHeader';
-import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -212,24 +211,19 @@ function ControlUnitDashboardContent() {
                     }
                 />
 
-                {deficiencies.length === 0 && !loading ? (
-                    <EmptyState
-                        icon={LayoutDashboard}
-                        title="Eksiklik Kaydı Bulunamadı"
-                        description="Biriminizin sorumluluğunda tanımlı veya tebliğ edilmiş kontrol eksikliği kaydı bulunmuyor."
-                    />
-                ) : (
-                    <DataTable
-                        data={filteredDeficiencies.slice(0, 10)}
-                        columns={columns}
-                        loading={loading}
-                        searchTerm={searchTerm}
-                        hasActiveFilters={severityFilter.length > 0 || statusFilter.length > 0}
-                        onClearFilters={() => { setSeverityFilter([]); setStatusFilter([]); setSearchTerm(''); }}
-                        rowKey="id"
-                        onRowClick={() => router.push('/control/unit/deficiencies')}
-                    />
-                )}
+                <DataTable
+                    data={filteredDeficiencies.slice(0, 10)}
+                    columns={columns}
+                    loading={loading}
+                    searchTerm={searchTerm}
+                    hasActiveFilters={severityFilter.length > 0 || statusFilter.length > 0}
+                    onClearFilters={() => { setSeverityFilter([]); setStatusFilter([]); setSearchTerm(''); }}
+                    emptyIcon={LayoutDashboard}
+                    emptyTitle="Eksiklik Kaydı Bulunamadı"
+                    emptyDescription="Biriminizin sorumluluğunda tanımlı veya tebliğ edilmiş kontrol eksikliği kaydı bulunmuyor."
+                    rowKey="id"
+                    onRowClick={() => router.push('/control/unit/deficiencies')}
+                />
             </div>
         </div>
     );

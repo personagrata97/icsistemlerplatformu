@@ -171,6 +171,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                         {
                             key: 'personel',
                             header: 'Personel',
+                            sortable: true,
                             render: (member: any) => (
                                 <PersonCell
                                     name={member.user?.displayName || member.name || 'Personel'}
@@ -181,12 +182,14 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                         {
                             key: 'rol',
                             header: 'Ekip Rolü',
+                            sortable: true,
                             render: (member: any) => getRoleBadge(member.rol)
                         },
                         {
                             key: 'planlananGun',
                             header: 'Planlanan (Gün)',
                             align: 'center',
+                            sortable: true,
                             render: (member: any) => (
                                 <span className="font-semibold text-slate-700">{member.planlananGun || 0} Gün</span>
                             )
@@ -195,6 +198,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                             key: 'gerceklesenGun',
                             header: 'Gerçekleşen (Gün)',
                             align: 'center',
+                            sortable: true,
                             render: (member: any) => (
                                 <span className="font-semibold text-slate-700">{member.gerceklesenGun || 0} Gün</span>
                             )
@@ -203,6 +207,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                             key: 'atanmaTarihi',
                             header: 'Atanma Tarihi',
                             align: 'center',
+                            sortable: true,
                             render: (member: any) => (
                                 member.atanmaTarihi ? <DateDisplay date={member.atanmaTarihi} /> : <span className="text-slate-400">-</span>
                             )
@@ -271,10 +276,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                     )}
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Personel Seçiniz *
-                        </label>
-                        <CustomSelect
+                        <CustomSelect label="Personel Seçiniz"
                             value={selectedUserId}
                             onChange={(val) => setSelectedUserId(val as string)}
                             options={allStaff.map(s => ({
@@ -286,10 +288,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Ekip Rolü *
-                        </label>
-                        <CustomSelect
+                        <CustomSelect label="Ekip Rolü"
                             value={selectedRole}
                             onChange={(val) => setSelectedRole(val as string)}
                             options={[
@@ -301,10 +300,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Planlanan İş Günü
-                        </label>
-                        <FormInput
+                        <FormInput label="Planlanan İş Günü"
                             type="number"
                             min={0}
                             value={plannedDays}
@@ -337,10 +333,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
             >
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Ekip Rolü
-                        </label>
-                        <CustomSelect
+                        <CustomSelect label="Ekip Rolü"
                             value={editRole}
                             onChange={(val) => setEditRole(val as string)}
                             options={[
@@ -352,10 +345,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Planlanan Adam/Gün
-                        </label>
-                        <FormInput
+                        <FormInput label="Planlanan Adam/Gün"
                             type="number"
                             min={0}
                             value={editPlannedDays}
@@ -364,10 +354,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                            Gerçekleşen Adam/Gün
-                        </label>
-                        <FormInput
+                        <FormInput label="Gerçekleşen Adam/Gün"
                             type="number"
                             min={0}
                             value={editActualDays}

@@ -127,6 +127,7 @@ export const profileApi = {
         endDate: string;
         proxyUserId?: string;
         description?: string;
+        module?: ProfileModuleKey;
     }) {
         const res = await fetch(`${API_BASE_URL}/profile/me/leaves`, {
             method: 'POST',
@@ -281,14 +282,5 @@ export const profileApi = {
             body: JSON.stringify(data),
         });
         return handleJson(res, 'Bağımsızlık beyanı kaydedilemedi.');
-    },
-
-    async changePassword(currentPassword: string, newPassword: string) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/change-password`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify({ currentPassword, newPassword }),
-        });
-        return handleJson<{ success: boolean; message: string }>(res, 'Parola değiştirilemedi.');
     },
 };

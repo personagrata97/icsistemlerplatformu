@@ -24,17 +24,19 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import { useToast } from '@/components/Toast';
-import { profileApi, type ProfileWorkspaceData } from '@/lib/profile-api';
+import { profileApi, type ProfileModuleKey, type ProfileWorkspaceData } from '@/lib/profile-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { STAFF_LEAVE_TYPE_OPTIONS } from '@/lib/leave-types';
 
 export function ProfileLeavesTab({
     workspace,
+    module = 'audit',
     onRefresh,
     externalOpenCreate,
     onCloseExternalCreate,
 }: {
     workspace: ProfileWorkspaceData;
+    module?: ProfileModuleKey;
     onRefresh: () => Promise<void>;
     externalOpenCreate?: boolean;
     onCloseExternalCreate?: () => void;
@@ -68,6 +70,7 @@ export function ProfileLeavesTab({
                 endDate: form.endDate,
                 proxyUserId: form.proxyUserId || undefined,
                 description: form.description || undefined,
+                module,
             });
             showToast('İzin talebiniz başarıyla oluşturuldu ve onay kuyruğuna iletildi.', 'success');
             closeModal();
@@ -98,15 +101,15 @@ export function ProfileLeavesTab({
     return (
         <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <StatCard title={`${ls.year} Yıllık İzin Hakkım`} value={`${ls.entitledDays} gün`} subtext={`Kıdem: ${workspace.profile.seniorityLabel}`} icon={Calendar} color="blue" />
-                <StatCard title="Kullanılan İzin" value={`${ls.usedDays} gün`} subtext="Onaylanan yıllık izin" icon={CheckCircle2} color="amber" />
-                <StatCard title="Onay Bekleyen" value={`${ls.pendingDays} gün`} subtext="Değerlendirmede" icon={Clock} color="orange" />
-                <StatCard title="Kalan Yıllık İzin" value={`${ls.remainingDays} gün`} subtext="Kullanılabilir bakiye" icon={Calendar} color="emerald" />
+                <StatCard title={`${ls.year} Yıllık İzin Hakkım`} value={`${ls.entitledDays} gün`} subtext={`Kıdem: ${workspace.profile.seniorityLabel}`} icon={Calendar} tone="info" />
+                <StatCard title="Kullanılan İzin" value={`${ls.usedDays} gün`} subtext="Onaylanan yıllık izin" icon={CheckCircle2} tone="warning" />
+                <StatCard title="Onay Bekleyen" value={`${ls.pendingDays} gün`} subtext="Değerlendirmede" icon={Clock} tone="planned" />
+                <StatCard title="Kalan Yıllık İzin" value={`${ls.remainingDays} gün`} subtext="Kullanılabilir bakiye" icon={Calendar} tone="success" />
             </div>
 
             <DataTable
                 title="İzin Talepleri"
-                description="İzin geçmişi ve yeni talep oluşturma"
+                description="Kişisel yıllık izin ve görevlendirme talepleriniz (kurum geneli özlük bakiyeniz)"
                 icon={Calendar}
                 rightElement={
                     <Button type="button" variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowCreate(true)}>
@@ -250,11 +253,16 @@ export function ProfileLeavesTab({
 
 export function ProfileTrainingTab({
     workspace,
+    module = 'audit',
     onRefresh,
 }: {
     workspace: ProfileWorkspaceData;
+    module?: ProfileModuleKey;
     onRefresh: () => Promise<void>;
 }) {
+    const isAudit = module === 'audit';
+    const isSanction = module === 'sanction';
+    const isRisk = module === 'risk';
     const { showToast } = useToast();
     const [showTrainingModal, setShowTrainingModal] = useState(false);
     const [showCertModal, setShowCertModal] = useState(false);
@@ -286,7 +294,7 @@ export function ProfileTrainingTab({
                 status: tForm.status,
                 description: tForm.description || undefined,
             });
-            showToast('Eğitim / CPE kaydınız başarıyla eklendi.', 'success');
+            showToast(isAudit ? 'Eğitim / CPE kaydınız başarıyla eklendi.' : 'Eğitim kaydınız başarıyla eklendi.', 'success');
             setShowTrainingModal(false);
             setTForm({ name: '', provider: '', startDate: new Date().toISOString().split('T')[0], endDate: new Date().toISOString().split('T')[0], hours: '8', status: 'Tamamlandı', description: '' });
             await onRefresh();
@@ -337,31 +345,57 @@ export function ProfileTrainingTab({
     return (
         <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <StatCard title={`${ts.year} Tamamlanan CPE`} value={`${ts.cpeCompletedHours} / ${ts.cpeTargetHours} saat`} subtext={`Hedefin %${ts.cpeProgressPercent}'i`} icon={GraduationCap} color="emerald" />
-                <StatCard title="Planlanan Eğitim" value={`${ts.cpePlannedHours} saat`} subtext="Takvimdeki eğitimler" icon={Clock} color="blue" />
-                <StatCard title="Mesleki Sertifikalarım" value={ts.certificates.length} subtext="CIA, CISA, SPL, SMMM vb." icon={Award} color="indigo" />
+                <StatCard
+                    title={
+                        isAudit
+                            ? `${ts.year} Tamamlanan CPE`
+                            : isSanction
+                              ? `${ts.year} Uyum & MASAK Eğitimi`
+                              : `${ts.year} Tamamlanan Eğitim`
+                    }
+                    value={isAudit ? `${ts.cpeCompletedHours} / ${ts.cpeTargetHours} saat` : `${ts.cpeCompletedHours} saat`}
+                    subtext={isAudit ? `Hedefin %${ts.cpeProgressPercent}'i` : 'Yıl içi tamamlanan eğitim toplamı'}
+                    icon={GraduationCap}
+                    color="emerald"
+                />
+                <StatCard title="Planlanan Eğitim" value={`${ts.cpePlannedHours} saat`} subtext="Takvimdeki eğitimler" icon={Clock} tone="warning" />
+                <StatCard
+                    title="Mesleki Sertifikalarım"
+                    value={ts.certificates.length}
+                    subtext={
+                        isAudit
+                            ? 'CIA, CISA, CFE, CRMA vb.'
+                            : isRisk
+                              ? 'FRM, SPL, CFA vb.'
+                              : isSanction
+                                ? 'CAMS, SPL, MASAK vb.'
+                                : 'CICA, CRMA, SPL vb.'
+                    }
+                    icon={Award}
+                    tone="planned"
+                />
             </div>
 
             <DataTable
-                title="Eğitimler ve CPE"
-                description="Katılınan eğitimler ve yıllık CPE saatleri"
+                title={isAudit ? 'Eğitimler ve CPE' : isSanction ? 'Uyum & MASAK Eğitimleri' : 'Mesleki Eğitimler'}
+                description={isAudit ? 'Katılınan eğitimler ve yıllık CPE saatleri' : 'Katılınan eğitim kayıtları ve toplam eğitim saatleri'}
                 icon={GraduationCap}
                 rightElement={
                     <Button type="button" variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowTrainingModal(true)}>
-                        Eğitim / CPE Ekle
+                        {isAudit ? 'Eğitim / CPE Ekle' : 'Eğitim Ekle'}
                     </Button>
                 }
                 data={ts.trainings}
                 rowKey={(r: any) => r.id}
                 emptyTitle="Henüz kayıtlı eğitim bulunmuyor."
-                emptyDescription="Katıldığınız eğitimleri eklediğinizde yıllık CPE saatiniz otomatik hesaplanır."
+                emptyDescription={isAudit ? 'Katıldığınız eğitimleri eklediğinizde yıllık CPE saatiniz otomatik hesaplanır.' : 'Katıldığınız eğitimleri eklediğinizde yıllık toplam eğitim saatiniz otomatik hesaplanır.'}
                 paginated
                 itemsPerPage={10}
                 columns={[
                     { key: 'name', header: 'Eğitim Adı', sortable: true, align: 'left', render: (r: any) => <span className="text-xs font-semibold text-slate-800">{r.name}</span> },
                     { key: 'provider', header: 'Kurum / Sağlayıcı', sortable: true, render: (r: any) => <span className="text-xs text-slate-600">{r.provider || '-'}</span> },
                     { key: 'startDate', header: 'Tarih', sortable: true, render: (r: any) => <DateDisplay date={r.startDate} /> },
-                    { key: 'hours', header: 'CPE Saati', width: '105px', sortable: true, render: (r: any) => <span className="text-xs font-bold text-primary tabular-nums">{r.hours || 0} saat</span> },
+                    { key: 'hours', header: isAudit ? 'CPE Saati' : 'Süre (Saat)', width: '105px', sortable: true, render: (r: any) => <span className="text-xs font-bold text-primary tabular-nums">{r.hours || 0} saat</span> },
                     { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
                     {
                         key: 'del',
@@ -433,7 +467,7 @@ export function ProfileTrainingTab({
             <Modal
                 isOpen={showTrainingModal}
                 onClose={() => setShowTrainingModal(false)}
-                title="Yeni Eğitim / CPE Kaydı Ekle"
+                title={isAudit ? 'Yeni Eğitim / CPE Kaydı Ekle' : 'Yeni Eğitim Kaydı Ekle'}
                 size="md"
                 footer={
                     <div className="flex justify-end gap-2 w-full">
@@ -447,7 +481,13 @@ export function ProfileTrainingTab({
                         label="Eğitim Adı"
                         value={tForm.name}
                         onChange={(e) => setTForm({ ...tForm, name: e.target.value })}
-                        placeholder="Örn: IIA 2024 Küresel İç Denetim Standartları"
+                        placeholder={
+                            isAudit
+                                ? 'Örn: IIA 2024 Küresel İç Denetim Standartları'
+                                : isRisk
+                                  ? 'Örn: Tasarruf Finansman Likidite ve Stres Testi Eğitimi'
+                                  : 'Örn: MASAK Uyum ve İç Kontrol Eğitimi'
+                        }
                         required
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -458,7 +498,7 @@ export function ProfileTrainingTab({
                             placeholder="Örn: TİDE, BDDK, MASAK"
                         />
                         <FormInput
-                            label="CPE / Eğitim Saati"
+                            label={isAudit ? 'CPE / Eğitim Saati' : 'Eğitim Saati'}
                             type="number"
                             min="1"
                             max="200"

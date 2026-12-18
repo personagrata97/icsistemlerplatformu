@@ -97,6 +97,7 @@ const getNestedDepartmentOptions = () => {
 };
 
 import { AccessDenied } from '@/components/audit/AuditLogComponents';
+import ResumeReasonModal from '@/components/shared/ResumeReasonModal';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function AuditStaffPageContent() {
@@ -119,7 +120,6 @@ function AuditStaffPageContent() {
     const canEditStaff = canManage || isEditingSelf;
     const [isViewMode, setIsViewMode] = useState(false);
     const [selectedStaffForResume, setSelectedStaffForResume] = useState<AuditStaff | null>(null);
-    const [creationReason, setCreationReason] = useState('');
     const [isReasonModalOpen, setIsReasonModalOpen] = useState(false);
     const [activeTab, setActiveTab] = useState('general');
 
@@ -993,17 +993,7 @@ function AuditStaffPageContent() {
 
     const handleResumeClick = (staff: AuditStaff) => {
         setSelectedStaffForResume(staff);
-        setCreationReason('');
         setIsReasonModalOpen(true);
-    };
-
-    const handleConfirmResume = () => {
-        if (!creationReason.trim()) {
-            showToast('Lütfen oluşturma nedenini belirtin', 'error');
-            return;
-        }
-        setIsReasonModalOpen(false);
-        router.push(`/audit/staff/${selectedStaffForResume?.id}/ozgecmis?reason=${encodeURIComponent(creationReason)}`);
     };
     const handleDeleteClick = (id: string) => {
         setDeleteConfirmId(id);
@@ -1094,8 +1084,46 @@ function AuditStaffPageContent() {
         return matchesSearch && matchesTitle && matchesStatus && matchesHireYear && matchesCerts && matchesSkills;
     });
 
+    const formatStaffForExport = (list: AuditStaff[]) => list.map((s) => {
+        const certs = Array.isArray(s.certifications)
+            ? s.certifications.join(', ')
+            : (typeof s.certifications === 'string' ? s.certifications : '-');
+        let skillsText = '-';
+        if (s.skills) {
+            try {
+                const parsed = typeof s.skills === 'string' ? JSON.parse(s.skills) : s.skills;
+                if (parsed && typeof parsed === 'object') {
+                    const labels: Record<string, string> = {
+                        risk_assessment: 'Risk ve İç Kontrol',
+                        it_audit: 'BT ve Siber Güvenlik',
+                        financial_audit: 'Finansal ve Uyum',
+                        data_analysis: 'Veri Analitiği',
+                        reporting_english: 'Raporlama ve İletişim',
+                    };
+                    skillsText = Object.entries(parsed)
+                        .map(([k, v]) => `${labels[k] || k}: ${v}/5`)
+                        .join(', ');
+                }
+            } catch {
+                skillsText = String(s.skills);
+            }
+        }
+        return {
+            'Sicil No': s.registerNumber || s.employeeId || '-',
+            'Ad Soyad': s.name || s.displayName || '-',
+            'Ünvan': s.title || '-',
+            'E-Posta': s.email || '-',
+            'Telefon': s.phone ? formatPhone(s.phone) : '-',
+            'Müdürlük / Birim': s.department || 'Teftiş Kurulu Müdürlüğü',
+            'İşe Başlama Tarihi': s.hireDate ? formatDate(s.hireDate) : '-',
+            'Durum': s.status || 'Aktif',
+            'Sertifikalar': certs || '-',
+            'Yetkinlikler': skillsText,
+        };
+    });
+
     const handleExport = () => {
-        auditApi.exportToExcel(filteredStaff, 'Personel_Listesi');
+        auditApi.exportToExcel(formatStaffForExport(filteredStaff), 'Teftiş Kurulu Personel Listesi', 'Personel Listesi');
         showToast('Personel listesi dışa aktarıldı.', 'info');
     };
 
@@ -1118,12 +1146,12 @@ function AuditStaffPageContent() {
             <PageHeader title="Denetim Ekibi" subtitle="Personel listesi, kaynak planlama, yetkinlik matrisi ve uyum süreçleri" />
             
             <PageToolbar
-                searchPlaceholder="İsim, sicil, unvan veya rol ara..."
+                searchPlaceholder="İsim, sicil, ünvan veya rol ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 onRefresh={() => loadStaff(false)}
                 showExportButton={true}
-                onExportClick={() => { auditApi.exportToExcel(filteredStaff, 'Teftiş Kurulu Personeli'); }}
+                onExportClick={handleExport}
                 showAddButton={canManage}
                 onAddClick={() => {
                     setEditingStaff(null);
@@ -1137,11 +1165,10 @@ function AuditStaffPageContent() {
                         fields={[
                             {
                                 id: 'title',
-                                label: 'Unvan',
+                                label: 'Ünvan',
                                 accessor: 'title',
                                 value: filters.title,
                                 onChange: (val) => setFilters({ ...filters, title: val }),
-                                baseOptions: TITLES.map(t => ({ value: t, label: t })),
                             },
                             {
                                 id: 'certifications',
@@ -1157,14 +1184,6 @@ function AuditStaffPageContent() {
                                 },
                                 value: filters.certifications,
                                 onChange: (val) => setFilters({ ...filters, certifications: val }),
-                                baseOptions: [
-                                    { value: 'Bilgi Sistemleri Bağımsız Denetim', label: 'Bilgi Sistemleri Bağımsız Denetim' },
-                                    { value: 'CFE', label: 'CFE' }, { value: 'CIA', label: 'CIA' }, { value: 'CISA', label: 'CISA' },
-                                    { value: 'CISM', label: 'CISM' }, { value: 'CPA', label: 'CPA' }, { value: 'CRISC', label: 'CRISC' },
-                                    { value: 'CRMA', label: 'CRMA' }, { value: 'Bilgi Güvenliği Başdenetçisi', label: 'Bilgi Güvenliği Başdenetçisi' },
-                                    { value: 'Mevzuat Uyum Görevlisi', label: 'Mevzuat Uyum Görevlisi' }, { value: 'SMMM', label: 'SMMM' },
-                                    { value: 'Sermaye Piyasaları Düzey 3', label: 'Sermaye Piyasaları Düzey 3' }
-                                ],
                             },
                             {
                                 id: 'hireYear',
@@ -1172,7 +1191,6 @@ function AuditStaffPageContent() {
                                 accessor: (s: any) => (s.hireDate ? new Date(s.hireDate).getFullYear().toString() : ''),
                                 value: filters.hireYear,
                                 onChange: (val) => setFilters({ ...filters, hireYear: val }),
-                                baseOptions: hireYears.map(y => ({ value: y, label: y })),
                             },
                             {
                                 id: 'status',
@@ -1180,7 +1198,6 @@ function AuditStaffPageContent() {
                                 accessor: 'status',
                                 value: filters.status,
                                 onChange: (val) => setFilters({ ...filters, status: val }),
-                                baseOptions: [{ value: 'Aktif', label: 'Aktif' }, { value: 'İzinli', label: 'İzinli' }, { value: 'Pasif', label: 'Pasif' }],
                             },
                         ]}
                     />
@@ -1222,7 +1239,7 @@ function AuditStaffPageContent() {
                     },
                     {
                         key: 'title',
-                        header: 'Unvan ve Sertifikalar',
+                        header: 'Ünvan ve Sertifikalar',
                         sortable: true,
                         width: '250px',
                         render: (staff: AuditStaff) => (
@@ -1453,7 +1470,7 @@ function AuditStaffPageContent() {
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-4">
-                                        <FormField label="Unvan">
+                                        <FormField label="Ünvan">
                                             <CustomSelect
                                                 value={formData.title}
                                                 onChange={val => setFormData({ ...formData, title: val })}
@@ -1539,7 +1556,7 @@ function AuditStaffPageContent() {
                                                     value={formData.temporaryAssignmentDetails || ''}
                                                     onChange={(e) => setFormData({ ...formData, temporaryAssignmentDetails: e.target.value })}
                                                     disabled={isViewMode || !canManage}
-                                                    placeholder="Örn: Kredi Tahsis Birimi'ne Kıdemli Uzman unvanıyla, süreç optimizasyonu projesine destek amacıyla 6 aylığına görevlendirilmiştir."
+                                                    placeholder="Örn: Kredi Tahsis Birimi'ne Kıdemli Uzman ünvanıyla, süreç optimizasyonu projesine destek amacıyla 6 aylığına görevlendirilmiştir."
                                                 />
                                             </FormField>
                                         </div>
@@ -1704,14 +1721,14 @@ function AuditStaffPageContent() {
                             </div>
 
                             <div className="relative pl-6 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-100 space-y-8">
-                                {/* Mevcut Unvan */}
+                                {/* Mevcut Ünvan */}
                                 <div className="relative">
                                     <div className="absolute -left-[31px] top-1.5 w-4 h-4 rounded-full bg-primary ring-4 ring-white shadow-sm"></div>
                                     <div className="bg-white p-4 rounded-xl border border-primary/20 shadow-sm relative overflow-hidden">
                                         <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16"></div>
                                         <div className="flex justify-between items-start relative z-10">
                                             <div>
-                                                <div className="text-xs font-bold text-primary">Mevcut Unvan</div>
+                                                <div className="text-xs font-bold text-primary">Mevcut Ünvan</div>
                                                 <div className="text-xl font-bold text-gray-900 mt-1">{editingStaff.title}</div>
                                             </div>
                                             <StatusBadge value="Aktif" />
@@ -1751,7 +1768,7 @@ function AuditStaffPageContent() {
 
                                 {/* Geçmiş Dönemler */}
                                 {editingStaff.promotions?.map((promo: any, index: number) => {
-                                    const prevTitle = promo.previousTitle || 'İşe Giriş Unvanı';
+                                    const prevTitle = promo.previousTitle || 'İşe Giriş Ünvanı';
 
                                     return (
                                         <div key={promo.id || index} className="relative">
@@ -2134,7 +2151,7 @@ function AuditStaffPageContent() {
                                 <>
                                     {/* ÖZET DURUM KARTLARI */}
                                     {loadingDeclarations ? (
-                                        <div className="py-8 flex justify-center"><RefreshCw className="animate-spin text-primary" size={24} /></div>
+                                        <div className="py-8 flex justify-center"><LoadingState message="Beyanlar yükleniyor..." /></div>
                                     ) : (
                                         (() => {
                                             const currentYear = new Date().getFullYear();
@@ -2697,39 +2714,13 @@ function AuditStaffPageContent() {
             />
 
             {/* Neden Modalı */}
-            <Modal
+            <ResumeReasonModal
                 isOpen={isReasonModalOpen}
                 onClose={() => setIsReasonModalOpen(false)}
-                title="Özgeçmiş Oluşturma Nedeni"
-                size="md"
-                footer={
-                    <div className="flex gap-3 w-full justify-end">
-                        <Button variant="secondary" onClick={() => setIsReasonModalOpen(false)}>İptal</Button>
-                        <Button onClick={handleConfirmResume}>Özgeçmişi Hazırla</Button>
-                    </div>
-                }
-            >
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary shrink-0">
-                            <Shield size={24} />
-                        </div>
-                        <div>
-                            <p className="text-gray-500 text-sm">Özgeçmiş raporu oluşturulmadan önce, kurumsal politika veya yasal mevzuat gereği talep nedenini belirtmeniz gerekmektedir.</p>
-                        </div>
-                    </div>
-
-                    <FormInput
-                        label="Talep/Oluşturma Nedeni"
-                        type="text"
-                        placeholder="Örn: Denetim Talebi, Atama Süreci vb."
-                        value={creationReason}
-                        onChange={(e) => setCreationReason(e.target.value)}
-                        autoFocus
-                    />
-
-                </div>
-            </Modal>
+                staffId={selectedStaffForResume?.id}
+                module="audit"
+                returnTo="/audit/staff"
+            />
 
         </div>
     );

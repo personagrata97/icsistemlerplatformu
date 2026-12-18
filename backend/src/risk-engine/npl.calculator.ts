@@ -3,8 +3,8 @@ import { PrismaService } from '../common/prisma.service';
 import { RiskCalculationResult, ScenarioParameters } from './risk-engine.types';
 
 /**
- * NPL (Non-Performing Loan) Calculator
- * BDDK Hesaplama: 90+ Gün Gecikmeli Kredi Hacmi / Toplam Kredi Hacmi
+ * NPL (Tasfiye Olunacak Alacak) Calculator
+ * BDDK Hesaplama: 90+ Gün Gecikmeli Alacak Hacmi / Toplam Tasarruf Finansman Alacak Hacmi
  */
 @Injectable()
 export class NplCalculator {
@@ -64,7 +64,7 @@ export class NplCalculator {
             detay: {
                 toplam_hacim: toplamHacim,
                 npl_hacim: nplHacim,
-                aciklama: 'Hacim Bazlı 90+ gün gecikmeli kredi oranı (TFRS 9 Grup 3-4-5)'
+                aciklama: 'Hacim Bazlı 90+ gün gecikmeli tasfiye olunacak alacak oranı (TFRS 9 Grup 3-4-5)'
             },
         };
     }

@@ -28,6 +28,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState, { NoResultsState, NoDataState } from '@/components/ui/EmptyState';
 import CodeBadge from '@/components/ui/CodeBadge';
 import RiskHeatmap from '@/components/audit/RiskHeatmap';
+import ThreeLinesSignalsPanel from '@/components/audit/ThreeLinesSignalsPanel';
 import RiskMatrix from '@/components/audit/RiskMatrix';
 import Pagination from '@/components/ui/Pagination';
 import StatCard from '@/components/ui/StatCard';
@@ -42,6 +43,7 @@ import { ActivitySquare } from 'lucide-react';
 import { FileUpload } from '@/components/ui/FileUpload';
 import ControlPickerModal from '@/components/audit/ControlPickerModal';
 import { getRiskScoreColor, getRiskLevelFromScore, getAuditCycleFromScore, formatDate } from '@/lib/audit-utils';
+import { sanitizeTurkishFileName } from '@/lib/export-utils';
 import { useAuth } from '@/context/AuthContext';
 import FormInput from "@/components/ui/FormInput";
 import FormTextarea from "@/components/ui/FormTextarea";
@@ -270,13 +272,16 @@ const TreeNode = ({ node, units, level, canManage, onEdit, onDelete, onViewRCM, 
                 {canManage && (
                     <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                         <Tooltip content="Birim Ekle">
-                            <button
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
                                 aria-label="Birim Ekle"
                                 onClick={onAdd}
-                                className="p-1 text-emerald-600 hover:bg-emerald-50 rounded transition-colors"
+                                className="h-7 w-7 !p-0 text-emerald-600 hover:bg-emerald-50"
                             >
                                 <Plus size={16} />
-                            </button>
+                            </Button>
                         </Tooltip>
                     </div>
                 )}
@@ -409,7 +414,7 @@ function AuditUniversePageContent() {
             name: file.name,
             size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
             uploadedBy: 'Sistem Yöneticisi',
-            uploadedAt: new Date().toLocaleDateString('tr-TR')
+            uploadedAt: formatDate(new Date())
         }));
         setUploadedFiles(prev => [...prev, ...newFiles]);
         showToast('Doküman(lar) başarıyla yüklendi', 'success');
@@ -463,7 +468,7 @@ function AuditUniversePageContent() {
         const encodedUri = encodeURI(csvContent);
         const link = document.createElement("a");
         link.setAttribute("href", encodedUri);
-        link.setAttribute("download", `${editingUnit?.name || 'Birim'}_Risk_Kontrol_Matrisi.csv`);
+        link.setAttribute("download", `${sanitizeTurkishFileName(editingUnit?.name || 'Birim')} - Risk Kontrol Matrisi.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -719,7 +724,20 @@ function AuditUniversePageContent() {
     };
 
     const handleExport = () => {
-        auditApi.exportToExcel(filteredUnits, 'Denetim_Evreni');
+        const rows = filteredUnits.map((u) => ({
+            'Kod': u.code || '-',
+            'Birim / Süreç Adı': u.name || '-',
+            'Tür': u.type || '-',
+            'Sorumlu / Yönetici': u.manager || '-',
+            'Doğal Risk Seviyesi': u.riskLevel || '-',
+            'Risk Puanı': u.riskScore ?? '-',
+            'Artık Risk Puanı': u.residualRiskScore ?? '-',
+            'Denetim Periyodu (Yıl)': u.auditCycle ?? '-',
+            'Son Denetim Tarihi': u.lastAuditDate ? formatDate(u.lastAuditDate) : '-',
+            'Sonraki Denetim Tarihi': u.nextAuditDate ? formatDate(u.nextAuditDate) : '-',
+            'Durum': u.status || 'Aktif',
+        }));
+        auditApi.exportToExcel(rows, 'Denetim Evreni');
         showToast('Denetim evreni dışa aktarıldı', 'info');
     };
 
@@ -837,12 +855,12 @@ function AuditUniversePageContent() {
                 <StatCard
                     title="Toplam Birim"
                     value={statsCounts.total}
-                    color="blue"
+                    tone="total"
                     icon={<Building size={20} />}
                     subtext="Toplam Envanter"
                     infoTooltip="Denetim evrenindeki (denetlenebilir süreç, şube veya departman) toplam kayıt sayısıdır."
+                    active={filterRisk.length === 0 && !filterMandatory && !filterOpenFindings && !filterPendingAudits}
                     onClick={() => { setFilterRisk([]); setFilterMandatory(''); setFilterOpenFindings(false); setFilterPendingAudits(false); }}
-                    className={`transition-all hover:scale-[1.02] ${filterRisk.length === 0 && !filterMandatory && !filterOpenFindings && !filterPendingAudits ? 'ring-2 ring-blue-500 scale-[1.02] bg-blue-50/10' : ''}`}
                 />
                 <StatCard
                     title="Kritik Risk"
@@ -851,8 +869,8 @@ function AuditUniversePageContent() {
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.kritik / statsCounts.total) * 100)}` : "Evren Payı: %0"}
                     infoTooltip="Yıllık risk değerlendirmesinde 'Kritik' derecesi almış ve öncelikli denetlenmesi gereken birimlerdir."
+                    active={filterRisk.includes('Kritik')}
                     onClick={() => toggleRiskFilter('Kritik')}
-                    className={`transition-all hover:scale-[1.02] ${filterRisk.includes('Kritik') ? 'ring-2 ring-rose-500 scale-[1.02] bg-rose-50/10' : ''}`}
                 />
                 <StatCard
                     title="Yüksek Risk"
@@ -861,8 +879,8 @@ function AuditUniversePageContent() {
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.yuksek / statsCounts.total) * 100)}` : "Evren Payı: %0"}
                     infoTooltip="Risk değerlendirmesinde 'Yüksek' seviyede çıkan denetlenebilir birimlerdir."
+                    active={filterRisk.includes('Yüksek')}
                     onClick={() => toggleRiskFilter('Yüksek')}
-                    className={`transition-all hover:scale-[1.02] ${filterRisk.includes('Yüksek') ? 'ring-2 ring-red-500 scale-[1.02] bg-red-50/10' : ''}`}
                 />
                 <StatCard
                     title="Orta Risk"
@@ -871,8 +889,8 @@ function AuditUniversePageContent() {
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.orta / statsCounts.total) * 100)}` : "Evren Payı: %0"}
                     infoTooltip="Kabul edilebilir ancak izlenmesi gereken risk seviyesine (Orta) sahip birimlerdir."
+                    active={filterRisk.includes('Orta')}
                     onClick={() => toggleRiskFilter('Orta')}
-                    className={`transition-all hover:scale-[1.02] ${filterRisk.includes('Orta') ? 'ring-2 ring-orange-500 scale-[1.02] bg-orange-50/10' : ''}`}
                 />
                 <StatCard
                     title="Düşük Risk"
@@ -881,28 +899,28 @@ function AuditUniversePageContent() {
                     icon={<CheckCircle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.dusuk / statsCounts.total) * 100)}` : "Evren Payı: %0"}
                     infoTooltip="Risk iştahı çerçevesinde düşük seviyede risk barındıran süreç ve birimlerin sayısı."
+                    active={filterRisk.includes('Düşük')}
                     onClick={() => toggleRiskFilter('Düşük')}
-                    className={`transition-all hover:scale-[1.02] ${filterRisk.includes('Düşük') ? 'ring-2 ring-yellow-500 scale-[1.02] bg-yellow-50/10' : ''}`}
                 />
                 <StatCard
                     title="Açık Bulgu"
                     value={statsCounts.openFindings}
-                    color="purple"
+                    tone="planned"
                     icon={<FileText size={20} />}
                     subtext="Çözüm Bekleyen"
                     infoTooltip="Geçmiş denetimlerinden kaynaklı, halen giderilmemiş açık bulgusu bulunan birimlerin sayısıdır."
+                    active={filterOpenFindings}
                     onClick={() => setFilterOpenFindings(prev => !prev)}
-                    className={`transition-all hover:scale-[1.02] ${filterOpenFindings ? 'ring-2 ring-purple-500 scale-[1.02] bg-purple-50/10' : ''}`}
                 />
                 <StatCard
                     title="Yaklaşan Denetim"
                     value={statsCounts.pendingAudits}
-                    color="amber"
+                    tone="warning"
                     icon={<Calendar size={20} />}
                     subtext="90 Gün İçinde"
                     infoTooltip="Denetim periyoduna veya takvime göre önümüzdeki 90 gün içerisinde denetlenmesi planlanan birimler."
+                    active={filterPendingAudits}
                     onClick={() => setFilterPendingAudits(prev => !prev)}
-                    className={`transition-all hover:scale-[1.02] ${filterPendingAudits ? 'ring-2 ring-amber-500 scale-[1.02] bg-amber-50/10' : ''}`}
                 />
                 <StatCard
                     title="Zorunlu Denetim"
@@ -911,112 +929,17 @@ function AuditUniversePageContent() {
                     icon={<Shield size={20} />}
                     subtext="Yasal Zorunluluk"
                     infoTooltip="Yasal mevzuat ve düzenleyici otoriteler tarafından belirli periyotlarla zorunlu olarak denetlenmesi gereken birim ve süreçlerin sayısıdır."
+                    active={filterMandatory === 'Evet'}
                     onClick={toggleMandatoryFilter}
-                    className={`transition-all hover:scale-[1.02] ${filterMandatory === 'Evet' ? 'ring-2 ring-indigo-500 scale-[1.02] bg-indigo-50/10' : ''}`}
                 />
             </div>
 
             {/* IIA 2024 Standart 9.5 — Birleşik Güvence (2. Hat Salt-Okunur Sinyalleri) */}
             {isAuditor && combinedAssurance && (
-                <div className="mb-5 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                    <div
-                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50/80 cursor-pointer hover:bg-slate-100/70 transition-colors"
-                        onClick={() => setShowCombinedAssurance(prev => !prev)}
-                    >
-                        <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200">
-                                <Shield size={16} />
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2">
-                                    <span className="text-sm font-semibold text-slate-800">
-                                        Birleşik Güvence — 2. Hat Risk & Kontrol Sinyalleri
-                                    </span>
-                                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                        Salt-Okunur • IIA 2024
-                                    </span>
-                                </div>
-                                <p className="text-xs text-slate-500">
-                                    Risk odaklı denetim planlaması için İç Kontrol, Risk Yönetimi ve Uyum Birimi açık sinyal özeti (kişisel veri içermez)
-                                </p>
-                            </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
-                                İç Kontrol Eksikliği: <strong>{combinedAssurance.summary?.openCriticalHighControlDeficiencies ?? 0}</strong>
-                            </span>
-                            <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200">
-                                Risk Eşik Uyarısı: <strong>{combinedAssurance.summary?.openRedYellowRiskAlerts ?? 0}</strong>
-                            </span>
-                            <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 border border-purple-200">
-                                Yaptırım / EDD: <strong>{combinedAssurance.summary?.confirmedSanctionMatches ?? 0}</strong> / <strong>{combinedAssurance.summary?.pendingUpperApprovalEdd ?? 0}</strong>
-                            </span>
-                            {showCombinedAssurance ? <ChevronDown size={16} className="text-slate-500" /> : <ChevronRight size={16} className="text-slate-500" />}
-                        </div>
-                    </div>
-
-                    {showCombinedAssurance && (
-                        <div className="p-4 border-t border-slate-200 grid grid-cols-1 lg:grid-cols-2 gap-4 bg-white">
-                            <div className="rounded-lg border border-slate-200 p-3">
-                                <div className="flex items-center justify-between mb-2">
-                                    <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
-                                        İç Kontrol ve Uyum Müdürlüğü — Açık Kritik/Yüksek Eksiklikler
-                                    </h4>
-                                    <span className="text-xs text-slate-500">{combinedAssurance.controlSignals?.length || 0} kayıt</span>
-                                </div>
-                                {!combinedAssurance.controlSignals?.length ? (
-                                    <p className="text-xs text-slate-400 py-3 text-center">Açık kritik veya yüksek kontrol eksikliği bulunmuyor.</p>
-                                ) : (
-                                    <div className="space-y-2 max-h-56 overflow-y-auto px-1 py-0.5 -mx-1">
-                                        {combinedAssurance.controlSignals.map((sig: any) => (
-                                            <div key={sig.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs">
-                                                <div className="min-w-0">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <CodeBadge code={sig.code} className="shrink-0" />
-                                                        <span className="font-medium text-slate-800 truncate">{sig.title}</span>
-                                                    </div>
-                                                    <div className="text-[11px] text-slate-500 mt-0.5">
-                                                        Birim: {sig.department} • Durum: {sig.status}
-                                                    </div>
-                                                </div>
-                                                <StatusBadge value={sig.severity} type="risk" size="sm" />
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="rounded-lg border border-slate-200 p-3">
-                                <div className="flex items-center justify-between mb-2">
-                                    <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
-                                        Risk Yönetimi Müdürlüğü — Açık Kırmızı/Sarı Eşik Uyarıları
-                                    </h4>
-                                    <span className="text-xs text-slate-500">{combinedAssurance.riskSignals?.length || 0} kayıt</span>
-                                </div>
-                                {!combinedAssurance.riskSignals?.length ? (
-                                    <p className="text-xs text-slate-400 py-3 text-center">Açık kırmızı veya sarı risk eşik uyarısı bulunmuyor.</p>
-                                ) : (
-                                    <div className="space-y-2 max-h-56 overflow-y-auto px-1 py-0.5 -mx-1">
-                                        {combinedAssurance.riskSignals.map((sig: any) => (
-                                            <div key={sig.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs">
-                                                <div className="min-w-0">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <CodeBadge code={sig.code} className="shrink-0" />
-                                                        <span className="font-medium text-slate-800 truncate">{sig.title}</span>
-                                                    </div>
-                                                    <div className="text-[11px] text-slate-500 mt-0.5">
-                                                        Tarih: {formatDate(sig.date)} • Durum: {sig.status}
-                                                    </div>
-                                                </div>
-                                                <StatusBadge value={sig.severity} type="risk" size="sm" />
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
-                </div>
+                <ThreeLinesSignalsPanel
+                    combinedAssurance={combinedAssurance}
+                    onImported={() => loadData(false)}
+                />
             )}
 
             {/* Standart Araç Çubuğu */}
@@ -1107,18 +1030,20 @@ function AuditUniversePageContent() {
                     onAdd={handleOpenAddModal}
                 />
             ) : filteredUnits.length === 0 ? (
-                <NoResultsState
-                    searchTerm={searchTerm}
-                    onClear={() => {
-                        setSearchTerm('');
-                        setFilterType([]);
-                        setFilterRisk([]);
-                        setFilterStatus('');
-                        setFilterMandatory('');
-                        setFilterOpenFindings(false);
-                        setFilterPendingAudits(false);
-                    }}
-                />
+                <div className="card !p-0 overflow-hidden">
+                    <NoResultsState
+                        searchTerm={searchTerm}
+                        onClear={() => {
+                            setSearchTerm('');
+                            setFilterType([]);
+                            setFilterRisk([]);
+                            setFilterStatus('');
+                            setFilterMandatory('');
+                            setFilterOpenFindings(false);
+                            setFilterPendingAudits(false);
+                        }}
+                    />
+                </div>
             ) : viewMode === 'matrix' ? (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-[700px]">
                     <RiskMatrix
@@ -1294,7 +1219,7 @@ function AuditUniversePageContent() {
                         }).length;
                         const coveragePercent = filteredUnits.length > 0 ? Math.round((audited / filteredUnits.length) * 100) : 0;
                         return (
-                            <div className="card">
+                            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
                                 <div className="flex items-center justify-between mb-3">
                                     <h3 className="font-semibold text-gray-800">Denetim Kapsama Özeti</h3>
                                     <span className="text-2xl font-bold text-primary">%{coveragePercent}</span>
@@ -1433,7 +1358,7 @@ function AuditUniversePageContent() {
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                         {displayedUnits.map(item => (
-                            <div key={item.id} className="card !p-0 overflow-hidden hover:shadow-lg transition-shadow">
+                            <div key={item.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden hover:shadow-lg transition-shadow">
                                 {/* Kart Başlığı — Risk Rengi */}
                                 <div className={`p-4 border-b-4 ${getRiskCardClass(item.riskLevel)}`}>
                                     <div className="flex items-start justify-between">
@@ -1648,7 +1573,7 @@ function AuditUniversePageContent() {
                                         <div className="grid grid-cols-2 gap-4">
                                             <div>
                                                 <CustomSelect
-                                                    label="Dinamik Etki Skoru (1-5 Arası)"
+                                                    label="Dinamik Etki Skoru (1-5)"
                                                     value={newUnit.impactScore?.toString() || ''}
                                                     onChange={(val) => setNewUnit({ ...newUnit, impactScore: Number(val) })}
                                                     options={[
@@ -1663,7 +1588,7 @@ function AuditUniversePageContent() {
                                             </div>
                                             <div>
                                                 <CustomSelect
-                                                    label="Dinamik Olasılık Skoru (1-5 Arası)"
+                                                    label="Dinamik Olasılık Skoru (1-5)"
                                                     value={newUnit.likelihoodScore?.toString() || ''}
                                                     onChange={(val) => setNewUnit({ ...newUnit, likelihoodScore: Number(val) })}
                                                     options={[
@@ -1963,13 +1888,16 @@ function AuditUniversePageContent() {
                                                                 render: (file: any) => (
                                                                     <div className="flex justify-center">
                                                                         <Tooltip content="Dosyayı Sil">
-                                                                            <button
+                                                                            <Button
                                                                                 type="button"
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                aria-label="Dosyayı Sil"
                                                                                 onClick={() => handleDeleteFile(file.id)}
-                                                                                className="text-gray-400 hover:text-red-500 p-1 rounded hover:bg-red-50 transition-colors"
+                                                                                className="h-7 w-7 !p-0 text-gray-400 hover:text-red-500 hover:bg-red-50"
                                                                             >
                                                                                 <Trash2 size={16} />
-                                                                            </button>
+                                                                            </Button>
                                                                         </Tooltip>
                                                                     </div>
                                                                 )

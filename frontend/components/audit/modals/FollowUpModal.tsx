@@ -78,8 +78,7 @@ export default function FollowUpModal({ isOpen, onClose, onSubmit, initialData, 
                         onChange={e => setFormData({ ...formData, findingCode: e.target.value })}
                     />
                     <div>
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Son Tarih *</label>
-                        <DatePicker
+                        <DatePicker label="Son Tarih" required
                             value={formData.deadline}
                             onChange={val => setFormData({ ...formData, deadline: val })}
                         />

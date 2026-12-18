@@ -20,7 +20,7 @@ function RiskLogsPageContent() {
         <ModuleLogsPage
             title="Sistem İz Kayıtları"
             subtitle="Risk Yönetimi platformu işlem günlükleri, değişiklik kayıtları ve zincir bütünlüğü"
-            exportFilePrefix="Risk_Islem_Kayitlari"
+            exportFilePrefix="Risk Yönetimi İşlem Kayıtları"
             allowedAdminRoles={ROLES.RISK_MANAGER}
             onHeaderSync={handleHeaderSync}
         />

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { Clock, Calendar } from 'lucide-react';
 import CodeBadge from '@/components/ui/CodeBadge';
 import { formatDate } from '@/lib/audit-utils';
@@ -43,6 +44,14 @@ export default function ExtensionModal({
                 </div>
             }
             size="md"
+            footer={
+                <ModalFooter
+                    onCancel={onClose}
+                    onSubmit={handleConfirm}
+                    submitText="Talep Gönder"
+                    disabled={!requestedDeadline || !reason.trim()}
+                />
+            }
         >
             <div className="space-y-5">
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm text-gray-600 space-y-2">
@@ -80,20 +89,6 @@ export default function ExtensionModal({
                     value={reason}
                     onChange={e => setReason(e.target.value)}
                 />
-
-                <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-                    <Button variant="secondary" onClick={onClose}>
-                        İptal
-                    </Button>
-                    <Button
-                        variant="primary"
-                        onClick={handleConfirm}
-                        disabled={!requestedDeadline || !reason.trim()}
-                        className="px-8"
-                    >
-                        Talep Gönder
-                    </Button>
-                </div>
             </div>
         </Modal>
     );

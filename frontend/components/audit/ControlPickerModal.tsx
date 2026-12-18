@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import CodeBadge from '@/components/ui/CodeBadge';
 import DataTable from '@/components/ui/DataTable';
 import Button from '@/components/ui/Button';
 import { auditApi } from '@/lib/audit-api';
@@ -55,22 +57,17 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls }: C
             title="Merkezi Kütüphaneden Kontrol Ekle"
             size="2xl"
             footer={
-                <div className="flex items-center justify-between w-full">
-                    <Button variant="secondary" onClick={() => { onClose(); router.push('/audit/controls'); }} leftIcon={<Plus size={16} />}>
-                        Kütüphanede Yok Mu? Yeni Oluştur
-                    </Button>
-                    <div className="flex gap-3">
-                        <Button variant="secondary" onClick={onClose}>İptal</Button>
-                        <Button 
-                            variant="primary" 
-                            onClick={handleAdd} 
-                            disabled={selectedKeys.size === 0}
-                            leftIcon={<Check size={16} />}
-                        >
-                            {selectedKeys.size > 0 ? `${selectedKeys.size} Kontrolü Ekle` : 'Seçilenleri Ekle'}
+                <ModalFooter
+                    extraLeft={
+                        <Button variant="secondary" onClick={() => { onClose(); router.push('/audit/controls'); }} leftIcon={<Plus size={16} />}>
+                            Kütüphanede Yok Mu? Yeni Oluştur
                         </Button>
-                    </div>
-                </div>
+                    }
+                    onCancel={onClose}
+                    onSubmit={handleAdd}
+                    submitText={selectedKeys.size > 0 ? `${selectedKeys.size} Kontrolü Ekle` : 'Seçilenleri Ekle'}
+                    disabled={selectedKeys.size === 0}
+                />
             }
         >
             <div className="p-4 space-y-4">
@@ -94,7 +91,7 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls }: C
                     paginated={true}
                     itemsPerPage={5}
                     columns={[
-                        { key: 'code', header: 'Kod', sortable: true, render: (row: any) => <span className="font-mono text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-1 rounded">{row.code || '-'}</span> },
+                        { key: 'code', header: 'Kod', sortable: true, render: (row: any) => <CodeBadge code={row.code || '-'} size="sm" /> },
                         { key: 'name', header: 'Kontrol Adı', sortable: true, render: (row: any) => <span className="font-medium text-gray-800">{row.name}</span> },
                         { key: 'category', header: 'Kategori', sortable: true },
                         { key: 'type', header: 'Tip', sortable: true },

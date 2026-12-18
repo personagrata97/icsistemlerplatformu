@@ -21,7 +21,7 @@ export default function ControlStaffTabs() {
                             { id: '/control/staff/calendar', label: 'Kapasite & Takvim', icon: Calendar },
                             { id: '/control/staff/timesheet', label: 'Efor & Zaman İzleme', icon: Clock },
                             { id: '/control/skills', label: 'Yetkinlik Matrisi', icon: Award },
-                            { id: '/control/training', label: 'Eğitim Kataloğu & CPE', icon: BookOpen },
+                            { id: '/control/training', label: 'Eğitim & Gelişim', icon: BookOpen },
                             { id: '/control/staff/independence', label: 'Bağımsızlık & Uyum', icon: ShieldCheck }
                         ]}
                         activeTab={pathname}

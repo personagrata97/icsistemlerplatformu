@@ -23,7 +23,7 @@ export default function ExecutiveRiskCockpit() {
             setRiskData(response.ozet || []);
         } catch (error: any) {
             console.error('Risk verisi çekilemedi:', error);
-            showToast(error?.message || 'Risk kokpiti verileri yüklenemedi.', 'error');
+            showToast(error?.message || 'Risk paneli verileri yüklenemedi.', 'error');
         } finally {
             setLoading(false);
         }
@@ -44,7 +44,8 @@ export default function ExecutiveRiskCockpit() {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `BDDK_${type.toUpperCase()}_Raporu_${new Date().toISOString().split('T')[0]}.json`;
+            const typeLabel = type === 'lyo' ? 'Likidite (LYO)' : 'Takipteki Alacak (TGA)';
+            a.download = `BDDK ${typeLabel} Raporu - ${new Date().toISOString().split('T')[0]}.json`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -55,14 +56,14 @@ export default function ExecutiveRiskCockpit() {
         }
     };
 
-    if (loading) return <LoadingState message="Risk Kokpiti Hazırlanıyor..." />;
+    if (loading) return <LoadingState message="Risk Paneli Hazırlanıyor..." />;
 
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h3 className="text-xl font-bold text-gray-900">Yönetim Kurulu Risk Kokpiti</h3>
-                    <p className="text-sm text-gray-500">Otonom Erken Uyarı Raporu ve BDDK Uyum Cetvelleri</p>
+                    <h3 className="text-xl font-bold text-gray-900">Yönetim Kurulu Risk Özeti</h3>
+                    <p className="text-sm text-gray-500">Erken Uyarı Raporu ve BDDK Uyum Cetvelleri</p>
                 </div>
                 <div className="flex gap-2">
                     <Button variant="secondary" onClick={() => handleExportBddk('lyo')}>
@@ -112,7 +113,7 @@ export default function ExecutiveRiskCockpit() {
                                     <h4 className={`font-semibold ${textColor}`}>{kpi.kpi_kodu.replace(/_/g, ' ')}</h4>
                                     <p className={`text-sm ${textColor} opacity-80`}>
                                         Güncel Değer: <span className="font-bold">{Number(kpi.deger).toFixed(2)}</span> 
-                                        {kpi.detay?.bddk_mesaji ? ` — ${kpi.detay.bddk_mesaji}` : ''}
+                                        {kpi.detay?.bddk_mesaji ? ` - ${kpi.detay.bddk_mesaji}` : ''}
                                     </p>
                                 </div>
                             </div>

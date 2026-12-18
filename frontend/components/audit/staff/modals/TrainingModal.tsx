@@ -108,7 +108,7 @@ export default function TrainingModal({
                     <div className="space-y-1">
                         <p>Buraya girdiğiniz eğitim saati (CPE), personelin yıl sonu <strong>CPE Raporu</strong> hesaplamalarına otomatik olarak dahil edilecektir.</p>
                         <p className="text-xs opacity-80 pt-1 border-t border-blue-200/50">
-                            <strong>Akıllı Puanlama İpucu:</strong> Eğitim adında <em>"Siber, Veri, Risk, SQL, Analiz, Fraud, Uyum"</em> gibi teknik kelimeler geçmesi, personelin <strong>Yetkinlik Matrisine (+0.5)</strong> otomatik olarak yansımasını sağlar.
+                            <strong>Otomatik Puanlama Bilgisi:</strong> Eğitim adında <em>"Siber, Veri, Risk, SQL, Analiz, Fraud, Uyum"</em> gibi teknik kelimeler geçmesi, personelin <strong>Yetkinlik Matrisine (+0.5)</strong> otomatik olarak yansımasını sağlar.
                         </p>
                     </div>
                 </div>

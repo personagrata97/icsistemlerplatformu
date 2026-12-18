@@ -62,7 +62,7 @@ function SanctionSettingsPageContent() {
         setSubmitting(true);
         try {
             await sanctionApi.updateParameter(selectedParam.id || selectedParam.kod, newValue);
-            showToast('Parametre değeri güncellendi. Tüm yaptırım motoruna anında uygulanacak ve değişiklik kaydedildi.', 'success');
+            showToast('Parametre değeri güncellendi ve tarama kurallarına uygulandı.', 'success');
             await loadData();
             setIsConfirmOpen(false);
             setSelectedParam(null);
@@ -83,8 +83,8 @@ function SanctionSettingsPageContent() {
         <div className="space-y-6">
             <PageHeader title="Tarama Ayarları" subtitle="Bulanık mantık (Fuzzy matching) eşik değerleri, algoritma ve liste güncelleme parametreleri" />
             <SectionCard
-                title={`${TERMS.sanctionModule} — Dinamik Eşik ve Parametre Yönetimi`}
-                subtitle="Yaptırım taraması ve itibar riski kural motorundaki tüm eşikleri merkezi yönetin. Koda gömülü sabit değer bulunmamaktadır."
+                title={`${TERMS.sanctionModule} - Dinamik Eşik ve Parametre Yönetimi`}
+                subtitle="Yaptırım taraması ve itibar riski eşik değerlerini buradan merkezi olarak yönetebilirsiniz."
                 icon={<Sliders size={16} />}
                 compact
                 actions={
@@ -107,7 +107,7 @@ function SanctionSettingsPageContent() {
                         header: 'Parametre Kodu',
                         width: '200px',
                         render: (item: any) => (
-                            <code className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded">
+                            <code className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded">
                                 {item.kod}
                             </code>
                         )
@@ -139,7 +139,7 @@ function SanctionSettingsPageContent() {
                         width: '150px',
                         render: (item: any) => (
                             <div className="text-xs text-gray-600 tabular-nums">
-                                <DateDisplay date={item.updated_at || item.created_at} />
+                                <DateDisplay date={item.updated_at || item.created_at}/>
                                 <div className="text-[10px] text-gray-400">{item.guncelleyen}</div>
                             </div>
                         )
@@ -160,13 +160,15 @@ function SanctionSettingsPageContent() {
                 searchTerm={searchTerm}
                 onClearFilters={() => setSearchTerm('')}
                 rowKey="kod"
+                paginated
+                itemsPerPage={10}
             />
 
             {selectedParam && (
                 <Modal
                     isOpen={!!selectedParam}
                     onClose={() => setSelectedParam(null)}
-                    title={`Parametre Düzenle — ${selectedParam.ad}`}
+                    title={`Parametre Düzenle - ${selectedParam.ad}`}
                     size="md"
                     footer={
                         <div className="flex justify-between w-full">
@@ -186,8 +188,7 @@ function SanctionSettingsPageContent() {
                         <div>
                             <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Yeni Değer ({selectedParam.birim})</label>
                             <FormInput
-                                type="text"
-                                className="form-input text-xs tabular-nums font-bold"
+                                type="text" className="text-xs tabular-nums font-bold"
                                 value={newValue}
                                 onChange={e => setNewValue(e.target.value)}
                             />
@@ -201,7 +202,7 @@ function SanctionSettingsPageContent() {
                 onClose={() => setIsConfirmOpen(false)}
                 onConfirm={handleSaveConfirm}
                 title="Parametre Değişikliğini Onayla"
-                message="Bu parametre değişikliği tüm yaptırım ve itibar riski tarama motoruna anında uygulanacaktır. Onaylıyor musunuz?"
+                message="Bu parametre değişikliği yaptırım ve itibar riski taramalarına anında uygulanacaktır. Onaylıyor musunuz?"
                 confirmText="Evet, Değişikliği Uygula"
                 variant="primary"
                 isLoading={submitting}

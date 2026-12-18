@@ -3,6 +3,7 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { PieChart as PieChartIcon } from 'lucide-react';
 import SectionCard from '@/components/ui/SectionCard';
+import { useTheme } from '@/context/ThemeContext';
 
 interface DpdPieChartProps {
     data: {
@@ -22,6 +23,7 @@ interface DpdPieChartProps {
 }
 
 export default function DpdPieChart({ data }: DpdPieChartProps) {
+    const { isDark } = useTheme();
     if (!data?.gruplar) return null;
 
     const g = data.gruplar;
@@ -36,6 +38,10 @@ export default function DpdPieChart({ data }: DpdPieChartProps) {
     const formatMoney = (value: number) => {
         return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(value);
     };
+
+    const tooltipStyle = isDark
+        ? { backgroundColor: '#1e293b', border: '1px solid #334155', color: '#f1f5f9', borderRadius: '8px' }
+        : { borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' };
 
     return (
         <SectionCard
@@ -63,9 +69,10 @@ export default function DpdPieChart({ data }: DpdPieChartProps) {
                         </Pie>
                         <Tooltip
                             formatter={(value: number) => [formatMoney(value), 'Hacim']}
-                            contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                            contentStyle={tooltipStyle}
+                            itemStyle={{ color: isDark ? '#e2e8f0' : '#111827' }}
                         />
-                        <Legend verticalAlign="bottom" height={36} />
+                        <Legend verticalAlign="bottom" height={36} wrapperStyle={{ color: isDark ? '#cbd5e1' : '#374151' }} />
                     </PieChart>
                 </ResponsiveContainer>
             </div>

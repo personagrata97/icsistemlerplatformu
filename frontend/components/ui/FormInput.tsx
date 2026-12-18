@@ -42,8 +42,9 @@ const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
                 {label && (
                     <label
                         htmlFor={inputId}
+                        title={label}
                         className={clsx(
-                            'block text-xs font-semibold leading-5 mb-1.5',
+                            'block text-xs font-semibold leading-5 min-h-[20px] mb-1.5',
                             error ? 'text-rose-600' : 'text-slate-700'
                         )}
                     >

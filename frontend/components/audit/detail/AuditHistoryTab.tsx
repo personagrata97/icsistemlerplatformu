@@ -159,7 +159,7 @@ const AuditHistoryTab: React.FC<AuditHistoryTabProps> = ({
     });
 
     return (
-        <div className="card !p-0 shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <SectionHeader
                 title="Süreç Geçmişi"
                 subtitle="Denetim, bulgu ve onay aşamalarına ait tüm işlem kayıtları"

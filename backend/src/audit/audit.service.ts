@@ -397,15 +397,42 @@ export class AuditService {
         return [];
     }
 
-    private async validateIndependence(userId: string, department: string) {
-        if (!userId || !department) return;
+    private async validateIndependence(userId: string, department: string, auditId?: string) {
+        if (!userId) return;
+
+        // 0. Aktif inceleme bekleyen veya çıkar çatışması / kısıt kararı verilmiş bağımsızlık beyanı kontrolü
+        const currentYear = new Date().getFullYear();
+        const blockingDecl = await this.prisma.independenceDeclaration?.findFirst?.({
+            where: {
+                userId,
+                status: { in: ['İnceleme Bekliyor', 'Sorun Var', 'Reddedildi'] },
+                OR: [
+                    ...(auditId ? [{ auditId }] : []),
+                    { declarationType: 'Yıllık', year: currentYear },
+                    { hasConflict: true, auditId: null },
+                ],
+            },
+        });
+
+        if (blockingDecl) {
+            if (blockingDecl.status === 'İnceleme Bekliyor') {
+                throw new ForbiddenException(
+                    'Bağımsızlık Engeli: Seçilen müfettişin yönetici incelemesi bekleyen çıkar çatışması beyanı bulunmaktadır. Yönetici onayı tamamlanmadan denetime atanamaz.'
+                );
+            }
+            throw new ForbiddenException(
+                `Bağımsızlık Engeli: Seçilen müfettiş hakkında onaylanmış çıkar çatışması / bağımsızlık kısıtı (${blockingDecl.status}) bulunmaktadır. Bu nedenle denetime atanamaz.`
+            );
+        }
+
+        if (!department) return;
 
         const wf = getActiveGovernanceConfig().workflow;
         const assignYears = wf.coolingOffAssignmentYears ?? 2;
         const consultYears = wf.coolingOffConsultingYears ?? 1;
 
         // Teftiş Kurulu Politikası Madde "Müfettişin Tarafsızlığı" uyarınca:
-        // 1. Müfettiş daha önce görev yaptığı birimlerde soğuma süresi (varsayılan 2 YIL) geçmeden denetimde görev alamaz.
+        // 1. Müfettiş daha önce görev yaptığı birimlerde bağımsızlık bekleme süresi (varsayılan 2 YIL) geçmeden denetimde görev alamaz.
         const assignmentCutoff = new Date();
         assignmentCutoff.setFullYear(assignmentCutoff.getFullYear() - assignYears);
 
@@ -430,7 +457,7 @@ export class AuditService {
             );
         }
 
-        // 2. Müfettiş danışmanlık faaliyeti yürüttüğü bir konuda soğuma süresi (varsayılan 1 YIL) geçmeden güvence denetimi üstlenemez.
+        // 2. Müfettiş danışmanlık faaliyeti yürüttüğü bir konuda bağımsızlık bekleme süresi (varsayılan 1 YIL) geçmeden güvence denetimi üstlenemez.
         const consultingCutoff = new Date();
         consultingCutoff.setFullYear(consultingCutoff.getFullYear() - consultYears);
         const recentConsulting = await this.prisma.audit.findFirst({
@@ -944,7 +971,7 @@ export class AuditService {
         const targetDepartment = updateData.department || audit.department;
 
         if (updateData.supervisorId) {
-            await this.validateIndependence(updateData.supervisorId, targetDepartment);
+            await this.validateIndependence(updateData.supervisorId, targetDepartment, id);
         }
 
         if (updateData.team) {
@@ -964,7 +991,7 @@ export class AuditService {
             }
 
             for (const memberId of teamIds) {
-                if (memberId) await this.validateIndependence(memberId, targetDepartment);
+                if (memberId) await this.validateIndependence(memberId, targetDepartment, id);
             }
         }
 
@@ -3257,6 +3284,7 @@ export class AuditService {
             
             const safeDeclarations = staff.declarations ? staff.declarations.map((d: any) => ({
                 id: d.id,
+                userId: staff.id,
                 status: d.status,
                 year: d.year,
                 declarationType: d.declarationType,
@@ -3265,6 +3293,7 @@ export class AuditService {
                 hasFamilyLink: d.hasFamilyLink,
                 hasPreviousRole: d.hasPreviousRole,
                 conflictDetails: d.conflictDetails || null,
+                reviewNotes: d.reviewNotes || null,
                 createdAt: d.declaredAt || d.created_at,
                 audit: d.audit ? { id: d.audit.id, auditCode: d.audit.auditCode, title: d.audit.title } : null,
             })) : [];
@@ -3950,7 +3979,7 @@ export class AuditService {
         const resolvedRol = data.rol || data.role || 'MUFETTIS';
 
         // Bağımsızlık kontrolü
-        await this.validateIndependence(data.userId, audit.department || '');
+        await this.validateIndependence(data.userId, audit.department || '', auditId);
 
         // Tek Ekip Başkanı kuralı
         if (resolvedRol === 'EKIP_BASKANI') {
@@ -4389,12 +4418,15 @@ export class AuditService {
             throw new ForbiddenException('Birleşik Güvence sinyalleri yalnızca Teftiş Kurulu tarafından görüntülenebilir.');
         }
 
-        const [controlDeficiencies, riskAlerts, confirmedSanctionCount, openEddCount] = await Promise.all([
+        const [controlDeficiencies, riskAlerts, sanctionMatches, masakAlerts, confirmedSanctionCount, openEddCount] = await Promise.all([
             this.prisma.controlDeficiency.findMany({
                 where: {
                     isDeleted: false,
-                    status: { notIn: ['Kapalı', 'İptal'] },
-                    severity: { in: ['Kritik', 'Yüksek'] },
+                    status: { notIn: ['Kapalı', 'Kapatıldı', 'İptal'] },
+                    OR: [
+                        { severity: { in: ['Kritik', 'Yüksek', 'KRITIK', 'YUKSEK'] } },
+                        { status: 'Gecikmiş' },
+                    ],
                 },
                 select: {
                     id: true,
@@ -4426,9 +4458,61 @@ export class AuditService {
                 orderBy: { tarih: 'desc' },
                 take: 30,
             }),
+            this.prisma.sanctionMatch.findMany({
+                where: { durum: { in: ['ACIK', 'DOGRULANDI'] } },
+                select: {
+                    id: true,
+                    skor: true,
+                    eslesmeTuru: true,
+                    durum: true,
+                    created_at: true,
+                    entity: { select: { adSoyad: true, list: { select: { kod: true, ad: true } } } },
+                },
+                orderBy: { created_at: 'desc' },
+                take: 20,
+            }),
+            this.prisma.suspiciousTransaction.findMany({
+                where: { status: { notIn: ['Kapatıldı', 'KAPATILDI', 'Tamamlandı'] } },
+                select: {
+                    id: true,
+                    trackingCode: true,
+                    type: true,
+                    transactionType: true,
+                    amount: true,
+                    status: true,
+                    created_at: true,
+                },
+                orderBy: { created_at: 'desc' },
+                take: 20,
+            }),
             this.prisma.sanctionMatch.count({ where: { durum: 'DOGRULANDI' } }),
             this.prisma.enhancedDueDiligence.count({ where: { ustOnayDurumu: 'BEKLIYOR' } }),
         ]);
+
+        const complianceSignals = [
+            ...sanctionMatches.map((m) => ({
+                id: m.id,
+                sourceType: 'SANCTION_MATCH' as const,
+                source: 'İç Kontrol ve Uyum Müdürlüğü - Uyum Birimi',
+                code: `YPT-${m.id.slice(-6).toUpperCase()}`,
+                title: `Yaptırım Eşleşmesi (${m.entity?.list?.kod || 'Liste'} • Skor: %${m.skor})`,
+                severity: m.skor >= 95 || m.durum === 'DOGRULANDI' ? 'Kritik' : 'Yüksek',
+                status: m.durum,
+                department: 'İç Kontrol ve Uyum Müdürlüğü',
+                date: m.created_at,
+            })),
+            ...masakAlerts.map((s) => ({
+                id: s.id,
+                sourceType: 'MASAK_STR' as const,
+                source: 'İç Kontrol ve Uyum Müdürlüğü - MASAK',
+                code: s.trackingCode || `SIB-${s.id.slice(-6).toUpperCase()}`,
+                title: `MASAK Şüpheli İşlem Adayı (${s.type || s.transactionType})`,
+                severity: 'Kritik',
+                status: s.status,
+                department: 'İç Kontrol ve Uyum Müdürlüğü',
+                date: s.created_at,
+            })),
+        ];
 
         return {
             readOnly: true,
@@ -4439,9 +4523,11 @@ export class AuditService {
                 openRedYellowRiskAlerts: riskAlerts.length,
                 confirmedSanctionMatches: confirmedSanctionCount,
                 pendingUpperApprovalEdd: openEddCount,
+                openComplianceSignals: complianceSignals.length,
             },
             controlSignals: controlDeficiencies.map((d) => ({
                 id: d.id,
+                sourceType: 'CONTROL_DEFICIENCY' as const,
                 source: 'İç Kontrol ve Uyum Müdürlüğü',
                 code: d.code || d.id,
                 title: d.title,
@@ -4453,6 +4539,7 @@ export class AuditService {
             })),
             riskSignals: riskAlerts.map((a) => ({
                 id: a.uyari_id,
+                sourceType: 'RISK_ALERT' as const,
                 source: 'Risk Yönetimi Müdürlüğü',
                 code: a.kpi_kodu,
                 title: a.mesaj || `${a.kpi_kodu} Limit Aşımı`,
@@ -4461,6 +4548,111 @@ export class AuditService {
                 department: a.birimId || 'Risk Yönetimi Müdürlüğü',
                 date: a.tarih,
             })),
+            complianceSignals,
         };
+    }
+
+    async importCombinedSignalToAudit(
+        body: {
+            sourceType: 'CONTROL_DEFICIENCY' | 'RISK_ALERT' | 'SANCTION_MATCH' | 'MASAK_STR';
+            sourceId: string;
+            targetAuditId: string;
+        },
+        user: any,
+    ) {
+        if (!user || this.isUnitUser(user)) {
+            throw new ForbiddenException('2. Hat sinyallerini bulguya dönüştürme yetkisi yalnızca Teftiş Kuruluna aittir.');
+        }
+        const { sourceType, sourceId, targetAuditId } = body || ({} as any);
+        if (!sourceType || !sourceId || !targetAuditId) {
+            throw new BadRequestException('Kaynak türü, kayıt ID ve hedef denetim zorunludur.');
+        }
+
+        const audit = await this.prisma.audit.findUnique({ where: { id: targetAuditId } });
+        if (!audit || audit.isDeleted) {
+            throw new NotFoundException('Hedef denetim bulunamadı.');
+        }
+        if (['Tamamlandı', 'Raporlandı', 'İptal', 'İptal Edildi', 'Kapalı'].includes(audit.status)) {
+            throw new BadRequestException('Tamamlanmış veya iptal edilmiş denetime bulgu eklenemez.');
+        }
+
+        let title = '';
+        let description = '';
+        let risk = 'Yüksek';
+        let category = 'Uyum';
+        let criteria = '6361 Sayılı Kanun ve BDDK İç Sistemler Yönetmeliği';
+        let department = audit.department || 'Genel Müdürlük';
+
+        if (sourceType === 'CONTROL_DEFICIENCY') {
+            const def = await this.prisma.controlDeficiency.findUnique({ where: { id: sourceId } });
+            if (!def) throw new NotFoundException('Kontrol eksikliği bulunamadı.');
+            title = `[2. Hat Aktarım • ${def.code || def.id}] ${def.title}`;
+            description = `${def.description || ''}\n\nKaynak: İç Kontrol ve Uyum Müdürlüğü Eksiklik Kaydı (${def.code || def.id}) | Mevcut Durum: ${def.status}`;
+            risk = def.severity === 'Kritik' ? 'Kritik' : 'Yüksek';
+            category = 'İç Kontrol';
+            criteria = 'COSO İç Kontrol Çerçevesi ve Kurumsal Kontrol Envanteri Standartları';
+            if (def.responsibleUnit) department = def.responsibleUnit;
+        } else if (sourceType === 'RISK_ALERT') {
+            const alert = await this.prisma.uyari.findUnique({ where: { uyari_id: sourceId } });
+            if (!alert) throw new NotFoundException('Risk uyarısı bulunamadı.');
+            title = `[2. Hat Aktarım • ${alert.kpi_kodu}] Eşik Aşımı İncelemesi`;
+            description = `${alert.mesaj || ''}\n\nGerçekleşen: ${Number(alert.gerceklesen_deger)} | Eşik: ${Number(alert.esik_deger)} | Senaryo: ${alert.senaryo_kodu}`;
+            risk = alert.risk_seviyesi === 'RED' || alert.risk_seviyesi === 'KRITIK' ? 'Kritik' : 'Yüksek';
+            category = 'Risk ve Likidite';
+            criteria = '28.11.2025 RG 33091 Tebliği & 6361 SK Risk Sınırları';
+            if (alert.birimId) department = alert.birimId;
+        } else if (sourceType === 'SANCTION_MATCH') {
+            const match = await this.prisma.sanctionMatch.findUnique({
+                where: { id: sourceId },
+                include: { entity: { include: { list: true } } },
+            });
+            if (!match) throw new NotFoundException('Yaptırım eşleşmesi bulunamadı.');
+            title = `[2. Hat Aktarım • Yaptırım] Yaptırım Eşleşmesi İncelemesi (Skor: %${match.skor})`;
+            description = `Liste Kaydı: ${match.entity?.list?.kod || '-'} | Eşleşme Türü: ${match.eslesmeTuru} | Durum: ${match.durum}`;
+            risk = 'Kritik';
+            category = 'Uyum / MASAK';
+            criteria = '5549 Sayılı Kanun, 6415/7262 SK ve MASAK Tebliğleri';
+            department = 'İç Kontrol ve Uyum Müdürlüğü';
+        } else if (sourceType === 'MASAK_STR') {
+            const st = await this.prisma.suspiciousTransaction.findUnique({ where: { id: sourceId } });
+            if (!st) throw new NotFoundException('Şüpheli işlem kaydı bulunamadı.');
+            title = `[2. Hat Aktarım • ${st.trackingCode}] MASAK Şüpheli İşlem İncelemesi`;
+            description = `${st.description}\n\nİşlem Türü: ${st.transactionType} | Durum: ${st.status}`;
+            risk = 'Kritik';
+            category = 'Uyum / MASAK';
+            criteria = '5549 SK ve MASAK Şüpheli İşlem Bildirimi Rehberi (10 İş Günü Kuralı)';
+            department = 'İç Kontrol ve Uyum Müdürlüğü';
+        } else {
+            throw new BadRequestException('Desteklenmeyen sinyal kaynağı.');
+        }
+
+        const findingCount = await this.prisma.finding.count({ where: { auditId: targetAuditId } });
+        const auditRef = audit.auditCode || 'DEN';
+        const findingCode = `${auditRef}-B${String(findingCount + 1).padStart(2, '0')}`;
+
+        const createdFinding = await this.prisma.finding.create({
+            data: {
+                auditId: targetAuditId,
+                code: findingCode,
+                title: title.slice(0, 220),
+                description: description.trim(),
+                risk,
+                category,
+                criteria,
+                department,
+                status: 'Taslak',
+            },
+        });
+
+        await this.auditLogService.createLog({
+            user: user.displayName || user.username || user.id || 'Müfettiş',
+            action: 'UC_HAT_SINYALI_BULGUYA_AKTARILDI',
+            details: `2. Hat sinyali (${sourceType}:${sourceId}) "${auditRef}" denetimine "${createdFinding.code}" taslak bulgusu olarak aktarıldı.`,
+            targetType: 'Finding',
+            targetId: createdFinding.id,
+            auditId: targetAuditId,
+        });
+
+        return { finding: createdFinding, auditCode: auditRef };
     }
 }

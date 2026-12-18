@@ -3,6 +3,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { MultiYearPlanService } from './multi-year-plan.service';
+import { buildContentDisposition } from '../common/file-disposition.util';
 import { Response } from 'express';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -94,6 +95,8 @@ export class MultiYearPlanController {
         }
         if (!fs.existsSync(filePath)) return res.status(404).send('Dosya bulunamadı');
         res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.download(filePath);
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', buildContentDisposition('Çok Yıllık Denetim Planı.xlsx', 'attachment'));
+        res.sendFile(filePath);
     }
 }

@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import EmptyState from '@/components/ui/EmptyState';
 import { hesaplaBirimKarnesi, BirimKarnesi } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
 import { AlertCircle, Target, Clock, TrendingUp, CheckCircle, ShieldAlert } from 'lucide-react';
@@ -45,15 +48,16 @@ export default function UnitScorecardModal({ isOpen, onClose, unitName }: UnitSc
             onClose={onClose}
             title={`${unitName} - Birim Karnesi (SLA Performansı)`}
             size="lg"
+            footer={<ModalFooter onCancel={onClose} cancelText="Kapat" />}
         >
             {loading ? (
-                <div className="py-10 flex justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>
+                <div className="py-10 flex justify-center"><LoadingSpinner size="md" /></div>
             ) : !scorecard || scorecard.toplamBulgu === 0 ? (
-                <div className="py-12 text-center flex flex-col items-center justify-center font-poppins">
-                    <div className="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mb-4"><AlertCircle size={32} /></div>
-                    <h4 className="text-lg font-bold text-slate-800 mb-1">Veri Bulunamadı</h4>
-                    <p className="text-slate-500 text-sm max-w-sm">Bu birim için henüz atanmış bir bulgu veya denetim geçmişi bulunmadığından karne oluşturulamamıştır.</p>
-                </div>
+                <EmptyState
+                    icon={AlertCircle}
+                    title="Veri Bulunamadı"
+                    description="Bu birim için henüz atanmış bir bulgu veya denetim geçmişi bulunmadığından karne oluşturulamamıştır."
+                />
             ) : (
                 <div className="space-y-6">
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

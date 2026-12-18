@@ -301,7 +301,7 @@ export const translateLogKey = (key: string): string => {
         lastName: 'Soyad',
         email: 'E-Posta',
         phone: 'Telefon',
-        position: 'Unvan',
+        position: 'Ünvan',
         department: 'Birim / Departman',
         unit: 'Birim',
         unitName: 'Birim Adı',
@@ -807,35 +807,38 @@ export const ETHICS_CATEGORIES = [
 ];
 
 export const DISCIPLINARY_ACTIONS = [
+    { value: 'Dikkat Çekme', label: 'Dikkat Çekme', subtitle: 'Madde 6 — Yazılı ikaz (ceza sayılmaz, özlük dosyasında tutulur)' },
+    { value: 'İhtar', label: 'İhtar', subtitle: 'Madde 8 — Yazılı kusur bildirimi' },
+    { value: 'Kınama', label: 'Kınama', subtitle: 'Madde 9 — Terfi 1 yıl engellenir' },
+    { value: 'Ağır Kınama', label: 'Ağır Kınama', subtitle: 'Madde 10 — Terfi 2 yıl engellenir' },
+    { value: 'İşten Çıkarma', label: 'İşten Çıkarma', subtitle: 'Madde 11 — İhbarsız ve tazminatsız haklı fesih' },
+    { value: 'İkale / Bildirimli Fesih', label: 'İkale / Bildirimli Fesih', subtitle: 'Madde 11 — Disiplin Komitesi önerisi' },
+    { value: 'Görevden Uzaklaştırma', label: 'Görevden Uzaklaştırma', subtitle: 'Madde 14 — Geçici tedbir (Teftiş teklifi + GM onayı)' },
+    { value: 'Şirket Kaybı Tahsilatı', label: 'Şirket Kaybı Tahsilatı', subtitle: 'Madde 18 — Mali sorumluluk / zarar tahsilatı' },
+    { value: 'Savcılığa Suç Duyurusu', label: 'Savcılığa Suç Duyurusu', subtitle: 'Madde 5 / 17 / 18 — Yargı yoluna başvuru' },
+];
+
+export const INVESTIGATION_DISCIPLINARY_OPTIONS = [
     { value: 'Karar Bekleniyor', label: 'Karar Bekleniyor' },
     { value: 'Disiplin Cezası Gerekli Görülmedi', label: 'Disiplin Cezası Gerekli Görülmedi' },
-    { value: 'İhtar', label: 'İhtar' },
-    { value: 'Kınama', label: 'Kınama' },
-    { value: 'Ağır Kınama', label: 'Ağır Kınama' },
-    { value: 'Ücret Kesintisi', label: 'Ücret Kesintisi' },
-    { value: 'Görevden Uzaklaştırma', label: 'Geçici Görevden Uzaklaştırma' },
-    { value: 'Unvan Değiştirme', label: 'Unvan İndirimi (Yer Değiştirme)' },
-    { value: 'İşten Çıkarma (Haklı Fesih)', label: 'İşten Çıkarma (Haklı Fesih, 4857/25)' },
-    { value: 'İhraç (Disiplin Kurulu)', label: 'İhraç — Disiplin Kurulu Kararıyla' },
-    { value: 'Mali Sorumluluk Tespiti', label: 'Mali Sorumluluk Tespiti (Zararın İadesi)' },
-    { value: 'BDDK Bildirimi', label: 'Düzenleyici Otoriteye Zorunlu Bildirim' },
-    { value: 'Savcılığa Suç Duyurusu', label: 'Savcılığa Suç Duyurusu' },
-    { value: 'Diğer', label: 'Diğer' }
+    ...DISCIPLINARY_ACTIONS,
 ];
 
 export const generateSamplingReport = async (plan: any) => {
     const { jsPDF } = await import('jspdf');
     const { default: autoTable } = await import('jspdf-autotable');
-    const { PDF_COLORS, applyPdfTemplate, drawPdfSectionHeader, PDF_CONTENT_START_Y, registerCorporateArialFont, getPdfFontFamily } = await import('./pdf-theme');
+    const { PDF_COLORS, applyPdfTemplate, drawPdfSectionHeader, getPdfContentStartY, getPdfSafeBottom, registerCorporateArialFont, getPdfFontFamily } = await import('./pdf-theme');
 
     const doc = new jsPDF({ orientation: "landscape" });
     await registerCorporateArialFont(doc);
     const font = getPdfFontFamily();
     const pageWidth = doc.internal.pageSize.width;
     const reportTitle = 'Denetim Örnekleme Raporu';
+    const contentStartY = getPdfContentStartY(doc);
+    const safeBottom = getPdfSafeBottom(doc);
 
     // ----- METADATA SECTION -----
-    let currentY = PDF_CONTENT_START_Y;
+    let currentY = contentStartY;
 
     currentY = drawPdfSectionHeader(doc, 'Denetim Kapsamı ve Örneklem Parametreleri', currentY);
 
@@ -912,7 +915,10 @@ export const generateSamplingReport = async (plan: any) => {
         try {
             const items = JSON.parse(plan.selectedItems);
             if (Array.isArray(items) && items.length > 0) {
-                if (currentY > doc.internal.pageSize.height - 40) doc.addPage();
+                if (currentY > doc.internal.pageSize.height - safeBottom) {
+                    doc.addPage();
+                    currentY = contentStartY;
+                }
 
                 currentY = drawPdfSectionHeader(doc, `Detaylı Örneklem Matrisi (${items.length} Kayıt)`, currentY);
 
@@ -935,11 +941,12 @@ export const generateSamplingReport = async (plan: any) => {
 
                 autoTable(doc, {
                     startY: currentY,
+                    margin: { top: contentStartY, bottom: safeBottom, left: 14, right: 14 },
                     head: [displayHeaders],
                     body: tableRows,
                     theme: 'grid',
-                    headStyles: { fillColor: PDF_COLORS.primaryDark as any, textColor: PDF_COLORS.white as any, fontStyle: 'bold' },
-                    styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak', lineColor: PDF_COLORS.border as any, lineWidth: 0.3 },
+                    headStyles: { font, fillColor: PDF_COLORS.primaryDark as any, textColor: PDF_COLORS.white as any, fontStyle: 'bold' },
+                    styles: { font, fontSize: 8, cellPadding: 3, overflow: 'linebreak', lineColor: PDF_COLORS.border as any, lineWidth: 0.3 },
                     alternateRowStyles: { fillColor: PDF_COLORS.bgLight as any },
                     columnStyles: { [displayHeaders.length - 1]: { cellWidth: 50 } }
                 });
@@ -949,7 +956,7 @@ export const generateSamplingReport = async (plan: any) => {
                 if (allHeaders.length > 6) {
                     doc.setFontSize(8);
                     doc.setTextColor(...PDF_COLORS.danger);
-                    doc.setFont("helvetica", "bold");
+                    doc.setFont(font, "bold");
                     doc.text(`* Sisteme yüklenen veri setinde daha fazla kolon (${allHeaders.length}) mevcuttur. Tam veri için Excel raporunu kullanınız.`, 14, currentY);
                 }
             }
@@ -959,8 +966,12 @@ export const generateSamplingReport = async (plan: any) => {
     }
 
     // ----- SIGNATURE AREA -----
-    if (currentY > doc.internal.pageSize.height - 40) doc.addPage();
-    currentY = Math.max((doc as any).lastAutoTable?.finalY + 20 || currentY + 20, currentY);
+    if (currentY > doc.internal.pageSize.height - safeBottom - 20) {
+        doc.addPage();
+        currentY = contentStartY;
+    } else {
+        currentY = Math.max((doc as any).lastAutoTable?.finalY + 16 || currentY + 16, currentY);
+    }
 
     doc.setFontSize(10);
     doc.setTextColor(...PDF_COLORS.text);
@@ -1092,7 +1103,12 @@ export const generateEnhancedSamplingExcel = async (plan: any, rawData?: any[]) 
     }
 
     // Download the workbook
-    const fileName = `Orneklem_Raporu_${plan.title?.substring(0, 20).replace(/\s+/g, '_') || 'Detay'}.xlsx`;
+    const safeTitle = String(plan.title || 'Detay')
+        .replace(/[\\/:*?"<>|]/g, '-')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 40) || 'Detay';
+    const fileName = `Örneklem Raporu - ${safeTitle}.xlsx`;
     XLSX.writeFile(workbook, fileName);
 };
 
@@ -1155,7 +1171,7 @@ export const calculateDynamicSkills = (row: AuditStaff) => {
             titleBonus = 1.0;
             reasons.push('Yönetici Katsayısı (+1.0)');
         } else {
-            reasons.push('Unvan/Kıdem Katsayısı (+0.0)');
+            reasons.push('Ünvan/Kıdem Katsayısı (+0.0)');
         }
         bonus += titleBonus;
 

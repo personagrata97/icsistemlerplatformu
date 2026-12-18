@@ -181,7 +181,7 @@ function AuditPlanDetailPageContent() {
         const resourceEntry = {
             staffId: data.staffId,
             name: selectedStaff.name || `${selectedStaff.firstName} ${selectedStaff.lastName}`,
-            title: selectedStaff.title,  // Unvan otomatik
+            title: selectedStaff.title,  // Ünvan otomatik
             days: data.days
         };
 
@@ -303,7 +303,7 @@ function AuditPlanDetailPageContent() {
 
             {/* Approval Section for Manager */}
             {isManager && plan.status !== 'Onaylandı' && (
-                <div className="card border-l-4 border-blue-500 bg-blue-50/50">
+                <div className="rounded-2xl shadow-xs p-6 border-l-4 border-blue-500 bg-blue-50/50">
                     <SectionHeader
                         variant="plain"
                         icon={CheckCircle}
@@ -322,8 +322,7 @@ function AuditPlanDetailPageContent() {
                                 />
                             </div>
                             <div className="flex flex-col h-full">
-                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Onay Notu</label>
-                                <FormTextarea className="form-textarea w-full h-[120px] resize-none flex-1" placeholder="Onay veya revizyon notları..." value={approvalNote} onChange={(e) => setApprovalNote(e.target.value)} />
+                                <FormTextarea label="Onay Notu" className="w-full h-[120px] resize-none flex-1" placeholder="Onay veya revizyon notları..." value={approvalNote} onChange={(e) => setApprovalNote(e.target.value)} />
                             </div>
                         </div>
                         <div className="pt-4 flex justify-end">
@@ -343,7 +342,7 @@ function AuditPlanDetailPageContent() {
 
             {/* Approved Badge */}
             {plan.status === 'Onaylandı' && (
-                <div className="card bg-green-50 border-l-4 border-green-500">
+                <div className="rounded-2xl border border-slate-200/80 shadow-xs p-6 bg-green-50 border-l-4 border-green-500">
                     <div className="flex items-center gap-4">
                         <div className="bg-green-500 text-white p-3 rounded-full"><CheckCircle size={24} /></div>
                         <div>
@@ -359,7 +358,7 @@ function AuditPlanDetailPageContent() {
 
             {/* Description */}
             {plan.description && (
-                <div className="card">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
                     <h3 className="text-sm font-bold text-gray-500 mb-2">Açıklama</h3>
                     <p className="text-gray-700">{plan.description}</p>
                 </div>
@@ -386,7 +385,7 @@ function AuditPlanDetailPageContent() {
                             <StatCard
                                 title="Plan Türü"
                                 value={plan.planType || 'Plan'}
-                                color="indigo"
+                                tone="planned"
                                 icon={<FileText size={20} />}
                             />
 
@@ -465,12 +464,12 @@ function AuditPlanDetailPageContent() {
                                         header: 'Personel',
             sortable: true,
                                         render: (r: any) => (
-                                            <PersonCell name={r.name} />
+                                            <PersonCell name={r.name}/>
                                         )
                                     },
                                     {
                                         key: 'title',
-                                        header: 'Unvan',
+                                        header: 'Ünvan',
             sortable: true,
                                         render: (r: any) => (
                                             <span className="cell-user-role">{r.title || r.role || '-'}</span>
@@ -511,6 +510,8 @@ function AuditPlanDetailPageContent() {
                                         Kaynak Ekle
                                     </Button>
                                 }
+                                paginated
+                                itemsPerPage={10}
                             />
                             
                             {plan.resources && plan.resources.length > 0 && (

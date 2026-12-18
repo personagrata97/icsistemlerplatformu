@@ -6,18 +6,17 @@ import {
     PDF_COLORS,
     applyPdfTemplate,
     drawPdfSectionHeader,
+    drawPdfCoverPage,
     PDF_CONTENT_START_Y,
     PDF_SAFE_BOTTOM,
     sanitizePdfText,
     registerCorporateArialFont,
-    drawCorporatePdfLogo,
 } from './pdf-theme';
 
 export const exportAuditToPdf = async (auditData: any, findings: any[]) => {
     try {
         const doc = new jsPDF('p', 'pt', 'a4');
         const font = await registerCorporateArialFont(doc);
-        const W = doc.internal.pageSize.getWidth();
         const H = doc.internal.pageSize.getHeight();
         const marginX = 36;
 
@@ -31,74 +30,20 @@ export const exportAuditToPdf = async (auditData: any, findings: any[]) => {
             reportTitle = 'Denetim Raporu';
         }
 
-        // === PAGE 1: COVER (SADE KURUMSAL KAPAK) ===
-        // Şirket Logosu (orantılı)
-        drawCorporatePdfLogo(doc, (W - 140) / 2, 70, 140, 56);
-
-        let y = 155;
-        doc.setFont(font, 'bold');
-        doc.setFontSize(14);
-        doc.setTextColor(...PDF_COLORS.primaryDark);
-        doc.text(sanitizePdfText(ORG.companyFullName.toLocaleUpperCase('tr-TR')), W / 2, y, { align: 'center' });
-        y += 22;
-        doc.setFont(font, 'normal');
-        doc.setFontSize(11);
-        doc.setTextColor(...PDF_COLORS.textSecondary);
-        doc.text(sanitizePdfText(ORG.departmentName.toLocaleUpperCase('tr-TR')), W / 2, y, { align: 'center' });
-
-        // İnce ayırıcı çizgi
-        y += 28;
-        doc.setDrawColor(...PDF_COLORS.gold);
-        doc.setLineWidth(1.5);
-        doc.line(W / 2 - 40, y, W / 2 + 40, y);
-
-        // Report Title
-        y += 40;
-        doc.setFont(font, 'bold');
-        doc.setFontSize(22);
-        doc.setTextColor(...PDF_COLORS.primary);
-        doc.text(sanitizePdfText(reportTitle.toLocaleUpperCase('tr-TR')), W / 2, y, { align: 'center' });
-
-        // Audit Title
-        y += 32;
-        doc.setFont(font, 'normal');
-        doc.setFontSize(13);
-        doc.setTextColor(...PDF_COLORS.text);
-        const titleLines = doc.splitTextToSize(sanitizePdfText(auditData.title || '-'), W - 160);
-        doc.text(titleLines, W / 2, y, { align: 'center' });
-
-        // Framed Metadata Box (Arial 10pt)
-        y += titleLines.length * 18 + 40;
-        const boxX = 90;
-        const boxW = W - 180;
-        doc.setDrawColor(...PDF_COLORS.border);
-        doc.setFillColor(...PDF_COLORS.bgLight);
-        doc.roundedRect(boxX, y, boxW, 110, 4, 4, 'FD');
-
-        const metaItems = [
-            ['Denetim Kodu', auditData.auditCode || '-'],
-            ['Birim / Kapsam', auditData.department || auditData.unit?.name || '-'],
-            ['Durum', auditData.status || '-'],
-            ['Rapor Tarihi', formatDate(auditData.createdAt || new Date().toISOString())],
-        ];
-        let metaY = y + 24;
-        metaItems.forEach(([label, value]) => {
-            doc.setFont(font, 'bold');
-            doc.setFontSize(10);
-            doc.setTextColor(...PDF_COLORS.textSecondary);
-            doc.text(`${sanitizePdfText(label)}:`, boxX + 20, metaY);
-            doc.setFont(font, 'normal');
-            doc.setFontSize(10);
-            doc.setTextColor(...PDF_COLORS.text);
-            doc.text(sanitizePdfText(value), boxX + 135, metaY);
-            metaY += 22;
+        // === PAGE 1: COVER (MERKEZİ SADE KURUMSAL KAPAK) ===
+        drawPdfCoverPage(doc, {
+            reportTitle,
+            subtitle: auditData.title || '-',
+            reportCode: auditData.auditCode || null,
+            metaItems: [
+                ['Denetim Kodu', auditData.auditCode || '-'],
+                ['Birim / Kapsam', auditData.department || auditData.unit?.name || '-'],
+                ['Durum', auditData.status || '-'],
+                ['Rapor Tarihi', formatDate(auditData.createdAt || new Date().toISOString())],
+            ],
         });
 
-        // Kapak alt bilgi notu (sade)
-        doc.setFont(font, 'bold');
-        doc.setFontSize(8.5);
-        doc.setTextColor(...PDF_COLORS.textMuted);
-        doc.text(sanitizePdfText(ORG.confidentiality), W / 2, H - 50, { align: 'center' });
+        let y = PDF_CONTENT_START_Y;
 
         // === PAGE 2: DENETİM DETAYLARI (Arial 10pt Çerçeveli Tablo) ===
         doc.addPage();

@@ -193,6 +193,67 @@ export class SanctionController {
         return this.masakService.scanForSuspiciousTransactions();
     }
 
+    @Post('masak/scan')
+    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    async runPersistentMasakScan(@Req() req: any) {
+        const actor = req.user?.displayName || req.user?.username || 'Uyum Görevlisi';
+        return this.masakService.scanForSuspiciousTransactions({ persist: true, actor });
+    }
+
+    @Get('masak/cases')
+    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    async getMasakCases(
+        @Query('status') status?: string,
+        @Query('search') search?: string,
+        @Query('page') page?: string,
+        @Query('pageSize') pageSize?: string,
+        @Query('sortBy') sortBy?: string,
+        @Query('sortDir') sortDir?: 'asc' | 'desc',
+    ) {
+        return this.masakService.getCases(
+            { status, search },
+            { page: page ? parseInt(page) : undefined, pageSize: pageSize ? parseInt(pageSize) : undefined, sortBy, sortDir }
+        );
+    }
+
+    @Post('masak/cases/:id/status')
+    @RequirePermissions({ module: 'SANCTION', action: 'EDIT' }, { module: 'SANCTION', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    async updateMasakCaseStatus(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+        const actor = req.user?.displayName || req.user?.username || 'Uyum Görevlisi';
+        return this.masakService.updateCaseStatus(id, body?.status, body?.reason, actor);
+    }
+
+    @Get('whitelist')
+    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    async getWhitelist(
+        @Query('page') page?: string,
+        @Query('pageSize') pageSize?: string,
+    ) {
+        return this.sanctionService.getWhitelist({
+            page: page ? parseInt(page) : undefined,
+            pageSize: pageSize ? parseInt(pageSize) : undefined,
+        });
+    }
+
+    @Post('whitelist/:id/reopen')
+    @RequirePermissions({ module: 'SANCTION', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'APPROVE' })
+    async reopenWhitelist(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+        const actor = req.user?.displayName || req.user?.username || 'Uyum Yöneticisi';
+        return this.sanctionService.reopenWhitelistEntry(id, body?.reason, actor);
+    }
+
+    @Get('kyc/risk-scores')
+    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    async getKycRiskScores() {
+        return this.sanctionService.calculateCustomerKycRisks({ persistAutoEdd: false });
+    }
+
+    @Post('kyc/evaluate-all')
+    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    async evaluateAllKyc() {
+        return this.sanctionService.calculateCustomerKycRisks({ persistAutoEdd: true });
+    }
+
     // ============================================================
     // İTİBAR RİSKİ VE EDD (GENİŞLETİLMİŞ DURUM TESPİTİ) ENDPOINTLERİ
     // ============================================================

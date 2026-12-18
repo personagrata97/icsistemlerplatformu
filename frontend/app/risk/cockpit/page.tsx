@@ -19,7 +19,12 @@ import Link from 'next/link';
 import PageHeader from '@/components/ui/PageHeader';
 import SectionHeader from '@/components/ui/SectionHeader';
 import Alert from '@/components/ui/Alert';
+import Modal from '@/components/ui/Modal';
+import Badge from '@/components/ui/Badge';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { riskApi } from '@/lib/risk-api';
+import { autoSizeWorksheetColumns } from '@/lib/export-utils';
+import { TFS_KPI_GUIDE } from '@/lib/risk-tfs-guide';
 
 // KPI kod → Türkçe açıklama haritası
 const KPI_LABELS: Record<string, string> = {
@@ -61,6 +66,8 @@ function RiskCockpitPageContent() {
     const [loading, setLoading] = useState(true);
     const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
     const [isLimitsModalOpen, setIsLimitsModalOpen] = useState(false);
+    const [hasBalanceSheet, setHasBalanceSheet] = useState<boolean>(true);
+    const [selectedKpiGuide, setSelectedKpiGuide] = useState<{ kpi: any; guide: any } | null>(null);
 
     useEffect(() => {
         loadData();
@@ -69,8 +76,14 @@ function RiskCockpitPageContent() {
     const loadData = async () => {
         setLoading(true);
         try {
-            const response = await apiClient.getRiskSummary('BAZ');
+            const [response, bsRes] = await Promise.all([
+                apiClient.getRiskSummary('BAZ'),
+                riskApi.getBalanceSheet().catch(() => null),
+            ]);
             const rawData = response.ozet || [];
+            if (bsRes?.dataCompleteness) {
+                setHasBalanceSheet(Boolean(bsRes.dataCompleteness.hasBalanceSheet));
+            }
 
             // DEDUPLICATION: Sadece en güncel KPI'ları al
             const latestKpis = Object.values(rawData.reduce((acc: any, curr: any) => {
@@ -123,16 +136,26 @@ function RiskCockpitPageContent() {
                     }
                 ];
                 const wsSummary = XLSX.utils.json_to_sheet(summaryData);
+                autoSizeWorksheetColumns(wsSummary, summaryData);
                 XLSX.utils.book_append_sheet(wb, wsSummary, 'Rapor Özeti');
 
                 // Sheet 2: Günlük Detaylar
                 const detailData = (data.gunluk_detaylar || []).map((row: any) => ({
                     'Tarih': row.rapor_tarihi,
                     'Gösterge': 'Likidite Yeterlilik Oranı (LYO)',
+                    ...(row.toplam_giris !== undefined ? {
+                        'Kasa ve Serbest Katılım (TL)': Number(row.nakit || 0),
+                        'Likit Varlık ve Taksit/Org. Ücreti Tahsilatı (TL)': Number(row.likit_varlik || 0),
+                        'Toplam Nakit Girişi (TL)': Number(row.toplam_giris || 0),
+                        '30 Günlük Tahsisat / Teslimat (TL)': Number(row.teslimat_yukumlulugu_30gun || 0),
+                        'Kısa Vadeli Borç / Ayrılma İadesi (TL)': Number(row.kisa_vadeli_yukumluluk || 0),
+                        'Toplam Nakit Çıkışı (TL)': Number(row.toplam_cikis || 0),
+                    } : {}),
                     'Değer': `%${Number(row.deger).toFixed(2)}`,
                     'Durum': translateStatus(row.durum)
                 }));
                 const wsDetails = XLSX.utils.json_to_sheet(detailData);
+                autoSizeWorksheetColumns(wsDetails, detailData);
                 XLSX.utils.book_append_sheet(wb, wsDetails, 'Günlük Detaylar');
             } else {
                 // Sheet 1: NPL Rapor Özeti
@@ -147,6 +170,7 @@ function RiskCockpitPageContent() {
                     }
                 ];
                 const wsNpl = XLSX.utils.json_to_sheet(nplData);
+                autoSizeWorksheetColumns(wsNpl, nplData);
                 XLSX.utils.book_append_sheet(wb, wsNpl, 'NPL Rapor Özeti');
             }
 
@@ -163,9 +187,11 @@ function RiskCockpitPageContent() {
                 'Durum': row.durum === 'TAKIPTE' ? 'TAKİP / NPL' : row.durum === 'AKTIF' ? 'AKTİF' : 'TAMAMLANDI'
             }));
             const wsSource = XLSX.utils.json_to_sheet(sourceData);
+            autoSizeWorksheetColumns(wsSource, sourceData);
             XLSX.utils.book_append_sheet(wb, wsSource, 'Kaynak Veri (Sözleşmeler)');
 
-            XLSX.writeFile(wb, `BDDK_BVTS_${type.toUpperCase()}_${new Date().toISOString().split('T')[0]}.xlsx`);
+            const typeTitle = type === 'lyo' ? 'Haftalık LYO' : 'Takipteki Alacak (NPL)';
+            XLSX.writeFile(wb, `BDDK BVTS ${typeTitle} Raporu - ${new Date().toISOString().split('T')[0]}.xlsx`);
             showToast(`${label} Excel raporu indirildi`, 'success');
         } catch (error) {
             console.error('Rapor üretilirken hata:', error);
@@ -174,8 +200,14 @@ function RiskCockpitPageContent() {
     };
 
     if (loading) return (
-        <div className="flex items-center justify-center h-[calc(100vh-100px)] w-full">
-            <LoadingState message="Risk göstergeleri hesaplanıyor..." className="bg-transparent" />
+        <div className="space-y-6">
+            <PageHeader
+                title="Risk Paneli"
+                subtitle="Finansman, Likidite, NPL ve Konsantrasyon Göstergeleri"
+            />
+            <div className="flex items-center justify-center h-[calc(100vh-180px)] w-full">
+                <LoadingState message="Risk göstergeleri hesaplanıyor..." className="bg-transparent" />
+            </div>
         </div>
     );
 
@@ -187,6 +219,10 @@ function RiskCockpitPageContent() {
     if (riskData.length === 0) {
         return (
             <div className="space-y-8">
+                <PageHeader
+                    title="Risk Paneli"
+                    subtitle="Finansman, Likidite, NPL ve Konsantrasyon Göstergeleri"
+                />
                 {/* Rehber Kutusu */}
                 <DashboardWidget widgetType="actions" variant="transparent">
                     <div className="bg-blue-50 border border-blue-200 rounded-2xl p-8">
@@ -197,7 +233,7 @@ function RiskCockpitPageContent() {
                             <div className="flex-1">
                                 <h2 className="text-xl font-bold text-blue-900 mb-2">Risk Modülü Kullanım Rehberi</h2>
                                 <p className="text-blue-700 text-sm leading-relaxed mb-4">
-                                    Risk kokpiti, yüklediğiniz sözleşme verilerinden otomatik olarak 9 farklı risk göstergesi hesaplar.
+                                    Risk paneli, yüklediğiniz sözleşme verilerinden otomatik olarak 9 farklı risk göstergesi hesaplar.
                                     İlk adım olarak aşağıdaki butona tıklayarak sözleşme verilerinizi yükleyin.
                                 </p>
 
@@ -225,9 +261,16 @@ function RiskCockpitPageContent() {
                                     </div>
                                 </div>
 
-                                <Button variant="primary" onClick={() => setIsUploadModalOpen(true)} leftIcon={<Upload size={16} />} className="mt-2">
-                                    Veri Yükleyerek Başla
-                                </Button>
+                                <div className="flex flex-wrap gap-2 mt-2">
+                                    <Button variant="primary" onClick={() => setIsUploadModalOpen(true)} leftIcon={<Upload size={16} />}>
+                                        Veri Yükleyerek Başla
+                                    </Button>
+                                    <Link href="/risk/liquidity">
+                                        <Button variant="secondary" leftIcon={<BarChart3 size={16} />}>
+                                            Haftalık LYO & Veri Rehberi
+                                        </Button>
+                                    </Link>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -251,10 +294,23 @@ function RiskCockpitPageContent() {
     return (
         <div className="space-y-8">
             <PageHeader
-                title="Risk Kokpiti"
+                title="Risk Paneli"
                 subtitle="Finansman, Likidite, NPL ve Konsantrasyon Göstergeleri"
             />
             {/* 1. DURUM ÇUBUĞU */}
+            {!hasBalanceSheet && (
+                <Alert
+                    variant="warning"
+                    title="Gerçek TFŞ Bilanço Verisi Henüz Girilmedi"
+                    description="Öz Kaynak Yeterliliği (%3), Finansman Limiti (%200) ve Dış Mali Yükümlülük (%30) oranları geçici likidite yedeği üzerinden hesaplanmaktadır. Kurumsal doğruluk için gerçek bilanço öz kaynağını giriniz."
+                    action={
+                        <Link href="/risk/liquidity">
+                            <Button variant="secondary" size="sm">Bilanço & Öz Kaynak Gir</Button>
+                        </Link>
+                    }
+                />
+            )}
+
             <div className={`p-6 rounded-2xl border ${isSafe ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'} flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}>
                 <div className="flex items-center gap-4">
                     <div className={`p-3 rounded-xl ${isSafe ? 'bg-slate-100 text-slate-700' : 'bg-slate-100 text-slate-700'}`}>
@@ -273,6 +329,9 @@ function RiskCockpitPageContent() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                    <Link href="/risk/liquidity">
+                        <Button variant="secondary" leftIcon={<BarChart3 size={16} />} className="bg-white">LYO Girişi & Rehber</Button>
+                    </Link>
                     <Tooltip content="Likidite Yeterlilik Oranı haftalık raporunu Excel olarak indirir" position="bottom">
                         <Button variant="secondary" onClick={() => handleExportBddk('lyo')} leftIcon={<Download size={16} />} className="bg-white">Likidite Raporu</Button>
                     </Tooltip>
@@ -314,18 +373,24 @@ function RiskCockpitPageContent() {
                             badgeText = 'Yakın İzleme';
                         }
 
-                        const kpiLabel = KPI_LABELS[kpi.kpi_kodu] || kpi.kpi_kodu;
-                        const kpiTooltip = KPI_TOOLTIPS[kpi.kpi_kodu];
+                        const guide = TFS_KPI_GUIDE[kpi.kpi_kodu];
+                        const kpiLabel = guide?.label || KPI_LABELS[kpi.kpi_kodu] || kpi.kpi_kodu;
+                        const kpiTooltip = guide?.regulation || KPI_TOOLTIPS[kpi.kpi_kodu];
 
                         const formatKpiValue = (code: string, value: number) => {
                             if (code === 'TESLIMAT_YUKUMLULUGU') {
                                 return `₺${value.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                             }
+                            if (code === 'VADE_SINIRI_MEVZUAT_UYUM') {
+                                return `${Math.round(value)} Sözleşme`;
+                            }
                             
                             const percentageKpis = [
                                 'NPL', 'LCR', 'IPTAL_ORANI', 'DPD_DAGILIM', 
                                 'KONSANTRASYON_BOLGE', 'KONSANTRASYON_VADE', 'KONSANTRASYON_TUZEL',
-                                'FINANSMAN_LIMITI', 'OZKAYNAK_YETERLILIK', 'KONSANTRASYON_RISK_GRUBU'
+                                'KONSANTRASYON_TEKIL_MUSTERI', 'FINANSMAN_LIMITI', 'OZKAYNAK_YETERLILIK',
+                                'KONSANTRASYON_RISK_GRUBU', 'MALI_YUKUMLULUK_OZKAYNAK', 'CEKILISLI_GRUP_DOLULUK_ORANI',
+                                'TESLIMAT_BASKI'
                             ];
                             
                             if (percentageKpis.includes(code)) {
@@ -343,6 +408,9 @@ function RiskCockpitPageContent() {
                                 value={isMoneyKpi ? <MoneyText value={kpi.deger} /> as any : formatKpiValue(kpi.kpi_kodu, Number(kpi.deger))}
                                 color={color}
                                 infoTooltip={kpiTooltip}
+                                badgeText={badgeText}
+                                subtext="Detay & TFŞ Mevzuat Rehberi için tıklayın"
+                                onClick={() => setSelectedKpiGuide({ kpi, guide })}
                             />
                         );
                     })}
@@ -350,7 +418,19 @@ function RiskCockpitPageContent() {
             </div>
 
             {/* 3. HIZLI ERİŞİM LINKLERI */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Link href="/risk/liquidity" className="group p-5 bg-white border border-gray-200 rounded-2xl hover:border-primary/30 hover:shadow-md transition-all">
+                    <div className="flex items-center gap-3 mb-2">
+                        <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600 group-hover:bg-slate-100 transition-colors">
+                            <BarChart3 size={20} />
+                        </div>
+                        <div>
+                            <h4 className="font-bold text-gray-900 group-hover:text-primary transition-colors">Haftalık LYO & Rehber</h4>
+                            <p className="text-xs text-gray-500">Günlük likidite girişi ve TFŞ şablonları</p>
+                        </div>
+                    </div>
+                </Link>
+
                 <Link href="/risk/alerts" className="group p-5 bg-white border border-gray-200 rounded-2xl hover:border-primary/30 hover:shadow-md transition-all">
                     <div className="flex items-center gap-3 mb-2">
                         <div className="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center text-red-500 group-hover:bg-slate-100 transition-colors">
@@ -399,6 +479,49 @@ function RiskCockpitPageContent() {
                 onClose={() => setIsLimitsModalOpen(false)}
                 onSuccess={loadData}
             />
+
+            {selectedKpiGuide && (
+                <Modal
+                    isOpen={!!selectedKpiGuide}
+                    onClose={() => setSelectedKpiGuide(null)}
+                    title={selectedKpiGuide.guide?.label || KPI_LABELS[selectedKpiGuide.kpi.kpi_kodu] || selectedKpiGuide.kpi.kpi_kodu}
+                    size="lg"
+                    footer={
+                        <div className="flex justify-end w-full">
+                            <Button variant="primary" onClick={() => setSelectedKpiGuide(null)}>Kapat</Button>
+                        </div>
+                    }
+                >
+                    <div className="space-y-4 text-xs text-slate-700">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant="info" size="sm">{selectedKpiGuide.guide?.category || 'TFŞ Risk Göstergesi'}</Badge>
+                            <Badge
+                                variant={selectedKpiGuide.kpi.risk_seviyesi === 'RED' ? 'danger' : selectedKpiGuide.kpi.risk_seviyesi === 'YELLOW' ? 'warning' : 'success'}
+                                size="sm"
+                            >
+                                {selectedKpiGuide.kpi.risk_seviyesi === 'RED' ? 'Limit İhlali' : selectedKpiGuide.kpi.risk_seviyesi === 'YELLOW' ? 'Yakın İzleme' : 'Sağlıklı'}
+                            </Badge>
+                        </div>
+                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+                            <div className="font-bold text-slate-900">Mevzuat Dayanağı & Formül</div>
+                            <div>{selectedKpiGuide.guide?.regulation || '-'}</div>
+                            <div className="text-slate-500 pt-1"><strong>Formül:</strong> {selectedKpiGuide.guide?.formula || '-'}</div>
+                        </div>
+                        <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 space-y-1">
+                            <div className="font-bold text-amber-900">Konjonktürel TFŞ Etkisi (Neden Değişir?)</div>
+                            <div className="text-amber-900/90">{selectedKpiGuide.guide?.conjuncturalImpact || '-'}</div>
+                        </div>
+                        <div className="p-3 bg-blue-50 rounded-xl border border-blue-200 space-y-1">
+                            <div className="font-bold text-blue-900">Hesaplama İçin Gerekli Kaynak Veriler</div>
+                            <div className="text-blue-900/90">{selectedKpiGuide.guide?.requiredData || '-'}</div>
+                        </div>
+                        <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 space-y-1">
+                            <div className="font-bold text-emerald-900">İhlal / Erken Uyarı Halinde Önerilen Aksiyon</div>
+                            <div className="text-emerald-900/90">{selectedKpiGuide.guide?.remediationAction || '-'}</div>
+                        </div>
+                    </div>
+                </Modal>
+            )}
         </div>
     );
 }

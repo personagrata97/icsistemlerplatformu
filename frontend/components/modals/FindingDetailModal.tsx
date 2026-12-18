@@ -502,8 +502,7 @@ export default function FindingDetailModal({
                                             </h4>
                                             <div>
                                                 <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Planınız <span className="text-red-500">*</span></label>
-                                                <FormTextarea
-                                                    className="w-full form-input rounded-lg border-emerald-200 focus:border-emerald-500 focus:ring-emerald-500/20 text-sm"
+                                                <FormTextarea className="w-full rounded-lg border-emerald-200 focus:border-emerald-500 focus:ring-emerald-500/20 text-sm"
                                                     rows={4}
                                                     placeholder="Bulguya istinaden alınacak aksiyonları ve kök neden analizini detaylıca açıklayınız..."
                                                     value={actionPlan}
@@ -512,18 +511,15 @@ export default function FindingDetailModal({
                                             </div>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 <div>
-                                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Sorumlusu</label>
-                                                    <FormInput
-                                                        type="text"
-                                                        className="w-full form-input rounded-lg border-emerald-200 focus:border-emerald-500 text-sm"
+                                                    <FormInput label="Aksiyon Sorumlusu"
+                                                        type="text" className="w-full rounded-lg border-emerald-200 focus:border-emerald-500 text-sm"
                                                         placeholder="Örn: Ahmet Yılmaz (Kredi Tahsis)"
                                                         value={actionOwner}
                                                         onChange={e => setActionOwner(e.target.value)}
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Hedeflenen Termin (Vade)</label>
-                                                    <DatePicker
+                                                    <DatePicker label="Hedeflenen Termin (Vade)"
                                                         value={targetDate}
                                                         onChange={date => setTargetDate(date)}
                                                         error={Boolean(targetDate && !targetDateCompliance.isValid)}

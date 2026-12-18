@@ -18,6 +18,8 @@ import { CreateFindingDto, UpdateFindingDto } from './dto/finding.dto';
 import { CreateAuditExtensionDto, HandleAuditExtensionDto } from './dto/audit-extension.dto';
 
 import { PartialReportService } from './partial-report.service';
+import { buildContentDisposition } from '../common/file-disposition.util';
+import * as path from 'path';
 
 @Controller('audit')
 @UseGuards(JwtAuthGuard, PermissionsGuard, IndependenceGuard)
@@ -77,6 +79,15 @@ export class AuditController {
         return this.auditService.getCombinedAssuranceSignals(req.user);
     }
 
+    @Post('combined-assurance/import-to-audit')
+    @RequirePermissions({ module: 'AUDIT', action: 'CREATE' }, { module: 'AUDIT', action: 'EDIT' })
+    async importCombinedSignalToAudit(
+        @Body() body: { sourceType: 'CONTROL_DEFICIENCY' | 'RISK_ALERT' | 'SANCTION_MATCH' | 'MASAK_STR'; sourceId: string; targetAuditId: string },
+        @Request() req: any,
+    ) {
+        return this.auditService.importCombinedSignalToAudit(body, req.user);
+    }
+
     @Post('reports/generate')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async generateReport(@Body() data: { type: string, period: string, templateId?: string, includeWatermark?: boolean }, @Request() req: any) {
@@ -103,8 +114,14 @@ export class AuditController {
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     async downloadReport(@Param('id') id: string, @Request() req: any, @Res() res: Response) {
         const { filePath, downloadFileName } = await this.reportService.downloadReport(id, req.user);
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(downloadFileName)}`);
+        const isDocx = filePath.toLowerCase().endsWith('.docx');
+        res.setHeader(
+            'Content-Type',
+            isDocx
+                ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                : 'application/pdf',
+        );
+        res.setHeader('Content-Disposition', buildContentDisposition(downloadFileName, 'attachment'));
         res.sendFile(filePath);
     }
 
@@ -300,6 +317,17 @@ export class AuditController {
             status,
             risk,
         });
+    }
+
+    @Get('findings/check-repeat')
+    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    async checkRepeatFindings(
+        @Query('department') department?: string,
+        @Query('title') title?: string,
+        @Query('category') category?: string,
+        @Query('excludeAuditId') excludeAuditId?: string,
+    ) {
+        return this.findingService.findPotentialRepeatFindings({ department, title, category, excludeAuditId });
     }
 
     @Post('findings/check-recurring')
@@ -571,7 +599,8 @@ export class AuditController {
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     async getPlanDocument(@Param('id') id: string, @Param('filename') filename: string, @Res() res: Response) {
         const filePath = await this.auditService.getPlanDocumentPath(id, filename);
-        res.download(filePath);
+        res.setHeader('Content-Disposition', buildContentDisposition(path.basename(filePath), 'attachment'));
+        res.sendFile(filePath);
     }
 
     // AUDITABLE UNITS (UNIVERSE)
@@ -668,7 +697,8 @@ export class AuditController {
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     async getWorkpaper(@Param('id') id: string, @Param('filename') filename: string, @Res() res: Response) {
         const filePath = await this.auditService.getWorkpaperPath(id, filename);
-        res.download(filePath);
+        res.setHeader('Content-Disposition', buildContentDisposition(path.basename(filePath), 'attachment'));
+        res.sendFile(filePath);
     }
 
     // FINDING EVIDENCE (File Upload)
@@ -690,7 +720,8 @@ export class AuditController {
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     async getFindingEvidence(@Param('id') id: string, @Param('filename') filename: string, @Res() res: Response) {
         const filePath = await this.auditService.getFindingEvidencePath(id, filename);
-        res.download(filePath);
+        res.setHeader('Content-Disposition', buildContentDisposition(path.basename(filePath), 'attachment'));
+        res.sendFile(filePath);
     }
 
     @Post('findings/:id/conciliation-evidence')
@@ -1040,24 +1071,28 @@ export class AuditController {
         }
 
         const filePath = await this.auditService.getFindingEvidencePath(id, filename);
-        res.download(filePath);
+        res.setHeader('Content-Disposition', buildContentDisposition(path.basename(filePath), 'attachment'));
+        res.sendFile(filePath);
     }
 
     @Post('reports/partial-copy')
     @RequirePermissions({ module: 'REPORTS', action: 'CREATE' })
     async generatePartialCopy(@Body() body: any, @Req() req: any, @Res() res: Response) {
         const username = req.user?.displayName || req.user?.username || 'Sistem';
+        const requestedFormat: 'pdf' | 'docx' = body.format === 'docx' ? 'docx' : 'pdf';
         const result = await this.partialReportService.createPartialCopy({
             reportId: body.reportId || 'IS.1.2026',
             mode: body.mode || 'TOPLU',
+            format: requestedFormat,
             targetUnitId: body.targetUnitId,
             targetUnitName: body.targetUnitName,
             sectionIds: body.sectionIds,
             requestedBy: username,
         });
 
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename=Rapor_${result.turevNo.replace(/[/.]/g, '_')}.pdf`);
+        const partialFileName = `Kısmi Rapor Nüshası - ${String(result.turevNo || 'Nüsha').replace(/[\\/]/g, '-')}.${result.extension}`;
+        res.setHeader('Content-Type', result.contentType);
+        res.setHeader('Content-Disposition', buildContentDisposition(partialFileName, 'attachment'));
         res.send(result.fileBuffer);
     }
 }

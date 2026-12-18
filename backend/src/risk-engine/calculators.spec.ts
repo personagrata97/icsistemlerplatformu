@@ -9,6 +9,7 @@ import { LotteryGroupCalculator } from './lottery-group.calculator';
 import { DeliveryPressureCalculator } from './delivery-pressure.calculator';
 import { DeliveryLiabilityCalculator } from './delivery-liability.calculator';
 import { ConcentrationCalculator } from './concentration.calculator';
+import { BALANCE_SHEET_PARAM_CODE, computeLyoRegulatoryTrackers } from './balance-sheet.util';
 
 describe('Risk Engine Calculators - Mevzuat Sınır & Eşik Testleri (Boundary Scenarios)', () => {
     let mockPrisma: any;
@@ -267,6 +268,25 @@ describe('Risk Engine Calculators - Mevzuat Sınır & Eşik Testleri (Boundary S
             expect(result.deger).toBeCloseTo(201, 0);
             expect(result.risk_seviyesi).toBe('GREEN');
         });
+
+        it('Pozisyon üzerindeki 30 günlük teslimat yükümlülüğü > 0 ise doğrudan bu tutarı kullanmalıdır', async () => {
+            // Nakit+Likit = 45M, Teslimat = 15M, Kısa Vadeli = 5M -> Toplam Çıkış 20M -> LYO = %225
+            mockPrisma.likiditePozisyonu.findFirst.mockResolvedValue({
+                tarih: new Date('2026-12-17T00:00:00.000Z'),
+                nakit: '30000000',
+                likit_varlik: '15000000',
+                kisa_vadeli_yukumluluk: '5000000',
+                teslimat_yukumlulugu_30gun: '15000000',
+            });
+
+            const calc = new LiquidityCalculator(mockPrisma, mockDeliveryCalc);
+            const result = await calc.calculate();
+
+            expect(result.deger).toBeCloseTo(225, 1);
+            expect(result.risk_seviyesi).toBe('GREEN');
+            expect(result.detay.kaynak).toBe('LIKIDITE_POZISYONU');
+            expect(mockDeliveryCalc.calculateTotalLiability).not.toHaveBeenCalled();
+        });
     });
 
     // ─── 5. NPL ORANI (%3 ERKEN UYARI, %5 KRİTİK İHLAL) ──────────────────────
@@ -406,6 +426,76 @@ describe('Risk Engine Calculators - Mevzuat Sınır & Eşik Testleri (Boundary S
 
             expect(result.risk_seviyesi).toBe('GREEN');
             expect(result.detay.asgari_yasal_esik_yuzde).toBe(40);
+        });
+    });
+
+    // ─── 9. GERÇEK TFŞ BİLANÇO ÖZ KAYNAK & RG 33091 TAKİP SAYAÇLARI ──────────
+    describe('Gerçek Bilanço Öz Kaynak Önceliği & RG 33091 LYO Takibi', () => {
+        it('Gerçek bilanço snapshot mevcutsa EquityRatioCalculator (%3), FinancingLimitCalculator (%200) ve FinancialLiabilityCalculator (%30) onu kullanmalıdır', async () => {
+            const snapshot = {
+                donemTarihi: '2026-12-01',
+                odenmisSermaye: 200000000,
+                yedekAkceler: 50000000,
+                gecmisYilKarZarar: 0,
+                donemNetKarZarar: 0,
+                sermayeBenzeriKrediler: 0,
+                indirimKalemleri: 0,
+                hesaplananOzkaynak: 250000000,
+                tasarrufFonHavuzu: 750000000,
+                bankaVeDisMaliYukumluluk: 90000000,
+            };
+
+            mockPrisma.auditParameter = {
+                findUnique: jest.fn().mockImplementation(({ where }: any) => {
+                    if (where?.code === BALANCE_SHEET_PARAM_CODE) {
+                        return Promise.resolve({ value: JSON.stringify(snapshot) });
+                    }
+                    return Promise.resolve(null);
+                }),
+            };
+            mockPrisma.likiditePozisyonu.findFirst.mockResolvedValue({
+                nakit: '5000000',
+                likit_varlik: '5000000',
+                kisa_vadeli_yukumluluk: '1000000',
+            });
+            mockPrisma.sozlesme.findMany.mockImplementation(({ where }: any) => {
+                if (where?.teslim_tarihi_gerceklesen) {
+                    return Promise.resolve([{ toplam_tutar: '1500000000' }]);
+                }
+                return Promise.resolve([{ toplam_tutar: '5000000000' }]);
+            });
+
+            const eqRes = await new EquityRatioCalculator(mockPrisma).calculate();
+            expect(eqRes.detay.ozkaynak_kaynagi).toBe('GERCEK_BILANCO');
+            expect(eqRes.deger).toBeCloseTo(5.0, 2); // 250M / 5000M = %5
+
+            const finRes = await new FinancingLimitCalculator(mockPrisma).calculate();
+            expect(finRes.detay.ozkaynak_kaynagi).toBe('GERCEK_BILANCO');
+            // 1500M / (750M + 250M) = %150
+            expect(finRes.deger).toBeCloseTo(150.0, 2);
+
+            const liabRes = await new FinancialLiabilityCalculator(mockPrisma).calculate();
+            expect(liabRes.detay.ozkaynak_kaynagi).toBe('GERCEK_BILANCO');
+            // 90M / 250M = %36 (> %30 RED)
+            expect(liabRes.deger).toBeCloseTo(36.0, 2);
+            expect(liabRes.risk_seviyesi).toBe('RED');
+        });
+
+        it('RG 33091: Ardışık 6 hafta %200 altı ve yıllık %100 altı ihlal sayacını doğru saymalıdır', () => {
+            const positions = [
+                { tarih: '2026-01-06', gunluk_lyo: 92 },  // H02 (<100 ihlal #1 & <200)
+                { tarih: '2026-01-13', gunluk_lyo: 98 },  // H03 (<100 ihlal #2 & <200)
+                { tarih: '2026-01-20', gunluk_lyo: 150 }, // H04 (<200)
+                { tarih: '2026-01-27', gunluk_lyo: 165 }, // H05 (<200)
+                { tarih: '2026-02-03', gunluk_lyo: 180 }, // H06 (<200)
+                { tarih: '2026-02-10', gunluk_lyo: 190 }, // H07 (<200) -> 6 ardışık hafta!
+            ];
+
+            const tracker = computeLyoRegulatoryTrackers(positions, 2026);
+            expect(tracker.ardisik_200_alti_hafta).toBe(6);
+            expect(tracker.alti_hafta_bildirim_zorunlu).toBe(true);
+            expect(tracker.yillik_100_alti_ihlal_sayisi).toBe(2);
+            expect(tracker.yillik_kalan_ihlal_hakki).toBe(4);
         });
     });
 });

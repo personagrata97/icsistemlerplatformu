@@ -6,9 +6,12 @@ import { Briefcase, Plus, Edit2, Trash2, Shield, ArrowUp, ArrowDown, CheckCircle
 import { useToast } from '@/components/Toast';
 import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Checkbox from '@/components/ui/Checkbox';
 import Button from '@/components/ui/Button';
+import Badge from '@/components/ui/Badge';
+import TableActions from '@/components/ui/TableActions';
 import LoadingState from '@/components/ui/LoadingState';
 import ConfirmModal from '@/components/ConfirmModal';
 import DataTable from '@/components/ui/DataTable';
@@ -73,7 +76,7 @@ function JobTitlesPageContent() {
             setTitles(titlesData || []);
             setUnits(unitsData || []);
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Kadro ve unvan verileri yüklenemedi.'), 'error');
+            showToast(getUserErrorMessage(error, 'Kadro ve ünvan verileri yüklenemedi.'), 'error');
         } finally {
             setIsLoading(false);
         }
@@ -110,7 +113,7 @@ function JobTitlesPageContent() {
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!formData.name.trim()) {
-            showToast('Unvan adı boş bırakılamaz.', 'error');
+            showToast('Ünvan adı boş bırakılamaz.', 'error');
             return;
         }
 
@@ -125,10 +128,10 @@ function JobTitlesPageContent() {
 
             if (modalMode === 'create') {
                 await organizationApi.createTitle(payload);
-                showToast('Yeni unvan kadrosu oluşturuldu.', 'success');
+                showToast('Yeni ünvan kadrosu oluşturuldu.', 'success');
             } else if (editingId) {
                 await organizationApi.updateTitle(editingId, payload);
-                showToast('Unvan kadrosu güncellendi.', 'success');
+                showToast('Ünvan kadrosu güncellendi.', 'success');
             }
 
             setIsModalOpen(false);
@@ -141,7 +144,7 @@ function JobTitlesPageContent() {
     const handleToggleActive = async (title: JobTitleItem) => {
         try {
             await organizationApi.updateTitle(title.id, { isActive: !title.isActive });
-            showToast(`Unvan durumu ${!title.isActive ? 'Aktif' : 'Pasif'} yapıldı.`, 'info');
+            showToast(`Ünvan durumu ${!title.isActive ? 'Aktif' : 'Pasif'} yapıldı.`, 'info');
             loadData();
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Durum güncellenemedi.'), 'error');
@@ -152,7 +155,7 @@ function JobTitlesPageContent() {
         if (!deleteConfirm) return;
         try {
             await organizationApi.deleteTitle(deleteConfirm);
-            showToast('Unvan pasifleştirildi/silindi.', 'success');
+            showToast('Ünvan pasifleştirildi/silindi.', 'success');
             loadData();
         } catch (error) {
             showToast(getUserErrorMessage(error, 'İşlem başarısız.'), 'error');
@@ -175,8 +178,8 @@ function JobTitlesPageContent() {
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 p-6 md:p-10">
             <PageHeader
-                title="Kadro ve Unvan Yönetimi"
-                subtitle="Modül bazlı kurumsal kademe listesi, unvan hiyerarşisi ve birim eşleştirmeleri"
+                title="Kadro ve Ünvan Yönetimi"
+                subtitle="Modül bazlı kurumsal kademe listesi, ünvan hiyerarşisi ve birim eşleştirmeleri"
             />
 
             {/* Action Bar & Module Filter */}
@@ -191,12 +194,12 @@ function JobTitlesPageContent() {
                 />
 
                 <Button onClick={handleOpenCreate} leftIcon={<Plus size={16} />} className="whitespace-nowrap shrink-0">
-                    Yeni Unvan / Kadro Ekle
+                    Yeni Ünvan / Kadro Ekle
                 </Button>
             </div>
 
             <PageToolbar
-                searchPlaceholder="Unvan veya ilgili birim ara..."
+                searchPlaceholder="Ünvan veya ilgili birim ara..."
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 filters={
@@ -219,8 +222,8 @@ function JobTitlesPageContent() {
                 hasActiveFilters={statusFilter.length > 0 || selectedModule !== 'all'}
                 onClearFilters={() => { setStatusFilter([]); setSelectedModule('all'); setSearchTerm(''); }}
                 emptyIcon={Briefcase}
-                emptyTitle="Tanımlı Unvan Bulunamadı"
-                emptyDescription="Bu filtreye uygun aktif veya pasif bir kadro unvanı bulunmamaktadır."
+                emptyTitle="Tanımlı Ünvan Bulunamadı"
+                emptyDescription="Bu filtreye uygun aktif veya pasif bir kadro ünvanı bulunmamaktadır."
                 columns={[
                     {
                         key: 'cadre',
@@ -233,7 +236,7 @@ function JobTitlesPageContent() {
                     },
                     {
                         key: 'name',
-                        header: 'Unvan Adı',
+                        header: 'Ünvan Adı',
                         sortable: true,
                         render: (title: JobTitleItem) => (
                             <span className="font-bold text-slate-900">{title.name}</span>
@@ -264,57 +267,56 @@ function JobTitlesPageContent() {
                         header: 'Durum',
                         sortable: true,
                         render: (title: JobTitleItem) => (
-                            <button
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => handleToggleActive(title)}
-                                className={`inline-flex items-center whitespace-nowrap gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition-all ${title.isActive
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                    : 'bg-rose-50 text-rose-700 border border-rose-200'}`}
+                                className="!p-0 !h-auto hover:!bg-transparent"
                             >
-                                {title.isActive ? <CheckCircle size={12} /> : <XCircle size={12} />}
-                                {title.isActive ? 'Aktif Kadro' : 'Pasif Kadro'}
-                            </button>
+                                <Badge variant={title.isActive ? 'success' : 'danger'} size="md" className="gap-1.5 cursor-pointer">
+                                    {title.isActive ? <CheckCircle size={12} /> : <XCircle size={12} />}
+                                    {title.isActive ? 'Aktif Kadro' : 'Pasif Kadro'}
+                                </Badge>
+                            </Button>
                         )
                     },
                     {
                         key: 'actions',
                         header: 'İşlemler',
                         align: 'right' as const,
-                        width: '120px',
+                        width: '100px',
                         render: (title: JobTitleItem) => (
-                            <div className="flex items-center justify-end gap-2">
-                                <Tooltip content="Düzenle">
-                                    <button
-                                        onClick={() => handleOpenEdit(title)}
-                                        className="p-1.5 text-slate-600 hover:text-emerald-700 hover:bg-slate-100 rounded-lg transition-colors"
-                                        aria-label="Düzenle"
-                                    >
-                                        <Edit2 size={16} />
-                                    </button>
-                                </Tooltip>
-                                <Tooltip content="Pasifleştir">
-                                    <button
-                                        onClick={() => setDeleteConfirm(title.id)}
-                                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                                        aria-label="Pasifleştir"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
-                                </Tooltip>
-                            </div>
+                            <TableActions
+                                items={[
+                                    { label: 'Düzenle', icon: Edit2, onClick: () => handleOpenEdit(title) },
+                                    { label: 'Pasifleştir', icon: Trash2, variant: 'danger', onClick: () => setDeleteConfirm(title.id) }
+                                ]}
+                            />
                         )
                     }
                 ]}
+                paginated
+                itemsPerPage={10}
             />
 
             {/* Modal for Add / Edit */}
             <Modal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
-                title={modalMode === 'create' ? 'Yeni Kadro Unvanı Ekle' : 'Kadro Unvanı Düzenle'}
+                title={modalMode === 'create' ? 'Yeni Kadro Ünvanı Ekle' : 'Kadro Ünvanı Düzenle'}
+                footer={
+                    <ModalFooter
+                        onCancel={() => setIsModalOpen(false)}
+                        submitText="Kaydet"
+                        submitType="submit"
+                        submitForm="job-title-form"
+                    />
+                }
             >
-                <form onSubmit={handleSave} className="space-y-4 pt-2">
+                <form id="job-title-form" onSubmit={handleSave} className="space-y-4 pt-2">
                     <FormInput
-                        label="Unvan Adı *"
+                        label="Ünvan Adı *"
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         placeholder="Örn: Kıdemli Başmüfettiş"
@@ -355,11 +357,6 @@ function JobTitlesPageContent() {
                             label="Kadro Aktif Kullanımda"
                         />
                     </div>
-
-                    <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
-                        <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>İptal</Button>
-                        <Button type="submit">Kaydet</Button>
-                    </div>
                 </form>
             </Modal>
 
@@ -369,8 +366,8 @@ function JobTitlesPageContent() {
                     isOpen={!!deleteConfirm}
                     onClose={() => setDeleteConfirm(null)}
                     onConfirm={confirmDelete}
-                    title="Unvanı Pasifleştir"
-                    message="Bu kadro unvanı pasif konuma getirilecek. Devam etmek istiyor musunuz?"
+                    title="Ünvanı Pasifleştir"
+                    message="Bu kadro ünvanı pasif konuma getirilecek. Devam etmek istiyor musunuz?"
                 />
             )}
         </div>

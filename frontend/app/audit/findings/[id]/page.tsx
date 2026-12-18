@@ -21,6 +21,7 @@ import { PlayCircle, FileSearch } from 'lucide-react';
 import { auditApi, API_BASE_URL } from '@/lib/audit-api';
 import { BackButton } from '@/components/ui/BackButton';
 import LoadingState from '@/components/ui/LoadingState';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { useToast } from '@/components/Toast';
 import { getStatusColor, getRiskColor, getRiskBadgeClass, formatDate, exportMutabakatFormuPDF } from '@/lib/audit-utils';
 import { getAvailableTransitions } from '@/lib/audit-workflow';
@@ -31,6 +32,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import StructuredText from '@/components/ui/StructuredText';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import WorkflowStepper from '@/components/ui/WorkflowStepper';
 import TableActions from '@/components/ui/TableActions';
 import ConfirmModal from '@/components/ConfirmModal';
 import FormInput from "@/components/ui/FormInput";
@@ -545,7 +548,7 @@ function FindingDetailPageContent() {
         return (
             <div className="space-y-6">
                 <PageHeader title="Bulgu Detayı" subtitle="Bulgunun kök neden analizi, kanıt belgeleri, mutabakat süreci ve denetim izi." />
-                <div className="card text-center py-8">
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 text-center py-8">
                     <AlertCircle size={48} className="mx-auto text-gray-400 mb-4" />
                     <h3 className="text-lg font-semibold mb-2">Bulgu Bulunamadı</h3>
                     <div className="mt-4">
@@ -570,36 +573,14 @@ function FindingDetailPageContent() {
             <PageHeader title="Bulgu Detayı" subtitle="Bulgunun kök neden analizi, kanıt belgeleri, mutabakat süreci ve denetim izi." />
 
             {/* Main Card */}
-            <div className="card">
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
                 {/* Workflow Stepper */}
-                <div className="overflow-x-auto py-2 px-1 -mx-1 mb-5">
-                    <div className="flex justify-between relative min-w-[640px]">
-                        {workflowSteps.map((step, index) => {
-                            const isCompleted = index < currentStepIndex;
-                            const isCurrent = index === currentStepIndex;
-                            return (
-                                <div key={step} className="flex flex-col items-center flex-1 min-w-0 px-1 relative z-10">
-                                    <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold transition-all shrink-0 ${isCompleted ? 'bg-primary text-white' :
-                                        isCurrent ? 'bg-primary text-white ring-4 ring-primary/15' :
-                                            'bg-slate-200 text-slate-500'
-                                        }`}>
-                                        {isCompleted ? <Check size={16} /> : index + 1}
-                                    </div>
-                                    <span className={`text-[11px] mt-1.5 text-center leading-tight break-words ${isCurrent ? 'text-primary font-semibold' : 'text-slate-500'}`}>
-                                        {step}
-                                    </span>
-                                </div>
-                            );
-                        })}
-                        {/* Stepper Line */}
-                        <div className="absolute top-[18px] h-0.5 bg-slate-200 -z-0" style={{ left: `${50 / workflowSteps.length}%`, right: `${50 / workflowSteps.length}%` }}>
-                            <div
-                                className="h-full bg-primary transition-all"
-                                style={{ width: `${Math.max(0, (currentStepIndex / (workflowSteps.length - 1)) * 100)}%` }}
-                            />
-                        </div>
-                    </div>
-                </div>
+                <WorkflowStepper
+                    variant="line"
+                    steps={workflowSteps}
+                    currentIndex={currentStepIndex}
+                    className="mb-5"
+                />
 
                 {/* Header */}
                 <div className="flex justify-between items-start mb-6 pt-4 border-t">
@@ -616,8 +597,7 @@ function FindingDetailPageContent() {
                         </div>
                         {isEditing ? (
                             <FormInput
-                                type="text"
-                                className="form-input text-xl font-bold w-full"
+                                type="text" className="text-xl font-bold w-full"
                                 value={editForm.title}
                                 onChange={e => setEditForm({ ...editForm, title: e.target.value })}
                             />
@@ -779,8 +759,7 @@ function FindingDetailPageContent() {
                             </h4>
                             {
                                 isEditing ? (
-                                    <FormTextarea
-                                        className="form-input w-full"
+                                    <FormTextarea className="w-full"
                                         rows={4}
                                         value={editForm.description}
                                         onChange={e => setEditForm({ ...editForm, description: e.target.value })}
@@ -1072,9 +1051,7 @@ function FindingDetailPageContent() {
             >
                 <div className="space-y-4">
                     <div className="form-group">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Planı ve Birim Yanıtı</label>
-                        <FormTextarea
-                            className="form-input"
+                        <FormTextarea label="Aksiyon Planı ve Birim Yanıtı"
                             rows={6}
                             value={departmentResponse}
                             onChange={e => setDepartmentResponse(e.target.value)}
@@ -1091,17 +1068,12 @@ function FindingDetailPageContent() {
                 title="Dosya Ekle"
                 size="md"
                 footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowAttachmentModal(false)}>İptal</Button>
-                        <Button
-                            variant="primary"
-                            leftIcon={<Upload size={16} />}
-                            disabled={!newAttachment}
-                            onClick={(e: any) => handleUploadAttachment(e)}
-                        >
-                            Yükle
-                        </Button>
-                    </div>
+                    <ModalFooter
+                        onCancel={() => setShowAttachmentModal(false)}
+                        submitText="Yükle"
+                        disabled={!newAttachment}
+                        onSubmit={() => handleUploadAttachment({ preventDefault: () => {} } as any)}
+                    />
                 }
             >
                 <form onSubmit={handleUploadAttachment} className="space-y-4">
@@ -1139,8 +1111,8 @@ function FindingDetailPageContent() {
             >
                 <div>
                     {analyzing ? (
-                        <div className="flex flex-col items-center justify-center py-12">
-                            <div className="w-16 h-16 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin mb-4"></div>
+                        <div className="flex flex-col items-center justify-center py-12 text-center">
+                            <LoadingSpinner size="lg" className="mb-4" />
                             <h4 className="text-lg font-semibold text-gray-700">Bulgu Analiz Ediliyor...</h4>
                             <p className="text-gray-500 mt-2">İç mevzuat ve benzer bulgular taranıyor...</p>
                         </div>

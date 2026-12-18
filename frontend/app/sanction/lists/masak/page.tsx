@@ -172,7 +172,7 @@ function MasakListPageContent() {
                         header: 'Cumhurbaşkanı Karar No',
                         width: '180px',
                         render: (item: any) => (
-                            <code className="font-mono text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2 py-1 rounded">
+                            <code className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2 py-1 rounded">
                                 Karar No: {item.kararNo}
                             </code>
                         )
