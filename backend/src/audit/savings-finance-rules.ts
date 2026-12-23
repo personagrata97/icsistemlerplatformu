@@ -668,9 +668,9 @@ export function resolveContractPeriodParameters(
 ): ContractPeriodParameters {
     let dt: Date;
     if (typeof contractDateInput === 'string') {
-        const trMatch = contractDateInput.trim().match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+        const trMatch = contractDateInput.trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
         if (trMatch) {
-            dt = new Date(`${trMatch[3]}-${trMatch[2]}-${trMatch[1]}T00:00:00.000Z`);
+            dt = new Date(`${trMatch[3]}-${trMatch[2].padStart(2, '0')}-${trMatch[1].padStart(2, '0')}T00:00:00.000Z`);
         } else {
             dt = new Date(contractDateInput);
         }
@@ -678,9 +678,11 @@ export function resolveContractPeriodParameters(
         dt = contractDateInput;
     }
 
+    // Sözleşme tarihi geçersizse en sıkı (güncel) dönem uygulanır.
+    const gecerliTarih = !isNaN(dt.getTime());
     const isPeriod3 =
         periodMode === 'POST_2025' ||
-        (periodMode === 'AUTO' && dt >= new Date('2025-05-30T00:00:00.000Z'));
+        (periodMode === 'AUTO' && (!gecerliTarih || dt >= new Date('2025-05-30T00:00:00.000Z')));
 
     const isPeriod2 =
         periodMode === 'PRE_2025' ||

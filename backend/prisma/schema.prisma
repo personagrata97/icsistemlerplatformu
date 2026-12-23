@@ -20,6 +20,7 @@ model Musteri {
   pasaportNo  String?
   vergiNo     String?
   musteriTuru String          @default("GERCEK") // GERCEK | TUZEL
+  risk_grubu_kodu String?     // Eş, çocuk ve ortaklıkları birleştiren kod; kaynak sistemden gelir
   created_at  DateTime        @default(now())
   sozlesmeler Sozlesme[]
   matches     SanctionMatch[]
@@ -122,6 +123,20 @@ model Sozlesme {
   devirTarihi               DateTime?
   devralanTckn              String?
   devralanAdSoyad           String?
+  // Mevzuat kural denetiminin girdileri. Boş alan "bilgi yok" demektir; kural sonucu tahmin edilmez.
+  finansman_konusu          String?         // KONUT | CATILI_IS_YERI | TASIT
+  plan_turu                 String?         // CEKILISLI | MUSTERI_BAZLI
+  cekiliste_adi_okundu      Boolean?
+  grup_no                   String?
+  grup_tasarruf_ay_sayisi   Int?
+  finansman_vadesi          Int?            // Tahsisat sonrası finansman dönemi (ay)
+  en_dusuk_taksit           Decimal?        // Peşinat hariç
+  en_yuksek_taksit          Decimal?
+  organizasyon_ucreti       Decimal?
+  tahsisat_hakedis_tarihi   DateTime?
+  konu_degisikligi_sayisi   Int?
+  tasarrufta_teminat_alindi Boolean?
+  teminat_tesis_tarihi      DateTime?
   created_at                DateTime        @default(now())
   odeme_hareketleri         OdemeHareketi[]
   musteri                   Musteri         @relation(fields: [musteri_id], references: [musteri_id])
@@ -1523,6 +1538,10 @@ model AuditSample {
   sampleAdequacy            String? // Örneklem yeterliliği: Yeterli / Yetersiz
   findingId                 String? // BRIDGE: Sample to Finding
   populationWorkpaperId     String? // LINK: Population source file
+  ruleId                    String? // Denetlenen mevzuat kuralı (savings-finance-rules)
+  tohum                     Int? // Rastgele seçimin tohumu; seçimi yeniden üretmek için
+  evrenOzeti                String? // Evren kayıtlarının SHA-256 özeti
+  secimParametreleri        String? // JSON: kurallar, gruplama/tutar kolonu, istenen büyüklük
 
   audit Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
 

@@ -11,6 +11,7 @@ import { QualityService } from './quality.service';
 import { IndependenceController } from './independence.controller';
 import { IndependenceService } from './independence.service';
 import { SamplingController } from './sampling.controller';
+import { KuralEvreniService } from './sampling/kural-evreni.service';
 import { SamplingService } from './sampling.service';
 
 import { MultiYearPlanController } from './multi-year-plan.controller';
@@ -79,6 +80,7 @@ import { CompanyDocumentService } from './company-document.service';
         QualityService,
         IndependenceService,
         SamplingService,
+        KuralEvreniService,
         MultiYearPlanService,
         ReportGeneratorService,
         PdfReportService,
