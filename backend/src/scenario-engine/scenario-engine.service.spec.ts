@@ -1,3 +1,4 @@
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ScenarioEngineService } from './scenario-engine.service';
 import { PrismaService } from '../common/prisma.service';
@@ -37,6 +38,7 @@ describe('ScenarioEngineService', () => {
                 ScenarioEngineService,
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: RiskEngineService, useValue: mockRiskEngine },
+                { provide: AuditLogService, useValue: { createLog: jest.fn() } },
             ],
         }).compile();
 

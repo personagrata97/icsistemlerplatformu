@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, HttpException, HttpStatus, Logger } from
 import { PrismaService } from '../common/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { ORG } from '../common/org-config';
 import { BRAND_COLORS } from '../common/brand-colors';
 const PDFDocument = require('pdfkit');

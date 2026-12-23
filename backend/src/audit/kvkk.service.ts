@@ -1,7 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ZamanlanmisGorev } from '../common/request-context';
 import { PrismaService } from '../common/prisma.service';
-import { Cron, CronExpression } from '@nestjs/schedule';
-import { AuditLogService } from './audit-log.service';
+import { CronExpression } from '@nestjs/schedule';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 
 @Injectable()
@@ -84,7 +85,7 @@ export class KvkkService {
      * Otomatik Periyodik İmha Kontrolü
      * Her gün gece yarısı çalışır ve süresi dolan verileri tespit eder
      */
-    @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+    @ZamanlanmisGorev(CronExpression.EVERY_DAY_AT_MIDNIGHT, 'Kişisel veri saklama süresi')
     async checkRetentionExpiry() {
         this.logger.log('KVKK: Periyodik veri saklama süresi kontrolü başlatıldı...');
 
@@ -226,7 +227,7 @@ export class KvkkService {
      * Yasal Süre Aşımı Uyarı Kontrolü
      * Her gün sabah 08:00'de çalışır
      */
-    @Cron('0 8 * * *')
+    @ZamanlanmisGorev('0 8 * * *', 'Kişisel veri başvuru takibi')
     async checkOverdueRequests() {
         const overdueRequests = await this.db.dataSubjectRequest.findMany({
             where: {

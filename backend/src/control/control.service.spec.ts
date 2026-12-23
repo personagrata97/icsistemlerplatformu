@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ControlService } from './control.service';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { NotFoundException } from '@nestjs/common';
 

@@ -19,7 +19,7 @@ describe('GovernanceConfigService', () => {
                 create: jest.fn(),
             },
         };
-        service = new GovernanceConfigService(mockPrisma);
+        service = new GovernanceConfigService(mockPrisma, { verifyLogIntegrity: jest.fn().mockResolvedValue({ valid: true, totalChecked: 0, brokenCount: 0 }) } as any);
     });
 
     it('should enforce corporate identity defaults (AŞ and Teftiş Kurulu Müdürlüğü)', () => {

@@ -1,3 +1,4 @@
+import { GoruntulemeKaydi } from '../common/interceptors/access-log.interceptor';
 import { Controller, Get, Post, Body, Query, Param, Req, UseGuards } from '@nestjs/common';
 import { SanctionService } from './sanction.service';
 import { MasakService } from './masak.service';
@@ -161,33 +162,8 @@ export class SanctionController {
         return this.sanctionService.updateParameter(id, body.deger, username);
     }
 
-    @Get('logs')
-    @RequirePermissions('SANCTION:LOG_VIEW')
-    async getLogs(
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-    ) {
-        return this.sanctionService.getLogs({
-            page: page ? parseInt(page) : undefined,
-            pageSize: pageSize ? parseInt(pageSize) : undefined,
-            sortBy,
-            sortDir,
-        });
-    }
-
-    @Post('logs')
-    @RequirePermissions('SANCTION:VIEW')
-    async createLog(@Body() data: any, @Req() req?: any) {
-        const actor = req?.user?.displayName || req?.user?.username || data?.user || 'Sistem';
-        return this.sanctionService.createLog({
-            ...data,
-            user: actor,
-        });
-    }
-
     @Get('masak/scan')
+    @GoruntulemeKaydi('SuspiciousTransaction')
     @RequirePermissions('SANCTION:VIEW')
     async scanMasak() {
         return this.masakService.scanForSuspiciousTransactions();
@@ -201,6 +177,7 @@ export class SanctionController {
     }
 
     @Get('masak/cases')
+    @GoruntulemeKaydi('SuspiciousTransaction')
     @RequirePermissions('SANCTION:VIEW')
     async getMasakCases(
         @Query('status') status?: string,
@@ -294,6 +271,7 @@ export class SanctionController {
     }
 
     @Get('edd')
+    @GoruntulemeKaydi('EnhancedDueDiligence')
     @RequirePermissions('SANCTION:VIEW')
     async getEDDRecords(
         @Query('page') page?: string,

@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException, UnauthorizedException, Forbidden
 import { PrismaService } from '../common/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 
 export type DocumentCategory =
     | 'TEFTIS_KURULU'
@@ -229,7 +229,7 @@ export class DocumentsService {
                     user: userName,
                     action: 'Belge Yükledi',
                     details: `${cleanTitle} (${category}) belgesi başarıyla sisteme yüklendi.`,
-                    targetType: 'Document',
+                    targetType: 'AiDocument',
                     targetId: document.id
                 });
             } catch (logErr) {
@@ -284,7 +284,7 @@ export class DocumentsService {
             user: actorName,
             action: 'Belge Kaydı Oluşturdu',
             details: `${dto.title} (${dto.category}) belgesi kaydedildi.`,
-            targetType: 'Document',
+            targetType: 'AiDocument',
             targetId: document.id,
         }).catch(() => undefined);
 
@@ -335,7 +335,7 @@ export class DocumentsService {
             user: actorName,
             action: 'Belge Güncellendi',
             details: `${updated.title} (${updated.category}) belgesinin üst verisi/durumu güncellendi.`,
-            targetType: 'Document',
+            targetType: 'AiDocument',
             targetId: updated.id,
         }).catch(() => undefined);
 
@@ -382,7 +382,7 @@ export class DocumentsService {
             user: userName,
             action: 'Belge Sildi',
             details: `${doc.title} belgesi sistemden kaldırıldı.`,
-            targetType: 'Document',
+            targetType: 'AiDocument',
             targetId: id
         });
 
@@ -556,7 +556,7 @@ export class DocumentsService {
                 user: user?.displayName || user?.username || 'GÜVENLİ_KULLANICI',
                 action: mode === 'download' ? 'BELGE_İNDİRİLDİ' : 'BELGE_GÖRÜNTÜLENDİ',
                 details: `${cleanTitle} belgesi ${mode === 'download' ? 'indirildi' : 'görüntülendi'}. (Dosya: ${cleanFileName}, Kategori: ${doc.category})`,
-                targetType: 'Document',
+                targetType: 'AiDocument',
                 targetId: id
             });
         } catch (logErr) {
@@ -670,7 +670,7 @@ export class DocumentsService {
             user: userName,
             action: 'Belge Güncelledi',
             details: `${title} belgesi güncellendi (Sürüm: ${updatedDoc.version}).`,
-            targetType: 'Document',
+            targetType: 'AiDocument',
             targetId: id
         });
 
@@ -743,7 +743,7 @@ export class DocumentsService {
                 user: userName,
                 action: 'Belge Versiyonu Geri Yüklendi',
                 details: `Belge Geri Yüklendi: v${historyRecord.version} -> v${restoredDoc.version}`,
-                targetType: 'Document',
+                targetType: 'AiDocument',
                 targetId: id
             });
         }

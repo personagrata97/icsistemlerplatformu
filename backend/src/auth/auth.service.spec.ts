@@ -35,11 +35,11 @@ const mockPrismaService = {
         update: jest.fn()
     },
     auditLog: {
-        create: jest.fn()
+        create: jest.fn().mockResolvedValue({})
     }
 };
 
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { LdapService } from './ldap.service';
 
 const mockAuditLogService = {

@@ -111,8 +111,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
 | GET /audit/kvkk/data-subject-requests/stats | ADMIN:PARAM_EDIT |  |
 | GET /audit/kvkk/retention-policies | ADMIN:PARAM_EDIT |  |
-| GET /audit/logs | AUDIT:LOG_VIEW |  |
-| GET /audit/logs/verify-integrity | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /audit/multi-year-plans | AUDIT:VIEW |  |
 | GET /audit/multi-year-plans/:id | AUDIT:VIEW |  |
 | GET /audit/multi-year-plans/download/:filename | AUDIT:EXPORT |  |
@@ -188,6 +186,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /health | Herkese açık |  |
 | GET /health/ready | Herkese açık |  |
 | GET /jobs/:jobId | Oturum yeterli |  |
+| GET /logs | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
+| GET /logs/verify | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /notifications | Oturum yeterli | Evet |
 | GET /notifications/unread-count | Oturum yeterli | Evet |
 | GET /organization/titles | Oturum yeterli |  |
@@ -206,7 +206,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /risk/limits | RISK:VIEW |  |
 | GET /risk/liquidity-positions | RISK:VIEW |  |
 | GET /risk/liquidity-stress | RISK:VIEW |  |
-| GET /risk/logs | RISK:LOG_VIEW |  |
 | GET /risk/run | RISK:CALCULATE |  |
 | GET /risk/scenarios/compare | RISK:VIEW |  |
 | GET /risk/staff | RISK:VIEW |  |
@@ -218,7 +217,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /sanction/kyc/risk-scores | SANCTION:VIEW |  |
 | GET /sanction/lists | SANCTION:VIEW |  |
 | GET /sanction/lists/:kod/entities | SANCTION:VIEW |  |
-| GET /sanction/logs | SANCTION:LOG_VIEW |  |
 | GET /sanction/masak/cases | SANCTION:VIEW |  |
 | GET /sanction/masak/scan | SANCTION:VIEW |  |
 | GET /sanction/matches | SANCTION:VIEW |  |
@@ -312,8 +310,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/independence/:id/upload-signed | AUDIT:EDIT |  |
 | POST /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
 | POST /audit/kvkk/retention-policies | ADMIN:PARAM_EDIT |  |
-| POST /audit/logs | AUDIT:EDIT |  |
-| POST /audit/logs/repair-chain | ADMIN:LOG_VIEW |  |
 | POST /audit/multi-year-plans | AUDIT:PLAN_MANAGE |  |
 | POST /audit/multi-year-plans/:id/approve | AUDIT:PLAN_APPROVE |  |
 | POST /audit/multi-year-plans/:id/export | AUDIT:EXPORT |  |
@@ -417,7 +413,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /risk/balance-sheet | RISK:DATA_UPLOAD |  |
 | POST /risk/limits | RISK:LIMIT_EDIT |  |
 | POST /risk/liquidity-positions | RISK:DATA_UPLOAD |  |
-| POST /risk/logs | RISK:VIEW |  |
 | POST /risk/staff | RISK:STAFF_MANAGE |  |
 | POST /risk/trash/:entityType/:id/restore | RISK:DELETE |  |
 | POST /risk/upload-excel | RISK:DATA_UPLOAD |  |
@@ -426,7 +421,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /sanction/edd/:id/approve | SANCTION:MATCH_APPROVE |  |
 | POST /sanction/kyc/evaluate-all | SANCTION:SCREEN |  |
 | POST /sanction/lists/custom/entities | SANCTION:LIST_UPDATE |  |
-| POST /sanction/logs | SANCTION:VIEW |  |
 | POST /sanction/masak/cases/:id/status | SANCTION:MATCH_DECIDE |  |
 | POST /sanction/masak/scan | SANCTION:SCREEN |  |
 | POST /sanction/matches/:id/decide | SANCTION:MATCH_DECIDE |  |

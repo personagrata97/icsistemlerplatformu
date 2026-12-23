@@ -27,6 +27,7 @@ import { OrganizationModule } from './organization/organization.module';
 import { ProfileModule } from './profile/profile.module';
 import { NotificationModule } from './common/notification/notification.module';
 import { UnitPortalModule } from './unit-portal/unit-portal.module';
+import { baglamla } from './common/request-context';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -86,7 +87,7 @@ export class AppModule {
                 // Takip kodu ve adresteki sorgu değerleri günlüğe yazılmaz.
                 const yol = req.originalUrl.split('?')[0].replace(/(\/ethics\/query\/)[^/]+/, '$1***');
                 this.logger.log(`${req.method} ${yol}`);
-                next();
+                baglamla({ ip: req.ip }, next);
             })
             .forRoutes({ path: '*', method: RequestMethod.ALL });
     }

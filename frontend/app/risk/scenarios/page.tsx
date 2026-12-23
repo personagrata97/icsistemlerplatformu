@@ -7,7 +7,6 @@ import { PlayCircle, AlertTriangle, CheckCircle, BarChart3, RefreshCw } from 'lu
 import { clsx } from 'clsx';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
-import { RiskLogger } from '@/lib/risk-logger';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
 import SectionCard from '@/components/ui/SectionCard';
@@ -94,33 +93,8 @@ function ScenariosPageContent() {
         try {
             setRunning(true);
 
-            RiskLogger.addLog({
-                action: 'Senaryo Başlatıldı',
-                description: 'Tüm risk senaryoları (BAZ, OLUMSUZ, OLUMLU) tetiklendi.',
-                module: 'Risk',
-                user: 'Risk Yönetimi',
-                details: {
-                    status: 'Başlatılıyor',
-                    triggeredBy: 'Manual',
-                    timestamp: new Date().toISOString(),
-                    senaryolar: scenarios.map(s => s.code),
-                }
-            });
-
             const result = await apiClient.runAllScenarios();
             setLastRun(result.tarih ? new Date(result.tarih) : new Date());
-
-            RiskLogger.addLog({
-                action: 'Senaryo Tamamlandı',
-                description: 'Tüm risk senaryoları başarıyla hesaplandı ve kaydedildi.',
-                module: 'Risk',
-                user: 'Risk Yönetimi',
-                details: {
-                    status: 'Tamamlandı',
-                    scenariosRun: ['BAZ', 'OLUMSUZ', 'OLUMLU'],
-                    message: result.message,
-                }
-            });
 
             showToast('Tüm senaryolar başarıyla çalıştırıldı!', 'success');
 
@@ -129,13 +103,6 @@ function ScenariosPageContent() {
             router.push('/risk/cockpit');
         } catch (error) {
             console.error('Senaryolar çalıştırılamadı:', error);
-            RiskLogger.addLog({
-                action: 'Senaryo Hatası',
-                description: 'Senaryo çalıştırılırken hata oluştu.',
-                module: 'Risk',
-                user: 'Risk Yönetimi',
-                details: { error: String(error) }
-            });
             showToast(getUserErrorMessage(error, 'Senaryo çalıştırma hatası! Backend bağlantısını kontrol edin.'), 'error');
         } finally {
             setRunning(false);

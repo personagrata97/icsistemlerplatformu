@@ -1,10 +1,12 @@
+import { islemAdi, kayitTuruAdi, moduldekiTurler } from '../common/logs/log-catalog';
 import { etkinYetkili, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
+import { ZamanlanmisGorev } from '../common/request-context';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { Injectable, ForbiddenException, ConflictException, Logger, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
 import { PharosService } from '../pharos/pharos.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { FindingService } from './finding.service';
 import { AuditTrashService } from './audit-trash.service';
@@ -599,6 +601,10 @@ export class AuditService {
             'Silinme Onayı Bekliyor': ['Silindi', 'Planlandı', 'Devam Ediyor', 'Taslak']
         };
 
+        // İşlem kaydı ve bildirimler, aşağıdaki denetimlerin tamamı geçilip kayıt güncellendikten sonra yazılır.
+        const yapilacaklar: (() => Promise<unknown>)[] = [];
+        const diff: Record<string, any> = {};
+
         const justificationText = updateData.statusJustification;
         const isBackwardRevision =
             updateData.status &&
@@ -635,37 +641,34 @@ export class AuditService {
                 throw new BadRequestException(`Geçersiz durum geçişi: "${audit.status}" → "${updateData.status}" geçişine izin verilmiyor. İzin verilen hedefler: ${allowedTargets.join(', ')}`);
             }
 
-            // Log statü değişikliği
-            await this.auditLogService.createLog({
-                user: user.displayName || user.username,
-                action: isBackwardRevision ? 'Denetim Revizyon İçin İade Edildi' : 'Denetim Statüsü Değiştirildi',
-                details: `Denetim statüsü "${audit.status}" durumundan "${updateData.status}" durumuna alındı. Gerekçe: "${justificationText || 'Yönetici İnisiyatifi'}"`,
-                targetType: 'Audit',
-                targetId: id,
-                changeData: { oldStatus: audit.status, newStatus: updateData.status, justification: justificationText || null }
+            yapilacaklar.push(async () => {
+                await this.auditLogService.createLog({
+                    action: isBackwardRevision ? 'Denetim revizyon için iade edildi' : 'Denetim durumu değiştirildi',
+                    details: `Denetim "${audit.status}" durumundan "${updateData.status}" durumuna alındı.${justificationText?.trim() ? ` Gerekçe: ${justificationText.trim()}` : ''}`,
+                    targetType: 'Audit',
+                    targetId: id,
+                    changeData: diff,
+                });
+                if (isBackwardRevision) {
+                    await this.notifyUsersInApp(await this.getAuditTeamUserIds(id, audit), {
+                        title: 'Denetim revizyon için iade edildi',
+                        description: `"${audit.auditCode || audit.title}" denetimi ${user.displayName || user.username} tarafından "${updateData.status}" aşamasına iade edildi. Not: ${justificationText || '-'}`,
+                        type: 'warning',
+                        category: 'Denetim Revizyonu',
+                        link: `/audit/audits/${id}`,
+                    });
+                } else if (updateData.status === 'Gözden Geçirme' && audit.supervisorId) {
+                    await this.notifyUsersInApp([audit.supervisorId], {
+                        title: 'Gözden geçirme bekleyen denetim',
+                        description: `"${audit.auditCode || audit.title}" denetimi incelemeniz için gözden geçirmeye gönderildi.`,
+                        type: 'info',
+                        category: 'Denetim Onayı',
+                        link: `/audit/audits/${id}`,
+                    });
+                }
             });
-            delete updateData.statusJustification;
-
-            // Bildirimler: İade edilirse ekibe, Gözden Geçirmeye gelirse Gözetmene, CAE Onayına gelirse Müdüre bildir
-            const teamUserIds = await this.getAuditTeamUserIds(id, audit);
-            if (isBackwardRevision) {
-                await this.notifyUsersInApp(teamUserIds, {
-                    title: 'Denetim Revizyon İçin İade Edildi',
-                    description: `"${audit.auditCode || audit.title}" denetimi ${user.displayName || user.username} tarafından "${updateData.status}" aşamasına iade edildi. Not: ${justificationText || '-'}`,
-                    type: 'warning',
-                    category: 'Denetim Revizyonu',
-                    link: `/audit/audits/${id}`,
-                });
-            } else if (updateData.status === 'Gözden Geçirme' && audit.supervisorId) {
-                await this.notifyUsersInApp([audit.supervisorId], {
-                    title: 'Gözden Geçirme Bekleyen Denetim',
-                    description: `"${audit.auditCode || audit.title}" denetimi incelemeniz için Gözden Geçirme aşamasına sunuldu.`,
-                    type: 'info',
-                    category: 'Denetim Onayı',
-                    link: `/audit/audits/${id}`,
-                });
-            }
         }
+        delete updateData.statusJustification;
 
         // --- BUSINESS LOGIC & FLOW VALIDATION ---
         
@@ -677,20 +680,18 @@ export class AuditService {
             if (startDateChanged || endDateChanged) {
                 if (!updateData.extensionJustification) {
                     throw new BadRequestException('Devam eden bir denetimin saha tarihleri doğrudan değiştirilemez! Planlanan tarihlerden sapma varsa, lütfen sistem yöneticisinden resmi "Süre Uzatımı / Tarih Değişikliği (Gerekçe)" sürecini işletmesini talep ediniz.');
-                } else {
-                    // Log the justification
-                    await this.auditLogService.createLog({ 
-                        user: user.displayName || user.username,
-                        action: 'Denetim Tarihleri Esnetildi',
-                        details: `Saha çalışması ('Devam Ediyor') statüsündeki denetimin tarihleri değiştirildi. Gerekçe: "${updateData.extensionJustification}"`,
-                        targetType: 'Audit',
-                        targetId: audit.id,
-                        changeData: { oldStart: audit.plannedStartDate, newStart: updateData.plannedStartDate, oldEnd: audit.plannedEndDate, newEnd: updateData.plannedEndDate }
-                    });
-                    delete updateData.extensionJustification; // Don't try to save it to DB directly if column doesn't exist
                 }
+                const gerekce = updateData.extensionJustification;
+                yapilacaklar.push(() => this.auditLogService.createLog({
+                    action: 'Denetim tarihleri değiştirildi',
+                    details: `Saha çalışması süren denetimin planlanan tarihleri değiştirildi. Gerekçe: ${gerekce}`,
+                    targetType: 'Audit',
+                    targetId: id,
+                    changeData: diff,
+                }));
             }
         }
+        delete updateData.extensionJustification;
 
         // Rule 1: Cannot report or complete audit with Unapproved/Draft Findings
         const wfClosingCfg = getActiveGovernanceConfig().workflow;
@@ -861,7 +862,6 @@ export class AuditService {
         delete updateData.allowCapacityOverlap; // Schema'da yok
         delete updateData.allowParallel; // Schema'da yok
 
-        const diff: Record<string, any> = {};
         const auditRecord = audit as Record<string, any>;
         Object.keys(updateData).forEach(key => {
             if (JSON.stringify(updateData[key]) !== JSON.stringify(auditRecord[key])) {
@@ -877,11 +877,11 @@ export class AuditService {
             data: updateData,
         });
 
-        if (Object.keys(diff).length > 0) {
-            await this.auditLogService.createLog({ 
-                user: user.displayName || user.username,
-                action: 'Denetim Güncellendi',
-                details: `Denetim "${audit.auditCode || audit.title}" güncellendi. Değişiklikler: ${Object.keys(diff).join(', ')}`,
+        for (const is of yapilacaklar) await is();
+        if (!yapilacaklar.length && Object.keys(diff).length > 0) {
+            await this.auditLogService.createLog({
+                action: 'Denetim güncellendi',
+                details: `"${audit.auditCode || audit.title}" güncellendi.`,
                 targetType: 'Audit',
                 targetId: id,
                 changeData: diff
@@ -1390,7 +1390,7 @@ export class AuditService {
             user: user?.displayName || user?.username || 'System',
             action: 'Eğitim Oluşturuldu',
             details: `Eğitim "${education.title}" oluşturuldu.`,
-            targetType: 'Education',
+            targetType: 'AuditEducation',
             targetId: education.id
         });
         return education;
@@ -1401,7 +1401,7 @@ export class AuditService {
             user: user?.displayName || user?.username || 'System',
             action: 'Eğitim Güncellendi',
             details: `Eğitim "${education.title}" güncellendi.`,
-            targetType: 'Education',
+            targetType: 'AuditEducation',
             targetId: education.id,
             changeData: data
         });
@@ -1416,7 +1416,7 @@ export class AuditService {
                 user: user?.displayName || user?.username || 'System',
                 action: 'Eğitim Silindi',
                 details: `Eğitim "${education.title}" silindi.`,
-                targetType: 'Education',
+                targetType: 'AuditEducation',
                 targetId: id
             });
         }
@@ -1862,8 +1862,9 @@ export class AuditService {
 
         // 7.5 Recent Logs
         const recentLogs = await this.prisma.auditLog.findMany({
+            where: { targetType: { in: moduldekiTurler('audit') }, kind: { not: 'view' } },
             take: 5,
-            orderBy: { date: 'desc' },
+            orderBy: { sequence: 'desc' },
             select: { id: true, action: true, user: true, date: true, targetId: true, targetType: true, details: true }
         });
 
@@ -2098,7 +2099,7 @@ export class AuditService {
             avgDuration,
             totalPlannedDays,
             monthlyChartData,
-            recentLogs,
+            recentLogs: recentLogs.map(l => ({ ...l, actionLabel: islemAdi(l.action), targetLabel: kayitTuruAdi(l.targetType) })),
             staffs,
             
             // Nested original props for backward compatibility
@@ -2122,7 +2123,7 @@ export class AuditService {
     }
 
     // CRON JOB: Clean up trash items older than 30 days
-    @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+    @ZamanlanmisGorev(CronExpression.EVERY_DAY_AT_MIDNIGHT, 'Çöp kutusu temizliği')
     async handleTrashCleanup() {
         this.logger.log('Delegating trash cleanup to AuditTrashService...');
         // We can either call a new method in trashService or keep the logic here if it's very simple,
@@ -2345,17 +2346,12 @@ export class AuditService {
             details: `Çalışma kağıdı "${wp.title}" silindi.`,
             targetType: 'AuditWorkpaper',
             targetId: id,
-            changeData: wp
         });
     }
 
     // ==========================================
     // HELPER METHODS (Logs & Counters)
     // ==========================================
-
-    async getLogs() {
-        return this.auditLogService.getLogs();
-    }
 
     // ==========================================
     // DENETİM SÜRESİ UZATMA TALEPLERİ

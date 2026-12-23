@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { Prisma } from '@prisma/client';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 
@@ -761,8 +761,8 @@ export class QualityService {
         if (user) {
             await this.auditLogService.createLog({
                 user: user.displayName || user.username || 'Sistem',
-                action: 'IIA_GIAS_2024_KONTROL_LISTESI_YUKLENDI',
-                details: `IIA GIAS 2024 (5 Alan / 15 İlke) kontrol listesi yüklendi (${inserted} yeni ilke eklendi).`,
+                action: 'KALITE_KONTROL_LISTESI_YUKLENDI',
+                details: `Kalite kontrol listesi yüklendi (${inserted} yeni ilke eklendi).`,
                 targetType: 'QualityChecklist',
                 targetId: 'GIAS-2024',
             });

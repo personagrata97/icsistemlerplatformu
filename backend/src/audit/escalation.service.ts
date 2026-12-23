@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { ZamanlanmisGorev } from '../common/request-context';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../email/email.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { etkinYetkili } from '../auth/permission.util';
 
 @Injectable()
@@ -16,7 +16,7 @@ export class EscalationService {
     ) { }
 
     // Her sabah saat 08:00'de çalışır
-    @Cron('0 8 * * *')
+    @ZamanlanmisGorev('0 8 * * *', 'Termin takibi')
     async checkOverdueActionPlans() {
         this.logger.log('Eylem planı eskalasyon kontrolü başlatıldı.');
         try {

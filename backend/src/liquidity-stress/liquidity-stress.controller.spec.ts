@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { LiquidityStressController } from './liquidity-stress.controller';
 import { LiquidityStressService } from './liquidity-stress.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 
 describe('LiquidityStressController', () => {
     let controller: LiquidityStressController;

@@ -4,7 +4,7 @@ import { PdfReportService, PDF_COLORS } from './pdf-report.service';
 import { BRAND_COLORS } from '../common/brand-colors';
 import { ORG } from '../common/org-config';
 import { REPORT_TYPES, generateReportNumber } from '../common/report-types';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import * as fs from 'fs';
 import * as path from 'path';
 

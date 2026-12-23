@@ -1,3 +1,4 @@
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../common/prisma.service';
@@ -7,21 +8,19 @@ import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from 
 const ALLOWED_MATCH_SORT_FIELDS = ['created_at', 'skor', 'durum', 'eslesmeTuru'];
 const ALLOWED_ENTITY_SORT_FIELDS = ['created_at', 'adSoyad', 'tur', 'listeyeGirisTarihi'];
 const ALLOWED_HISTORY_SORT_FIELDS = ['baslangic', 'bitis', 'tarananKayitSayisi', 'eslesmeSayisi', 'tetikleyici'];
-const ALLOWED_LOG_SORT_FIELDS = ['timestamp', 'category', 'action', 'user'];
 const ALLOWED_MATCH_DECISIONS = ['YANLIS_ESLESME', 'DOGRULANDI'] as const;
 const HIGH_RISK_COUNTRIES = new Set(['IR', 'KP', 'MM', 'SY', 'AF', 'YE', 'LY', 'SO', 'SS', 'VE', 'RU', 'BY', 'LB', 'IQ', 'SD']);
 
 @Injectable()
 export class SanctionService {
-    private readonly IV_LENGTH = 16;
-    private readonly GCM_IV_LENGTH = 12;
     private readonly logger = new Logger(SanctionService.name);
     private cachedDerivedKey: Buffer | null = null;
     private cachedGcmKey: Buffer | null = null;
 
     constructor(
         private prisma: PrismaService,
-        private notificationService: NotificationService
+        private notificationService: NotificationService,
+        private auditLogService: AuditLogService,
     ) {}
 
     private getEncryptionKey(): string {
@@ -49,22 +48,6 @@ export class SanctionService {
             this.cachedGcmKey = crypto.scryptSync(this.getEncryptionKey(), salt, 32);
         }
         return this.cachedGcmKey;
-    }
-
-    private encrypt(text: string | null | undefined): string | null {
-        if (!text) return null;
-        try {
-            const iv = crypto.randomBytes(this.GCM_IV_LENGTH);
-            const key = this.getDerivedKeyGcm();
-            const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-            let encrypted = cipher.update(text, 'utf8', 'hex');
-            encrypted += cipher.final('hex');
-            const authTag = cipher.getAuthTag().toString('hex');
-            return `gcm:${iv.toString('hex')}:${authTag}:${encrypted}`;
-        } catch (e) {
-            this.logger.error('Sanction Şifreleme hatası', e);
-            throw new Error('Veri güvenliği ihlali: Şifreleme başarısız.');
-        }
     }
 
     private decrypt(text: string | null | undefined): string | null {
@@ -599,11 +582,12 @@ export class SanctionService {
             }
         });
 
-        await this.createLog({
+        await this.auditLogService.createLog({
             user: calistiran,
-            category: 'ANLIK_TARAMA',
-            action: mode || 'ANLIK',
-            details: `Anlık yaptırım taraması tamamlandı (Mod: ${mode}). Taranan liste kaydı: ${entities.length}, Eşleşme: ${hits.length}`
+            action: mode === 'PEP' ? 'Siyasi nüfuz sorgusu yapıldı' : 'Yaptırım sorgusu yapıldı',
+            details: `${entities.length} liste kaydı tarandı, ${hits.length} eşleşme bulundu.`,
+            targetType: 'SanctionScan',
+            targetId: screening.id,
         });
 
         return {
@@ -704,10 +688,10 @@ export class SanctionService {
             }
         });
 
-        await this.createLog({
+        await this.auditLogService.createLog({
             user: calistiran,
-            category: 'OTOMATIK_TARAMA',
-            action: tetikleyici,
+            action: 'Müşteriler yaptırım listelerinde tarandı',
+            targetType: 'SanctionScan',
             details: `Veri yükleme sonrası ${uniqueIds.length} müşteri yaptırım listelerinde tarandı; ${allMatches.length} eşleşme üretildi.`,
         });
 
@@ -784,24 +768,13 @@ export class SanctionService {
             },
         });
 
-        await this.createLog({
+        await this.auditLogService.createLog({
             user: username,
-            category: 'BEYAZ_LISTE_IPTAL',
-            action: 'REOPEN',
-            details: `Beyaz liste muafiyeti kaldırıldı (${matchId}). Gerekçe: ${cleanReason}`,
+            action: 'Muafiyet kaldırıldı, eşleşme yeniden açıldı',
+            details: `Gerekçe: ${cleanReason}`,
+            targetType: 'SanctionMatch',
+            targetId: matchId,
         });
-
-        if (typeof this.prisma.auditLog?.create === 'function') {
-            await this.prisma.auditLog.create({
-                data: {
-                    user: username,
-                    action: 'SANCTION_WHITELIST_REVOKED',
-                    targetType: 'SanctionMatch',
-                    targetId: matchId,
-                    details: JSON.stringify({ matchId, reason: cleanReason }),
-                }
-            }).catch(() => undefined);
-        }
 
         return updated;
     }
@@ -1057,24 +1030,13 @@ export class SanctionService {
             }
         });
 
-        await this.createLog({
+        await this.auditLogService.createLog({
             user: username,
-            category: 'YAPTIRIM_KARAR',
-            action: decision,
-            details: `Eşleşme No ${id} için karar verildi: ${decision}. Gerekçe: ${reason.trim()}`
+            action: decision === 'DOGRULANDI' ? 'Eşleşme doğrulandı' : 'Eşleşme yanlış bulundu',
+            details: `Gerekçe: ${reason.trim()}`,
+            targetType: 'SanctionMatch',
+            targetId: id,
         });
-
-        if (typeof this.prisma.auditLog?.create === 'function') {
-            await this.prisma.auditLog.create({
-                data: {
-                    user: username,
-                    action: `SANCTION_MATCH_${decision}`,
-                    targetType: 'SanctionMatch',
-                    targetId: id,
-                    details: JSON.stringify({ matchId: id, decision, reason: reason.trim() }),
-                }
-            }).catch(() => undefined);
-        }
 
         return match;
     }
@@ -1137,24 +1099,13 @@ export class SanctionService {
             }
         });
 
-        await this.createLog({
+        await this.auditLogService.createLog({
             user: username,
-            category: 'YAPTIRIM_KARAR',
-            action: 'Uyum Kaydı Oluşturuldu',
-            details: `Doğrulanan eşleşme (${matchId}) için 2. hat uyum eksikliği açıldı: ${code}`
+            action: 'Eşleşme için kontrol eksikliği açıldı',
+            details: `Açılan eksiklik: ${code}`,
+            targetType: 'SanctionMatch',
+            targetId: matchId,
         });
-
-        if (typeof this.prisma.auditLog?.create === 'function') {
-            await this.prisma.auditLog.create({
-                data: {
-                    user: username,
-                    action: 'SANCTION_DEFICIENCY_CREATED',
-                    targetType: 'ControlDeficiency',
-                    targetId: deficiency.id,
-                    details: JSON.stringify({ matchId, code, department: 'İç Kontrol ve Uyum Müdürlüğü' }),
-                }
-            }).catch(() => undefined);
-        }
 
         // 3. Hat Teftiş Kuruluna Salt-Okunur Combined Assurance Bildirimi
         await this.notificationService.notifyByPermission('AUDIT:PLAN_APPROVE', {
@@ -1235,11 +1186,12 @@ export class SanctionService {
             }
         });
 
-        await this.createLog({
+        await this.auditLogService.createLog({
             user: username,
-            category: 'KARA_LISTE_EKLE',
-            action: 'CREATE',
-            details: `Dahili kara listeye yeni kayıt eklendi: ${data.adSoyad.trim()} (${this.maskIdentity(data.tckn)})`
+            action: 'Kurum içi listeye kayıt eklendi',
+            targetType: 'SanctionEntity',
+            targetId: entity.id,
+            details: `${data.adSoyad.trim()} (${this.maskIdentity(data.tckn)})`
         });
 
         return entity;
@@ -1306,26 +1258,6 @@ export class SanctionService {
             baslangic: s.baslangic.toISOString().replace('T', ' ').slice(0, 16),
             sure: s.bitis ? `${((s.bitis.getTime() - s.baslangic.getTime()) / 1000).toFixed(2)}s` : 'Çalışıyor',
             calistiran: s.calistiran,
-        }));
-
-        return buildPaginatedResponse(formatted, total, page, pageSize);
-    }
-
-    async getLogs(query?: PaginationParams) {
-        const { page, pageSize, skip, take } = parsePaginationParams(query);
-        const sortBy = query?.sortBy && ALLOWED_LOG_SORT_FIELDS.includes(query.sortBy) ? query.sortBy : 'timestamp';
-        const sortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
-
-        const total = await this.prisma.sanctionLog.count();
-        const logs = await this.prisma.sanctionLog.findMany({
-            orderBy: { [sortBy]: sortDir },
-            skip,
-            take,
-        });
-
-        const formatted = logs.map((log: any) => ({
-            ...log,
-            details: this.decrypt(log.details)
         }));
 
         return buildPaginatedResponse(formatted, total, page, pageSize);
@@ -1428,24 +1360,15 @@ export class SanctionService {
             }
         });
 
-        await this.createLog({
+        await this.auditLogService.createLog({
             user: username,
-            category: 'PARAMETRE_GUNCELLE',
-            action: 'UPDATE',
-            details: `Yaptırım parametresi güncellendi (${param.ad} / ${param.kod}): ${param.deger} -> ${newDeger}`
+            action: 'Tarama parametresi güncellendi',
+            targetType: 'SanctionParameter',
+            targetId: param.id,
+            details: `${param.ad}: ${param.deger} -> ${newDeger}`
         });
 
         return updated;
     }
 
-    async createLog(data: any) {
-        return this.prisma.sanctionLog.create({
-            data: {
-                user: data.user || 'Sistem',
-                category: data.category || 'GENEL',
-                action: data.action || 'EVENT',
-                details: this.encrypt(data.details),
-            }
-        });
-    }
 }

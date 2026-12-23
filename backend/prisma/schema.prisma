@@ -754,22 +754,28 @@ model Notification {
   @@map("notification")
 }
 
+/// İşlem kayıtları. Yalnızca eklenir; özetler PrismaService içinde hesaplanır, burada elle değiştirilen satır doğrulamada ortaya çıkar.
 model AuditLog {
-  id         String   @id @default(cuid())
-  date       DateTime @default(now())
-  user       String
-  action     String
-  details    String
-  targetType String
-  targetId   String?
-  auditId    String?
-  changeData String?
-  ipAddress  String?
+  id           String   @id @default(cuid())
+  sequence     Int      @unique @default(0)
+  date         DateTime @default(now())
+  user         String
+  userId       String?
+  action       String
+  kind         String   @default("update")
+  details      String
+  targetType   String
+  targetId     String?
+  auditId      String?
+  changeData   String?
+  ipAddress    String?
   previousHash String?
-  hash       String?
+  hash         String?
 
   @@index([targetType, targetId])
+  @@index([targetType, sequence])
   @@index([auditId])
+  @@index([date])
   @@map("audit_log")
 }
 
@@ -1047,17 +1053,6 @@ model AuditExtensionRequest {
   reviewedBy  User? @relation("AuditExtReviewer", fields: [reviewedById], references: [id])
 
   @@map("audit_extension_request")
-}
-
-model SanctionLog {
-  id        String   @id @default(cuid())
-  user      String
-  category  String
-  action    String
-  details   String
-  timestamp DateTime @default(now())
-
-  @@map("sanction_log")
 }
 
 model SanctionScan {

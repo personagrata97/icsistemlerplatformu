@@ -1,6 +1,6 @@
 import { Injectable, Logger, ConflictException, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -297,15 +297,19 @@ export class AuditStaffService {
                 }
             }
 
+            const yeniRol = isAdmin && data.role ? await this.kadroRolu(data.role) : null;
+            const mevcut = yeniRol
+                ? await this.prisma.userRole.findMany({ where: { userId: id, role: { code: { in: KADRO_ROLLERI } } } })
+                : [];
+            const rolDegisiyor = yeniRol && (mevcut.length !== 1 || mevcut[0].roleId !== yeniRol.id);
+            if (rolDegisiyor && isSelfUpdate) throw new ForbiddenException('Kendi rolünüzü değiştiremezsiniz.');
+
             const updatedUser = await this.prisma.user.update({
                 where: { id },
                 data: updatePayload,
             });
 
-            // Log basic update
-            const currentUser = user || { username: 'System' };
             await this.auditLogService.createLog({
-                user: currentUser.displayName || currentUser.username || 'System',
                 action: 'Personel Güncellendi',
                 details: `Personel "${updatedUser.displayName}" (${updatedUser.username}) bilgileri güncellendi.`,
                 targetType: 'Staff',
@@ -313,25 +317,18 @@ export class AuditStaffService {
                 changeData: updatePayload
             });
 
-            // Handle Role Update if provided (yalnızca yöneticiler için)
-            if (isAdmin && data.role) {
-                const role = await this.kadroRolu(data.role);
-                const mevcut = await this.prisma.userRole.findMany({ where: { userId: id, role: { code: { in: KADRO_ROLLERI } } } });
-                if (mevcut.length !== 1 || mevcut[0].roleId !== role.id) {
-                    if (isSelfUpdate) throw new ForbiddenException('Kendi rolünüzü değiştiremezsiniz.');
-                    // Yalnızca teftiş rolü değişir; kişinin diğer modüllerdeki rolleri korunur.
-                    await this.prisma.$transaction([
-                        this.prisma.userRole.deleteMany({ where: { id: { in: mevcut.map(m => m.id) } } }),
-                        this.prisma.userRole.create({ data: { userId: id, roleId: role.id } }),
-                    ]);
-                    await this.auditLogService.createLog({
-                        user: user.displayName || user.username,
-                        action: 'Personel Rolü Değiştirildi',
-                        details: `"${updatedUser.displayName}" personelinin teftiş rolü "${role.name}" olarak değiştirildi.`,
-                        targetType: 'Staff',
-                        targetId: id,
-                    });
-                }
+            if (rolDegisiyor) {
+                // Yalnızca teftiş rolü değişir; kişinin diğer modüllerdeki rolleri korunur.
+                await this.prisma.$transaction([
+                    this.prisma.userRole.deleteMany({ where: { id: { in: mevcut.map(m => m.id) } } }),
+                    this.prisma.userRole.create({ data: { userId: id, roleId: yeniRol.id } }),
+                ]);
+                await this.auditLogService.createLog({
+                    action: 'Personel Rolü Değiştirildi',
+                    details: `"${updatedUser.displayName}" personelinin teftiş rolü "${yeniRol.name}" olarak değiştirildi.`,
+                    targetType: 'Staff',
+                    targetId: id,
+                });
             }
 
             const { passwordHash: _ph, failedLoginAttempts: _fla, lockedUntil: _lu, ...safeUpdatedUser } = updatedUser as any;

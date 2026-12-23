@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { Prisma } from '@prisma/client';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { BeyanGuncelleDto, BeyanInceleDto, BeyanOlusturDto } from './dto/independence.dto';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { yillikBeyanGerekliMi } from '../auth/guards/independence.guard';

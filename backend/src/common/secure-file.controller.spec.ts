@@ -3,7 +3,7 @@ import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SecureFileController } from './secure-file.controller';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from './logs/audit-log.service';
 import { NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
 import * as fs from 'fs';
 import { Response } from 'express';

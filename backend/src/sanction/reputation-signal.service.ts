@@ -1,3 +1,4 @@
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, Logger, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationService } from '../common/notification/notification.service';
@@ -11,7 +12,7 @@ const ALLOWED_EDD_DECISIONS = ['ISLEME_DEVAM', 'SARTLI_DEVAM', 'ISLEMI_REDDET_SI
 export class ReputationSignalService {
     private readonly logger = new Logger(ReputationSignalService.name);
 
-    constructor(private prisma: PrismaService, private notificationService: NotificationService) { }
+    constructor(private prisma: PrismaService, private notificationService: NotificationService, private auditLogService: AuditLogService) { }
 
     private maskIdentity(raw?: string | null): string {
         if (!raw) return '-';
@@ -223,22 +224,13 @@ export class ReputationSignalService {
             }
         });
 
-        if (typeof this.prisma.auditLog?.create === 'function') {
-            await this.prisma.auditLog.create({
-                data: {
-                    user: data.user,
-                    action: 'EDD_KARAR_OLUSTURULDU',
-                    targetType: 'EnhancedDueDiligence',
-                    targetId: edd.id,
-                    details: JSON.stringify({
-                        musteriId: data.musteriId,
-                        signalId: data.signalId,
-                        karar: data.karar,
-                        ustOnayGerekli,
-                    }),
-                }
-            }).catch(() => undefined);
-        }
+        await this.auditLogService.createLog({
+            user: data.user,
+            action: 'EDD_KARAR_OLUSTURULDU',
+            targetType: 'EnhancedDueDiligence',
+            targetId: edd.id,
+            details: `Müşteri ${data.musteriId}, karar: ${data.karar}${ustOnayGerekli ? ', üst yönetim onayı bekliyor' : ''}.`,
+        });
 
         if (ustOnayGerekli) {
             await Promise.allSettled([
@@ -300,23 +292,13 @@ export class ReputationSignalService {
             }).catch(() => undefined);
         }
 
-        if (typeof this.prisma.auditLog?.create === 'function') {
-            await this.prisma.auditLog.create({
-                data: {
-                    user: approver,
-                    action: `EDD_UST_ONAY_${decision}`,
-                    targetType: 'EnhancedDueDiligence',
-                    targetId: id,
-                    details: JSON.stringify({
-                        musteriId: existing.musteriId,
-                        inceleyenUser: existing.inceleyenUser,
-                        onaylayanUser: approver,
-                        decision,
-                        note: note || '',
-                    }),
-                }
-            }).catch(() => undefined);
-        }
+        await this.auditLogService.createLog({
+            user: approver,
+            action: `EDD_UST_ONAY_${decision}`,
+            targetType: 'EnhancedDueDiligence',
+            targetId: id,
+            details: `Müşteri ${existing.musteriId}${note?.trim() ? `, not: ${note.trim()}` : ''}.`,
+        });
 
         return updated;
     }

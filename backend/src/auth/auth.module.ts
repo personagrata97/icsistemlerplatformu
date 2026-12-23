@@ -8,7 +8,6 @@ import { LdapService } from './ldap.service';
 import { JwtStrategy } from './jwt.strategy';
 import { jwtConstants } from './jwt.constants';
 import { PermissionSyncService } from './permission-sync.service';
-import { AuditLogService } from '../audit/audit-log.service';
 
 @Module({
     imports: [
@@ -26,7 +25,6 @@ import { AuditLogService } from '../audit/audit-log.service';
         UserService,
         LdapService,
         JwtStrategy,
-        AuditLogService,
         PermissionSyncService,
     ],
     exports: [AuthService, UserService, LdapService, JwtModule, PassportModule],

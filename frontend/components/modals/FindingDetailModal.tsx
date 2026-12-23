@@ -9,8 +9,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Modal from '@/components/ui/Modal';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import Timeline from '@/components/ui/Timeline';
-import { formatDate, renderSmartText, formatLogDetails } from '@/lib/audit-utils';
+import HistoryTimeline from '@/components/shared/HistoryTimeline';
+import { formatDate, renderSmartText } from '@/lib/audit-utils';
 import Button from '@/components/ui/Button';
 import SectionHeader from '@/components/ui/SectionHeader';
 import StructuredText from '@/components/ui/StructuredText';
@@ -454,21 +454,7 @@ export default function FindingDetailModal({
                 ) : (
                     /* History Tab */
                     <div className="max-w-3xl mx-auto py-4">
-                        <Timeline
-                            events={finding.history?.map((record: any, index: number) => ({
-                                id: index.toString(),
-                                timestamp: record.date ? new Date(record.date).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
-                                user: record.user || 'Sistem',
-                                title: record.action || 'İşlem',
-                                actionType: record.action?.toLowerCase().includes('güncelle') ? 'update' : 'default',
-                                description: (
-                                    <div className="leading-relaxed">
-                                        {renderSmartText(formatLogDetails(record.details || record.description || ''))}
-                                    </div>
-                                )
-                            })) || []}
-                            emptyStateMessage="İşlem geçmişi bulunmuyor"
-                        />
+                        <HistoryTimeline logs={finding.history} emptyMessage="Bu bulguda henüz bir işlem yapılmamış." />
                     </div>
                 )}
             </div>

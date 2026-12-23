@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
 import { yetkileriEsitle } from './permission-sync';
 

@@ -1,3 +1,4 @@
+import type { IslemKaydi } from './logs-api';
 // import { toast } from '@/components/Toast'; // Moved to components
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -180,7 +181,7 @@ export interface Finding {
     processId?: string | null;
     riskId?: string | null;
     controlId?: string | null;
-    history?: { action: string; date: string; user?: string }[];
+    history?: IslemKaydi[];
 }
 
 export interface Workpaper {
@@ -509,36 +510,10 @@ export const buildQueryString = (params?: Record<string, any>): string => {
 };
 
 export const auditApi = {
-    // LOGS
-    getLogs: async (params?: any) => {
-        const query = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/logs${query}`, {
-            headers: getHeaders(),
-        });
-        return handleResponse(res);
-    },
-
     getAuditHistory: async (auditId: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${auditId}/history`, {
             headers: getHeaders(),
         });
-        return handleResponse(res);
-    },
-
-    verifyLogIntegrity: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/logs/verify-integrity`, {
-            headers: getHeaders(),
-            timeout: 60000, // 60 saniye (büyük log tabloları için)
-        } as any);
-        return handleResponse(res);
-    },
-
-    repairLogChain: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/logs/repair-chain`, {
-            method: 'POST',
-            headers: getHeaders(),
-            timeout: 60000, // 60 saniye (büyük log tabloları için)
-        } as any);
         return handleResponse(res);
     },
 
@@ -1511,19 +1486,6 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-
-
-    // LOGS - getLogs defined above (line ~259)
-    createLog: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/logs`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-
-
 
 
     // AUDITABLE UNITS (UNIVERSE)

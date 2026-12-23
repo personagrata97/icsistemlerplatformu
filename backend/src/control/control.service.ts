@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import {
@@ -144,7 +144,7 @@ export class ControlService {
             user: userId,
             action: 'KONTROL_TANIMI_OLUSTURULDU',
             details: `Yeni kontrol eklendi: "${item.code} - ${item.title}" (${item.department})`,
-            targetType: 'Control',
+            targetType: 'ControlItem',
             targetId: item.id
         });
 
@@ -236,8 +236,8 @@ export class ControlService {
                 user: userId,
                 action: 'OTOMATIK_KONTROL_EKSIKLIGI_OLUSTURULDU',
                 details: `Kontrol testi başarısız oldu (${data.result}). Otomatik eksiklik kaydı açıldı: "${autoDeficiency.code}" — Birim: ${control.department}`,
-                targetType: 'Control',
-                targetId: control.id
+                targetType: 'ControlDeficiency',
+                targetId: autoDeficiency.id
             });
 
             const resultLabel = data.result === 'ETKIN_DEGIL' ? 'Etkin Değil' : 'Kısmen Etkin';
@@ -254,7 +254,7 @@ export class ControlService {
             user: userId,
             action: 'KONTROL_TESTI_KAYDEDILDI',
             details: `Kontrol ${control.code} için test sonucu kaydedildi: ${data.result}`,
-            targetType: 'Control',
+            targetType: 'ControlItem',
             targetId: control.id
         });
 
@@ -326,8 +326,8 @@ export class ControlService {
             user: userId,
             action: 'KONTROL_EKSIKLIGI_MUTABAKATA_GONDERILDI',
             details: `Eksiklik kaydı "${def.code || def.id}" sorumlu birime mutabakat için gönderildi.`,
-            targetType: 'Control',
-            targetId: def.controlId
+            targetType: 'ControlDeficiency',
+            targetId: def.id
         });
 
         await this.notificationService.notifyByDepartment(def.responsibleUnit, {
@@ -369,8 +369,8 @@ export class ControlService {
             user: userId,
             action: 'MUTABAKAT_BIRIM_YANITI_GIRILDI',
             details: `Sorumlu birim yanıt verdi: ${response} — Gerekçe: ${reason}`,
-            targetType: 'Control',
-            targetId: def.controlId
+            targetType: 'ControlDeficiency',
+            targetId: def.id
         });
 
         if (def.test?.testerId) {
@@ -416,8 +416,8 @@ export class ControlService {
             user: userId,
             action: 'BIRIM_AKSIYON_PLANI_GIRILDI',
             details: `${def.code || deficiencyId} için birim aksiyon planı kaydedildi.`,
-            targetType: 'Control',
-            targetId: def.controlId
+            targetType: 'ControlDeficiency',
+            targetId: deficiencyId
         });
 
         return updated;
@@ -442,8 +442,8 @@ export class ControlService {
             user: userId,
             action: 'MUTABAKAT_KARARI_VERILDI',
             details: `İç Kontrol Müdürü mutabakat kararı verdi: ${decision}`,
-            targetType: 'Control',
-            targetId: updated.controlId
+            targetType: 'ControlDeficiency',
+            targetId: updated.id
         });
 
         return updated;
@@ -467,8 +467,8 @@ export class ControlService {
             user: userId,
             action: 'KONTROL_EKSIKLIGI_RESMEN_TEBLIG_EDILDI',
             details: `Eksiklik kaydı "${def.code || def.id}" birime resmen tebliğ edildi. Aksiyon süreci başladı.`,
-            targetType: 'Control',
-            targetId: def.controlId
+            targetType: 'ControlDeficiency',
+            targetId: def.id
         });
 
         await this.notificationService.notifyByDepartment(def.responsibleUnit, {
@@ -519,7 +519,7 @@ export class ControlService {
             user: userId,
             action: 'TEST_KANITI_YUKLENDI',
             details: `Aksiyon/Test kanıtı yüklendi: "${fileName}"`,
-            targetType: 'Control',
+            targetType: 'ControlDeficiency',
             targetId: deficiencyId
         });
 
@@ -554,7 +554,7 @@ export class ControlService {
             user: userId,
             action: 'TEST_KANITI_DEGERLENDIRILDI',
             details: `Kanıt kararı: ${approvalStatus}`,
-            targetType: 'Control',
+            targetType: 'ControlDeficiency',
             targetId: evidence.deficiencyId
         });
 
@@ -579,8 +579,8 @@ export class ControlService {
             user: userId,
             action: 'KONTROL_EKSIKLIGI_GUNCELLESTI',
             details: `Eksiklik kaydı ${def.code || id} durumu: "${def.status}" → "${status}"`,
-            targetType: 'Control',
-            targetId: def.controlId
+            targetType: 'ControlDeficiency',
+            targetId: def.id
         });
 
         return updated;
@@ -632,7 +632,7 @@ export class ControlService {
             user: userId,
             action: 'BIRIM_OZ_DEGERLENDIRMESI_GIRILDI',
             details: `${data.department} birimi ${data.period} için öz değerlendirme girdi: ${data.selfRating}`,
-            targetType: 'Control',
+            targetType: 'ControlSelfAssessment',
             targetId: data.controlId
         });
 
@@ -662,8 +662,8 @@ export class ControlService {
             user: verifierId,
             action: 'OZ_DEGERLENDIRME_DOGRULANDI',
             details: `Kontrol birimi öz değerlendirmeyi doğruladı: ${result}`,
-            targetType: 'Control',
-            targetId: updated.controlId
+            targetType: 'ControlSelfAssessment',
+            targetId: updated.id
         });
 
         return updated;
@@ -919,7 +919,7 @@ export class ControlService {
             user: actorId,
             action: 'KONTROL_KAYIT_GERI_YUKLENDI',
             details: `Çöp kutusundan kayıt geri yüklendi (${entityType}:${id})`,
-            targetType: 'Control',
+            targetType: 'ControlTrash',
             targetId: id,
         });
         return { restored: true, id, entityType };
@@ -951,7 +951,7 @@ export class ControlService {
             user: actorId,
             action: 'KONTROL_KAYIT_KALICI_SILINDI',
             details: `Çöp kutusundan kayıt kalıcı olarak silindi (${entityType}:${id})`,
-            targetType: 'Control',
+            targetType: 'ControlTrash',
             targetId: id,
         });
         return { deleted: true, id, entityType };
@@ -970,7 +970,7 @@ export class ControlService {
             user: actorId,
             action: 'KONTROL_COP_KUTUSU_BOSALTILDI',
             details: `İç Kontrol çöp kutusu boşaltıldı (${totalDeleted} kayıt kalıcı silindi).`,
-            targetType: 'Control',
+            targetType: 'ControlTrash',
             targetId: 'TRASH',
         });
         return { totalDeleted };
@@ -1117,7 +1117,7 @@ export class ControlService {
             user: userId,
             action: 'TFS_KONTROL_KUTUPHANESI_YUKLENDI',
             details: `6361 SK TFŞ kontrol kütüphanesi yüklendi (${created} yeni, ${skipped} mevcut, toplam ${TFS_6361_CONTROL_LIBRARY.length} kontrol).`,
-            targetType: 'Control',
+            targetType: 'ControlItem',
             targetId: 'TFS_LIBRARY',
         });
 
@@ -1184,7 +1184,7 @@ export class ControlService {
             user: userId,
             action: 'KONTROL_COSO_KCI_GUNCELLENDI',
             details: `${control.code} kontrolü için COSO/KCI/RCSA profili güncellendi (${nextMeta.cosoComponent} / İlke ${nextMeta.cosoPrinciple}).`,
-            targetType: 'Control',
+            targetType: 'ControlItem',
             targetId: controlId,
         });
 

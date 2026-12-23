@@ -1,13 +1,31 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { AsyncLocalStorage } from 'async_hooks';
-import { computeAuditLogHash } from './audit-log-chain.util';
+import { istekBaglami } from './request-context';
+import { degisenAlanlar, degisiklikMetni, kayitAdi, kayitIcerigi, verilenDegisiklik } from './logs/change-diff';
+import { islemTuru, KAYDI_TUTULMAYANLAR, kayitTuruAdi } from './logs/log-catalog';
+import { imzaAnahtariniDogrula, kayitOzeti, ZINCIR_BASI } from './logs/log-chain';
+
+type KayitVerisi = Prisma.AuditLogUncheckedCreateInput;
+
+const SISTEM_ADLARI = new Set(['', 'system', 'sistem', 'system_cron']);
+const BILDIRIM_SAHIBI = new Set(['ANONYMOUS', 'SYSTEM_ANONYMOUS']);
+const YAZMA_ISLEMLERI: Record<string, { islem: string; fiil: string }> = {
+    create: { islem: 'YENİ KAYIT', fiil: 'eklendi' },
+    update: { islem: 'GÜNCELLEME', fiil: 'güncellendi' },
+    delete: { islem: 'SİLME', fiil: 'silindi' },
+    upsert: { islem: 'KAYIT/GÜNCELLEME', fiil: 'kaydedildi' },
+    createMany: { islem: 'TOPLU KAYIT', fiil: 'toplu eklendi' },
+    updateMany: { islem: 'TOPLU GÜNCELLEME', fiil: 'toplu güncellendi' },
+    deleteMany: { islem: 'TOPLU SİLME', fiil: 'toplu silindi' },
+};
+const TOPLU_ORNEK = 20;
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
     private readonly logger = new Logger(PrismaService.name);
-    private logChainQueue: Promise<any> = Promise.resolve();
-    private readonly islemKayitlari = new AsyncLocalStorage<Prisma.AuditLogCreateArgs[]>();
+    private kayitSirasi: Promise<any> = Promise.resolve();
+    private readonly acikIslem = new AsyncLocalStorage<{ tx: any; bekleyenler: KayitVerisi[] }>();
 
     /**
      * Çok adımlı işlem sürerken işlem kayıtları bekletilir ve işlem onaylandıktan sonra yazılır.
@@ -15,216 +33,158 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
      */
     override async $transaction(islem: any, secenekler?: any): Promise<any> {
         if (typeof islem !== 'function') return super.$transaction(islem, secenekler);
-        const bekleyenler: Prisma.AuditLogCreateArgs[] = [];
-        const sonuc = await this.islemKayitlari.run(bekleyenler, () => super.$transaction(islem, secenekler));
-        for (const kayit of bekleyenler) {
-            await this.auditLog.create(kayit).catch(e => this.logger.error('İşlem kaydı yazılamadı:', e));
+        const bekleyenler: KayitVerisi[] = [];
+        // Prisma sorguları beklenene kadar başlamaz; bağlamın içinde beklenmezse işlem kaydı ayrı bağlantıdan yazılmaya kalkar.
+        const sonuc = await super.$transaction((tx: any) => this.acikIslem.run({ tx, bekleyenler }, async () => await islem(tx)), secenekler);
+        for (const data of bekleyenler) {
+            await this.auditLog.create({ data }).catch(e => this.logger.error('İşlem kaydı yazılamadı:', e));
         }
         return sonuc;
     }
 
     async onModuleInit() {
+        imzaAnahtariniDogrula();
         await this.$connect();
 
-        // WORM (Write Once Read Many) - Zincirleme AuditLog Middleware
-        // Paralel yazımlarda zincirin çatallanmaması için sıralı kuyruk (mutex) kullanır.
-        // AuditLog silme ve içerik değiştirme girişimleri mevzuat uyumu gereği kesinlikle engellenir.
+        // İşlem kayıtları yalnızca eklenebilir; değiştirilemez ve silinemez.
         this.$use(async (params, next) => {
-            if (params.model === 'AuditLog') {
-                if (['delete', 'deleteMany', 'updateMany', 'upsert', 'createMany'].includes(params.action)) {
-                    this.logger.error(`[WORM_VIOLATION] Denetim izi (AuditLog) yasaklı işlem engellendi: ${params.action}`);
-                    throw new Error(`WORM Politikası: Denetim izi (AuditLog) kayıtları üzerinde '${params.action}' işlemi yasaktır.`);
-                }
-                if (params.action === 'update') {
-                    const dataKeys = Object.keys(params.args?.data || {});
-                    const isHashRepairOnly = dataKeys.length > 0 && dataKeys.every((k) => k === 'hash' || k === 'previousHash');
-                    if (!isHashRepairOnly) {
-                        this.logger.error(`[WORM_VIOLATION] Denetim izi (AuditLog) içerik değiştirme girişimi engellendi.`);
-                        throw new Error('WORM Politikası: Denetim izi (AuditLog) kayıtları değiştirilemez.');
-                    }
-                }
-                if (params.action === 'create') {
-                    const runChainedWrite = async () => {
-                        try {
-                            const previousLog = await this.auditLog.findFirst({
-                                orderBy: { id: 'desc' },
-                                select: { hash: true }
-                            });
-
-                            const previousHash = previousLog?.hash || '0';
-                            const hash = computeAuditLogHash(previousHash, params.args.data || {});
-
-                            params.args.data = {
-                                ...params.args.data,
-                                previousHash,
-                                hash
-                            };
-                        } catch (e) {
-                            this.logger.error('WORM Hash hesaplama hatası:', e);
-                            throw e;
-                        }
-                        return next(params);
-                    };
-
-                    const task = this.logChainQueue.then(runChainedWrite, runChainedWrite);
-                    this.logChainQueue = task.catch(() => undefined);
-                    return task;
-                }
+            if (params.model !== 'AuditLog') return next(params);
+            if (['update', 'updateMany', 'upsert', 'delete', 'deleteMany', 'createMany'].includes(params.action)) {
+                this.logger.error(`İşlem kaydı üzerinde yasak işlem engellendi: ${params.action}`);
+                throw new Error('İşlem kayıtları değiştirilemez ve silinemez.');
             }
-            return next(params);
-        });
-        // Global CRUD Audit Trail Middleware (Merkezi İz Yönetimi)
-        this.$use(async (params, next) => {
-            const result = await next(params);
-            
-            // Eğer işlem kayıt edilecek bir CRUD işlemi ise Orijinal İşlemi bozmadan asenkron logla
-            const isCrudAction = ['create', 'update', 'delete', 'createMany', 'updateMany', 'deleteMany', 'upsert'].includes(params.action);
-            const isNotAuditLog = !['AuditLog', 'Notification', 'SanctionLog', 'RefreshToken', 'VerificationToken'].includes(params.model || ''); // Ignore noise tables
-            
-            if (isCrudAction && isNotAuditLog && params.model) {
-                try {
-                    const actionMap: Record<string, string> = {
-                        create: 'YENİ KAYIT',
-                        update: 'GÜNCELLEME',
-                        delete: 'SİLME',
-                        createMany: 'TOPLU KAYIT',
-                        updateMany: 'TOPLU GÜNCELLEME',
-                        deleteMany: 'TOPLU SİLME',
-                        upsert: 'KAYIT/GÜNCELLEME'
-                    };
+            if (params.action !== 'create') return next(params);
 
-                    const actionVerbMap: Record<string, string> = {
-                        create: 'oluşturuldu',
-                        update: 'güncellendi',
-                        delete: 'silindi',
-                        createMany: 'toplu olarak oluşturuldu',
-                        updateMany: 'toplu olarak güncellendi',
-                        deleteMany: 'toplu olarak silindi',
-                        upsert: 'kaydedildi'
-                    };
-
-                    const modelTranslator: Record<string, string> = {
-                        Audit: 'Denetim planı',
-                        Finding: 'Bulgu',
-                        Action: 'Aksiyon planı',
-                        AuditableUnit: 'Denetim birimi',
-                        Process: 'Süreç',
-                        Risk: 'Risk',
-                        Control: 'Kontrol',
-                        ControlItem: 'Kontrol envanteri',
-                        ControlTest: 'Kontrol testi',
-                        ControlDeficiency: 'Kontrol eksikliği',
-                        ControlEvidence: 'Kontrol kanıtı',
-                        ControlSelfAssessment: 'Birim öz değerlendirmesi',
-                        RiskLimit: 'Risk limiti',
-                        RiskAlert: 'Risk uyarısı',
-                        RiskAction: 'Risk aksiyonu',
-                        RiskActionEvidence: 'Risk aksiyon kanıtı',
-                        SanctionList: 'Yaptırım listesi',
-                        SanctionEntity: 'Yaptırım kaydı',
-                        SanctionMatch: 'Yaptırım eşleşmesi',
-                        SanctionParameter: 'Yaptırım parametresi',
-                        SanctionScanHistory: 'Yaptırım tarama geçmişi',
-                        ReputationSignal: 'İtibar sinyali',
-                        EddRecord: 'EDD kaydı',
-                        User: 'Kullanıcı hesabı',
-                        Role: 'Kullanıcı rolü',
-                        RolePermission: 'Rol yetkisi',
-                        UserRole: 'Kullanıcı rol ataması',
-                        Document: 'Doküman',
-                        AiDocument: 'Bilgi bankası dokümanı',
-                        CompanyDocument: 'Kurumsal mevzuat/prosedür',
-                        GovernanceConfigVersion: 'Yönetişim yapılandırması',
-                        AuditWorkpaper: 'Çalışma kağıdı',
-                        AuditSample: 'Örneklem kaydı',
-                        AuditTimesheet: 'Zaman çizelgesi',
-                        AuditTest: 'Denetim testi',
-                        AuditFollowUp: 'Bulgu takip kaydı',
-                        AuditConciliation: 'Mutabakat kaydı',
-                        EthicsReport: 'Etik bildirim',
-                        OrganizationNode: 'Organizasyon birimi',
-                        JobTitle: 'Ünvan tanımı',
-                        MultiYearAuditPlan: 'Çok yıllı denetim planı',
-                        IndependenceDeclaration: 'Bağımsızlık beyanı',
-                        QualityAssessment: 'Kalite değerlendirmesi',
-                        Questionnaire: 'Soru formu',
-                        Sample: 'Örneklem'
-                    };
-
-                    const trModel = modelTranslator[params.model as string] || params.model || 'Sistem';
-                    const verb = actionVerbMap[params.action] || 'işlem gördü';
-
-                    let targetId = params.args?.where?.id || result?.id || null;
-                    if (!targetId && params.args?.data?.id) targetId = params.args.data.id;
-                    
-                    // Veriden güncelleyen/yaratan kişiyi bulmaya çalış
-                    let actionUser = 'Sistem';
-                    if (params.args?.data?.updatedBy) actionUser = params.args.data.updatedBy;
-                    else if (params.args?.data?.createdBy) actionUser = params.args.data.createdBy;
-                    else if (params.args?.data?.userId) actionUser = params.args.data.userId;
-                    else if (params.args?.data?.deletedById) actionUser = params.args.data.deletedById;
-
-                    // KVKK / Gizlilik: Şifre, PII, token ve büyük ikili/JSON alanları loga yazmadan sansürle
-                    const redactedKeys = new Set([
-                        'password', 'passwordhash', 'token', 'refreshtoken', 'accesstoken', 'fasttracktoken',
-                        'secret', 'secretkey', 'apikey', 'pin',
-                        'tcno', 'tckn', 'tcknvkn', 'vkn', 'tc_kimlik', 'kimlikno', 'pasaportno', 'vergino',
-                        'devralantckn', 'alacaklivkntckn', 'alacakliiban',
-                        'iban', 'phone', 'phonenumber', 'telefon', 'telefonno', 'salary',
-                    ]);
-                    const omittedBlobKeys = new Set(['selectedItems', 'content', 'buffer', 'fileBuffer', 'embedding', 'rawPayload']);
-                    const sanitizeForLog = (input: any, depth = 0): any => {
-                        if (depth > 3 || input === null || input === undefined) return input;
-                        if (Array.isArray(input)) return input.length > 20 ? `[${input.length} kayıt]` : input.map(v => sanitizeForLog(v, depth + 1));
-                        if (input instanceof Date) return input.toISOString();
-                        if (typeof input !== 'object') return input;
-                        const out: Record<string, any> = {};
-                        for (const [k, v] of Object.entries(input)) {
-                            const kl = k.toLowerCase();
-                            if (omittedBlobKeys.has(k)) {
-                                out[k] = '[İÇERİK GİZLENDİ]';
-                            } else if (redactedKeys.has(kl) || kl.includes('password') || kl.includes('secret') || kl.includes('tckn') || kl.includes('iban')) {
-                                out[k] = '***';
-                            } else {
-                                out[k] = sanitizeForLog(v, depth + 1);
-                            }
-                        }
-                        return out;
-                    };
-
-                    const sanitizedData = sanitizeForLog(params.args?.data || {});
-                    let changeDataStr = params.action.includes('delete') ? null : JSON.stringify(sanitizedData);
-                    if (changeDataStr && changeDataStr.length > 4000) {
-                        changeDataStr = changeDataStr.slice(0, 3980) + '...(kısaltıldı)';
-                    }
-
-                    // AuditLog oluştur (Geçerli hashleme bu tabloda tetiklenecek WORM middleware ile kendi çalışacak)
-                    const kayit: Prisma.AuditLogCreateArgs = {
-                        data: {
-                            user: actionUser,
-                            action: actionMap[params.action] || params.action.toUpperCase(),
-                            details: `${trModel} ${verb}.`,
-                            targetType: params.model,
-
-                            targetId: targetId ? String(targetId) : null,
-                            changeData: changeDataStr !== '{}' && changeDataStr !== 'null' ? changeDataStr : null
-                        }
-                    };
-                    const bekleyenler = this.islemKayitlari.getStore();
-                    if (bekleyenler) bekleyenler.push(kayit);
-                    else await this.auditLog.create(kayit);
-                } catch (e) {
-                    this.logger.error('Global Audit Trail (CRUD Loglama) hatası:', e);
-                }
+            const data = this.kaydiHazirla(params.args.data);
+            const acik = this.acikIslem.getStore();
+            if (acik) {
+                acik.bekleyenler.push(data);
+                return data;
             }
-            
-            return result;
+            const yaz = () => this.zincireEkle(params, next, data);
+            const is = this.kayitSirasi.then(yaz, yaz);
+            this.kayitSirasi = is.catch(() => undefined);
+            return is;
         });
 
-        this.logger.log('Veritabanı bağlantısı kuruldu. Mevzuat Uyumu ve Global İz (CRUD) Middleware aktif.');
+        // Her ekleme, güncelleme ve silme, yapan kişi ve değişen alanlarla birlikte kaydedilir.
+        this.$use(async (params, next) => {
+            const yazma = YAZMA_ISLEMLERI[params.action];
+            if (!yazma || !params.model || KAYDI_TUTULMAYANLAR.has(params.model)) return next(params);
+            const once = await this.oncekiHal(params);
+            const sonuc = await next(params);
+            try {
+                const kayit = this.degisiklikKaydi(params, once, sonuc);
+                if (kayit) kayit.auditId ??= await this.bulgununDenetimi(once?.findingId ?? sonuc?.findingId);
+                if (kayit) await this.auditLog.create({ data: kayit });
+            } catch (e) {
+                this.logger.error('Değişiklik kaydı yazılamadı:', e);
+            }
+            return sonuc;
+        });
+
+        this.logger.log('Veritabanı bağlantısı kuruldu, işlem kayıtları açık.');
     }
 
     async onModuleDestroy() {
         await this.$disconnect();
+    }
+
+    /** Kullanıcı ve IP, çağıran koddan değil doğrulanmış oturumdan alınır. */
+    private kaydiHazirla(ham: any): KayitVerisi {
+        const baglam = istekBaglami();
+        const verilen = String(ham.user ?? '').trim();
+        const user = baglam?.userId ? baglam.userName
+            : BILDIRIM_SAHIBI.has(verilen) ? 'Bildirim sahibi'
+            : SISTEM_ADLARI.has(verilen.toLowerCase()) ? baglam?.userName
+            : verilen;
+        const targetType = ham.targetType || 'System';
+        return {
+            date: ham.date ? new Date(ham.date) : new Date(),
+            user: user || 'Sistem',
+            userId: baglam?.userId ?? ham.userId ?? null,
+            action: ham.action,
+            kind: ham.kind || islemTuru(ham.action, targetType),
+            details: ham.details || '',
+            targetType,
+            targetId: ham.targetId ? String(ham.targetId) : null,
+            auditId: ham.auditId ?? null,
+            changeData: ham.changeData ? degisiklikMetni(verilenDegisiklik(targetType, ham.changeData) ?? {}) : null,
+            // Etik bildirimi yapan kişinin adresi yazılmasın diye IP yalnızca oturumu olan kullanıcı ve oturum denemeleri için tutulur.
+            ipAddress: baglam?.userId || targetType === 'Auth' ? baglam?.ip ?? null : null,
+        };
+    }
+
+    /** Birden çok sunucu aynı anda yazarsa sıra numarası çakışır; çakışan kayıt yeni sırayla yeniden denenir. */
+    private async zincireEkle(params: Prisma.MiddlewareParams, next: (p: Prisma.MiddlewareParams) => Promise<any>, data: KayitVerisi) {
+        for (let deneme = 1; ; deneme++) {
+            const son = await this.auditLog.findFirst({ orderBy: { sequence: 'desc' }, select: { sequence: true, hash: true } });
+            const previousHash = son?.hash || ZINCIR_BASI;
+            const sirali = { ...data, sequence: (son?.sequence ?? 0) + 1 };
+            const hash = kayitOzeti(previousHash, sirali as any);
+            try {
+                return await next({ ...params, args: { ...params.args, data: { ...sirali, previousHash, hash } } });
+            } catch (e: any) {
+                if (e?.code !== 'P2002' || deneme >= 10) throw e;
+            }
+        }
+    }
+
+    private async oncekiHal(params: Prisma.MiddlewareParams): Promise<any> {
+        const model = params.model as string;
+        const tablo = (this.acikIslem.getStore()?.tx ?? this)[model.charAt(0).toLowerCase() + model.slice(1)];
+        try {
+            if (['update', 'delete', 'upsert'].includes(params.action)) return await tablo.findUnique({ where: params.args.where });
+            if (['updateMany', 'deleteMany'].includes(params.action)) return await tablo.findMany({ where: params.args?.where, take: TOPLU_ORNEK });
+        } catch (e) {
+            this.logger.warn(`Değişiklik öncesi kayıt okunamadı (${model}): ${(e as Error).message}`);
+        }
+        return null;
+    }
+
+    /** Bulguya bağlı kayıtlar (aksiyon, mutabakat, süre uzatma) denetimin geçmişinde de görünür. */
+    private async bulgununDenetimi(findingId?: string): Promise<string | null> {
+        if (!findingId) return null;
+        return (await (this.acikIslem.getStore()?.tx ?? this).finding.findUnique({ where: { id: findingId }, select: { auditId: true } }))?.auditId ?? null;
+    }
+
+    private degisiklikKaydi(params: Prisma.MiddlewareParams, once: any, sonuc: any): KayitVerisi | null {
+        const model = params.model as string;
+        const gonderilen = params.action === 'upsert' ? params.args.update : params.args?.data;
+        let { islem, fiil } = YAZMA_ISLEMLERI[params.action];
+        let ad = '';
+        let kaynak = sonuc;
+        let degisiklik: Record<string, any> = {};
+
+        if (params.action.endsWith('Many')) {
+            const adet = sonuc?.count ?? 0;
+            if (!adet) return null;
+            const ornekler = (once || []).map((k: any) => kayitAdi(model, k)).filter(Boolean).slice(0, 5).join(', ');
+            ad = `${adet} kayıt${ornekler ? `: ${ornekler}` : ''}`;
+            kaynak = null;
+            if (params.action === 'updateMany') degisiklik = kayitIcerigi(model, gonderilen);
+        } else if (params.action === 'delete') {
+            kaynak = { ...sonuc, ...once };
+            degisiklik = kayitIcerigi(model, kaynak);
+        } else if (params.action === 'create' || (params.action === 'upsert' && !once)) {
+            ({ islem, fiil } = YAZMA_ISLEMLERI.create);
+            degisiklik = kayitIcerigi(model, { ...(params.action === 'create' ? params.args.data : params.args.create), ...sonuc });
+        } else {
+            ({ islem, fiil } = YAZMA_ISLEMLERI.update);
+            kaynak = { ...once, ...sonuc };
+            degisiklik = degisenAlanlar(model, once, sonuc, gonderilen);
+            if (once && !Object.keys(degisiklik).length) return null;
+        }
+        ad ||= kayitAdi(model, kaynak);
+        const targetId = kaynak?.id ?? params.args?.where?.id ?? null;
+        return {
+            user: '',
+            action: islem,
+            details: `${kayitTuruAdi(model)} ${fiil}${ad ? ` (${ad})` : ''}.`,
+            targetType: model,
+            targetId: targetId ? String(targetId) : null,
+            auditId: model === 'Audit' ? targetId : kaynak?.auditId ?? null,
+            changeData: degisiklikMetni(degisiklik),
+        };
     }
 }

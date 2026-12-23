@@ -7,7 +7,7 @@ import {
     Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { IndependenceService } from '../audit/independence.service';
 import { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { NotificationService } from '../common/notification/notification.service';
@@ -1412,7 +1412,7 @@ export class ProfileService {
             user: reqUser.displayName || reqUser.username,
             action: 'Kişisel Efor Kaydı Eklendi',
             details: `${data.date} tarihinde ${hrs} saat "${data.activityType}" eforu kaydedildi.`,
-            targetType: 'Timesheet',
+            targetType: 'AuditTimesheet',
             targetId: entry.id,
         });
         return { ...entry, hours: Number(entry.hours) };
@@ -1443,7 +1443,7 @@ export class ProfileService {
             user: reqUser.displayName || reqUser.username,
             action: 'Efor Kaydı Onaya Gönderildi',
             details: `${entry.date} tarihli ${entry.hours} saatlik "${entry.activityType}" eforu yönetici onayına sunuldu.`,
-            targetType: 'Timesheet',
+            targetType: 'AuditTimesheet',
             targetId: id,
         });
         await this.notifyManagers(reqUser, {

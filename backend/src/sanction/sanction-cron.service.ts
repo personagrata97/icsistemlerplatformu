@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { ZamanlanmisGorev } from '../common/request-context';
 import { SanctionService } from './sanction.service';
 import { SanctionImportService } from './sanction-import.service';
 import { NotificationService } from '../common/notification/notification.service';
@@ -16,7 +16,7 @@ export class SanctionCronService {
     ) {}
 
     // Daily Cron Job execution (06:00 AM every day)
-    @Cron('0 6 * * *', { name: 'daily-sanction-sync-and-screen' })
+    @ZamanlanmisGorev('0 6 * * *', 'Günlük yaptırım taraması')
     async handleDailySanctionCron(): Promise<any> {
         if (this.isRunning) {
             this.logger.warn('Yaptırım cron taraması zaten devam ediyor, çakışma engellendi.');

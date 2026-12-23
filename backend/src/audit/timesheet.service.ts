@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 
@@ -77,7 +77,7 @@ export class TimesheetService {
             user: userName,
             action: 'Efor Kaydı Eklendi',
             details: `${data.hours} saat efor (${data.activityType}) eklendi.`,
-            targetType: 'Timesheet',
+            targetType: 'AuditTimesheet',
             targetId: result.id,
             auditId: result.auditId
         });
@@ -113,7 +113,7 @@ export class TimesheetService {
             user: userName,
             action: 'Efor Kaydı Güncellendi',
             details: `Efor kaydı (ID: ${id}) düzenlendi.`,
-            targetType: 'Timesheet',
+            targetType: 'AuditTimesheet',
             targetId: id,
             auditId: updated.auditId
         });
@@ -143,7 +143,7 @@ export class TimesheetService {
             user: userName,
             action: 'Efor Kaydı Silindi',
             details: `Efor kaydı (ID: ${id}) silindi.`,
-            targetType: 'Timesheet',
+            targetType: 'AuditTimesheet',
             targetId: id,
             auditId: entry.auditId
         });
@@ -185,7 +185,7 @@ export class TimesheetService {
                 user: userName,
                 action: 'Efor Onaya Gönderildi',
                 details: `${weekStart} haftasına ait ${result.count} efor kaydı onaya gönderildi.`,
-                targetType: 'Timesheet',
+                targetType: 'AuditTimesheet',
                 targetId: userId // Toplu işlem olduğu için user ID'yi hedef yapıyoruz
             });
         }
@@ -219,7 +219,7 @@ export class TimesheetService {
                 user: approverName,
                 action: 'Efor Onaylandı',
                 details: `${result.count} adet efor kaydı onaylandı.`,
-                targetType: 'Timesheet',
+                targetType: 'AuditTimesheet',
                 targetId: approverId // Toplu işlem
             });
         }
@@ -253,7 +253,7 @@ export class TimesheetService {
             user: approverName,
             action: 'Efor Reddedildi',
             details: `Efor kaydı (ID: ${entryId}) reddedildi. Red sebebi: ${reason}`,
-            targetType: 'Timesheet',
+            targetType: 'AuditTimesheet',
             targetId: entryId
         });
         return updated;

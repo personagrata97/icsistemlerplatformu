@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotificationController } from './notification.controller';
 import { NotificationService } from './notification.service';
-import { AuditLogService } from '../../audit/audit-log.service';
+import { AuditLogService } from '../logs/audit-log.service';
 
 describe('NotificationController', () => {
   let controller: NotificationController;

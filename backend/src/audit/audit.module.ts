@@ -28,7 +28,6 @@ import { EmailModule } from '../email/email.module';
 import { PharosModule } from '../pharos/pharos.module';
 import { FindingService } from './finding.service';
 import { AuditTrashService } from './audit-trash.service';
-import { AuditLogService } from './audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { RiskEngineModule } from '../risk-engine/risk-engine.module';
 import { AuditStaffService } from './audit-staff.service';
@@ -92,7 +91,6 @@ import { CompanyDocumentService } from './company-document.service';
         EscalationService,
         FindingService,
         AuditTrashService,
-        AuditLogService,
         AuditRiskService,
         CommunicationService,
         AuditStaffService,
@@ -104,6 +102,6 @@ import { CompanyDocumentService } from './company-document.service';
         EvidenceService,
         CompanyDocumentService,
     ],
-    exports: [IndependenceService, AuditService, FindingService, AuditTrashService, AuditLogService, AuditRiskService, PdfReportService, WordReportService, PartialReportService, EvidenceService, CompanyDocumentService],
+    exports: [IndependenceService, AuditService, FindingService, AuditTrashService, AuditRiskService, PdfReportService, WordReportService, PartialReportService, EvidenceService, CompanyDocumentService],
 })
 export class AuditModule { }

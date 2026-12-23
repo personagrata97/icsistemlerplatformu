@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { QualityService } from './quality.service';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 
 describe('QualityService IIA QAIP', () => {
     let service: QualityService;

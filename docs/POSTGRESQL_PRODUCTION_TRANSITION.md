@@ -18,6 +18,7 @@ Bu kılavuz, Pharos İç Sistemler Platformu'nun (İç Denetim, İç Kontrol, Ri
 - `NODE_ENV=production`
 - `JWT_SECRET`: En az 64 bayt kriptografik rastgele anahtar (`openssl rand -hex 64`)
 - `ENCRYPTION_KEY`: En az 32 bayt AES-256-GCM anahtarı (`openssl rand -hex 32`)
+- `LOG_SIGNING_KEY`: En az 32 bayt işlem kaydı imza anahtarı, `JWT_SECRET` ile aynı olamaz (`openssl rand -hex 32`)
 - `ENCRYPTION_SALT`: Ortama özel KDF tuz değeri (`openssl rand -hex 16`)
 - `ALLOWED_ORIGINS`: Yalnızca kurumsal alan adları (`https://icsistemler.emlakkatilimtfs.com.tr`)
 - `PHAROS_ALLOW_REMOTE_MODELS=false`: Kurum dışı model indirmeyi kapalı tutun (hava boşluklu / air-gapped TFŞ uyumu).

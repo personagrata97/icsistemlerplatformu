@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { ZamanlanmisGorev } from '../common/request-context';
+import { CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationService } from '../common/notification/notification.service';
 
@@ -12,7 +13,7 @@ export class ControlCronService {
     private readonly notificationService: NotificationService,
   ) {}
 
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  @ZamanlanmisGorev(CronExpression.EVERY_DAY_AT_MIDNIGHT, 'Kontrol eksikliği termin takibi')
   async checkDeficiencyDeadlines() {
     this.logger.log('Checking control deficiency deadlines...');
     const now = new Date();

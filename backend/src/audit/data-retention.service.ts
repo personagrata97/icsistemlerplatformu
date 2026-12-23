@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { ZamanlanmisGorev } from '../common/request-context';
+import { CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
 
 @Injectable()
@@ -9,7 +10,7 @@ export class DataRetentionService {
     constructor(private prisma: PrismaService) { }
 
     // Her gece yarısı çalışarak süresi dolmuş veya soft-delete edilmiş verileri fiziksel olarak anonimleştirir/siler
-    @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+    @ZamanlanmisGorev(CronExpression.EVERY_DAY_AT_MIDNIGHT, 'Kişisel veri temizliği')
     async handleDataRetention() {
         this.logger.log('KVKK Data Retention cron job started.');
         try {

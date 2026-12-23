@@ -51,6 +51,14 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
   - Denetim planı: onaylayanı ve onay zamanını sunucu yazar; imzalı belge yoksa onaylanmaz; onaylı planı yalnızca onay yetkisi olan değiştirir veya siler.
   - İç kontrol eksikliğini yalnızca karar yetkisi olan kapatır.
   - Özgeçmiş ayrıntısı kişinin kendisine ve ekip yöneticilerine açıktır.
+- **G-14: İşlem kayıtları:**
+  - Bütün modüllerin kayıtları tek tabloda ve tek uçtadır: `GET /logs?module=`. Her modülün kaydını yalnızca o modülün `LOG_VIEW` yetkisi olan görür; arama, süzme, sıralama ve sayfalama sunucuda yapılır. Ekranların tamamı `ModuleLogsPage`, bir kaydın geçmişi `HistoryTimeline` bileşenidir.
+  - Kaydı yalnızca sunucu yazar; tarayıcıdan kayıt metni gönderilen uçlar ve çağrılar kaldırıldı. Kullanıcı ve IP adresi doğrulanmış oturumdan alınır; zamanlanmış görevler görev adıyla yazılır.
+  - Değişen alanlar eski ve yeni değeriyle, Türkçe adıyla görünür (`common/logs/log-fields.ts`). Parola, TCKN, telefon, maaş gibi alanların değeri kayda girmez.
+  - Kayıtlar değiştirilemez ve silinemez; her kayıt bir öncekine `LOG_SIGNING_KEY` ile imzalanarak bağlanır. "Kayıt Bütünlüğü" kartı zinciri doğrular. Sınırı: en sondaki kayıtların veritabanından silinmesi zincirden anlaşılmaz; canlıda uygulamanın veritabanı kullanıcısına bu tabloda güncelleme ve silme izni verilmemelidir.
+  - Rol ve yetki değişiklikleri yetki adlarıyla, risk veri yüklemeleri dosya adı ve kayıt sayısıyla, senaryo hesaplamaları senaryo adlarıyla yazılır.
+  - Yaptırım modülünün ayrı kayıt tablosu (`sanction_log`) kaldırıldı. Eski veritabanı `backend/scripts/veritabani-guncelle.js` ile güncellenir.
+- **G-15 (sağlık ucu):** Oturumsuz erişilen `/health` ve `/health/ready` yalnızca çalışma ve veritabanı durumunu söyler; yapılandırma, sürüm ya da kayıt sayısı vermez.
 
 **Menü kuralı:** Bir sayfaya "menüde yok" demeden önce üst çubuk, sekmeler, sayfa içi bağlantılar ve git geçmişi taranır. Bilerek başka yerden açılan sayfa menüye eklenmez.
 
@@ -61,7 +69,8 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - T-06 ile çalışan akışa eklenecek kurallar (kaldırılan kopyada vardı, `finding.service.ts` içinde yok): onaya gönderirken kök neden ve öneri zorunlu; mutabık kalınmadıysa gerekçe zorunlu; iptalde kapanış notu zorunlu; tekerrürde önceki bulgu ve açıklama zorunlu; bulgu kodu çakışırsa yeniden deneme.
 - T-06: `updateFinding` risk kabulü alanlarını (`isRiskAccepted`, gerekçe) düzenleme yetkisiyle kabul ediyor; risk kabulü yalnızca kendi ucundan yapılmalı. Risk kabul belgesinin dosya adı da temizlenmeden yazılıyor.
 - Silinmiş personeli listeleme ve geri yükleme yöntemleri (`audit-staff.service.ts`) hiçbir uca bağlı değil; Ayarlar incelemesinde ya bağlanacak ya kaldırılacak.
-- G-14: İç kontrol ve risk işlem kayıtları ekranı teftişin ucunu çağırdığı için yetki hatası veriyor; sayfalama ve arama da çalışmıyor. Sıradaki madde.
+- Docker kurulumu PostgreSQL tablolarını `db push` ile oluşturur; geçiş dosyaları SQLite içindir. MS SQL'e geçişte (Faz 12) geçişler hedef veritabanı için yeniden üretilecek, uzun kayıt alanları `NVarChar(Max)` olacak.
+- Bulgu ayrıntı sayfasında eklenen dosyalar sunucuda tutulmuyor, sayfa yenilenince kayboluyor (T-06).
 - `alert.controller.ts` ve `control.controller.ts` içindeki birim kullanıcısı dalları artık çalışmıyor (birim yalnızca portalı kullanır); G-06 ile kaldırılacak. Birim adına yanıt giren eski uçlar da (`unit-response`) o maddede değerlendirilecek.
 - `DocumentHistoryModal` ve `lib/risk-api.ts` içindeki `submitUnitResponse` hiçbir yerden çağrılmıyor.
 - Sayfalarda iç içe iki `<main>` öğesi var (`LayoutWrapper` ve `ModuleShell`); ekran okuyucu için teke indirilecek (Faz 3).

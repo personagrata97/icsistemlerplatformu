@@ -5,7 +5,7 @@ import { MasakService } from './masak.service';
 import { SanctionImportService } from './sanction-import.service';
 import { SanctionCronService } from './sanction-cron.service';
 import { ReputationSignalService } from './reputation-signal.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 
 describe('SanctionController', () => {
     let controller: SanctionController;
@@ -13,8 +13,6 @@ describe('SanctionController', () => {
     let masakService: MasakService;
 
     const mockSanctionService = {
-        getLogs: jest.fn(),
-        createLog: jest.fn(),
         getDashboardStats: jest.fn(),
         getMatches: jest.fn(),
     };
@@ -60,31 +58,6 @@ describe('SanctionController', () => {
 
     it('should be defined', () => {
         expect(controller).toBeDefined();
-    });
-
-    describe('getLogs', () => {
-        it('should call sanctionService.getLogs and return value', async () => {
-            const mockLogs = [{ id: 1, user: 'admin', action: 'scan', details: 'info' }];
-            mockSanctionService.getLogs.mockResolvedValue(mockLogs);
-
-            const result = await controller.getLogs();
-
-            expect(sanctionService.getLogs).toHaveBeenCalledTimes(1);
-            expect(result).toBe(mockLogs);
-        });
-    });
-
-    describe('createLog', () => {
-        it('should call sanctionService.createLog with body and return value', async () => {
-            const mockBody = { user: 'admin', category: 'MASAK', action: 'CREATE', details: 'desc' };
-            const mockCreated = { id: 1, ...mockBody };
-            mockSanctionService.createLog.mockResolvedValue(mockCreated);
-
-            const result = await controller.createLog(mockBody);
-
-            expect(sanctionService.createLog).toHaveBeenCalledWith(mockBody);
-            expect(result).toBe(mockCreated);
-        });
     });
 
     describe('scanMasak', () => {

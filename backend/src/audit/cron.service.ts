@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { ZamanlanmisGorev } from '../common/request-context';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../email/email.service';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
@@ -15,7 +15,7 @@ export class CronService {
         private readonly riskEngineService: RiskEngineService
     ) { }
 
-    @Cron('0 9 * * *') // Her gün sabah 09:00'da çalışır
+    @ZamanlanmisGorev('0 9 * * *', 'Bulgu takibi') // Her gün sabah 09:00'da çalışır
     async handleCron() {
         this.logger.log('Follow-up CronJob başliyor: Vadesi yaklaşan ve geciken bulgular kontrol ediliyor...');
 
@@ -184,7 +184,7 @@ export class CronService {
     // HAFTALIK RİSK TARAMASI (Risk Motoru → Denetim Planı Entegrasyonu)
     // Her Pazartesi sabah 08:00'da çalışır
     // ============================================
-    @Cron('0 8 * * 1')
+    @ZamanlanmisGorev('0 8 * * 1', 'Haftalık risk taraması')
     async handleWeeklyRiskScan() {
         this.logger.log('Haftalık Risk Taraması başlıyor: Tasarruf Finansmanı KPI değerleri kontrol ediliyor...');
 
@@ -208,15 +208,8 @@ export class CronService {
                 await this.prisma.auditLog.create({
                     data: {
                         action: 'RISK_ERKEN_UYARI',
-                        details: JSON.stringify({
-                            kpiKodu: kpi.kpi_kodu,
-                            aciklama: kpiAciklama,
-                            deger: kpi.deger,
-                            seviye: kpi.risk_seviyesi,
-                            tarih: new Date().toISOString(),
-                            mesaj: `${kpiAciklama} göstergesi kritik seviyeye ulaştı (Değer: ${kpi.deger}). Denetim planlamasında önceliklendirme yapılması önerilir.`
-                        }),
-                        targetType: 'RiskKPI',
+                        details: `${kpiAciklama} göstergesi kritik seviyede (değer: ${kpi.deger}).`,
+                        targetType: 'RiskKpi',
                         targetId: kpi.kpi_kodu,
                         user: 'SYSTEM'
                     }

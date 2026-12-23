@@ -1,3 +1,4 @@
+import { GoruntulemeKaydi } from '../common/interceptors/access-log.interceptor';
 import { Controller, Get, Post, Body, Param, Put, Delete, UseGuards, Request, UseInterceptors, UploadedFile, Res, NotFoundException, Req, Logger, ParseFilePipeBuilder, HttpStatus, Query } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
@@ -6,7 +7,7 @@ import { AuditStaffService } from './audit-staff.service';
 import { ReportGeneratorService } from './report-generator.service';
 import { FindingService } from './finding.service';
 import { AuditTrashService } from './audit-trash.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -141,13 +142,8 @@ export class AuditController {
     }
 
 
-    @Get('logs')
-    @RequirePermissions('AUDIT:LOG_VIEW')
-    async getLogs() {
-        return this.auditService.getLogs();
-    }
-
     @Get('audits/:id')
+    @GoruntulemeKaydi('Audit')
     @RequirePermissions('AUDIT:VIEW')
     async getAudit(@Param('id') id: string, @Request() req: any) {
         return this.auditService.getAudit(id, req.user);
@@ -334,6 +330,7 @@ export class AuditController {
     }
 
     @Get('findings/:id')
+    @GoruntulemeKaydi('Finding')
     @RequirePermissions('AUDIT:VIEW')
     async getFinding(@Param('id') id: string, @Request() req: any) {
         return this.findingService.getFinding(id, req.user);
@@ -452,34 +449,6 @@ export class AuditController {
     @RequirePermissions('AUDIT:FINDING_APPROVE')
     async handleExtensionRequest(@Param('id') id: string, @Body() data: { status: string, notes: string }, @Request() req: any) {
         return this.findingService.handleExtensionRequest(id, data.status, data.notes, req.user);
-    }
-
-    // LOGS
-
-
-    @Post('logs')
-    @RequirePermissions('AUDIT:EDIT')
-    async createLog(@Body() data: any, @Req() req: any) {
-        // WORM Spoofing engeli: aktör kimliği ve IP her zaman sunucu oturumundan alınır
-        const actorName = req.user?.displayName || req.user?.username || req.user?.id || 'Bilinmeyen';
-        return this.auditLogService.createLog({
-            ...data,
-            user: actorName,
-            ipAddress: req.ip,
-        });
-    }
-
-    @Get('logs/verify-integrity')
-    @RequirePermissions('AUDIT:LOG_VIEW', 'CONTROL:LOG_VIEW', 'RISK:LOG_VIEW', 'SANCTION:LOG_VIEW', 'ADMIN:LOG_VIEW')
-    async verifyLogIntegrity() {
-        return this.auditLogService.verifyLogIntegrity();
-    }
-
-    @Post('logs/repair-chain')
-    @RequirePermissions('ADMIN:LOG_VIEW')
-    async repairLogChain(@Req() req: any) {
-        const actorName = req.user?.displayName || req.user?.username || req.user?.id || 'Sistem Yöneticisi';
-        return this.auditLogService.repairLogChain(actorName);
     }
 
     // STAFF
@@ -835,6 +804,7 @@ export class AuditController {
     @BeyanAranmaz()
     @BirimeAcik()
     @Get('staff/:id/profile')
+    @GoruntulemeKaydi('Staff')
     @OturumYeterli()
     async getStaffProfile(@Param('id') id: string, @Req() req: any) { return this.auditStaffService.getStaffProfile(id, req.user); }
 

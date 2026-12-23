@@ -1,6 +1,7 @@
 import { Injectable, ExecutionContext } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
+import { baglamaKullaniciEkle } from '../../common/request-context';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 @Injectable()
@@ -18,5 +19,12 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
             return true;
         }
         return super.canActivate(context);
+    }
+
+    /** Oturumu doğrulanan kullanıcı istek bağlamına eklenir; işlem kayıtları yapan kişiyi buradan alır. */
+    handleRequest<T = any>(err: any, user: any, info: any, context: ExecutionContext): T {
+        const dogrulanan = super.handleRequest<T>(err, user, info, context);
+        baglamaKullaniciEkle(dogrulanan as any);
+        return dogrulanan;
     }
 }

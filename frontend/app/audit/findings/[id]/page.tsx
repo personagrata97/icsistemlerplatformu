@@ -11,7 +11,7 @@ import Link from 'next/link';
 import {
     ArrowLeft, Check, Send, Eye, Download, Save, Upload, RefreshCw, Plus,
     History, ChevronDown, AlertCircle, ClipboardList, Paperclip, Calendar,
-    FileText, Edit2, Trash2, X, User, Clock, CheckCircle, XCircle, RotateCcw,
+    FileText, Edit2, Trash2, X, User, CheckCircle, XCircle, RotateCcw,
     MessageSquare, Mail, RotateCw, ExternalLink, Sparkles, BookOpen, Lightbulb, FileCheck
 } from 'lucide-react';
 import FindingEvidenceTab from '@/components/audit/finding/FindingEvidenceTab';
@@ -37,6 +37,8 @@ import ConfirmModal from '@/components/ConfirmModal';
 import FormInput from "@/components/ui/FormInput";
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import Alert from '@/components/ui/Alert';
+import HistoryTimeline from '@/components/shared/HistoryTimeline';
+import type { IslemKaydi } from '@/lib/logs-api';
 import SectionCard from '@/components/ui/SectionCard';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
@@ -58,19 +60,9 @@ interface Finding {
     rejectionNote?: string;
     lastEditedAt?: string;
     createdAt?: string;
-    processHistory?: ProcessLog[];
+    history?: IslemKaydi[];
     attachments?: Attachment[];
     auditTest?: { id: string; title: string; description?: string; status?: string } | null;
-}
-
-interface ProcessLog {
-    id: string;
-    action: string;
-    user: string;
-    date: string;
-    note?: string;
-    fromStatus?: string;
-    toStatus?: string;
 }
 
 interface Attachment {
@@ -128,7 +120,6 @@ function FindingDetailPageContent() {
     const [loading, setLoading] = useState(true);
 
     // UI States
-    const [showHistory, setShowHistory] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [showNoteModal, setShowNoteModal] = useState(false);
     const [showAttachmentModal, setShowAttachmentModal] = useState(false);
@@ -195,43 +186,6 @@ function FindingDetailPageContent() {
         }
     };
 
-    // Add process log
-    const addProcessLog = async (action: string, note?: string, fromStatus?: string, toStatus?: string) => {
-        if (!finding) return;
-
-        const newLog: ProcessLog = {
-            id: Date.now().toString(),
-            action,
-            user: user?.displayName || 'Sistem',
-            date: new Date().toISOString(),
-            note,
-            fromStatus,
-            toStatus
-        };
-
-        const updatedHistory = [...(finding.processHistory || []), newLog];
-
-        try {
-            await auditApi.updateFinding(findingId, {
-                processHistory: JSON.stringify(updatedHistory),
-                lastEditedAt: new Date().toISOString()
-            });
-
-            // Also create a log entry
-            await auditApi.createLog({
-                action,
-                details: note || `${fromStatus} -> ${toStatus}`,
-                targetType: 'Finding',
-                targetId: findingId,
-                user: user?.displayName || 'Sistem'
-            });
-
-            setFinding(prev => prev ? { ...prev, processHistory: updatedHistory } : null);
-        } catch (error) {
-            console.error('Failed to add process log:', error);
-        }
-    };
-
     // Handle status change
     const handleStatusChange = async (transition: any) => {
         if (!finding) return;
@@ -261,13 +215,6 @@ function FindingDetailPageContent() {
                 await auditApi.updateFinding(findingId, { status: newStatus });
             }
 
-            await addProcessLog(
-                transition.label,
-                undefined,
-                oldStatus,
-                newStatus
-            );
-
             await loadData();
             showToast(`Bulgu durumu "${newStatus}" olarak güncellendi`, 'success');
         } catch (error: any) {
@@ -294,13 +241,6 @@ function FindingDetailPageContent() {
                 });
             }
 
-            await addProcessLog(
-                pendingTransition.label,
-                actionNote,
-                oldStatus,
-                newStatus
-            );
-
             await loadData();
             showToast(`Bulgu durumu "${newStatus}" olarak güncellendi`, 'success');
 
@@ -321,8 +261,6 @@ function FindingDetailPageContent() {
                 ...editForm,
                 lastEditedAt: new Date().toISOString()
             });
-
-            await addProcessLog('Bulgu Güncellendi', 'Bulgu bilgileri düzenlendi');
 
             setFinding(prev => prev ? { ...prev, ...editForm } : null);
             setIsEditing(false);
@@ -354,8 +292,6 @@ function FindingDetailPageContent() {
                 attachments: JSON.stringify(updatedAttachments)
             });
 
-            await addProcessLog('Dosya Eklendi', attachment.name);
-
             setFinding(prev => prev ? { ...prev, attachments: updatedAttachments } : null);
             setShowAttachmentModal(false);
             setNewAttachment(null);
@@ -381,7 +317,6 @@ function FindingDetailPageContent() {
             await auditApi.updateFinding(findingId, {
                 attachments: JSON.stringify(updatedAttachments)
             });
-            await addProcessLog('Dosya Silindi', att.name);
             setFinding(prev => prev ? { ...prev, attachments: updatedAttachments } : null);
             showToast('Dosya kaydı kaldırıldı', 'success');
         } catch (error) {
@@ -512,9 +447,6 @@ function FindingDetailPageContent() {
 
     const currentStepIndex = getCurrentStepIndex();
     const transitions = getTransitions();
-    const processHistory = typeof finding.processHistory === 'string'
-        ? JSON.parse(finding.processHistory)
-        : (finding.processHistory || []);
     const attachments = typeof finding.attachments === 'string'
         ? JSON.parse(finding.attachments)
         : (finding.attachments || []);
@@ -870,58 +802,8 @@ function FindingDetailPageContent() {
                             )}
                         </SectionCard>
 
-                        {/* Process History */}
-                        <SectionCard
-                            title={`Süreç ve Denetim İzi (${processHistory.length})`}
-                            icon={<History size={16} />}
-                            compact
-                            actions={
-                                <div className="text-xs text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded font-semibold">Salt Okunur Denetim İzi</div>
-                            }
-                        >
-                            <div className="relative">
-                                <div className="absolute left-[15px] top-0 bottom-0 w-0.5 bg-gray-100" />
-                                <div className="space-y-6">
-                                    {processHistory.length > 0 ? processHistory.slice().reverse().map((log: ProcessLog) => (
-                                        <div key={log.id} className="relative flex gap-6 pl-[32px]">
-                                            <div className="absolute left-0 w-8 h-8 rounded-full bg-white border-2 border-primary flex items-center justify-center z-10 shadow-sm">
-                                                <div className="w-2 h-2 rounded-full bg-primary" />
-                                            </div>
-                                            <div className="flex-1 bg-gray-50/80 rounded-xl p-4 border border-gray-100 relative group hover:bg-white hover:shadow-md transition-all">
-                                                <div className="flex justify-between items-start mb-2">
-                                                    <span className="font-bold text-sm text-gray-800">{log.action}</span>
-                                                    <span className="text-[10px] font-medium bg-gray-100 text-gray-500 px-2 py-0.5 rounded flex items-center gap-1">
-                                                        <Clock size={10} /> {formatDate(log.date)}
-                                                    </span>
-                                                </div>
-                                                {log.fromStatus && log.toStatus && (
-                                                    <div className="flex items-center gap-2 mb-2 p-1.5 bg-white/50 rounded-lg inline-flex border border-gray-100">
-                                                        <StatusBadge value={log.fromStatus} type="status" size="sm" />
-                                                        <ArrowLeft size={12} className="text-gray-300 rotate-180" />
-                                                        <StatusBadge value={log.toStatus} type="status" size="sm" />
-                                                    </div>
-                                                )}
-                                                {log.note && (
-                                                    <div className="bg-white p-3 rounded-lg border border-gray-100 mb-2">
-                                                        <p className="text-xs text-gray-600 leading-relaxed">"{log.note}"</p>
-                                                    </div>
-                                                )}
-                                                <div className="flex items-center gap-1.5 text-[10px] text-gray-400">
-                                                    <User size={10} />
-                                                    <span className="font-medium">{log.user}</span>
-                                                    <span>•</span>
-                                                    <span>{new Date(log.date).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )) : (
-                                        <div className="py-8 text-center text-gray-400">
-                                            <History size={32} className="mx-auto mb-2 opacity-20" />
-                                            <p className="text-sm italic">Henüz işlem geçmişi bulunmuyor.</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
+                        <SectionCard title="Süreç Geçmişi" icon={<History size={16} />} compact>
+                            <HistoryTimeline logs={finding.history} emptyMessage="Bu bulguda henüz bir işlem yapılmamış." />
                         </SectionCard>
                     </div>
                 )}

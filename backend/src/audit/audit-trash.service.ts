@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 
@@ -93,7 +93,7 @@ export class AuditTrashService {
         await this.auditLogService.createLog({
             user: userName,
             action: 'Denetim Kalıcı Silindi',
-            details: `Denetim "${audit.auditCode || audit.title || id}" ve tüm ilişkili verileri (bulgular, çalışma kâğıtları, testler) kalıcı olarak silindi. GERİ ALINAMAZ.`,
+            details: `Denetim "${audit.auditCode || audit.title || id}" ve tüm ilişkili verileri (bulgular, çalışma kâğıtları, testler) kalıcı olarak silindi.`,
             targetType: 'Audit',
             targetId: id,
             changeData: JSON.stringify({ auditCode: audit.auditCode, title: audit.title, department: audit.department, status: audit.status })
@@ -121,7 +121,7 @@ export class AuditTrashService {
         await this.auditLogService.createLog({
             user: userName,
             action: 'Bulgu Kalıcı Silindi',
-            details: `Bulgu "${finding.code || finding.title || id}" ve tüm ilişkili verileri (takipler, uzatma talepleri, mutabakat kayıtları) kalıcı olarak silindi. GERİ ALINAMAZ.`,
+            details: `Bulgu "${finding.code || finding.title || id}" ve tüm ilişkili verileri (takipler, uzatma talepleri, mutabakat kayıtları) kalıcı olarak silindi.`,
             targetType: 'Finding',
             targetId: id,
             changeData: JSON.stringify({ code: finding.code, title: finding.title, risk: finding.risk, department: finding.department })
@@ -157,8 +157,8 @@ export class AuditTrashService {
             await this.auditLogService.createLog({
                 user: userName,
                 action: 'Çöp Kutusu Boşaltıldı',
-                details: `Çöp kutusu boşaltıldı. Kalıcı olarak silinen: ${auditIds.length} denetim, ${findingIds.length} bulgu (mühürlü kayıtlar korundu). GERİ ALINAMAZ.`,
-                targetType: 'System',
+                details: `Çöp kutusu boşaltıldı. Kalıcı olarak silinen: ${auditIds.length} denetim, ${findingIds.length} bulgu (mühürlü kayıtlar korundu).`,
+                targetType: 'Audit',
                 targetId: 'TRASH_EMPTY'
             });
         }

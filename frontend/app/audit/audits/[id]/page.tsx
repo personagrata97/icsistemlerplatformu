@@ -54,6 +54,7 @@ import AuditOverviewTab from '@/components/audit/detail/AuditOverviewTab';
 import AuditFindingsTab from '@/components/audit/detail/AuditFindingsTab';
 import AuditAttachmentsTab from '@/components/audit/detail/AuditAttachmentsTab';
 import AuditTeamTab from '@/components/audit/detail/AuditTeamTab';
+import type { IslemKaydi } from '@/lib/logs-api';
 import AuditHistoryTab from '@/components/audit/detail/AuditHistoryTab';
 import AuditTimesheetTab from '@/components/audit/detail/AuditTimesheetTab';
 import CommunicationTimeline from '@/components/audit/communication/CommunicationTimeline';
@@ -84,15 +85,6 @@ interface Attachment {
     uploadedAt: string;
     size: string;
     _category?: string;
-}
-
-interface AuditLog {
-    id: string;
-    action: string;
-    user: string;
-    date: string;
-    details: string;
-    changeData?: any;
 }
 
 
@@ -171,7 +163,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [workpapers, setWorkpapers] = useState<Workpaper[]>([]);
     const [attachments, setAttachments] = useState<Attachment[]>([]);
     const [reportAttachments, setReportAttachments] = useState<Attachment[]>([]);
-    const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+    const [auditLogs, setAuditLogs] = useState<IslemKaydi[]>([]);
 
     // Communication & Meetings State
     const [communications, setCommunications] = useState<any[]>([]);
@@ -393,19 +385,13 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     };
 
 
-    // Add audit log entry
-    const addLog = async (action: string, details: string) => {
+    // Geçmişi sunucu yazar; ekranda yapılan her değişiklikten sonra yeniden okunur.
+    const gecmisiYenile = async () => {
         try {
-            const newLog = await auditApi.createLog({
-                action,
-                user: user?.displayName || user?.username || 'Bilinmeyen Kullanıcı',
-                details,
-                targetType: 'Audit',
-                targetId: id
-            });
-            setAuditLogs(prev => [newLog, ...prev]);
+            const kayitlar = await auditApi.getAuditHistory(id as string);
+            setAuditLogs(Array.isArray(kayitlar) ? kayitlar : []);
         } catch (error) {
-            console.error('Log error:', error);
+            console.error('Denetim geçmişi okunamadı:', error);
         }
     };
 
@@ -445,7 +431,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 await auditApi.uploadWorkpaper(id, file, 'Genel');
                 loadData();
 
-                addLog('Dosya Yüklendi', `${file.name} yüklendi.`);
+                gecmisiYenile();
                 showToast(`${file.name} başarıyla yüklendi`, 'success');
             } catch (error) {
                 console.error(error);
@@ -496,7 +482,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const confirmDeleteWorkpaper = async (wp: Workpaper) => {
         try {
             await auditApi.deleteWorkpaper(wp.id);
-            addLog('Dosya Silindi', `${wp.title || wp.filename || 'Dosya'} silindi.`);
+            gecmisiYenile();
             showToast(`${wp.title || wp.filename || 'Dosya'} silindi`, 'success');
             loadData();
         } catch (error) {
@@ -519,7 +505,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         try {
             await auditApi.deleteFinding(String(finding.id));
             setFindings(prev => prev.filter(f => f.id !== finding.id));
-            addLog('Bulgu Silindi', `${finding.id} numaralı bulgu silindi.`);
+            gecmisiYenile();
             showToast('Bulgu başarıyla silindi', 'success');
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Bulgu silinirken hata oluştu'), 'error');
@@ -566,7 +552,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         try {
             await auditApi.updateAudit(id, { opinion: selectedOpinion });
             setAuditData((prev: any) => ({ ...prev, opinion: selectedOpinion }));
-            addLog('Görüş Kaydedildi', `Denetim görüşü "${selectedOpinion}" olarak belirlendi.`);
+            gecmisiYenile();
             showToast('Denetim görüşü başarıyla kaydedildi', 'success');
         } catch (error) {
             console.error('Opinion save error:', error);
@@ -585,7 +571,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             // State Update
             setFindings(prev => prev.map(f => f.id === finding.id ? updatedFinding : f));
 
-            addLog('Bulgu Durum Güncellemesi', `${finding.code} kodlu bulgunun durumu ${newStatus} olarak güncellendi.`);
+            gecmisiYenile();
             showToast(`Durum güncellendi: ${newStatus}`, 'success');
         } catch (error) {
             console.error(error);
@@ -656,11 +642,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             setCommonRole('Müfettiş');
             showToast(`${newMembers.length} ekip üyesi başarıyla eklendi`, 'success');
 
-            // Log activity
-            newMembers.forEach(m => {
-                addLog('Ekip Üyesi Eklendi', `${m.name} (${m.role}) ekibe eklendi.`);
-            });
-
+            gecmisiYenile();
         } catch (error) {
             console.error('Failed to add team members:', error);
             showToast(getUserErrorMessage(error, 'Ekip üyeleri eklenirken hata oluştu'), 'error');
@@ -685,7 +667,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             });
 
             setTeam(updatedTeam);
-            addLog('Ekip Üyesi Çıkarıldı', `${member.name} ekipten çıkarıldı.`);
+            gecmisiYenile();
             showToast(`${member.name} ekipten çıkarıldı`, 'info');
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Üye çıkarılırken hata oluştu'), 'error');
@@ -707,7 +689,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         try {
             await auditApi.updateAudit(id, { status: 'Tamamlandı', endDate: new Date().toISOString().split('T')[0] });
             setAuditData((prev: any) => prev ? { ...prev, status: 'Tamamlandı' } : null);
-            addLog('Denetim Tamamlandı', 'Denetim denetim işlemleri ve raporlama süreci tamamlandı.');
+            gecmisiYenile();
             setShowCompleteConfirm(false);
             showToast('Denetim başarıyla tamamlandı', 'success');
         } catch (error) {
@@ -785,7 +767,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
             setPendingStatusReturn(null);
             setStatusJustificationInput('');
-            addLog('Denetim Durumu Güncellendi', `Durum ${oldStatus} -> ${newStatus} olarak güncellendi. İlerleme: %${updatePayload.progress || 0}${justification ? ` (Gerekçe: ${justification})` : ''}`);
+            gecmisiYenile();
             showToast(`Denetim durumu "${newStatus}" olarak güncellendi`, 'success');
         } catch (error: any) {
             showToast(error?.message || 'Durum güncellenirken hata oluştu', 'error');
@@ -812,7 +794,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
             await auditApi.updateAudit(id, { finalReport: JSON.stringify(finalReport) });
 
-            addLog('İmzalı Rapor Yüklendi', `İmzalı rapor yüklendi: ${finalReportFile.name}`);
+            gecmisiYenile();
             showToast('İmzalı rapor başarıyla yüklendi', 'success');
             setShowUploadFinalModal(false);
             setFinalReportFile(null);
@@ -831,7 +813,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             const category = newAttachment.description ? `Ek: ${newAttachment.description}` : 'Genel';
             await auditApi.uploadWorkpaper(id, newAttachment.file, category);
 
-            addLog('Çalışma Kâğıdı Yüklendi', `${newAttachment.file.name} dosyası eklendi.`);
+            gecmisiYenile();
             showToast('Çalışma kâğıdı yüklendi', 'success');
             setShowAttachmentModal(false);
             setNewAttachment({ name: '', description: '', file: null });
@@ -849,7 +831,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         try {
             await auditApi.uploadWorkpaper(id, newReportAttachment.file, newReportAttachment.category);
 
-            addLog('Rapor Eki Yüklendi', `${newReportAttachment.file.name} dosyası rapor eki olarak eklendi.`);
+            gecmisiYenile();
             showToast('Rapor eki yüklendi', 'success');
             setShowReportAttachmentModal(false);
             setNewReportAttachment({ name: '', description: '', file: null, category: 'Açılış Tutanağı' });
@@ -873,7 +855,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const confirmDeleteAttachment = async (att: Attachment) => {
         try {
             await auditApi.deleteWorkpaper(att.id);
-            addLog('Çalışma Kâğıdı Silindi', `${att.name} dosyası silindi.`);
+            gecmisiYenile();
             showToast(`${att.name} silindi`, 'success');
             loadData(); // Gerçek veriyi veritabanından yenile
         } catch (error) {
@@ -1068,11 +1050,11 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         try {
             if (editingCommunication) {
                 await auditApi.updateAuditCommunication(id as string, editingCommunication.id, data);
-                addLog('İletişim Güncellendi', 'Bir iletişim kaydı güncellendi.');
+                gecmisiYenile();
                 showToast('İletişim başarıyla güncellendi', 'success');
             } else {
                 await auditApi.createAuditCommunication(id as string, data);
-                addLog('İletişim Kaydı', 'Yeni bir iletişim kaydı oluşturuldu.');
+                gecmisiYenile();
                 showToast('İletişim başarıyla oluşturuldu', 'success');
             }
             const comms = await auditApi.getAuditCommunications(id as string);
@@ -1092,7 +1074,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             onConfirm: async () => {
                 try {
                     await auditApi.deleteAuditCommunication(id as string, comm.id);
-                    addLog('İletişim Silindi', 'Bir taslak iletişim başarıyla silindi.');
+                    gecmisiYenile();
                     showToast('İletişim başarıyla silindi', 'success');
                     const comms = await auditApi.getAuditCommunications(id as string);
                     setCommunications(Array.isArray(comms) ? comms : []);
@@ -1106,7 +1088,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const handleCreateMeeting = async (data: any) => {
         try {
             await auditApi.createAuditMeeting(id, data);
-            addLog('Toplantı Kaydı', 'Yeni bir toplantı kaydı oluşturuldu.');
+            gecmisiYenile();
             showToast('Toplantı tutanağı başarıyla oluşturuldu', 'success');
             const mtgs = await auditApi.getAuditMeetings(id);
             setMeetings(Array.isArray(mtgs) ? mtgs : []);
@@ -1473,10 +1455,10 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     onSuccess={(newFinding) => {
                         if (selectedFinding) {
                             setFindings(prev => prev.map(f => f.id === newFinding.id ? newFinding : f));
-                            addLog('Bulgu Güncellendi', `${newFinding.code} kodlu bulgu bilgileri güncellendi.`);
+                            gecmisiYenile();
                         } else {
                             setFindings(prev => [newFinding, ...prev]);
-                            addLog('Bulgu Eklendi', `${newFinding.code} kodlu yeni bir bulgu kaydı oluşturuldu.`);
+                            gecmisiYenile();
                         }
                         setShowFindingModal(false);
                         setSelectedFinding(null);

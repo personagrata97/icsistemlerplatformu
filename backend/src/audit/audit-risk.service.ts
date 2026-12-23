@@ -212,24 +212,6 @@ export class AuditRiskService {
                 }
             }
 
-            // Eski uyarı log kontrolünü de tutuyoruz (geriye dönük uyumluluk için)
-            const activeRiskLogs = await this.prisma.auditLog.findMany({
-                where: {
-                    action: 'RISK_ERKEN_UYARI',
-                    date: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } // Son 30 gün
-                },
-                select: { details: true }
-            });
-
-            for (const log of activeRiskLogs) {
-                const details = log.details || '';
-                const matchesUnit = details.includes(targetUnitId) || (unit.name && details.includes(unit.name));
-                const isSevere = details.includes('RED') || details.includes('LİMİT İHLALİ') || details.includes('KRİTİK');
-                if (matchesUnit && isSevere) {
-                    riskAlertPenalty += 15;
-                }
-            }
-
             const finalRiskScore = Math.min(100, Math.max(0, adjustedScore + findingsPenalty + ethicsPenalty + historyPenalty + testPenalty + riskAlertPenalty));
             const controlDiscount: any = { 'Güçlü': 0.4, 'Orta': 0.7, 'Zayıf': 1.0 };
             const discount = controlDiscount[unit.controlEffectiveness || 'Orta'] || 0.7;

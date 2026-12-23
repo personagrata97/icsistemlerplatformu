@@ -11,7 +11,7 @@ import {
     setActiveGovernanceConfig,
     deepMergeConfig,
 } from './governance-config.types';
-import { computeAuditLogHash } from './audit-log-chain.util';
+import { AuditLogService } from './logs/audit-log.service';
 import { ORG, syncOrgFromGovernance } from './org-config';
 import { syncReportTypesFromGovernance } from './report-types';
 
@@ -25,7 +25,7 @@ const MONTHS_TR: Record<string, number> = {
 export class GovernanceConfigService implements OnModuleInit {
     private readonly logger = new Logger(GovernanceConfigService.name);
 
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(private readonly prisma: PrismaService, private readonly auditLogService: AuditLogService) {}
 
     async onModuleInit() {
         await this.reloadActiveConfig();
@@ -221,7 +221,7 @@ export class GovernanceConfigService implements OnModuleInit {
                 user: actorName,
                 action: publishNow ? 'Yönetişim Parametreleri Yayınlandı' : 'Yönetişim Taslağı Oluşturuldu',
                 details: `Versiyon #${nextVersion}: ${created.title} (${created.changeSummary || ''})`,
-                targetType: 'GovernanceConfig',
+                targetType: 'GovernanceConfigVersion',
                 targetId: created.id,
             },
         });
@@ -276,7 +276,7 @@ export class GovernanceConfigService implements OnModuleInit {
                 user: actorName,
                 action: 'Yönetişim Taslağı Yayınlandı',
                 details: `v${target.versionNumber} (${target.title}) canlıya alındı.`,
-                targetType: 'GovernanceConfig',
+                targetType: 'GovernanceConfigVersion',
                 targetId: versionId,
             },
         });
@@ -595,39 +595,17 @@ export class GovernanceConfigService implements OnModuleInit {
         }> = [];
         const actorName = user?.displayName || user?.username || 'Oto-Onarım Motoru';
 
-        // 1. AuditLog kriptografik hash zinciri kontrolü (1000'lik parçalarla bellek-dostu sayfalama)
-        let brokenLinks = 0;
-        let expectedPrevHash = '0';
-        let checkedLogCount = 0;
-        let lastLogId: string | undefined = undefined;
-        const BATCH_SIZE = 1000;
-        while (true) {
-            const batch: any[] = await this.prisma.auditLog.findMany({
-                orderBy: { id: 'asc' },
-                take: BATCH_SIZE,
-                ...(lastLogId ? { cursor: { id: lastLogId }, skip: 1 } : {}),
-            });
-            if (batch.length === 0) break;
-            for (const log of batch) {
-                if (!log.hash || log.hash === '0') continue;
-                const prevInvalid = Boolean(log.previousHash && log.previousHash !== expectedPrevHash);
-                const contentInvalid = computeAuditLogHash(log.previousHash || expectedPrevHash, log) !== log.hash;
-                if (prevInvalid || contentInvalid) brokenLinks++;
-                expectedPrevHash = log.hash;
-                checkedLogCount++;
-            }
-            lastLogId = batch[batch.length - 1].id;
-            if (batch.length < BATCH_SIZE) break;
-        }
+        // 1. İşlem kayıtları: yalnızca doğrulanır, hiçbir koşulda onarılmaz
+        const zincir = await this.auditLogService.verifyLogIntegrity();
         findings.push({
             code: 'LOG_CHAIN_INTEGRITY',
-            severity: brokenLinks > 0 ? 'CRITICAL' : 'INFO',
-            title: 'Denetim İzi (AuditLog) Kriptografik Zincir Bütünlüğü',
-            affectedCount: brokenLinks,
-            repairedCount: 0, // Zincir bütünlüğü manuel müdahale gerektirir; sessizce değiştirilmez
-            details: brokenLinks > 0
-                ? `${checkedLogCount} kayıttan ${brokenLinks} adedinde hash zinciri veya içerik uyuşmazlığı tespit edildi.`
-                : `${checkedLogCount} log kaydı doğrulandı.`,
+            severity: zincir.valid ? 'INFO' : 'CRITICAL',
+            title: 'İşlem kayıtlarının bütünlüğü',
+            affectedCount: zincir.brokenCount,
+            repairedCount: 0,
+            details: zincir.valid
+                ? `${zincir.totalChecked} kayıt doğrulandı.`
+                : `Kayıtlar ${zincir.brokenAt.sequence}. sıradan başlayarak değiştirilmiş görünüyor (${zincir.brokenCount} kopukluk). Kayıtlar onarılmaz, bilgi güvenliği birimine bildirilmelidir.`,
         });
 
         // 2. Gözden Geçirme Süresi Geçen Şirket Mevzuat Dokümanlarını Revizyonda Olarak İşaretle
@@ -740,8 +718,8 @@ export class GovernanceConfigService implements OnModuleInit {
             await this.prisma.auditLog.create({
                 data: {
                     user: actorName,
-                    action: 'Sistem Bütünlük & Oto-Onarım Çalıştırıldı',
-                    details: JSON.stringify(findings.map(f => `${f.code}: ${f.repairedCount}/${f.affectedCount}`)),
+                    action: 'Kayıt kontrolü ve onarım çalıştırıldı',
+                    details: findings.filter(f => f.affectedCount > 0).map(f => `${f.title}: ${f.affectedCount} tespit, ${f.repairedCount} onarım`).join('; ') || 'Tutarsız kayıt bulunmadı.',
                     targetType: 'System',
                     targetId: 'GOVERNANCE_WATCHDOG',
                 },

@@ -3,7 +3,7 @@ import { ControlDeficiency, Finding, Prisma } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AlertService } from '../alert-system/alert.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from '../audit/audit-risk.service';
 import { validateExtensionRequest, validateFindingDueDate, isYearEndBlackout } from '../audit/finding-policy.validator';
 import { FindingService } from '../audit/finding.service';

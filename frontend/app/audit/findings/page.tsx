@@ -7,7 +7,7 @@ import { Suspense } from 'react';
 import LoadingState from '@/components/ui/LoadingState';
 import { createPortal } from 'react-dom';
 import {
-    AlertCircle, Eye, History as HistoryIcon, Trash2, Send, Save, ArrowLeft, Loader2, Wand2,
+    AlertCircle, Eye, Trash2, Send, Save, ArrowLeft, Loader2, Wand2,
     ChevronDown, RefreshCw, Download, List, FileSignature, Clock, MoreVertical, X, AlertTriangle, CheckCircle, Plus, Search, Filter
 } from 'lucide-react';
 
@@ -76,7 +76,6 @@ function FindingsPageInner() {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-    const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
     const [showNotifyModal, setShowNotifyModal] = useState(false);
     const [notifyEmail, setNotifyEmail] = useState('');
     const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean, id: string | null }>({ isOpen: false, id: null });
@@ -182,11 +181,6 @@ function FindingsPageInner() {
         }
     };
 
-    const handleViewHistory = (finding: Finding) => {
-        setSelectedFinding(finding);
-        setIsHistoryModalOpen(true);
-    };
-
     const handleDeleteClick = (finding: Finding) => {
         setDeleteConfirm({ isOpen: true, id: finding.id.toString() });
     };
@@ -233,13 +227,6 @@ function FindingsPageInner() {
             if (notes) payload.reviewNotes = notes;
 
             await auditApi.updateFinding(String(finding.id), payload);
-            await auditApi.createLog({
-                action: 'Durum Güncellemesi',
-                user: user?.displayName || 'Kullanıcı',
-                details: `${finding.code} durumu ${newStatus} olarak güncellendi. ${notes ? 'Not: ' + notes : ''}`,
-                targetType: 'Finding',
-                targetId: finding.id
-            });
             showToast('İşlem başarıyla tamamlandı.', 'success');
             loadData();
             if (isDetailModalOpen) setIsDetailModalOpen(false);
@@ -303,14 +290,6 @@ function FindingsPageInner() {
         if (e) e.preventDefault();
         try {
             await auditApi.notifyFinding(selectedFinding.id.toString(), notifyEmail);
-            // Log backend tarafından yönetiliyor veya burada eklenmeli
-            await auditApi.createLog({
-                action: 'Tebliğ Edildi',
-                user: user?.displayName || 'Kullanıcı',
-                details: `${selectedFinding.code} kodlu bulgu ${notifyEmail} adresine tebliğ edildi.`,
-                targetType: 'Finding',
-                targetId: selectedFinding.id
-            });
             showToast(`${notifyEmail} adresine tebliğ bildirimi gönderildi.`, 'success');
             setShowNotifyModal(false);
             setNotifyEmail('');
@@ -592,48 +571,6 @@ function FindingsPageInner() {
                 user={user}
                 onRefresh={loadData}
             />
-            {/* HISTORY MODAL */}
-            <Modal
-                isOpen={isHistoryModalOpen}
-                onClose={() => setIsHistoryModalOpen(false)}
-                title={`İşlem Geçmişi - ${selectedFinding?.code}`}
-                size="md"
-                footer={
-                    <div className="flex justify-end w-full">
-                        <Button onClick={() => setIsHistoryModalOpen(false)} className="px-8 shadow-md font-bold">Kapat</Button>
-                    </div>
-                }
-            >
-                <div className="max-h-[60vh] overflow-y-auto px-1">
-                    {selectedFinding?.history && selectedFinding.history.length > 0 ? (
-                        <ul className="relative border-l border-gray-200 ml-3 space-y-6 pb-2">
-                            {selectedFinding.history.map((record: any, index: number) => (
-                                <li key={index} className="mb-8 ml-6">
-                                    <span className="absolute flex items-center justify-center w-6 h-6 bg-primary/10 rounded-full -left-3 ring-8 ring-white">
-                                        <Plus size={14} className="text-primary" />
-                                    </span>
-                                    <h3 className="flex items-center mb-1 text-base font-semibold text-gray-900">
-                                        {record.action || 'İşlem'}
-                                    </h3>
-                                    <time className="block mb-1 text-sm font-normal leading-none text-gray-400">
-                                        {record.date ? formatDateTime(record.date) : '-'}
-                                    </time>
-                                    <p className="text-sm font-normal text-gray-600">
-                                        {record.user ? `${record.user} tarafından ` : ''}
-                                        {record.description || 'İşlem detayları mevcut değil.'}
-                                    </p>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <div className="text-center text-gray-500 py-8">
-                            <HistoryIcon size={48} className="mx-auto text-gray-300 mb-3" />
-                            <p>Henüz işlem geçmişi bulunmamaktadır.</p>
-                        </div>
-                    )}
-                </div>
-            </Modal>
-
             {/* NOTIFY MODAL */}
             <Modal
                 isOpen={showNotifyModal}

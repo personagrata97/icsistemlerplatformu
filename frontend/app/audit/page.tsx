@@ -117,7 +117,7 @@ function AuditDashboardContent() {
             if (execStats.recentLogs) {
                 setActivities(execStats.recentLogs.map((log: any) => ({
                     id: log.id,
-                    action: log.action || 'İşlem',
+                    action: log.actionLabel,
                     user: log.user || 'Sistem',
                     date: log.date ? formatDate(log.date) : 'Bugün',
                     status: 'Bilgi',

@@ -25,12 +25,14 @@ Bu doküman, **Pharos İç Sistemler Platformu**'nun (Teftiş Kurulu Müdürlü�
    ```bash
    cp .env.example .env
    ```
-2. `.env` içinde zorunlu kriptografik sırları ve kurum alan adlarını doldurun (`POSTGRES_PASSWORD`, `JWT_SECRET`, `ENCRYPTION_KEY`, `CORS_ORIGIN`, `NEXT_PUBLIC_API_URL`):
+2. `.env` içinde zorunlu kriptografik sırları ve kurum alan adlarını doldurun (`POSTGRES_PASSWORD`, `JWT_SECRET`, `ENCRYPTION_KEY`, `LOG_SIGNING_KEY`, `CORS_ORIGIN`, `NEXT_PUBLIC_API_URL`):
    ```bash
    node -e "console.log('JWT_SECRET=' + require('crypto').randomBytes(64).toString('hex'))"
    node -e "console.log('ENCRYPTION_KEY=' + require('crypto').randomBytes(32).toString('hex'))"
+   node -e "console.log('LOG_SIGNING_KEY=' + require('crypto').randomBytes(32).toString('hex'))"
    ```
-   > **Fail-Fast Koruması:** `POSTGRES_PASSWORD`, `JWT_SECRET` veya `ENCRYPTION_KEY` tanımlanmazsa Docker Compose ve Backend başlatılmaz.
+   > **Fail-Fast Koruması:** `POSTGRES_PASSWORD`, `JWT_SECRET`, `ENCRYPTION_KEY` veya `LOG_SIGNING_KEY` tanımlanmazsa Docker Compose ve Backend başlatılmaz.
+   > `LOG_SIGNING_KEY` işlem kayıtlarını imzalar. Kurulumdan sonra değiştirilmez ve yedeği veritabanı yedeğinden ayrı yerde saklanır; değişirse eski kayıtların bütünlüğü doğrulanamaz.
 3. Servisleri derleyip başlatın (Dockerfile üretim derlemesinde Prisma sağlayıcısını otomatik `postgresql` olarak yapılandırır, root dışı `node` kullanıcısıyla çalışır ve TLS sertifika doğrulamasını sıkı tutar):
    ```bash
    docker compose up -d --build
@@ -53,7 +55,7 @@ Bu doküman, **Pharos İç Sistemler Platformu**'nun (Teftiş Kurulu Müdürlü�
 - **Disk Alanı:** En az 10 GB (PDF raporları, çalışma kâğıtları ve kanıt arşivleri için yedeklemeli paylaşımlı disk önerilir)
 
 #### Adım 1 — Ortam Değişkenlerini Hazırlayın
-1. `backend/.env.example` → `backend/.env` olarak kopyalayın; `NODE_ENV=production`, güçlü `JWT_SECRET` (64+ byte) ve `ENCRYPTION_KEY` (32+ byte) değerlerini tanımlayın.
+1. `backend/.env.example` → `backend/.env` olarak kopyalayın; `NODE_ENV=production`, güçlü `JWT_SECRET` (64+ byte) , `ENCRYPTION_KEY` (32+ byte) ve `LOG_SIGNING_KEY` (32+ byte) değerlerini tanımlayın.
 2. `frontend/.env.example` → `frontend/.env.production` (yerelde `.env.local`) olarak kopyalayın; `NEXT_PUBLIC_API_URL` ve `INTERNAL_API_URL` değerlerini girin.
 
 #### Adım 2 — Kurumsal Veritabanı Geçişi (SQLite → PostgreSQL / MS SQL Server)
@@ -190,7 +192,7 @@ server {
 
 ## 5. Canlıya Geçiş Öncesi IT Onay Kontrol Listesi
 
-- [ ] `.env` (Docker) veya `backend/.env` içinde `NODE_ENV=production`, güçlü `JWT_SECRET` (64+ byte), `ENCRYPTION_KEY` (32+ byte) ve güçlü veritabanı parolası tanımlandı.
+- [ ] `.env` (Docker) veya `backend/.env` içinde `NODE_ENV=production`, güçlü `JWT_SECRET` (64+ byte), `ENCRYPTION_KEY` (32+ byte), `LOG_SIGNING_KEY` (32+ byte) ve güçlü veritabanı parolası tanımlandı.
 - [ ] `CORS_ORIGIN` ve `NEXT_PUBLIC_API_URL` kurumun HTTPS alan adlarına ayarlandı (TLS 1.2/1.3 kurumsal reverse proxy arkasında).
 - [ ] Varsayılan test hesaplarının (`admin` vb.) parolaları değiştirildi veya kurumsal LDAP/AD entegrasyonu aktif edildi.
 - [ ] Veritabanı (günlük artımlı + haftalık tam) ile `backend/uploads` ve `backend/private_uploads` dizinleri eş zamanlı yedekleme kapsamına alındı (6361 / BDDK 10 yıllık saklama yükümlülüğü).

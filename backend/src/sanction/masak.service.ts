@@ -1,3 +1,4 @@
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../common/prisma.service';
@@ -69,7 +70,7 @@ export function getRemainingBusinessDays(
 export class MasakService {
     private readonly logger = new Logger(MasakService.name);
 
-    constructor(private prisma: PrismaService) { }
+    constructor(private prisma: PrismaService, private auditLogService: AuditLogService) { }
 
     private async getHighAmountThreshold(): Promise<number> {
         if (typeof this.prisma.sanctionParameter?.findUnique === 'function') {
@@ -440,22 +441,13 @@ export class MasakService {
             },
         });
 
-        if (typeof this.prisma.auditLog?.create === 'function') {
-            await this.prisma.auditLog.create({
-                data: {
-                    user: actor,
-                    action: 'MASAK_SIB_DURUM_GUNCELLENDI',
-                    targetType: 'SuspiciousTransaction',
-                    targetId: id,
-                    details: JSON.stringify({
-                        trackingCode: existing.trackingCode,
-                        previousStatus: existing.status,
-                        newStatus: status,
-                        reason: cleanReason,
-                    }),
-                }
-            }).catch(() => undefined);
-        }
+        await this.auditLogService.createLog({
+            user: actor,
+            action: 'MASAK_SIB_DURUM_GUNCELLENDI',
+            targetType: 'SuspiciousTransaction',
+            targetId: id,
+            details: `${existing.trackingCode}: "${existing.status}" durumundan "${status}" durumuna alındı. Gerekçe: ${cleanReason}`,
+        });
 
         return updated;
     }

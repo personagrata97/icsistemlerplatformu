@@ -1,7 +1,7 @@
 import { Injectable, ForbiddenException, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { PharosService } from '../pharos/pharos.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { EmailService } from '../email/email.service';
 import * as fs from 'fs';
@@ -165,26 +165,16 @@ export class FindingService {
             }
         });
 
-        const items = await Promise.all(findings.map(async (finding) => {
-            const logs = await this.prisma.auditLog.findMany({
-                where: { targetType: 'Finding', targetId: finding.id },
-                orderBy: { date: 'desc' },
-                take: 10
-            });
-
+        const gecmisler = await this.auditLogService.getHistoryOf('Finding', findings.map(f => f.id));
+        const items = findings.map(finding => {
             return {
                 ...finding,
                 // Birim kullanıcılarına iç inceleme/koçluk notları gösterilmez
                 notes: finding.notes,
                 riskLevel: finding.risk,
-                history: logs.map(log => ({
-                    action: log.action,
-                    date: log.date,
-                    details: log.details,
-                    user: log.user
-                }))
+                history: (gecmisler.get(finding.id) || []).slice(0, 10),
             };
-        }));
+        });
 
         return buildPaginatedResponse(items, total, page, pageSize);
     }
@@ -214,10 +204,7 @@ export class FindingService {
             throw new ForbiddenException('Bu bulguya erişim yetkiniz yok.');
         }
 
-        const logs = await this.prisma.auditLog.findMany({
-            where: { targetType: 'Finding', targetId: finding.id },
-            orderBy: { date: 'desc' }
-        });
+        const history = (await this.auditLogService.getHistoryOf('Finding', [finding.id])).get(finding.id) || [];
 
         const mappedFollowUps = finding.followUps?.map(f => ({
             id: f.id,
@@ -239,12 +226,7 @@ export class FindingService {
             ...finding,
             notes: finding.notes,
             riskLevel: finding.risk,
-            history: logs.map(log => ({
-                action: log.action,
-                date: log.date,
-                details: log.details,
-                user: log.user
-            })),
+            history,
             actions: mappedFollowUps.length > 0 ? mappedFollowUps : mappedFindingActions
         };
     }
@@ -528,6 +510,7 @@ export class FindingService {
             updateData.verifiedBy = user.displayName || user.username;
         }
 
+        const durumNotu = String(data.reviewNotes || data.rejectionNote || '').trim();
         updateData.lastEditedAt = new Date();
         const updatedFinding = await this.prisma.finding.update({ where: { id }, data: updateData });
 
@@ -535,7 +518,7 @@ export class FindingService {
             await this.auditLogService.createLog({ 
                 user: user.displayName || user.username,
                 action: 'Durum Güncellendi',
-                details: `Bulgu "${updatedFinding.code}" durumu ${finding.status} -> ${data.status} olarak güncellendi.`,
+                details: `Bulgu "${updatedFinding.code}" "${finding.status}" durumundan "${updatedFinding.status}" durumuna alındı.${durumNotu ? ` Not: ${durumNotu}` : ''}`,
                 targetType: 'Finding',
                 targetId: id
             });
@@ -725,7 +708,13 @@ export class FindingService {
             create: { findingId: id, status: 'Bekliyor', magicToken }
         });
 
-        // Use EmailService with a high-impact professional design
+        await this.auditLogService.createLog({
+            action: 'Bulgu tebliğ edildi',
+            details: `"${finding.code || finding.title}" bulgusu ${email} adresine tebliğ edildi.`,
+            targetType: 'Finding',
+            targetId: id,
+        });
+
         const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3010';
         const magicLink = `${frontendUrl}/audit/fast-track?findingId=${finding.id}&token=${magicToken}`;
 
@@ -1557,7 +1546,7 @@ export class FindingService {
         });
 
         await this.auditLogService.createLog({
-            action: 'BULGU_GOZETIM_ONAYINA_GUNDERILDI',
+            action: 'BULGU_GOZETIM_ONAYINA_GONDERILDI',
             details: `Bulgu (${finding.code || finding.title}) gözetim onayına sunuldu.`,
             targetType: 'Finding',
             targetId: findingId,

@@ -1,3 +1,4 @@
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { RiskEngineService } from '../risk-engine/risk-engine.service';
@@ -8,6 +9,7 @@ export class ScenarioEngineService {
     constructor(
         private prisma: PrismaService,
         private riskEngine: RiskEngineService,
+        private auditLogService: AuditLogService,
     ) { }
 
     private readonly logger = new Logger(ScenarioEngineService.name);
@@ -75,14 +77,18 @@ export class ScenarioEngineService {
                     },
                 });
 
-                // IIA 2024 Üçlü Savunma Hattı: Risk senaryo motoru (stres testleri dahil) Teftiş Kurulu
-                // Audit/Finding tablolarına doğrudan yazım yapmaz; sonuçlar gunlukRiskOzet tablosunda saklanır
-                // ve Teftiş Kurulu tarafından Birleşik Güvence kapsamında salt-okunur okunur.
+                // Senaryo sonuçları teftiş kayıtlarına yazılmaz; teftiş bunları yalnızca okur.
                 if (result.risk_seviyesi === 'RED') {
                     this.logger.warn(`[Risk Senaryosu RED] Senaryo=${senaryo.senaryo_kodu} KPI=${result.kpi_kodu} Değer=${result.deger}`);
                 }
             }
         }
+
+        await this.auditLogService.createLog({
+            action: 'Senaryolar hesaplandı',
+            details: `${senaryolar.map(s => s.ad || s.senaryo_kodu).join(', ')} senaryoları hesaplandı.`,
+            targetType: 'Senaryo',
+        });
 
         return { message: 'Tüm senaryolar çalıştırıldı', tarih: bugun };
     }

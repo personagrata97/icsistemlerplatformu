@@ -148,6 +148,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     sanction: {
         ad: 'MASAK Uyum',
         yetki: ['SANCTION:VIEW'],
+        digerSayfalar: { '/sanction/logs': ['SANCTION:LOG_VIEW'] },
         menu: [
             ortak('sanction'),
             {
@@ -181,6 +182,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     settings: {
         ad: 'Ayarlar',
         yetki: ['ADMIN:PARAM_EDIT'],
+        digerSayfalar: { '/settings/logs': ['ADMIN:LOG_VIEW'] },
         menu: [
             {
                 ad: 'Kurum',

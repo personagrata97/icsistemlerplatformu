@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { MasakService, addBusinessDays } from './masak.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
 
 describe('MasakService Suspicious Transactions', () => {
@@ -21,6 +22,7 @@ describe('MasakService Suspicious Transactions', () => {
             providers: [
                 MasakService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: AuditLogService, useValue: { createLog: jest.fn() } },
             ],
         }).compile();
 

@@ -1,6 +1,6 @@
 import { Injectable, ForbiddenException, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -566,7 +566,7 @@ export class WorkpaperService {
             user: user?.displayName || user?.username || 'Sistem',
             action: 'ÇALIŞMA_KAĞIDI_İNDİRİLDİ',
             details: `Çalışma kağıdı dosyası indirildi: ${wp.title} (${wp.fileUrl})`,
-            targetType: 'Workpaper',
+            targetType: 'AuditWorkpaper',
             targetId: wp.id,
             auditId: wp.auditId
         });

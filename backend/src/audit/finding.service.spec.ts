@@ -4,7 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { FindingService } from './finding.service';
 import { PrismaService } from '../common/prisma.service';
 import { PharosService } from '../pharos/pharos.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { EmailService } from '../email/email.service';
 import { PdfReportService } from './pdf-report.service';
@@ -52,7 +52,7 @@ describe('FindingService', () => {
     };
 
     const mockAuditron = {};
-    const mockAuditLog = { createLog: jest.fn() };
+    const mockAuditLog = { createLog: jest.fn(), getHistoryOf: jest.fn() };
     const mockAuditRisk = { updateOpenFindingsCount: jest.fn() };
     const mockEmail = { sendGeneralEmail: jest.fn() };
     const mockPdfReport = { generatePdf: jest.fn() };
@@ -88,12 +88,12 @@ describe('FindingService', () => {
         it('should return findings with history for admin', async () => {
             mockPrisma.finding.findMany.mockResolvedValue([{ id: 'f1' }]);
             mockPrisma.finding.count.mockResolvedValue(1);
-            mockPrisma.auditLog.findMany.mockResolvedValue([{ action: 'Test' }]);
+            mockAuditLog.getHistoryOf.mockResolvedValue(new Map([['f1', [{ action: 'Test' }]]]));
             
             const admin = rolKullanicisi(ROL.TEFTIS_MUDURU);
             const result = await service.getAllFindings(admin);
             
-            expect(result.items[0].history).toBeDefined();
+            expect(result.items[0].history).toEqual([{ action: 'Test' }]);
             expect(mockPrisma.finding.findMany).toHaveBeenCalled();
         });
     });

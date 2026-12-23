@@ -16,7 +16,7 @@ import {
 } from '../risk-engine/balance-sheet.util';
 import { SanctionService } from '../sanction/sanction.service';
 import { MasakService } from '../sanction/masak.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { validateUploadedFileSecurity } from '../common/file-security.validator';
 import { JobProgressService } from '../common/job-progress.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -174,6 +174,12 @@ export class RiskController {
                 },
             );
             const basariliKayit = ingestionResult.processedCount;
+            const VERI_ADLARI: Record<string, string> = { BILANCO: 'bilanço', LIKIDITE: 'likidite', SOZLESME: 'sözleşme' };
+            await this.auditLogService.createLog({
+                action: 'Veri yüklendi',
+                details: `"${Buffer.from(file.originalname, 'latin1').toString('utf8')}" dosyasından ${basariliKayit.toLocaleString('tr-TR')} ${VERI_ADLARI[ingestionResult.type] || ''} kaydı yüklendi.`,
+                targetType: 'DataImport',
+            });
 
             let complianceSummary: { screenedCustomers: number; sanctionMatches: number; masakNewCases: number } | undefined;
             if (ingestionResult.customerIds.length > 0 && (this.sanctionService || this.masakService)) {
@@ -423,7 +429,7 @@ export class RiskController {
             user: req?.user?.displayName || req?.user?.username || req?.user?.id || 'Risk Yöneticisi',
             action: 'RISK_LIKIDITE_POZISYONU_KAYDEDILDI',
             details: `${dateRaw} tarihli günlük likidite pozisyonu kaydedildi (Nakit+Likit: ₺${(nakit + likit_varlik).toLocaleString('tr-TR')}, Çıkış: ₺${(kisa_vadeli_yukumluluk + teslimat_yukumlulugu_30gun).toLocaleString('tr-TR')}).`,
-            targetType: 'RiskLiquidity',
+            targetType: 'LikiditePozisyonu',
             targetId: saved.id,
         });
 
@@ -456,7 +462,7 @@ export class RiskController {
             user: req?.user?.displayName || req?.user?.username || req?.user?.id || 'Risk Yöneticisi',
             action: 'RISK_LIKIDITE_POZISYONU_SILINDI',
             details: `${existing.tarih.toISOString().split('T')[0]} tarihli likidite pozisyonu silindi.`,
-            targetType: 'RiskLiquidity',
+            targetType: 'LikiditePozisyonu',
             targetId: id,
         });
 
@@ -605,7 +611,7 @@ export class RiskController {
             user: actor,
             action: 'RISK_BILANCO_OZKAYNAK_KAYDEDILDI',
             details: `${dateRaw} dönemli TFŞ bilanço verisi kaydedildi (Öz Kaynak: ₺${snapshot.hesaplananOzkaynak.toLocaleString('tr-TR')}, Fon Havuzu: ₺${snapshot.tasarrufFonHavuzu.toLocaleString('tr-TR')}, Dış Borç: ₺${snapshot.bankaVeDisMaliYukumluluk.toLocaleString('tr-TR')}).`,
-            targetType: 'RiskBalanceSheet',
+            targetType: 'BalanceSheet',
             targetId: dateRaw,
         });
 
@@ -849,38 +855,6 @@ export class RiskController {
             targetId: id,
         });
         return updated;
-    }
-
-    // ─── RİSK İŞLEM LOGLARI (TEFTİŞ /audit/logs BAĞIMSIZ) ────────────
-    @Get('logs')
-    @RequirePermissions('RISK:LOG_VIEW')
-    async getRiskLogs(@Query('limit') limit?: string) {
-        const take = Math.min(Math.max(parseInt(limit || '100', 10) || 100, 1), 500);
-        const items = await this.prisma.auditLog.findMany({
-            where: {
-                OR: [
-                    { targetType: { startsWith: 'Risk' } },
-                    { action: { startsWith: 'RISK_' } },
-                    { action: { contains: 'SENARYO' } },
-                ]
-            },
-            orderBy: { date: 'desc' },
-            take,
-        });
-        return { data: items, total: items.length };
-    }
-
-    @Post('logs')
-    @RequirePermissions('RISK:VIEW')
-    async createRiskLog(@Body() body: { action: string; details: string; targetType?: string; targetId?: string }, @Request() req?: any) {
-        const actor = req?.user?.displayName || req?.user?.username || req?.user?.id || 'Risk Kullanıcısı';
-        return this.auditLogService.createLog({
-            user: actor,
-            action: body.action || 'RISK_ISLEM',
-            details: body.details || '',
-            targetType: body.targetType || 'RiskScenario',
-            targetId: body.targetId,
-        });
     }
 
     // ─── RİSK ÇÖP KUTUSU (GERÇEK ARŞİV / KAPALI KAYITLAR) ─────────────

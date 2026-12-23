@@ -1,3 +1,4 @@
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EthicsService } from './ethics.service';
 import { PrismaService } from '../common/prisma.service';
@@ -38,6 +39,7 @@ describe('EthicsService Security & Encryption', () => {
             providers: [
                 EthicsService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: AuditLogService, useValue: { getHistory: jest.fn().mockResolvedValue([]) } },
                 { provide: EmailService, useValue: mockEmail },
                 { provide: NotificationService, useValue: mockNotification },
             ],

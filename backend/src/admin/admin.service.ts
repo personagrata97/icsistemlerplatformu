@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { YETKILER } from '../auth/permission-catalog';
 
 @Injectable()
@@ -152,7 +152,7 @@ export class AdminService {
         await this.auditLogService.createLog({
             user: performerName,
             action: 'ROL_GERI_YUKLENDI',
-            details: `"${role.name}" (${role.code}) rolü Geri Dönüşüm Kutusundan başarıyla geri yüklendi ve aktif hale getirildi.`,
+            details: `"${role.name}" (${role.code}) rolü geri dönüşüm kutusundan geri yüklendi.`,
             targetType: 'Role',
             targetId: id
         });
@@ -182,6 +182,13 @@ export class AdminService {
             throw new BadRequestException('Bu değişiklikten sonra rolleri yönetebilecek kimse kalmıyor. En az bir etkin kullanıcıda bu yetki bulunmalıdır.');
         }
 
+        const onceki = await this.prisma.rolePermission.findMany({ where: { roleId }, include: { permission: true } });
+        const KAPSAM_ADLARI: Record<string, string> = { ALL: 'tam erişim', DEPARTMENT: 'yalnızca kendi birimi', OWN: 'yalnızca kendi kayıtları' };
+        const yetkiAdi = (p: { module: string; action: string; description?: string | null }, scope?: string | null) =>
+            `${p.description || `${p.module}:${p.action}`} (${KAPSAM_ADLARI[scope || 'ALL']})`;
+        const eskiYetkiler = onceki.map(p => yetkiAdi(p.permission, p.scope));
+        const yeniYetkiler = safePermissions.map(p => yetkiAdi(katalogdaki.find(k => k.id === p.permissionId)!, p.scope));
+
         const result = await this.prisma.$transaction(async (tx) => {
             await tx.rolePermission.deleteMany({
                 where: { roleId }
@@ -204,10 +211,13 @@ export class AdminService {
         await this.auditLogService.createLog({
             user: performerName,
             action: 'ROL_YETKILERI_GUNCELLENDI',
-            details: `"${role?.name || roleId}" rolüne ait yetkiler güncellendi. Toplam ${safePermissions.length} yetki atandı.`,
+            details: `"${role.name}" rolünün yetkileri güncellendi. Rolde ${safePermissions.length} yetki var.`,
             targetType: 'Role',
             targetId: roleId,
-            changeData: JSON.stringify(safePermissions)
+            changeData: {
+                eklenenYetkiler: yeniYetkiler.filter(y => !eskiYetkiler.includes(y)),
+                kaldirilanYetkiler: eskiYetkiler.filter(y => !yeniYetkiler.includes(y)),
+            }
         });
 
         return result;
@@ -313,10 +323,13 @@ export class AdminService {
         await this.auditLogService.createLog({
             user: performerName,
             action: 'KULLANICI_ROLLERINI_GUNCELLE',
-            details: `"${targetUser.displayName || targetUser.username || userId}" kullanıcısının rolleri güncellendi. Yeni Roller: ${roleNames || 'Hiçbiri'}`,
+            details: `"${targetUser.displayName || targetUser.username || userId}" kullanıcısının rolleri güncellendi. Yeni roller: ${roleNames || 'yok'}.`,
             targetType: 'User',
             targetId: userId,
-            changeData: JSON.stringify(safeRoleIds)
+            changeData: {
+                verilenRoller: newRoles.filter(r => !targetUser.roles.some(e => e.roleId === r.id)).map(r => r.name),
+                alinanRoller: targetUser.roles.filter(e => !safeRoleIds.includes(e.roleId)).map(e => e.role.name),
+            }
         });
 
         return result;

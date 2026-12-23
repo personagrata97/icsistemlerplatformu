@@ -311,7 +311,7 @@ export class PharosService implements OnModuleInit {
                         user: user.displayName || user.username,
                         action: 'Kurumsal Bilgi Tabanına Belge Eklendi',
                         details: `${originalName} dosyası kurumsal bilgi hafızasına eklendi (${chunks.length} parça).`,
-                        targetType: 'PharosAI',
+                        targetType: 'AiDocument',
                         targetId: 'SYSTEM'
                     }
                 });
@@ -418,8 +418,7 @@ Lutfen yaniti SADECE asagidaki JSON formatinda ver:
                             user: user.displayName || user.username,
                             action: 'Otomatik Analiz ile Bulgu Geliştirildi',
                             details: `"${findingData.title || 'İsimsiz'}" bulgusu mevzuat ve risk analizi ile geliştirildi.`,
-                            targetType: 'Auditron',
-                            targetId: 'SYSTEM'
+                            targetType: 'Finding'
                         }
                     });
                 }
@@ -656,9 +655,9 @@ SOHBET KURALLARI:
                     data: {
                         user: user.displayName || user.username,
                         action: 'Mevzuat ve Denetim Asistanı Sorgusu',
-                        details: `Kullanıcı: ${message.substring(0, 100)}... -> Asistan: ${answer.substring(0, 100)}...`,
-                        targetType: 'Auditron',
-                        targetId: 'SYSTEM'
+                        // Soru metni etik bildirim ya da şüpheli işlem bilgisi içerebileceği için kayda yazılmaz.
+                        details: 'Mevzuat asistanına soru soruldu.',
+                        targetType: 'Assistant'
                     }
                 });
             }

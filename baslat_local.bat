@@ -8,8 +8,8 @@ echo ===================================================
 
 echo [1/4] Veritabani Senkronize Ediliyor...
 cd backend
-call npx prisma db push --accept-data-loss
 call npx prisma generate
+call node scripts/veritabani-guncelle.js
 cd ..
 
 echo [2/4] Backend Baslatiliyor (Port: 3001)...

@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationService } from '../common/notification/notification.service';
-import { AuditLogService } from '../audit/audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 
 @Injectable()
@@ -154,7 +154,7 @@ export class AlertService {
             user: userId || 'SYSTEM',
             action: 'RISK_ALERT_ASSIGNED',
             details: `Risk uyarısı (${alertId}) ${birimId} birimine atandı.`,
-            targetType: 'RiskAlert',
+            targetType: 'Uyari',
             targetId: alertId
         });
 
@@ -207,7 +207,7 @@ export class AlertService {
             user: userId || 'SYSTEM',
             action: 'RISK_ALERT_UNIT_RESPONSE',
             details: `Risk uyarısına birim yanıtı verildi: ${birimYaniti}`,
-            targetType: 'RiskAlert',
+            targetType: 'Uyari',
             targetId: alertId
         });
 
@@ -434,7 +434,7 @@ export class AlertService {
             user: userId || 'SYSTEM',
             action: 'RISK_ALERT_CLOSED',
             details: `Risk uyarısı kapatıldı. Gerekçe: ${kapanisGerekcesi}`,
-            targetType: 'RiskAlert',
+            targetType: 'Uyari',
             targetId: alertId
         });
 

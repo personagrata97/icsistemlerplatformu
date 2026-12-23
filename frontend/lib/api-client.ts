@@ -29,14 +29,6 @@ export const apiClient = {
         return res.json();
     },
 
-    async runRiskLogs() {
-        const res = await fetch(`${API_BASE_URL}/risk/logs`, {
-            headers: getHeaders()
-        });
-        if (!res.ok) throw await parseApiError(res, 'Risk kayıtları yüklenemedi.');
-        return res.json();
-    },
-
     async getAlerts(filters?: { durum?: string; risk_seviyesi?: string; page?: number; pageSize?: number }) {
         const params = new URLSearchParams();
         if (filters?.durum) params.append('durum', filters.durum);
@@ -94,24 +86,6 @@ export const apiClient = {
             headers: getHeaders()
         });
         if (!res.ok) throw await parseApiError(res, 'Likidite stres testi verileri yüklenemedi.');
-        return res.json();
-    },
-
-    async getSanctionLogs() {
-        const res = await fetch(`${API_BASE_URL}/sanction/logs`, {
-            headers: getHeaders()
-        });
-        if (!res.ok) throw await parseApiError(res, 'Yaptırım kayıtları yüklenemedi.');
-        return res.json();
-    },
-
-    async createSanctionLog(data: any) {
-        const res = await fetch(`${API_BASE_URL}/sanction/logs`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data),
-        });
-        if (!res.ok) throw await parseApiError(res, 'Yaptırım kaydı oluşturulamadı.');
         return res.json();
     },
 

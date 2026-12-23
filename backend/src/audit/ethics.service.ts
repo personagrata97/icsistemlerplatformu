@@ -1,5 +1,7 @@
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { ZamanlanmisGorev } from '../common/request-context';
+import { CronExpression } from '@nestjs/schedule';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../email/email.service';
@@ -15,7 +17,8 @@ export class EthicsService {
     constructor(
         private prisma: PrismaService,
         private emailService: EmailService,
-        private notificationService: NotificationService
+        private notificationService: NotificationService,
+        private auditLogService: AuditLogService,
     ) { }
 
     // SLA days based on priority
@@ -674,14 +677,8 @@ export class EthicsService {
             }
         });
 
-        // Fetch related audit logs (History) - Specifically Ethics queries and status changes
-        const logs = await this.prisma.auditLog.findMany({
-            where: {
-                targetId: id,
-                targetType: 'ETHICS'
-            },
-            orderBy: { date: 'desc' }
-        });
+        // Etik bildirimde kaydı kimin ne zaman açtığı da geçmişte görünür.
+        const logs = await this.auditLogService.getHistory({ targetId: id, targetType: 'ETHICS' }, true);
 
         report.name = this.decrypt(report.name);
         report.email = this.decrypt(report.email);
@@ -690,26 +687,14 @@ export class EthicsService {
  
         const reportJson = JSON.parse(JSON.stringify(report));
  
-        const enrichedLogs = logs.map(l => {
-            const logJson = JSON.parse(JSON.stringify(l));
-            let details = logJson.details || '';
+        const BILDIRIM_SAHIBI = ['Bildirim sahibi', 'ANONYMOUS', 'SYSTEM_ANONYMOUS'];
+        const enrichedLogs = logs.map(k => ({
+            ...k,
             // Eski kayıtlarda kalan IP özeti, tarayıcı bilgisi, takip kodu ve mesaj parçası gösterilmez.
-            details = details.replace(/\.? ?(IP Hash|Uploader Hash):.*$/, '.').replace(/ ?\(?Takip Kodu:.*$/, '').replace(/(mesaj gönderildi|notu eklendi): ".*$/s, '$1.');
-            
-            let user = logJson.user;
-            if (!report.anonymous && (user === 'ANONYMOUS' || user === 'SYSTEM_ANONYMOUS')) {
-                user = report.name || 'Bildirim Sahibi';
-            } else if (user === 'ANONYMOUS' || user === 'SYSTEM_ANONYMOUS') {
-                user = 'GİZLİ';
-            }
- 
-            return {
-                ...logJson,
-                details,
-                user
-            };
-        });
- 
+            details: (k.details || '').replace(/\.? ?(IP Hash|Uploader Hash):.*$/, '.').replace(/ ?\(?Takip Kodu:.*$/, '').replace(/(mesaj gönderildi|notu eklendi): ".*$/s, '$1.'),
+            user: BILDIRIM_SAHIBI.includes(k.user) ? (!report.anonymous && report.name) || 'Bildirim sahibi' : k.user,
+        }));
+
         return {
             ...reportJson,
             name: report.name,
@@ -953,7 +938,7 @@ export class EthicsService {
     /**
      * Check SLA Deadlines and Warn Assignees
      */
-    @Cron(CronExpression.EVERY_DAY_AT_9AM)
+    @ZamanlanmisGorev(CronExpression.EVERY_DAY_AT_9AM, 'Etik bildirim süre takibi')
     async checkSlaWarnings() {
         const warningThreshold = new Date();
         warningThreshold.setDate(warningThreshold.getDate() + 3); // 3 days from now

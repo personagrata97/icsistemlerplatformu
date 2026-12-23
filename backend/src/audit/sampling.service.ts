@@ -4,7 +4,7 @@ import { createHash, randomInt } from 'crypto';
 import { PrismaService } from '../common/prisma.service';
 import { buildPaginatedResponse, PaginationParams, parsePaginationParams } from '../common/pagination.util';
 import { TabloSatiri, tabloSatirlariniOku } from '../common/spreadsheet.util';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { CalculateSampleSizeDto, DatabaseSampleDto, FileSampleConfigDto, RecordSampleResultsDto } from './dto/sampling.dto';
 import {
     nitelikOrneklemBuyuklugu, nitelikUstSinir, parasalBirimOrneklemBuyuklugu, rngOlustur,
