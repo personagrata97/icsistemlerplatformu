@@ -74,18 +74,18 @@ describe('EmailService', () => {
   describe('notifyEthicsCommittee', () => {
     it('should return false if no committee emails configured', async () => {
       delete process.env.ETHICS_COMMITTEE_EMAILS;
-      const result = await service.notifyEthicsCommittee('summary', 'TC-1');
+      const result = await service.notifyEthicsCommittee();
       expect(result).toBe(false);
     });
 
     it('should send notification if emails are configured', async () => {
       process.env.ETHICS_COMMITTEE_EMAILS = 'c1@test.com,c2@test.com';
-      const result = await service.notifyEthicsCommittee('summary', 'TC-1');
+      const result = await service.notifyEthicsCommittee();
       expect(result).toBe(true);
       expect(mockMailerService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
           to: ['c1@test.com', 'c2@test.com'],
-          subject: '[YENİ ETİK BİLDİRİMİ] TC-1'
+          subject: 'Yeni etik bildirim'
         })
       );
     });

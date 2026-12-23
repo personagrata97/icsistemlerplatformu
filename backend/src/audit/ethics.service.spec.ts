@@ -87,7 +87,7 @@ describe('EthicsService Security & Encryption', () => {
             anonymous: true,
         };
 
-        const result = await service.createReport(reportData, null, '192.168.1.100');
+        const result = await service.createReport(reportData, null);
 
         expect(result.id).toBe('eth-1');
         expect(mockPrisma.ethicsReport.create).toHaveBeenCalled();
@@ -98,5 +98,24 @@ describe('EthicsService Security & Encryption', () => {
                 })
             })
         );
+    });
+
+    it('takip kodu sorgusu inceleme notunu, müfettişi ve kurum içi mesajı vermez', async () => {
+        mockPrisma.ethicsReport.findUnique.mockImplementation(async ({ select }: any) => {
+            expect(select.internalNotes || select.assignee || select.closingSummary).toBeUndefined();
+            expect(select.messages.where).toEqual({ isInternal: false });
+            return {
+                id: 'e1', trackingCode: 'K', status: 'Yeni', description: 'metin', name: null, email: null, phone: null, created_at: 1, updated_at: 2,
+                messages: [{ id: 'm', content: 'Belge var mı?', senderId: 'u9', created_at: 3 }],
+                evidences: [{ id: 'k', fileName: 'a.pdf', fileUrl: 'private_uploads\\\\ethics\\\\x.pdf', created_at: 4 }],
+            };
+        });
+        mockPrisma.auditLog.create.mockResolvedValue({});
+        const sonuc: any = await service.queryReportByCode('K');
+        expect(sonuc.id).toBeUndefined();
+        expect(sonuc.messages[0]).toEqual({ id: 'm', content: 'Belge var mı?', createdAt: 3, isAdmin: true });
+        expect(sonuc.evidences[0].fileUrl).toBe('x.pdf');
+        const kayit = JSON.stringify(mockPrisma.auditLog.create.mock.calls);
+        expect(kayit).not.toMatch(/IP Hash|UA:|ipAddress|"K"/);
     });
 });

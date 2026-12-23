@@ -2,12 +2,13 @@ import { Controller, Get, Post, Body, Param, UseGuards, Request, Query, UseInter
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
+import { EtikBildirimDto } from './dto/ethics.dto';
 import { EthicsService } from './ethics.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 
 @Controller('audit/ethics')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -15,12 +16,11 @@ export class EthicsController {
     constructor(private readonly ethicsService: EthicsService) { }
 
     @Public()
-    @UseGuards(ThrottlerGuard)
-    @Throttle({ default: { limit: 5, ttl: 60000 } }) // Max 5 reports per minute per IP
+    @Throttle({ default: { limit: 5, ttl: 60000 } })
     @Post()
-    async createReport(@Body() body: any, @Request() req: any) {
-        const ip = req.ip || req.connection?.remoteAddress;
-        return this.ethicsService.createReport(body, req.user?.id, ip);
+    async createReport(@Body() body: EtikBildirimDto) {
+        const { trackingCode, status } = await this.ethicsService.createReport(body);
+        return { trackingCode, status };
     }
 
     @Get()
@@ -93,18 +93,14 @@ export class EthicsController {
     }
 
     @Public()
-    @UseGuards(ThrottlerGuard)
-    @Throttle({ default: { limit: 15, ttl: 60000 } }) // Max 15 queries per minute per IP
+    @Throttle({ default: { limit: 15, ttl: 60000 } })
     @Get('query/:code')
-    async queryByCode(@Param('code') code: string, @Request() req: any) {
-        const ip = req.ip || req.connection?.remoteAddress || 'Unknown';
-        const userAgent = req.headers['user-agent'] || 'Unknown';
-        return this.ethicsService.queryReportByCode(code, ip, userAgent);
+    async queryByCode(@Param('code') code: string) {
+        return this.ethicsService.queryReportByCode(code);
     }
 
     @Public()
-    @UseGuards(ThrottlerGuard)
-    @Throttle({ default: { limit: 10, ttl: 60000 } }) // Max 10 messages per minute per IP
+    @Throttle({ default: { limit: 10, ttl: 60000 } })
     @Post('query/:code/message')
     async reporterMessage(@Param('code') code: string, @Body('content') content: string) {
         if (!content || !content.trim()) {
@@ -113,13 +109,11 @@ export class EthicsController {
         if (content.length > 2000) {
             throw new BadRequestException('Mesaj içeriği maksimum 2000 karakter olabilir.');
         }
-        const report = await this.ethicsService.queryReportByCode(code);
-        return this.ethicsService.addMessage(report.id, content.trim(), null, true);
+        return this.ethicsService.addMessage(await this.ethicsService.findIdByCode(code), content.trim(), null, true);
     }
 
     @Public()
-    @UseGuards(ThrottlerGuard)
-    @Throttle({ default: { limit: 10, ttl: 60000 } }) // Max 10 files per minute per IP
+    @Throttle({ default: { limit: 10, ttl: 60000 } })
     @Post('query/:code/evidence')
     @UseInterceptors(FileInterceptor('file', {
         storage: diskStorage({
@@ -143,14 +137,13 @@ export class EthicsController {
             if (allowed.includes(file.mimetype)) {
                 cb(null, true);
             } else {
-                cb(new BadRequestException('Güvenlik ihlali riski: Sadece PDF, Word, Excel, JPG veya PNG dosyaları yüklenebilir.'), false);
+                cb(new BadRequestException('Yalnızca PDF, Word, Excel, JPG ve PNG dosyaları yüklenebilir.'), false);
             }
         }
     }))
-    async uploadPublicEvidence(@Param('code') code: string, @UploadedFile() file: any, @Request() req: any) {
-        if (!file) throw new BadRequestException('Dosya yüklenemedi');
-        const report = await this.ethicsService.queryReportByCode(code);
-        const ip = req.ip || req.connection?.remoteAddress;
-        return this.ethicsService.addEvidence(report.id, file, ip);
+    async uploadPublicEvidence(@Param('code') code: string, @UploadedFile() file: any) {
+        if (!file) throw new BadRequestException('Dosya seçin.');
+        const { fileName, fileSize } = await this.ethicsService.addEvidence(await this.ethicsService.findIdByCode(code), file);
+        return { fileName, fileSize };
     }
 }

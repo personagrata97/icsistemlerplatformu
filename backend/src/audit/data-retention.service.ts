@@ -22,14 +22,6 @@ export class DataRetentionService {
             // otomatik olarak silinmez (Prisma WORM middleware deleteMany'yi engeller).
             this.logger.log('[Retention] AuditLog WORM politikası gereği korunuyor (otomatik silme atlandı).');
 
-            // 1.5 Etik ve İhbar - IP Hash Temizliği (30 gün) KVKK Uyumu (Abuse Detection döngüsü ile senkronize)
-            const thirtyDaysAgoIp = new Date();
-            thirtyDaysAgoIp.setDate(thirtyDaysAgoIp.getDate() - 30);
-            const deletedIpLogs = await this.prisma.ethicsIpLog.deleteMany({
-                where: { createdAt: { lte: thirtyDaysAgoIp } }
-            });
-            if (deletedIpLogs.count > 0) this.logger.log(`[Retention] KVKK Etik Ihbar IP Hash temizliği (30 gün): ${deletedIpLogs.count}`);
-
             // 2. Silinecek Bulguları Tespit Et
             const findingsToDelete = await this.prisma.finding.findMany({
                 where: { isDeleted: true, deletedAt: { lte: thirtyDaysAgo } },

@@ -52,10 +52,10 @@ export class EmailService {
                 headers,
             });
 
-            this.logger.log(`Reply email sent to ${to} for tracking code ${trackingCode || 'N/A'}`);
+            this.logger.log('Yanıt e-postası gönderildi.');
             return true;
         } catch (error) {
-            this.logger.error(`Failed to send reply email to ${to}:`, error);
+            this.logger.error('Yanıt e-postası gönderilemedi', error);
             return false;
         }
     }
@@ -74,7 +74,7 @@ export class EmailService {
                 text: this.generateReceiptText(trackingCode),
             });
 
-            this.logger.log(`Receipt confirmation sent to ${to} for ${trackingCode}`);
+            this.logger.log('Alındı e-postası gönderildi.');
             return true;
         } catch (error) {
             this.logger.error(`Failed to send receipt confirmation:`, error);
@@ -83,47 +83,25 @@ export class EmailService {
     }
 
     /**
-     * Send notification to ethics committee when new report arrives
-     * @param reportSummary Brief summary of the report
-     * @param trackingCode Tracking code
+     * Yeni bildirimi etik kurula haber verir.
      */
-    async notifyEthicsCommittee(reportSummary: string, trackingCode: string): Promise<boolean> {
-        // Committee emails configured via ETHICS_COMMITTEE_EMAILS env variable (comma-separated)
-        const committeeEmails = process.env.ETHICS_COMMITTEE_EMAILS?.split(',') || [];
-
-        if (committeeEmails.length === 0) {
-            this.logger.warn('No ethics committee emails configured');
+    async notifyEthicsCommittee(): Promise<boolean> {
+        const alicilar = (process.env.ETHICS_COMMITTEE_EMAILS || '').split(',').map(e => e.trim()).filter(Boolean);
+        if (alicilar.length === 0) {
+            this.logger.warn('Etik bildirim alıcısı tanımlı değil (ETHICS_COMMITTEE_EMAILS).');
             return false;
         }
-
         try {
-            const safeCode = this.sanitizeHeader(trackingCode);
-            const safeSummary = this.escapeHtml(reportSummary.substring(0, 200)) + (reportSummary.length > 200 ? '...' : '');
+            // Bildirimin içeriği ve takip kodu e-postaya yazılmaz; yetkili kişi sistemden okur.
             await this.mailerService.sendMail({
-                to: committeeEmails,
-                subject: `[YENİ ETİK BİLDİRİMİ] ${safeCode}`,
-                html: `
-                    <div style="font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px;">
-                        <h2 style="color: #1e3a5f;">Yeni Etik Bildirimi</h2>
-                        <p><strong>Takip Kodu:</strong> ${this.escapeHtml(safeCode)}</p>
-                        <p><strong>Özet:</strong></p>
-                        <blockquote style="border-left: 3px solid #3b82f6; padding-left: 15px; color: #374151;">
-                            ${safeSummary}
-                        </blockquote>
-                        <p style="margin-top: 20px;">
-                            <a href="${process.env.FRONTEND_URL || 'http://localhost:3010'}/audit/ethics" 
-                               style="background: #3b82f6; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">
-                                Sisteme Git
-                            </a>
-                        </p>
-                    </div>
-                `,
+                to: alicilar,
+                subject: 'Yeni etik bildirim',
+                html: `<p>Etik hatta yeni bir bildirim ulaştı. Ayrıntıları yalnızca sistem üzerinden görebilirsiniz.</p>
+                    <p><a href="${process.env.FRONTEND_URL || 'http://localhost:3010'}/audit/ethics">Bildirimi aç</a></p>`,
             });
-
-            this.logger.log(`Ethics committee notified for ${safeCode}`);
             return true;
         } catch (error) {
-            this.logger.error('Failed to notify ethics committee:', error);
+            this.logger.error('Etik bildirim e-postası gönderilemedi', error);
             return false;
         }
     }
