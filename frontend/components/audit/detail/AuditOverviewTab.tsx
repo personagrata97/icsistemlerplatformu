@@ -1,5 +1,6 @@
 'use client';
 
+import { ONAY_BEKLEYEN, SONUCLANMIS } from '@/lib/finding-status';
 import React, { useState, useEffect } from 'react';
 import { FileText, AlertCircle, Clock, Users, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
@@ -104,12 +105,12 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
                                 <div className="text-xs text-gray-500 mt-0.5">Toplam</div>
                             </div>
                             <div className="bg-blue-50 p-3 rounded-lg text-center border border-blue-100">
-                                <div className="text-xl font-bold text-blue-600 tabular-nums">{findings.filter(f => f.status === 'Onay Bekliyor').length}</div>
-                                <div className="text-xs text-blue-600 mt-0.5">Onay Bekliyor</div>
+                                <div className="text-xl font-bold text-blue-600 tabular-nums">{findings.filter(f => ONAY_BEKLEYEN.includes(f.status)).length}</div>
+                                <div className="text-xs text-blue-600 mt-0.5">Onay Bekleyen</div>
                             </div>
                             <div className="bg-green-50 p-3 rounded-lg text-center border border-green-100">
-                                <div className="text-xl font-bold text-green-600 tabular-nums">{findings.filter(f => f.status === 'Tamamlandı').length}</div>
-                                <div className="text-xs text-green-600 mt-0.5">Tamamlandı</div>
+                                <div className="text-xl font-bold text-green-600 tabular-nums">{findings.filter(f => SONUCLANMIS.includes(f.status)).length}</div>
+                                <div className="text-xs text-green-600 mt-0.5">Sonuçlanan</div>
                             </div>
                         </div>
                         <div className="mt-4">

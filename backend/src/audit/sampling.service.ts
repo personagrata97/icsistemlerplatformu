@@ -1,3 +1,4 @@
+import { BULGU } from './finding-workflow';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash, randomInt } from 'crypto';
@@ -302,7 +303,6 @@ export class SamplingService {
             testOzeti,
             liste && `Aykırı kayıtlar${aykirilar.length > 10 ? ` (ilk 10 / ${aykirilar.length})` : ''}:\n${liste}`,
             sample.testResult && `Değerlendirme: ${sample.testResult}`,
-            kural && `Etki:\n${kural.findingTemplate.effect}`,
         ].filter(Boolean).join('\n\n');
 
         const finding = await this.prisma.$transaction(async tx => {
@@ -313,10 +313,12 @@ export class SamplingService {
                     description: aciklama,
                     criteria: kural?.findingTemplate.criteria,
                     rootCause: kural?.findingTemplate.rootCause,
+                    effect: kural?.findingTemplate.effect,
                     recommendation: kural?.findingTemplate.recommendation,
                     risk: kural?.riskLevel ?? 'Orta',
                     category: kural?.categoryLabel,
-                    status: 'Taslak',
+                    status: BULGU.TASLAK,
+                    createdById: user.id,
                     department: sample.audit.department,
                     assignedUserId: user.id,
                 },

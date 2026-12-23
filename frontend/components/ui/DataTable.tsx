@@ -28,6 +28,8 @@ export interface Column<T> {
     sortValue?: (item: T) => string | number | Date | null | undefined;
     infoTooltip?: string;
     wrapHeader?: boolean;
+    /** Kalan genişliği alır; uzun metin tabloyu taşırmaz, kısaltılır */
+    grow?: boolean;
 }
 
 const NON_SORTABLE_KEYS = new Set(['actions', 'action', 'del', 'islem', 'islemler', 'select']);
@@ -514,7 +516,7 @@ export default function DataTable<T>({
                                 return (
                                     <th
                                         key={col.key}
-                                        style={{ width: col.width }}
+                                        style={col.grow ? { width: '100%', minWidth: 220 } : { width: col.width }}
                                         className={`tbl-header ${col.align === 'right' ? '!text-right' : col.align === 'left' ? '!text-left' : '!text-center'} ${col.wrapHeader ? '!whitespace-normal leading-tight' : ''} ${canSort ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
                                         onClick={() => canSort && handleSort(col.key)}
                                     >
@@ -573,7 +575,7 @@ export default function DataTable<T>({
                                         return (
                                             <td
                                                 key={col.key}
-                                                className={`${col.align === 'right' ? '!text-right' : col.align === 'left' ? '!text-left' : '!text-center'}`}
+                                                className={`${col.grow ? 'max-w-0' : ''} ${col.align === 'right' ? '!text-right' : col.align === 'left' ? '!text-left' : '!text-center'}`}
                                             >
                                                 {isActionCol ? (
                                                     <div className={`w-full flex items-center ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>

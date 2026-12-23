@@ -254,7 +254,7 @@ export class ReputationSignalService {
         return edd;
     }
 
-    // 4-Göz İlkesi ile EDD Üst Onay / Red Akışı
+    // EDD Üst Onay / Red Akışı
     async approveEDDRecord(
         id: string,
         decision: 'ONAYLANDI' | 'REDDEDILDI',
@@ -271,7 +271,7 @@ export class ReputationSignalService {
             throw new BadRequestException('Bu EDD kaydı üst onay bekleme aşamasında değil veya zaten sonuçlandırılmış.');
         }
         if (existing.inceleyenUser && existing.inceleyenUser.trim().toLocaleLowerCase('tr-TR') === approver.trim().toLocaleLowerCase('tr-TR')) {
-            throw new ForbiddenException('4-Göz İlkesi gereği incelemeyi yapan kişi kendi EDD kararını onaylayamaz veya reddedemez.');
+            throw new ForbiddenException('İncelemeyi yapan kişi kendi kararını onaylayamaz veya reddedemez.');
         }
 
         const updated = await this.prisma.enhancedDueDiligence.update({

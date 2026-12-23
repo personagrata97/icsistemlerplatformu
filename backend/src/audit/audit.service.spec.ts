@@ -147,7 +147,7 @@ describe('AuditService Core Logic & Controls', () => {
             mockPrisma.finding.count.mockResolvedValue(2);
 
             await expect(service.updateAudit('a1', { status: 'Raporlandı', statusJustification: 'Test' }, mockUser))
-                .rejects.toThrow('onaylanmamış');
+                .rejects.toThrow('onayı tamamlanmamış');
         });
     });
 

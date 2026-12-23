@@ -94,17 +94,20 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                 case 'Beklemede':
                 case 'Bekliyor':
                 case 'Doğrulama Bekliyor':
+                case 'Risk Kabul Edildi':
                 case 'Kısmen Mutabık':
                 case 'Kısmen Başarılı':
                     badgeClass = 'bg-amber-100 text-amber-700 border-amber-200';
                     break;
                 case 'Planlandı':
                 case 'Gözden Geçirme':
+                case 'Tebliğe Hazır':
                 case 'Tebliğ Edildi':
                     badgeClass = 'bg-purple-100 text-purple-700 border-purple-200';
                     break;
                 case 'Tamamlandı':
                 case 'Kapalı':
+                case 'Denetim Esnasında Giderildi':
                 case 'Kapalı (Mutabık Değil)':
                 case 'Onaylandı':
                 case 'Mutabık':
@@ -118,6 +121,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                 case 'Açık':
                 case 'Gönderildi':
                 case 'Gözden Geçirildi':
+                case 'Gözetim Onayında':
                 case 'Müdür Onayında':
                 case 'Yönetici Onayında':
                 case 'Takip Ediliyor':
@@ -133,6 +137,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                 case 'TAKIPTE':
                 case 'Takip / NPL':
                 case 'Takip':
+                case 'Silinme Onayı Bekliyor':
                 case 'Gecikmiş':
                 case 'Tarihi Geçmiş':
                 case 'İhlal':

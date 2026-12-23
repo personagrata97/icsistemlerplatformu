@@ -1,3 +1,4 @@
+import { BULGU, SONUCLANMIS } from '../audit/finding-workflow';
 import { birimeAcikKosulu } from '../audit/finding-visibility';
 import {
     Injectable,
@@ -468,14 +469,14 @@ export class ProfileService {
         const [awaitingSupervisorFindings, awaitingManagerFindings, awaitingCaeAudits] = await Promise.all([
             isSupervisor
                 ? this.prisma.finding.findMany({
-                      where: { isDeleted: false, status: { in: ['Gözetim Onayında', 'Gözden Geçirme Bekliyor'] } },
+                      where: { isDeleted: false, status: BULGU.GOZETIMDE },
                       select: { id: true, code: true, title: true, status: true, risk: true, auditId: true, created_at: true },
                       take: 30,
                   })
                 : Promise.resolve([]),
             isManager
                 ? this.prisma.finding.findMany({
-                      where: { isDeleted: false, status: { in: ['Müdür Onayında', 'Onay Bekliyor'] } },
+                      where: { isDeleted: false, status: BULGU.MUDURDE },
                       select: { id: true, code: true, title: true, status: true, risk: true, auditId: true, created_at: true },
                       take: 30,
                   })
@@ -491,7 +492,7 @@ export class ProfileService {
 
         // Revizyon bekleyenlerim
         const myRevisionFindings = allMyFindings.filter((f) =>
-            ['Revizyon Gerekli', 'Revize İste', 'Revizyon Bekliyor'].includes(f.status),
+            f.status === BULGU.REVIZYON && !f.notificationDate,
         );
         const myRevisionPrograms = myPrograms.filter((p) => p.onayDurumu === 'Revizyon Gerekli');
         const myRevisionWorkpapers = myWorkpapers.filter((w) => w.status === 'Revizyon Bekliyor');
@@ -502,13 +503,13 @@ export class ProfileService {
                 daysBetween(a.actualStartDate || a.plannedStartDate, a.actualEndDate),
             ),
         );
-        const closedFindings = allMyFindings.filter((f) => ['Kapalı', 'Tamamlandı', 'Kapatıldı'].includes(f.status));
+        const closedFindings = allMyFindings.filter((f) => SONUCLANMIS.includes(f.status));
         const avgFindingCloseDays = calcAverage(
             closedFindings.map((f) => daysBetween(f.created_at, f.verifiedAt || f.updated_at)),
         );
         const findingsWithDue = allMyFindings.filter((f) => f.dueDate);
         const onTimeFindings = findingsWithDue.filter((f) => {
-            if (['Kapalı', 'Tamamlandı', 'Kapatıldı'].includes(f.status)) {
+            if (SONUCLANMIS.includes(f.status)) {
                 const closeDt = f.verifiedAt || f.updated_at;
                 return new Date(closeDt) <= new Date(f.dueDate!);
             }
@@ -584,7 +585,7 @@ export class ProfileService {
         return {
             kpis: [
                 { key: 'activeTasks', label: 'Aktif Denetimlerim', value: queue.assignedCount, unit: 'görev', color: 'emerald', tooltip: 'Üzerinize atanan veya gözetim sorumlusu olduğunuz aktif denetimler' },
-                { key: 'openFindings', label: 'Açık Bulgularım', value: allMyFindings.filter((f) => !['Kapalı', 'Tamamlandı', 'Kapatıldı', 'İptal'].includes(f.status)).length, unit: 'bulgu', color: 'amber', tooltip: 'Hazırladığınız, atandığınız veya incelediğiniz açık bulgular' },
+                { key: 'openFindings', label: 'Açık Bulgularım', value: allMyFindings.filter((f) => !SONUCLANMIS.includes(f.status)).length, unit: 'bulgu', color: 'amber', tooltip: 'Hazırladığınız, atandığınız veya incelediğiniz açık bulgular' },
                 { key: 'avgDuration', label: 'Ort. Denetim / Kapatma Sürem', value: avgAuditDays !== null ? `${avgAuditDays} gün` : (avgFindingCloseDays !== null ? `${avgFindingCloseDays} gün` : '-'), unit: avgFindingCloseDays !== null && avgAuditDays !== null ? `Bulgu: ${avgFindingCloseDays} gün` : 'gerçekleşen', color: 'blue', tooltip: 'Tamamlanan denetim ve bulgu kayıtlarınızın ortalama gerçekleşme süresi' },
                 { key: 'onTime', label: 'Zamanında Tamamlama / Efor', value: onTimeRate !== null ? `%${onTimeRate}` : `${yearlyTimesheetHours} saat`, unit: onTimeRate !== null ? `${yearlyTimesheetHours} saat efor` : 'bu yıl', color: 'indigo', tooltip: 'Termin tarihine uyum oranınız ve yıllık toplam efor saatiniz' },
             ],
@@ -1018,7 +1019,7 @@ export class ProfileService {
             ...unitDefs.filter((d) => d.dueDate && new Date(d.dueDate) >= now && new Date(d.dueDate) <= in7Days),
         ].length;
 
-        const openUnitFindings = unitFindings.filter((f) => !['Kapalı', 'Kapatıldı', 'Tamamlandı'].includes(f.status));
+        const openUnitFindings = unitFindings.filter((f) => !SONUCLANMIS.includes(f.status));
         const openUnitDefs = unitDefs.filter((d) => !['Kapalı', 'Kapatıldı', 'İptal'].includes(d.status));
 
         return {

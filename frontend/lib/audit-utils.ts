@@ -1,4 +1,5 @@
 // PDF kütüphaneleri yalnızca dışa aktarma fonksiyonlarında dinamik olarak yüklenir
+import { acikBulguMu, BULGU } from './finding-status';
 import { ORG } from './org-config';
 import type { AuditStaff } from './audit-api';
 import {
@@ -302,8 +303,8 @@ export interface BirimKarnesi {
 
 export const hesaplaBirimKarnesi = (birimAdi: string, bulgular: any[]): BirimKarnesi => {
     const birimBulgulari = bulgular.filter(b => b.unitName === birimAdi || b.department === birimAdi);
-    const acik = birimBulgulari.filter(b => !['Tamamlandı', 'Kapalı', 'Risk Kabul Edildi', 'Denetim Esnasında Giderildi'].includes(b.status));
-    const kapali = birimBulgulari.filter(b => ['Tamamlandı', 'Kapalı'].includes(b.status));
+    const acik = birimBulgulari.filter(acikBulguMu);
+    const kapali = birimBulgulari.filter(b => b.status === BULGU.TAMAMLANDI);
     const tekrarlayan = birimBulgulari.filter(b => b.isRepeatFinding || b.isRecurring);
 
     // Cevaplanma süreleri

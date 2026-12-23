@@ -43,17 +43,22 @@ export class AuditTrashService {
         return buildPaginatedResponse(items, total, page, pageSize);
     }
 
-    async restoreAudit(id: string) {
-        const audit = await this.prisma.audit.findUnique({ where: { id } });
+    async restoreAudit(id: string, user: any) {
+        const kayit = await this.prisma.audit.findUnique({ where: { id } });
+        if (!kayit?.isDeleted) throw new NotFoundException('Silinen kayıtlar arasında bulunamadı.');
+        const durum = kayit.previousStatus || 'Planlandı';
         const result = await this.prisma.audit.update({
             where: { id },
-            data: { isDeleted: false, deletedAt: null, deletedById: null, status: 'Devam Ediyor' }
+            data: {
+                isDeleted: false, deletedAt: null, deletedById: null, status: durum,
+                previousStatus: null, deletionRequestedById: null, deletionReason: null, deletionComment: null,
+            }
         });
 
         await this.auditLogService.createLog({
-            user: 'Sistem',
+            user: user.displayName || user.username,
             action: 'Denetim Geri Yüklendi',
-            details: `Denetim "${audit?.auditCode || audit?.title || id}" çöp kutusundan geri yüklendi.`,
+            details: `"${kayit.auditCode || kayit.title}" silinen kayıtlardan "${durum}" durumuna geri yüklendi.`,
             targetType: 'Audit',
             targetId: id
         });
@@ -61,17 +66,22 @@ export class AuditTrashService {
         return result;
     }
 
-    async restoreFinding(id: string) {
-        const finding = await this.prisma.finding.findUnique({ where: { id } });
+    async restoreFinding(id: string, user: any) {
+        const kayit = await this.prisma.finding.findUnique({ where: { id } });
+        if (!kayit?.isDeleted) throw new NotFoundException('Silinen kayıtlar arasında bulunamadı.');
+        const durum = kayit.previousStatus || 'Taslak';
         const result = await this.prisma.finding.update({
             where: { id },
-            data: { isDeleted: false, deletedAt: null, deletedById: null, status: 'Açık' }
+            data: {
+                isDeleted: false, deletedAt: null, deletedById: null, status: durum,
+                previousStatus: null, deletionRequestedById: null, deletionReason: null, deletionComment: null,
+            }
         });
 
         await this.auditLogService.createLog({
-            user: 'Sistem',
+            user: user.displayName || user.username,
             action: 'Bulgu Geri Yüklendi',
-            details: `Bulgu "${finding?.code || finding?.title || id}" çöp kutusundan geri yüklendi.`,
+            details: `"${kayit.code || kayit.title}" silinen kayıtlardan "${durum}" durumuna geri yüklendi.`,
             targetType: 'Finding',
             targetId: id
         });
@@ -85,7 +95,7 @@ export class AuditTrashService {
         if (!audit.isDeleted) {
             throw new BadRequestException('Yalnızca çöp kutusuna taşınmış (isDeleted=true) denetimler kalıcı olarak silinebilir.');
         }
-        if (['Tamamlandı', 'Raporlandı', 'Mühürlendi', 'Kapatıldı'].includes(audit.status || '')) {
+        if (['Tamamlandı', 'Raporlandı', 'Mühürlendi', 'Kapatıldı'].includes(audit.previousStatus || audit.status || '')) {
             throw new ForbiddenException('Mühürlenmiş veya tamamlanmış denetim kayıtları mevzuat gereği kalıcı olarak silinemez.');
         }
         const userName = user?.displayName || user?.username || 'Sistem';
@@ -113,7 +123,7 @@ export class AuditTrashService {
         if (!finding.isDeleted) {
             throw new BadRequestException('Yalnızca çöp kutusuna taşınmış (isDeleted=true) bulgular kalıcı olarak silinebilir.');
         }
-        if (['Tamamlandı', 'Kapalı', 'Kapatıldı', 'Mühürlendi', 'Raporlandı'].includes(finding.status || '')) {
+        if (['Tamamlandı', 'Kapalı', 'Kapatıldı', 'Mühürlendi', 'Raporlandı'].includes(finding.previousStatus || finding.status || '')) {
             throw new ForbiddenException('Kapatılmış veya mühürlenmiş bulgu kayıtları mevzuat gereği kalıcı olarak silinemez.');
         }
         const userName = user?.displayName || user?.username || 'Sistem';

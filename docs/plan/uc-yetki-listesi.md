@@ -9,10 +9,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
 | DELETE /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
 | DELETE /audit/audits/:id | AUDIT:DELETE |  |
-| DELETE /audit/conciliations/:id | AUDIT:EDIT |  |
 | DELETE /audit/controls/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/educations/:id | AUDIT:STAFF_MANAGE |  |
-| DELETE /audit/findings/:id | AUDIT:DELETE |  |
 | DELETE /audit/independence/:id | AUDIT:EDIT |  |
 | DELETE /audit/meetings/:meetingId | AUDIT:EDIT |  |
 | DELETE /audit/multi-year-plans/:id | AUDIT:PLAN_MANAGE |  |
@@ -81,27 +79,25 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/company-documents/references | DOCUMENT:VIEW |  |
 | GET /audit/conciliation | AUDIT:VIEW |  |
 | GET /audit/conciliation/finding/:findingId | AUDIT:VIEW |  |
-| GET /audit/conciliations | AUDIT:VIEW |  |
 | GET /audit/controls | AUDIT:VIEW |  |
 | GET /audit/educations | AUDIT:VIEW |  |
 | GET /audit/ethics | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /audit/ethics/:id/history | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /audit/ethics/query | Herkese açık |  |
 | GET /audit/ethics/stats | ETHICS:VIEW_ALL |  |
+| GET /audit/evidence/:id/file | AUDIT:VIEW |  |
 | GET /audit/evidence/chain/:bulguId | AUDIT:VIEW |  |
-| GET /audit/evidence/entity | AUDIT:VIEW |  |
 | GET /audit/executive/stats | AUDIT:VIEW |  |
 | GET /audit/extension-requests | AUDIT:VIEW |  |
 | GET /audit/findings | AUDIT:VIEW |  |
 | GET /audit/findings/:findingId/conciliation-messages | AUDIT:VIEW |  |
 | GET /audit/findings/:id | AUDIT:VIEW |  |
-| GET /audit/findings/:id/evidence/:filename | AUDIT:VIEW |  |
 | GET /audit/findings/:id/fast-track-details | Herkese açık |  |
 | GET /audit/findings/:id/fast-track-download/:filename | Herkese açık |  |
+| GET /audit/findings/:id/workflow | AUDIT:VIEW |  |
 | GET /audit/findings/check-repeat | AUDIT:VIEW |  |
 | GET /audit/follow-up | AUDIT:VIEW |  |
 | GET /audit/follow-up/finding/:findingId | AUDIT:VIEW |  |
-| GET /audit/follow-ups | AUDIT:VIEW |  |
 | GET /audit/independence | AUDIT:INDEPENDENCE_REVIEW |  |
 | GET /audit/independence/:id | AUDIT:VIEW |  |
 | GET /audit/independence/my | AUDIT:VIEW |  |
@@ -231,7 +227,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /secure-files/control-evidence/:filename | CONTROL:VIEW |  |
 | GET /secure-files/ethics/:filename | Herkese açık |  |
 | GET /secure-files/ethics/staff/:filename | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
-| GET /secure-files/evidence/:filename | AUDIT:VIEW |  |
 | GET /secure-files/independence/:filename | AUDIT:VIEW |  |
 | GET /secure-files/photos/:filename | Oturum yeterli |  |
 | GET /secure-files/reports/:filename | AUDIT:VIEW |  |
@@ -269,8 +264,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/company-documents/:id/version | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/link | AUDIT:EDIT |  |
 | POST /audit/company-documents/upload | DOCUMENT:MANAGE |  |
-| POST /audit/conciliation | AUDIT:EDIT |  |
-| POST /audit/conciliations | AUDIT:EDIT |  |
 | POST /audit/controls | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/educations | AUDIT:STAFF_MANAGE |  |
 | POST /audit/ethics | Herkese açık |  |
@@ -282,30 +275,20 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/ethics/:id/status | ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/query/evidence | Herkese açık |  |
 | POST /audit/ethics/query/message | Herkese açık |  |
-| POST /audit/evidence | AUDIT:EDIT |  |
 | POST /audit/evidence/:id/invalidate | AUDIT:FINDING_SUPERVISE |  |
 | POST /audit/evidence/:id/verify | AUDIT:FINDING_SUPERVISE |  |
 | POST /audit/extension-requests | AUDIT:EDIT |  |
 | POST /audit/findings | AUDIT:CREATE |  |
 | POST /audit/findings/:findingId/conciliation-messages | AUDIT:EDIT |  |
 | POST /audit/findings/:id/accept-risk | AUDIT:FINDING_APPROVE |  |
-| POST /audit/findings/:id/approve-delete | AUDIT:DELETE_APPROVE |  |
-| POST /audit/findings/:id/conciliation-evidence | AUDIT:EDIT |  |
 | POST /audit/findings/:id/evidence | AUDIT:EDIT |  |
 | POST /audit/findings/:id/fast-track-approve | Herkese açık |  |
 | POST /audit/findings/:id/fast-track-authenticate | Herkese açık |  |
-| POST /audit/findings/:id/manager-approve | AUDIT:FINDING_APPROVE |  |
-| POST /audit/findings/:id/manager-return | AUDIT:FINDING_APPROVE |  |
 | POST /audit/findings/:id/notify | AUDIT:EDIT |  |
-| POST /audit/findings/:id/reject-delete | AUDIT:DELETE_APPROVE |  |
-| POST /audit/findings/:id/submit-to-manager | AUDIT:EDIT |  |
-| POST /audit/findings/:id/submit-to-supervisor | AUDIT:EDIT |  |
-| POST /audit/findings/:id/supervisor-approve | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
-| POST /audit/findings/:id/supervisor-return | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
+| POST /audit/findings/:id/workflow | AUDIT:VIEW |  |
 | POST /audit/findings/check-recurring | AUDIT:VIEW |  |
 | POST /audit/follow-up | AUDIT:EDIT |  |
 | POST /audit/follow-up/:actionId/evidence | AUDIT:EDIT |  |
-| POST /audit/follow-ups | AUDIT:EDIT |  |
 | POST /audit/independence | AUDIT:EDIT |  |
 | POST /audit/independence/:id/upload-signed | AUDIT:EDIT |  |
 | POST /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
@@ -442,14 +425,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/audits/:id | AUDIT:EDIT |  |
 | PUT /audit/conciliation/:objectionId/decide | AUDIT:FINDING_APPROVE |  |
 | PUT /audit/conciliation/:objectionId/opinion | AUDIT:EDIT |  |
-| PUT /audit/conciliations/:id | AUDIT:EDIT |  |
 | PUT /audit/controls/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/educations/:id | AUDIT:STAFF_MANAGE |  |
 | PUT /audit/extension-requests/:id/status | AUDIT:FINDING_APPROVE |  |
 | PUT /audit/findings/:id | AUDIT:EDIT |  |
 | PUT /audit/follow-up/:actionId/status | AUDIT:EDIT |  |
 | PUT /audit/follow-up/evidence/:evidenceId/approve | AUDIT:FINDING_SUPERVISE |  |
-| PUT /audit/follow-ups/:id | AUDIT:EDIT |  |
 | PUT /audit/independence/:id | AUDIT:EDIT |  |
 | PUT /audit/independence/:id/review | AUDIT:INDEPENDENCE_REVIEW |  |
 | PUT /audit/meetings/:meetingId | AUDIT:EDIT |  |

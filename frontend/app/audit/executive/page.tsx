@@ -40,10 +40,7 @@ function ExecutiveDashboardContent() {
     const [selectedYear, setSelectedYear] = useState<string>('Tümü');
     const availableYears = [
         { value: 'Tümü', label: 'Tüm Yıllar' },
-        { value: '2026', label: '2026' },
-        { value: '2025', label: '2025' },
-        { value: '2024', label: '2024' },
-        { value: '2023', label: '2023' }
+        ...Array.from({ length: 5 }, (_, i) => String(new Date().getFullYear() - i)).map(y => ({ value: y, label: y }))
     ];
 
     useEffect(() => {
@@ -70,7 +67,7 @@ function ExecutiveDashboardContent() {
             if (type === 'Audit') {
                 await auditApi.approveDeleteAudit(id);
             } else {
-                await auditApi.approveDeleteFinding(id);
+                await auditApi.applyFindingWorkflow(id, 'SILME_ONAY');
             }
             showToast('Silme işlemi onaylandı', 'success');
             loadData();
@@ -86,7 +83,7 @@ function ExecutiveDashboardContent() {
             if (type === 'Audit') {
                 await auditApi.rejectDeleteAudit(id);
             } else {
-                await auditApi.rejectDeleteFinding(id);
+                await auditApi.applyFindingWorkflow(id, 'SILME_RED');
             }
             showToast('Silme talebi reddedildi ve kayıt geri alındı', 'success');
             loadData();

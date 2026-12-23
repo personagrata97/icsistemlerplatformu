@@ -1,4 +1,5 @@
 import React from 'react';
+import FieldLabel from './FieldLabel';
 
 export interface RadioOption {
     value: string;
@@ -28,7 +29,7 @@ export default function RadioGroup({
 }: RadioGroupProps) {
     return (
         <div className={`space-y-2 ${className}`}>
-            {label && <label className="block text-sm font-semibold text-slate-700 mb-1">{label}</label>}
+            {label && <FieldLabel label={label} />}
             <div className={`flex ${direction === 'horizontal' ? 'flex-row gap-4' : 'flex-col gap-2'}`}>
                 {options.map((option) => (
                     <label

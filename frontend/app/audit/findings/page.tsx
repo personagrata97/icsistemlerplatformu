@@ -1,68 +1,36 @@
 'use client';
-import FormInput from '@/components/ui/FormInput';
 
-
-import React, { useState, useEffect, useRef } from 'react';
-import { Suspense } from 'react';
-import LoadingState from '@/components/ui/LoadingState';
-import { createPortal } from 'react-dom';
-import {
-    AlertCircle, Eye, Trash2, Send, Save, ArrowLeft, Loader2, Wand2,
-    ChevronDown, RefreshCw, Download, List, FileSignature, Clock, MoreVertical, X, AlertTriangle, CheckCircle, Plus, Search, Filter
-} from 'lucide-react';
-
-import useOnClickOutside from '@/hooks/useOnClickOutside';
-import { useAuth } from '@/context/AuthContext';
-import { useToast } from '@/components/Toast';
-import { auditApi, Audit, CreateFindingDto, User, Finding as ApiFinding } from '@/lib/audit-api';
-import PageHeader from '@/components/ui/PageHeader';
-import { useAuditTitle } from '@/context/AuditTitleContext';
-
-// Yerel tip takma adı
-type Finding = ApiFinding;
-import { getStatusBadgeClass, getRiskBadgeClass, calculateBusinessDays, formatDate, formatDateTime } from '@/lib/audit-utils';
-
-import FindingsTable from '@/components/audit/FindingsTable';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
-import RiskAcceptanceModal from '@/components/RiskAcceptanceModal';
-import PageTabs from '@/components/shared/PageTabs';
-import { useRouter, useSearchParams } from 'next/navigation';
+import FindingsTable from '@/components/audit/FindingsTable';
 import FindingDetailModal from '@/components/modals/FindingDetailModal';
-import CustomSelect from '@/components/ui/CustomSelect';
+import PageTabs from '@/components/shared/PageTabs';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { buildFilterOptions } from '@/lib/filter-utils';
-import FindingActionButtons from '@/components/audit/FindingActionButtons';
-import RefreshButton from '@/components/ui/RefreshButton';
-import CodeBadge from '@/components/ui/CodeBadge';
-import ConfirmModal from '@/components/ConfirmModal';
-import Tooltip from '@/components/ui/Tooltip';
-import Button from '@/components/ui/Button';
-import StatCard from '@/components/ui/StatCard';
-import ReviewModal from '@/components/audit/modals/ReviewModal';
-import ExtensionModal from '@/components/audit/modals/ExtensionModal';
-import EmptyState from '@/components/ui/EmptyState';
-import DataTable, { Column } from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import LoadingState from '@/components/ui/LoadingState';
+import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Pagination from '@/components/ui/Pagination';
-import Modal from '@/components/ui/Modal';
-
-// --- Sub-Components ---
-// (Modals have been moved to separate files)
-
+import StatCard from '@/components/ui/StatCard';
+import { useToast } from '@/components/Toast';
+import { useAuth } from '@/context/AuthContext';
+import { useAuditTitle } from '@/context/AuditTitleContext';
+import { auditApi, Audit, Finding } from '@/lib/audit-api';
+import { formatDate } from '@/lib/audit-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { BULGU, BULGU_DURUM_SECENEKLERI, ONAY_BEKLEYEN, SONUCLANMIS, TAKIPTEKI } from '@/lib/finding-status';
+
+const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
+/** Bulgunun yılı: kaydın açıldığı yıl */
+const bulguYili = (f: any) => String(new Date(f.created_at).getFullYear());
 
 function FindingsPageInner() {
     const { user, yetkili } = useAuth();
-    const router = useRouter();
     const { showToast } = useToast();
-    const { setTitle, setSubtitle, refreshTrashCount } = useAuditTitle();
+    const { refreshTrashCount } = useAuditTitle();
     const [findings, setFindings] = useState<Finding[]>([]);
     const [audits, setAudits] = useState<Audit[]>([]);
-    const [auditTeam, setAuditTeam] = useState<{ id: string, name: string, role: string }[]>([]);
-    const [staffList, setStaffList] = useState<{ id: string, name: string, title: string }[]>([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
 
     // Filtreler
     const [searchTerm, setSearchTerm] = useState('');
@@ -76,33 +44,14 @@ function FindingsPageInner() {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-    const [showNotifyModal, setShowNotifyModal] = useState(false);
-    const [notifyEmail, setNotifyEmail] = useState('');
-    const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean, id: string | null }>({ isOpen: false, id: null });
-
-    // Gözden geçirme iş akışı durumları
-    const [reviewNotes, setReviewNotes] = useState('');
-    const [showReviewModal, setShowReviewModal] = useState(false);
-    const [actionFinding, setActionFinding] = useState<Finding | null>(null);
-
-    // Evrensel Bulgu Durumları
-    const [showRiskAcceptanceModal, setShowRiskAcceptanceModal] = useState(false);
-    const [showExtensionModal, setShowExtensionModal] = useState(false);
-
-    // İş akışı onay durumu
-    const [workflowConfirm, setWorkflowConfirm] = useState<{ isOpen: boolean, finding: Finding | null, newStatus: string, notes?: string }>({ isOpen: false, finding: null, newStatus: '', notes: '' });
 
     // Sayfalama durumu
     const [currentPage, setCurrentPage] = useState(1);
-    const [totalItems, setTotalItems] = useState(0);
     const itemsPerPage = 10;
-
-
-
 
     useEffect(() => {
         loadData();
-    }, [currentPage]);
+    }, []);
 
     const searchParams = useSearchParams();
     const linkedId = searchParams.get('id');
@@ -118,55 +67,32 @@ function FindingsPageInner() {
         }
     }, [linkedStatus, linkedRisk]);
 
+    // Bağlantıyla gelinen bulgu bir kez açılır; liste tazelenince yeniden açılmaz
+    const acilan = useRef<string | null>(null);
     useEffect(() => {
-        if (linkedId && findings.length > 0) {
-            // Hem ID hem de Kod ile kontrol et
-            const linkedFinding = findings.find(f =>
-                String(f.id) === linkedId ||
-                f.code === linkedId
-            );
-
-            if (linkedFinding) {
-                setSelectedFinding(linkedFinding);
-                setIsDetailModalOpen(true);
-            }
-        }
+        if (!linkedId || acilan.current === linkedId) return;
+        const bulgu = findings.find(f => String(f.id) === linkedId || f.code === linkedId);
+        if (!bulgu) return;
+        acilan.current = linkedId;
+        setSelectedFinding(bulgu);
+        setIsDetailModalOpen(true);
     }, [linkedId, findings]);
 
     const loadData = async (showOverlay = true) => {
         try {
             if (showOverlay) setLoading(true);
-            const [findingsData, auditsData, staffData] = await Promise.all([
+            const [findingsData, auditsData] = await Promise.all([
                 auditApi.getFindings({ page: 1, pageSize: 500 }),
                 auditApi.getAudits({ page: 1, pageSize: 500 }),
-                auditApi.getStaff()
             ]);
-            
-            const rawFindings = findingsData?.items || (Array.isArray(findingsData) ? findingsData : []);
-            const total = findingsData?.total ?? rawFindings.length;
-
-            const rawAudits = auditsData?.items || (Array.isArray(auditsData) ? auditsData : []);
-            const rawStaff = staffData?.items || (Array.isArray(staffData) ? staffData : []);
-
-            const mappedFindings = rawFindings.map((f: any) => ({
-                ...f,
-                riskLevel: f.riskLevel || f.risk,
-                assignedUser: f.assignedUser || (f.assignedUserId ? rawStaff.find((s:any) => String(s.id) === String(f.assignedUserId)) : null),
-                audit: f.audit || (f.auditId ? rawAudits.find((a:any) => String(a.id) === String(f.auditId)) : null)
-            }));
-
-            setFindings(mappedFindings);
-            setTotalItems(total);
-            setAudits(rawAudits);
-            setStaffList(rawStaff);
+            setFindings(findingsData?.items ?? []);
+            setAudits(auditsData?.items ?? []);
         } catch (err: any) {
-            console.error('Veri yükleme hatası:', err);
-            setError('Veriler yüklenirken bir hata oluştu. Lütfen bağlantınızı kontrol edin.');
+            showToast(getUserErrorMessage(err, 'Bulgular okunamadı.'), 'error');
         } finally {
             if (showOverlay) setLoading(false);
         }
     };
-
 
     const handleView = async (finding: Finding) => {
         try {
@@ -181,139 +107,28 @@ function FindingsPageInner() {
         }
     };
 
-    const handleDeleteClick = (finding: Finding) => {
-        setDeleteConfirm({ isOpen: true, id: finding.id.toString() });
-    };
-
     const handleEditFinding = (finding: Finding) => {
         setSelectedFinding(finding);
         setIsCreateModalOpen(true);
     };
 
-
-
-    // ... inside component ...
-
-    const handleConfirmDelete = async () => {
-        if (!deleteConfirm.id) return;
-        try {
-            const response = await auditApi.deleteFinding(String(deleteConfirm.id));
-            if (response.success) {
-                showToast(response.message || 'İşlem başarıyla tamamlandı.', 'success');
-                await loadData();
-                refreshTrashCount();
-            } else {
-                showToast(response.message || 'İşlem başarısız.', 'error');
-            }
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'İşlem başarısız.'), 'error');
-        } finally {
-            setDeleteConfirm({ isOpen: false, id: null });
-        }
+    const yenile = async () => {
+        await loadData(false);
+        refreshTrashCount();
     };
 
-    // ...
-
-    const handleStatusUpdate = (finding: Finding, newStatus: string, notes?: string) => {
-        setWorkflowConfirm({ isOpen: true, finding, newStatus, notes });
-    };
-
-    const handleConfirmStatusUpdate = async () => {
-        const { finding, newStatus, notes } = workflowConfirm;
-        if (!finding) return;
-
-        try {
-            const payload: any = { status: newStatus };
-            if (notes) payload.reviewNotes = notes;
-
-            await auditApi.updateFinding(String(finding.id), payload);
-            showToast('İşlem başarıyla tamamlandı.', 'success');
-            loadData();
-            if (isDetailModalOpen) setIsDetailModalOpen(false);
-            setShowReviewModal(false);
-            setReviewNotes('');
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'İşlem başarısız.'), 'error');
-        } finally {
-            setWorkflowConfirm({ isOpen: false, finding: null, newStatus: '', notes: '' });
-        }
-    };
-
-    const handleAcceptRiskClick = (finding: Finding) => {
-        setSelectedFinding(finding);
-        setShowRiskAcceptanceModal(true);
-    };
-
-    const handleAcceptRiskConfirm = async (justification: string, file: File | null) => {
-        if (!selectedFinding) return;
-
-        try {
-            await auditApi.acceptRisk(selectedFinding.id, justification, file);
-            showToast('Risk kabulü başarıyla işlendi ve bulgu kapatıldı.', 'success');
-            setShowRiskAcceptanceModal(false);
-            loadData();
-        } catch (error) {
-            console.error(error);
-            showToast(getUserErrorMessage(error, 'Risk kabulü işlemi başarısız oldu.'), 'error');
-        }
-    };
-
-    const handleExtensionClick = (finding: Finding) => {
-        setActionFinding(finding);
-        setShowExtensionModal(true);
-    };
-
-    const handleExtensionConfirm = async (data: { requestedDeadline: string; reason: string }) => {
-        if (!actionFinding) return;
-        try {
-            await auditApi.createExtensionRequest({
-                findingId: actionFinding.id,
-                currentDeadline: actionFinding.dueDate,
-                requestedDeadline: data.requestedDeadline,
-                reason: data.reason
-            });
-            showToast('Süre uzatım talebi başarıyla iletildi.', 'success');
-            setShowExtensionModal(false);
-            loadData();
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'Talep iletilemedi.'), 'error');
-        }
-    };
-
-    const handleNotifyClick = (finding: Finding) => {
-        setSelectedFinding(finding);
-        setShowNotifyModal(true);
-    };
-
-    const handleSendNotification = async (e?: React.FormEvent) => {
-        if (!selectedFinding) return;
-        if (e) e.preventDefault();
-        try {
-            await auditApi.notifyFinding(selectedFinding.id.toString(), notifyEmail);
-            showToast(`${notifyEmail} adresine tebliğ bildirimi gönderildi.`, 'success');
-            setShowNotifyModal(false);
-            setNotifyEmail('');
-            loadData();
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'Bildirim gönderilemedi.'), 'error');
-        }
-    };
-
-
-
-    // Filtreleme mantığı
-    const filteredFindings = findings.filter(f => {
-        const matchesTerm = (f.title?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-            (f.code?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR'));
-        const matchesRisk = filterRisk.length === 0 || filterRisk.includes(f.riskLevel);
-        const matchesStatus = filterStatus.length === 0 || filterStatus.includes(f.status);
-        const matchesAudit = filterAudit.length === 0 || filterAudit.includes(String(f.auditId));
-        const matchesInspector = filterInspector.length === 0 || filterInspector.includes(f.assignedUserId || '');
-        const year = f.dueDate ? new Date(f.dueDate).getFullYear().toString() : '2025';
-        const matchesYear = filterYear.length === 0 || filterYear.includes(year);
-
-        return matchesTerm && matchesRisk && matchesStatus && matchesAudit && matchesInspector && matchesYear;
-    });
+    // Kartlardaki sayılar risk ve durum süzgecinden önceki kayıtlardandır
+    const aranan = searchTerm.toLocaleLowerCase('tr-TR');
+    const baseFindings = findings.filter(f =>
+        [f.title, f.code, f.description].some(m => (m ?? '').toLocaleLowerCase('tr-TR').includes(aranan))
+        && (!filterAudit.length || filterAudit.includes(String(f.auditId)))
+        && (!filterInspector.length || filterInspector.includes(f.assignedUserId ?? ''))
+        && (!filterYear.length || filterYear.includes(bulguYili(f))));
+    const filteredFindings = baseFindings.filter(f =>
+        (!filterRisk.length || filterRisk.includes(f.riskLevel)) && (!filterStatus.length || filterStatus.includes(f.status)));
+    const mufettisler = [...new Map(findings.filter(f => f.assignedUserId).map(f => [f.assignedUserId!, (f.assignedUser as any)?.displayName ?? '-']))]
+        .map(([value, label]) => ({ value, label }));
+    const yillar = [...new Set(findings.map(bulguYili))].sort().reverse().map(y => ({ value: y, label: y }));
 
     // Filtre değiştiğinde sayfayı sıfırla
     useEffect(() => {
@@ -326,20 +141,8 @@ function FindingsPageInner() {
     const paginatedFindings = filteredFindings.slice(indexOfFirstItem, indexOfLastItem);
 
     const canCreate = yetkili('AUDIT:CREATE');
-    const canDelete = yetkili('AUDIT:DELETE');
 
     const renderStats = () => {
-        // Tüm Bulgular Dashboardu (Varsayılan)
-        const baseFindings = findings.filter(f => {
-            const matchesTerm = (f.title?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-                (f.code?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR'));
-            const matchesAudit = filterAudit.length === 0 || filterAudit.includes(String(f.auditId));
-            const matchesInspector = filterInspector.length === 0 || filterInspector.includes(f.assignedUserId || '');
-            const year = f.dueDate ? new Date(f.dueDate).getFullYear().toString() : '2025';
-            const matchesYear = filterYear.length === 0 || filterYear.includes(year);
-            return matchesTerm && matchesAudit && matchesInspector && matchesYear;
-        });
-
         const toggleRiskFilter = (risk: string) => {
             if (filterRisk.includes(risk)) {
                 setFilterRisk(filterRisk.filter(r => r !== risk));
@@ -348,13 +151,17 @@ function FindingsPageInner() {
             }
         };
 
-        const toggleStatusFilter = (status: string) => {
-            if (filterStatus.includes(status)) {
-                setFilterStatus(filterStatus.filter(s => s !== status));
-            } else {
-                setFilterStatus([...filterStatus, status]);
-            }
-        };
+        // Kart birden çok durumu topluyorsa süzgeç de hepsini birlikte açıp kapatır
+        const secili = (durumlar: string[]) => durumlar.every(d => filterStatus.includes(d));
+        const durumKarti = (title: string, durumlar: string[], tone: 'neutral' | 'warning' | 'info' | 'success') => (
+            <StatCard
+                title={title}
+                value={baseFindings.filter(f => durumlar.includes(f.status)).length}
+                tone={tone}
+                active={secili(durumlar)}
+                onClick={() => setFilterStatus(secili(durumlar) ? filterStatus.filter(s => !durumlar.includes(s)) : [...new Set([...filterStatus, ...durumlar])])}
+            />
+        );
 
         return (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3 mb-6">
@@ -386,59 +193,12 @@ function FindingsPageInner() {
                     active={filterRisk.includes('Orta')}
                     onClick={() => toggleRiskFilter('Orta')}
                 />
-                <StatCard
-                    title="Taslak"
-                    value={baseFindings.filter(f => f.status === 'Taslak').length}
-                    tone="neutral"
-                    active={filterStatus.includes('Taslak')}
-                    onClick={() => toggleStatusFilter('Taslak')}
-                />
-                <StatCard
-                    title="Onay Bekliyor"
-                    value={baseFindings.filter(f => f.status === 'Onay Bekliyor').length}
-                    tone="warning"
-                    active={filterStatus.includes('Onay Bekliyor')}
-                    onClick={() => toggleStatusFilter('Onay Bekliyor')}
-                />
-                <StatCard
-                    title="Takip Ediliyor"
-                    value={baseFindings.filter(f => f.status === 'Takip Ediliyor' || f.status === 'Doğrulama Bekliyor').length}
-                    tone="info"
-                    active={filterStatus.includes('Takip Ediliyor')}
-                    onClick={() => {
-                        if (filterStatus.includes('Takip Ediliyor')) {
-                            setFilterStatus(filterStatus.filter(s => s !== 'Takip Ediliyor' && s !== 'Doğrulama Bekliyor'));
-                        } else {
-                            setFilterStatus([...filterStatus, 'Takip Ediliyor', 'Doğrulama Bekliyor']);
-                        }
-                    }}
-                />
-                <StatCard
-                    title="Tamamlandı"
-                    value={baseFindings.filter(f => f.status === 'Tamamlandı').length}
-                    tone="success"
-                    active={filterStatus.includes('Tamamlandı')}
-                    onClick={() => toggleStatusFilter('Tamamlandı')}
-                />
+                {durumKarti('Taslak', [BULGU.TASLAK], 'neutral')}
+                {durumKarti('Onay Bekleyen', ONAY_BEKLEYEN, 'warning')}
+                {durumKarti('Takipte', TAKIPTEKI, 'info')}
+                {durumKarti('Sonuçlanan', SONUCLANMIS, 'success')}
             </div>
         );
-    };
-
-    const getStatusOptions = () => {
-        const allOptions = [
-            { value: "Taslak", label: "Taslak" },
-            { value: "Onay Bekliyor", label: "Onay Bekliyor" },
-            { value: "Onaylandı", label: "Onaylandı" },
-            { value: "Tebliğ Edildi", label: "Tebliğ Edildi" },
-            { value: "Birim Yanıtladı", label: "Birim Yanıtladı" },
-            { value: "Takip Ediliyor", label: "Takip Ediliyor" },
-            { value: "Doğrulama Bekliyor", label: "Doğrulama Bekliyor" },
-            { value: "Revizyon Gerekli", label: "Revizyon Gerekli" },
-            { value: "Tamamlandı", label: "Tamamlandı" },
-            { value: "Kapalı", label: "Kapalı" }
-        ];
-
-        return allOptions;
     };
 
     if (!user) return null;
@@ -465,11 +225,13 @@ function FindingsPageInner() {
                 }}
                 addButtonText="Yeni Bulgu"
                 showExportButton={true}
-                onExportClick={() => { auditApi.exportToExcel(filteredFindings.map(f => ({ Kod: f.code, Başlık: f.title, Risk: f.riskLevel, Durum: f.status })), 'Bulgular'); }}
+                onExportClick={() => { auditApi.exportToExcel(filteredFindings.map(f => ({
+                    'Bulgu No': f.code, 'Bulgu Başlığı': f.title, Denetim: f.audit?.title ?? '', Birim: f.department ?? '', Risk: f.riskLevel, Durum: f.status,
+                    'Termin Tarihi': f.dueDate ? formatDate(f.dueDate) : '', 'Sorumlu Müfettiş': (f.assignedUser as any)?.displayName ?? '',
+                })), 'Bulgular'); }}
                 filters={
                     <DataFilterPanel
                         data={findings}
-                        extraActiveCount={filterInspector.length + filterYear.length}
                         onClear={() => {
                             setSearchTerm('');
                             setFilterRisk([]);
@@ -495,12 +257,7 @@ function FindingsPageInner() {
                                 accessor: 'riskLevel' as const,
                                 value: filterRisk,
                                 onChange: setFilterRisk,
-                                baseOptions: [
-                                    { value: 'Kritik', label: 'Kritik' },
-                                    { value: 'Yüksek', label: 'Yüksek' },
-                                    { value: 'Orta', label: 'Orta' },
-                                    { value: 'Düşük', label: 'Düşük' }
-                                ]
+                                baseOptions: RISKLER.map(v => ({ value: v, label: v }))
                             },
                             {
                                 id: 'status',
@@ -508,8 +265,10 @@ function FindingsPageInner() {
                                 accessor: 'status',
                                 value: filterStatus,
                                 onChange: setFilterStatus,
-                                baseOptions: getStatusOptions()
-                            }
+                                baseOptions: BULGU_DURUM_SECENEKLERI
+                            },
+                            { id: 'inspector', label: 'Sorumlu Müfettiş', accessor: 'assignedUserId', value: filterInspector, onChange: setFilterInspector, staticOptions: mufettisler },
+                            { id: 'year', label: 'Yıl', accessor: 'created_at' as any, value: filterYear, onChange: setFilterYear, staticOptions: yillar }
                         ]}
                     />
                 }
@@ -518,13 +277,8 @@ function FindingsPageInner() {
             <FindingsTable
                 findings={paginatedFindings}
                 loading={loading}
-                isManager={yetkili('AUDIT:FINDING_APPROVE')}
                 onView={handleView}
                 onEdit={handleEditFinding}
-                onDelete={handleDeleteClick}
-                onStatusUpdate={handleStatusUpdate}
-                onNotify={handleNotifyClick}
-                onReviewRequest={((finding) => { setActionFinding(finding); setShowReviewModal(true); })}
                 searchTerm={searchTerm}
                 onClearFilters={() => {
                     setSearchTerm('');
@@ -539,7 +293,7 @@ function FindingsPageInner() {
             {/* Pagination */}
             <Pagination
                 currentPage={currentPage}
-                totalItems={totalItems || filteredFindings.length}
+                totalItems={filteredFindings.length}
                 itemsPerPage={itemsPerPage}
                 onPageChange={setCurrentPage}
             />
@@ -551,7 +305,7 @@ function FindingsPageInner() {
                     setIsCreateModalOpen(false);
                     setSelectedFinding(null);
                 }}
-                onSuccess={loadData}
+                onSuccess={yenile}
                 editFindingId={selectedFinding?.id}
                 initialFinding={selectedFinding}
             />
@@ -560,149 +314,17 @@ function FindingsPageInner() {
                 isOpen={isDetailModalOpen}
                 onClose={() => setIsDetailModalOpen(false)}
                 finding={selectedFinding}
-                onStatusUpdate={handleStatusUpdate}
-                onNotify={handleNotifyClick}
-                onAcceptRisk={handleAcceptRiskClick}
-                onExtensionRequest={handleExtensionClick}
-                onReviewRequest={((finding) => { setActionFinding(finding); setShowReviewModal(true); })}
-                onEdit={handleEditFinding}
-                onDelete={handleDeleteClick}
-                isManager={yetkili('AUDIT:FINDING_APPROVE')}
-                user={user}
-                onRefresh={loadData}
-            />
-            {/* NOTIFY MODAL */}
-            <Modal
-                isOpen={showNotifyModal}
-                onClose={() => setShowNotifyModal(false)}
-                title="Bulgu Tebliğ Et"
-                size="md"
-                footer={
-                    <div className="flex justify-end w-full gap-3">
-                        <Button variant="secondary" onClick={() => setShowNotifyModal(false)} className="px-6">İptal</Button>
-                        <Button type="button" onClick={() => handleSendNotification()} className="px-8 shadow-md font-bold">Tebliğ Et</Button>
-                    </div>
-                }
-            >
-                {selectedFinding && (
-                    <div className="space-y-4">
-                        <div className="bg-primary/5 p-4 rounded-lg border border-primary/10">
-                            <p className="font-bold text-primary">{selectedFinding.code} - {selectedFinding.title}</p>
-                            <p className="text-sm text-gray-600 mt-1">Bu bulgu ilgili birime tebliğ edilecek ve mutabakat süreci başlayacaktır.</p>
-                        </div>
-                        <FormInput
-                            label="Tebliğ Edilecek E-posta / Birim"
-                            type="email"
-                            required
-                            className="w-full"
-                            value={notifyEmail}
-                            onChange={e => setNotifyEmail(e.target.value)}
-                            placeholder="ornek@kurum.com.tr"
-                        />
-                    </div>
-                )}
-            </Modal>
-            {/* CONFIRM DELETE MODAL */}
-            <ConfirmModal
-                isOpen={deleteConfirm.isOpen}
-                onClose={() => setDeleteConfirm({ isOpen: false, id: null })}
-                onConfirm={handleConfirmDelete}
-                title="Bulgu Sil"
-                message="Bu bulguyu silmek istediğinize emin misiniz?"
-                confirmText="Evet, Sil"
-                type="danger"
-            />
-
-            <ReviewModal
-                isOpen={showReviewModal}
-                onClose={() => setShowReviewModal(false)}
-                onConfirm={(notes) => actionFinding && handleStatusUpdate(actionFinding, 'Revizyon Gerekli', notes)}
-                finding={actionFinding}
-                initialNotes={reviewNotes}
-            />
-
-            {/* RISK ACCEPTANCE MODAL */}
-            {
-                selectedFinding && (
-                    <RiskAcceptanceModal
-                        isOpen={showRiskAcceptanceModal}
-                        onClose={() => setShowRiskAcceptanceModal(false)}
-                        onConfirm={handleAcceptRiskConfirm}
-                        findingTitle={`${selectedFinding.code} - ${selectedFinding.title}`}
-                    />
-                )
-            }
-
-            <ExtensionModal
-                isOpen={showExtensionModal}
-                onClose={() => setShowExtensionModal(false)}
-                onConfirm={handleExtensionConfirm}
-                finding={actionFinding}
-            />
-
-            {/* Workflow Confirmation Modal */}
-            <ConfirmModal
-                isOpen={workflowConfirm.isOpen}
-                onClose={() => setWorkflowConfirm({ ...workflowConfirm, isOpen: false })}
-                onConfirm={handleConfirmStatusUpdate}
-                title={
-                    workflowConfirm.newStatus === 'Doğrulama Bekliyor' ? 'Kanıt Doğrulama Süreci' :
-                        workflowConfirm.newStatus === 'Tamamlandı' && workflowConfirm.finding?.status === 'Doğrulama Bekliyor' ? 'Bulgu Doğrulama ve Kapatma' :
-                            'İşlemi Onayla'
-                }
-                message={(() => {
-                    const f = workflowConfirm.finding as any;
-                    if (!f) return '';
-
-                    // Kanıt Geldi (Doğrulamaya Al) - Takip Ediliyor → Doğrulama Bekliyor
-                    if (workflowConfirm.newStatus === 'Doğrulama Bekliyor') {
-                        const followUps = (f as any).followUps || [];
-                        const openActions = followUps.filter((fu: any) => fu.status === 'Açık');
-                        return `${f.code} bulgusu için doğrulama sürecini başlatmak üzeresiniz.\n\n` +
-                            `Toplam aksiyon: ${followUps.length} | Açık: ${openActions.length}\n` +
-                            `${f.departmentResponse ? 'Birim yanıtı mevcut.' : 'Birim yanıtı henüz alınmamış.'}\n\n` +
-                            `Doğrulama sürecinde yüklenen kanıtları ve aksiyon ilerlemesini detay sayfasından inceleyebilirsiniz.`;
-                    }
-
-                    // Onayla ve Kapat - Doğrulama Bekliyor → Tamamlandı
-                    if (workflowConfirm.newStatus === 'Tamamlandı' && f.status === 'Doğrulama Bekliyor') {
-                        const followUps = (f as any).followUps || [];
-                        return `${f.code} bulgusu için tüm aksiyonların tamamlandığını doğrulayarak kapatmak üzeresiniz.\n\n` +
-                            `Aksiyon sayısı: ${followUps.length}\n` +
-                            `${f.departmentResponse ? 'Birim yanıtı: ' + (f.departmentResponse.length > 80 ? f.departmentResponse.substring(0, 80) + '...' : f.departmentResponse) : ''}\n\n` +
-                            `Kapatma işlemi geri alınamaz. Lütfen kanıtları detay sayfasından incelediğinizden emin olun.`;
-                    }
-
-                    if (workflowConfirm.notes) return 'Bu bulguyu revizyon için iade etmek istediğinize emin misiniz?';
-                    return `Bulgu durumunu "${workflowConfirm.newStatus}" olarak değiştirmek istediğinize emin misiniz?`;
-                })()}
-                type={
-                    workflowConfirm.newStatus === 'Tamamlandı' ? 'warning' :
-                        workflowConfirm.notes ? 'warning' : 'info'
-                }
-                confirmText={
-                    workflowConfirm.newStatus === 'Doğrulama Bekliyor' ? 'Evet, Doğrulamaya Al' :
-                        workflowConfirm.newStatus === 'Tamamlandı' && workflowConfirm.finding?.status === 'Doğrulama Bekliyor' ? 'Doğruladım, Kapat' :
-                            'Evet, Onayla'
-                }
-                cancelText="İptal"
+                onDegisti={yenile}
+                onEdit={(f) => { setIsDetailModalOpen(false); handleEditFinding(f); }}
             />
         </>
     );
 }
 
-
-function FindingsPageContent() {
-  return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><LoadingState message="Sayfa Yükleniyor..." /></div>}>
-      <FindingsPageInner />
-    </Suspense>
-  );
-}
-
-
 export default function FindingsPage() {
     return (
-        <FindingsPageContent />
+        <Suspense fallback={<LoadingState message="Bulgular yükleniyor..." />}>
+            <FindingsPageInner />
+        </Suspense>
     );
 }

@@ -27,6 +27,7 @@ import { EthicsService } from './ethics.service';
 import { EmailModule } from '../email/email.module';
 import { PharosModule } from '../pharos/pharos.module';
 import { FindingService } from './finding.service';
+import { FindingWorkflowService } from './finding-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditRiskService } from './audit-risk.service';
 import { RiskEngineModule } from '../risk-engine/risk-engine.module';
@@ -90,6 +91,7 @@ import { CompanyDocumentService } from './company-document.service';
         DataRetentionService,
         EscalationService,
         FindingService,
+        FindingWorkflowService,
         AuditTrashService,
         AuditRiskService,
         CommunicationService,

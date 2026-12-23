@@ -10,27 +10,19 @@ import { useAuth } from '@/context/AuthContext';
 interface AuditFindingsTabProps {
     findings: any[];
     loading: boolean;
-    canDelete: boolean;
     isLocked?: boolean;
     onAddFinding: () => void;
     onViewFinding: (finding: any) => void;
     onEditFinding: (finding: any) => void;
-    onDeleteFinding: (finding: any) => void;
-    onStatusUpdate: (finding: any, status: string) => void;
-    onNotify: (finding: any) => void;
 }
 
 const AuditFindingsTab: React.FC<AuditFindingsTabProps> = ({
     findings,
     loading,
-    canDelete,
     isLocked = false,
     onAddFinding,
     onViewFinding,
-    onEditFinding,
-    onDeleteFinding,
-    onStatusUpdate,
-    onNotify
+    onEditFinding
 }) => {
     const { yetkili } = useAuth();
     const canAddFinding = yetkili('AUDIT:CREATE') && !isLocked;
@@ -51,12 +43,8 @@ const AuditFindingsTab: React.FC<AuditFindingsTabProps> = ({
             <FindingsTable
                 findings={findings}
                 loading={loading}
-                isManager={yetkili('AUDIT:FINDING_APPROVE') && !isLocked}
                 onView={onViewFinding}
-                onEdit={onEditFinding}
-                onDelete={onDeleteFinding}
-                onStatusUpdate={onStatusUpdate}
-                onNotify={onNotify}
+                onEdit={isLocked ? undefined : onEditFinding}
             />
         </div>
     );

@@ -153,9 +153,8 @@ export class ImapService implements OnModuleInit, OnModuleDestroy {
                         // Emit event for EthicsService to handle
                         this.eventEmitter.emit('ethics.email.received', ethicsEmail);
 
-                        this.logger.log(`Processed email from ${ethicsEmail.from}: ${ethicsEmail.subject}`);
                     } catch (parseErr) {
-                        this.logger.error('Failed to parse email:', parseErr);
+                        this.logger.error('Gelen e-posta okunamadı.', parseErr instanceof Error ? parseErr.message : undefined);
                     }
                 });
             });
@@ -182,7 +181,7 @@ export class ImapService implements OnModuleInit, OnModuleDestroy {
                     const filepath = path.resolve(baseUploadDir, filename);
 
                     if (!filepath.startsWith(baseUploadDir + path.sep)) {
-                        this.logger.error(`[SECURITY] IMAP attachment path traversal blocked: ${attachment.filename}`);
+                        this.logger.error(`[SECURITY] IMAP attachment path traversal blocked.`);
                         continue;
                     }
 
@@ -195,9 +194,9 @@ export class ImapService implements OnModuleInit, OnModuleDestroy {
                         content: attachment.content,
                     });
 
-                    this.logger.log(`Saved attachment: ${filename}`);
+                    this.logger.log('E-posta eki kaydedildi.');
                 } catch (attachErr) {
-                    this.logger.error(`Failed to save attachment ${attachment.filename}:`, attachErr);
+                    this.logger.error('E-posta eki kaydedilemedi:', attachErr);
                 }
             }
         }

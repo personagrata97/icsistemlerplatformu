@@ -214,6 +214,9 @@ export const exportFindingToPdf = async (finding: any) => {
         if (finding.rootCause) {
             detailRows.push([sanitizePdfText('Kök Neden Analizi'), sanitizePdfText(finding.rootCause)]);
         }
+        if (finding.effect) {
+            detailRows.push([sanitizePdfText('Etki'), sanitizePdfText(finding.effect)]);
+        }
         if (finding.recommendation) {
             detailRows.push([sanitizePdfText('Müfettiş Önerisi'), sanitizePdfText(finding.recommendation)]);
         }

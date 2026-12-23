@@ -136,25 +136,6 @@ export class SecureFileController {
         return this.serveFile('workpapers', filename, res, auditId);
     }
 
-    @Get('evidence/:filename')
-    @RequirePermissions('AUDIT:VIEW')
-    async getEvidenceFile(
-        @Param('filename') filename: string,
-        @Res({ passthrough: true }) res: Response,
-        @Request() req: any
-    ): Promise<StreamableFile> {
-        const safeName = basename(filename.replace(/\\\\/g, '/'));
-        const ev = await this.prisma.evidence.findFirst({
-            where: { OR: [{ dosyaId: { contains: safeName } }, { ad: { contains: safeName } }] },
-            select: { kaynakTuru: true, kaynakId: true },
-        });
-        if (ev?.kaynakTuru === 'BULGU' && !(await this.prisma.finding.count({ where: { AND: [{ id: ev.kaynakId }, gorulebilirBulgu(req.user)] } }))) {
-            throw new ForbiddenException('Bu kanıt dosyasına erişim yetkiniz yok.');
-        }
-
-        return this.serveFile('evidence', filename, res);
-    }
-
     @Get('control-evidence/:filename')
     @RequirePermissions('CONTROL:VIEW')
     getControlEvidenceFile(@Param('filename') filename: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {

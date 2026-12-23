@@ -362,6 +362,8 @@ model Audit {
   processId           String?
   deletionComment     String?
   deletionReason      String?
+  previousStatus      String?
+  deletionRequestedById String?
   isConfidential      Boolean                   @default(false) // KVKK: Gizli soruşturma/denetim
   confidentialityNote String?                                    // Gizlilik gerekçesi
   linkedEthicsReports EthicsReport[]            @relation("AuditToEthics")
@@ -494,7 +496,15 @@ model Finding {
   manager                 User?                 @relation("FindingManager", fields: [managerId], references: [id])
   managerDecision         String?
   managerNote             String?
-  approvalLogs            FindingApprovalLog[]
+  createdById             String?
+  lastEditedById          String?
+  previousStatus          String?
+  deletionRequestedById   String?
+  resolvedDuringAudit     Boolean               @default(false)
+  effect                  String?
+  solutionCategory        String?
+  regulatoryRisk          Boolean               @default(false)
+  tags                    String?
 
   @@index([auditId])
   @@index([status])
@@ -505,24 +515,6 @@ model Finding {
   @@index([isDeleted])
   @@index([assignedUserId])
   @@map("finding")
-}
-
-model FindingApprovalLog {
-  id        String   @id @default(cuid())
-  findingId String
-  finding   Finding  @relation(fields: [findingId], references: [id], onDelete: Cascade)
-  stage     String
-  decision  String
-  userId    String
-  user      User?    @relation("ApprovalLogUser", fields: [userId], references: [id])
-  userName  String?
-  userRole  String?
-  note      String?
-  createdAt DateTime @default(now())
-
-  @@index([findingId])
-  @@index([userId])
-  @@map("finding_approval_log")
 }
 
 model AuditTeamMember {
@@ -560,6 +552,8 @@ model AuditProgram {
   onaylayanId   String?
   onaylayan     User?              @relation("ProgramOnaylayan", fields: [onaylayanId], references: [id])
   onayTarihi    DateTime?
+  createdById   String?
+  submittedById String?
   planlananGun  Int                @default(0)
   steps         AuditProgramStep[]
   createdAt     DateTime           @default(now())
@@ -1144,7 +1138,6 @@ model User {
   assignedFindings   Finding[]                 @relation("FindingAssignee")
   submittedFindings       Finding[]             @relation("FindingSubmitter")
   managerApprovedFindings Finding[]             @relation("FindingManager")
-  findingApprovalLogs     FindingApprovalLog[]  @relation("ApprovalLogUser")
   auditTeamMembers          AuditTeamMember[]         @relation("TeamMemberUser")
   assignedAuditPrograms     AuditProgram[]            @relation("ProgramSorumlu")
   controlledAuditPrograms   AuditProgram[]            @relation("ProgramKontrolEden")

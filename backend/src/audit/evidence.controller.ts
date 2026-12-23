@@ -1,4 +1,6 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Res, UseGuards, Request } from '@nestjs/common';
+import { Response } from 'express';
+import { buildContentDisposition } from '../common/file-disposition.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -9,16 +11,18 @@ import { EvidenceService } from './evidence.service';
 export class EvidenceController {
     constructor(private readonly evidenceService: EvidenceService) {}
 
-    @Post()
-    @RequirePermissions('AUDIT:EDIT')
-    async attachEvidence(@Body() body: any, @Request() req: any) {
-        return this.evidenceService.attachEvidence(body, req.user.id);
+    @Get(':id/file')
+    @RequirePermissions('AUDIT:VIEW')
+    async getEvidenceFile(@Param('id') id: string, @Request() req: any, @Res() res: Response) {
+        const { yol, ad } = await this.evidenceService.dosya(id, req.user);
+        res.setHeader('Content-Disposition', buildContentDisposition(ad, 'attachment'));
+        res.sendFile(yol);
     }
 
     @Post(':id/verify')
     @RequirePermissions('AUDIT:FINDING_SUPERVISE')
     async verifyEvidence(@Param('id') id: string, @Request() req: any) {
-        return this.evidenceService.verifyEvidence(id, req.user.id);
+        return this.evidenceService.verifyEvidence(id, req.user);
     }
 
     @Post(':id/invalidate')
@@ -28,21 +32,12 @@ export class EvidenceController {
         @Body('gerekce') gerekce: string,
         @Request() req: any
     ) {
-        return this.evidenceService.invalidateEvidence(id, gerekce, req.user.id);
-    }
-
-    @Get('entity')
-    @RequirePermissions('AUDIT:VIEW')
-    async getEvidenceByEntity(
-        @Query('kaynakTuru') kaynakTuru: string,
-        @Query('kaynakId') kaynakId: string
-    ) {
-        return this.evidenceService.getEvidenceByEntity(kaynakTuru, kaynakId);
+        return this.evidenceService.invalidateEvidence(id, gerekce, req.user);
     }
 
     @Get('chain/:bulguId')
     @RequirePermissions('AUDIT:VIEW')
-    async getEvidenceChain(@Param('bulguId') bulguId: string) {
-        return this.evidenceService.getEvidenceChain(bulguId);
+    async getEvidenceChain(@Param('bulguId') bulguId: string, @Request() req: any) {
+        return this.evidenceService.getEvidenceChain(bulguId, req.user);
     }
 }

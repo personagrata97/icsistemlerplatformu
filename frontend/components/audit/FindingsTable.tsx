@@ -1,25 +1,15 @@
 import React from 'react';
-import { Clock, Search, FolderOpen, Calendar } from 'lucide-react';
-import Tooltip from '@/components/ui/Tooltip';
+import { Search, FolderOpen } from 'lucide-react';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import FindingActionButtons from './FindingActionButtons';
-import { getRiskBadgeClass, formatDate } from '@/lib/audit-utils';
-import CodeBadge from '@/components/ui/CodeBadge';
-import StatusBadge from '@/components/ui/StatusBadge';
-import PersonCell from '@/components/ui/PersonCell';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import { Finding } from '@/lib/audit-api';
 
 interface FindingsTableProps {
     findings: Finding[];
     loading: boolean;
-    isManager?: boolean;
     onView: (finding: Finding) => void;
-    onEdit: (finding: Finding) => void;
-    onDelete?: (finding: Finding) => void;
-    onStatusUpdate: (finding: Finding, status: string) => void;
-    onNotify?: (finding: Finding) => void;
-    onReviewRequest?: (finding: Finding) => void;
+    onEdit?: (finding: Finding) => void;
     onClearFilters?: () => void;
     searchTerm?: string;
 }
@@ -27,13 +17,8 @@ interface FindingsTableProps {
 const FindingsTable: React.FC<FindingsTableProps> = ({
     findings,
     loading,
-    isManager = false,
     onView,
     onEdit,
-    onDelete,
-    onStatusUpdate,
-    onNotify,
-    onReviewRequest,
     onClearFilters,
     searchTerm
 }) => {
@@ -51,16 +36,15 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
             key: 'title',
             header: 'Bulgu Başlığı',
             sortable: true,
+            grow: true,
             align: 'left',
             render: (finding: Finding) => (
                 <div className="flex flex-col items-start text-left w-full min-w-0">
                     <div className="cell-title w-full min-w-0">
-                        <OverflowTooltip content={finding.title} className="max-w-full min-w-0">
-                            {finding.title}
-                        </OverflowTooltip>
+                        <span className="line-clamp-2" title={finding.title}>{finding.title}</span>
                     </div>
-                    <div className="cell-subtitle flex items-center gap-2 mt-1 justify-start w-full min-w-0">
-                        <OverflowTooltip content={finding.audit?.title || ''} className="max-w-full flex-1 min-w-0">
+                    <div className="text-xs text-gray-500 flex items-center gap-2 mt-1 justify-start w-full min-w-0">
+                        <OverflowTooltip content={finding.audit?.title || ''} className="min-w-0">
                             {finding.audit?.title || (finding.auditId ? `Denetim #${finding.auditId}` : '')}
                         </OverflowTooltip>
                         {finding.category && (
@@ -85,7 +69,7 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
             key: 'riskLevel',
             header: 'Risk',
             sortable: true,
-            width: '120px',
+            width: '90px',
             align: 'center',
             type: 'risk'
         },
@@ -99,9 +83,9 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
         },
         {
             key: 'computedDueDate',
-            header: 'Aksiyon Tarihi',
+            header: 'Termin Tarihi',
             sortable: true,
-            width: '150px',
+            width: '120px',
             align: 'center',
             type: 'date'
         },
@@ -109,58 +93,25 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
             key: 'assignedUser',
             header: 'Müfettiş',
             sortable: true,
-            width: '180px',
+            width: '130px',
             align: 'center',
             type: 'user'
         },
         {
             key: 'actions',
             header: 'İşlemler',
-            width: '180px',
+            width: '80px',
             align: 'center',
             render: (finding: Finding) => (
-                <div className="flex justify-center gap-2">
-                    <FindingActionButtons
-                        finding={finding}
-                        isManager={isManager}
-                        showLabels={false}
-                        onView={onView}
-                        onEdit={onEdit}
-                        onDelete={onDelete}
-                        onStatusUpdate={onStatusUpdate}
-                        onNotify={onNotify}
-                        onReviewRequest={onReviewRequest}
-                    />
-                </div>
+                <FindingActionButtons finding={finding} onView={onView} onEdit={onEdit} />
             )
         }
     ];
 
-    const enhancedFindings = findings.map(item => {
-        const date = item.dueDate || (item.followUps && item.followUps.length > 0 ? item.followUps[0].deadline : null);
-        
-        let userStr = '';
-        const team = item.audit?.team;
-        if (typeof team === 'string') {
-            try {
-                const parsed = JSON.parse(team);
-                userStr = parsed[0]?.name || '';
-            } catch { }
-        } else if (Array.isArray(team) && team.length > 0) {
-            userStr = team[0].name;
-        }
-
-        return {
-            ...item,
-            computedDueDate: date,
-            assignedUser: userStr ? { 
-                id: '1', 
-                firstName: userStr, 
-                lastName: '', 
-                email: 'test@example.com' 
-            } : undefined
-        };
-    });
+    const enhancedFindings = findings.map(item => ({
+        ...item,
+        computedDueDate: item.dueDate || item.followUps?.[0]?.deadline || null,
+    }));
 
     return (
         <DataTable

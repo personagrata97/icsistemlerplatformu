@@ -1,5 +1,6 @@
 'use client';
 
+import { SONUCLANMIS } from '@/lib/finding-status';
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -95,7 +96,7 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
     const upcomingDeadlines = useMemo(() => {
         const now = new Date();
         return findings
-            .filter((f) => f.dueDate && !['Kapalı', 'Kapatıldı', 'Tamamlandı', 'İptal'].includes(f.status))
+            .filter((f) => f.dueDate && ![...SONUCLANMIS, 'Kapalı', 'Kapatıldı', 'İptal'].includes(f.status))
             .map((f) => ({
                 ...f,
                 daysLeft: Math.ceil((new Date(f.dueDate).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)),

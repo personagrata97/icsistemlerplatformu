@@ -142,11 +142,9 @@ export interface Finding {
     effect?: string;
     recommendation?: string;
     criteria?: string;
-    inspectorRecommendation?: string;
-    inspectorEvidence?: string[];
     isAgreed?: boolean | null;
     disagreementReason?: string;
-    unitEvidence?: string[];
+    departmentResponse?: string;
     actionPlan?: string;
     actions?: Array<{
         id: string;
@@ -169,15 +167,21 @@ export interface Finding {
     isRiskAccepted?: boolean;
     riskAcceptanceJustification?: string;
     resolvedDuringAudit?: boolean;
-    // Professional Audit Features
-    isRepeatFinding?: boolean;
-    relatedFindingId?: string | null;
-    relatedFinding?: Finding;
+    regulatoryRisk?: boolean;
+    financialImpact?: number | string | null;
+    isRecurring?: boolean;
+    recurringFindingId?: string | null;
+    recurringNote?: string | null;
+    previousStatus?: string | null;
+    deletionReason?: string | null;
+    notificationDate?: string | null;
+    supervisorNote?: string | null;
+    managerNote?: string | null;
+    reviewerId?: string | null;
     tags?: string[];
     workingPaperRef?: string;
     workpaperId?: string | null;
     auditTestId?: string | null;
-    // RCM Integration (IIA 2024 Prensip 15)
     processId?: string | null;
     riskId?: string | null;
     controlId?: string | null;
@@ -223,22 +227,15 @@ export interface CreateFindingDto {
     category: string | string[];
     solutionCategory?: string;
     description?: string;
-    status?: string;
     criteria?: string;
     rootCause?: string;
     effect?: string;
     recommendation?: string;
-    departmentResponse?: string;
-    inspectorRecommendation?: string;
-    inspectorEvidence?: string[];
-    unitEvidence?: string[];
     dueDate?: string | Date;
     assignedUserId?: string;
     department?: string;
     actionPlan?: string;
     actions?: any[];
-    isAgreed?: boolean;
-    disagreementReason?: string;
     finalInspectorOpinion?: string;
     closingRemarks?: string;
     processId?: string;
@@ -254,17 +251,51 @@ export interface CreateFindingDto {
     workingPaperRef?: string;
     workpaperId?: string;
     auditTestId?: string;
-    financialImpact?: number;
+    financialImpact?: number | null;
     reviewerId?: string;
     regulatoryRisk?: boolean;
 }
 
-export interface UpdateFindingDto extends Partial<CreateFindingDto> {
-    reviewNotes?: string;
-    processHistory?: string;
-    attachments?: string;
-    lastEditedAt?: string;
-    rejectionNote?: string;
+export type UpdateFindingDto = Partial<CreateFindingDto>;
+
+export type BulguIslemi =
+    | 'GOZETIME_GONDER' | 'MUDURE_GONDER' | 'GOZETIM_ONAY' | 'GOZETIM_IADE' | 'MUDUR_ONAY' | 'MUDUR_IADE'
+    | 'REVIZYONA_AL' | 'TEBLIG_ET' | 'TAKIBE_AL' | 'DOGRULAMAYA_AL' | 'DOGRULAMA_RED' | 'KAPAT' | 'RISK_KABUL'
+    | 'SURE_UZAT' | 'SILME_TALEBI' | 'SILME_ONAY' | 'SILME_RED';
+
+export interface SunulanIslem {
+    islem: BulguIslemi;
+    ad: string;
+    gorunum: 'birincil' | 'ikincil' | 'tehlike';
+    pencere: 'TEBLIG' | 'RISK_KABUL' | 'SURE_UZAT' | 'SIL' | null;
+    not: { etiket: string; zorunlu: boolean; enAz?: number } | null;
+    /** İşlem şu anda yapılamıyorsa nedeni */
+    engel: string | null;
+}
+
+export interface BulguAkisi {
+    durum: string;
+    duzenlenebilir: boolean;
+    acikAksiyon: number;
+    bekleyenItiraz: boolean;
+    islemler: SunulanIslem[];
+}
+
+export interface BulguKanitiBilgisi {
+    ad?: string;
+    aciklama?: string;
+    kanitTuru?: string;
+    eldeEdilmeYontemi?: string;
+    kaynagi?: string;
+}
+
+export interface BirimMesaji {
+    id: string;
+    senderId: string;
+    senderName: string;
+    senderRole: string;
+    message: string;
+    created_at: string;
 }
 
 export interface ExtensionRequest {
@@ -1084,16 +1115,16 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    // ITERATIVE CONCILIATION
-    getConciliationMessages: async (findingId: string) => {
+    // BİRİMLE YAZIŞMA
+    getConciliationMessages: async (findingId: string): Promise<BirimMesaji[]> => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${findingId}/conciliation-messages`, { headers: getHeaders() });
         return handleResponse(res);
     },
-    addConciliationMessage: async (findingId: string, data: any) => {
+    addConciliationMessage: async (findingId: string, message: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${findingId}/conciliation-messages`, {
             method: 'POST',
             headers: getHeaders(),
-            body: JSON.stringify(data)
+            body: JSON.stringify({ message })
         });
         return handleResponse(res);
     },
@@ -1146,11 +1177,6 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    getFindingById: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}`, { headers: getHeaders() });
-        return handleResponse(res);
-    },
-
     checkRecurringFindings: async (data: { unitId?: string, department?: string, category?: string, title?: string }) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/check-recurring`, {
             method: 'POST',
@@ -1178,80 +1204,26 @@ export const auditApi = {
         return handleResponse(res);
     },
 
+    /** Kullanıcının bulguda yapabileceği işlemler; düğmeler bu listeden çizilir. */
+    getFindingWorkflow: async (id: string): Promise<BulguAkisi> => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/workflow`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+
+    applyFindingWorkflow: async (id: string, islem: BulguIslemi, not?: string): Promise<{ success: boolean; durum: string }> => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/workflow`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify({ islem, not }),
+        });
+        return handleResponse(res);
+    },
+
     notifyFinding: async (id: string, email: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/notify`, {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify({ email }),
-        });
-        return handleResponse(res);
-    },
-
-    deleteFinding: async (id: string, reason?: string, comment?: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}`, {
-            method: 'DELETE',
-            headers: getHeaders(),
-            body: JSON.stringify({ reason, comment })
-        });
-        return handleResponse(res);
-    },
-
-    approveDeleteFinding: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/approve-delete`, {
-            method: 'POST',
-            headers: getHeaders()
-        });
-        return handleResponse(res);
-    },
-
-    rejectDeleteFinding: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/reject-delete`, {
-            method: 'POST',
-            headers: getHeaders()
-        });
-        return handleResponse(res);
-    },
-
-    submitFindingToSupervisor: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/submit-to-supervisor`, {
-            method: 'POST',
-            headers: getHeaders()
-        });
-        return handleResponse(res);
-    },
-
-    supervisorApproveFinding: async (id: string, note?: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/supervisor-approve`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify({ note })
-        });
-        return handleResponse(res);
-    },
-
-    supervisorReturnFinding: async (id: string, note: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/supervisor-return`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify({ note })
-        });
-        return handleResponse(res);
-    },
-
-    managerApproveFinding: async (id: string, note?: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/manager-approve`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify({ note })
-        });
-        return handleResponse(res);
-    },
-
-    managerReturnFinding: async (id: string, note: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/manager-return`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify({ note })
         });
         return handleResponse(res);
     },
@@ -1413,42 +1385,22 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    uploadConciliationEvidence: async (findingId: string, file: File) => {
+    uploadFindingEvidence: async (findingId: string, file: File, bilgi: BulguKanitiBilgisi = {}) => {
         const formData = new FormData();
+        Object.entries(bilgi).forEach(([alan, deger]) => { if (deger) formData.append(alan, deger); });
         formData.append('file', file);
 
         const headers = getHeaders();
         delete (headers as any)['Content-Type'];
 
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${findingId}/conciliation-evidence`, {
-            method: 'POST',
-            headers: headers,
-            body: formData,
-        });
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${findingId}/evidence`, { method: 'POST', headers, body: formData });
         return handleResponse(res);
     },
 
-    uploadFindingEvidence: async (findingId: string, file: File) => {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type']; // Let browser set boundary for FormData
-
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${findingId}/evidence`, {
-            method: 'POST',
-            headers: headers,
-            body: formData,
-        });
-        return handleResponse(res);
-    },
-
-    acceptRisk: async (id: string | number, justification: string, file?: File | null): Promise<Finding> => {
+    acceptRisk: async (id: string | number, justification: string, file: File): Promise<Finding> => {
         const formData = new FormData();
         formData.append('justification', justification);
-        if (file) {
-            formData.append('file', file);
-        }
+        formData.append('file', file);
 
         const headers = getHeaders();
         delete (headers as any)['Content-Type'];
@@ -1461,15 +1413,7 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    getExtensionRequests: async (findingId?: string | number): Promise<ExtensionRequest[]> => {
-        const url = findingId
-            ? `${API_BASE_URL}/audit/extension-requests?findingId=${findingId}`
-            : `${API_BASE_URL}/audit/extension-requests`;
-        const res = await fetchWithTimeout(url, { headers: getHeaders() });
-        return handleResponse(res);
-    },
-
-    createExtensionRequest: async (data: any): Promise<ExtensionRequest> => {
+    createExtensionRequest: async (data: { findingId: string; requestedDeadline: string; reason: string; gmyOnayi?: boolean }): Promise<ExtensionRequest> => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/extension-requests`, {
             method: 'POST',
             headers: getHeaders(),
@@ -1478,7 +1422,7 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    handleExtensionRequest: async (id: string, status: string, notes: string): Promise<ExtensionRequest> => {
+    handleExtensionRequest: async (id: string, status: 'Onaylandı' | 'Reddedildi', notes: string): Promise<ExtensionRequest> => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/extension-requests/${id}/status`, {
             method: 'PUT',
             headers: getHeaders(),
@@ -1613,79 +1557,13 @@ export const auditApi = {
     },
 
     // FOLLOW UP
-    getFollowUps: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-ups`, { headers: getHeaders() });
-        return handleResponse(res);
-    },
-    createFollowUp: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-ups`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    updateFollowUp: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-ups/${id}`, {
-            method: 'PUT',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteFollowUp: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-ups/${id}`, {
-            method: 'DELETE',
-            headers: getHeaders()
-        });
-        return handleResponse(res);
-    },
-
     // ETHICS
     getEthicsStats: async () => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/stats`, { headers: getHeaders() });
         return handleResponse(res);
     },
     // CONCILIATION
-    getConciliations: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliations`, { headers: getHeaders() });
-        return handleResponse(res);
-    },
-    createConciliation: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliations`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateConciliation: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliations/${id}`, {
-            method: 'PUT',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteConciliation: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliations/${id}`, {
-            method: 'DELETE',
-            headers: getHeaders()
-        });
-        return handleResponse(res);
-    },
-
     // WORKFLOW
-    updateFindingStatus: async (id: string, status: string, note?: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}`, {
-            method: 'PUT',
-            headers: getHeaders(),
-            body: JSON.stringify({ status, note }),
-        });
-        return handleResponse(res);
-    },
-
     emptyTrash: async () => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/empty`, {
             method: 'DELETE',
@@ -2270,6 +2148,16 @@ export const auditApi = {
         const blob = await res.blob();
         return window.URL.createObjectURL(blob);
     },
+    downloadEvidence: async (id: string, ad: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/evidence/${id}/file`, { headers: getHeaders() });
+        if (!res.ok) await handleResponse(res);
+        const url = URL.createObjectURL(await res.blob());
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = extractDownloadFileName(res.headers.get('Content-Disposition'), ad);
+        a.click();
+        URL.revokeObjectURL(url);
+    },
     downloadDocument: async (id: string, fallbackName = 'Doküman') => {
         const headers = getHeaders();
         delete (headers as any)['Content-Type'];
@@ -2590,14 +2478,6 @@ export const auditApi = {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up?${params.toString()}`, { headers: getHeaders() });
         return handleResponse(res);
     },
-    createFollowUpAction: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
     updateFollowUpStatus: async (actionId: string, durum: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up/${actionId}/status`, {
             method: 'PUT',
@@ -2628,14 +2508,6 @@ export const auditApi = {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliation?${params.toString()}`, { headers: getHeaders() });
         return handleResponse(res);
     },
-    createConciliationObjection: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliation`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
     addConciliationOpinion: async (objectionId: string, mufettisGorusu: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliation/${objectionId}/opinion`, {
             method: 'PUT',
@@ -2654,14 +2526,6 @@ export const auditApi = {
     },
 
     // Evidence API
-    attachEvidence: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/evidence`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
     verifyEvidence: async (id: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/evidence/${id}/verify`, {
             method: 'POST',
@@ -2674,12 +2538,6 @@ export const auditApi = {
             method: 'POST',
             headers: getHeaders(),
             body: JSON.stringify({ gerekce })
-        });
-        return handleResponse(res);
-    },
-    getEvidenceByEntity: async (kaynakTuru: string, kaynakId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/evidence/entity?kaynakTuru=${encodeURIComponent(kaynakTuru)}&kaynakId=${encodeURIComponent(kaynakId)}`, {
-            headers: getHeaders()
         });
         return handleResponse(res);
     },

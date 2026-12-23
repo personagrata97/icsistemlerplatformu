@@ -4,6 +4,7 @@ import { tr } from "date-fns/locale"
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react"
 import { clsx } from "clsx"
 import { createPortal } from "react-dom"
+import FieldLabel from './FieldLabel';
 
 export interface DatePickerProps {
   value: string | undefined // YYYY-MM-DD
@@ -120,10 +121,7 @@ export default function DatePicker({ value, onChange, label, placeholder = "Tari
   return (
     <div className="relative flex flex-col w-full" ref={containerRef}>
       {label && (
-        <label htmlFor={id} title={label} className={clsx('block text-xs font-semibold leading-5 min-h-[20px] mb-1.5', error ? 'text-rose-600' : 'text-slate-700')}>
-          {label}
-          {required && !label.trim().endsWith('*') && <span className="text-rose-500 ml-0.5">*</span>}
-        </label>
+        <FieldLabel htmlFor={id} label={label} required={required} error={!!error} />
       )}
       {/* Hidden native input for required validation form submission (pointer-events-none so clicks never get intercepted) */}
       <input 

@@ -132,7 +132,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
 /** Satır satır kaydı tutulmayan tablolar: kendisi zaten geçmiş kaydı olanlar, hesap sonuçları ve toplu yüklenen kaynak veriler. */
 export const KAYDI_TUTULMAYANLAR = new Set([
     'AuditLog', 'Notification', 'RefreshToken', 'EthicsIpLog',
-    'FindingApprovalLog', 'DocumentHistory', 'AuditWorkpaperHistory',
+    'DocumentHistory', 'AuditWorkpaperHistory',
     'DocumentChunk', 'GunlukRiskOzet', 'LikiditeStresSonucu',
     'Musteri', 'Sozlesme', 'OdemeHareketi', 'Teslimat',
     'SanctionScreening', 'SanctionScanResult',
@@ -280,7 +280,7 @@ export function islemTuru(islem?: string | null, kayitTuru?: string | null): Isl
     const ad = sade(`${islem || ''} ${ISLEM_ADLARI[islem || ''] || ''}`);
     if (/GERI YUKLEN|GERI ALIN/.test(ad)) return 'update';
     if (/VIEW|GORUNTULEN|INDIRILDI|SORGU/.test(ad)) return 'view';
-    if (/TALEBI|TALEP|ONAY|IADE|RED|KAPAT|KARAR|DURUM|STATU|TEBLIG|GONDERIL|SUNULDU|KILITLEN|TERMINI GECTI|KONTROL EDILDI|KABUL|DOGRULANDI/.test(ad)) return 'status';
+    if (/TALEBI|TALEP|ONAY|IADE|RED|KAPAT|KARAR|DURUM|STATU|TEBLIG|GONDERIL|SUNULDU|KILITLEN|TERMINI GECTI|KONTROL EDILDI|KABUL|DOGRULANDI|TAKIBE|DOGRULAMAYA|REVIZYON/.test(ad)) return 'status';
     if (/SILME|SILIN|SILDI|BOSALTIL/.test(ad)) return 'delete';
     if (/YENI KAYIT|TOPLU KAYIT|OLUSTUR|EKLEN|YUKLEN|YUKLEDI|ALINDI|URETIL|TANIMLANDI|ACILDI/.test(ad)) return 'create';
     return 'update';

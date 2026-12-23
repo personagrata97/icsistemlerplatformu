@@ -1,54 +1,44 @@
-import { Injectable, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import * as fs from 'fs';
+import * as path from 'path';
+import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
+import { farkliKisiOlmali } from '../common/four-eyes.util';
 
 @Injectable()
 export class EvidenceService {
     constructor(private prisma: PrismaService) {}
 
-    async attachEvidence(data: {
-        kaynakTuru: string;
-        kaynakId: string;
-        dosyaId?: string;
-        ad: string;
-        aciklama?: string;
-        kanitTuru: string;
-        eldeEdilmeYontemi?: string;
-        eldeEdilmeTarihi?: Date | string;
-        kaynagi?: string;
-    }, userId: string) {
-        if (!data.ad || !data.kaynakTuru || !data.kaynakId || !data.kanitTuru) {
-            throw new BadRequestException('Kanıt adı, kaynak türü, kaynak ID ve kanıt türü zorunludur.');
-        }
-
-        return this.prisma.evidence.create({
-            data: {
-                kaynakTuru: data.kaynakTuru,
-                kaynakId: data.kaynakId,
-                dosyaId: data.dosyaId,
-                ad: data.ad,
-                aciklama: data.aciklama,
-                kanitTuru: data.kanitTuru,
-                eldeEdilmeYontemi: data.eldeEdilmeYontemi,
-                eldeEdilmeTarihi: data.eldeEdilmeTarihi ? new Date(data.eldeEdilmeTarihi) : new Date(),
-                kaynagi: data.kaynagi,
-                yukleyenId: userId
-            },
-            include: {
-                yukleyen: { select: { id: true, displayName: true, email: true, title: true } },
-                dogrulayan: { select: { id: true, displayName: true, email: true, title: true } }
-            }
-        });
+    /** Kanıt, bağlı olduğu bulguyu ya da denetimi görebilen kişiye açıktır. */
+    private async gorulebilirKanit(id: string, user: any) {
+        const kanit = await this.prisma.evidence.findUnique({ where: { id } });
+        const gorunur = kanit && await this.kaynagiGorur(kanit.kaynakTuru, kanit.kaynakId, user);
+        if (!gorunur) throw new NotFoundException('Kanıt kaydı bulunamadı.');
+        return kanit;
     }
 
-    async verifyEvidence(id: string, userId: string) {
-        const evidence = await this.prisma.evidence.findUnique({ where: { id } });
-        if (!evidence) {
-            throw new NotFoundException('Kanıt kaydı bulunamadı.');
-        }
+    private async kaynagiGorur(tur: string, id: string, user: any): Promise<boolean> {
+        const bulgu = gorulebilirBulgu(user);
+        if (tur === 'BULGU') return (await this.prisma.finding.count({ where: { AND: [{ id, isDeleted: false }, bulgu] } })) > 0;
+        if (tur === 'AKSIYON') return (await this.prisma.findingAction.count({ where: { id, finding: { AND: [{ isDeleted: false }, bulgu] } } })) > 0;
+        if (tur === 'PROGRAM_ADIMI') return (await this.prisma.auditProgramStep.count({ where: { id, program: { audit: gorulebilirDenetim(user) } } })) > 0;
+        if (tur === 'CALISMA_KAGIDI') return (await this.prisma.auditWorkpaper.count({ where: { id, audit: gorulebilirDenetim(user) } })) > 0;
+        return false;
+    }
 
-        if (evidence.yukleyenId === userId) {
-            throw new ForbiddenException('Kanıtı yükleyen kişi kendi yüklediği kanıtı doğrulayamaz.');
-        }
+    async dosya(id: string, user: any): Promise<{ yol: string; ad: string }> {
+        const kanit = await this.gorulebilirKanit(id, user);
+        const saklanan = path.basename(kanit.dosyaId ?? '');
+        const yol = path.join(process.cwd(), 'uploads', 'evidence', saklanan);
+        if (!saklanan || !fs.existsSync(yol)) throw new NotFoundException('Kanıt dosyası bulunamadı.');
+        const uzanti = path.extname(saklanan);
+        return { yol, ad: kanit.ad.toLowerCase().endsWith(uzanti.toLowerCase()) ? kanit.ad : kanit.ad + uzanti };
+    }
+
+    async verifyEvidence(id: string, user: any) {
+        const evidence = await this.gorulebilirKanit(id, user);
+
+        farkliKisiOlmali([evidence.yukleyenId], user.id, 'Kendi yüklediğiniz kanıtı doğrulayamazsınız.');
 
         if (evidence.gecersizMi) {
             throw new BadRequestException('Geçersiz kılınmış bir kanıt doğrulanamaz.');
@@ -58,7 +48,7 @@ export class EvidenceService {
             where: { id },
             data: {
                 dogrulandiMi: true,
-                dogrulayanId: userId,
+                dogrulayanId: user.id,
                 dogrulamaTarihi: new Date()
             },
             include: {
@@ -68,18 +58,13 @@ export class EvidenceService {
         });
     }
 
-    async invalidateEvidence(id: string, gerekce: string, userId: string) {
-        const evidence = await this.prisma.evidence.findUnique({ where: { id } });
-        if (!evidence) {
-            throw new NotFoundException('Kanıt kaydı bulunamadı.');
-        }
+    async invalidateEvidence(id: string, gerekce: string, user: any) {
+        const evidence = await this.gorulebilirKanit(id, user);
 
         if (!gerekce || gerekce.trim().length === 0) {
             throw new BadRequestException('Kanıtı geçersiz kılmak için bir gerekçe belirtilmelidir.');
         }
-        if (evidence.yukleyenId && evidence.yukleyenId === userId) {
-            throw new ForbiddenException('4-Göz Prensibi (SoD): Kanıtı yükleyen kullanıcı kendi kanıtını geçersiz kılamaz.');
-        }
+        farkliKisiOlmali([evidence.yukleyenId], user.id, 'Kendi yüklediğiniz kanıtı geçersiz kılamazsınız.');
 
         return this.prisma.evidence.update({
             where: { id },
@@ -95,20 +80,9 @@ export class EvidenceService {
         });
     }
 
-    async getEvidenceByEntity(kaynakTuru: string, kaynakId: string) {
-        return this.prisma.evidence.findMany({
-            where: { kaynakTuru, kaynakId },
-            include: {
-                yukleyen: { select: { id: true, displayName: true, email: true, title: true } },
-                dogrulayan: { select: { id: true, displayName: true, email: true, title: true } }
-            },
-            orderBy: { createdAt: 'desc' }
-        });
-    }
-
-    async getEvidenceChain(bulguId: string) {
-        const finding = await this.prisma.finding.findUnique({
-            where: { id: bulguId },
+    async getEvidenceChain(bulguId: string, user: any) {
+        const finding = await this.prisma.finding.findFirst({
+            where: { AND: [{ id: bulguId, isDeleted: false }, gorulebilirBulgu(user)] },
             include: {
                 findingActions: true
             }

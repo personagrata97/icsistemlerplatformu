@@ -1,0 +1,249 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Finding, Prisma } from '@prisma/client';
+import { PrismaService } from '../common/prisma.service';
+import { AuditLogService } from '../common/logs/audit-log.service';
+import { getActiveGovernanceConfig } from '../common/governance-config.types';
+import { etkinYetkili } from '../auth/permission.util';
+import { AuditRiskService } from './audit-risk.service';
+import { gorulebilirBulgu } from './audit-access.util';
+import {
+    BULGU, BULGU_ISLEMLERI, BulguBaglami, BulguIslemi, icerikDuzenlenebilir, islemEngeli, islemGecerli, sunulanIslemler,
+} from './finding-workflow';
+
+type BulguKaydi = Finding & { audit: { supervisorId: string | null } | null };
+
+const AKSIYON_BITTI = ['TAMAMLANDI', 'KAPATILDI'];
+const TAKIP_BITTI = ['Kapalı', 'Tamamlandı'];
+/** Kendi penceresi ve ucu olan işlemler; genel uçtan çağrılamaz. */
+const KENDI_UCU_OLAN: BulguIslemi[] = ['TEBLIG_ET', 'RISK_KABUL', 'SURE_UZAT'];
+
+/** Bulgunun durumunu değiştiren tek yer. Kurallar finding-workflow.ts içindedir. */
+@Injectable()
+export class FindingWorkflowService {
+    constructor(
+        private prisma: PrismaService,
+        private auditLogService: AuditLogService,
+        private auditRiskService: AuditRiskService,
+    ) { }
+
+    /** Kullanıcının bu bulguda yapabileceği işlemler */
+    async sunulanlar(id: string, user: any) {
+        const { bulgu, baglam } = await this.yukle(id, user);
+        return {
+            durum: bulgu.status,
+            duzenlenebilir: icerikDuzenlenebilir(bulgu),
+            acikAksiyon: baglam.acikAksiyon,
+            bekleyenItiraz: baglam.bekleyenItiraz,
+            islemler: sunulanIslemler(baglam, user, getActiveGovernanceConfig().workflow),
+        };
+    }
+
+    /** İşlemi yapar: yetki, dört göz ve zorunlu bilgi denetiminden sonra durumu değiştirir, kaydeder, ilgililere bildirir. */
+    async uygula(id: string, islem: BulguIslemi, not: string | undefined, user: any) {
+        if (KENDI_UCU_OLAN.includes(islem)) throw new BadRequestException('Bu işlem bu uçtan yapılamaz.');
+        return this.yurut(id, islem, not, user);
+    }
+
+    /** Ek bilgi isteyen işlemler (tebliğ, risk kabulü) kendi alanlarını `ek` ile verir. */
+    async yurut(id: string, islem: BulguIslemi, not: string | undefined, user: any, ek: Prisma.FindingUpdateManyMutationInput = {}) {
+        const { bulgu, metin } = await this.denetle(id, islem, not, user);
+        const { hedef, veri } = this.sonuc(bulgu, islem, metin, user);
+
+        await this.durumYaz(bulgu, hedef, { ...veri, ...ek });
+        if (islem === 'KAPAT') await this.aksiyonlariKapat(id);
+        if (islem.endsWith('_IADE') || islem === 'REVIZYONA_AL') {
+            await this.prisma.reviewNote.create({
+                data: { text: metin!, authorId: user.id, authorName: user.displayName || user.username, type: 'BULGU', findingId: id },
+            });
+        }
+        const ad = bulgu.code || bulgu.title;
+        await this.auditLogService.createLog({
+            action: BULGU_ISLEMLERI[islem].kayit,
+            details: `"${ad}" bulgusu "${bulgu.status}" durumundan "${hedef}" durumuna alındı.${metin ? ` Not: ${metin}` : ''}`,
+            targetType: 'Finding',
+            targetId: id,
+        });
+        await this.auditRiskService.updateOpenFindingsCount(bulgu.auditId);
+        await this.ilgililereBildir(bulgu, islem, hedef, metin, user);
+        return { success: true, durum: hedef };
+    }
+
+    /** İşlem yapılabilir mi? Yapılamıyorsa nedeniyle birlikte hata verir. */
+    async denetle(id: string, islem: BulguIslemi, not: string | undefined, user: any) {
+        const tanim = BULGU_ISLEMLERI[islem];
+        if (!tanim) throw new BadRequestException('Tanımsız işlem.');
+        const { bulgu, baglam } = await this.yukle(id, user);
+        if (!islemGecerli(islem, baglam, user)) {
+            throw new ForbiddenException(`Bu bulguda "${tanim.ad}" işlemini yapamazsınız. Bulgunun durumu: ${bulgu.status}.`);
+        }
+        const engel = islemEngeli(islem, baglam, user, getActiveGovernanceConfig().workflow);
+        if (engel) throw new ForbiddenException(engel);
+        const metin = not?.trim() || null;
+        const enAz = tanim.not?.enAz ?? 1;
+        if (tanim.not?.zorunlu && (metin?.length ?? 0) < enAz) {
+            throw new BadRequestException(enAz > 1 ? `${tanim.not.etiket} en az ${enAz} karakter olmalıdır.` : `${tanim.not.etiket} zorunludur.`);
+        }
+        return { bulgu, baglam, metin };
+    }
+
+    /**
+     * Kullanıcı düğmesine bağlı olmayan geçişler (kanıtın gelmesi, itiraz kararı, terminin geçmesi).
+     * Bulgu beklenen durumlardan birinde değilse dokunmaz ve false döner.
+     */
+    async kendiliginden(id: string, kaynaklar: string[], hedef: string, neden: string, ek: Prisma.FindingUpdateManyMutationInput = {}): Promise<boolean> {
+        const { count } = await this.prisma.finding.updateMany({
+            where: { id, isDeleted: false, status: { in: kaynaklar } }, data: { ...ek, status: hedef },
+        });
+        if (count === 0) return false;
+        const bulgu = await this.prisma.finding.findUniqueOrThrow({ where: { id } });
+        await this.auditLogService.createLog({ action: 'Durum Güncellendi', details: neden, targetType: 'Finding', targetId: id });
+        await this.auditRiskService.updateOpenFindingsCount(bulgu.auditId);
+        return true;
+    }
+
+    private async yukle(id: string, user: any): Promise<{ bulgu: BulguKaydi; baglam: BulguBaglami }> {
+        const bulgu = await this.prisma.finding.findFirst({
+            where: { AND: [{ id, isDeleted: false }, gorulebilirBulgu(user)] },
+            include: { audit: { select: { supervisorId: true } } },
+        });
+        if (!bulgu) throw new NotFoundException('Bulgu bulunamadı.');
+
+        const kimlikler = (where: Prisma.UserWhereInput) => this.prisma.user.findMany({ where, select: { id: true } }).then(k => k.map(x => x.id));
+        const [ekipGozetimi, onaylayanlar, silmeOnaylayanlar, acikTakip, acikAksiyon, itiraz, sureTalebi] = await Promise.all([
+            this.prisma.auditTeamMember.findMany({ where: { auditId: bulgu.auditId, aktif: true, rol: 'GOZETIM' }, select: { userId: true } }),
+            kimlikler(etkinYetkili('AUDIT:FINDING_APPROVE')),
+            kimlikler(etkinYetkili('AUDIT:DELETE_APPROVE')),
+            this.prisma.auditFollowUp.count({ where: { findingId: id, status: { notIn: TAKIP_BITTI } } }),
+            this.prisma.findingAction.count({ where: { findingId: id, durum: { notIn: AKSIYON_BITTI } } }),
+            this.prisma.findingObjection.count({ where: { findingId: id, durum: { in: ['BEKLEMEDE', 'INCELEMEDE'] } } }),
+            this.prisma.extensionRequest.count({ where: { findingId: id, status: 'Beklemede' } }),
+        ]);
+        const zorunlu: Array<[string, unknown]> = [
+            ['bulgu içeriği', bulgu.description], ['kök neden', bulgu.rootCause], ['müfettiş önerisi', bulgu.recommendation],
+            ['risk düzeyi', bulgu.risk], ['sorumlu birim', bulgu.department],
+            ['önceki bulgu', !bulgu.isRecurring || bulgu.recurringFindingId || bulgu.recurringNote],
+        ];
+        return {
+            bulgu,
+            baglam: {
+                durum: bulgu.status,
+                risk: bulgu.risk,
+                tebligEdildi: bulgu.notificationDate !== null,
+                denetimdeGiderildi: bulgu.resolvedDuringAudit,
+                hazirlayanlar: [bulgu.createdById, bulgu.lastEditedById, bulgu.submittedById, bulgu.assignedUserId],
+                gozetimiOnaylayanId: bulgu.supervisorDecision === 'ONAY' ? bulgu.supervisorId : null,
+                gozetimSorumlulari: [bulgu.audit?.supervisorId, ...ekipGozetimi.map(e => e.userId)].filter((x): x is string => Boolean(x)),
+                onaylayanlar,
+                silmeOnaylayanlar,
+                silmeTalepEdenId: bulgu.deletionRequestedById,
+                eksikAlanlar: zorunlu.filter(([, deger]) => !deger || (typeof deger === 'string' && !deger.trim())).map(([ad]) => ad),
+                // Aksiyonlar iki tabloda eşleniktir; büyük olan esas alınır.
+                acikAksiyon: Math.max(acikTakip, acikAksiyon),
+                bekleyenItiraz: itiraz > 0,
+                bekleyenSureTalebi: sureTalebi > 0,
+                birimVar: Boolean(bulgu.department?.trim()),
+                terminVar: bulgu.dueDate !== null,
+            },
+        };
+    }
+
+    private sonuc(bulgu: BulguKaydi, islem: BulguIslemi, metin: string | null, user: any): { hedef: string; veri: Prisma.FindingUpdateManyMutationInput & Prisma.FindingUncheckedUpdateManyInput } {
+        const simdi = new Date();
+        const gozetim = (karar: string) => ({ supervisorId: user.id, supervisorReviewAt: simdi, supervisorDecision: karar, supervisorNote: metin });
+        const mudur = (karar: string) => ({ managerId: user.id, managerApprovalAt: simdi, managerDecision: karar, managerNote: metin });
+        const onaySonrasi = bulgu.resolvedDuringAudit ? BULGU.DENETIMDE_GIDERILDI : BULGU.TEBLIGE_HAZIR;
+        const temizOnay = {
+            submittedById: user.id, submittedToSupervisorAt: simdi,
+            supervisorId: null, supervisorReviewAt: null, supervisorDecision: null, supervisorNote: null,
+            managerId: null, managerApprovalAt: null, managerDecision: null, managerNote: null,
+        };
+        switch (islem) {
+            case 'GOZETIME_GONDER': return { hedef: BULGU.GOZETIMDE, veri: temizOnay };
+            case 'MUDURE_GONDER': return { hedef: BULGU.MUDURDE, veri: temizOnay };
+            case 'GOZETIM_IADE': return { hedef: BULGU.REVIZYON, veri: gozetim('IADE') };
+            case 'GOZETIM_ONAY': {
+                const mudurGerekli = getActiveGovernanceConfig().workflow.requireManagerApprovalForNotification;
+                return { hedef: mudurGerekli ? BULGU.MUDURDE : onaySonrasi, veri: gozetim('ONAY') };
+            }
+            case 'MUDUR_IADE': return { hedef: BULGU.REVIZYON, veri: mudur('IADE') };
+            case 'MUDUR_ONAY': return { hedef: onaySonrasi, veri: mudur('ONAY') };
+            case 'REVIZYONA_AL': return { hedef: BULGU.REVIZYON, veri: mudur('IADE') };
+            case 'TEBLIG_ET': return { hedef: BULGU.TEBLIG_EDILDI, veri: { notificationDate: simdi } };
+            case 'TAKIBE_AL': return { hedef: BULGU.TAKIPTE, veri: {} };
+            case 'DOGRULAMAYA_AL': return { hedef: BULGU.DOGRULAMADA, veri: {} };
+            case 'DOGRULAMA_RED': return { hedef: BULGU.TAKIPTE, veri: {} };
+            case 'KAPAT': return {
+                hedef: BULGU.TAMAMLANDI,
+                veri: { verifiedAt: simdi, verifiedBy: user.displayName || user.username, closingRemarks: metin },
+            };
+            case 'RISK_KABUL': return {
+                hedef: BULGU.RISK_KABUL,
+                veri: { isRiskAccepted: true, riskAcceptanceJustification: metin, riskAcceptedBy: user.displayName || user.username, riskAcceptedAt: simdi },
+            };
+            case 'SILME_TALEBI': return {
+                hedef: BULGU.SILME_ONAYINDA,
+                veri: { previousStatus: bulgu.status, deletionRequestedById: user.id, deletionReason: metin },
+            };
+            case 'SILME_ONAY': return { hedef: BULGU.SILINDI, veri: { isDeleted: true, deletedAt: simdi, deletedById: user.id } };
+            case 'SILME_RED': return {
+                hedef: bulgu.previousStatus || BULGU.TASLAK,
+                veri: { previousStatus: null, deletionRequestedById: null, deletionReason: null, deletionComment: null },
+            };
+            default: throw new BadRequestException('Bu işlem durum değiştirmez.');
+        }
+    }
+
+    private async durumYaz(bulgu: BulguKaydi, hedef: string, veri: Prisma.FindingUncheckedUpdateManyInput) {
+        const { count } = await this.prisma.finding.updateMany({
+            where: { id: bulgu.id, status: bulgu.status, isDeleted: false }, data: { ...veri, status: hedef },
+        });
+        if (count === 0) throw new ConflictException('Bulgu bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
+    }
+
+    private async aksiyonlariKapat(findingId: string) {
+        await this.prisma.auditFollowUp.updateMany({ where: { findingId, status: { notIn: TAKIP_BITTI } }, data: { status: 'Kapalı' } });
+        await this.prisma.findingAction.updateMany({
+            where: { findingId, durum: { notIn: AKSIYON_BITTI } }, data: { durum: 'TAMAMLANDI', tamamlanmaTarihi: new Date() },
+        });
+    }
+
+    private async ilgililereBildir(bulgu: BulguKaydi, islem: BulguIslemi, hedef: string, metin: string | null, user: any) {
+        const ad = bulgu.code || bulgu.title;
+        const yetkililer = async (kod: Parameters<typeof etkinYetkili>[0]) =>
+            (await this.prisma.user.findMany({ where: etkinYetkili(kod), select: { id: true } })).map(k => k.id);
+        const hazirlayanlar = [bulgu.createdById, bulgu.submittedById, bulgu.assignedUserId];
+
+        let alicilar: Array<string | null | undefined> = [];
+        let baslik = '';
+        let tur = 'info';
+        if (hedef === BULGU.GOZETIMDE) {
+            const ekip = await this.prisma.auditTeamMember.findMany({ where: { auditId: bulgu.auditId, aktif: true, rol: 'GOZETIM' }, select: { userId: true } });
+            [alicilar, baslik, tur] = [[bulgu.audit?.supervisorId, ...ekip.map(e => e.userId)], 'Gözetim Onayı Bekleyen Bulgu', 'warning'];
+        } else if (hedef === BULGU.MUDURDE) {
+            [alicilar, baslik, tur] = [await yetkililer('AUDIT:FINDING_APPROVE'), 'Müdür Onayı Bekleyen Bulgu', 'warning'];
+        } else if (hedef === BULGU.REVIZYON) {
+            [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu İçin Revizyon İstendi', 'error'];
+        } else if (islem === 'MUDUR_ONAY' || islem === 'GOZETIM_ONAY') {
+            [alicilar, baslik, tur] = [hazirlayanlar, 'Bulgu Onaylandı', 'success'];
+        } else if (islem === 'TEBLIG_ET') {
+            const birim = await this.prisma.user.findMany({
+                where: { AND: [etkinYetkili('AUDIT:UNIT_RESPOND'), { department: bulgu.department ?? '' }] }, select: { id: true },
+            });
+            [alicilar, baslik, tur] = [birim.map(b => b.id), 'Biriminize Bulgu Tebliğ Edildi', 'warning'];
+        } else if (islem === 'SILME_TALEBI') {
+            [alicilar, baslik, tur] = [await yetkililer('AUDIT:DELETE_APPROVE'), 'Onay Bekleyen Silme Talebi', 'warning'];
+        } else if (islem === 'SILME_ONAY' || islem === 'SILME_RED') {
+            [alicilar, baslik] = [[bulgu.deletionRequestedById], islem === 'SILME_ONAY' ? 'Silme Talebi Onaylandı' : 'Silme Talebi Reddedildi'];
+        } else if (hedef === BULGU.TAMAMLANDI || hedef === BULGU.RISK_KABUL) {
+            [alicilar, baslik, tur] = [hazirlayanlar, `Bulgu Sonuçlandı: ${hedef}`, 'success'];
+        }
+        const kimlikler = [...new Set(alicilar)].filter((x): x is string => Boolean(x) && x !== user.id);
+        if (!kimlikler.length) return;
+        await this.prisma.notification.createMany({
+            data: kimlikler.map(userId => ({
+                userId, title: baslik, description: `${ad}${metin ? `: ${metin}` : ''}`, type: tur, category: 'Bulgu', module: 'audit',
+                link: islem === 'TEBLIG_ET' ? `/portal/TEFTIS/${bulgu.id}` : islem === 'SILME_ONAY' ? '/audit/findings' : `/audit/findings/${bulgu.id}`,
+            })),
+        });
+    }
+}

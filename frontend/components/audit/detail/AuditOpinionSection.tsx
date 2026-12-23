@@ -6,19 +6,10 @@ import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
 import SectionHeader from '@/components/ui/SectionHeader';
+import { BULGU, SONUCLANMIS } from '@/lib/finding-status';
 import { useAuth } from '@/context/AuthContext';
 
-const CLOSED_FINDING_STATUSES = [
-    'Tamamlandı',
-    'Kapalı',
-    'Kapalı (Mutabık Değil)',
-    'Denetim Esnasında Giderildi',
-    'Risk Kabul Edildi',
-    'Silindi',
-    'Kapatıldı',
-    'İptal',
-    'İptal Edildi'
-];
+const KAPANMIS: string[] = [...SONUCLANMIS, BULGU.SILINDI];
 
 interface AuditOpinionSectionProps {
     selectedOpinion: string;
@@ -35,7 +26,7 @@ const getSuggestedOpinion = (findings: { riskLevel?: string; risk?: string; stat
     if (!findings || findings.length === 0) return null;
 
     // Sadece kapanmamış ve iptal edilmemiş bulguları dikkate al (Açık, Taslak vb.)
-    const activeFindings = findings.filter(f => !CLOSED_FINDING_STATUSES.includes(f.status));
+    const activeFindings = findings.filter(f => !KAPANMIS.includes(f.status));
     const total = activeFindings.length;
     if (total === 0) {
         return { value: 'Olumlu - Etkin', reason: 'Tüm bulgular aksiyona bağlanarak kapatılmış veya hiç açık bulgu yok.' };
@@ -65,7 +56,7 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
     const { yetkili } = useAuth();
     const isLocked = readOnly || !yetkili('AUDIT:EDIT');
     const suggestion = getSuggestedOpinion(findings || []);
-    const openCriticalCount = (findings || []).filter(f => (f.riskLevel || f.risk) === 'Kritik' && !CLOSED_FINDING_STATUSES.includes(f.status)).length;
+    const openCriticalCount = (findings || []).filter(f => (f.riskLevel || f.risk) === 'Kritik' && !KAPANMIS.includes(f.status)).length;
 
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">

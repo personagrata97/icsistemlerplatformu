@@ -464,7 +464,7 @@ export class ReportGeneratorService {
                     icerik: f.description || '',
                     kok_neden: f.rootCause || 'Kök neden analizi eksik',
                     kriter: f.criteria || '',
-                    etki: f.financialImpact ? `${Number(f.financialImpact).toLocaleString('tr-TR')} TL` : 'Etki analizi eksik',
+                    etki: [f.effect, f.financialImpact && `Tahmini finansal etki: ${Number(f.financialImpact).toLocaleString('tr-TR')} TL`].filter(Boolean).join('\n') || 'Etki analizi eksik',
                     oneri: f.recommendation || 'Öneri belirtilmemiş',
                     aksiyon_plani: f.actionPlan || '',
                     birim_cevabi: conciliation ? conciliation.response || 'Birim cevabı girilmemiş.' : 'Birim cevabı henüz oluşturulmadı.',
@@ -1206,6 +1206,7 @@ export class ReportGeneratorService {
                     { label: 'Durum', value: finding.status || '-' },
                     { label: 'Açıklama', value: finding.description || '-' },
                     { label: 'Kök Neden', value: finding.rootCause || '-' },
+                    { label: 'Etki', value: finding.effect || '-' },
                     { label: 'Öneri', value: finding.recommendation || '-' },
                 ], fontR, fontB);
 

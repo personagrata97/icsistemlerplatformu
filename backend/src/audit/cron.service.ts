@@ -5,6 +5,9 @@ import { EmailService } from '../email/email.service';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { RiskEngineService } from '../risk-engine/risk-engine.service';
 
+import { BULGU, TERMIN_IZLENEN } from './finding-workflow';
+import { FindingWorkflowService } from './finding-workflow.service';
+
 @Injectable()
 export class CronService {
     private readonly logger = new Logger(CronService.name);
@@ -12,7 +15,8 @@ export class CronService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly emailService: EmailService,
-        private readonly riskEngineService: RiskEngineService
+        private readonly riskEngineService: RiskEngineService,
+        private readonly findingWorkflow: FindingWorkflowService,
     ) { }
 
     @ZamanlanmisGorev('0 9 * * *', 'Bulgu takibi') // Her gün sabah 09:00'da çalışır
@@ -89,41 +93,17 @@ export class CronService {
         today.setHours(0, 0, 0, 0);
         const todayString = today.toISOString().split('T')[0];
 
-        // --- BULGU TAKİP PROSEDÜRÜ: "Tarihi Geçmiş" Otomasyonu & GMY/YK Eskalasyonu ---
-        this.logger.log('Bulgu Takip Prosedürü uyarınca tarihi geçmiş bulguların tespiti ve güncellenmesi yapılıyor...');
-        const lateFindings = await this.prisma.finding.findMany({
-            where: {
-                status: { in: ['Devam Ediyor', 'Takip Ediliyor', 'Birim Yanıtladı', 'Açık'] },
-                isDeleted: false
-            }
+        // Termin tarihi geçen bulgular "Tarihi Geçmiş" durumuna alınır.
+        const gecikenler = await this.prisma.finding.findMany({
+            where: { status: { in: TERMIN_IZLENEN }, isDeleted: false, dueDate: { lt: today } }
         });
-
-        for (const f of lateFindings) {
-            const isPastDue = f.dueDate && new Date(f.dueDate) < today;
-            if (isPastDue) {
-                const diffTime = today.getTime() - new Date(f.dueDate!).getTime();
-                const daysOverdue = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-                const isThirtyDaysOverdue = daysOverdue >= 30;
-
-                await this.prisma.finding.update({
-                    where: { id: f.id },
-                    data: {
-                        status: 'Tarihi Geçmiş',
-                        escalationLevel: isThirtyDaysOverdue ? 2 : 1
-                    }
-                });
-
-                await this.prisma.auditLog.create({
-                    data: {
-                        action: 'TARİHİ_GEÇMİŞ_GÜNCELLEME',
-                        details: `${f.code} kodlu bulgunun aksiyon vadesi (${f.dueDate ? f.dueDate.toISOString().split('T')[0] : ''}) dolduğu için durumu Bulgu Takip Prosedürü uyarınca "Tarihi Geçmiş" olarak güncellendi.${isThirtyDaysOverdue ? ' (30 GÜNÜ AŞTI: İlgili GMY ve Yönetim Kurulu İzleme Raporuna Bildirildi)' : ''}`,
-                        targetType: 'Finding',
-                        targetId: f.id,
-                        user: 'SYSTEM_CRON'
-                    }
-                });
-                this.logger.log(`[CRON] Bulgu "Tarihi Geçmiş" olarak güncellendi: ${f.code} (${daysOverdue} gün gecikme)`);
-            }
+        for (const f of gecikenler) {
+            const gecikmeGunu = Math.floor((today.getTime() - f.dueDate!.getTime()) / 86400000);
+            await this.findingWorkflow.kendiliginden(
+                f.id, TERMIN_IZLENEN, BULGU.TARIHI_GECMIS,
+                `Termin tarihi (${f.dueDate!.toLocaleDateString('tr-TR')}) geçtiği için bulgu "${BULGU.TARIHI_GECMIS}" durumuna alındı.`,
+                { escalationLevel: gecikmeGunu >= 30 ? 2 : 1 },
+            );
         }
         // ----------------------------------------------------------------------------
 
@@ -141,7 +121,7 @@ export class CronService {
             const findings = await this.prisma.finding.findMany({
                 where: {
                     status: {
-                        in: ['Devam Ediyor', 'Takip Ediliyor', 'Doğrulama Bekliyor', 'Tarihi Geçmiş', 'Süresi Geçti']
+                        in: [BULGU.TAKIPTE, BULGU.DOGRULAMADA, BULGU.TARIHI_GECMIS]
                     },
                     dueDate: {
                         gte: new Date(`${targetDateString}T00:00:00.000Z`),

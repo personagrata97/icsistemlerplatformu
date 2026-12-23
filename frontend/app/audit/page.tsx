@@ -38,6 +38,7 @@ import EntityIcon from '@/components/ui/EntityIcon';
 import EmptyState from '@/components/ui/EmptyState';
 
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
+import { SONUCLANMIS } from '@/lib/finding-status';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface AuditStats {
@@ -164,8 +165,6 @@ function AuditDashboardContent() {
             </div>
         );
     }
-
-    const CLOSED_STATUSES = ['Kapalı', 'Tamamlandı', 'Risk Kabul Edildi', 'Denetim Esnasında Giderildi'];
 
     return (
         <>
@@ -537,7 +536,7 @@ function AuditDashboardContent() {
                         <div className="space-y-3">
                             {stats.recentFindings.map((finding: any) => {
                                 const displayStatus = finding.status;
-                                const isClosed = CLOSED_STATUSES.includes(displayStatus);
+                                const isClosed = SONUCLANMIS.includes(displayStatus);
                                 return (
                                     <DashboardListItem
                                         key={finding.id}

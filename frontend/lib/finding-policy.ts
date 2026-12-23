@@ -16,12 +16,6 @@ export const SOLUTION_CATEGORIES = [
 
 export type SolutionCategory = typeof SOLUTION_CATEGORIES[number];
 
-export const OFFICIAL_FINDING_STATUSES = {
-    UNIT_SELECTABLE: ['Tamamlandı', 'Devam Ediyor', 'Birim Yanıtladı'] as const,
-    AUDIT_ONLY: ['Kapatıldı', 'Tarihi Geçmiş', 'Risk Kabul Edildi'] as const,
-    OPERATIONAL: ['Taslak', 'Tebliğ Edildi', 'Açık'] as const,
-};
-
 export const MAX_DAYS_MATRIX: Record<string, Record<string, number>> = {
     'Kritik': {
         'Yetkilerin belirlenmesi veya düzenlenmesi': 0,

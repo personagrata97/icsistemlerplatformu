@@ -1,3 +1,4 @@
+import { ACIK_SAYILMAYAN, SONUCLANMIS } from './finding-workflow';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { Prisma } from '@prisma/client';
@@ -397,7 +398,7 @@ export class QualityService {
         const completionRate = totalAudits > 0 ? Math.round((completedAudits / totalAudits) * 100) : 0;
 
         const totalFindings = findings.length;
-        const resolvedFindings = findings.filter(f => f.status === 'Kapatıldı' || f.status === 'Tamamlandı' || f.status === 'Kapalı').length;
+        const resolvedFindings = findings.filter(f => SONUCLANMIS.includes(f.status)).length;
         const findingResolutionRate = totalFindings > 0 ? Math.round((resolvedFindings / totalFindings) * 100) : 0;
 
         const approvedPlans = plans.filter(p => p.status === 'Onaylandı' || p.status === 'Tamamlandı').length;
@@ -418,15 +419,15 @@ export class QualityService {
         // Bulguların zamanında kapatılma oranı
         const findingsWithDeadline = findings.filter(f => f.dueDate);
         const onTimeResolved = findingsWithDeadline.filter(f => {
-            if (f.status !== 'Kapatıldı' && f.status !== 'Tamamlandı' && f.status !== 'Kapalı') return false;
+            if (!SONUCLANMIS.includes(f.status)) return false;
             if (!f.verifiedAt || !f.dueDate) return false;
             return new Date(f.verifiedAt) <= new Date(f.dueDate);
         }).length;
         const onTimeRate = findingsWithDeadline.length > 0 ? Math.round((onTimeResolved / findingsWithDeadline.length) * 100) : 100;
 
         // Risk dağılımı
-        const criticalFindings = findings.filter(f => f.risk === 'Kritik' && f.status !== 'Kapatıldı' && f.status !== 'Kapalı').length;
-        const highFindings = findings.filter(f => f.risk === 'Yüksek' && f.status !== 'Kapatıldı' && f.status !== 'Kapalı').length;
+        const criticalFindings = findings.filter(f => f.risk === 'Kritik' && !ACIK_SAYILMAYAN.includes(f.status)).length;
+        const highFindings = findings.filter(f => f.risk === 'Yüksek' && !ACIK_SAYILMAYAN.includes(f.status)).length;
 
         const getStatus = (actual: number, target: number) => {
             if (actual >= target) return 'İyi';
@@ -800,9 +801,8 @@ export class QualityService {
         ]);
 
         const completedAudits = audits.filter((a) => a.status === 'Tamamlandı' || a.status === 'Raporlandı').length;
-        const closedStatuses = new Set(['Kapatıldı', 'Kapalı', 'Tamamlandı', 'Mühürlendi', 'İptal', 'İptal Edildi']);
-        const openCriticalFindings = findings.filter((f) => f.risk === 'Kritik' && !closedStatuses.has(f.status)).length;
-        const openHighFindings = findings.filter((f) => f.risk === 'Yüksek' && !closedStatuses.has(f.status)).length;
+        const openCriticalFindings = findings.filter((f) => f.risk === 'Kritik' && !ACIK_SAYILMAYAN.includes(f.status)).length;
+        const openHighFindings = findings.filter((f) => f.risk === 'Yüksek' && !ACIK_SAYILMAYAN.includes(f.status)).length;
         const recurringFindings = findings.filter((f) => f.isRecurring).length;
 
         const completedReviews = reviews.filter((r) => r.durum === 'Tamamlandı');

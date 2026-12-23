@@ -1,7 +1,9 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { AuditRiskService } from './audit-risk.service';
+import { FindingWorkflowService } from './finding-workflow.service';
+import { BULGU } from './finding-workflow';
+import { farkliKisiOlmali } from '../common/four-eyes.util';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { gorulebilirBulgu } from './audit-access.util';
@@ -13,7 +15,7 @@ export class ConciliationService {
     constructor(
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
-        private auditRiskService: AuditRiskService,
+        private workflow: FindingWorkflowService,
     ) {}
 
     // ─── İtiraz Listeleme ───────────────────────────────────────────────
@@ -64,48 +66,6 @@ export class ConciliationService {
         return buildPaginatedResponse(items, total, page, pageSize);
     }
 
-    // ─── İtiraz Oluşturma ───────────────────────────────────────────────
-    async createObjection(data: {
-        findingId: string;
-        itirazEdenId: string;
-        itirazGerekce: string;
-    }) {
-        const finding = await this.prisma.finding.findUnique({ where: { id: data.findingId } });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
-
-        const objection = await this.prisma.findingObjection.create({
-            data: {
-                findingId: data.findingId,
-                itirazEdenId: data.itirazEdenId,
-                itirazGerekce: data.itirazGerekce,
-                durum: 'BEKLEMEDE',
-            },
-            include: {
-                itirazEden: { select: { id: true, displayName: true } },
-            },
-        });
-
-        await this.prisma.finding.update({
-            where: { id: data.findingId },
-            data: {
-                isAgreed: false,
-                disagreementReason: data.itirazGerekce,
-                status: 'Birim Yanıtladı',
-                responseDate: new Date(),
-            }
-        }).catch(() => null);
-
-        await this.auditLogService.createLog({
-            user: data.itirazEdenId,
-            action: 'Bulgu İtirazı Oluşturuldu',
-            details: `Bulgu ${finding.code || finding.id} için itiraz kaydı oluşturuldu — İtiraz Eden: ${objection.itirazEden.displayName} — Gerekçe: "${data.itirazGerekce}"`,
-            targetType: 'Finding',
-            targetId: data.findingId,
-        });
-
-        return objection;
-    }
-
     // ─── Müfettiş Görüşü Ekleme ────────────────────────────────────────
     async addAuditorOpinion(objectionId: string, mufettisGorusu: string, userId: string) {
         const objection = await this.prisma.findingObjection.findUnique({ where: { id: objectionId } });
@@ -127,68 +87,46 @@ export class ConciliationService {
         return updated;
     }
 
-    // ─── İtiraz Kararı (Gözetim Sorumlusu / Kurul Yönetimi) ─────────────────────
+    // ─── İtiraz Kararı ─────────────────────────────────────────────────
     async decideObjection(objectionId: string, data: {
         durum: 'KABUL_EDILDI' | 'REDDEDILDI';
-        kararVerenId: string;
+        karar: any;
         kararGerekce: string;
     }) {
         const objection = await this.prisma.findingObjection.findUnique({
             where: { id: objectionId },
             include: { finding: true },
         });
-        if (!objection) throw new NotFoundException('İtiraz kaydı bulunamadı');
-        if (objection.durum && objection.durum !== 'BEKLEMEDE' && objection.durum !== 'INCELEMEDE') {
-            throw new BadRequestException(`Bu itiraz zaten sonuçlandırılmıştır (${objection.durum}).`);
-        }
-        if (objection.itirazEdenId && objection.itirazEdenId === data.kararVerenId) {
-            throw new ForbiddenException('4-Göz Prensibi (SoD): İtirazı oluşturan kullanıcı kendi itirazına karar veremez.');
-        }
+        if (!objection) throw new NotFoundException('İtiraz kaydı bulunamadı.');
+        if (!['KABUL_EDILDI', 'REDDEDILDI'].includes(data.durum)) throw new BadRequestException('Geçersiz itiraz kararı.');
+        const gerekce = data.kararGerekce?.trim();
+        if (!gerekce) throw new BadRequestException('Karar gerekçesi zorunludur.');
+        const { finding } = objection;
+        farkliKisiOlmali([objection.itirazEdenId], data.karar.id, 'Kendi itirazınıza karar veremezsiniz.');
+        farkliKisiOlmali([finding.createdById, finding.lastEditedById, finding.submittedById, finding.assignedUserId], data.karar.id,
+            'Kendi hazırladığınız bulguya yapılan itiraza karar veremezsiniz.');
 
-        const updated = await this.prisma.findingObjection.update({
-            where: { id: objectionId },
+        const { count } = await this.prisma.findingObjection.updateMany({
+            where: { id: objectionId, durum: { in: ['BEKLEMEDE', 'INCELEMEDE'] } },
+            data: { durum: data.durum, kararVerenId: data.karar.id, kararTarihi: new Date(), kararGerekce: gerekce },
+        });
+        if (count === 0) throw new ConflictException('Bu itiraz daha önce karara bağlanmış.');
+
+        const kabul = data.durum === 'KABUL_EDILDI';
+        const kisi = data.karar.displayName || data.karar.username;
+        await this.workflow.kendiliginden(
+            finding.id, [BULGU.BIRIM_YANITLADI], kabul ? BULGU.RISK_KABUL : BULGU.REVIZYON,
+            kabul ? `Birimin itirazı kabul edildi, bulgu risk kabulüyle sonuçlandı. Gerekçe: ${gerekce}`
+                : `Birimin itirazı reddedildi, birimden aksiyon planı bekleniyor. Gerekçe: ${gerekce}`,
+            kabul ? { isRiskAccepted: true, riskAcceptanceJustification: gerekce, riskAcceptedBy: kisi, riskAcceptedAt: new Date() } : {},
+        );
+        await this.prisma.notification.create({
             data: {
-                durum: data.durum,
-                kararVerenId: data.kararVerenId,
-                kararTarihi: new Date(),
-                kararGerekce: data.kararGerekce,
+                userId: objection.itirazEdenId, title: kabul ? 'İtirazınız Kabul Edildi' : 'İtirazınız Reddedildi',
+                description: `${finding.code || finding.title}: ${gerekce}`, type: kabul ? 'success' : 'warning', category: 'Bulgu', module: 'audit',
+                link: `/portal/TEFTIS/${finding.id}`,
             },
         });
-
-        // İtiraz kabul edildiyse → bulguyu riskin kabulü ile güncelle; reddedildiyse → birime yeniden aksiyon planı için Revizyon Gerekli olarak gönder
-        if (data.durum === 'KABUL_EDILDI') {
-            await this.prisma.finding.update({
-                where: { id: objection.findingId },
-                data: {
-                    isRiskAccepted: true,
-                    riskAcceptanceJustification: data.kararGerekce,
-                    riskAcceptedBy: data.kararVerenId,
-                    riskAcceptedAt: new Date(),
-                    status: 'Risk Kabul Edildi',
-                },
-            });
-            await this.auditRiskService.updateOpenFindingsCount(objection.finding.auditId);
-        } else {
-            await this.prisma.finding.update({
-                where: { id: objection.findingId },
-                data: {
-                    status: 'Revizyon Gerekli',
-                },
-            });
-        }
-
-        await this.auditLogService.createLog({
-            user: data.kararVerenId,
-            action: data.durum === 'KABUL_EDILDI' ? 'İtiraz Kabul Edildi (Risk Kabulü)' : 'İtiraz Reddedildi',
-            details: `İtiraz ${objectionId} — Bulgu ${objection.finding.code || objection.findingId}: ${data.durum === 'KABUL_EDILDI' ? 'KABUL EDİLDİ — Risk kabulü yapıldı' : 'REDDEDİLDİ — Birim aksiyon girişine yönlendirildi'} — Gerekçe: "${data.kararGerekce}"`,
-            targetType: 'Finding',
-            targetId: objection.findingId,
-            changeData: {
-                itirazDurum: data.durum,
-                kararGerekce: data.kararGerekce,
-            },
-        });
-
-        return updated;
+        return this.prisma.findingObjection.findUnique({ where: { id: objectionId } });
     }
 }

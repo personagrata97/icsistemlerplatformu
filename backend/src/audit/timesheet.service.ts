@@ -201,7 +201,7 @@ export class TimesheetService {
             where: {
                 id: { in: entryIds },
                 status: 'Onay Bekliyor',
-                // 4-Göz Prensibi (SoD): Kullanıcı kendi efor kaydını onaylayamaz
+                // Kullanıcı kendi efor kaydını onaylayamaz
                 userId: { not: approverId }
             },
             data: {
@@ -237,7 +237,7 @@ export class TimesheetService {
             throw new BadRequestException(`Yalnızca "Onay Bekliyor" durumundaki efor kayıtları reddedilebilir (mevcut: ${entry.status}).`);
         }
         if (entry.userId === approverId) {
-            throw new ForbiddenException('4-Göz Prensibi (SoD): Kullanıcı kendi efor kaydını onaylayamaz veya reddedemez.');
+            throw new ForbiddenException('Kendi efor kaydınız hakkında karar veremezsiniz.');
         }
 
         const updated = await this.prisma.auditTimesheet.update({

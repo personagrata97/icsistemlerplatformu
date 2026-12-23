@@ -1,220 +1,53 @@
-import FormTextarea from '@/components/ui/FormTextarea';
+'use client';
+
 import React, { useState } from 'react';
-import { AlertTriangle, Clock, AlertCircle, CheckCircle, User, Tag, FileText, Check, Shield, Activity, Calendar, History, Search, Send, PlayCircle, XCircle, FileSearch, Edit2, Trash2, X, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { Finding, auditApi } from '@/lib/audit-api';
-import { useAuth } from '@/context/AuthContext';
-import { useToast } from '@/components/Toast';
-import StatusBadge from '@/components/ui/StatusBadge';
+import { Calendar, CheckCircle, FileText, History, Search, Shield, Tag, User } from 'lucide-react';
+import BulguIcerigi, { BulguOnayNotlari } from '@/components/audit/finding/BulguIcerigi';
+import BulguIslemleri from '@/components/audit/finding/BulguIslemleri';
+import HistoryTimeline from '@/components/shared/HistoryTimeline';
+import Button from '@/components/ui/Button';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Modal from '@/components/ui/Modal';
-import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import HistoryTimeline from '@/components/shared/HistoryTimeline';
-import { formatDate, renderSmartText } from '@/lib/audit-utils';
-import Button from '@/components/ui/Button';
 import SectionHeader from '@/components/ui/SectionHeader';
-import StructuredText from '@/components/ui/StructuredText';
-import { getUserErrorMessage } from '@/lib/error-utils';
+import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { Finding } from '@/lib/audit-api';
+import { formatDate } from '@/lib/audit-utils';
 
 interface FindingDetailModalProps {
     isOpen: boolean;
     onClose: () => void;
     finding: Finding | null;
-    onStatusUpdate?: (finding: Finding, newStatus: string) => void;
-    onNotify?: (finding: Finding) => void;
-    onAcceptRisk?: (finding: Finding) => void;
-    onExtensionRequest?: (finding: Finding) => void;
-    onReviewRequest?: (finding: Finding) => void;
+    /** İşlem yapıldıktan sonra çağrılır; listeyi tazeler */
+    onDegisti: () => void;
     onEdit?: (finding: Finding) => void;
-    onDelete?: (finding: Finding) => void;
-    isManager?: boolean;
-    user?: any;
-    onRefresh?: () => void;
 }
 
-export default function FindingDetailModal({ 
-    isOpen, onClose, finding,
-    onStatusUpdate, onNotify, onAcceptRisk, onExtensionRequest, onReviewRequest, onEdit, onDelete, isManager, user, onRefresh
-}: FindingDetailModalProps) {
+export default function FindingDetailModal({ isOpen, onClose, finding, onDegisti, onEdit }: FindingDetailModalProps) {
     const [activeTab, setActiveTab] = useState('details');
-    
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // 3-Stage Approval Return Modal States
-    const [returnStage, setReturnStage] = useState<'supervisor' | 'manager' | null>(null);
-    const [returnNote, setReturnNote] = useState('');
-    
-    const { showToast } = useToast();
-    const { yetkili } = useAuth();
-    const duzenleyebilir = yetkili('AUDIT:EDIT');
-    const isSupervisorRole = yetkili('AUDIT:FINDING_SUPERVISE');
-    const isBoardManagerRole = yetkili('AUDIT:FINDING_APPROVE');
 
     if (!isOpen || !finding) return null;
 
-
-    const handleSubmitToSupervisor = async () => {
-        try {
-            setIsSubmitting(true);
-            await auditApi.submitFindingToSupervisor(String(finding.id));
-            showToast('Bulgu gözetim onayına gönderildi.', 'success');
-            if (onRefresh) onRefresh();
-            onClose();
-        } catch (err: any) {
-            showToast(err?.message || 'Bulgu gözetim onayına gönderilemedi.', 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    const handleSupervisorApprove = async () => {
-        try {
-            setIsSubmitting(true);
-            await auditApi.supervisorApproveFinding(String(finding.id));
-            showToast('Gözetim onayı verildi. Bulgu Kurul Müdürü onayına iletildi.', 'success');
-            if (onRefresh) onRefresh();
-            onClose();
-        } catch (err: any) {
-            showToast(err?.message || 'Gözetim onayı verilemedi.', 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    const handleManagerApprove = async () => {
-        try {
-            setIsSubmitting(true);
-            await auditApi.managerApproveFinding(String(finding.id));
-            showToast('Kurul Müdürü onayı verildi. Bulgu tebliğe hazırdır.', 'success');
-            if (onRefresh) onRefresh();
-            onClose();
-        } catch (err: any) {
-            showToast(err?.message || 'Kurul Müdürü onayı verilemedi.', 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    const handleConfirmReturnStage = async () => {
-        if (!returnStage || !returnNote.trim()) {
-            showToast('İade gerekçesi yazılması zorunludur.', 'warning');
-            return;
-        }
-        try {
-            setIsSubmitting(true);
-            if (returnStage === 'supervisor') {
-                await auditApi.supervisorReturnFinding(String(finding.id), returnNote.trim());
-            } else {
-                await auditApi.managerReturnFinding(String(finding.id), returnNote.trim());
-            }
-            showToast('Bulgu revizyon talebiyle iade edildi.', 'success');
-            setReturnStage(null);
-            setReturnNote('');
-            if (onRefresh) onRefresh();
-            onClose();
-        } catch (err: any) {
-            showToast(err?.message || 'Bulgu iade edilemedi.', 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    // Yardımcı fonskiyonlar
-    const hasActiveFollowUps = () => {
-        if ((finding as any).followUps && Array.isArray((finding as any).followUps)) {
-            return (finding as any).followUps.some((fu: any) => fu.status !== 'Tamamlandı' && fu.status !== 'Kapalı');
-        }
-        return finding.dueDate ? new Date(finding.dueDate) > new Date() : false;
-    };
-
-    const isAssignedUser = user?.id && finding.assignedUserId && user.id === finding.assignedUserId;
-    const isCreator = (finding as any).createdById && user?.id === (finding as any).createdById;
-    const isConflict = Boolean(isAssignedUser || isCreator);
-
-    const canAcceptRisk = isBoardManagerRole && onAcceptRisk && finding.status !== 'Taslak' && finding.status !== 'Tamamlandı' && finding.status !== 'Risk Kabul Edildi';
-    const canRequestExtension = duzenleyebilir && onExtensionRequest && (finding.status === 'Tebliğ Edildi' || finding.status === 'Birim Yanıtladı' || finding.status === 'Takip Ediliyor') && finding.dueDate;
-
-
-    const kendiKaydi = isManager || isCreator || isAssignedUser;
-
     return (
-        <>
         <Modal
             isOpen={isOpen}
             onClose={onClose}
             title="Bulgu Detayı"
             size="2xl"
             footer={
-                <div className="flex justify-between w-full">
+                <div className="flex flex-wrap items-start justify-between gap-3 w-full">
                     <div className="flex gap-2">
-                        {duzenleyebilir && kendiKaydi && onEdit && <Button variant="secondary" onClick={() => onEdit(finding)}>Düzenle</Button>}
-                        {canAcceptRisk && <Button variant="danger" onClick={() => onAcceptRisk(finding)}>Risk Kabulü</Button>}
-                        {canRequestExtension && <Button variant="secondary" onClick={() => onExtensionRequest(finding)}>Süre Uzat</Button>}
-                        {yetkili('AUDIT:DELETE') && kendiKaydi && onDelete && <Button variant="danger" onClick={() => onDelete(finding)}>Sil</Button>}
-                    </div>
-
-                    <div className="flex justify-end gap-2">
                         <Button variant="secondary" onClick={onClose}>Kapat</Button>
-                        
-                        {/* Auditor & Approval Workflow Buttons (3-Stage Chain) */}
-                        {duzenleyebilir && (finding.status === 'Taslak' || finding.status === 'Revizyon Gerekli') && (
-                            <Button variant="primary" disabled={isSubmitting} onClick={handleSubmitToSupervisor}>
-                                Gözetim Onayına Gönder
-                            </Button>
-                        )}
-
-                        {['Gözetim Onayında', 'Gözden Geçirme Bekliyor', 'Gözetim Bekliyor'].includes(finding.status) && isSupervisorRole && !isConflict && (
-                            <>
-                                <Button variant="danger" disabled={isSubmitting} onClick={() => { setReturnStage('supervisor'); setReturnNote(''); }}>
-                                    Revizyon İste
-                                </Button>
-                                <Button variant="primary" disabled={isSubmitting} onClick={handleSupervisorApprove}>
-                                    Gözetimi Onayla (Müdüre İlet)
-                                </Button>
-                            </>
-                        )}
-
-                        {['Müdür Onayında', 'Onay Bekliyor'].includes(finding.status) && isBoardManagerRole && !isConflict && (
-                            <>
-                                <Button variant="danger" disabled={isSubmitting} onClick={() => { setReturnStage('manager'); setReturnNote(''); }}>
-                                    Revizyon İste
-                                </Button>
-                                <Button variant="primary" disabled={isSubmitting} onClick={handleManagerApprove}>
-                                    Müdür Onayı Ver (Tebliğe Hazır)
-                                </Button>
-                            </>
-                        )}
-
-                        {duzenleyebilir && onNotify && (finding.status === 'Onaylandı' || finding.status === 'Tebliğe Hazır') && (
-                            <Button variant="primary" onClick={() => onNotify(finding)}>Tebliğ Et</Button>
-                        )}
-
-                        {duzenleyebilir && onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && hasActiveFollowUps() && (
-                            <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Takip Ediliyor')}>Takibe Al</Button>
-                        )}
-
-                        {duzenleyebilir && onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && !hasActiveFollowUps() && (
-                            <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Tamamlandı')}>Doğrula ve Kapat</Button>
-                        )}
-
-                        {duzenleyebilir && onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === false && (
-                            <>
-                                <Button variant="secondary" onClick={() => onStatusUpdate(finding, 'Takip Ediliyor')}>Israr Et (Takibe Al)</Button>
-                                <Button variant="secondary" onClick={() => onStatusUpdate(finding, 'Tamamlandı')}>İptal/Kapat</Button>
-                            </>
-                        )}
-
-                        {duzenleyebilir && onStatusUpdate && finding.status === 'Takip Ediliyor' && (
-                            <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Doğrulama Bekliyor')}>Kanıt Geldi (Doğrulamaya Al)</Button>
-                        )}
-
-                        {duzenleyebilir && onStatusUpdate && finding.status === 'Doğrulama Bekliyor' && (
-                            <>
-                                <Button variant="danger" onClick={() => onStatusUpdate(finding, 'Takip Ediliyor')}>Reddet</Button>
-                                <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Tamamlandı')}>Onayla ve Kapat</Button>
-                            </>
-                        )}
+                        <Link href={`/audit/findings/${finding.id}`}>
+                            <Button variant="secondary" leftIcon={<FileText size={16} />}>Bulgu Sayfası</Button>
+                        </Link>
                     </div>
+                    <BulguIslemleri
+                        bulgu={finding}
+                        onDegisti={() => { onDegisti(); onClose(); }}
+                        onDuzenle={onEdit && (() => onEdit(finding))}
+                    />
                 </div>
             }
         >
@@ -246,8 +79,8 @@ export default function FindingDetailModal({
             <div className="mb-6">
                 <SegmentedTabs
                     tabs={[
-                        { id: 'details', label: 'Bulgu Detayları', icon: FileText },
-                        { id: 'history', label: 'Süreç Geçmişi', icon: History }
+                        { id: 'details', label: 'Detaylar', icon: FileText },
+                        { id: 'history', label: 'Geçmiş', icon: History }
                     ]}
                     activeTab={activeTab}
                     onChange={setActiveTab}
@@ -266,20 +99,18 @@ export default function FindingDetailModal({
                                     <label className="text-xs font-semibold text-gray-400 mb-1">Denetim</label>
                                     <div className="font-medium text-gray-900 text-sm flex items-center gap-2">
                                         <Shield size={14} className="text-gray-400" />
-                                        {(finding.audit as any)?.title || finding.audit?.title || '-'}
+                                        {finding.audit?.title || '-'}
                                     </div>
                                 </div>
                                 <div>
                                     <label className="text-xs font-semibold text-gray-400 mb-1">Müfettiş</label>
                                     <div className="font-medium text-gray-900 text-sm flex items-center gap-2">
                                         <User size={14} className="text-gray-400" />
-                                        {finding.assignedUser 
-                                            ? ((finding.assignedUser as any).displayName || (finding.assignedUser as any).name || `${finding.assignedUser.firstName || ''} ${finding.assignedUser.lastName || ''}`.trim() || 'Atanmamış') 
-                                            : ((finding as any).inspector || 'Atanmamış')}
+                                        {(finding.assignedUser as any)?.displayName || 'Atanmamış'}
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 mb-1">Aksiyon Tarihi</label>
+                                    <label className="text-xs font-semibold text-gray-400 mb-1">Termin Tarihi</label>
                                     <div className="font-medium text-gray-900 text-sm flex items-center gap-2">
                                         <Calendar size={14} className="text-gray-400" />
                                         {formatDate(finding.dueDate)}
@@ -299,153 +130,18 @@ export default function FindingDetailModal({
                             </div>
                         </div>
 
-                        {/* Revision & Approval Chain Notes */}
-                        {(finding.status === 'Revizyon Gerekli' || (finding as any).supervisorNote || (finding as any).managerNote || (finding as any).rejectionNote) && (
-                            <div className={`rounded-xl border p-4 ${finding.status === 'Revizyon Gerekli' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-blue-50 border-blue-200 text-blue-900'}`}>
-                                <div className="flex items-center gap-2 font-bold text-xs tracking-wide mb-2">
-                                    <AlertCircle size={15} />
-                                    {finding.status === 'Revizyon Gerekli' ? 'Revizyon Talebi ve İade Notları' : 'Onay Zinciri Değerlendirme Notları'}
-                                </div>
-                                <div className="space-y-1 text-xs">
-                                    {(finding as any).supervisorNote && (
-                                        <p><strong>Gözetim Sorumlusu Notu:</strong> {(finding as any).supervisorNote}</p>
-                                    )}
-                                    {(finding as any).managerNote && (
-                                        <p><strong>Kurul Müdürü Notu:</strong> {(finding as any).managerNote}</p>
-                                    )}
-                                    {(finding as any).rejectionNote && !(finding as any).supervisorNote && !(finding as any).managerNote && (
-                                        <p><strong>Revizyon / İade Notu:</strong> {(finding as any).rejectionNote}</p>
-                                    )}
-                                </div>
-                            </div>
-                        )}
+                        <BulguOnayNotlari bulgu={finding} />
 
-                        {/* Tags & Other Info */}
-                        {(finding.tags?.length || (finding as any).otherDescription) && (
-                            <div className="flex flex-wrap gap-2">
-                                {finding.tags?.map((tag: string, i: number) => (
-                                    <span key={i} className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold border border-blue-100">
-                                        #{tag}
-                                    </span>
-                                ))}
-                                {(finding as any).otherDescription && (
-                                    <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 text-xs font-bold border border-purple-100 flex items-center gap-1">
-                                        <AlertCircle size={12} /> Diğer: {(finding as any).otherDescription}
-                                    </span>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Main Content */}
-                        <div className="space-y-4">
-                            {/* Description (Full-width structured block) */}
-                            <div className="bg-slate-50/70 rounded-xl border border-slate-200/80 p-5 shadow-xs min-w-0">
-                                <h4 className="flex items-center gap-2 text-sm font-bold text-slate-800 mb-3 pb-2 border-b border-slate-200/70">
-                                    <AlertCircle size={16} className="text-slate-500" /> Bulgu Detayı / Mevcut Durum
-                                </h4>
-                                <StructuredText
-                                    text={finding.description}
-                                    emptyText="Bulgu açıklaması girilmemiş."
-                                />
-                            </div>
-
-                            {/* Remaining Analytical Sections (Balanced 2-column grid) */}
-                            {(finding.criteria || finding.rootCause || finding.effect || finding.recommendation) && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {/* Criteria */}
-                                    {finding.criteria && (
-                                        <div className="bg-slate-50/50 rounded-xl border border-slate-200/60 p-5 shadow-xs min-w-0">
-                                            <h4 className="flex items-center gap-2 text-sm font-bold text-slate-800 mb-3 pb-2 border-b border-slate-100">
-                                                <Activity size={16} className="text-primary" /> Denetim Kriteri
-                                            </h4>
-                                            <StructuredText text={finding.criteria} />
-                                        </div>
-                                    )}
-
-                                    {/* Root Cause */}
-                                    {finding.rootCause && (
-                                        <div className="bg-amber-50/45 rounded-xl border border-amber-200/60 p-5 shadow-xs min-w-0">
-                                            <h4 className="flex items-center gap-2 text-sm font-bold text-amber-900 mb-3 pb-2 border-b border-amber-200/50">
-                                                <AlertTriangle size={16} className="text-amber-600" /> Kök Neden
-                                            </h4>
-                                            <StructuredText text={finding.rootCause} />
-                                        </div>
-                                    )}
-
-                                    {/* Effect */}
-                                    {finding.effect && (
-                                        <div className="bg-rose-50/45 rounded-xl border border-rose-200/60 p-5 shadow-xs min-w-0">
-                                            <h4 className="flex items-center gap-2 text-sm font-bold text-rose-900 mb-3 pb-2 border-b border-rose-200/50">
-                                                <AlertTriangle size={16} className="text-rose-600" /> Etki / Risk
-                                            </h4>
-                                            <StructuredText text={finding.effect} />
-                                        </div>
-                                    )}
-
-                                    {/* Recommendation */}
-                                    {finding.recommendation && (
-                                        <div className="bg-primary/5 rounded-xl border border-primary/20 p-5 shadow-xs min-w-0">
-                                            <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3 pb-2 border-b border-primary/15">
-                                                <CheckCircle size={16} /> Müfettiş Önerisi
-                                            </h4>
-                                            <StructuredText text={finding.recommendation} />
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
+                        <BulguIcerigi bulgu={finding} />
 
                         {/* Additional Sections: Action Plan & Evidence */}
-                        {(finding.actionPlan || finding.inspectorEvidence?.length || finding.unitEvidence?.length) && (
+                        {finding.actionPlan && (
                             <div className="space-y-4 pt-6 border-t border-gray-200">
                                 <SectionHeader variant="plain" title="Yanıt ve Aksiyonlar" icon={CheckCircle} />
 
                                 <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-                                    {finding.actionPlan ? (
-                                        <div className="mb-6">
-                                            <h4 className="text-sm font-bold text-emerald-700 mb-2">Birim Aksiyon Planı</h4>
-                                            <p className="text-sm text-gray-700 bg-emerald-50/50 p-4 rounded-lg border border-emerald-100">{finding.actionPlan}</p>
-                                        </div>
-                                    ) : (
-                                        <div className="text-center py-6 text-gray-400 bg-gray-50 rounded border border-dashed text-sm mb-6">
-                                            Henüz aksiyon planı girilmemiş.
-                                        </div>
-                                    )}
-
-                                    {/* Evidence Files */}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        {(finding.inspectorEvidence && finding.inspectorEvidence.length > 0) && (
-                                            <div>
-                                                <h5 className="text-xs font-bold text-gray-500 mb-3">Müfettiş Kanıtları</h5>
-                                                <div className="space-y-2">
-                                                    {finding.inspectorEvidence.map((ev: string, i: number) => (
-                                                        <a key={i} href={ev} target="_blank" className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 border border-gray-200 hover:bg-gray-100 hover:border-gray-300 transition-all group">
-                                                            <div className="w-8 h-8 rounded bg-white flex items-center justify-center border border-gray-200 shadow-sm text-gray-400 group-hover:text-primary">
-                                                                <FileText size={16} />
-                                                            </div>
-                                                            <div className="text-sm font-medium text-gray-700">Kanıt Dosyası {i + 1}</div>
-                                                        </a>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        {(finding.unitEvidence && finding.unitEvidence.length > 0) && (
-                                            <div>
-                                                <h5 className="text-xs font-bold text-gray-500 mb-3">Birim Kanıtları</h5>
-                                                <div className="space-y-2">
-                                                    {finding.unitEvidence.map((ev: string, i: number) => (
-                                                        <a key={i} href={ev} target="_blank" className="flex items-center gap-3 p-3 rounded-lg bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 hover:border-emerald-200 transition-all group">
-                                                            <div className="w-8 h-8 rounded bg-white flex items-center justify-center border border-emerald-200 shadow-sm text-emerald-500">
-                                                                <Check size={16} />
-                                                            </div>
-                                                            <div className="text-sm font-medium text-gray-800">Kanıt Dosyası {i + 1}</div>
-                                                        </a>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
+                                    <h4 className="text-sm font-bold text-emerald-700 mb-2">Birim Aksiyon Planı</h4>
+                                    <p className="text-sm text-gray-700 whitespace-pre-line">{finding.actionPlan}</p>
                                 </div>
                             </div>
                         )}
@@ -459,37 +155,5 @@ export default function FindingDetailModal({
                 )}
             </div>
         </Modal>
-
-        {/* Revision / Return Reason Modal for Supervisor & Manager */}
-        <Modal
-            isOpen={!!returnStage}
-            onClose={() => { setReturnStage(null); setReturnNote(''); }}
-            title={returnStage === 'supervisor' ? 'Gözetim Aşamasında Revizyon İste' : 'Kurul Müdürü Aşamasında Revizyon İste'}
-            size="md"
-            footer={
-                <div className="flex justify-end gap-2 w-full">
-                    <Button variant="secondary" onClick={() => { setReturnStage(null); setReturnNote(''); }}>
-                        Vazgeç
-                    </Button>
-                    <Button variant="danger" disabled={!returnNote.trim() || isSubmitting} onClick={handleConfirmReturnStage}>
-                        {isSubmitting ? 'İşleniyor...' : 'Revizyona İade Et'}
-                    </Button>
-                </div>
-            }
-        >
-            <div className="space-y-3">
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
-                    <strong>{finding.code}</strong> kodlu bulgu <strong>Revizyon Gerekli</strong> durumuna alınarak müfettişe iade edilecektir.
-                </div>
-                <FormTextarea
-                    label="Revizyon Gerekçesi *"
-                    rows={4}
-                    value={returnNote}
-                    onChange={(e) => setReturnNote(e.target.value)}
-                    placeholder="Bulgu metni, kök neden veya kanıt eksikliği hakkında açıklamanızı giriniz..."
-                />
-            </div>
-        </Modal>
-        </>
     );
 }

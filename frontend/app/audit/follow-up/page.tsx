@@ -69,7 +69,7 @@ function FollowUpPageContent() {
             } else {
                 await auditApi.updateFollowUpStatus(selectedAction.id, 'TAMAMLANDI');
             }
-            showToast('Aksiyon kanıtı onaylandı ve bulgu kapatıldı.', 'success');
+            showToast('Kanıt onaylandı.', 'success');
             setIsConfirmOpen(false);
             setSelectedAction(null);
             setRejectionNote('');
@@ -272,7 +272,7 @@ function FollowUpPageContent() {
                             align: 'center',
                             render: (item: any) => (
                                 <Button size="sm" variant="secondary" onClick={() => { setSelectedAction(item); setRejectionNote(''); }}>
-                                    İncele ve Kapat
+                                    Kanıtı İncele
                                 </Button>
                             )
                         }
@@ -302,7 +302,7 @@ function FollowUpPageContent() {
                                 Revizyon İste
                             </Button>
                             <Button yetki="AUDIT:FINDING_SUPERVISE" variant="primary" leftIcon={<ShieldCheck size={16} />} onClick={() => setIsConfirmOpen(true)}>
-                                Kanıtı Onayla ve Bulguyu Kapat
+                                Kanıtı Onayla
                             </Button>
                         </div>
                     }
@@ -364,9 +364,9 @@ function FollowUpPageContent() {
                 isOpen={isConfirmOpen}
                 onClose={() => setIsConfirmOpen(false)}
                 onConfirm={handleApproveClosing}
-                title="Bulguyu Kapatmayı Onayla"
-                message="Aksiyon kanıtı yeterli görülerek bulgu kapatılacaktır. Bu işlem veritabanına ve denetim izine kalıcı olarak kaydedilir. Onaylıyor musunuz?"
-                confirmText="Evet, Bulguyu Kapat"
+                title="Kanıtı Onayla"
+                message="Onay bekleyen başka kanıt kalmadıysa aksiyon tamamlanır; bulgunun bütün aksiyonları tamamlanınca bulgu doğrulamaya alınır."
+                confirmText="Onayla"
                 variant="primary"
                 isLoading={submitting}
             />

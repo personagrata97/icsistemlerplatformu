@@ -65,17 +65,25 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
   - Kimlik, açıklama, mesaj, inceleme notu, kapanış özeti ve disiplin ayrıntısı şifreli saklanır. Anonim bildirimde gönderilmiş kimlik bilgisi hiç yazılmaz.
   - Atanan müfettiş çıkar çatışması beyanı vermeden bildirimde işlem yapamaz; denetim artık sunucudadır.
   - Şifreleme tek yerdedir: `backend/src/common/field-crypto.ts` (AES-256-GCM; eski AES-256-CBC değerleri okur). `ENCRYPTION_KEY` ve `ENCRYPTION_SALT` kurulumdan sonra değiştirilmez; değişirse şifreli veriler ve takip kodları kullanılamaz.
+- **T-06: Bulgu akışı:**
+  - Durumların ve işlemlerin tek tanımı `backend/src/audit/finding-workflow.ts` tablosudur: hangi durumdan, hangi yetkiyle, hangi koşulla. Ekran yalnızca sunucunun verdiği işlemleri gösterir; `status` alanı düzenleme uçlarından değiştirilemez.
+  - Hazırlayan kişi kendi bulgusuna gözetim veya müdür onayı veremez, kendi silme ve süre uzatma talebini karara bağlayamaz. Onaya giden bulgunun içeriği kilitlenir.
+  - Onaya göndermeden önce zorunlu alanlar sunucuda aranır. Kapanış notu yalnızca kapatma işleminde yazılır.
+  - Bulgu yalnızca görevli olunan denetime açılır. Bulgu numarasını sunucu verir; numara alınmışsa sıradakine geçer.
+  - Kanıt dosyaları sunucuda saklanır, listeden indirilir; indirme, doğrulama ve geçersiz kılma bulguyu görebilen kişiye açıktır.
+  - Birim yanıtı, itiraz, aksiyon, süre uzatma ve yazışmalar bulgu sayfasında tek sekmededir.
+  - Geçmişte adlandırılmış işlem ile onun veri değişikliği tek satırdır.
+- **Ortak form etiketi:** Etiketler ve zorunlu alan yıldızı `components/ui/FieldLabel.tsx` bileşenindedir.
 
 **Menü kuralı:** Bir sayfaya "menüde yok" demeden önce üst çubuk, sekmeler, sayfa içi bağlantılar ve git geçmişi taranır. Bilerek başka yerden açılan sayfa menüye eklenmez.
 
 **Açık kalanlar**
 - Etik: E-01'den önce yazılmış işlem kayıtlarında IP özeti ve takip kodu durur; ekranda gizlenir. Teslimde boş veritabanıyla başlanmalıdır.
 - Risk: Verisi olmayan gösterge "Düşük" görünüyor; "Veri yok" olmalı.
-- T-06 ile çalışan akışa eklenecek kurallar (kaldırılan kopyada vardı, `finding.service.ts` içinde yok): onaya gönderirken kök neden ve öneri zorunlu; mutabık kalınmadıysa gerekçe zorunlu; iptalde kapanış notu zorunlu; tekerrürde önceki bulgu ve açıklama zorunlu; bulgu kodu çakışırsa yeniden deneme.
-- T-06: `updateFinding` risk kabulü alanlarını (`isRiskAccepted`, gerekçe) düzenleme yetkisiyle kabul ediyor; risk kabulü yalnızca kendi ucundan yapılmalı. Risk kabul belgesinin dosya adı da temizlenmeden yazılıyor.
+- Bulgu, başlığı önceki bir bulguya benziyorsa oluşturulurken kendiliğinden "tekrar eden" işaretleniyor; öneri olarak gösterilip kararı müfettişe bırakılmalı (T-07).
+- Onaydan sonra bulgunun sorumlu müfettişi değiştirilemiyor; müfettiş ayrılırsa devir ekranı gerekiyor (T-07).
 - Silinmiş personeli listeleme ve geri yükleme yöntemleri (`audit-staff.service.ts`) hiçbir uca bağlı değil; Ayarlar incelemesinde ya bağlanacak ya kaldırılacak.
 - Docker kurulumu PostgreSQL tablolarını `db push` ile oluşturur; geçiş dosyaları SQLite içindir. MS SQL'e geçişte (Faz 12) geçişler hedef veritabanı için yeniden üretilecek, uzun kayıt alanları `NVarChar(Max)` olacak.
-- Bulgu ayrıntı sayfasında eklenen dosyalar sunucuda tutulmuyor, sayfa yenilenince kayboluyor (T-06).
 - `alert.controller.ts` ve `control.controller.ts` içindeki birim kullanıcısı dalları artık çalışmıyor (birim yalnızca portalı kullanır); G-06 ile kaldırılacak. Birim adına yanıt giren eski uçlar da (`unit-response`) o maddede değerlendirilecek.
 - `DocumentHistoryModal` ve `lib/risk-api.ts` içindeki `submitUnitResponse` hiçbir yerden çağrılmıyor.
 - Sayfalarda iç içe iki `<main>` öğesi var (`LayoutWrapper` ve `ModuleShell`); ekran okuyucu için teke indirilecek (Faz 3).

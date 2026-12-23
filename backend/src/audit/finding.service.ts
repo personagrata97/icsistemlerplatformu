@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, ForbiddenException, BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { PharosService } from '../pharos/pharos.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -12,10 +12,36 @@ import { PdfReportService } from './pdf-report.service';
 import { BRAND_COLORS, EMAIL_COLORS } from '../common/brand-colors';
 import { ORG } from '../common/org-config';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
-import { validateFindingDueDate } from './finding-policy.validator';
-import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
-import { gorulebilirBulgu } from './audit-access.util';
-import { getActiveGovernanceConfig } from '../common/governance-config.types';
+import { isYearEndBlackout, validateExtensionRequest, validateFindingDueDate } from './finding-policy.validator';
+import { etkinYetkili } from '../auth/permission.util';
+import { farkliKisiOlmali } from '../common/four-eyes.util';
+import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
+import { birimeAcikMi } from './finding-visibility';
+import { BULGU, icerikDuzenlenebilir } from './finding-workflow';
+import { FindingWorkflowService } from './finding-workflow.service';
+import { BulguKanitiDto, SureUzatmaTalebiDto } from './dto/finding.dto';
+
+/** Yalnızca taslak ve revizyon aşamasında değişebilen alanlar */
+const ICERIK_ALANLARI = [
+    'title', 'risk', 'category', 'dueDate', 'description', 'department', 'criteria', 'rootCause', 'financialImpact',
+    'recommendation', 'actionPlan', 'isRecurring', 'recurringFindingId', 'recurringNote', 'resolvedDuringAudit',
+    'effect', 'solutionCategory', 'regulatoryRisk',
+] as const;
+/** Bulgunun içeriğini değil, kaydın bağlantılarını ve gizliliğini belirleyen alanlar */
+const HER_ZAMAN_ALANLARI = [
+    'assignedUserId', 'processId', 'riskId', 'controlId', 'workpaperId', 'auditTestId', 'reviewerId',
+    'isConfidential', 'confidentialityNote', 'tags',
+] as const;
+
+const tarih = (d: Date) => d.toLocaleDateString('tr-TR');
+
+function ayniDeger(eski: any, yeni: any): boolean {
+    if (eski instanceof Date || yeni instanceof Date) {
+        return (eski ? new Date(eski).toISOString().slice(0, 10) : null) === (yeni ? new Date(yeni).toISOString().slice(0, 10) : null);
+    }
+    if (yeni !== null && typeof yeni === 'number') return Number(eski) === yeni;
+    return (eski ?? '') === (yeni ?? '') || (!eski && !yeni);
+}
 
 @Injectable()
 export class FindingService {
@@ -27,14 +53,13 @@ export class FindingService {
         private auditLogService: AuditLogService,
         private auditRiskService: AuditRiskService,
         private emailService: EmailService,
-        private pdfReportService: PdfReportService
+        private pdfReportService: PdfReportService,
+        private workflow: FindingWorkflowService,
     ) { }
 
-    private async syncActionsAndObjection(
+    private async syncActions(
         findingId: string,
         actions: any[] | undefined,
-        isAgreed: boolean | undefined,
-        disagreementReason: string | undefined,
         user: any,
         defaultDepartment?: string,
         defaultPriority?: string
@@ -102,29 +127,8 @@ export class FindingService {
                     }
                 }
             }
-
-            if (isAgreed === false && disagreementReason && disagreementReason.trim().length > 0) {
-                const existingPendingObjection = await this.prisma.findingObjection.findFirst({
-                    where: { findingId, durum: 'BEKLEMEDE' }
-                });
-                if (existingPendingObjection) {
-                    await this.prisma.findingObjection.update({
-                        where: { id: existingPendingObjection.id },
-                        data: { itirazGerekce: disagreementReason.trim() }
-                    });
-                } else {
-                    await this.prisma.findingObjection.create({
-                        data: {
-                            findingId,
-                            itirazEdenId: fallbackUserId,
-                            itirazGerekce: disagreementReason.trim(),
-                            durum: 'BEKLEMEDE',
-                        }
-                    });
-                }
-            }
         } catch (syncErr) {
-            this.logger.warn(`syncActionsAndObjection uyarısı (bulgu ${findingId}):`, syncErr);
+            this.logger.warn(`syncActions uyarısı (bulgu ${findingId}):`, syncErr);
         }
     }
 
@@ -172,6 +176,7 @@ export class FindingService {
                 // Birim kullanıcılarına iç inceleme/koçluk notları gösterilmez
                 notes: finding.notes,
                 riskLevel: finding.risk,
+                tags: finding.tags?.split(', ') ?? [],
                 history: (gecmisler.get(finding.id) || []).slice(0, 10),
             };
         });
@@ -193,7 +198,6 @@ export class FindingService {
                 submittedBy: { select: { id: true, displayName: true, title: true, department: true } },
                 supervisor: { select: { id: true, displayName: true, title: true } },
                 manager: { select: { id: true, displayName: true, title: true } },
-                approvalLogs: { orderBy: { createdAt: 'asc' } },
                 notes: { include: { author: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } }, orderBy: { created_at: 'desc' } }
             }
         });
@@ -226,48 +230,39 @@ export class FindingService {
             ...finding,
             notes: finding.notes,
             riskLevel: finding.risk,
+            tags: finding.tags?.split(', ') ?? [],
             history,
             actions: mappedFollowUps.length > 0 ? mappedFollowUps : mappedFindingActions
         };
     }
 
+    /** Aynı anda açılan ya da silinen kayıtlarda duran bir bulgunun numarası alınmışsa sıradaki numara denenir. */
+    private async siradakiKodlaOlustur(data: any, onek: string, sira: number) {
+        for (let deneme = 0; ; deneme++) {
+            try {
+                return await this.prisma.finding.create({ data: { ...data, code: `${onek}${String(sira + deneme).padStart(3, '0')}` } });
+            } catch (e: any) {
+                if (e?.code !== 'P2002' || deneme >= 50) throw e;
+            }
+        }
+    }
+
     async createFinding(data: any, user: any) {
         try {
-            const audit = await this.prisma.audit.findUnique({
-                where: { id: data.auditId },
+            const audit = await this.prisma.audit.findFirst({
+                where: { AND: [{ id: data.auditId }, gorulebilirDenetim(user)] },
                 include: { AuditableUnit: true }
             });
 
-            if (!audit) throw new NotFoundException('Denetim bulunamadı');
+            if (!audit) throw new NotFoundException('Denetim bulunamadı ya da bu denetimde görevli değilsiniz.');
 
             if (audit.status === 'Tamamlandı' || audit.status === 'İptal' || audit.status === 'Kapalı' || audit.status === 'Raporlandı') {
-                throw new BadRequestException('Rapor Bütünlüğü Zafiyeti (Sealing): Tamamlanmış, İptal edilmiş veya Raporlanmış bir denetime geçmişe dönük gizlice yeni bulgu eklenemez.');
+                throw new BadRequestException('Tamamlanmış, raporlanmış veya iptal edilmiş denetime yeni bulgu eklenemez.');
             }
 
-            let code = data.code;
-            let maxSequence = 0;
-
-            if (!code) {
-                const currentYear = new Date().getFullYear();
-                const unitCode = audit.AuditableUnit?.code || audit.AuditableUnit?.name?.substring(0, 3).toUpperCase() || 'AUD';
-
-                const existingFindings = await this.prisma.finding.findMany({
-                    where: { code: { startsWith: `${unitCode}-${currentYear}-` } },
-                    select: { code: true }
-                });
-
-                for (const ef of existingFindings) {
-                    if (!ef.code) continue;
-                    const parts = ef.code.split('-');
-                    if (parts.length >= 3) {
-                        const seqStr = parts[parts.length - 1];
-                        const seq = parseInt(seqStr, 10);
-                        if (!isNaN(seq) && seq > maxSequence) maxSequence = seq;
-                    }
-                }
-                const sequence = (maxSequence + 1).toString().padStart(3, '0');
-                code = `${unitCode}-${currentYear}-${sequence}`;
-            }
+            const kodOneki = `${audit.AuditableUnit?.code || audit.AuditableUnit?.name?.substring(0, 3).toLocaleUpperCase('tr-TR') || 'AUD'}-${new Date().getFullYear()}-`;
+            const mevcutKodlar = await this.prisma.finding.findMany({ where: { code: { startsWith: kodOneki } }, select: { code: true } });
+            const sonSira = Math.max(0, ...mevcutKodlar.map(b => parseInt(b.code!.slice(kodOneki.length), 10) || 0));
 
             // Bulgu Takip Prosedürü Termin ve Yıl Sonu Validasyonu
             if (data.dueDate) {
@@ -304,7 +299,7 @@ export class FindingService {
                         const topMatch = repeats[0];
                         autoRecurring = true;
                         autoRecurringFindingId = topMatch.id;
-                        autoRecurringNote = `Otomatik Tekerrür Tespiti: Önceki bulgu ${topMatch.code || topMatch.id} (${topMatch.title}) ile %${Math.round(topMatch.similarity * 100)} benzerlik.`;
+                        autoRecurringNote = `Önceki bulgu ${topMatch.code || topMatch.title} ile %${Math.round(topMatch.similarity * 100)} benzerlik nedeniyle tekrar eden bulgu olarak işaretlendi.`;
                     }
                 } catch {
                     // Tekerrür kontrolü başarısız olursa bulgu oluşturmayı bloklamaz
@@ -314,10 +309,11 @@ export class FindingService {
             const findingData: any = {
                 auditId: data.auditId,
                 title: data.title,
-                code: code,
                 risk: data.risk,
                 category: categoryStr,
-                status: data.status === 'Mutabakat Bekliyor' ? 'Taslak' : (data.status || 'Taslak'),
+                status: BULGU.TASLAK,
+                createdById: user.id,
+                resolvedDuringAudit: Boolean(data.resolvedDuringAudit),
                 dueDate: data.dueDate ? new Date(data.dueDate) : null,
                 description: data.description || null,
                 assignedUserId: data.assignedUserId || null,
@@ -325,11 +321,12 @@ export class FindingService {
                 criteria: data.criteria || null,
                 rootCause: data.rootCause || null,
                 financialImpact: data.financialImpact !== undefined && data.financialImpact !== '' && data.financialImpact !== null ? Number(data.financialImpact) : null,
+                effect: data.effect || null,
+                solutionCategory: data.solutionCategory || null,
+                regulatoryRisk: Boolean(data.regulatoryRisk),
+                tags: data.tags?.length ? data.tags.join(', ') : null,
                 recommendation: data.recommendation || null,
                 actionPlan: data.actionPlan || null,
-                isAgreed: data.isAgreed !== undefined ? data.isAgreed : null,
-                disagreementReason: data.disagreementReason || null,
-                closingRemarks: data.finalInspectorOpinion || data.closingRemarks || null,
                 auditTestId: data.auditTestId || null,
                 workpaperId: data.workpaperId || data.workingPaperRef || null,
                 processId: data.processId || null,
@@ -341,7 +338,7 @@ export class FindingService {
                 recurringNote: autoRecurringNote,
             };
 
-            const finding = await this.prisma.finding.create({ data: findingData });
+            const finding = await this.siradakiKodlaOlustur(findingData, kodOneki, sonSira + 1);
 
             if (data.actions && Array.isArray(data.actions) && data.actions.length > 0) {
                 for (const act of data.actions) {
@@ -357,11 +354,9 @@ export class FindingService {
                         }
                     });
                 }
-                await this.syncActionsAndObjection(
+                await this.syncActions(
                     finding.id,
                     data.actions,
-                    data.isAgreed,
-                    data.disagreementReason,
                     user,
                     finding.department || undefined,
                     finding.risk
@@ -385,11 +380,10 @@ export class FindingService {
     }
 
     async updateFinding(id: string, data: any, user: any) {
-        const finding = await this.prisma.finding.findUnique({ where: { id } });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
+        const finding = await this.gorulebilirOlmali(id, user);
 
         // Bulgu Takip Prosedürü Süre ve Yıl Sonu Validasyonu
-        if (data.dueDate) {
+        if (data.dueDate && icerikDuzenlenebilir(finding)) {
             const isBranch = Boolean(
                 finding.department?.toLowerCase().includes('şube') ||
                 finding.department?.toLowerCase().includes('sube') ||
@@ -400,133 +394,40 @@ export class FindingService {
                 dueDate: data.dueDate,
                 notificationDate: finding.notificationDate || finding.created_at,
                 risk: data.risk || finding.risk,
-                category: data.solutionCategory || (data.category !== undefined ? (Array.isArray(data.category) ? data.category[0] : data.category) : finding.category),
+                category: data.solutionCategory || finding.solutionCategory || (data.category !== undefined ? (Array.isArray(data.category) ? data.category[0] : data.category) : finding.category),
                 isBranch
             });
         }
 
-        const updateData: any = {};
-        const nullableFkFields = new Set([
-            'assignedUserId', 'processId', 'riskId', 'controlId',
-            'workpaperId', 'auditTestId', 'reviewerId', 'recurringFindingId'
-        ]);
-        const auditorFields = [
-            'title', 'risk', 'category', 'status', 'dueDate', 'description', 'assignedUserId',
-            'department', 'evidence', 'departmentResponse', 'criteria', 'rootCause',
-            'financialImpact', 'recommendation', 'actionPlan', 'isAgreed',
-            'disagreementReason', 'closingRemarks', 'lastEditedAt',
-            'processId', 'riskId', 'controlId', 'workpaperId', 'auditTestId',
-            'reviewerId', 'isRiskAccepted', 'riskAcceptanceJustification',
-            'isRecurring', 'recurringFindingId', 'recurringNote',
-            'isConfidential', 'confidentialityNote'
-        ];
-        auditorFields.forEach(field => {
-            if (data[field] !== undefined) {
-                if (field === 'category') {
-                    updateData.category = Array.isArray(data.category) ? data.category.join(', ') : data.category;
-                } else if (field === 'dueDate' || field === 'lastEditedAt') {
-                    updateData[field] = data[field] ? new Date(data[field]) : null;
-                } else if (field === 'financialImpact') {
-                    updateData.financialImpact = data.financialImpact !== '' && data.financialImpact !== null ? Number(data.financialImpact) : null;
-                } else if (nullableFkFields.has(field)) {
-                    updateData[field] = data[field] || null;
-                } else {
-                    updateData[field] = data[field];
-                }
-            }
-        });
-
-        if (data.finalInspectorOpinion !== undefined) updateData.closingRemarks = data.finalInspectorOpinion || null;
-        if (data.workingPaperRef !== undefined && updateData.workpaperId === undefined) updateData.workpaperId = data.workingPaperRef || null;
-        if (data.isRepeatFinding !== undefined && updateData.isRecurring === undefined) updateData.isRecurring = Boolean(data.isRepeatFinding);
-        if (data.relatedFindingId !== undefined && updateData.recurringFindingId === undefined) updateData.recurringFindingId = data.relatedFindingId || null;
-        if (data.status === 'Mutabakat Bekliyor') updateData.status = 'Taslak';
-
-        if (data.notificationDate) updateData.notificationDate = new Date(data.notificationDate);
-        if (data.responseDate) updateData.responseDate = new Date(data.responseDate);
-
-        // Y4: BİRLEŞTİRİLMİŞ 10 ADIMLI BULGU DURUM GEÇİŞ DOĞRULAMASI (STATE MACHINE)
-        const FINDING_TRANSITIONS: Record<string, string[]> = {
-            'Taslak': ['Gözden Geçirme Bekliyor', 'Gözetim Onayında', 'Onay Bekliyor', 'Açık', 'İptal', 'Silinme Onayı Bekliyor'],
-            'Gözden Geçirme Bekliyor': ['Onay Bekliyor', 'Müdür Onayında', 'Revizyon Gerekli', 'Revize İste', 'Taslak', 'Onaylandı', 'Silinme Onayı Bekliyor'],
-            'Gözetim Onayında': ['Müdür Onayında', 'Onay Bekliyor', 'Revizyon Gerekli', 'Taslak', 'Silinme Onayı Bekliyor'],
-            'Onay Bekliyor': ['Onaylandı', 'Tebliğe Hazır', 'Revizyon Gerekli', 'Revize İste', 'Taslak', 'Silinme Onayı Bekliyor'],
-            'Müdür Onayında': ['Tebliğe Hazır', 'Onaylandı', 'Revizyon Gerekli', 'Taslak', 'Silinme Onayı Bekliyor'],
-            'Revizyon Gerekli': ['Taslak', 'Gözden Geçirme Bekliyor', 'Gözetim Onayında', 'Onay Bekliyor', 'Birim Yanıtladı', 'Takip Ediliyor', 'Silinme Onayı Bekliyor'],
-            'Revize İste': ['Taslak', 'Gözden Geçirme Bekliyor', 'Onay Bekliyor', 'Silinme Onayı Bekliyor'],
-            'Tebliğe Hazır': ['Tebliğ Edildi', 'Onaylandı', 'Taslak', 'Silinme Onayı Bekliyor'],
-            'Onaylandı': ['Tebliğ Edildi', 'Tebliğe Hazır', 'Açık', 'Silinme Onayı Bekliyor'],
-            'Tebliğ Edildi': ['Birim Yanıtladı', 'Takip Ediliyor', 'Açık', 'Onaylandı', 'Denetim Esnasında Giderildi'],
-            'Birim Yanıtladı': ['Takip Ediliyor', 'Doğrulama Bekliyor', 'Revizyon Gerekli', 'Risk Kabul Edildi', 'Tamamlandı', 'Kapalı'],
-            'Takip Ediliyor': ['Doğrulama Bekliyor', 'Tamamlandı', 'Kapalı', 'Risk Kabul Edildi', 'Revizyon Gerekli', 'Süresi Geçti'],
-            'Doğrulama Bekliyor': ['Tamamlandı', 'Kapalı', 'Takip Ediliyor', 'Revizyon Gerekli'],
-            'Açık': ['Birim Yanıtladı', 'Takip Ediliyor', 'Doğrulama Bekliyor', 'Tamamlandı', 'Kapalı', 'Risk Kabul Edildi', 'Süresi Geçti', 'Denetim Esnasında Giderildi', 'Silinme Onayı Bekliyor'],
-            'Süresi Geçti': ['Açık', 'Takip Ediliyor', 'Doğrulama Bekliyor', 'Tamamlandı', 'Kapalı', 'Risk Kabul Edildi'],
-            'Risk Kabul Edildi': ['Tamamlandı', 'Kapalı'],
-            'Denetim Esnasında Giderildi': ['Tamamlandı', 'Kapalı'],
-            'Tamamlandı': ['Kapalı'],
-            'Kapalı': [],
-            'Silinme Onayı Bekliyor': ['Silindi', 'Taslak', 'Açık', 'Onaylandı']
+        if (data.title !== undefined && !data.title.trim()) throw new BadRequestException('Bulgu başlığı zorunludur.');
+        const gelen: Record<string, any> = {
+            ...data,
+            workpaperId: data.workpaperId ?? data.workingPaperRef,
+            isRecurring: data.isRecurring ?? data.isRepeatFinding,
+            recurringFindingId: data.recurringFindingId ?? data.relatedFindingId,
         };
-
-        if (data.status && data.status !== finding.status) {
-            const allowedTargets = FINDING_TRANSITIONS[finding.status] || [];
-            if (!allowedTargets.includes(data.status) && !yetkiliMi(user, 'AUDIT:FINDING_APPROVE')) {
-                throw new BadRequestException(`Geçersiz bulgu durum geçişi: "${finding.status}" → "${data.status}" geçişine izin verilmiyor. İzin verilen: ${allowedTargets.join(', ')}`);
+        const duzenlenebilir = icerikDuzenlenebilir(finding);
+        const updateData: any = {};
+        for (const alan of [...ICERIK_ALANLARI, ...HER_ZAMAN_ALANLARI]) {
+            if (gelen[alan] === undefined) continue;
+            const deger = ['category', 'tags'].includes(alan) && Array.isArray(gelen[alan]) ? gelen[alan].join(', ')
+                : alan === 'dueDate' ? (gelen.dueDate ? new Date(gelen.dueDate) : null)
+                : alan === 'financialImpact' ? (gelen.financialImpact === '' || gelen.financialImpact === null ? null : Number(gelen.financialImpact))
+                : gelen[alan] === '' ? null
+                : gelen[alan];
+            if (!duzenlenebilir && (ICERIK_ALANLARI as readonly string[]).includes(alan)) {
+                if (ayniDeger((finding as any)[alan], deger)) continue;
+                throw new BadRequestException(`"${finding.status}" durumundaki bulgunun içeriği değiştirilemez.${finding.notificationDate ? '' : ' Değişiklik için revizyon istenmelidir.'}`);
             }
+            updateData[alan] = deger;
         }
-
-        // Görevler Ayrılığı Kontrolleri
-        if ((data.status === 'Onaylandı' || data.status === 'Tebliğe Hazır') &&
-            (finding.status === 'Onay Bekliyor' || finding.status === 'Gözden Geçirme Bekliyor') &&
-            (finding.assignedUserId === user.id || finding.submittedById === user.id) &&
-            getActiveGovernanceConfig().workflow.enforceFourEyesOnApprovals) {
-            throw new ForbiddenException('Kendi hazırladığınız bulguyu onaylayamazsınız.');
-        }
-
-        if ((data.status === 'Tamamlandı' || data.status === 'Kapalı') && finding.status !== 'Tamamlandı' && finding.status !== 'Kapalı') {
-            const isCriticalOrHigh = finding.risk === 'Kritik' || finding.risk === 'Yüksek' || finding.risk === 'CRITICAL' || finding.risk === 'HIGH';
-            const kapatma = getActiveGovernanceConfig().workflow?.criticalHighCloseMinRole || 'AUDIT_SUPERVISOR';
-            if (isCriticalOrHigh) {
-                if (kapatma === 'AUDIT_MANAGER' && !yetkiliMi(user, 'AUDIT:FINDING_APPROVE')) {
-                    throw new ForbiddenException('Kritik ve yüksek riskli bulguları yalnızca Teftiş Kurulu Müdürü kapatabilir.');
-                }
-                if (kapatma !== 'AUDIT_MANAGER' && !yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE', 'AUDIT:FINDING_APPROVE')) {
-                    throw new ForbiddenException('Kritik ve yüksek riskli bulguları yalnızca Gözetim Sorumlusu ya da Teftiş Kurulu Müdürü kapatabilir.');
-                }
-            }
-
-            const openFollowUps = await this.prisma.auditFollowUp.count({
-                where: { findingId: id, status: { notIn: ['Kapalı', 'Tamamlandı'] } }
-            });
-            const openFindingActions = await this.prisma.findingAction.count({
-                where: { findingId: id, durum: { notIn: ['TAMAMLANDI', 'KAPATILDI'] } }
-            });
-            const totalOpenActions = Math.max(openFollowUps, openFindingActions);
-            if (totalOpenActions > 0 && !data.isRiskAccepted && !finding.isRiskAccepted) {
-                throw new BadRequestException(`Bu bulgunun ${totalOpenActions} adet açık aksiyonu var. Kapatmadan önce aksiyonları tamamlayın veya Risk Kabul sürecini başlatın.`);
-            }
-            updateData.verifiedAt = new Date();
-            updateData.verifiedBy = user.displayName || user.username;
-        }
-
-        const durumNotu = String(data.reviewNotes || data.rejectionNote || '').trim();
         updateData.lastEditedAt = new Date();
+        if (duzenlenebilir) updateData.lastEditedById = user.id;
         const updatedFinding = await this.prisma.finding.update({ where: { id }, data: updateData });
 
-        if (data.status !== undefined && data.status !== finding.status) {
-            await this.auditLogService.createLog({ 
-                user: user.displayName || user.username,
-                action: 'Durum Güncellendi',
-                details: `Bulgu "${updatedFinding.code}" "${finding.status}" durumundan "${updatedFinding.status}" durumuna alındı.${durumNotu ? ` Not: ${durumNotu}` : ''}`,
-                targetType: 'Finding',
-                targetId: id
-            });
-            await this.auditRiskService.updateOpenFindingsCount(finding.auditId);
-        }
-
-        // Action Plan Sync (Follow-Ups & FindingActions + Objection Sync)
-        if (data.actions && Array.isArray(data.actions)) {
+        // Aksiyon planı iki tabloda birlikte tutulur (auditFollowUp ve findingAction)
+        // Aksiyonları tebliğden sonra birim bildirir; içerikle birlikte onlar da sabitlenir.
+        if (duzenlenebilir && Array.isArray(data.actions)) {
             const currentFollowUps = await this.prisma.auditFollowUp.findMany({ where: { findingId: id } });
             const incomingIds = data.actions.map((a: any) => a.id).filter(Boolean);
             const toDelete = currentFollowUps.filter(f => !incomingIds.includes(f.id)).map(f => f.id);
@@ -559,160 +460,74 @@ export class FindingService {
             }
         }
 
-        await this.syncActionsAndObjection(
-            id,
-            data.actions,
-            data.isAgreed,
-            data.disagreementReason || (data.isAgreed === false ? data.departmentResponse : undefined),
-            user,
-            data.department || finding.department || undefined,
-            data.risk || finding.risk
-        );
+        if (duzenlenebilir) {
+            await this.syncActions(id, data.actions, user, updatedFinding.department || undefined, updatedFinding.risk);
+        }
 
         return updatedFinding;
     }
 
-    async deleteFinding(id: string, user: any, reason?: string, comment?: string) {
-        const finding = await this.prisma.finding.findUnique({ where: { id } });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
-
-        if (!yetkiliMi(user, 'AUDIT:DELETE_APPROVE')) {
-            // K6: Silme talebi log kaydı
-            await this.prisma.finding.update({
-                where: { id },
-                data: { status: 'Silinme Onayı Bekliyor', deletionReason: reason, deletionComment: comment }
-            });
-
-            await this.auditLogService.createLog({ 
-                user: user.displayName || user.username,
-                action: 'Bulgu Silme Talebi',
-                details: `Bulgu "${finding.code || finding.title}" için silme talebi oluşturuldu. Gerekçe: ${reason || 'Belirtilmedi'}`,
-                targetType: 'Finding',
-                targetId: id,
-                changeData: finding
-            });
-
-            return { success: true, message: 'Silme talebi yönetici onayına gönderildi.' };
-        }
-
-        await this.prisma.finding.update({
-            where: { id },
-            data: { isDeleted: true, deletedAt: new Date(), deletedById: user.id, deletionReason: reason, deletionComment: comment, status: 'Silindi' }
-        });
-
-        // K6: Doğrudan silme log kaydı
-        await this.auditLogService.createLog({ 
-            user: user.displayName || user.username,
-            action: 'Bulgu Silindi',
-            details: `Bulgu "${finding.code || finding.title}" silindi.`,
-            targetType: 'Finding',
-            targetId: id,
-            changeData: finding
-        });
-
-        await this.auditRiskService.updateOpenFindingsCount(finding.auditId);
-        return { success: true, message: 'Bulgu silindi.' };
-    }
-
-    async approveDeleteFinding(id: string, user: any) {
-        const finding = await this.prisma.finding.findUnique({ where: { id } });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
-
-        await this.prisma.finding.update({
-            where: { id },
-            data: { isDeleted: true, deletedAt: new Date(), deletedById: user.id, status: 'Silindi' }
-        });
-
-        // K6: Silme onayı log kaydı
-        await this.auditLogService.createLog({ 
-            user: user.displayName || user.username,
-            action: 'Bulgu Silme Onaylandı',
-            details: `Bulgu "${finding.code || finding.title}" silme talebi onaylandı.`,
-            targetType: 'Finding',
-            targetId: id,
-            changeData: finding
-        });
-
-        await this.auditRiskService.updateOpenFindingsCount(finding.auditId);
-        return { success: true, message: 'Bulgu silme onaylandı.' };
-    }
-
-    async rejectDeleteFinding(id: string, user: any) {
-        const finding = await this.prisma.finding.findUnique({ where: { id } });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
-
-        // K4: Önceki durumu koru — sabit 'Taslak' yerine güvenli varsayılan kullan
-        const previousStatus = (finding as any).previousStatus || 'Taslak';
-        await this.prisma.finding.update({
-            where: { id },
-            data: { status: previousStatus, deletionReason: null, deletionComment: null }
-        });
-
-        await this.auditLogService.createLog({ 
-            user: user.displayName || user.username,
-            action: 'Bulgu Silme Talebi Reddedildi',
-            details: `Bulgu "${finding.code || finding.title}" silme talebi reddedildi. Durum "${previousStatus}" olarak geri alındı.`,
-            targetType: 'Finding',
-            targetId: id
-        });
-
-        return { success: true, message: 'Silme talebi reddedildi.' };
-    }
-
+    /** Risk kabulü, kararı gösteren belge olmadan kaydedilmez. */
     async acceptRisk(id: string, justification: string, file: any, user: any) {
-        let finalJustification = justification;
-        if (file) {
-            const uploadDir = path.join(process.cwd(), 'uploads', 'findings', id, 'risk-acceptance');
-            if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-            const fileName = `${Date.now()}-${file.originalname}`;
-            fs.writeFileSync(path.join(uploadDir, fileName), file.buffer);
-            finalJustification += `\n\n[Risk Kabul Belgesi: ${fileName}]`;
+        await this.workflow.denetle(id, 'RISK_KABUL', justification, user);
+        if (!file) throw new BadRequestException('Risk kabulü için karar belgesi yükleyin.');
+        const kanit = await this.uploadEvidence(id, file, { kanitTuru: 'Belge', aciklama: 'Risk kabul belgesi' }, user);
+        const sonuc = await this.workflow.yurut(id, 'RISK_KABUL', justification, user);
+        return { ...sonuc, kanitId: kanit.id };
+    }
+
+    /** Bulgu kanıtı: dosya sunucuya, kaydı ortak kanıt tablosuna yazılır. */
+    async uploadEvidence(findingId: string, file: any, bilgi: BulguKanitiDto, user: any) {
+        if (!file) throw new BadRequestException('Dosya yüklenmedi.');
+        const bulgu = await this.gorulebilirOlmali(findingId, user);
+        const ad = path.basename(Buffer.from(file.originalname || 'belge', 'latin1').toString('utf8')).replace(/[\\/:*?"<>|]/g, '_');
+        const saklanan = `${findingId}_${Date.now()}_${ad}`;
+        const klasor = path.join(process.cwd(), 'uploads', 'evidence');
+        const yol = path.join(klasor, saklanan);
+        await fs.promises.mkdir(klasor, { recursive: true });
+        await fs.promises.writeFile(yol, file.buffer);
+        try {
+            const kanit = await this.prisma.evidence.create({
+                data: {
+                    kaynakTuru: 'BULGU', kaynakId: findingId, dosyaId: saklanan, ad: bilgi.ad?.trim() || ad, aciklama: bilgi.aciklama?.trim() || null,
+                    kanitTuru: bilgi.kanitTuru || 'Belge', eldeEdilmeYontemi: bilgi.eldeEdilmeYontemi?.trim() || null,
+                    kaynagi: bilgi.kaynagi?.trim() || null, yukleyenId: user.id,
+                },
+            });
+            // Gizli bulgunun belgesi danışma belleğine alınmaz; oradaki içerik bütün müfettişlere açıktır.
+            if (!bulgu.isConfidential && /\.(pdf|docx|txt)$/i.test(ad)) {
+                this.pharosService.processDocument(file.buffer, ad, file.mimetype)
+                    .catch(e => this.logger.warn(`Kanıt belgesi belleğe alınamadı: ${e.message}`));
+            }
+            await this.auditLogService.createLog({
+                action: 'Kanıt eklendi', details: `"${kanit.ad}" kanıtı eklendi.`, targetType: 'Finding', targetId: findingId,
+            });
+            return kanit;
+        } catch (hata) {
+            await fs.promises.unlink(yol).catch(() => undefined);
+            throw hata;
         }
-        const updatedFinding = await this.prisma.finding.update({
-            where: { id },
-            data: { status: 'Risk Kabul Edildi', isRiskAccepted: true, riskAcceptanceJustification: finalJustification, riskAcceptedBy: user.displayName || user.username, riskAcceptedAt: new Date() }
-        });
+    }
 
-        await this.auditLogService.createLog({ 
-            user: user.displayName || user.username,
-            action: 'Risk Kabul Edildi',
-            details: `Bulgu riski kabul edildi. Gerekçe: ${justification.substring(0, 50)}...`,
-            targetType: 'Finding',
-            targetId: id
-        });
-
-        return updatedFinding;
+    private async gorulebilirOlmali(id: string, user: any) {
+        const bulgu = await this.prisma.finding.findFirst({ where: { AND: [{ id, isDeleted: false }, gorulebilirBulgu(user)] } });
+        if (!bulgu) throw new NotFoundException('Bulgu bulunamadı.');
+        return bulgu;
     }
 
     async notifyFinding(id: string, email: string, user: any) {
-        const finding = await this.prisma.finding.findUnique({ where: { id } });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
-
-        const wfCfg = getActiveGovernanceConfig().workflow;
-        if (wfCfg?.requireManagerApprovalForNotification) {
-            const unapprovedBeforeNotif = ['Taslak', 'Gözden Geçirme Bekliyor', 'Gözetim Onayında', 'Müdür Onayında', 'Onay Bekliyor', 'Revizyon Gerekli', 'Revize İste'];
-            if (unapprovedBeforeNotif.includes(finding.status)) {
-                throw new BadRequestException(`Bulgu tebliğ edilemez! Yönetişim politikası uyarınca tebliğ öncesi Müdür onayı tamamlanmalıdır (Mevcut durum: ${finding.status}).`);
-            }
-        }
+        const { bulgu: finding } = await this.workflow.denetle(id, 'TEBLIG_ET', undefined, user);
 
         const allowedDomains = ['@emlakkatilimtfs.com.tr'];
-        if (!allowedDomains.some(domain => email.endsWith(domain))) throw new ForbiddenException('Sadece kurum içi e-posta adreslerine bildirim gönderilebilir.');
+        if (!allowedDomains.some(domain => email?.trim().toLowerCase().endsWith(domain))) throw new ForbiddenException('Sadece kurum içi e-posta adreslerine bildirim gönderilebilir.');
 
         const magicToken = crypto.randomBytes(32).toString('hex');
 
-        await this.prisma.finding.update({ where: { id }, data: { status: 'Tebliğ Edildi', notificationDate: new Date() } });
+        await this.workflow.yurut(id, 'TEBLIG_ET', `Bildirim ${email.trim()} adresine gönderildi.`, user);
         await this.prisma.auditConciliation.upsert({
             where: { findingId: id },
             update: { status: 'Bekliyor', magicToken },
             create: { findingId: id, status: 'Bekliyor', magicToken }
-        });
-
-        await this.auditLogService.createLog({
-            action: 'Bulgu tebliğ edildi',
-            details: `"${finding.code || finding.title}" bulgusu ${email} adresine tebliğ edildi.`,
-            targetType: 'Finding',
-            targetId: id,
         });
 
         const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3010';
@@ -795,13 +610,6 @@ export class FindingService {
         
         await this.emailService.sendGeneralEmail(email, subject, html);
 
-        await this.auditLogService.createLog({ 
-            user: user.displayName || user.username,
-            action: 'Bulgu Tebliğ Edildi',
-            details: `${finding.code} kodlu bulgu birime tebliğ edildi. Alıcı: ${email} (Hızlı Mutabakat magicToken oluşturuldu)`,
-            targetType: 'Finding',
-            targetId: id
-        });
         return { success: true, message: 'Bildirim gönderildi.' };
     }
 
@@ -912,94 +720,120 @@ export class FindingService {
         return scored;
     }
 
-    async getConciliationMessages(findingId: string) {
+    async getConciliationMessages(findingId: string, user: any) {
+        await this.gorulebilirOlmali(findingId, user);
         return this.prisma.conciliationMessage.findMany({ where: { findingId }, orderBy: { created_at: 'asc' } });
     }
 
-    async addConciliationMessage(findingId: string, data: any, user: any) {
-        const finding = await this.prisma.finding.findUnique({ where: { id: findingId } });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
-
+    /** Müfettişin birime yazdığı mesaj; birim bunu portaldaki kaydında görür. */
+    async addConciliationMessage(findingId: string, mesaj: string, user: any) {
+        const finding = await this.gorulebilirOlmali(findingId, user);
+        const metin = mesaj?.trim();
+        if (!metin) throw new BadRequestException('Mesaj boş olamaz.');
+        if (!birimeAcikMi(finding)) throw new BadRequestException('Tebliğ edilmemiş bulguda birimle yazışılamaz.');
         const message = await this.prisma.conciliationMessage.create({
-            data: {
-                findingId, senderId: user?.id || 'system', senderName: user?.displayName || user?.username || 'System',
-                senderRole: data.senderRole || 'Auditor', message: data.message, isAgreed: data.isAgreed,
-                actionPlan: data.actionPlan, evidencePath: data.evidencePath, status: data.status || 'Submitted'
-            }
+            data: { findingId, senderId: user.id, senderName: user.displayName || user.username, senderRole: 'Auditor', message: metin, status: 'Submitted' },
         });
-
-        if (data.status === 'Rejected') await this.prisma.finding.update({ where: { id: findingId }, data: { status: 'Açık' } });
-
-        await this.auditLogService.createLog({ 
-            user: user?.displayName || user?.username || 'System',
-            action: 'Bulguya Mutabakat Yanıtı Eklendi',
-            details: `Bulgu "${finding.code}" için yeni mutabakat yanıtı girildi.`,
-            targetType: 'Finding', targetId: findingId, changeData: data
+        await this.auditLogService.createLog({ action: 'Birime mesaj yazıldı', details: metin, targetType: 'Finding', targetId: findingId });
+        const birim = await this.prisma.user.findMany({
+            where: { AND: [etkinYetkili('AUDIT:UNIT_RESPOND'), { department: finding.department ?? '' }] }, select: { id: true },
+        });
+        await this.prisma.notification.createMany({
+            data: birim.map(b => ({
+                userId: b.id, title: 'Bulguya İlişkin Mesaj', description: `${finding.code || finding.title}: ${metin.slice(0, 140)}`,
+                type: 'info', category: 'Bulgu', module: 'audit', link: `/portal/TEFTIS/${findingId}`,
+            })),
         });
         return message;
     }
 
-    async getExtensionRequests(findingId?: string) {
-        return this.prisma.extensionRequest.findMany({ where: findingId ? { findingId } : {}, include: { finding: true }, orderBy: { createdAt: 'desc' } });
+    async getExtensionRequests(findingId: string, user: any) {
+        await this.gorulebilirOlmali(findingId, user);
+        return this.prisma.extensionRequest.findMany({ where: { findingId }, orderBy: { createdAt: 'desc' } });
     }
 
-    async createExtensionRequest(data: any, user: any) {
-        const finding = await this.prisma.finding.findUnique({
-            where: { id: data.findingId }
-        });
+    /** Birim de müfettiş de aynı kurallarla süre uzatma ister. */
+    async createExtensionRequest(data: SureUzatmaTalebiDto, user: any) {
+        const finding = await this.prisma.finding.findUnique({ where: { id: data.findingId } });
+        if (!finding || finding.isDeleted) throw new NotFoundException('Bulgu bulunamadı.');
+        if (!finding.dueDate) throw new BadRequestException('Termin tarihi olmayan bulgu için süre uzatma istenemez.');
+        const yeni = new Date(data.requestedDeadline);
+        if (isNaN(yeni.getTime()) || yeni <= new Date()) throw new BadRequestException('Yeni tarih bugünden sonra olmalıdır.');
+        const eklenen = Math.ceil((yeni.getTime() - finding.dueDate.getTime()) / 86400000);
+        if (eklenen <= 0) throw new BadRequestException('Yeni tarih mevcut termin tarihinden sonra olmalıdır.');
+        if (isYearEndBlackout(yeni)) throw new BadRequestException('Yıl sonu raporlama dönemine termin verilemez. Başka bir tarih seçin.');
+        const talepler = await this.prisma.extensionRequest.findMany({ where: { findingId: finding.id }, select: { status: true } });
+        if (talepler.some(t => t.status === 'Beklemede')) throw new BadRequestException('Karar bekleyen bir süre uzatma talebi var.');
+        const sira = talepler.filter(t => t.status === 'Onaylandı').length + 1;
+        validateExtensionRequest({ risk: finding.risk, extensionIndex: sira, addedDays: eklenen, isGMYApproved: data.gmyOnayi });
 
+        const gerekce = data.reason?.trim();
+        if (!gerekce) throw new BadRequestException('Uzatma gerekçesi zorunludur.');
         const extension = await this.prisma.extensionRequest.create({
             data: {
-                findingId: data.findingId,
-                followUpId: data.followUpId,
-                currentDeadline: data.currentDeadline,
-                requestedDeadline: data.requestedDeadline,
-                reason: data.reason,
-                status: 'Beklemede',
+                findingId: finding.id,
+                currentDeadline: finding.dueDate.toISOString(),
+                requestedDeadline: yeni.toISOString(),
+                reason: sira === 2 ? `${gerekce}\n(Genel Müdür Yardımcısı onayının alındığı beyan edildi.)` : gerekce,
                 requestorId: user.id,
-                requestorName: user.displayName || user.username
+                requestorName: user.displayName || user.username,
             }
         });
-
         await this.auditLogService.createLog({
-            user: user.displayName || user.username,
-            action: 'BULGU_SURE_UZATMA_TALEBI_OLUSTURULDU',
-            details: `Bulgu "${finding?.code || data.findingId}" için süre uzatma talep edildi. Yeni Bitiş: ${new Date(data.requestedDeadline).toLocaleDateString('tr-TR')}. Gerekçe: ${data.reason}`,
+            action: 'Süre uzatma talep edildi',
+            details: `Yeni termin tarihi olarak ${tarih(yeni)} istendi. Gerekçe: ${gerekce}`,
             targetType: 'Finding',
-            targetId: data.findingId,
-            changeData: JSON.stringify(data)
+            targetId: finding.id,
         });
-
+        const yetkililer = await this.prisma.user.findMany({ where: { ...etkinYetkili('AUDIT:FINDING_APPROVE'), id: { not: user.id } }, select: { id: true } });
+        await this.prisma.notification.createMany({
+            data: yetkililer.map(y => ({
+                userId: y.id, title: 'Karar Bekleyen Süre Uzatma Talebi', description: `${finding.code || finding.title}: ${tarih(yeni)}`,
+                type: 'warning', category: 'Bulgu', module: 'audit', link: `/audit/findings/${finding.id}?tab=conciliation`,
+            })),
+        });
         return extension;
     }
 
     async handleExtensionRequest(requestId: string, status: string, notes: string, user: any) {
+        if (!['Onaylandı', 'Reddedildi'].includes(status)) throw new BadRequestException('Karar "Onaylandı" ya da "Reddedildi" olmalıdır.');
+        const not = notes?.trim() || null;
+        if (status === 'Reddedildi' && !not) throw new BadRequestException('Ret gerekçesi zorunludur.');
         const request = await this.prisma.extensionRequest.findUnique({ where: { id: requestId }, include: { finding: true } });
-        if (!request) throw new NotFoundException('Talep bulunamadı');
+        if (!request) throw new NotFoundException('Talep bulunamadı.');
+        farkliKisiOlmali([request.requestorId], user.id, 'Kendi süre uzatma talebinize karar veremezsiniz.');
 
-        const actorId = user?.id || user?.sub || user?.userId;
-        if (request.requestorId && actorId && request.requestorId === actorId) {
-            throw new ForbiddenException('4-Göz Prensibi (SoD): Süre uzatma talebini oluşturan kullanıcı kendi talebini onaylayamaz.');
-        }
-
-        const updatedRequest = await this.prisma.extensionRequest.update({ where: { id: requestId }, data: { status, notes } });
-
+        const { count } = await this.prisma.extensionRequest.updateMany({ where: { id: requestId, status: 'Beklemede' }, data: { status, notes: not } });
+        if (count === 0) throw new ConflictException('Bu talep daha önce karara bağlanmış.');
         if (status === 'Onaylandı') {
-            if (request.followUpId) await this.prisma.auditFollowUp.update({ where: { id: request.followUpId }, data: { deadline: request.requestedDeadline } });
-            else await this.prisma.finding.update({ where: { id: request.findingId }, data: { dueDate: request.requestedDeadline } });
+            const yeni = new Date(request.requestedDeadline);
+            await this.prisma.finding.update({ where: { id: request.findingId }, data: { dueDate: yeni, escalationLevel: 0 } });
+            // Bulgunun aksiyonları da yeni tarihe taşınır; daha geç terminli olanlara dokunulmaz.
+            const takipler = await this.prisma.auditFollowUp.findMany({ where: { findingId: request.findingId, status: { notIn: ['Kapalı', 'Tamamlandı'] } } });
+            for (const t of takipler.filter(x => new Date(x.deadline) < yeni)) {
+                await this.prisma.auditFollowUp.update({ where: { id: t.id }, data: { deadline: yeni.toISOString() } });
+            }
+            await this.prisma.findingAction.updateMany({
+                where: { findingId: request.findingId, durum: { notIn: ['TAMAMLANDI', 'KAPATILDI'] }, terminTarihi: { lt: yeni } }, data: { terminTarihi: yeni },
+            });
+            await this.workflow.kendiliginden(request.findingId, [BULGU.TARIHI_GECMIS], BULGU.TAKIPTE, `Termin tarihi ${tarih(yeni)} gününe uzatıldığı için takibe alındı.`);
         }
-
         await this.auditLogService.createLog({
-            user: user?.displayName || user?.username || 'Sistem',
-            action: `Süre Uzatma ${status}`,
-            details: `Süre uzatma talebi ${status.toLocaleLowerCase('tr-TR')}. ${notes || ''}`,
+            action: `Süre uzatma ${status === 'Onaylandı' ? 'onaylandı' : 'reddedildi'}`,
+            details: `${tarih(new Date(request.requestedDeadline))} tarihli süre uzatma talebi ${status === 'Onaylandı' ? 'onaylandı' : 'reddedildi'}.${not ? ` ${not}` : ''}`,
             targetType: 'Finding',
-            targetId: request.findingId
+            targetId: request.findingId,
         });
-
-        return updatedRequest;
+        await this.prisma.notification.create({
+            data: {
+                userId: request.requestorId, title: `Süre Uzatma Talebiniz ${status}`, description: `${request.finding.code || request.finding.title}${not ? `: ${not}` : ''}`,
+                type: status === 'Onaylandı' ? 'success' : 'error', category: 'Bulgu', module: 'audit',
+                link: request.finding.submittedById === request.requestorId ? `/audit/findings/${request.findingId}` : `/portal/TEFTIS/${request.findingId}`,
+            },
+        });
+        return { success: true };
     }
-    
+
     // ==================== REVIEW NOTES ====================
 
     async addReviewNote(targetId: string, type: 'BULGU' | 'TEST' | 'CALISMA_KAGIDI', text: string, user: any) {
@@ -1226,15 +1060,16 @@ export class FindingService {
             await this.prisma.auditFollowUp.deleteMany({ where: { findingId } });
         }
 
-        await this.syncActionsAndObjection(
+        await this.syncActions(
             findingId,
             isAgreed ? actions : undefined,
-            isAgreed,
-            isAgreed ? undefined : response,
             { id: authContext.id, displayName: managerName, username },
             finding.department || undefined,
             finding.risk
         );
+        if (!isAgreed && !(await this.prisma.findingObjection.count({ where: { findingId, durum: 'BEKLEMEDE' } }))) {
+            await this.prisma.findingObjection.create({ data: { findingId, itirazEdenId: authContext.id, itirazGerekce: response } });
+        }
 
         // 5. Generate secure "Mutabakat Zaptı" PDF receipt!
         const actionPlanString = isAgreed && actions
@@ -1491,403 +1326,4 @@ export class FindingService {
     }
 
     // ==================== ONAY ZİNCİRİ METOTLARI ====================
-
-    private async notifyApprovalRecipients(userIds: Array<string | null | undefined>, payload: { title: string; description: string; type: string; category: string; link: string }) {
-        const unique = Array.from(new Set(userIds.filter((id): id is string => Boolean(id))));
-        if (unique.length === 0) return;
-        await Promise.all(
-            unique.map((uid) =>
-                this.prisma.notification.create({
-                    data: {
-                        userId: uid,
-                        title: payload.title,
-                        description: payload.description,
-                        type: payload.type,
-                        category: payload.category,
-                        module: 'audit',
-                        link: payload.link,
-                    },
-                }).catch(() => null),
-            ),
-        );
-    }
-
-    async submitToSupervisor(findingId: string, user: any) {
-        const finding = await this.prisma.finding.findUnique({
-            where: { id: findingId, isDeleted: false },
-            include: { audit: true }
-        });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
-
-        const submittable = ['Taslak', 'TASLAK', 'İade', 'IADE', 'Revizyon Gerekli', 'Revize İste'];
-        if (!submittable.includes(finding.status)) {
-            throw new ForbiddenException(`Yalnızca Taslak veya Revizyon Gerekli durumundaki bulgular gözetim onayına gönderilebilir. Mevcut durum: ${finding.status}`);
-        }
-
-        const updated = await this.prisma.finding.update({
-            where: { id: findingId },
-            data: {
-                status: 'Gözetim Onayında',
-                submittedToSupervisorAt: new Date(),
-                submittedById: user.id
-            }
-        });
-
-        const log = await this.prisma.findingApprovalLog.create({
-            data: {
-                findingId,
-                stage: 'GOZETIM_ONAYINDA',
-                decision: 'SUBMITTED',
-                userId: user.id,
-                userName: user.displayName || user.username,
-                userRole: 'MUFETTIS',
-                note: finding.status === 'Revizyon Gerekli' ? 'Revizyon sonrası tekrar gözetim onayına gönderildi' : 'Gözetim onayına gönderildi'
-            }
-        });
-
-        await this.auditLogService.createLog({
-            action: 'BULGU_GOZETIM_ONAYINA_GONDERILDI',
-            details: `Bulgu (${finding.code || finding.title}) gözetim onayına sunuldu.`,
-            targetType: 'Finding',
-            targetId: findingId,
-            user: user.username || user.displayName
-        });
-
-        const teamSupervisors = finding.auditId
-            ? await this.prisma.auditTeamMember.findMany({
-                  where: { auditId: finding.auditId, aktif: true, rol: { in: ['GOZETIM', 'EKIP_BASKANI'] } },
-                  select: { userId: true },
-              })
-            : [];
-
-        await this.notifyApprovalRecipients(
-            [finding.audit?.supervisorId, ...teamSupervisors.map(t => t.userId)].filter(uid => uid !== user.id),
-            {
-                title: 'Gözetim Onayı Bekleyen Bulgu',
-                description: `${finding.code || finding.title} başlıklı bulgu onayınıza sunuldu.`,
-                type: 'warning',
-                category: 'Bulgu Onayı',
-                link: `/audit/findings/${findingId}`,
-            },
-        );
-
-        return { ...updated, approvalLog: log };
-    }
-
-    async supervisorApprove(findingId: string, user: any, note?: string) {
-        const finding = await this.prisma.finding.findUnique({
-            where: { id: findingId, isDeleted: false },
-            include: { audit: true }
-        });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
-
-        if (!yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE') && finding.audit?.supervisorId !== user.id) {
-            throw new ForbiddenException('Bulguya gözetim onayı verme yetkisi yalnızca Gözetim Sorumlusu veya Kurul Yöneticisine aittir.');
-        }
-
-        if (!['Gözetim Onayında', 'Gözden Geçirme Bekliyor'].includes(finding.status)) {
-            throw new ForbiddenException(`Bulgu gözetim onayında değil. Mevcut durum: ${finding.status}`);
-        }
-
-        const workflowCfg = getActiveGovernanceConfig().workflow;
-
-        // Kendi bulgusunu onaylayamaz engeli (4 Göz İlkesi)
-        if (workflowCfg.enforceFourEyesOnApprovals && (finding.submittedById === user.id || finding.assignedUserId === user.id)) {
-            throw new ForbiddenException('Kendi hazırladığınız bulguyu gözetim sorumlusu olarak onaylayamazsınız (4 Göz İlkesi).');
-        }
-
-        const nextStatus = workflowCfg.requireManagerApprovalForNotification ? 'Müdür Onayında' : 'Tebliğe Hazır';
-
-        const updated = await this.prisma.finding.update({
-            where: { id: findingId },
-            data: {
-                status: nextStatus,
-                supervisorId: user.id,
-                supervisorReviewAt: new Date(),
-                supervisorDecision: 'ONAY',
-                supervisorNote: note || null
-            }
-        });
-
-        const log = await this.prisma.findingApprovalLog.create({
-            data: {
-                findingId,
-                stage: 'MUDUR_ONAYINDA',
-                decision: 'ONAY',
-                userId: user.id,
-                userName: user.displayName || user.username,
-                userRole: 'GOZETIM_SORUMLUSU',
-                note: note || 'Gözetim sorumlusu onayladı. Müdür onayına sevk edildi.'
-            }
-        });
-
-        await this.auditLogService.createLog({
-            action: 'BULGU_GOZETIM_ONAYLADI',
-            details: `Bulgu (${finding.code || finding.title}) gözetim sorumlusu tarafından onaylandı.`,
-            targetType: 'Finding',
-            targetId: findingId,
-            user: user.username || user.displayName
-        });
-
-        await this.notifyApprovalRecipients([finding.submittedById, finding.assignedUserId], {
-            title: 'Bulgunuz Gözetim Onayından Geçti',
-            description: `${finding.code || finding.title} başlıklı bulgu gözetim onayını tamamladı ve Müdür onayına iletildi.`,
-            type: 'success',
-            category: 'Bulgu Onayı',
-            link: `/audit/findings/${findingId}`,
-        });
-
-        const managers = await this.prisma.user.findMany({
-            where: etkinYetkili('AUDIT:FINDING_APPROVE'),
-            select: { id: true },
-        });
-        await this.notifyApprovalRecipients(
-            managers.map(m => m.id).filter(uid => uid !== user.id),
-            {
-                title: 'Müdür Onayı Bekleyen Bulgu',
-                description: `${finding.code || finding.title} gözetim onayından geçti ve nihai onayınızı bekliyor.`,
-                type: 'info',
-                category: 'Bulgu Onayı',
-                link: `/audit/findings/${findingId}`,
-            },
-        );
-
-        return { ...updated, approvalLog: log };
-    }
-
-    async supervisorReturn(findingId: string, user: any, note: string) {
-        if (!note || !note.trim()) {
-            throw new ForbiddenException('Bulguyu iade ederken iade gerekçesi / notu yazılması zorunludur.');
-        }
-
-        const finding = await this.prisma.finding.findUnique({
-            where: { id: findingId, isDeleted: false },
-            include: { audit: true },
-        });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
-
-        if (!yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE') && finding.audit?.supervisorId !== user.id) {
-            throw new ForbiddenException('Bulguyu gözetim aşamasında iade etme yetkiniz yok.');
-        }
-
-        if (!['Gözetim Onayında', 'Gözden Geçirme Bekliyor'].includes(finding.status)) {
-            throw new ForbiddenException(`Bulgu gözetim onayında değil. Mevcut durum: ${finding.status}`);
-        }
-
-        const updated = await this.prisma.finding.update({
-            where: { id: findingId },
-            data: {
-                status: 'Revizyon Gerekli',
-                supervisorId: user.id,
-                supervisorReviewAt: new Date(),
-                supervisorDecision: 'IADE',
-                supervisorNote: note.trim()
-            }
-        });
-
-        await this.prisma.reviewNote.create({
-            data: {
-                text: `[Gözetim İadesi] ${note.trim()}`,
-                authorId: user.id,
-                authorName: user.displayName || user.username,
-                type: 'BULGU',
-                findingId,
-            },
-        });
-
-        const log = await this.prisma.findingApprovalLog.create({
-            data: {
-                findingId,
-                stage: 'REVIZYON_GEREKLI',
-                decision: 'IADE',
-                userId: user.id,
-                userName: user.displayName || user.username,
-                userRole: 'GOZETIM_SORUMLUSU',
-                note: note.trim()
-            }
-        });
-
-        await this.auditLogService.createLog({
-            action: 'BULGU_GOZETIM_IADE_ETTI',
-            details: `Bulgu (${finding.code || finding.title}) gözetim sorumlusu tarafından iade edildi: ${note.trim()}`,
-            targetType: 'Finding',
-            targetId: findingId,
-            user: user.username || user.displayName
-        });
-
-        await this.notifyApprovalRecipients([finding.submittedById, finding.assignedUserId], {
-            title: 'Bulgunuz Revizyon İçin İade Edildi',
-            description: `${finding.code || finding.title} (${user.displayName || user.username}): ${note.trim()}`,
-            type: 'error',
-            category: 'Bulgu İade',
-            link: `/audit/findings/${findingId}`,
-        });
-
-        return { ...updated, approvalLog: log };
-    }
-
-    async submitToManager(findingId: string, user: any) {
-        const finding = await this.prisma.finding.findUnique({
-            where: { id: findingId, isDeleted: false }
-        });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
-        if (['Kapalı', 'Kapatıldı', 'Tamamlandı', 'Mühürlendi', 'İptal', 'İptal Edildi', 'Risk Kabul Edildi'].includes(finding.status)) {
-            throw new BadRequestException(`Kapanmış veya mühürlenmiş bulgu (${finding.status}) tekrar müdür onayına gönderilemez.`);
-        }
-
-        const updated = await this.prisma.finding.update({
-            where: { id: findingId },
-            data: {
-                status: 'Müdür Onayında'
-            }
-        });
-
-        const log = await this.prisma.findingApprovalLog.create({
-            data: {
-                findingId,
-                stage: 'MUDUR_ONAYINDA',
-                decision: 'SUBMITTED',
-                userId: user.id,
-                userName: user.displayName || user.username,
-                userRole: 'GOZETIM_SORUMLUSU',
-                note: 'Müdür / Kurul Başkanı onayına sunuldu'
-            }
-        });
-
-        return { ...updated, approvalLog: log };
-    }
-
-    async managerApprove(findingId: string, user: any, note?: string) {
-        const finding = await this.prisma.finding.findUnique({
-            where: { id: findingId, isDeleted: false }
-        });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
-
-        if (!['Müdür Onayında', 'Onay Bekliyor'].includes(finding.status)) {
-            throw new ForbiddenException(`Bulgu müdür onayında değil. Mevcut durum: ${finding.status}`);
-        }
-
-        // Kendi bulgusunu onaylayamaz engeli (4 Göz İlkesi & Farklı Kurum Ölçeklerine Uyumluluk)
-        const enforceFourEyes = getActiveGovernanceConfig().workflow.enforceFourEyesOnApprovals;
-        if (enforceFourEyes) {
-            if (finding.submittedById === user.id) {
-                throw new ForbiddenException('Kendi hazırladığınız bulguyu müdür olarak onaylayamazsınız (4 Göz İlkesi).');
-            }
-            if (finding.supervisorId === user.id) {
-                // Kurumda başka aktif Kurul Müdürü/Başkanı varsa gözetmen ile müdür aynı kişi olamaz;
-                // ancak tek yöneticili kadrolarda (1 Müdür + Müfettişler) hazırlayan farklı olduğu sürece 4 göz ilkesi sağlanır.
-                const otherManagersCount = await this.prisma.user.count({ where: { id: { not: user.id }, ...etkinYetkili('AUDIT:FINDING_APPROVE') } });
-                if (otherManagersCount > 0) {
-                    throw new ForbiddenException('Gözetmenlik yaptığınız bulguyu müdür olarak onaylayamazsınız; kurumda başka yetkili yönetici bulunmaktadır (Yetki Ayrışması).');
-                }
-            }
-        }
-
-        const updated = await this.prisma.finding.update({
-            where: { id: findingId },
-            data: {
-                status: 'Tebliğe Hazır',
-                managerId: user.id,
-                managerApprovalAt: new Date(),
-                managerDecision: 'ONAY',
-                managerNote: note || null
-            }
-        });
-
-        const log = await this.prisma.findingApprovalLog.create({
-            data: {
-                findingId,
-                stage: 'TEBLIGE_HAZIR',
-                decision: 'ONAY',
-                userId: user.id,
-                userName: user.displayName || user.username,
-                userRole: 'KURUL_BASKANI',
-                note: note || 'Kurul Başkanı / Müdür tarafından onaylandı. Bulgu Tebliğe Hazır durumuna geçti.'
-            }
-        });
-
-        await this.auditLogService.createLog({
-            action: 'BULGU_MUDUR_ONAYLADI',
-            details: `Bulgu (${finding.code || finding.title}) Kurul Başkanı / Müdür tarafından onaylandı. Tebliğe hazır.`,
-            targetType: 'Finding',
-            targetId: findingId,
-            user: user.username || user.displayName
-        });
-
-        await this.notifyApprovalRecipients([finding.submittedById, finding.assignedUserId, finding.supervisorId], {
-            title: 'Bulgunuz Kurul Başkanı Tarafından Onaylandı',
-            description: `${finding.code || finding.title} başlıklı bulgu tebliğe hazır durumuna getirildi.`,
-            type: 'success',
-            category: 'Bulgu Onayı',
-            link: `/audit/findings/${findingId}`,
-        });
-
-        return { ...updated, approvalLog: log };
-    }
-
-    async managerReturn(findingId: string, user: any, note: string) {
-        if (!note || !note.trim()) {
-            throw new ForbiddenException('Bulguyu müdür aşamasında iade ederken iade gerekçesi / notu yazılması zorunludur.');
-        }
-
-        const finding = await this.prisma.finding.findUnique({
-            where: { id: findingId, isDeleted: false }
-        });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
-
-        if (!['Müdür Onayında', 'Onay Bekliyor'].includes(finding.status)) {
-            throw new ForbiddenException(`Bulgu müdür onayında değil. Mevcut durum: ${finding.status}`);
-        }
-
-        const updated = await this.prisma.finding.update({
-            where: { id: findingId },
-            data: {
-                status: 'Revizyon Gerekli',
-                managerId: user.id,
-                managerApprovalAt: new Date(),
-                managerDecision: 'IADE',
-                managerNote: note.trim()
-            }
-        });
-
-        await this.prisma.reviewNote.create({
-            data: {
-                text: `[Müdür İadesi] ${note.trim()}`,
-                authorId: user.id,
-                authorName: user.displayName || user.username,
-                type: 'BULGU',
-                findingId,
-            },
-        });
-
-        const log = await this.prisma.findingApprovalLog.create({
-            data: {
-                findingId,
-                stage: 'REVIZYON_GEREKLI',
-                decision: 'IADE',
-                userId: user.id,
-                userName: user.displayName || user.username,
-                userRole: 'KURUL_BASKANI',
-                note: note.trim()
-            }
-        });
-
-        await this.auditLogService.createLog({
-            action: 'BULGU_MUDUR_IADE_ETTI',
-            details: `Bulgu (${finding.code || finding.title}) Kurul Başkanı / Müdür tarafından iade edildi: ${note.trim()}`,
-            targetType: 'Finding',
-            targetId: findingId,
-            user: user.username || user.displayName
-        });
-
-        await this.notifyApprovalRecipients([finding.submittedById, finding.assignedUserId, finding.supervisorId], {
-            title: 'Bulgunuz Kurul Başkanı Tarafından İade Edildi',
-            description: `${finding.code || finding.title} (${user.displayName || user.username}): ${note.trim()}`,
-            type: 'error',
-            category: 'Bulgu İade',
-            link: `/audit/findings/${findingId}`,
-        });
-
-        return { ...updated, approvalLog: log };
-    }
 }

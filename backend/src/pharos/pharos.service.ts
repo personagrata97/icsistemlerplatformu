@@ -1,3 +1,4 @@
+import { ACIK_SAYILMAYAN, SONUCLANMIS } from '../audit/finding-workflow';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 const pdfParse = require('pdf-parse');
@@ -707,13 +708,10 @@ SOHBET KURALLARI:
         }
 
         if (msg.includes('bulgu') || msg.includes('tespit') || msg.includes('finding')) {
-            const openStatuses = ['Açık', 'Acik', 'Tebliğ Edildi', 'Takip Ediliyor', 'Mutabakata Gönderildi', 'Aksiyonda', 'Gecikmiş', 'Uzlaşıldı', 'Uyuşmazlık'];
-            const closedStatuses = ['Kapalı', 'Kapali', 'Kapatıldı', 'Tamamlandı'];
-
             const [total, open, closed, risks] = await Promise.all([
                 this.prisma.finding.count({ where: whereFinding } as any),
-                this.prisma.finding.count({ where: { ...whereFinding, status: { in: openStatuses } } } as any),
-                this.prisma.finding.count({ where: { ...whereFinding, status: { in: closedStatuses } } } as any),
+                this.prisma.finding.count({ where: { ...whereFinding, status: { notIn: ACIK_SAYILMAYAN } } } as any),
+                this.prisma.finding.count({ where: { ...whereFinding, status: { in: SONUCLANMIS } } } as any),
                 (this.prisma.finding as any).groupBy({
                     by: ['risk'],
                     where: whereFinding,

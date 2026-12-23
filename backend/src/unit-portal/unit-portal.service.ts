@@ -5,7 +5,8 @@ import * as path from 'path';
 import { AlertService } from '../alert-system/alert.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from '../audit/audit-risk.service';
-import { validateExtensionRequest, validateFindingDueDate, isYearEndBlackout } from '../audit/finding-policy.validator';
+import { BULGU } from '../audit/finding-workflow';
+import { validateFindingDueDate } from '../audit/finding-policy.validator';
 import { FindingService } from '../audit/finding.service';
 import { birimeAcikKosulu, birimeAcikMi } from '../audit/finding-visibility';
 import { NotificationService } from '../common/notification/notification.service';
@@ -23,20 +24,16 @@ type RiskUyarisi = Prisma.UyariGetPayload<{ include: { kpi: true } }>;
 type Eksiklik = ControlDeficiency & { control: { department: string | null } };
 interface Birim { id: string; ad: string; birim: string; kaynaklar: Kaynak[] }
 
-export function bulguAsamasi(b: Pick<Finding, 'status' | 'responseDate'>): Asama {
+export function bulguAsamasi(b: Pick<Finding, 'status'>): Asama {
     switch (b.status) {
-        case 'Tebliğ Edildi':
-        case 'Revizyon Gerekli':
+        case BULGU.TEBLIG_EDILDI:
+        case BULGU.REVIZYON:
             return 'YANIT_BEKLIYOR';
-        case 'Birim Yanıtladı':
-        case 'Doğrulama Bekliyor':
+        case BULGU.BIRIM_YANITLADI:
+        case BULGU.DOGRULAMADA:
             return 'INCELEMEDE';
-        case 'Açık':
-            return b.responseDate ? 'AKSIYONDA' : 'YANIT_BEKLIYOR';
-        case 'Takip Ediliyor':
-        case 'Devam Ediyor':
-        case 'Süresi Geçti':
-        case 'Tarihi Geçmiş':
+        case BULGU.TAKIPTE:
+        case BULGU.TARIHI_GECMIS:
             return 'AKSIYONDA';
         default:
             return 'KAPANDI';
@@ -194,7 +191,7 @@ export class UnitPortalService {
         if (!detay.kanitlar.some(k => k.durum !== 'RED')) {
             throw new BadRequestException('Aksiyonun tamamlandığını gösteren en az bir belge ekleyin.');
         }
-        await this.durumDegistir(bulgu, { status: 'Doğrulama Bekliyor' });
+        await this.durumDegistir(bulgu, { status: BULGU.DOGRULAMADA });
         await this.yazisma(id, dto.aciklama, b);
         await this.logla(b, 'Birim Doğrulamaya Gönderdi', `${bulgu.code ?? bulgu.title}: ${dto.aciklama}`, id);
         await this.denetcilereBildir(bulgu, 'Bulgu Doğrulama Bekliyor', `${b.birim}, ${bulgu.code ?? bulgu.title} için aksiyonların tamamlandığını bildirdi.`);
@@ -206,15 +203,9 @@ export class UnitPortalService {
         const detay = await this.bulguDetayi(bulgu);
         if (!detay.islemler.sureUzat || !bulgu.dueDate) throw new ConflictException('Bu bulgu için şu anda süre uzatma istenemez.');
         const yeni = this.gelecekTarih(dto.yeniTarih);
-        const eklenen = Math.ceil((yeni.getTime() - bulgu.dueDate.getTime()) / GUN_MS);
-        if (eklenen <= 0) throw new BadRequestException('Yeni tarih mevcut termin tarihinden sonra olmalıdır.');
-        if (isYearEndBlackout(yeni)) throw new BadRequestException('Yıl sonu raporlama dönemine termin verilemez. Başka bir tarih seçin.');
-        const sira = detay.sureUzatmalar.filter(s => s.durum === 'Onaylandı').length + 1;
-        validateExtensionRequest({ risk: bulgu.risk, extensionIndex: sira, addedDays: eklenen, isGMYApproved: dto.gmyOnayi });
-        await this.findingService.createExtensionRequest({
-            findingId: id, currentDeadline: bulgu.dueDate.toISOString(), requestedDeadline: yeni.toISOString(),
-            reason: sira === 2 ? `${dto.gerekce}\n(Birim, Genel Müdür Yardımcısı onayının alındığını beyan etti.)` : dto.gerekce,
-        }, { id: b.id, displayName: b.ad });
+        await this.findingService.createExtensionRequest(
+            { findingId: id, requestedDeadline: yeni.toISOString(), reason: dto.gerekce, gmyOnayi: dto.gmyOnayi }, { id: b.id, displayName: b.ad },
+        );
         await this.denetcilereBildir(bulgu, 'Süre Uzatma Talebi', `${b.birim}, ${bulgu.code ?? bulgu.title} için süre uzatma istedi.`);
         return this.detail('TEFTIS', id, b);
     }
@@ -296,7 +287,7 @@ export class UnitPortalService {
             const { count } = await tx.finding.updateMany({
                 where: { id: bulgu.id, status: bulgu.status },
                 data: {
-                    status: 'Birim Yanıtladı', departmentResponse: dto.aciklama, isAgreed: katiliyor, disagreementReason: gerekce,
+                    status: BULGU.BIRIM_YANITLADI, departmentResponse: dto.aciklama, isAgreed: katiliyor, disagreementReason: gerekce,
                     actionPlan: planMetni, responseDate: new Date(), lastEditedAt: new Date(),
                     ...(!bulgu.dueDate && terminler.length > 0 && { dueDate: new Date(Math.max(...terminler)) }),
                 },

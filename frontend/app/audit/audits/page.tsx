@@ -14,7 +14,7 @@ import { getStatusColor, formatDate, getAuditCode } from '@/lib/audit-utils';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import ConfirmModal from '@/components/ConfirmModal';
+import DeleteRequestModal from '@/components/audit/DeleteRequestModal';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -168,17 +168,14 @@ function AuditsPageInner() {
         setDeleteConfirm({ isOpen: true, id });
     };
 
-    // Gerçek silme işlemi
-    const handleConfirmDelete = async () => {
+    const handleConfirmDelete = async (neden: string, aciklama: string) => {
         if (!deleteConfirm.id) return;
-
         try {
-            await auditApi.deleteAudit(deleteConfirm.id);
-            setAudits(prev => prev.filter(a => a.id !== deleteConfirm.id));
-            showToast('Denetim başarıyla silindi', 'success');
+            const res = await auditApi.deleteAudit(deleteConfirm.id, neden, aciklama);
+            showToast(res.message || 'Silme talebi onaya gönderildi.', 'success');
+            setAudits(prev => prev.map(a => a.id === deleteConfirm.id ? { ...a, status: 'Silinme Onayı Bekliyor' } : a));
         } catch (error) {
-            console.error(error);
-            showToast(getUserErrorMessage(error, 'Denetim silinirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Silme talebi gönderilemedi.'), 'error');
         } finally {
             setDeleteConfirm({ isOpen: false, id: null });
         }
@@ -434,15 +431,12 @@ function AuditsPageInner() {
             />
 
             {/* CONFIRM MODAL */}
-            <ConfirmModal
+            <DeleteRequestModal
                 isOpen={deleteConfirm.isOpen}
                 onClose={() => setDeleteConfirm({ isOpen: false, id: null })}
                 onConfirm={handleConfirmDelete}
-                title="Denetim Sil"
-                message="Bu denetimi silmek istediğinize emin misiniz?"
-                confirmText="Evet, Sil"
-
-                type="danger"
+                title="Denetim Silme Talebi"
+                description="Talep, silme onayı verebilen başka bir yetkiliye gider. Onaylanınca denetim silinen kayıtlara taşınır."
             />
         </>
     );

@@ -766,7 +766,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                         />
                         {reviewDeclaration.userId === currentUser?.id && (
                             <p className="text-[11px] font-medium text-amber-700">
-                                Görev ayrılığı (4 Göz) ilkesi gereği kendi beyanınızı onaylayamazsınız.
+                                Kendi beyanınızı onaylayamazsınız.
                             </p>
                         )}
                     </div>

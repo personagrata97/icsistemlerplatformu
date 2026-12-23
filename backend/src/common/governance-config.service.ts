@@ -1,3 +1,4 @@
+import { TERMIN_IZLENEN } from '../audit/finding-workflow';
 import { Injectable, Logger, OnModuleInit, BadRequestException, NotFoundException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
@@ -688,30 +689,22 @@ export class GovernanceConfigService implements OnModuleInit {
             details: teamMismatchCount > 0 ? `${teamMismatchCount} eksik ekip üyesi ilişkisi tespit edildi.` : 'Tüm denetim ekipleri senkronize.',
         });
 
-        // 4. Vadesi Geçmiş Takip/Açık Bulguların Eskalasyon / Durum Kontrolü
+        // 4. Termini geçen bulgular: durumlarını günlük takip görevi değiştirir, burada yalnızca sayılır
         const overdueFindings = await this.prisma.finding.findMany({
             where: {
                 isDeleted: false,
                 dueDate: { lt: now },
-                status: { in: ['Açık', 'Takip Ediliyor'] },
+                status: { in: TERMIN_IZLENEN },
             },
             select: { id: true },
         });
-        let overdueRepaired = 0;
-        if (!dryRun && overdueFindings.length > 0) {
-            const res = await this.prisma.finding.updateMany({
-                where: { id: { in: overdueFindings.map(f => f.id) } },
-                data: { status: 'Süresi Geçti' },
-            });
-            overdueRepaired = res.count;
-        }
         findings.push({
             code: 'OVERDUE_FINDINGS_SYNC',
             severity: overdueFindings.length > 0 ? 'WARNING' : 'INFO',
-            title: 'Vadesi Geçmiş Açık Bulgular',
+            title: 'Termini Geçen Bulgular',
             affectedCount: overdueFindings.length,
-            repairedCount: overdueRepaired,
-            details: overdueFindings.length > 0 ? `${overdueFindings.length} bulgunun aksiyon vadesi geçmiş durumda.` : 'Vadesi gecikmiş güncellenmemiş bulgu yok.',
+            repairedCount: 0,
+            details: overdueFindings.length > 0 ? `${overdueFindings.length} bulgunun termin tarihi geçti; durumları günlük bulgu takibinde güncellenir.` : 'Termini geçip durumu güncellenmemiş bulgu yok.',
         });
 
         if (!dryRun) {

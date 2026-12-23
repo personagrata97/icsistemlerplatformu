@@ -361,7 +361,7 @@ export class AlertService {
             throw new BadRequestException(`Bu kanıt zaten "${existing.onayDurumu}" olarak değerlendirilmiştir.`);
         }
         if (existing.yukleyenId === userId) {
-            throw new BadRequestException('4-Göz Prensibi (SoD): Kanıtı yükleyen kişi kendi kanıtını onaylayamaz veya reddedemez.');
+            throw new BadRequestException('Kendi yüklediğiniz kanıt hakkında karar veremezsiniz.');
         }
 
         const evidence = await this.prisma.riskActionEvidence.update({

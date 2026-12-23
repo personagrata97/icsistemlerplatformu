@@ -1,0 +1,204 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { CalendarClock, Download, Gavel, ListChecks, Mail, MessageSquare } from 'lucide-react';
+import Alert from '@/components/ui/Alert';
+import Button from '@/components/ui/Button';
+import FormTextarea from '@/components/ui/FormTextarea';
+import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import SectionCard from '@/components/ui/SectionCard';
+import StatusBadge from '@/components/ui/StatusBadge';
+import StructuredText from '@/components/ui/StructuredText';
+import { useToast } from '@/components/Toast';
+import { useAuth } from '@/context/AuthContext';
+import { auditApi, type BirimMesaji, type ExtensionRequest, type Finding } from '@/lib/audit-api';
+import { exportMutabakatFormuPDF, formatDate, formatDateTime } from '@/lib/audit-utils';
+import { AKSIYON_DURUMU, ITIRAZ_DURUMU, SONUCLANMIS } from '@/lib/finding-status';
+import { getUserErrorMessage } from '@/lib/error-utils';
+
+interface Props {
+    bulgu: Finding & { findingObjections?: any[] };
+    denetim: any;
+    onDegisti: () => void;
+}
+
+const Bos = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-slate-500">{children}</p>;
+
+/** Tebliğden sonra birimle yürüyen kısım: yanıt, itiraz, aksiyonlar, süre uzatma talepleri ve yazışma */
+export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) {
+    const { showToast } = useToast();
+    const { user, yetkili } = useAuth();
+    const [mesajlar, setMesajlar] = useState<BirimMesaji[]>([]);
+    const [metin, setMetin] = useState('');
+    const [bekliyor, setBekliyor] = useState(false);
+    const [karar, setKarar] = useState<{ talep: ExtensionRequest; sonuc: 'Onaylandı' | 'Reddedildi' } | null>(null);
+    const [not, setNot] = useState('');
+    const id = String(bulgu.id);
+
+    const mesajlariOku = useCallback(async () => {
+        try {
+            setMesajlar(await auditApi.getConciliationMessages(id));
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Yazışmalar okunamadı.'), 'error');
+        }
+    }, [id, showToast]);
+
+    useEffect(() => { if (bulgu.notificationDate) mesajlariOku(); }, [bulgu.notificationDate, mesajlariOku]);
+
+    const gonder = async () => {
+        setBekliyor(true);
+        try {
+            await auditApi.addConciliationMessage(id, metin.trim());
+            setMetin('');
+            await mesajlariOku();
+            showToast('Mesaj birime gönderildi.', 'success');
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Mesaj gönderilemedi.'), 'error');
+        } finally {
+            setBekliyor(false);
+        }
+    };
+
+    const kararVer = async () => {
+        if (!karar) return;
+        setBekliyor(true);
+        try {
+            await auditApi.handleExtensionRequest(karar.talep.id, karar.sonuc, not.trim());
+            showToast(karar.sonuc === 'Onaylandı' ? 'Süre uzatma onaylandı, termin tarihi güncellendi.' : 'Süre uzatma talebi reddedildi.', 'success');
+            setKarar(null);
+            setNot('');
+            onDegisti();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Karar kaydedilemedi.'), 'error');
+        } finally {
+            setBekliyor(false);
+        }
+    };
+
+    if (!bulgu.notificationDate) {
+        return <Alert size="sm" title="Bulgu henüz tebliğ edilmedi" description="Birimin yanıtı, itirazı ve süre uzatma talepleri tebliğden sonra burada görünür." />;
+    }
+
+    const aksiyonlar = (bulgu.actions ?? []) as Array<{ id: string; action: string; dueDate: string; responsible: string; status?: string }>;
+    const talepler = bulgu.extensionRequests ?? [];
+    const itirazlar = bulgu.findingObjections ?? [];
+
+    return (
+        <div className="space-y-6">
+            <SectionCard
+                title="Birim Yanıtı" icon={<MessageSquare />}
+                actions={
+                    <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => exportMutabakatFormuPDF(bulgu, denetim)}>Mutabakat Formu</Button>
+                }
+            >
+                {bulgu.departmentResponse || bulgu.isAgreed != null ? (
+                    <div className="space-y-2">
+                        {bulgu.isAgreed != null && <p className="text-sm font-bold text-slate-900">{bulgu.isAgreed ? 'Birim bulguya katılıyor' : 'Birim bulguya katılmıyor'}</p>}
+                        <StructuredText text={bulgu.departmentResponse || bulgu.disagreementReason || undefined} emptyText="Açıklama yazılmamış." />
+                    </div>
+                ) : <Bos>Birim henüz yanıt vermedi.</Bos>}
+            </SectionCard>
+
+            {itirazlar.length > 0 && (
+                <SectionCard
+                    title="Birimin İtirazı" icon={<Gavel />}
+                    actions={<Link href="/audit/conciliation"><Button variant="secondary" size="sm">İtirazları Aç</Button></Link>}
+                >
+                    <ul className="divide-y divide-slate-100">
+                        {itirazlar.map(i => (
+                            <li key={i.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="text-xs text-slate-500">{formatDate(i.itirazTarihi)}</p>
+                                    <p className="text-sm text-slate-800 whitespace-pre-line">{i.itirazGerekce}</p>
+                                    {i.kararGerekce && <p className="text-xs text-slate-600 mt-1"><b>Karar gerekçesi:</b> {i.kararGerekce}</p>}
+                                </div>
+                                <StatusBadge value={ITIRAZ_DURUMU[i.durum] ?? i.durum} />
+                            </li>
+                        ))}
+                    </ul>
+                </SectionCard>
+            )}
+
+            <SectionCard title="Aksiyonlar" icon={<ListChecks />}>
+                {aksiyonlar.length === 0 ? <Bos>Birim henüz aksiyon bildirmedi.</Bos> : (
+                    <ul className="divide-y divide-slate-100">
+                        {aksiyonlar.map(a => (
+                            <li key={a.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="text-sm text-slate-800 whitespace-pre-line">{a.action}</p>
+                                    <p className="text-xs text-slate-500 mt-1">{[a.dueDate && `Termin: ${formatDate(a.dueDate)}`, a.responsible && `Sorumlu: ${a.responsible}`].filter(Boolean).join(' · ')}</p>
+                                </div>
+                                {a.status && <StatusBadge value={AKSIYON_DURUMU[a.status] ?? a.status} />}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </SectionCard>
+
+            {talepler.length > 0 && (
+                <SectionCard title="Süre Uzatma Talepleri" icon={<CalendarClock />}>
+                    <ul className="divide-y divide-slate-100">
+                        {talepler.map(t => (
+                            <li key={t.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="text-sm font-semibold text-slate-800">{formatDate(t.currentDeadline)} yerine {formatDate(t.requestedDeadline)}</p>
+                                    <p className="text-xs text-slate-500">{t.requestorName} · {formatDate(t.createdAt)}</p>
+                                    <p className="text-sm text-slate-700 whitespace-pre-line mt-1">{t.reason}</p>
+                                    {t.notes && <p className="text-xs text-slate-600 mt-1"><b>Karar notu:</b> {t.notes}</p>}
+                                </div>
+                                {t.status === 'Beklemede' && yetkili('AUDIT:FINDING_APPROVE') && t.requestorId !== user?.id ? (
+                                    <div className="flex items-center gap-2">
+                                        <Button size="sm" variant="secondary" onClick={() => setKarar({ talep: t, sonuc: 'Reddedildi' })}>Reddet</Button>
+                                        <Button size="sm" onClick={() => setKarar({ talep: t, sonuc: 'Onaylandı' })}>Onayla</Button>
+                                    </div>
+                                ) : <StatusBadge value={t.status} />}
+                            </li>
+                        ))}
+                    </ul>
+                </SectionCard>
+            )}
+
+            <SectionCard title="Birimle Yazışma" icon={<Mail />}>
+                <div className="space-y-4">
+                    {mesajlar.length === 0 ? <Bos>Henüz mesaj yok.</Bos> : (
+                        <ul className="divide-y divide-slate-100">
+                            {mesajlar.map(m => (
+                                <li key={m.id} className="py-3 first:pt-0 last:pb-0">
+                                    <p className="text-xs text-slate-500">{m.senderName} ({m.senderRole === 'Auditor' ? 'Teftiş' : 'Birim'}) · {formatDateTime(m.created_at)}</p>
+                                    <p className="text-sm text-slate-800 whitespace-pre-line mt-0.5">{m.message}</p>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {yetkili('AUDIT:EDIT') && !SONUCLANMIS.includes(bulgu.status) && (
+                        <div className="space-y-2">
+                            <FormTextarea label="Birime mesaj" rows={3} maxLength={4000} value={metin} onChange={e => setMetin(e.target.value)} helperText="Birim mesajı portaldaki bulgu kaydında görür." />
+                            <div className="flex justify-end"><Button size="sm" disabled={!metin.trim()} isLoading={bekliyor && !karar} onClick={gonder}>Gönder</Button></div>
+                        </div>
+                    )}
+                </div>
+            </SectionCard>
+
+            {karar && (
+                <Modal
+                    isOpen size="md" isBusy={bekliyor} onClose={() => { setKarar(null); setNot(''); }}
+                    title={karar.sonuc === 'Onaylandı' ? 'Süre Uzatmayı Onayla' : 'Süre Uzatmayı Reddet'}
+                    footer={
+                        <ModalFooter
+                            onCancel={() => { setKarar(null); setNot(''); }} loading={bekliyor} onSubmit={kararVer}
+                            submitText={karar.sonuc === 'Onaylandı' ? 'Onayla' : 'Reddet'} submitVariant={karar.sonuc === 'Onaylandı' ? 'primary' : 'danger'}
+                            disabled={karar.sonuc === 'Reddedildi' && !not.trim()}
+                        />
+                    }
+                >
+                    <div className="space-y-4">
+                        <p className="text-sm text-slate-600">İstenen yeni termin: <b>{formatDate(karar.talep.requestedDeadline)}</b></p>
+                        <FormTextarea label={karar.sonuc === 'Onaylandı' ? 'Karar notu' : 'Ret gerekçesi'} required={karar.sonuc === 'Reddedildi'} rows={3} maxLength={2000} value={not} onChange={e => setNot(e.target.value)} />
+                    </div>
+                </Modal>
+            )}
+        </div>
+    );
+}

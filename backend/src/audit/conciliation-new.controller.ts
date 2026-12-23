@@ -1,7 +1,6 @@
 import {
     Controller,
     Get,
-    Post,
     Put,
     Body,
     Param,
@@ -37,17 +36,6 @@ export class ConciliationNewController {
         return this.conciliationService.getObjectionsByFinding(findingId);
     }
 
-    // Yeni itiraz oluştur
-    @Post()
-    @RequirePermissions('AUDIT:EDIT') // Birim kullanıcısı da itiraz edebilir
-    createObjection(@Body() body: any, @Request() req: any) {
-        return this.conciliationService.createObjection({
-            findingId: body.findingId,
-            itirazEdenId: req.user?.id || req.user?.sub,
-            itirazGerekce: body.itirazGerekce,
-        });
-    }
-
     // Müfettiş görüşü ekle
     @Put(':objectionId/opinion')
     @RequirePermissions('AUDIT:EDIT')
@@ -70,7 +58,7 @@ export class ConciliationNewController {
     ) {
         return this.conciliationService.decideObjection(objectionId, {
             durum: body.durum,
-            kararVerenId: req.user?.id || req.user?.sub,
+            karar: req.user,
             kararGerekce: body.kararGerekce,
         });
     }

@@ -19,11 +19,10 @@ import WorkpaperList from '@/components/audit/WorkpaperList';
 import { getStatusBadgeClass, getRiskBadgeClass, formatDate, formatDateTime, calculateDuration, calculateBusinessDays, getStatusColor, getAuditCode } from '@/lib/audit-utils';
 import { extractDownloadFileName, sanitizeTurkishFileName } from '@/lib/export-utils';
 import { auditApi, getWorkpaperUrl, Finding, AuditStaff, Workpaper, API_BASE_URL } from '@/lib/audit-api';
-import { getAvailableTransitions } from '@/lib/audit-workflow';
+import { SONUCLANMIS } from '@/lib/finding-status';
 import StaffMultiSelect from '@/components/audit/StaffMultiSelect';
 import Modal from '@/components/ui/Modal';
 import { useToast } from '@/components/Toast';
-import FindingsTable from '@/components/audit/FindingsTable';
 import { useAuth } from '@/context/AuthContext';
 import { useAuditTitle } from '@/context/AuditTitleContext';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
@@ -34,7 +33,6 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import LoadingState from '@/components/ui/LoadingState';
 import ConfirmModal from '@/components/ConfirmModal';
 import TestSteps from '@/components/audit/TestSteps';
-import FindingActionButtons from '@/components/audit/FindingActionButtons';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { BackButton } from '@/components/ui/BackButton';
 import Tooltip from '@/components/ui/Tooltip';
@@ -149,7 +147,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     // Unified Confirmation State
     const [confirmation, setConfirmation] = useState<{
         isOpen: boolean;
-        type: 'DELETE_AUDIT' | 'DELETE_FINDING' | 'DELETE_WORKPAPER' | 'DELETE_ATTACHMENT' | 'COMPLETE_AUDIT' | 'REMOVE_TEAM_MEMBER' | null;
+        type: 'DELETE_WORKPAPER' | 'DELETE_ATTACHMENT' | 'COMPLETE_AUDIT' | 'REMOVE_TEAM_MEMBER' | null;
         data: any;
         title: string;
         message: string;
@@ -199,8 +197,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     // Delete Request State
     const [showDeleteRequestModal, setShowDeleteRequestModal] = useState(false);
     const [showEditAuditModal, setShowEditAuditModal] = useState(false);
-    const [deleteTargetType, setDeleteTargetType] = useState<'AUDIT' | 'FINDING'>('AUDIT');
-    const [deleteTargetItem, setDeleteTargetItem] = useState<any>(null);
     const [pendingActionConfirm, setPendingActionConfirm] = useState<{ title: string; message: string; onConfirm: () => Promise<void> } | null>(null);
     const [isAssignedToAudit, setIsAssignedToAudit] = useState<boolean>(false);
     const canDelete = yetkili('AUDIT:DELETE');
@@ -400,20 +396,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
     // HANDLERS
     const handleDeleteAudit = async () => {
-        setDeleteTargetType('AUDIT');
-        setDeleteTargetItem(auditData);
         setShowDeleteRequestModal(true);
-    };
-
-    const confirmDeleteAudit = async () => {
-        try {
-            await auditApi.deleteAudit(id);
-            showToast('Denetim başarıyla silindi', 'success');
-            router.push('/audit/audits');
-        } catch (error) {
-            console.error(error);
-            showToast(getUserErrorMessage(error, 'Denetim silinirken hata oluştu'), 'error');
-        }
     };
 
     const handleExport = () => {
@@ -495,38 +478,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         setShowFindingModal(true);
     };
 
-    const handleDeleteFinding = (finding: Finding) => {
-        setDeleteTargetType('FINDING');
-        setDeleteTargetItem(finding);
-        setShowDeleteRequestModal(true);
-    };
-
-    const confirmDeleteFinding = async (finding: Finding) => {
-        try {
-            await auditApi.deleteFinding(String(finding.id));
-            setFindings(prev => prev.filter(f => f.id !== finding.id));
-            gecmisiYenile();
-            showToast('Bulgu başarıyla silindi', 'success');
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Bulgu silinirken hata oluştu'), 'error');
-        }
-    };
-
-    // Denetim Görüşü Kaydet
-    const handleNotifyClick = async (finding: Finding) => {
-        try {
-            await auditApi.updateFindingStatus(String(finding.id), 'Tebliğ Edildi');
-            setAuditData((prev: any) => ({
-                ...prev,
-                findings: prev.findings?.map((f: Finding) => f.id === finding.id ? { ...f, status: 'Tebliğ Edildi' } : f)
-            }));
-            showToast('Bulgu ilgili birime tebliğ edildi.', 'success');
-        } catch (error) {
-            console.error('Failed to notify:', error);
-            showToast(getUserErrorMessage(error, 'Tebliğ işlemi başarısız oldu.'), 'error');
-        }
-    };
-
     const handleDeleteMeeting = (meeting: any) => {
         setPendingActionConfirm({
             title: 'Toplantı Kaydını Sil',
@@ -557,26 +508,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         } catch (error) {
             console.error('Opinion save error:', error);
             showToast(getUserErrorMessage(error, 'Görüş kaydedilirken hata oluştu'), 'error');
-        }
-    };
-
-    const handleUpdateStatus = async (finding: Finding, newStatus: string) => {
-        try {
-            // Optimistic update
-            const updatedFinding = { ...finding, status: newStatus };
-
-            // API Call
-            await auditApi.updateFinding(String(finding.id), { status: newStatus });
-
-            // State Update
-            setFindings(prev => prev.map(f => f.id === finding.id ? updatedFinding : f));
-
-            gecmisiYenile();
-            showToast(`Durum güncellendi: ${newStatus}`, 'success');
-        } catch (error) {
-            console.error(error);
-            showToast(getUserErrorMessage(error, 'Durum güncellenirken hata oluştu'), 'error');
-            // Revert optimistic update if needed (omitted for brevity but recommended)
         }
     };
 
@@ -960,24 +891,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         }
     };
 
-    // Finding Status Update (Separate handler to avoid conflict)
-    const handleFindingStatusUpdate = async (finding: Finding, newStatus: string) => {
-        try {
-            await auditApi.updateFindingStatus(String(finding.id), newStatus);
-            setAuditData((prev: any) => {
-                if (!prev) return null;
-                return {
-                    ...prev,
-                    findings: prev.findings?.map((f: Finding) => f.id === finding.id ? { ...f, status: newStatus } : f)
-                };
-            });
-            showToast(`Bulgu durumu güncellendi: ${newStatus}`, 'success');
-        } catch (error) {
-            console.error('Finding status update failed:', error);
-            showToast(getUserErrorMessage(error, 'Bulgu durumu güncellenemedi'), 'error');
-        }
-    };
-
     // Unified Confirm Handler
     const handleConfirmAction = async () => {
         const { type, data } = confirmation;
@@ -985,8 +898,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
         // Execute action based on type
         switch (type) {
-            case 'DELETE_AUDIT': await confirmDeleteAudit(); break;
-            case 'DELETE_FINDING': await confirmDeleteFinding(data); break;
             case 'DELETE_WORKPAPER': await confirmDeleteWorkpaper(data); break;
             case 'DELETE_ATTACHMENT': await confirmDeleteAttachment(data); break;
             case 'REMOVE_TEAM_MEMBER': await confirmRemoveMember(data); break;
@@ -999,38 +910,11 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
     const handleDeleteRequestConfirm = async (reason: string, comment: string) => {
         try {
-            if (deleteTargetType === 'AUDIT') {
-                const res = await auditApi.deleteAudit(id, reason, comment);
-                showToast(res.message || 'İşlem başarılı', 'success');
-
-                // If the response indicates success but it wasn't a direct delete, just refresh status
-                if (res.message?.includes('Onay') || res.message?.includes('onay')) {
-                    loadData(); // Refresh to see new status
-                } else {
-                    router.push('/audit/audits');
-                }
-            } else {
-                // Finding
-                const res = await auditApi.deleteFinding(String(deleteTargetItem.id), reason, comment);
-                showToast(res.message || 'İşlem başarılı', 'success');
-
-                // If it's a request, update the status in local state instead of removing
-                if (res.message?.includes('Onay') || res.message?.includes('onay')) {
-                    setFindings(prev => prev.map(f =>
-                        f.id === deleteTargetItem.id
-                            ? { ...f, status: 'Silinme Onayı Bekliyor' }
-                            : f
-                    ));
-                    // Also refresh all audit data to be sure
-                    loadData();
-                } else {
-                    // Actual deletion (Admin case)
-                    setFindings(prev => prev.filter(f => f.id !== deleteTargetItem.id));
-                }
-            }
+            const res = await auditApi.deleteAudit(id, reason, comment);
+            showToast(res.message || 'Silme talebi onaya gönderildi.', 'success');
+            loadData();
         } catch (error) {
-            console.error('Delete request failed:', error);
-            showToast(getUserErrorMessage(error, 'İşlem başarısız oldu'), 'error');
+            showToast(getUserErrorMessage(error, 'Silme talebi gönderilemedi.'), 'error');
         } finally {
             setShowDeleteRequestModal(false);
         }
@@ -1246,9 +1130,9 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                             </span>
                                         </div>
                                         <div className="flex justify-between items-center text-sm">
-                                            <span className="text-slate-500">Tamamlanan Aksiyonlar</span>
+                                            <span className="text-slate-500">Sonuçlanan Bulgular</span>
                                             <span className="font-medium text-green-600">
-                                                {findings.filter(f => ['Kapalı', 'Kapalı (Mutabık Değil)', 'Tamamlandı', 'Risk Kabul Edildi'].includes(f.status)).length} / {findings.length}
+                                                {findings.filter(f => SONUCLANMIS.includes(f.status)).length} / {findings.length}
                                             </span>
                                         </div>
                                     </div>
@@ -1287,14 +1171,10 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                             <AuditFindingsTab
                             findings={findings}
                             loading={loading}
-                            canDelete={canDelete}
                             isLocked={['Tamamlandı', 'Raporlandı', 'İptal'].includes(auditData?.status || '')}
                             onAddFinding={() => { setSelectedFinding(null); setShowFindingModal(true); }}
                             onEditFinding={handleEditFinding}
                             onViewFinding={handleViewFinding}
-                            onDeleteFinding={handleDeleteFinding}
-                            onStatusUpdate={handleFindingStatusUpdate}
-                            onNotify={handleNotifyClick}
                         />
                         </div>
                     )}
@@ -1451,19 +1331,10 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             {showFindingModal && (
                 <CreateFindingModal
                     isOpen={showFindingModal}
-                    onClose={() => setShowFindingModal(false)}
-                    onSuccess={(newFinding) => {
-                        if (selectedFinding) {
-                            setFindings(prev => prev.map(f => f.id === newFinding.id ? newFinding : f));
-                            gecmisiYenile();
-                        } else {
-                            setFindings(prev => [newFinding, ...prev]);
-                            gecmisiYenile();
-                        }
-                        setShowFindingModal(false);
-                        setSelectedFinding(null);
-                    }}
+                    onClose={() => { setShowFindingModal(false); setSelectedFinding(null); }}
+                    onSuccess={() => { loadData(); gecmisiYenile(); }}
                     preSelectedAuditId={id}
+                    editFindingId={selectedFinding?.id}
                     initialFinding={selectedFinding}
                 />
             )}
@@ -1474,6 +1345,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     isOpen={showViewFindingModal}
                     onClose={() => setShowViewFindingModal(false)}
                     finding={selectedFinding}
+                    onDegisti={() => { loadData(); gecmisiYenile(); }}
+                    onEdit={(f) => { setShowViewFindingModal(false); handleEditFinding(f); }}
                 />
             )}
 
@@ -1700,8 +1573,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     isOpen={showDeleteRequestModal}
                     onClose={() => setShowDeleteRequestModal(false)}
                     onConfirm={handleDeleteRequestConfirm}
-                    title={deleteTargetType === 'AUDIT' ? "Denetim Silme Talebi" : "Bulgu Silme Talebi"}
-                    description={`${deleteTargetType === 'AUDIT' ? auditData.title : (deleteTargetItem?.code || 'Bulgu')} öğesini silmek istediğinize emin misiniz? Bu işlem için yönetici onayı gerekecektir.`}
+                    title="Denetim Silme Talebi"
+                    description="Talep, silme onayı verebilen başka bir yetkiliye gider. Onaylanınca denetim silinen kayıtlara taşınır."
                 />
             )}
 

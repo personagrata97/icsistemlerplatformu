@@ -1,3 +1,4 @@
+import { ACIK_SAYILMAYAN, BULGU } from './finding-workflow';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { ControlService } from '../control/control.service';
@@ -36,9 +37,7 @@ export class AuditRiskService {
                         ]
                     },
                     isDeleted: false,
-                    status: {
-                        notIn: ['Tamamlandı', 'Kapalı', 'Kapatıldı', 'Risk Kabul Edildi', 'Denetim Esnasında Giderildi', 'İptal', 'İptal Edildi', 'Silindi']
-                    }
+                    status: { notIn: ACIK_SAYILMAYAN }
                 },
                 select: { risk: true, controlId: true }
             });
@@ -64,7 +63,7 @@ export class AuditRiskService {
                         ]
                     },
                     isDeleted: false,
-                    status: { in: ['Tamamlandı', 'Kapalı', 'Kapatıldı', 'Denetim Esnasında Giderildi'] }
+                    status: { in: [BULGU.TAMAMLANDI, BULGU.DENETIMDE_GIDERILDI] }
                 },
                 select: { risk: true }
             });

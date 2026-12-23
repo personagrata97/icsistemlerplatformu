@@ -1,10 +1,15 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { AuditRiskService } from './audit-risk.service';
+import { FindingWorkflowService } from './finding-workflow.service';
+import { BULGU, SONUCLANMIS } from './finding-workflow';
+import { farkliKisiOlmali } from '../common/four-eyes.util';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { gorulebilirBulgu } from './audit-access.util';
+
+const AKSIYON_BITTI = ['TAMAMLANDI', 'KAPATILDI'];
+const AKSIYON_DURUMLARI = ['ACIK', 'DEVAM_EDIYOR', 'KANIT_BEKLENIYOR', ...AKSIYON_BITTI];
 
 @Injectable()
 export class FollowUpService {
@@ -13,7 +18,7 @@ export class FollowUpService {
     constructor(
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
-        private auditRiskService: AuditRiskService,
+        private workflow: FindingWorkflowService,
     ) {}
 
     // ─── Aksiyon Listeleme ───────────────────────────────────────────────
@@ -86,7 +91,8 @@ export class FollowUpService {
         notlar?: string;
     }) {
         const finding = await this.prisma.finding.findUnique({ where: { id: data.findingId } });
-        if (!finding) throw new NotFoundException('Bulgu bulunamadı');
+        if (!finding || finding.isDeleted) throw new NotFoundException('Bulgu bulunamadı.');
+        if (SONUCLANMIS.includes(finding.status)) throw new BadRequestException('Sonuçlanan bulguya aksiyon eklenemez.');
 
         const action = await this.prisma.findingAction.create({
             data: {
@@ -132,12 +138,12 @@ export class FollowUpService {
     // ─── Aksiyon Durum Güncelleme ───────────────────────────────────────
     async updateActionStatus(actionId: string, durum: string, userId: string) {
         const action = await this.prisma.findingAction.findUnique({ where: { id: actionId } });
-        if (!action) throw new NotFoundException('Aksiyon bulunamadı');
+        if (!action) throw new NotFoundException('Aksiyon bulunamadı.');
+        if (!AKSIYON_DURUMLARI.includes(durum)) throw new BadRequestException('Geçersiz aksiyon durumu.');
+        const bitti = AKSIYON_BITTI.includes(durum);
+        if (bitti) farkliKisiOlmali([action.sorumluId], userId, 'Sorumlusu olduğunuz aksiyonu kendiniz tamamlandı olarak işaretleyemezsiniz.');
 
-        const updateData: any = { durum };
-        if (durum === 'TAMAMLANDI' || durum === 'KAPATILDI') {
-            updateData.tamamlanmaTarihi = new Date();
-        }
+        const updateData = { durum, tamamlanmaTarihi: bitti ? new Date() : null };
 
         const updated = await this.prisma.findingAction.update({
             where: { id: actionId },
@@ -145,15 +151,13 @@ export class FollowUpService {
         });
 
         // AuditFollowUp senkronizasyonu
-        const mappedLegacyStatus = (durum === 'TAMAMLANDI' || durum === 'KAPATILDI') ? 'Kapalı' : 'Açık';
+        const mappedLegacyStatus = bitti ? 'Kapalı' : 'Açık';
         await this.prisma.auditFollowUp.updateMany({
             where: { OR: [{ id: actionId }, { findingId: action.findingId, action: action.aksiyonTanimi }] },
             data: { status: mappedLegacyStatus }
         }).catch(() => null);
 
-        if (durum === 'TAMAMLANDI' || durum === 'KAPATILDI') {
-            await this.checkAndCloseFinding(action.findingId, userId);
-        }
+        if (bitti) await this.dogrulamayaGecir(action.findingId);
 
         await this.auditLogService.createLog({
             user: userId,
@@ -196,10 +200,9 @@ export class FollowUpService {
         });
 
         // Bağlı bulguyu "Doğrulama Bekliyor" durumuna çek
-        await this.prisma.finding.update({
-            where: { id: action.findingId },
-            data: { status: 'Doğrulama Bekliyor' }
-        }).catch(() => null);
+        await this.workflow.kendiliginden(
+            action.findingId, [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], BULGU.DOGRULAMADA, `"${data.dosyaAdi}" kanıtı yüklendiği için bulgu doğrulamaya alındı.`,
+        );
 
         await this.auditLogService.createLog({
             user: data.yukleyenId,
@@ -218,29 +221,29 @@ export class FollowUpService {
             where: { id: evidenceId },
             include: { aksiyon: true },
         });
-        if (!evidence) throw new NotFoundException('Kanıt kaydı bulunamadı');
-        if (evidence.yukleyenId && evidence.yukleyenId === onaylayanId) {
-            throw new ForbiddenException('4-Göz Prensibi (SoD): Kanıtı yükleyen kullanıcı kendi kanıtını onaylayamaz/reddedemez.');
-        }
+        if (!evidence) throw new NotFoundException('Kanıt kaydı bulunamadı.');
+        if (!['ONAYLANDI', 'REDDEDILDI'].includes(onayDurumu)) throw new BadRequestException('Geçersiz kanıt kararı.');
+        const gerekce = redGerekce?.trim();
+        if (onayDurumu === 'REDDEDILDI' && !gerekce) throw new BadRequestException('Ret gerekçesi zorunludur.');
+        farkliKisiOlmali([evidence.yukleyenId], onaylayanId, 'Kendi yüklediğiniz kanıt hakkında karar veremezsiniz.');
 
-        const updated = await this.prisma.actionEvidence.update({
-            where: { id: evidenceId },
+        const { count } = await this.prisma.actionEvidence.updateMany({
+            where: { id: evidenceId, onayDurumu: 'BEKLEMEDE' },
             data: {
                 onayDurumu,
                 onaylayanId,
                 onayTarihi: new Date(),
-                redGerekce: onayDurumu === 'REDDEDILDI' ? redGerekce : null,
+                redGerekce: onayDurumu === 'REDDEDILDI' ? gerekce : null,
             },
         });
+        if (count === 0) throw new ConflictException('Bu kanıt daha önce karara bağlanmış.');
+        const updated = await this.prisma.actionEvidence.findUnique({ where: { id: evidenceId } });
 
-        // Onaylandıysa ve aksiyondaki tüm kanıtlar onaylıysa → aksiyonu tamamla
+        // Karar bekleyen başka kanıt kalmadıysa aksiyon tamamlanır; önceden reddedilen kanıtlar buna engel olmaz.
         if (onayDurumu === 'ONAYLANDI') {
-            const allEvidences = await this.prisma.actionEvidence.findMany({
-                where: { aksiyonId: evidence.aksiyonId },
-            });
-            const allApproved = allEvidences.every(e => e.onayDurumu === 'ONAYLANDI');
+            const bekleyen = await this.prisma.actionEvidence.count({ where: { aksiyonId: evidence.aksiyonId, onayDurumu: 'BEKLEMEDE' } });
 
-            if (allApproved) {
+            if (bekleyen === 0) {
                 await this.prisma.findingAction.update({
                     where: { id: evidence.aksiyonId },
                     data: { durum: 'TAMAMLANDI', tamamlanmaTarihi: new Date() },
@@ -251,8 +254,7 @@ export class FollowUpService {
                     data: { status: 'Kapalı' }
                 }).catch(() => null);
 
-                // Aksiyonun bağlı olduğu bulgudaki tüm aksiyonlar tamamlandı mı kontrol et
-                await this.checkAndCloseFinding(evidence.aksiyon.findingId, onaylayanId);
+                await this.dogrulamayaGecir(evidence.aksiyon.findingId);
             }
         } else {
             // Reddedildiyse aksiyonu tekrar açık yap ve bulguyu Takip Ediliyor durumuna döndür
@@ -260,16 +262,15 @@ export class FollowUpService {
                 where: { id: evidence.aksiyonId },
                 data: { durum: 'ACIK' },
             });
-            await this.prisma.finding.update({
-                where: { id: evidence.aksiyon.findingId },
-                data: { status: 'Takip Ediliyor' }
-            }).catch(() => null);
+            await this.workflow.kendiliginden(
+                evidence.aksiyon.findingId, [BULGU.DOGRULAMADA], BULGU.TAKIPTE, `"${evidence.dosyaAdi}" kanıtı kabul edilmediği için bulgu takibe geri alındı.`,
+            );
         }
 
         await this.auditLogService.createLog({
             user: onaylayanId,
             action: onayDurumu === 'ONAYLANDI' ? 'Kanıt Onaylandı' : 'Kanıt Reddedildi',
-            details: `Kanıt ${evidenceId} (${evidence.dosyaAdi}) ${onayDurumu === 'ONAYLANDI' ? 'onaylandı' : 'reddedildi'}${redGerekce ? ` — Gerekçe: ${redGerekce}` : ''}`,
+            details: `"${evidence.dosyaAdi}" kanıtı ${onayDurumu === 'ONAYLANDI' ? 'onaylandı' : 'reddedildi'}${gerekce ? ` Gerekçe: ${gerekce}` : ''}`,
             targetType: 'Finding',
             targetId: evidence.aksiyon.findingId,
         });
@@ -277,38 +278,12 @@ export class FollowUpService {
         return updated;
     }
 
-    // ─── Bulgu Kapatma Kontrolü ─────────────────────────────────────────
-    private async checkAndCloseFinding(findingId: string, userId: string) {
-        const actions = await this.prisma.findingAction.findMany({
-            where: { findingId },
-        });
-
-        const allCompleted = actions.length > 0 && actions.every(a => a.durum === 'TAMAMLANDI' || a.durum === 'KAPATILDI');
-
-        if (allCompleted) {
-            const finding = await this.prisma.finding.update({
-                where: { id: findingId },
-                data: {
-                    status: 'Tamamlandı',
-                    verifiedAt: new Date(),
-                    verifiedBy: userId,
-                },
-            });
-
-            await this.prisma.auditFollowUp.updateMany({
-                where: { findingId },
-                data: { status: 'Kapalı' }
-            }).catch(() => null);
-
-            await this.auditRiskService.updateOpenFindingsCount(finding.auditId);
-
-            await this.auditLogService.createLog({
-                user: userId,
-                action: 'Bulgu Kapatıldı (İzleme Tamamlandı)',
-                details: `Bulgu ${finding.code || findingId} — tüm aksiyonlar tamamlandı ve kanıtlar onaylandı. Bulgu otomatik olarak "Tamamlandı" statüsüne alındı.`,
-                targetType: 'Finding',
-                targetId: findingId,
-            });
-        }
+    /** Bütün aksiyonlar tamamlanınca bulgu doğrulamaya geçer; kapatma kararı bulgu ekranında ayrıca verilir. */
+    private async dogrulamayaGecir(findingId: string) {
+        const acik = await this.prisma.findingAction.count({ where: { findingId, durum: { notIn: AKSIYON_BITTI } } });
+        if (acik > 0) return;
+        await this.workflow.kendiliginden(
+            findingId, [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], BULGU.DOGRULAMADA, 'Bütün aksiyonlar tamamlandığı için bulgu doğrulamaya alındı.',
+        );
     }
 }

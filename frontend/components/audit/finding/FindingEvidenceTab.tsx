@@ -4,11 +4,12 @@ import React, { useState, useEffect } from 'react';
 import {
     FileCheck, Plus, CheckCircle, AlertTriangle, ShieldCheck, FileText,
     Camera, Image as ImageIcon, Video, FileSpreadsheet, MessageSquare,
-    Link, Eye, Info, X, Ban, RefreshCw
+    Link, Eye, Info, X, Ban, RefreshCw, Download
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import FormInput from '@/components/ui/FormInput';
+import { FileUpload } from '@/components/ui/FileUpload';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PersonCell from '@/components/ui/PersonCell';
@@ -23,10 +24,9 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface FindingEvidenceTabProps {
     findingId: string;
-    findingTitle?: string;
 }
 
-export default function FindingEvidenceTab({ findingId, findingTitle }: FindingEvidenceTabProps) {
+export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProps) {
     const { user, yetkili } = useAuth();
     const { showToast } = useToast();
     const degerlendirebilir = yetkili('AUDIT:FINDING_SUPERVISE');
@@ -44,6 +44,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
     const [targetEvidenceId, setTargetEvidenceId] = useState<string | null>(null);
 
     // Form States
+    const [dosya, setDosya] = useState<File | null>(null);
     const [ad, setAd] = useState('');
     const [aciklama, setAciklama] = useState('');
     const [kanitTuru, setKanitTuru] = useState('Belge');
@@ -84,38 +85,40 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
     };
 
     const handleAttachEvidence = async () => {
-        if (!ad.trim()) {
-            showToast('Lütfen kanıt adını giriniz.', 'warning');
-            return;
-        }
+        if (!dosya) return;
 
         setIsSubmitting(true);
         try {
-            await auditApi.attachEvidence({
-                kaynakTuru: 'BULGU',
-                kaynakId: findingId,
-                ad: ad.trim(),
+            await auditApi.uploadFindingEvidence(findingId, dosya, {
+                ad: ad.trim() || dosya.name,
                 aciklama: aciklama.trim(),
                 kanitTuru,
                 eldeEdilmeYontemi: eldeEdilmeYontemi.trim(),
                 kaynagi: kaynagi.trim()
             });
 
-            showToast('Kanıt kaydı başarıyla eklendi.', 'success');
+            showToast('Kanıt eklendi.', 'success');
             setShowAddModal(false);
             resetAddForm();
             loadEvidences();
         } catch (error: any) {
-            console.error('Failed to attach evidence:', error);
-            showToast(error.message || 'Kanıt eklenemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Kanıt eklenemedi.'), 'error');
         } finally {
             setIsSubmitting(false);
         }
     };
 
+    const indir = async (ev: { id: string; ad: string }) => {
+        try {
+            await auditApi.downloadEvidence(ev.id, ev.ad);
+        } catch (error) {
+            showToast(getUserErrorMessage(error, 'Dosya indirilemedi.'), 'error');
+        }
+    };
+
     const handleVerify = async (evidenceId: string, yukleyenId: string) => {
         if (user?.id === yukleyenId) {
-            showToast('Kendi yüklediğiniz kanıtı doğrulayamazsınız (Bağımsızlık kuralı).', 'warning');
+            showToast('Kendi yüklediğiniz kanıtı doğrulayamazsınız.', 'warning');
             return;
         }
 
@@ -124,7 +127,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             showToast('Kanıt başarıyla doğrulandı.', 'success');
             loadEvidences();
         } catch (error: any) {
-            showToast(error.message || 'Doğrulama başarısız oldu.', 'error');
+            showToast(getUserErrorMessage(error, 'Doğrulama başarısız oldu.'), 'error');
         }
     };
 
@@ -143,7 +146,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             setGerekce('');
             loadEvidences();
         } catch (error: any) {
-            showToast(error.message || 'İşlem başarısız.', 'error');
+            showToast(getUserErrorMessage(error, 'İşlem başarısız.'), 'error');
         } finally {
             setIsSubmitting(false);
         }
@@ -169,13 +172,14 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             setDocAtifAciklama('');
             loadEvidences();
         } catch (error: any) {
-            showToast(error.message || 'Atıf eklenemedi.', 'error');
+            showToast(getUserErrorMessage(error, 'Atıf eklenemedi.'), 'error');
         } finally {
             setIsSubmitting(false);
         }
     };
 
     const resetAddForm = () => {
+        setDosya(null);
         setAd('');
         setAciklama('');
         setKanitTuru('Belge');
@@ -196,7 +200,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
 
     if (loading) {
         return (
-            <LoadingState message="Kanıt ve doküman izlenebilirlik verileri yükleniyor..." />
+            <LoadingState message="Kanıtlar yükleniyor..." />
         );
     }
 
@@ -209,8 +213,8 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             {/* Header & Actions */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
                 <SectionHeader
-                    title="Kanıt İzlenebilirliği ve Mevzuat Atıfları"
-                    subtitle="İç denetim metodolojisi ve kalite standartları gereği bu bulguya bağlı doğrulama kanıtları ve şirket içi mevzuat doküman atıfları."
+                    title="Kanıtlar ve Mevzuat"
+                    subtitle="Bulguyu destekleyen kanıtlar ve ilgili şirket içi dokümanlar"
                     icon={FileCheck}
                     rightContent={
                         <div className="flex items-center gap-2">
@@ -221,7 +225,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                             )}
                             {ekleyebilir && (
                                 <Button variant="primary" size="sm" onClick={() => setShowAddModal(true)} leftIcon={<Plus size={14} />}>
-                                    Yeni Kanıt Yükle
+                                    Kanıt Ekle
                                 </Button>
                             )}
                         </div>
@@ -234,7 +238,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                 <div className="bg-gradient-to-r from-slate-50 to-blue-50/30 rounded-xl border border-slate-200 p-4 space-y-3">
                     <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                         <Link size={14} className="text-blue-600" />
-                        Atıf Yapılan Şirket İçi Mevzuat Dokümanları ({docReferences.length})
+                        İlgili Şirket İçi Dokümanlar ({docReferences.length})
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {docReferences.map(ref => (
@@ -242,7 +246,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2">
                                         <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">
-                                            {ref.dokuman?.kod || 'KODSUZ'}
+                                            {ref.dokuman?.kod || '-'}
                                         </span>
                                         <span className="font-semibold text-xs text-slate-800">
                                             {ref.dokuman?.ad} (v{ref.dokuman?.versiyon})
@@ -265,12 +269,12 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             <div className="space-y-4">
                 <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                     <ShieldCheck size={16} className="text-teal-600" />
-                    Doğrudan Bulgu Kanıtları ({directEvidences.length})
+                    Bulgu Kanıtları ({directEvidences.length})
                 </h4>
 
                 {directEvidences.length === 0 ? (
                     <div className="p-6 bg-white rounded-xl border border-dashed border-slate-300 text-center text-slate-500 text-xs">
-                        Bu bulguya ait henüz doğrudan kayıtlı bir doğrulama kanıtı bulunmuyor.
+                        Bu bulguya henüz kanıt eklenmedi.
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 gap-3">
@@ -338,6 +342,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                                                 <span className="text-[10px] text-slate-400 block mb-0.5">Yükleyen</span>
                                                 <PersonCell name={ev.yukleyen?.displayName || 'Müfettiş'} title={ev.yukleyen?.title} size="sm" />
                                             </div>
+                                            {ev.dosyaId && <Button size="sm" variant="secondary" leftIcon={<Download size={12} />} onClick={() => indir(ev)}>İndir</Button>}
 
                                             {degerlendirebilir && !ev.gecersizMi && (
                                                 <div className="flex items-center gap-2 mt-1">
@@ -389,14 +394,14 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                 <div className="space-y-4 pt-4 border-t border-slate-200">
                     <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                         <Info size={16} className="text-indigo-600" />
-                        İlişkili Kanıt Zinciri ({programStepEvidences.length + actionEvidences.length})
+                        İlişkili Kanıtlar ({programStepEvidences.length + actionEvidences.length})
                     </h4>
 
                     {/* Program Step Evidences */}
                     {programStepEvidences.length > 0 && (
                         <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
                             <h5 className="text-xs font-bold text-slate-700">
-                                Denetim Programı Test Adımı Kanıtları ({programStepEvidences.length})
+                                Denetim Programı Kanıtları ({programStepEvidences.length})
                             </h5>
                             <div className="space-y-2">
                                 {programStepEvidences.map((ev: any) => (
@@ -440,22 +445,29 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
             <Modal
                 isOpen={showAddModal}
                 onClose={() => setShowAddModal(false)}
-                title="Yeni Kanıt Kaydı Yükle"
+                title="Yeni Kanıt"
                 size="md"
                 footer={
                     <div className="flex justify-end gap-3 w-full">
                         <Button variant="secondary" onClick={() => setShowAddModal(false)}>
                             İptal
                         </Button>
-                        <Button variant="primary" onClick={handleAttachEvidence} disabled={isSubmitting}>
+                        <Button variant="primary" onClick={handleAttachEvidence} disabled={isSubmitting || !dosya}>
                             {isSubmitting ? 'Kaydediliyor...' : 'Kanıtı Kaydet'}
                         </Button>
                     </div>
                 }
             >
                 <div className="space-y-4">
+                    <FileUpload
+                        label="Dosya *"
+                        description="PDF, Word, Excel, görsel, metin ya da ZIP; en fazla 10 MB"
+                        accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.zip"
+                        multiple={false}
+                        onFileSelect={(files) => setDosya(files?.[0] || null)}
+                    />
                     <div>
-                        <FormInput label="Kanıt Adı / Tanımı" required
+                        <FormInput label="Kanıt Adı" helperText="Boş bırakılırsa dosya adı kullanılır"
                             type="text"
                             value={ad}
                             onChange={e => setAd(e.target.value)}

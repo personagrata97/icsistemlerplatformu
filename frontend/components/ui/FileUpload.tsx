@@ -1,6 +1,7 @@
 import FormInput from '@/components/ui/FormInput';
 import React, { useState, useRef } from 'react';
 import { FileUp, X, File, AlertCircle } from 'lucide-react';
+import FieldLabel from './FieldLabel';
 
 interface FileUploadProps {
     onFileSelect: (files: FileList | null) => void;
@@ -113,7 +114,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
     return (
         <div className="w-full">
-            {label && <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">{label}</label>}
+            {label && <FieldLabel label={label} />}
 
             <div
                 className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl transition-all cursor-pointer bg-white

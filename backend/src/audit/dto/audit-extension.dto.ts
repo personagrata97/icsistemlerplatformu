@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsDateString } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsDateString, IsIn } from 'class-validator';
 
 /**
  * Denetim Süresi Uzatma Talebi DTO'su
@@ -30,8 +30,7 @@ export class CreateAuditExtensionDto {
  * Denetim Süresi Uzatma Talep Cevabı DTO'su
  */
 export class HandleAuditExtensionDto {
-    @IsString({ message: 'Durum metin olmalıdır.' })
-    @IsNotEmpty({ message: 'Uzatma talep durumu zorunludur.' })
+    @IsIn(['Onaylandı', 'Reddedildi'], { message: 'Karar "Onaylandı" ya da "Reddedildi" olmalıdır.' })
     status: 'Onaylandı' | 'Reddedildi';
 
     @IsString()

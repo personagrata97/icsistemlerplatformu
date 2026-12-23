@@ -6,6 +6,7 @@ import { AuditService } from './audit.service';
 import { AuditStaffService } from './audit-staff.service';
 import { ReportGeneratorService } from './report-generator.service';
 import { FindingService } from './finding.service';
+import { FindingWorkflowService } from './finding-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
@@ -17,7 +18,7 @@ import { OturumYeterli, RequirePermissions } from '../auth/decorators/permission
 import { Public } from '../auth/decorators/public.decorator';
 import { Throttle } from '@nestjs/throttler';
 import { CreateAuditDto, UpdateAuditDto } from './dto/audit.dto';
-import { CreateFindingDto, UpdateFindingDto } from './dto/finding.dto';
+import { BirimeMesajDto, BulguIslemDto, BulguKanitiDto, CreateFindingDto, SureUzatmaKarariDto, SureUzatmaTalebiDto, UpdateFindingDto } from './dto/finding.dto';
 import { CreateAuditExtensionDto, HandleAuditExtensionDto } from './dto/audit-extension.dto';
 
 import { PartialReportService } from './partial-report.service';
@@ -33,7 +34,8 @@ export class AuditController {
         private readonly findingService: FindingService,
         private readonly trashService: AuditTrashService,
         private readonly auditLogService: AuditLogService,
-        private readonly partialReportService: PartialReportService
+        private readonly partialReportService: PartialReportService,
+        private readonly findingWorkflow: FindingWorkflowService,
     ) { }
 
     private readonly logger = new Logger(AuditController.name);
@@ -348,22 +350,18 @@ export class AuditController {
         return this.findingService.updateFinding(id, data, req.user);
     }
 
-    @Delete('findings/:id')
-    @RequirePermissions('AUDIT:DELETE')
-    async deleteFinding(@Param('id') id: string, @Body() body: { reason?: string, comment?: string }, @Request() req: any) {
-        return this.findingService.deleteFinding(id, req.user, body?.reason, body?.comment);
+    /** Bulguda bu kullanıcının yapabileceği işlemler; ekran düğmeleri bu listeden çizilir. */
+    @Get('findings/:id/workflow')
+    @RequirePermissions('AUDIT:VIEW')
+    async bulguIslemleri(@Param('id') id: string, @Request() req: any) {
+        return this.findingWorkflow.sunulanlar(id, req.user);
     }
 
-    @Post('findings/:id/approve-delete')
-    @RequirePermissions('AUDIT:DELETE_APPROVE')
-    async approveDeleteFinding(@Param('id') id: string, @Request() req: any) {
-        return this.findingService.approveDeleteFinding(id, req.user);
-    }
-
-    @Post('findings/:id/reject-delete')
-    @RequirePermissions('AUDIT:DELETE_APPROVE')
-    async rejectDeleteFinding(@Param('id') id: string, @Request() req: any) {
-        return this.findingService.rejectDeleteFinding(id, req.user);
+    /** İşlemin gerektirdiği yetki ve dört göz denetimi iş akışı servisindedir. */
+    @Post('findings/:id/workflow')
+    @RequirePermissions('AUDIT:VIEW')
+    async bulguIslemiYap(@Param('id') id: string, @Body() body: BulguIslemDto, @Request() req: any) {
+        return this.findingWorkflow.uygula(id, body.islem, body.not, req.user);
     }
 
     @Post('findings/:id/notify')
@@ -374,42 +372,6 @@ export class AuditController {
         @Request() req: any
     ) {
         return this.findingService.notifyFinding(id, body.email, req.user);
-    }
-
-    @Post('findings/:id/submit-to-supervisor')
-    @RequirePermissions('AUDIT:EDIT')
-    async submitToSupervisor(@Param('id') id: string, @Request() req: any) {
-        return this.findingService.submitToSupervisor(id, req.user);
-    }
-
-    @Post('findings/:id/supervisor-approve')
-    @RequirePermissions('AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT')
-    async supervisorApprove(@Param('id') id: string, @Body() body: { note?: string }, @Request() req: any) {
-        return this.findingService.supervisorApprove(id, req.user, body?.note);
-    }
-
-    @Post('findings/:id/supervisor-return')
-    @RequirePermissions('AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT')
-    async supervisorReturn(@Param('id') id: string, @Body() body: { note: string }, @Request() req: any) {
-        return this.findingService.supervisorReturn(id, req.user, body?.note);
-    }
-
-    @Post('findings/:id/submit-to-manager')
-    @RequirePermissions('AUDIT:EDIT')
-    async submitToManager(@Param('id') id: string, @Request() req: any) {
-        return this.findingService.submitToManager(id, req.user);
-    }
-
-    @Post('findings/:id/manager-approve')
-    @RequirePermissions('AUDIT:FINDING_APPROVE')
-    async managerApprove(@Param('id') id: string, @Body() body: { note?: string }, @Request() req: any) {
-        return this.findingService.managerApprove(id, req.user, body?.note);
-    }
-
-    @Post('findings/:id/manager-return')
-    @RequirePermissions('AUDIT:FINDING_APPROVE')
-    async managerReturn(@Param('id') id: string, @Body() body: { note: string }, @Request() req: any) {
-        return this.findingService.managerReturn(id, req.user, body?.note);
     }
 
     @Post('findings/:id/accept-risk')
@@ -435,20 +397,20 @@ export class AuditController {
 
     @Get('extension-requests')
     @RequirePermissions('AUDIT:VIEW')
-    async getExtensionRequests() {
-        return this.findingService.getExtensionRequests();
+    async getExtensionRequests(@Query('findingId') findingId: string, @Request() req: any) {
+        return this.findingService.getExtensionRequests(findingId, req.user);
     }
 
     @Post('extension-requests')
     @RequirePermissions('AUDIT:EDIT')
-    async createExtensionRequest(@Body() data: any, @Request() req: any) {
+    async createExtensionRequest(@Body() data: SureUzatmaTalebiDto, @Request() req: any) {
         return this.findingService.createExtensionRequest(data, req.user);
     }
 
     @Put('extension-requests/:id/status')
     @RequirePermissions('AUDIT:FINDING_APPROVE')
-    async handleExtensionRequest(@Param('id') id: string, @Body() data: { status: string, notes: string }, @Request() req: any) {
-        return this.findingService.handleExtensionRequest(id, data.status, data.notes, req.user);
+    async handleExtensionRequest(@Param('id') id: string, @Body() data: SureUzatmaKarariDto, @Request() req: any) {
+        return this.findingService.handleExtensionRequest(id, data.status, data.notes ?? '', req.user);
     }
 
     // STAFF
@@ -594,37 +556,6 @@ export class AuditController {
     @RequirePermissions('AUDIT:STAFF_MANAGE')
     async deleteEducation(@Param('id') id: string, @Request() req: any) { return this.auditService.deleteEducation(id, req.user); }
 
-    // FOLLOW UP
-    @Get('follow-ups')
-    @RequirePermissions('AUDIT:VIEW')
-    async getFollowUps(@Request() req: any) {
-        return this.auditService.getFollowUps(req.user);
-    }
-    @Post('follow-ups')
-    @RequirePermissions('AUDIT:EDIT')
-    async createFollowUp(@Body() data: any) { return this.auditService.createFollowUp(data); }
-    @Put('follow-ups/:id')
-    @RequirePermissions('AUDIT:EDIT')
-    async updateFollowUp(@Param('id') id: string, @Body() data: any) { return this.auditService.updateFollowUp(id, data); }
-
-    // CONCILIATION
-    @Get('conciliations')
-    @RequirePermissions('AUDIT:VIEW')
-    async getConciliations(@Request() req: any) {
-        return this.auditService.getConciliations(req.user);
-    }
-    @Post('conciliations')
-    @RequirePermissions('AUDIT:EDIT')
-    async createConciliation(@Body() data: any) { return this.auditService.createConciliation(data); }
-
-    @Put('conciliations/:id')
-    @RequirePermissions('AUDIT:EDIT')
-    async updateConciliation(@Param('id') id: string, @Body() data: any) { return this.auditService.updateConciliation(id, data); }
-
-    @Delete('conciliations/:id')
-    @RequirePermissions('AUDIT:EDIT')
-    async deleteConciliation(@Param('id') id: string) { return this.auditService.deleteConciliation(id); }
-
     // WORKPAPERS (File Upload)
     @Post('audits/:id/workpapers')
     @RequirePermissions('AUDIT:EDIT')
@@ -671,30 +602,8 @@ export class AuditController {
             callback(null, true);
         }
     }))
-    async uploadFindingEvidence(@Param('id') id: string, @UploadedFile(new ParseFilePipeBuilder().addMaxSizeValidator({ maxSize: 10 * 1024 * 1024 }).build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY })) file: any, @Request() req: any) {
-        return this.auditService.uploadFindingEvidence(id, file, req.user);
-    }
-
-    @Get('findings/:id/evidence/:filename')
-    @RequirePermissions('AUDIT:VIEW')
-    async getFindingEvidence(@Param('id') id: string, @Param('filename') filename: string, @Res() res: Response) {
-        const filePath = await this.auditService.getFindingEvidencePath(id, filename);
-        res.setHeader('Content-Disposition', buildContentDisposition(path.basename(filePath), 'attachment'));
-        res.sendFile(filePath);
-    }
-
-    @Post('findings/:id/conciliation-evidence')
-    @RequirePermissions('AUDIT:EDIT')
-    @UseInterceptors(FileInterceptor('file', {
-        limits: { fileSize: 25 * 1024 * 1024 },
-        fileFilter: (req: any, file: any, callback: any) => {
-            const allowed = /\.(pdf|docx|doc|xlsx|xls|png|jpg|jpeg|txt|csv|zip)$/i;
-            if (!file.originalname.match(allowed)) return callback(new Error('İzin verilmeyen dosya biçimi!'), false);
-            callback(null, true);
-        }
-    }))
-    async uploadConciliationEvidence(@Param('id') id: string, @UploadedFile(new ParseFilePipeBuilder().addMaxSizeValidator({ maxSize: 10 * 1024 * 1024 }).build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY })) file: any, @Request() req: any) {
-        return this.auditService.uploadConciliationEvidence(id, file, req.user);
+    async uploadFindingEvidence(@Param('id') id: string, @Body() bilgi: BulguKanitiDto, @UploadedFile(new ParseFilePipeBuilder().addMaxSizeValidator({ maxSize: 10 * 1024 * 1024 }).build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY })) file: any, @Request() req: any) {
+        return this.findingService.uploadEvidence(id, file, bilgi, req.user);
     }
 
     // TRASH (Çöp Kutusu)
@@ -712,14 +621,14 @@ export class AuditController {
 
     @Post('trash/audits/:id/restore')
     @RequirePermissions('AUDIT:DELETE_APPROVE')
-    async restoreAudit(@Param('id') id: string) {
-        return this.trashService.restoreAudit(id);
+    async restoreAudit(@Param('id') id: string, @Request() req: any) {
+        return this.trashService.restoreAudit(id, req.user);
     }
 
     @Post('trash/findings/:id/restore')
     @RequirePermissions('AUDIT:DELETE_APPROVE')
-    async restoreFinding(@Param('id') id: string) {
-        return this.trashService.restoreFinding(id);
+    async restoreFinding(@Param('id') id: string, @Request() req: any) {
+        return this.trashService.restoreFinding(id, req.user);
     }
 
     @Delete('trash/audits/:id/permanent')
@@ -919,14 +828,14 @@ export class AuditController {
     // ITERATIVE CONCILIATION
     @Get('findings/:findingId/conciliation-messages')
     @RequirePermissions('AUDIT:VIEW')
-    async getConciliationMessages(@Param('findingId') findingId: string) {
-        return this.findingService.getConciliationMessages(findingId);
+    async getConciliationMessages(@Param('findingId') findingId: string, @Request() req: any) {
+        return this.findingService.getConciliationMessages(findingId, req.user);
     }
 
     @Post('findings/:findingId/conciliation-messages')
     @RequirePermissions('AUDIT:EDIT')
-    async addConciliationMessage(@Param('findingId') findingId: string, @Body() data: any, @Req() req: any) {
-        return this.findingService.addConciliationMessage(findingId, data, req.user);
+    async addConciliationMessage(@Param('findingId') findingId: string, @Body() data: BirimeMesajDto, @Req() req: any) {
+        return this.findingService.addConciliationMessage(findingId, data.message, req.user);
     }
 
     // ==========================================

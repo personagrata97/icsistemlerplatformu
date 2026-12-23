@@ -1,4 +1,5 @@
-import { IsString, IsNotEmpty, IsOptional, IsBoolean, IsNumber, IsArray } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsBoolean, IsArray, IsIn, IsISO8601, MaxLength, MinLength } from 'class-validator';
+import { BULGU_ISLEMLERI, BulguIslemi } from '../finding-workflow';
 
 /**
  * Bulgu Oluşturma DTO'su
@@ -7,10 +8,6 @@ export class CreateFindingDto {
     @IsString()
     @IsNotEmpty({ message: 'Denetim ID zorunludur.' })
     auditId: string;
-
-    @IsString()
-    @IsOptional()
-    code?: string;
 
     @IsString()
     @IsNotEmpty({ message: 'Bulgu başlığı zorunludur.' })
@@ -26,15 +23,7 @@ export class CreateFindingDto {
 
     @IsString()
     @IsOptional()
-    effect?: string;
-
-    @IsString()
-    @IsOptional()
     risk?: string;
-
-    @IsString()
-    @IsOptional()
-    status?: string;
 
     @IsString()
     @IsOptional()
@@ -46,14 +35,6 @@ export class CreateFindingDto {
     @IsString()
     @IsOptional()
     rootCause?: string;
-
-    @IsString()
-    @IsOptional()
-    rootCauseCategory?: string;
-
-    @IsString()
-    @IsOptional()
-    rootCauseSubCategory?: string;
 
     @IsString()
     @IsOptional()
@@ -70,14 +51,6 @@ export class CreateFindingDto {
     @IsString()
     @IsOptional()
     assignedUserId?: string;
-
-    @IsString()
-    @IsOptional()
-    responsiblePersonId?: string;
-
-    @IsString()
-    @IsOptional()
-    evidence?: string;
 
     @IsString()
     @IsOptional()
@@ -112,22 +85,6 @@ export class CreateFindingDto {
 
     @IsBoolean()
     @IsOptional()
-    isAgreed?: boolean;
-
-    @IsString()
-    @IsOptional()
-    disagreementReason?: string;
-
-    @IsString()
-    @IsOptional()
-    finalInspectorOpinion?: string;
-
-    @IsString()
-    @IsOptional()
-    closingRemarks?: string;
-
-    @IsBoolean()
-    @IsOptional()
     isRecurring?: boolean;
 
     @IsBoolean()
@@ -146,6 +103,11 @@ export class CreateFindingDto {
     @IsOptional()
     recurringNote?: string;
 
+    /** Bulgu denetim bitmeden giderildi; onaydan sonra tebliğ edilmeden sonuçlanır. */
+    @IsBoolean()
+    @IsOptional()
+    resolvedDuringAudit?: boolean;
+
     @IsBoolean()
     @IsOptional()
     regulatoryRisk?: boolean;
@@ -158,8 +120,17 @@ export class CreateFindingDto {
     @IsOptional()
     confidentialityNote?: string;
 
+    @IsString()
+    @IsOptional()
+    effect?: string;
+
+    @IsString()
+    @IsOptional()
+    solutionCategory?: string;
+
     @IsOptional()
     @IsArray()
+    @IsString({ each: true })
     tags?: string[];
 
     @IsOptional()
@@ -177,10 +148,6 @@ export class UpdateFindingDto {
 
     @IsString()
     @IsOptional()
-    code?: string;
-
-    @IsString()
-    @IsOptional()
     title?: string;
 
     @IsString()
@@ -193,15 +160,7 @@ export class UpdateFindingDto {
 
     @IsString()
     @IsOptional()
-    effect?: string;
-
-    @IsString()
-    @IsOptional()
     risk?: string;
-
-    @IsString()
-    @IsOptional()
-    status?: string;
 
     @IsString()
     @IsOptional()
@@ -213,14 +172,6 @@ export class UpdateFindingDto {
     @IsString()
     @IsOptional()
     rootCause?: string;
-
-    @IsString()
-    @IsOptional()
-    rootCauseCategory?: string;
-
-    @IsString()
-    @IsOptional()
-    rootCauseSubCategory?: string;
 
     @IsString()
     @IsOptional()
@@ -237,38 +188,6 @@ export class UpdateFindingDto {
     @IsString()
     @IsOptional()
     assignedUserId?: string;
-
-    @IsString()
-    @IsOptional()
-    responsiblePersonId?: string;
-
-    @IsString()
-    @IsOptional()
-    evidence?: string;
-
-    @IsString()
-    @IsOptional()
-    response?: string;
-
-    @IsString()
-    @IsOptional()
-    departmentResponse?: string;
-
-    @IsString()
-    @IsOptional()
-    responseDate?: string;
-
-    @IsString()
-    @IsOptional()
-    notificationDate?: string;
-
-    @IsString()
-    @IsOptional()
-    lastEditedAt?: string;
-
-    @IsString()
-    @IsOptional()
-    verificationNote?: string;
 
     @IsString()
     @IsOptional()
@@ -303,30 +222,6 @@ export class UpdateFindingDto {
 
     @IsBoolean()
     @IsOptional()
-    isAgreed?: boolean;
-
-    @IsString()
-    @IsOptional()
-    disagreementReason?: string;
-
-    @IsString()
-    @IsOptional()
-    finalInspectorOpinion?: string;
-
-    @IsString()
-    @IsOptional()
-    closingRemarks?: string;
-
-    @IsBoolean()
-    @IsOptional()
-    isRiskAccepted?: boolean;
-
-    @IsString()
-    @IsOptional()
-    riskAcceptanceJustification?: string;
-
-    @IsBoolean()
-    @IsOptional()
     isRecurring?: boolean;
 
     @IsBoolean()
@@ -345,6 +240,11 @@ export class UpdateFindingDto {
     @IsOptional()
     recurringNote?: string;
 
+    /** Bulgu denetim bitmeden giderildi; onaydan sonra tebliğ edilmeden sonuçlanır. */
+    @IsBoolean()
+    @IsOptional()
+    resolvedDuringAudit?: boolean;
+
     @IsBoolean()
     @IsOptional()
     regulatoryRisk?: boolean;
@@ -357,11 +257,85 @@ export class UpdateFindingDto {
     @IsOptional()
     confidentialityNote?: string;
 
+    @IsString()
+    @IsOptional()
+    effect?: string;
+
+    @IsString()
+    @IsOptional()
+    solutionCategory?: string;
+
     @IsOptional()
     @IsArray()
+    @IsString({ each: true })
     tags?: string[];
 
     @IsOptional()
     @IsArray()
     actions?: any[];
+}
+
+export class BulguIslemDto {
+    @IsIn(Object.keys(BULGU_ISLEMLERI), { message: 'Tanımsız işlem.' })
+    islem: BulguIslemi;
+
+    @IsString()
+    @IsOptional()
+    @MaxLength(4000, { message: 'Not en fazla 4000 karakter olabilir.' })
+    not?: string;
+}
+
+export class BulguKanitiDto {
+    @IsString()
+    @IsOptional()
+    @MaxLength(200, { message: 'Kanıt adı en fazla 200 karakter olabilir.' })
+    ad?: string;
+
+    @IsString()
+    @IsOptional()
+    aciklama?: string;
+
+    @IsIn(['Belge', 'Ekran Görüntüsü', 'Sistem Çıktısı', 'Mülakat Notu', 'Fotoğraf', 'Video'], { message: 'Geçersiz kanıt türü.' })
+    @IsOptional()
+    kanitTuru?: string;
+
+    @IsString()
+    @IsOptional()
+    eldeEdilmeYontemi?: string;
+
+    @IsString()
+    @IsOptional()
+    kaynagi?: string;
+}
+
+export class SureUzatmaTalebiDto {
+    @IsString()
+    findingId: string;
+
+    @IsISO8601({}, { message: 'Yeni termin tarihi geçersiz.' })
+    requestedDeadline: string;
+
+    @IsString()
+    @MinLength(20, { message: 'Uzatma gerekçesi en az 20 karakter olmalıdır.' })
+    reason: string;
+
+    @IsBoolean()
+    @IsOptional()
+    gmyOnayi?: boolean;
+}
+
+export class SureUzatmaKarariDto {
+    @IsIn(['Onaylandı', 'Reddedildi'], { message: 'Karar "Onaylandı" ya da "Reddedildi" olmalıdır.' })
+    status: 'Onaylandı' | 'Reddedildi';
+
+    @IsString()
+    @IsOptional()
+    notes?: string;
+}
+
+export class BirimeMesajDto {
+    @IsString()
+    @IsNotEmpty({ message: 'Mesaj boş olamaz.' })
+    @MaxLength(4000, { message: 'Mesaj en fazla 4000 karakter olabilir.' })
+    message: string;
 }

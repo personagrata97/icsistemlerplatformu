@@ -3,6 +3,7 @@ import { clsx } from 'clsx';
 import { AlertCircle } from 'lucide-react';
 import DatePicker from './DatePicker';
 import { splitFormClasses } from '@/lib/form-class-utils';
+import FieldLabel from './FieldLabel';
 
 export interface FormInputProps extends InputHTMLAttributes<HTMLInputElement> {
     label?: string;
@@ -40,19 +41,7 @@ const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
         return (
             <div className={clsx('flex flex-col', fullWidth ? 'w-full' : '', wrapperClass)}>
                 {label && (
-                    <label
-                        htmlFor={inputId}
-                        title={label}
-                        className={clsx(
-                            'block text-xs font-semibold leading-5 min-h-[20px] mb-1.5',
-                            error ? 'text-rose-600' : 'text-slate-700'
-                        )}
-                    >
-                        {label}
-                        {required && !label.trim().endsWith('*') && (
-                            <span className="text-rose-500 ml-0.5">*</span>
-                        )}
-                    </label>
+                    <FieldLabel htmlFor={inputId} label={label} required={required} error={!!error} />
                 )}
 
                 <div className="relative flex items-center w-full">

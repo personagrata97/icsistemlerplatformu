@@ -399,7 +399,7 @@ function EnhancedDueDiligencePageContent() {
                 />
             </div>
 
-            {/* Karara Bağlanan EDD Kayıtları & 4-Göz Üst Onay Akışı */}
+            {/* Karara Bağlanan EDD Kayıtları ve üst onayları */}
             <div className="space-y-3 pt-2">
                 <h3 className="text-sm font-bold text-slate-800">Kayıtlı EDD Kararları & Üst Onay Takibi ({eddRecords.length})</h3>
                 <DataTable
@@ -466,7 +466,7 @@ function EnhancedDueDiligencePageContent() {
                                     return <span className="text-xs text-slate-400">-</span>;
                                 }
                                 if (isSelf) {
-                                    return <span className="text-[11px] text-amber-700 font-medium">4-Göz Bekleniyor</span>;
+                                    return <span className="text-[11px] text-amber-700 font-medium">Üst onay bekliyor</span>;
                                 }
                                 return (
                                     <Button size="sm" variant="primary" onClick={() => { setSelectedEddForApproval(item); setApprovalNote(''); }}>
@@ -729,7 +729,7 @@ function EnhancedDueDiligencePageContent() {
                 </Modal>
             )}
 
-            {/* EDD Üst Onay Modalı (4-Göz İlkesi) */}
+            {/* EDD Üst Onay Modalı */}
             {selectedEddForApproval && (
                 <Modal
                     isOpen={!!selectedEddForApproval}

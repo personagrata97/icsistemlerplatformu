@@ -1,4 +1,5 @@
 import { Injectable, ForbiddenException, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
+import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
@@ -316,15 +317,11 @@ export class WorkpaperService {
             throw new ConflictException('Düzenleme kilidi bulunan bir çalışma kağıdı gözden geçirilemez. Önce kilidi kaldırılmalıdır.');
         }
 
-        const enforceFourEyes = getActiveGovernanceConfig().workflow.enforceFourEyesOnApprovals;
-
         if (role === 'REVIEWER') {
             if (wp.status !== 'Taslak' && wp.status !== 'Revizyon Bekliyor') {
                 throw new BadRequestException(`Gözden geçirme yalnızca "Taslak" veya "Revizyon Bekliyor" durumundaki çalışma kağıtlarına yapılabilir. Mevcut durum: ${wp.status}`);
             }
-            if (enforceFourEyes && wp.preparerId && wp.preparerId === userId) {
-                throw new ForbiddenException('Çalışma kağıdını hazırlayan müfettiş kendi çalışma kağıdını gözden geçiremez (4 Göz İlkesi).');
-            }
+            farkliKisiOlmali([wp.preparerId], userId, 'Kendi hazırladığınız çalışma kâğıdını gözden geçiremezsiniz.');
             const updated = await this.prisma.auditWorkpaper.update({
                 where: { id },
                 data: {
@@ -338,8 +335,8 @@ export class WorkpaperService {
                 await this.prisma.notification.create({
                     data: {
                         userId: wp.audit.supervisorId,
-                        title: 'Süpervizör Onayı Bekleyen Çalışma Kağıdı',
-                        description: `"${wp.title}" çalışma kağıdı gözden geçirildi ve nihai süpervizör onayınızı bekliyor.`,
+                        title: 'Gözetim Onayı Bekleyen Çalışma Kâğıdı',
+                        description: `"${wp.title}" çalışma kâğıdı gözden geçirildi, gözetim onayınızı bekliyor.`,
                         type: 'info',
                         category: 'Çalışma Kağıdı',
                         module: 'audit',
@@ -352,22 +349,18 @@ export class WorkpaperService {
 
         if (role === 'SUPERVISOR') {
             if (!this.hasSupervisorOrManagerRole(user, wp.audit?.supervisorId)) {
-                throw new ForbiddenException('Çalışma kağıdına Süpervizör onayı yalnızca denetimin Gözetim Sorumlusu veya Kurul Yöneticisi tarafından verilebilir.');
+                throw new ForbiddenException('Çalışma kâğıdına gözetim onayını yalnızca denetimin gözetim sorumlusu ya da müdür verebilir.');
             }
             const activeTeamCount = wp.auditId
                 ? await this.prisma.auditTeamMember.count({ where: { auditId: wp.auditId, aktif: true } })
                 : 0;
             // 2 kişilik denetim ekiplerinde (1 Müfettiş + 1 Gözetim Sorumlusu) Gözetim Sorumlusu doğrudan veya inceleme sonrası onaylayabilir
             if (wp.status !== 'Gözden Geçirildi' && !(activeTeamCount <= 2 && wp.status === 'Taslak')) {
-                throw new BadRequestException('Gözetim sorumlusu onayı yalnızca gözden geçirme tamamlanmış çalışma kağıtlarına yapılabilir. Önce gözden geçirme (REVIEWER) imzası gereklidir.');
+                throw new BadRequestException('Gözetim onayından önce çalışma kâğıdının gözden geçirilmesi gerekir.');
             }
-            if (enforceFourEyes) {
-                if (wp.preparerId === userId) {
-                    throw new ForbiddenException('Çalışma kağıdını hazırlayan kişi kendi çalışma kağıdına Süpervizör onayı veremez (4 Göz İlkesi).');
-                }
-                if (activeTeamCount >= 3 && wp.reviewerId === userId) {
-                    throw new ForbiddenException('3 veya daha fazla üyeli denetim ekiplerinde gözden geçiren (Reviewer) ile onaylayan (Süpervizör) aynı kişi olamaz.');
-                }
+            farkliKisiOlmali([wp.preparerId], userId, 'Kendi hazırladığınız çalışma kâğıdına gözetim onayı veremezsiniz.');
+            if (activeTeamCount >= 3) {
+                farkliKisiOlmali([wp.reviewerId], userId, 'Üç ve daha fazla kişilik ekiplerde gözden geçirdiğiniz çalışma kâğıdına ayrıca gözetim onayı veremezsiniz.');
             }
             const updated = await this.prisma.auditWorkpaper.update({
                 where: { id },
@@ -384,7 +377,7 @@ export class WorkpaperService {
                     data: {
                         userId: wp.preparerId,
                         title: 'Çalışma Kağıdınız Onaylandı',
-                        description: `"${wp.title}" çalışma kağıdı süpervizör onayından geçti.`,
+                        description: `"${wp.title}" çalışma kâğıdı gözetim onayından geçti.`,
                         type: 'success',
                         category: 'Çalışma Kağıdı',
                         module: 'audit',
@@ -416,9 +409,7 @@ export class WorkpaperService {
             throw new ForbiddenException('Onaylanmış çalışma kâğıdı üzerinde revizyon talebi açılamaz.');
         }
 
-        if (getActiveGovernanceConfig().workflow.enforceFourEyesOnApprovals && wp.preparerId === reviewerId && !this.hasSupervisorOrManagerRole(user, wp.audit?.supervisorId)) {
-            throw new ForbiddenException('Hazırlayan kişi kendi çalışma kağıdı üzerinden revizyon talebi oluşturamaz.');
-        }
+        farkliKisiOlmali([wp.preparerId], reviewerId, 'Kendi hazırladığınız çalışma kâğıdı için revizyon isteyemezsiniz.');
 
         const reviewerRecord = await this.prisma.user.findUnique({
             where: { id: reviewerId },

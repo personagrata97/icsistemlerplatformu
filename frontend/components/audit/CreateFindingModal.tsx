@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { X, Save, Paperclip, Plus, Trash2, Info, AlertCircle, CheckCircle2, MessageSquare, ClipboardCheck, FileText, Loader2, ChevronDown, HelpCircle, Link2, Lightbulb, Shield, Activity, CheckCircle, Check, RefreshCw, AlertTriangle } from 'lucide-react';
-import ActionList from './ActionList';
+import { X, Save, Paperclip, Trash2, Info, AlertCircle, CheckCircle2, FileText, Lightbulb, Check, RefreshCw, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import Switch from '@/components/ui/Switch';
-import { auditApi, Audit, Finding, Process, Risk, Control, CreateFindingDto, SavingsFinanceRule } from '@/lib/audit-api';
+import { auditApi, Audit, Finding, Process, Risk, Control, CreateFindingDto, SavingsFinanceRule, Workpaper } from '@/lib/audit-api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
+import FieldLabel from '@/components/ui/FieldLabel';
 import FormTextarea from '@/components/ui/FormTextarea';
 import DatePicker from '@/components/ui/DatePicker';
 import MoneyInput from '@/components/ui/MoneyInput';
@@ -16,7 +16,8 @@ import Tooltip from '@/components/ui/Tooltip';
 import SectionCard from '@/components/ui/SectionCard';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { SOLUTION_CATEGORIES, MAX_DAYS_MATRIX, checkDueDateCompliance } from '@/lib/finding-policy';
-import { getRiskTextColor } from '@/lib/risk-colors';
+import { formatDate } from '@/lib/audit-utils';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface CreateFindingModalProps {
     isOpen: boolean;
@@ -33,14 +34,40 @@ const RISK_CATEGORIES = [
     'Sızma Testi', 'İş Sürekliliği', 'Diğer'
 ];
 
+const KART_RENGI = {
+    red: { kutu: 'bg-red-50/80 border-red-200', ikon: 'bg-red-100 text-red-600', ad: 'text-red-700', isaret: 'bg-red-500 border-red-500' },
+    teal: { kutu: 'bg-teal-50/80 border-teal-200', ikon: 'bg-teal-100 text-teal-600', ad: 'text-teal-700', isaret: 'bg-teal-500 border-teal-500' },
+    primary: { kutu: 'bg-primary/5 border-primary', ikon: 'bg-primary text-white', ad: 'text-primary', isaret: 'bg-primary border-primary' },
+};
+
+function SecimKarti({ ad, aciklama, Ikon, renk, secili, onDegis }: {
+    ad: string; aciklama: string; Ikon: React.ElementType; renk: keyof typeof KART_RENGI; secili: boolean; onDegis: (secili: boolean) => void;
+}) {
+    const r = KART_RENGI[renk];
+    return (
+        <button
+            type="button" role="checkbox" aria-checked={secili} onClick={() => onDegis(!secili)}
+            className={`w-full self-end flex items-center gap-3 p-2 rounded-xl border text-left transition-colors min-h-[46px] ${secili ? r.kutu : 'bg-white border-gray-300 hover:bg-gray-50'}`}
+        >
+            <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${secili ? r.ikon : 'bg-gray-100 text-gray-500'}`}><Ikon size={18} /></span>
+            <span className="flex-1 min-w-0">
+                <span className={`block text-xs font-bold ${secili ? r.ad : 'text-gray-800'}`}>{ad}</span>
+                <span className="block text-[11px] text-gray-600 leading-tight mt-0.5 font-medium">{aciklama}</span>
+            </span>
+            <span className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${secili ? r.isaret : 'border-gray-300'}`}>
+                {secili && <Check size={12} className="text-white" />}
+            </span>
+        </button>
+    );
+}
+
 const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose, onSuccess, preSelectedAuditId, editFindingId, initialFinding }) => {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(false);
     const [audits, setAudits] = useState<Audit[]>([]);
     const [allFindings, setAllFindings] = useState<Finding[]>([]);
-    const [similarFindings, setSimilarFindings] = useState<Finding[]>([]);
     const [inspectorFiles, setInspectorFiles] = useState<File[]>([]);
-    const [unitFiles, setUnitFiles] = useState<File[]>([]);
+    const [calismaKagitlari, setCalismaKagitlari] = useState<Workpaper[]>([]);
 
     // RCM Entegrasyonu Eyaleti
     const [processes, setProcesses] = useState<Process[]>([]);
@@ -57,7 +84,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
     const [form, setForm] = useState({
         auditId: '',
-        findingCode: '',
         title: '',
         risk: 'Orta',
         categories: [] as string[],
@@ -68,18 +94,12 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         effect: '',
         inspectorRecommendation: '',
         dueDate: '',
-        isAgreed: null as boolean | null,
-        disagreementReason: '',
-        actionPlan: '',
-        actions: [] as Array<{ id: string; action: string; dueDate: string; responsible: string }>,
-        finalInspectorOpinion: '',
         // Professional Audit Features
         isRepeatFinding: false,
         relatedFindingId: '',
         tags: [] as string[],
         workingPaperRef: '',
         otherDescription: '', // For 'Diğer' category
-        isAgreedPre: false, // Fast-Track Mutabakat
         resolvedDuringAudit: false, // Denetim Esnasında Giderildi
         // RCM Entegrasyonu Verisi
         processId: '',
@@ -102,9 +122,8 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
             if (editFindingId && initialFinding) {
                 setForm({
                     auditId: String(initialFinding.auditId),
-                    findingCode: initialFinding.code || '',
                     title: initialFinding.title || '',
-                    risk: initialFinding.riskLevel || 'Orta',
+                    risk: initialFinding.riskLevel || initialFinding.risk || 'Orta',
                     categories: Array.isArray(initialFinding.category)
                         ? initialFinding.category
                         : (typeof initialFinding.category === 'string' && initialFinding.category.trim()
@@ -113,7 +132,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     solutionCategory: initialFinding.solutionCategory || '',
                     criteria: initialFinding.criteria || '',
                     content: initialFinding.description || '',
-                    rootCause: initialFinding.rootCause || '',
+                    rootCause: initialFinding.rootCause?.startsWith('Diğer: ') ? 'Diğer' : initialFinding.rootCause || '',
                     effect: initialFinding.effect || '',
                     inspectorRecommendation: initialFinding.recommendation || '',
                     dueDate: initialFinding.dueDate
@@ -121,23 +140,17 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             ? initialFinding.dueDate.split('T')[0]
                             : new Date(initialFinding.dueDate).toISOString().split('T')[0])
                         : '',
-                    isAgreed: initialFinding.isAgreed,
-                    disagreementReason: initialFinding.disagreementReason || '',
-                    actionPlan: initialFinding.actionPlan || '',
-                    actions: initialFinding.actions || [],
-                    finalInspectorOpinion: initialFinding.finalInspectorOpinion || '',
                     // Professional Audit Features
-                    isRepeatFinding: initialFinding.isRepeatFinding || false,
-                    relatedFindingId: initialFinding.relatedFindingId || '',
+                    isRepeatFinding: initialFinding.isRecurring || false,
+                    relatedFindingId: initialFinding.recurringFindingId || '',
                     tags: initialFinding.tags || [],
-                    workingPaperRef: initialFinding.workingPaperRef || '',
-                    otherDescription: initialFinding.otherDescription || '',
-                    isAgreedPre: false, // Default false on edit unless we want to load it
+                    workingPaperRef: initialFinding.workpaperId || '',
+                    otherDescription: initialFinding.rootCause?.startsWith('Diğer: ') ? initialFinding.rootCause.slice(7) : '',
                     // RCM Entegrasyonu Kontrolü
                     processId: initialFinding.processId || '',
                     riskId: initialFinding.riskId || '',
                     controlId: initialFinding.controlId || '',
-                    financialImpact: initialFinding.financialImpact || '',
+                    financialImpact: initialFinding.financialImpact != null ? String(initialFinding.financialImpact) : '',
                     regulatoryRisk: initialFinding.regulatoryRisk || false,
                     // Sorumlu Müfettiş
                     assignedUserId: initialFinding.assignedUserId || '',
@@ -152,7 +165,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         } else {
             setForm({
                 auditId: '',
-                findingCode: '',
                 title: '',
                 risk: 'Orta',
                 categories: [],
@@ -163,18 +175,12 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 effect: '',
                 inspectorRecommendation: '',
                 dueDate: '',
-                isAgreed: null,
-                disagreementReason: '',
-                actionPlan: '',
-                actions: [],
-                finalInspectorOpinion: '',
                 // Professional Audit Features
                 isRepeatFinding: false,
                 relatedFindingId: '',
                 tags: [],
                 workingPaperRef: '',
                 otherDescription: '',
-                isAgreedPre: false,
                 resolvedDuringAudit: false,
                 // RCM Integration
                 processId: '',
@@ -189,80 +195,9 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 auditTestId: ''
             });
             setInspectorFiles([]);
-            setUnitFiles([]);
+            setSelectedRuleId('');
         }
     }, [isOpen, preSelectedAuditId, editFindingId, initialFinding]);
-
-    useEffect(() => {
-        const generateCode = async () => {
-            const safeAudits = Array.isArray(audits) ? audits : [];
-            const safeFindings = Array.isArray(allFindings) ? allFindings : [];
-            if (form.auditId && safeAudits.length > 0) {
-                const selectedAudit = safeAudits.find(a => String(a.id) === String(form.auditId));
-
-                // Only generate if we don't have a code or if it's a new finding (not editing an existing one with a code)
-                // If editing, we generally keep the code, unless user cleared it.
-                if (selectedAudit && (!form.findingCode || !editFindingId)) {
-                    try {
-                        // 1. Get Unit Code
-                        let unitCode = 'GEN'; // Default
-                        if (selectedAudit.unit) {
-                            // Try to get a code from unit name (e.g., "Operasyon" -> "OPR", "Bilgi Teknolojileri" -> "BT")
-                            const name = selectedAudit.unit.name || '';
-                            if (name.length >= 3) {
-                                unitCode = name.substring(0, 3).toUpperCase();
-                                // Custom mappings could go here (e.g. if name is "İnsan Kaynakları" -> "IK")
-                                const customMap: Record<string, string> = {
-                                    'İnsan Kaynakları': 'IK',
-                                    'Bilgi Teknolojileri': 'BT',
-                                    'İç Denetim': 'ID',
-                                    'Risk Yönetimi': 'RY'
-                                };
-                                if (customMap[name]) unitCode = customMap[name];
-                            }
-                        }
-
-                        // 2. Get Year
-                        const year = new Date().getFullYear();
-
-                        // 3. Get Sequence
-                        // Use the already-loaded allFindings state, which has proper Finding[] type
-                        const relevantFindings = safeFindings.filter((f: Finding) =>
-                            String(f.auditId) === String(form.auditId) &&
-                            f.code && f.code.startsWith(`${unitCode}-${year}`)
-                        );
-
-                        // Parse existing codes to find max sequence
-                        let maxSeq = 0;
-                        relevantFindings.forEach((f: Finding) => {
-                            const parts = (f.code || '').split('-');
-                            if (parts.length === 3) {
-                                const seq = parseInt(parts[2]);
-                                if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
-                            }
-                        });
-
-                        const nextSeq = (maxSeq + 1).toString().padStart(3, '0');
-
-                        setForm(prev => ({
-                            ...prev,
-                            findingCode: `${unitCode}-${year}-${nextSeq}`
-                        }));
-
-                    } catch (error) {
-                        console.error('Error generating finding code:', error);
-                        // Fallback
-                        setForm(prev => ({
-                            ...prev,
-                            findingCode: `BUL-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000)}`
-                        }));
-                    }
-                }
-            }
-        };
-
-        generateCode();
-    }, [form.auditId, audits, allFindings]);
 
     const extractArray = <T,>(data: any): T[] => {
         if (Array.isArray(data)) return data;
@@ -366,47 +301,16 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         loadControls();
     }, [form.riskId]);
 
-    // Removed Smart Similarity Detection as requested
+    useEffect(() => {
+        if (!isOpen || !form.auditId) { setCalismaKagitlari([]); return; }
+        let gecerli = true;
+        auditApi.getWorkpapers(form.auditId)
+            .then(k => { if (gecerli) setCalismaKagitlari(extractArray<Workpaper>(k)); })
+            .catch(() => { if (gecerli) setCalismaKagitlari([]); });
+        return () => { gecerli = false; };
+    }, [isOpen, form.auditId]);
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, target: 'inspector' | 'unit') => {
-        if (e.target.files) {
-            const newFiles = Array.from(e.target.files);
-            if (target === 'inspector') {
-                setInspectorFiles(prev => [...prev, ...newFiles]);
-            } else if (target === 'unit') {
-                setUnitFiles(prev => [...prev, ...newFiles]);
-            }
-        }
-    };
-
-    const removeFile = (idx: number, target: 'inspector' | 'unit') => {
-        if (target === 'inspector') {
-            setInspectorFiles(prev => prev.filter((_: File, i: number) => i !== idx));
-        } else if (target === 'unit') {
-            setUnitFiles(prev => prev.filter((_: File, i: number) => i !== idx));
-        }
-    };
-
-    const addAction = () => {
-        setForm(prev => ({
-            ...prev,
-            actions: [...prev.actions, { id: Date.now().toString(), action: '', dueDate: '', responsible: '' }]
-        }));
-    };
-
-    const removeAction = (id: string) => {
-        setForm(prev => ({
-            ...prev,
-            actions: prev.actions.filter(a => a.id !== id)
-        }));
-    };
-
-    const updateAction = (id: string, field: string, value: string) => {
-        setForm(prev => ({
-            ...prev,
-            actions: prev.actions.map(a => a.id === id ? { ...a, [field]: value } : a)
-        }));
-    };
+    const removeFile = (idx: number) => setInspectorFiles(prev => prev.filter((_, i) => i !== idx));
 
     const handleCategoryToggle = (cat: string) => {
         setForm(prev => ({
@@ -475,7 +379,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
             }
 
             if (form.dueDate && !dueDateCompliance.isValid) {
-                showToast(dueDateCompliance.error || 'Seçilen aksiyon tarihi mevzuata uygun değildir.', 'error');
+                showToast(dueDateCompliance.error || 'Seçilen termin tarihi prosedüre uygun değil.', 'error');
                 setLoading(false);
                 return;
             }
@@ -485,42 +389,26 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 title: form.title,
                 risk: form.risk,
                 description: form.content,
-                criteria: form.criteria || undefined,
-                rootCause: form.rootCause === 'Diğer' ? `Diğer: ${form.otherDescription}` : (form.rootCause || undefined),
-                effect: form.effect || undefined, // undefined instead of null
-                recommendation: form.inspectorRecommendation || undefined,
-                dueDate: form.dueDate || undefined,
+                criteria: form.criteria,
+                rootCause: form.rootCause === 'Diğer' ? `Diğer: ${form.otherDescription}` : form.rootCause,
+                effect: form.effect,
+                recommendation: form.inspectorRecommendation,
+                dueDate: form.dueDate,
                 category: form.categories.join(', '),
-                solutionCategory: form.solutionCategory || undefined,
-                status: form.resolvedDuringAudit
-                    ? 'Denetim Esnasında Giderildi'
-                    : (editFindingId && initialFinding?.status
-                        ? initialFinding.status
-                        : (form.isAgreedPre ? 'Mutabakat Bekliyor' : 'Taslak')),
-                isAgreed: form.isAgreedPre ? true : (typeof form.isAgreed === 'boolean' ? form.isAgreed : undefined), // boolean | undefined
-                disagreementReason: form.isAgreed === false ? form.disagreementReason : undefined,
-                actionPlan: form.actionPlan || undefined,
-                finalInspectorOpinion: form.finalInspectorOpinion || undefined,
-                // Professional Audit Features
-                isRepeatFinding: form.isRepeatFinding || false,
-                relatedFindingId: form.relatedFindingId || undefined,
-                tags: form.tags.length > 0 ? form.tags : undefined,
-                workingPaperRef: form.workingPaperRef || undefined,
-                // RCM Integration
-                processId: form.processId || undefined,
-                riskId: form.riskId || undefined,
-                controlId: form.controlId || undefined,
-                financialImpact: form.financialImpact ? parseFloat(form.financialImpact) : undefined,
-                // References
-                auditTestId: form.auditTestId || undefined,
-                workpaperId: form.workingPaperRef || undefined,
-                actions: form.actions && form.actions.length > 0 ? form.actions : undefined,
-                // Sorumlu Müfettiş Ataması
-                assignedUserId: form.assignedUserId || undefined,
-                // İdari Yaptırım Riski
-                regulatoryRisk: form.regulatoryRisk || false,
-                // Peer Review
-                reviewerId: form.reviewerId || undefined
+                solutionCategory: form.solutionCategory,
+                resolvedDuringAudit: form.resolvedDuringAudit,
+                isRepeatFinding: form.isRepeatFinding,
+                relatedFindingId: form.isRepeatFinding ? form.relatedFindingId : '',
+                tags: form.tags,
+                processId: form.processId,
+                riskId: form.riskId,
+                controlId: form.controlId,
+                financialImpact: form.financialImpact ? parseFloat(form.financialImpact) : null,
+                auditTestId: form.auditTestId,
+                workpaperId: form.workingPaperRef,
+                assignedUserId: form.assignedUserId,
+                regulatoryRisk: form.regulatoryRisk,
+                reviewerId: form.reviewerId,
             };
 
             let response;
@@ -532,34 +420,22 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
             const findingId = editFindingId ? String(editFindingId) : String(response.id);
 
-            // Upload Inspector Files
-            if (inspectorFiles.length > 0) {
-                for (const file of inspectorFiles) {
-                    await auditApi.uploadFindingEvidence(findingId, file);
-                }
+            // Bulgu kaydedildi; yüklenemeyen kanıt kaydı geri almaz, kanıt sekmesinden yeniden eklenir
+            const yuklenemeyen: string[] = [];
+            for (const file of inspectorFiles) {
+                await auditApi.uploadFindingEvidence(findingId, file).catch(() => yuklenemeyen.push(file.name));
             }
-
-            // Upload Unit Files
-            if (unitFiles.length > 0) {
-                for (const file of unitFiles) {
-                    await auditApi.uploadFindingEvidence(findingId, file);
-                }
-            }
-
-            showToast(`Bulgu başarıyla ${editFindingId ? 'güncellendi' : 'oluşturuldu'}`, 'success');
+            if (yuklenemeyen.length) showToast(`Bulgu kaydedildi ancak şu dosyalar yüklenemedi: ${yuklenemeyen.join(', ')}`, 'warning');
+            else showToast(editFindingId ? 'Bulgu güncellendi.' : 'Bulgu oluşturuldu.', 'success');
 
             if (onSuccess) onSuccess(response);
             onClose();
         } catch (err: any) {
-            console.error('Bulgu oluşturma hatası:', err);
-            showToast(err.message || 'Bulgu oluşturulurken bir hata oluştu.', 'error');
+            showToast(getUserErrorMessage(err, 'Bulgu kaydedilemedi.'), 'error');
         } finally {
             setLoading(false);
         }
     };
-
-    // Merkezi risk renkleri: Düşük=Sarı, Orta=Turuncu, Yüksek=Kırmızı, Kritik=Bordo
-    const getRiskSelectClass = (risk: string) => `${getRiskTextColor(risk)} font-bold`;
 
     return (
         <Modal
@@ -586,7 +462,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         disabled={loading}
                         isLoading={loading}
                     >
-                        {loading ? 'Kaydediliyor...' : (form.isAgreedPre ? 'Onaya Gönder (Fast-Track)' : (editFindingId ? 'Değişiklikleri Kaydet' : 'Bulguyu Kaydet'))}
+                        {loading ? 'Kaydediliyor...' : (editFindingId ? 'Değişiklikleri Kaydet' : 'Bulguyu Kaydet')}
                     </Button>
                 </div>
             }
@@ -594,16 +470,15 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
             <form id="createFindingForm" onSubmit={handleSubmit} className="space-y-6">
                 {/* Section 1: Genel Bilgiler */}
                 <SectionCard
-                    title="Genel Bilgiler ve Dönemsel Kural Seti Seçimi"
+                    title="Genel Bilgiler"
                     icon={<Info size={16} />}
                     compact
                     bodyClassName="space-y-6"
                 >
 
-                    {/* Tasarruf Finansman Dönemsel Kural Seti Şablon Seçici */}
                     <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
                         <CustomSelect
-                            label="Tasarruf Finansman Dönemsel Kural Seti Şablonu (Otomatik 5C ve Değişken Doldurma)"
+                            label="Kural Şablonu"
                             value={selectedRuleId}
                             onChange={(val) => {
                                 const ruleId = val as string;
@@ -622,11 +497,11 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                         inspectorRecommendation: rule.findingTemplate.recommendation,
                                         regulatoryRisk: true
                                     }));
-                                    showToast(`"${rule.code}" dönemsel kural seti şablonu ve kontrol değişkenleri bulgu alanlarına aktarıldı.`, 'info');
+                                    showToast(`"${rule.code}" şablonu bulgu alanlarına aktarıldı.`, 'info');
                                 }
                             }}
                             options={[
-                                { value: '', label: 'Manuel Bulgu Girişi (Kural Şablonu Seçilmedi)' },
+                                { value: '', label: 'Şablon kullanma' },
                                 ...mevzuatKurallari.map(r => ({
                                     value: r.id,
                                     label: `[${r.code}] ${r.title}`
@@ -664,16 +539,10 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 ]}
                                 disabled={!!preSelectedAuditId}
                                 showSearch
-                                labelClassName="form-label"
                             />
                         </div>
                         <div>
-                            <FormInput label="Bulgu Numarası"
-                                type="text"
-                                className="w-full border-gray-200 rounded-xl p-3 bg-gray-100/50 text-sm font-bold text-gray-700"
-                                value={form.findingCode}
-                                onChange={e => setForm({ ...form, findingCode: e.target.value })}
-                            />
+                            <FormInput label="Bulgu Numarası" value={initialFinding && editFindingId ? initialFinding.code || '-' : ''} placeholder="Kaydedince verilir" disabled readOnly />
                         </div>
                         <div>
                             <CustomSelect
@@ -686,49 +555,38 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     { value: "Orta", label: "Orta" },
                                     { value: "Düşük", label: "Düşük" }
                                 ]}
-                                labelClassName="form-label"
                             />
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div className="md:col-span-2 space-y-2 h-full flex flex-col">
-                            <FormTextarea label="Bulgu Başlığı" className="min-h-[110px] h-full resize-none"
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="md:col-span-2">
+                            <FormInput label="Bulgu Başlığı"
                                 placeholder="Bulgunun özeti (Örn: Yetkisiz Erişim Tespiti)"
                                 value={form.title}
                                 onChange={e => setForm({ ...form, title: e.target.value })}
                                 required
                             />
                         </div>
-                        <div className="relative group space-y-2 h-full flex flex-col">
-                            <label className="form-label">Kategoriler</label>
-                            <div className="flex flex-col gap-2 h-full">
-                                <div className="flex flex-wrap gap-1.5 p-2 bg-gray-50 border border-gray-300 rounded-xl min-h-[110px] h-full content-start">
-                                    {RISK_CATEGORIES.map(cat => (
-                                        <Button
-                                            key={cat}
-                                            type="button"
-                                            onClick={() => handleCategoryToggle(cat)}
-                                            variant={form.categories.includes(cat) ? "primary" : "secondary"}
-                                            className={`h-7 text-[10px] px-2 py-1 rounded-lg font-bold transition-all border ${!form.categories.includes(cat) && 'bg-white text-gray-500 border-gray-200 hover:border-gray-300 hover:bg-gray-50'}`}
-                                        >
-                                            {cat}
-                                        </Button>
-                                    ))}
-                                </div>
-                                {form.categories.includes('Diğer') && (
-                                    <FormInput
-                                        type="text" className="text-xs animate-in fade-in slide-in-from-top-1"
-                                        placeholder="Diğer risk kategorisini belirtiniz..."
-                                        value={form.otherDescription}
-                                        onChange={e => setForm({ ...form, otherDescription: e.target.value })}
-                                    />
-                                )}
+                        <div className="md:col-span-2">
+                            <FieldLabel label="Kategoriler" />
+                            <div className="flex flex-wrap gap-2">
+                                {RISK_CATEGORIES.map(cat => (
+                                    <Button
+                                        key={cat}
+                                        type="button"
+                                        size="sm"
+                                        aria-pressed={form.categories.includes(cat)}
+                                        onClick={() => handleCategoryToggle(cat)}
+                                        variant={form.categories.includes(cat) ? "primary" : "secondary"}
+                                    >
+                                        {cat}
+                                    </Button>
+                                ))}
                             </div>
                         </div>
-                        <div className="flex flex-col justify-end gap-3 h-full">
                             <CustomSelect
-                                label="Sorumlu Müfettiş (Aksiyon Takibi)"
+                                label="Sorumlu Müfettiş"
                                 value={form.assignedUserId}
                                 onChange={(val) => {
                                     const nextAssigned = val as string;
@@ -743,171 +601,37 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     ...(Array.isArray(inspectors) ? inspectors : []).map(req => ({ value: String(req.id), label: req.displayName || req.username }))
                                 ]}
                                 showSearch
-                                labelClassName="form-label text-slate-800"
                                 placeholder="Sorumlu seçiniz..."
                             />
                             <CustomSelect
-                                label="Çapraz İncelemeci (Opsiyonel)"
+                                label="İnceleyen Müfettiş"
                                 value={form.reviewerId}
                                 onChange={(val) => setForm({ ...form, reviewerId: val as string })}
                                 options={[
-                                    { value: "", label: "İncelemeci Atanmasın" },
+                                    { value: "", label: "Atanmadı" },
                                     ...(Array.isArray(inspectors) ? inspectors : [])
                                         .filter(req => !form.assignedUserId || String(req.id) !== String(form.assignedUserId))
                                         .map(req => ({ value: String(req.id), label: req.displayName || req.username }))
                                 ]}
                                 showSearch
-                                labelClassName="form-label text-primary"
-                                placeholder="..."
+                                placeholder="Seçiniz..."
                             />
-                        </div>
                     </div>
 
                     {/* Professional Audit Features Row */}
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-4 border-t border-gray-100">
-                         {/* İdari Yaptırım Riski Toggle */}
-                        <div>
-                            <label className="form-label">Regülatif Risk</label>
-                            <div
-                                onClick={() => setForm(prev => ({ ...prev, regulatoryRisk: !prev.regulatoryRisk }))}
-                                className={`
-                                            cursor-pointer w-full flex items-center gap-3 p-2 rounded-xl border transition-all select-none group min-h-[46px]
-                                            ${form.regulatoryRisk
-                                        ? 'bg-red-50/80 border-red-200 shadow-sm'
-                                        : 'bg-white border-gray-300 hover:border-red-200 hover:bg-red-50/30'
-                                    }
-                                        `}
-                            >
-                                <div className={`
-                                            w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0
-                                            ${form.regulatoryRisk ? 'bg-red-100 text-red-600 shadow-sm border border-red-200' : 'bg-gray-100 text-gray-500 group-hover:text-red-500 group-hover:bg-red-50'}
-                                        `}>
-                                    <AlertCircle size={18} />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className={`text-xs font-bold transition-colors truncate ${form.regulatoryRisk ? 'text-red-700' : 'text-gray-800'}`}>
-                                        İdari Yaptırım Riski
-                                    </p>
-                                    <p className="text-[11px] text-gray-600 leading-tight mt-0.5 font-medium">
-                                        İdari ve Yasal Yaptırım
-                                    </p>
-                                </div>
-                                <div className={`
-                                            w-5 h-5 rounded border flex items-center justify-center transition-all shrink-0
-                                            ${form.regulatoryRisk ? 'bg-red-500 border-red-500' : 'border-gray-300 bg-transparent'}
-                                        `}>
-                                    <Check size={12} className={`text-white transition-transform ${form.regulatoryRisk ? 'scale-100' : 'scale-0'}`} />
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Pre-Agreed Fast Track Toggle */}
-                        <div>
-                            <label className="form-label">Mutabakat Durumu</label>
-                            <div
-                                onClick={() => setForm(prev => ({ ...prev, isAgreedPre: !prev.isAgreedPre }))}
-                                className={`
-                                            cursor-pointer w-full flex items-center gap-3 p-2 rounded-xl border transition-all select-none group min-h-[46px]
-                                            ${form.isAgreedPre
-                                        ? 'bg-blue-50/50 border-blue-200 shadow-sm'
-                                        : 'bg-white border-gray-300 hover:border-blue-200 hover:bg-blue-50/30'
-                                    }
-                                        `}
-                            >
-                                <div className={`
-                                            w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0
-                                            ${form.isAgreedPre ? 'bg-blue-100 text-blue-600 shadow-sm border border-blue-200' : 'bg-gray-100 text-gray-500 group-hover:text-blue-500 group-hover:bg-blue-50'}
-                                        `}>
-                                    <ClipboardCheck size={18} />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className={`text-xs font-bold transition-colors truncate ${form.isAgreedPre ? 'text-blue-700' : 'text-gray-800'}`}>
-                                        Önceden Mutabık Kalındı
-                                    </p>
-                                    <p className="text-[11px] text-gray-600 leading-tight mt-0.5 font-medium">
-                                        (Fast-Track Kapanış)
-                                    </p>
-                                </div>
-                                <div className={`
-                                            w-5 h-5 rounded border flex items-center justify-center transition-all shrink-0
-                                            ${form.isAgreedPre ? 'bg-blue-500 border-blue-500' : 'border-gray-300 bg-transparent'}
-                                        `}>
-                                    <Check size={12} className={`text-white transition-transform ${form.isAgreedPre ? 'scale-100' : 'scale-0'}`} />
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Denetim Esnasında Giderildi Toggle */}
-                        <div>
-                            <label className="form-label">Saha Düzeltme</label>
-                            <div
-                                onClick={() => setForm(prev => ({ ...prev, resolvedDuringAudit: !prev.resolvedDuringAudit, ...(prev.resolvedDuringAudit ? {} : { isAgreedPre: false }) }))}
-                                className={`
-                                            cursor-pointer w-full flex items-center gap-3 p-2 rounded-xl border transition-all select-none group min-h-[46px]
-                                            ${form.resolvedDuringAudit
-                                        ? 'bg-teal-50/80 border-teal-200 shadow-sm'
-                                        : 'bg-white border-gray-300 hover:border-teal-200 hover:bg-teal-50/30'
-                                    }
-                                        `}
-                            >
-                                <div className={`
-                                            w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0
-                                            ${form.resolvedDuringAudit ? 'bg-teal-100 text-teal-600 shadow-sm border border-teal-200' : 'bg-gray-100 text-gray-500 group-hover:text-teal-500 group-hover:bg-teal-50'}
-                                        `}>
-                                    <CheckCircle2 size={18} />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className={`text-xs font-bold transition-colors truncate ${form.resolvedDuringAudit ? 'text-teal-700' : 'text-gray-800'}`}>
-                                        Denetim Esnasında Giderildi
-                                    </p>
-                                    <p className="text-[11px] text-gray-600 leading-tight mt-0.5 font-medium">
-                                        Tebliğ ger. (kayıt amaçlı)
-                                    </p>
-                                </div>
-                                <div className={`
-                                            w-5 h-5 rounded border flex items-center justify-center transition-all shrink-0
-                                            ${form.resolvedDuringAudit ? 'bg-teal-500 border-teal-500' : 'border-gray-300 bg-transparent'}
-                                        `}>
-                                    <Check size={12} className={`text-white transition-transform ${form.resolvedDuringAudit ? 'scale-100' : 'scale-0'}`} />
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Repeat Finding Card Toggle */}
-                        <div>
-                            <label className="form-label">Tekerrür Durumu</label>
-                            <div
-                                onClick={() => setForm(prev => ({ ...prev, isRepeatFinding: !prev.isRepeatFinding }))}
-                                className={`
-                                            cursor-pointer w-full flex items-center gap-3 p-2 rounded-xl border transition-all select-none group min-h-[46px]
-                                            ${form.isRepeatFinding
-                                        ? 'bg-primary/5 border-primary shadow-sm'
-                                        : 'bg-white border-gray-300 hover:border-primary/30 hover:bg-gray-50'
-                                    }
-                                        `}
-                            >
-                                <div className={`
-                                            w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0
-                                            ${form.isRepeatFinding ? 'bg-primary text-white shadow-sm' : 'bg-gray-100 text-gray-500 group-hover:text-primary group-hover:bg-primary/10'}
-                                        `}>
-                                    <RefreshCw size={18} />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className={`text-xs font-bold transition-colors truncate ${form.isRepeatFinding ? 'text-primary' : 'text-gray-800'}`}>
-                                        Tekerrür Eden Bulgu
-                                    </p>
-                                    <p className="text-[11px] text-gray-600 leading-tight mt-0.5 font-medium">
-                                        Geçmiş denetimlerde tespit edilmiş mi?
-                                    </p>
-                                </div>
-                                <div className={`
-                                            w-5 h-5 rounded border flex items-center justify-center transition-all shrink-0
-                                            ${form.isRepeatFinding ? 'bg-primary border-primary' : 'border-gray-300 bg-transparent'}
-                                        `}>
-                                    <Check size={12} className={`text-white transition-transform ${form.isRepeatFinding ? 'scale-100' : 'scale-0'}`} />
-                                </div>
-                            </div>
-                        </div>
+                        <SecimKarti
+                            ad="İdari Yaptırım Riski" aciklama="Yasal ya da idari yaptırım doğurabilir" Ikon={AlertCircle} renk="red"
+                            secili={form.regulatoryRisk} onDegis={regulatoryRisk => setForm(prev => ({ ...prev, regulatoryRisk }))}
+                        />
+                        <SecimKarti
+                            ad="Denetim Esnasında Giderildi" aciklama="Onaydan sonra tebliğ edilmez" Ikon={CheckCircle2} renk="teal"
+                            secili={form.resolvedDuringAudit} onDegis={resolvedDuringAudit => setForm(prev => ({ ...prev, resolvedDuringAudit }))}
+                        />
+                        <SecimKarti
+                            ad="Tekrarlayan Bulgu" aciklama="Önceki denetimlerde de tespit edilmişti" Ikon={RefreshCw} renk="primary"
+                            secili={form.isRepeatFinding} onDegis={isRepeatFinding => setForm(prev => ({ ...prev, isRepeatFinding, relatedFindingId: isRepeatFinding ? prev.relatedFindingId : '' }))}
+                        />
 
                         {/* Related Finding Dropdown */}
                         <div>
@@ -923,7 +647,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     });
                                 }}
                                 options={[
-                                    { value: "", label: "Seçiniz (Opsiyonel)" },
+                                    { value: "", label: "Seçiniz" },
                                     ...(Array.isArray(allFindings) ? allFindings : [])
                                         .filter(f => !editFindingId || String(f.id) !== String(editFindingId))
                                         .map(f => ({
@@ -932,37 +656,20 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                         }))
                                 ]}
                                 showSearch
-                                labelClassName="form-label"
                             />
                         </div>
 
                         {/* Working Paper Reference */}
                         <div>
                             <CustomSelect
-                                label="Çalışma Kağıdı Ref."
+                                label="Çalışma Kağıdı"
                                 value={form.workingPaperRef}
                                 onChange={(val) => setForm({ ...form, workingPaperRef: val as string })}
                                 options={[
-                                    { value: "", label: "Seçiniz (Opsiyonel)" },
-                                    ...(() => {
-                                        const safeAudits = Array.isArray(audits) ? audits : [];
-                                        const selected = safeAudits.find(a => String(a.id) === String(form.auditId));
-                                        if (!selected?.workpapers) return [];
-                                        try {
-                                            const rawWp = typeof selected.workpapers === 'string'
-                                                ? JSON.parse(selected.workpapers as unknown as string)
-                                                : selected.workpapers;
-                                            return (Array.isArray(rawWp) ? rawWp : []).map((wp: any) => ({
-                                                value: String(wp.id || wp.code || wp.name),
-                                                label: wp.name || wp.title || wp.code || 'Çalışma Kağıdı'
-                                            }));
-                                        } catch {
-                                            return [];
-                                        }
-                                    })()
+                                    { value: "", label: "Seçiniz" },
+                                    ...calismaKagitlari.map(k => ({ value: String(k.id), label: k.title || k.filename || 'Çalışma Kağıdı' }))
                                 ]}
                                 showSearch
-                                labelClassName="form-label"
                             />
                         </div>
 
@@ -1005,11 +712,10 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     value={form.processId}
                                     onChange={(val) => setForm({ ...form, processId: val as string, riskId: '', controlId: '' })}
                                     options={[
-                                        { value: "", label: "Süreç Seçiniz (Opsiyonel)" },
+                                        { value: "", label: "Süreç Seçiniz" },
                                         ...processes.map(p => ({ value: p.id, label: p.name }))
                                     ]}
                                     showSearch
-                                    labelClassName="form-label"
                                 />
                             </div>
 
@@ -1024,7 +730,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     ]}
                                     disabled={!form.processId}
                                     showSearch
-                                    labelClassName="form-label"
                                 />
                             </div>
 
@@ -1039,7 +744,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     ]}
                                     disabled={!form.riskId}
                                     showSearch
-                                    labelClassName="form-label"
                                 />
                             </div>
                         </div>
@@ -1054,17 +758,17 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                 >
                     <div className="space-y-4">
                         <FormTextarea
-                            label="Kriter - Dayanak"
+                            label="Kriter"
                             rows={2}
                             placeholder="İlgili mevzuat, yönetmelik veya prosedür maddeleri..."
                             value={form.criteria}
                             onChange={e => setForm({ ...form, criteria: e.target.value })}
                         />
                         <FormTextarea
-                            label="Bulgu İçeriği"
+                            label="Mevcut Durum"
                             required
                             rows={4}
-                            placeholder="Mevcut durumun detaylı açıklaması, incelenen örneklemler, göze çarpan eksikliklerin somut verileri (5N1K)..."
+                            placeholder="Mevcut durumun detaylı açıklaması, incelenen örneklemler, göze çarpan eksikliklerin somut verileri ..."
                             value={form.content}
                             onChange={e => setForm({ ...form, content: e.target.value })}
                         />
@@ -1083,7 +787,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     { value: "Eğitim / Farkındalık Eksikliği", label: "Eğitim / Farkındalık Eksikliği" },
                                     { value: "Diğer", label: "Diğer" }
                                 ]}
-                                labelClassName="form-label"
                             />
                         </div>
                         {form.rootCause === 'Diğer' && (
@@ -1109,7 +812,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                     className="h-6 text-[10px] px-2 py-0 font-bold text-purple-600 bg-purple-50 hover:bg-purple-100 border-purple-100"
                                     leftIcon={<Lightbulb size={12} />}
                                 >
-                                    Metinden Tutar Hesapla
+                                    Metindeki Tutarı Al
                                 </Button>
                             </div>
                             <MoneyInput
@@ -1119,7 +822,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             />
                         </div>
                         <FormTextarea
-                            label="Etki (Sonuç)"
+                            label="Etki"
                             rows={2}
                             placeholder="Bu durumun yaratacağı potansiyel veya gerçekleşen etki (Maddi kayıp, itibar kaybı vb.)"
                             value={form.effect || ''}
@@ -1134,36 +837,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         />
                     </div>
                 </SectionCard>
-
-                {/* Section 2.5: Fast-Track Mutabakat Detayları (Sadece 'Önceden Mutabık Kalındı' seçiliyse) */}
-                {form.isAgreedPre && (
-                    <section className="bg-blue-50/30 p-6 rounded-2xl shadow-sm border border-blue-100 space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
-                        <div className="flex items-center gap-2 border-b border-blue-100 pb-4 mb-2">
-                            <ClipboardCheck size={18} className="text-blue-600" />
-                            <h3 className="font-bold text-blue-800">Tek Tuşla Onay (Fast-Track)</h3>
-                            <span className="ml-auto text-xs font-bold text-blue-600 bg-blue-100 px-2 py-1 rounded-md">Senaryo 2</span>
-                        </div>
-                        <div className="grid grid-cols-1 gap-6">
-                            <div className="space-y-4">
-                                <div className="bg-white border border-blue-100 p-4 rounded-xl flex items-start gap-3">
-                                    <Info size={20} className="text-blue-500 shrink-0 mt-0.5" />
-                                    <p className="text-sm text-blue-800 leading-relaxed">
-                                        Bulguyu kaydettiğinizde durumu otomatik olarak <strong className="font-bold">"Mutabakat Bekliyor"</strong> olacak ve ilgili birim yöneticisine sistemden onay e-postası (Magic Link) iletilecektir. Birim onayı tek tuşla verdiğinde bulgu <strong className="font-bold">"Aksiyon Bekliyor"</strong> durumuna geçerek mutabakat tamamlanacaktır.
-                                    </p>
-                                </div>
-                                <FormTextarea
-                                    label="Birim Cevabı / Alınan Aksiyon Özeti"
-                                    required={form.isAgreedPre}
-                                    rows={3}
-                                    placeholder="Birim yetkilisi adına girilecek alınan aksiyon kararı (Bu metin onaya gidecektir)..."
-                                    value={form.actionPlan}
-                                    onChange={e => setForm({ ...form, actionPlan: e.target.value })}
-                                />
-                            </div>
-                        </div>
-                    </section>
-                )}
-
 
                 {/* Section 3: Kanıtlar ve Tarih */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -1180,7 +853,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 multiple={true}
                                 hideList={true}
                                 onFileSelect={(files) => {
-                                    if (files) handleFileChange({ target: { files } } as any, 'inspector');
+                                    if (files) { const secilen = Array.from(files); setInspectorFiles(prev => [...prev, ...secilen]); }
                                 }}
                             />
                         </div>
@@ -1197,7 +870,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                                 variant="ghost"
                                                 size="sm"
                                                 aria-label="Sil"
-                                                onClick={() => removeFile(idx, 'inspector')}
+                                                onClick={() => removeFile(idx)}
                                                 className="h-7 w-7 !p-0 text-gray-400 hover:text-red-500 hover:bg-red-50"
                                                 type="button"
                                             >
@@ -1237,19 +910,18 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                             });
                                         }}
                                         options={[
-                                            { value: "", label: "Kategori Seçiniz (Süre Matrisi İçin)" },
+                                            { value: "", label: "Kategori Seçiniz" },
                                             ...SOLUTION_CATEGORIES.map(c => ({
                                                 value: c,
                                                 label: c
                                             }))
                                         ]}
-                                        labelClassName="form-label text-slate-800"
                                     />
                                 </div>
 
                                 <div className="form-group">
                                     <div className="flex items-center justify-between mb-1.5">
-                                        <label className="text-xs font-bold text-gray-700">Öngörülen Kapatma Tarihi</label>
+                                        <label className="text-xs font-bold text-gray-700">Termin Tarihi</label>
                                         {dueDateCompliance.maxAllowedDate && (
                                             <Button
                                                 type="button"
@@ -1258,7 +930,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                                 onClick={() => setForm(prev => ({ ...prev, dueDate: dueDateCompliance.maxAllowedDate || '' }))}
                                                 className="!h-auto !px-1 !py-0.5 text-[11px] font-bold text-primary hover:bg-transparent hover:underline"
                                             >
-                                                Azami Tarihi Ata ({dueDateCompliance.maxAllowedDate})
+                                                En geç tarihi yaz ({formatDate(dueDateCompliance.maxAllowedDate)})
                                             </Button>
                                         )}
                                     </div>
@@ -1288,7 +960,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                                 {dueDateCompliance.isValid && form.solutionCategory && !dueDateCompliance.warning && (
                                     <div className="p-2.5 bg-emerald-50 border border-emerald-100 rounded-xl text-[11px] text-emerald-800 font-medium flex items-center gap-1.5">
                                         <CheckCircle2 size={14} className="text-emerald-600" />
-                                        <span>Bulgu Takip Prosedürü Süre Matrisine Uyumlu (Azami: {dueDateCompliance.maxDays} gün)</span>
+                                        <span>Süre uygun (en fazla {dueDateCompliance.maxDays} gün)</span>
                                     </div>
                                 )}
                             </div>
@@ -1296,147 +968,6 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     </SectionCard>
                 </div>
 
-                {/* Section 4: Birim Yanıtı & Mutabakat */}
-                {!!editFindingId && (
-                    <section className="bg-gray-50 p-2 rounded-3xl border border-gray-200">
-                        <div className="bg-white p-6 rounded-[22px] shadow-sm space-y-6">
-                            <div className="flex flex-col md:flex-row items-center justify-between border-b pb-4 mb-2 gap-4">
-                                <div className="flex items-center gap-2">
-                                    <div className="p-1.5 bg-primary/10 rounded-lg">
-                                        <MessageSquare size={16} className="text-primary" />
-                                    </div>
-                                    <h3 className="font-bold text-gray-700">Birim Mutabakatı ve Aksiyon Planı</h3>
-                                </div>
-                                <div className="flex items-center gap-4 bg-gray-50 px-4 py-3 rounded-xl border border-gray-200 shadow-sm transition-colors hover:border-primary/20 group">
-                                    <div className="flex flex-col items-end mr-2 cursor-pointer" onClick={() => setForm({ ...form, isAgreed: false })}>
-                                        <span className={`text-[10px] font-bold transition-colors ${form.isAgreed === false ? 'text-red-500' : 'text-gray-400'}`}>Mutabık Değiliz</span>
-                                    </div>
-
-                                    <Switch
-                                        checked={form.isAgreed === true}
-                                        onChange={(checked) => setForm({ ...form, isAgreed: checked })}
-                                        activeColor="bg-[#009c45]"
-                                    />
-
-                                    <div className="flex flex-col items-start ml-2 cursor-pointer" onClick={() => setForm({ ...form, isAgreed: true })}>
-                                        <span className={`text-[10px] font-bold transition-colors ${form.isAgreed ? 'text-[#009c45]' : 'text-gray-400'}`}>Mutabıkız</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {form.isAgreed === false && (
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in slide-in-from-top-2 duration-300">
-                                    <div className="md:col-span-2 space-y-2">
-                                        <FormTextarea label="Bulguda Mutabık Olmama Gerekçesi"
-                                            className="w-full border-red-100 rounded-xl p-4 text-sm focus:ring-2 focus:ring-red-500/10 focus:border-red-400 transition-all bg-red-50/20"
-                                            rows={4}
-                                            placeholder="Konu hakkında mutabık olmama gerekçenizi ve dayanaklarınızı detaylı olarak açıklayınız..."
-                                            value={form.disagreementReason}
-                                            onChange={e => setForm({ ...form, disagreementReason: e.target.value })}
-                                        ></FormTextarea>
-                                    </div>
-                                </div>
-                            )}
-
-                            {form.isAgreed === true && (
-                                <div className="space-y-8 animate-in slide-in-from-top-2 duration-300">
-                                    <div>
-                                        <FormTextarea label="Birim Cevabı"
-                                            className="w-full border-green-100 rounded-xl p-4 text-sm focus:ring-2 focus:ring-green-500/10 focus:border-green-400 transition-all bg-green-50/20"
-                                            rows={3}
-                                            placeholder="Bulguya ilişkin açıklamalarınız ve alınacak aksiyonlar..."
-                                            value={form.actionPlan}
-                                            onChange={e => setForm({ ...form, actionPlan: e.target.value })}
-                                        ></FormTextarea>
-                                    </div>
-
-                                    <div className="space-y-4">
-                                        {/* Dynamic Action List */}
-                                        <ActionList
-                                            actions={form.actions}
-                                            onChange={(newActions) => setForm(prev => ({ ...prev, actions: newActions }))}
-                                        />
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Common Evidence Upload for Unit (Available in both Agree/Disagree) */}
-                            {form.isAgreed !== null && (
-                                <div className="mt-6 border-t pt-6">
-                                    <div className="space-y-4">
-                                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Birim Kanıtları</label>
-                                        <div className="form-group">
-                                            <FileUpload
-                                                label=""
-                                                description="Birim kanıt dosyalarını buraya bırakın veya tıklayarak seçin"
-                                                multiple={true}
-                                                hideList={true}
-                                                onFileSelect={(files) => {
-                                                    if (files) handleFileChange({ target: { files } } as any, 'unit');
-                                                }}
-                                            />
-                                        </div>
-                                        {unitFiles.length > 0 && (
-                                            <div className="space-y-1.5 max-h-24 overflow-y-auto px-1.5 py-1 -mx-1.5 custom-scrollbar">
-                                                {unitFiles.map((f, i) => (
-                                                    <div key={i} className="flex items-center justify-between text-[10px] bg-gray-50 text-gray-700 p-2 rounded-lg border border-gray-200">
-                                                        <span className="truncate max-w-[150px] font-medium">{f.name}</span>
-                                                        <Tooltip content="Sil">
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                aria-label="Sil"
-                                                                onClick={() => removeFile(i, 'unit')}
-                                                                className="h-6 w-6 !p-0 hover:text-red-900 hover:bg-red-50 text-gray-400"
-                                                                type="button"
-                                                            >
-                                                                <Trash2 size={12} />
-                                                            </Button>
-                                                        </Tooltip>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
-
-                            {form.isAgreed === null && (
-                                <div className="py-16 text-center text-gray-400 space-y-3 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
-                                    <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto shadow-sm">
-                                        <ClipboardCheck size={24} className="opacity-30" />
-                                    </div>
-                                    <p className="text-xs font-bold tracking-[0.2em]">Mutabakat Durumu Bekleniyor</p>
-                                    <p className="text-[10px] italic">Lütfen yukarıdaki butonlardan seçim yapınız</p>
-                                </div>
-                            )}
-                        </div>
-                    </section>
-                )}
-
-                {/* Section 5: Müfettiş Kanaati */}
-                {!!editFindingId && (
-                    <SectionCard
-                        title="Nihai Müfettiş Görüşü"
-                        icon={<CheckCircle2 size={16} />}
-                        compact
-                        bodyClassName="space-y-4"
-                    >
-                        <FormTextarea
-                            className="w-full border-gray-100 rounded-xl p-4 text-sm focus:ring-2 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all bg-emerald-50/10 min-h-[100px]"
-                            rows={3}
-                            placeholder="Birim yanıtlarının ve aksiyon planlarının yeterliliği hakkındaki nihai müfettiş görüşü..."
-                            value={form.finalInspectorOpinion}
-                            onChange={e => setForm({ ...form, finalInspectorOpinion: e.target.value })}
-                        ></FormTextarea>
-                        <div className="flex items-start gap-3 bg-gray-50 p-4 rounded-xl border border-gray-200 text-[11px] leading-relaxed text-gray-600">
-                            <Info size={16} className="text-gray-400 shrink-0" />
-                            <p className="font-medium">
-                                <strong>BİLGİ:</strong> Bu alan, birim tarafından sunulan aksiyon planlarının, tespit edilen riski/bulguyu giderme konusundaki yeterliliğinin müfettiş tarafından <u>değerlendirildiği</u> alandır.
-                            </p>
-                        </div>
-                    </SectionCard>
-                )}
             </form>
         </Modal>
     );

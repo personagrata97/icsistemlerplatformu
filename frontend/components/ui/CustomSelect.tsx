@@ -5,6 +5,7 @@ import React, { useState, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Check, CheckCircle, X, Search } from 'lucide-react';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
+import FieldLabel from './FieldLabel';
 
 interface Option {
     value: string;
@@ -30,7 +31,6 @@ interface CustomSelectProps {
     variant?: 'primary' | 'secondary' | 'ghost' | 'outline' | 'default';
     size?: 'sm' | 'md' | 'lg';
     className?: string; // Added for extra flexibility
-    labelClassName?: string; // Added for custom label styling
     checkAllOption?: boolean;
     readOnlyView?: boolean;
 }
@@ -51,7 +51,6 @@ export default function CustomSelect({
     variant = 'default',
     size = 'md',
     className = '',
-    labelClassName = '',
     checkAllOption = false,
     readOnlyView = false
 }: CustomSelectProps) {
@@ -261,12 +260,7 @@ export default function CustomSelect({
     return (
         <div className={`relative flex flex-col w-full ${disabled ? 'opacity-60 pointer-events-none' : ''} ${className}`} ref={dropdownRef}>
             {label && (
-                <label title={label} className={labelClassName || "block text-xs font-semibold leading-5 min-h-[20px] text-slate-700 mb-1.5"}>
-                    {label}
-                    {required && !label.trim().endsWith('*') && (
-                        <span className="text-rose-500 ml-0.5">*</span>
-                    )}
-                </label>
+                <FieldLabel label={label} required={required} />
             )}
 
             {readOnlyView ? (

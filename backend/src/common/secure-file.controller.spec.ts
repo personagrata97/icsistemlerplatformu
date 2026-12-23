@@ -61,14 +61,6 @@ describe('SecureFileController', () => {
       expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'image/png' });
     });
 
-    it('bulgu kanıtını yalnızca bulguyu görebilene verir', async () => {
-      prisma.evidence.findFirst.mockResolvedValue({ kaynakTuru: 'BULGU', kaynakId: 'b1' });
-      prisma.finding.count.mockResolvedValue(0);
-      await expect(controller.getEvidenceFile('k.jpg', mockResponse, istek(ROL.MUFETTIS))).rejects.toThrow(ForbiddenException);
-      prisma.finding.count.mockResolvedValue(1);
-      await expect(controller.getEvidenceFile('k.jpg', mockResponse, istek(ROL.MUFETTIS))).resolves.toBeInstanceOf(StreamableFile);
-    });
-
     it('beyan dosyasını sahibine ve inceleyen müdüre verir', async () => {
       prisma.independenceDeclaration.count.mockResolvedValue(0);
       await expect(controller.getIndependenceFile('b.pdf', mockResponse, istek(ROL.MUFETTIS))).rejects.toThrow(ForbiddenException);

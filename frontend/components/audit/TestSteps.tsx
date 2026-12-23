@@ -213,7 +213,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
         if (!reviewTargetTest) return;
         const actionToRun = explicitAction || reviewAction;
         if (reviewTargetTest.testedBy && user?.displayName && reviewTargetTest.testedBy === user.displayName) {
-            showToast('4-Göz Prensibi (SoD): Kendi yürüttüğünüz testi onaylayamaz veya revizyona gönderemezsiniz.', 'warning');
+            showToast('Kendi yürüttüğünüz testi onaylayamaz veya revizyona gönderemezsiniz.', 'warning');
             return;
         }
         try {
@@ -361,7 +361,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                                         </Tooltip>
                                     )}
                                     {getStatusBadge(test)}
-                                    {/* Supervisor Quick Actions (4-Göz SoD: testi yapan kendi testini inceleyemez) */}
+                                    {/* Supervisor Quick Actions (testi yapan kendi testini inceleyemez) */}
                                     {isSupervisor && test.status === 'Onay Bekliyor' && (!test.testedBy || test.testedBy !== user?.displayName) && (
                                         <Button
                                             variant="primary"

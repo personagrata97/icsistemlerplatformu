@@ -110,15 +110,16 @@ export class AuditLogService {
             where: goruntulemelerDahil ? where : { AND: [where, { kind: { not: 'view' } }] }, orderBy: { sequence: 'desc' },
         }));
         const anahtar = (k: any) => `${k.targetType}|${k.targetId}|${k.user}`;
-        const hamMi = (k: any) => ['YENİ KAYIT', 'GÜNCELLEME', 'SİLME'].includes(k.action);
+        const hamMi = (k: any) => ['YENİ KAYIT', 'GÜNCELLEME', 'TOPLU GÜNCELLEME', 'SİLME'].includes(k.action);
         const birlesen = new Set<string>();
-        for (const adli of kayitlar.filter(k => !hamMi(k))) {
-            const an = new Date(adli.date).getTime();
-            const ham = kayitlar.find(k => hamMi(k) && !birlesen.has(k.id) && anahtar(k) === anahtar(adli) && Math.abs(new Date(k.date).getTime() - an) < 2000);
-            if (!ham) continue;
+        kayitlar.forEach((adli, i) => {
+            if (hamMi(adli)) return;
+            // Veri değişikliği, adlandırılmış işlemden hemen önce yazılır; arada aynı kişinin başka işlemi varsa ona aittir.
+            const ham = kayitlar.slice(i + 1).find(k => anahtar(k) === anahtar(adli));
+            if (!ham || !hamMi(ham) || new Date(adli.date).getTime() - new Date(ham.date).getTime() >= 2000) return;
             birlesen.add(ham.id);
             if (!adli.changes.some((s: DegisiklikSatiri) => s.once !== undefined)) adli.changes = ham.changes.length ? ham.changes : adli.changes;
-        }
+        });
         return kayitlar.filter(k => !birlesen.has(k.id));
     }
 

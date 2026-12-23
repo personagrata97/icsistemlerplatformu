@@ -66,6 +66,20 @@ describe('AuditLogService', () => {
         expect(gecmis[0].changes).toEqual([{ alan: 'Durum', once: 'Taslak', sonra: 'Açık' }]);
     });
 
+    it('değişiklik, arada başka işlem varsa sonraki işleme yazılmaz', async () => {
+        const an = Date.parse('2026-01-01T10:00:00Z');
+        prisma.auditLog.findMany.mockResolvedValue([
+            kayit({ id: '4', action: 'Bulgu kapatıldı', date: new Date(an + 90) }),
+            kayit({ id: '3', action: 'TOPLU GÜNCELLEME', date: new Date(an + 80), changeData: '{"status":"Tamamlandı"}' }),
+            kayit({ id: '2', action: 'Süre uzatma onaylandı', date: new Date(an + 50) }),
+            kayit({ id: '1', action: 'GÜNCELLEME', date: new Date(an), changeData: '{"title":{"old":"a","new":"b"}}' }),
+        ]);
+        const gecmis = await servis.getHistory({});
+        expect(gecmis.map(k => k.id)).toEqual(['4', '2']);
+        expect(gecmis[0].changes.some((s: any) => s.sonra === 'b')).toBe(false);
+        expect(gecmis[1].changes[0]).toMatchObject({ once: 'a', sonra: 'b' });
+    });
+
     it('kişi kimlikleri adlarıyla, alanlar Türkçe adlarıyla gösterilir', async () => {
         prisma.auditLog.findMany.mockResolvedValue([kayit({
             kind: 'update',

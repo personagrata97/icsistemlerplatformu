@@ -38,7 +38,6 @@ export interface GovernanceWorkflowConfig {
     requireWorkpaperSupervisorSignOff: boolean; // Çalışma kağıtlarında Süpervizör onay zorunluluğu
     requireManagerApprovalForNotification: boolean; // Bulgu tebliği öncesi Müdür onayı
     requireJustificationOnStatusReturn: boolean; // İade/revizyonda zorunlu gerekçe
-    enforceFourEyesOnApprovals: boolean; // Hazırlayan/inceleyen/onaylayan ayrımı (SoD)
     closingRequiresAllFindingsApproved: boolean; // Raporlama/Kapanış öncesi tüm bulguların onaylı olması
     criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';
 }
@@ -124,7 +123,6 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         requireWorkpaperSupervisorSignOff: true,
         requireManagerApprovalForNotification: true,
         requireJustificationOnStatusReturn: true,
-        enforceFourEyesOnApprovals: true,
         closingRequiresAllFindingsApproved: true,
         criticalHighCloseMinRole: 'AUDIT_SUPERVISOR',
     },

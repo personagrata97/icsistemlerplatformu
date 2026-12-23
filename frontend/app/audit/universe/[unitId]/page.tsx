@@ -81,7 +81,7 @@ const PROCESS_TEMPLATES = [
                 controls: [
                     {
                         code: 'C-BT-02-01',
-                        name: 'Görevler Ayrılığı (Segregation of Duties) ve Erişim Kısıtı',
+                        name: 'Görevler Ayrılığı ve Erişim Kısıtı',
                         description: 'Geliştirici (Dev) ve canlı ortam sistem yöneticisi (Ops) yetkilerinin teknik olarak tamamen ayrıştırılması, geliştiricilerin canlı ortama doğrudan müdahale yetkisinin engellenmesi.',
                         owner: 'BT Güvenlik Müdürü',
                         type: 'Önleyici',

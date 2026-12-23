@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import ExtensionModal from '@/components/audit/modals/ExtensionModal';
 import { useToast } from '@/components/Toast';
-import Checkbox from '@/components/ui/Checkbox';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DatePicker from '@/components/ui/DatePicker';
 import { FileUpload } from '@/components/ui/FileUpload';
@@ -11,7 +11,6 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { formatDate } from '@/lib/format-utils';
 import { portalApi, PortalDetayi } from '@/lib/portal-api';
 
 interface Props {
@@ -111,22 +110,10 @@ export function PortalCompleteModal({ kayit, onClose, onSaved }: Props) {
 
 export function PortalExtensionModal({ kayit, onClose, onSaved }: Props) {
     const { bekliyor, gonder } = useGonder(onSaved);
-    const [yeniTarih, setYeniTarih] = useState('');
-    const [gerekce, setGerekce] = useState('');
-    const [gmyOnayi, setGmyOnayi] = useState(false);
-    const ikinci = kayit.sureUzatmalar.some(s => s.durum === 'Onaylandı');
     return (
-        <Modal
-            isOpen onClose={onClose} title="Süre Uzatma İste" isBusy={bekliyor}
-            footer={<ModalFooter onCancel={onClose} submitText="Talep Gönder" loading={bekliyor} disabled={!yeniTarih || gerekce.trim().length < 20 || (ikinci && !gmyOnayi)}
-                onSubmit={() => gonder(() => portalApi.requestExtension(kayit.id, { yeniTarih, gerekce, gmyOnayi }), 'Süre uzatma talebi gönderildi.')} />}
-        >
-            <div className="space-y-4">
-                <p className="text-sm text-slate-600">Mevcut termin: <b>{formatDate(kayit.sonTarih)}</b></p>
-                <DatePicker label="İstenen yeni tarih" required value={yeniTarih} onChange={setYeniTarih} />
-                <FormTextarea label="Gerekçe" helperText="En az 20 karakter" required rows={4} maxLength={2000} value={gerekce} onChange={e => setGerekce(e.target.value)} />
-                {ikinci && <Checkbox checked={gmyOnayi} onChange={(e: any) => setGmyOnayi(typeof e === 'boolean' ? e : e.target.checked)} label="Genel Müdür Yardımcısı onayı alındı" />}
-            </div>
-        </Modal>
+        <ExtensionModal
+            onClose={onClose} termin={kayit.sonTarih} bekliyor={bekliyor} ikinciUzatma={kayit.sureUzatmalar.some(s => s.durum === 'Onaylandı')}
+            onConfirm={talep => gonder(() => portalApi.requestExtension(kayit.id, talep), 'Süre uzatma talebi gönderildi.')}
+        />
     );
 }
