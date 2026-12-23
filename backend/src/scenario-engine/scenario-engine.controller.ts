@@ -1,11 +1,8 @@
-import { Controller, Get, Post, Param, Query, UseGuards, Logger } from '@nestjs/common';
+import { Controller, Get, Post, Param, Query, Logger } from '@nestjs/common';
 import { ScenarioEngineService } from './scenario-engine.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('scenario-engine')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class ScenarioEngineController {
     private readonly logger = new Logger(ScenarioEngineController.name);
 

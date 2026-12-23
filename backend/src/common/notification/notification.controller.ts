@@ -1,10 +1,8 @@
-import { Controller, Get, Patch, Param, UseGuards, Request, Query } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Request, Query } from '@nestjs/common';
 import { NotificationService } from './notification.service';
 import { BirimeAcik } from '../../auth/decorators/unit-access.decorator';
-import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { OturumYeterli } from '../../auth/decorators/permissions.decorator';
 
-@UseGuards(JwtAuthGuard)
 @BirimeAcik()
 @Controller('notifications')
 export class NotificationController {

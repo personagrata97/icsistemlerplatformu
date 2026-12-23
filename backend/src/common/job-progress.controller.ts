@@ -1,11 +1,9 @@
-import { Controller, Get, Param, Request, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Request } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { JobProgressService } from './job-progress.service';
 import { OturumYeterli } from '../auth/decorators/permissions.decorator';
 
 @Controller('jobs')
-@UseGuards(JwtAuthGuard)
 @SkipThrottle()
 export class JobProgressController {
     constructor(private readonly jobProgress: JobProgressService) {}

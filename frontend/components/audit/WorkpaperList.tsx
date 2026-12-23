@@ -20,6 +20,7 @@ import PersonCell from '@/components/ui/PersonCell';
 import { FileUpload } from '@/components/ui/FileUpload';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { istek } from '@/lib/http';
 
 interface WorkpaperListProps {
     auditId: string;
@@ -43,12 +44,7 @@ const buildWorkpaperEndpointUrl = (relativeUrl: string) => {
 const fetchWorkpaperBlob = async (relativeUrl: string, filename: string, mode: 'view' | 'download') => {
     const endpoint = buildWorkpaperEndpointUrl(relativeUrl);
     if (!endpoint) return;
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    const apiOrigin = API_BASE_URL.replace(/\/api(\/v1)?\/?$/, '');
-    const isTrusted = endpoint.startsWith(apiOrigin) || (typeof window !== 'undefined' && endpoint.startsWith(window.location.origin));
-    const res = await fetch(endpoint, {
-        headers: token && isTrusted ? { Authorization: `Bearer ${token}` } : {}
-    });
+    const res = await istek(endpoint);
     if (!res.ok) throw new Error('Çalışma kâğıdı dosyasına erişilemedi.');
     const blob = await res.blob();
     const blobUrl = window.URL.createObjectURL(blob);
@@ -464,7 +460,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 onConfirm={handleConfirmDelete}
                 title="Çalışma Kağıdını Sil"
                 message="Bu çalışma kağıdını silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 type="danger"
             />
             {/* History Modal */}

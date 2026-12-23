@@ -4,33 +4,33 @@ import { randomBytes } from 'crypto';
 import { anahtarHatalari } from './secret-keys';
 
 const rastgele = () => randomBytes(64).toString('hex');
-const tam = () => ({ JWT_SECRET: rastgele(), ENCRYPTION_KEY: rastgele(), LOG_SIGNING_KEY: rastgele() });
+const tam = () => ({ ENCRYPTION_KEY: rastgele(), LOG_SIGNING_KEY: rastgele() });
 const sablon = (yol: string) => Object.fromEntries(readFileSync(join(__dirname, yol), 'utf8').split('\n')
     .map(s => /^(\w+)="?([^"]*)"?$/.exec(s.trim())).filter(Boolean).map(m => [m![1], m![2]]));
 
 describe('gizli anahtarlar', () => {
-    it('rastgele üç anahtarla uygulama başlar', () => expect(anahtarHatalari(tam())).toEqual([]));
+    it('rastgele iki anahtarla uygulama başlar', () => expect(anahtarHatalari(tam())).toEqual([]));
 
     it('NODE_ENV ne olursa olsun eksik anahtar kabul edilmez', () => {
-        for (const NODE_ENV of [undefined, 'development', 'production']) expect(anahtarHatalari({ NODE_ENV })).toHaveLength(3);
+        for (const NODE_ENV of [undefined, 'development', 'production']) expect(anahtarHatalari({ NODE_ENV })).toHaveLength(2);
     });
 
     it.each(['../../.env.example', '../../../.env.example'])('kurulum şablonu olduğu gibi bırakılırsa başlamaz: %s', yol => {
         const { NODE_ENV: _, ...ortam } = sablon(yol);
-        expect(anahtarHatalari(ortam)).toHaveLength(3);
-        expect(anahtarHatalari({ ...ortam, JWT_SECRET: 'KURUMSAL_URETIM_ORTAMI_ICIN_GIZLI_JWT_ANAHTARI_DEGISTIRINIZ_2026' })).toHaveLength(3);
+        expect(anahtarHatalari(ortam)).toHaveLength(2);
+        expect(anahtarHatalari({ ...ortam, ENCRYPTION_KEY: 'KURUMSAL_URETIM_ORTAMI_ICIN_AES256_SIFRELEME_ANAHTARI_DEGISTIRINIZ' })).toHaveLength(2);
     });
 
     it('kısa, tekrarlı ya da ortak anahtar reddedilir', () => {
-        expect(anahtarHatalari({ ...tam(), JWT_SECRET: rastgele().slice(0, 63) })[0]).toContain('64 karakterden kısa');
-        expect(anahtarHatalari({ ...tam(), JWT_SECRET: 'a'.repeat(64) })[0]).toContain('tahmin edilebilir');
+        expect(anahtarHatalari({ ...tam(), ENCRYPTION_KEY: rastgele().slice(0, 31) })[0]).toContain('32 karakterden kısa');
+        expect(anahtarHatalari({ ...tam(), LOG_SIGNING_KEY: 'a'.repeat(64) })[0]).toContain('tahmin edilebilir');
         const ayni = rastgele();
-        expect(anahtarHatalari({ ...tam(), JWT_SECRET: ayni, ENCRYPTION_KEY: ayni })).toEqual(['Anahtarların her biri farklı olmalıdır.']);
+        expect(anahtarHatalari({ ...tam(), LOG_SIGNING_KEY: ayni, ENCRYPTION_KEY: ayni })).toEqual(['İki anahtar birbirinden farklı olmalıdır.']);
     });
 
-    it('deneme kurulumunda örnek şifreleme anahtarı olur, örnek oturum anahtarı olmaz', () => {
-        const ornek = 'KURUMSAL_URETIM_ORTAMI_ICIN_AES256_SIFRELEME_ANAHTARI_DEGISTIRINIZ';
-        expect(anahtarHatalari({ ...tam(), ENCRYPTION_KEY: ornek, NODE_ENV: 'development' })).toEqual([]);
-        expect(anahtarHatalari({ ...tam(), JWT_SECRET: ornek, NODE_ENV: 'development' })).toHaveLength(1);
+    it('örnek anahtar yalnızca deneme kurulumunda kabul edilir', () => {
+        const ortam = { ...tam(), ENCRYPTION_KEY: 'KURUMSAL_URETIM_ORTAMI_ICIN_AES256_SIFRELEME_ANAHTARI_DEGISTIRINIZ' };
+        expect(anahtarHatalari({ ...ortam, NODE_ENV: 'development' })).toEqual([]);
+        expect(anahtarHatalari({ ...ortam, NODE_ENV: 'production' })).toHaveLength(1);
     });
 });

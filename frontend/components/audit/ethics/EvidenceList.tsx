@@ -4,6 +4,7 @@ import React from 'react';
 import { useToast } from '@/components/Toast';
 import { Paperclip, ChevronDown, FileText, Eye, Download } from 'lucide-react';
 import TableActions from '@/components/ui/TableActions';
+import { istek } from '@/lib/http';
 
 interface EvidenceFile {
     fileName?: string;
@@ -52,10 +53,7 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, takipKodu
                             const openEvidenceBlob = async (mode: 'view' | 'download') => {
                                 if (!endpointUrl) return;
                                 try {
-                                    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-                                    const res = await fetch(endpointUrl, {
-                                        headers: takipKodu ? { 'X-Takip-Kodu': takipKodu } : token ? { Authorization: `Bearer ${token}` } : {}
-                                    });
+                                    const res = await istek(endpointUrl, takipKodu ? { headers: { 'X-Takip-Kodu': takipKodu }, kimliksiz: true } : undefined);
                                     if (!res.ok) throw new Error('Kanıt dosyasına erişilemedi');
                                     const blob = await res.blob();
                                     const blobUrl = window.URL.createObjectURL(blob);

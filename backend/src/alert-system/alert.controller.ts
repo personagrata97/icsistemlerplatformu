@@ -1,12 +1,9 @@
-import { Controller, Get, Post, Put, Param, Query, Body, UseGuards, Request, ForbiddenException } from '@nestjs/common';
+import { Controller, Get, Post, Put, Param, Query, Body, Request, ForbiddenException } from '@nestjs/common';
 import { AlertService } from './alert.service';
 import { yalnizBirimMi } from '../auth/permission.util';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('alerts')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class AlertController {
     constructor(private alertService: AlertService) { }
 

@@ -1,28 +1,18 @@
 import { API_BASE_URL } from './config';
+import { istek, UZUN_ISLEM } from './http';
 import { parseApiError } from './error-utils';
-
-const getHeaders = (customHeaders: HeadersInit = {}): HeadersInit => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        ...customHeaders,
-    };
-};
 
 export const apiClient = {
     async getRiskSummary(scenarioCode: string = 'BAZ') {
-        const res = await fetch(`${API_BASE_URL}/risk/summary?senaryo=${scenarioCode}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/risk/summary?senaryo=${scenarioCode}`);
         if (!res.ok) throw await parseApiError(res, 'Risk özeti yüklenemedi.');
         return res.json();
     },
 
     async runAllScenarios() {
-        const res = await fetch(`${API_BASE_URL}/scenario-engine/run`, {
+        const res = await istek(`${API_BASE_URL}/scenario-engine/run`, {
+            timeout: UZUN_ISLEM,
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({}),
         });
         if (!res.ok) throw await parseApiError(res, 'Senaryolar çalıştırılamadı.');
@@ -36,26 +26,21 @@ export const apiClient = {
         if (filters?.page) params.append('page', String(filters.page));
         if (filters?.pageSize) params.append('pageSize', String(filters.pageSize));
 
-        const res = await fetch(`${API_BASE_URL}/alerts?${params.toString()}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/alerts?${params.toString()}`);
         if (!res.ok) throw await parseApiError(res, 'Risk uyarıları yüklenemedi.');
         return res.json();
     },
 
     async closeAlert(alertId: string) {
-        const res = await fetch(`${API_BASE_URL}/alerts/${alertId}/close`, {
+        const res = await istek(`${API_BASE_URL}/alerts/${alertId}/close`, {
             method: 'POST',
-            headers: getHeaders()
         });
         if (!res.ok) throw await parseApiError(res, 'Uyarı kapatılamadı.');
         return res.json();
     },
 
     async getKpiProjections(kpiCode: string) {
-        const res = await fetch(`${API_BASE_URL}/projections/kpi?kod=${kpiCode}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/projections/kpi?kod=${kpiCode}`);
         if (!res.ok) throw await parseApiError(res, 'KPI projeksiyonları yüklenemedi.');
         return res.json();
     },
@@ -66,41 +51,32 @@ export const apiClient = {
         if (pagination?.page) params.append('page', String(pagination.page));
         if (pagination?.pageSize) params.append('pageSize', String(pagination.pageSize));
         const queryStr = params.toString();
-        const res = await fetch(`${API_BASE_URL}/contracts${queryStr ? '?' + queryStr : ''}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/contracts${queryStr ? '?' + queryStr : ''}`);
         if (!res.ok) throw await parseApiError(res, 'Sözleşme listesi yüklenemedi.');
         return res.json();
     },
 
     async getNplContracts() {
-        const res = await fetch(`${API_BASE_URL}/contracts/npl`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/contracts/npl`);
         if (!res.ok) throw await parseApiError(res, 'Takipteki sözleşmeler yüklenemedi.');
         return res.json();
     },
 
     async getLiquidityStress() {
-        const res = await fetch(`${API_BASE_URL}/risk/liquidity-stress`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/risk/liquidity-stress`);
         if (!res.ok) throw await parseApiError(res, 'Likidite stres testi verileri yüklenemedi.');
         return res.json();
     },
 
     async getLimits() {
-        const res = await fetch(`${API_BASE_URL}/risk/limits`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/risk/limits`);
         if (!res.ok) throw await parseApiError(res, 'Risk limitleri yüklenemedi.');
         return res.json();
     },
 
     async updateLimit(id: string, esikDeger: number) {
-        const res = await fetch(`${API_BASE_URL}/risk/limits`, {
+        const res = await istek(`${API_BASE_URL}/risk/limits`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ id, esik_deger: esikDeger }),
         });
         if (!res.ok) throw await parseApiError(res, 'Risk limiti güncellenemedi.');

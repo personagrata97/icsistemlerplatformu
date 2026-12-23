@@ -1,13 +1,10 @@
-import { Controller, Post, Body, Res, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, Body, Res, Req } from '@nestjs/common';
 import { BilgiNotuService } from './bilgi-notu.service';
 import { Response, Request } from 'express';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { buildContentDisposition } from '../common/file-disposition.util';
 
 @Controller('api/audit/bilgi-notu')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class BilgiNotuController {
     constructor(private bilgiNotuService: BilgiNotuService) {}
 

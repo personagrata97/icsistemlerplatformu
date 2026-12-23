@@ -1,28 +1,17 @@
 import { API_BASE_URL as BASE_URL } from './config';
+import { istek } from './http';
 import { parseApiError } from './error-utils';
-
-const getHeaders = () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-    };
-};
 
 export const organizationApi = {
     getTree: async () => {
-        const response = await fetch(`${BASE_URL}/organization/tree`, {
-            headers: getHeaders()
-        });
+        const response = await istek(`${BASE_URL}/organization/tree`);
         if (!response.ok) throw await parseApiError(response, 'Organizasyon şeması yüklenemedi.');
         return response.json();
     },
 
     getUnits: async () => {
         try {
-            const response = await fetch(`${BASE_URL}/organization/units`, {
-                headers: getHeaders()
-            });
+            const response = await istek(`${BASE_URL}/organization/units`);
             if (!response.ok) return [];
             const data = await response.json();
             return Array.isArray(data) ? data : [];
@@ -32,9 +21,8 @@ export const organizationApi = {
     },
 
     createNode: async (data: { code?: string; name: string; type: string; parentId?: string; sortOrder?: number; isActive?: boolean }) => {
-        const response = await fetch(`${BASE_URL}/organization`, {
+        const response = await istek(`${BASE_URL}/organization`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         if (!response.ok) throw await parseApiError(response, 'Organizasyon birimi oluşturulamadı.');
@@ -42,9 +30,8 @@ export const organizationApi = {
     },
 
     updateNode: async (id: string, data: { code?: string; name: string; type: string; parentId?: string; sortOrder?: number; isActive?: boolean }) => {
-        const response = await fetch(`${BASE_URL}/organization/${id}`, {
+        const response = await istek(`${BASE_URL}/organization/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         if (!response.ok) throw await parseApiError(response, 'Organizasyon birimi güncellenemedi.');
@@ -52,9 +39,8 @@ export const organizationApi = {
     },
 
     deleteNode: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/organization/${id}`, {
+        const response = await istek(`${BASE_URL}/organization/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         if (!response.ok) throw await parseApiError(response, 'Organizasyon birimi silinemedi.');
         return response.json();
@@ -62,17 +48,14 @@ export const organizationApi = {
 
     getTitles: async (module?: string) => {
         const url = module ? `${BASE_URL}/organization/titles?module=${module}` : `${BASE_URL}/organization/titles`;
-        const response = await fetch(url, {
-            headers: getHeaders()
-        });
+        const response = await istek(url);
         if (!response.ok) return [];
         return response.json();
     },
 
     createTitle: async (data: { name: string; module: string; cadre: number; unitId?: string; isActive?: boolean }) => {
-        const response = await fetch(`${BASE_URL}/organization/titles`, {
+        const response = await istek(`${BASE_URL}/organization/titles`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         if (!response.ok) throw await parseApiError(response, 'Ünvan oluşturulamadı.');
@@ -80,9 +63,8 @@ export const organizationApi = {
     },
 
     updateTitle: async (id: string, data: { name?: string; module?: string; cadre?: number; unitId?: string; isActive?: boolean }) => {
-        const response = await fetch(`${BASE_URL}/organization/titles/${id}`, {
+        const response = await istek(`${BASE_URL}/organization/titles/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         if (!response.ok) throw await parseApiError(response, 'Ünvan güncellenemedi.');
@@ -90,9 +72,8 @@ export const organizationApi = {
     },
 
     deleteTitle: async (id: string) => {
-        const response = await fetch(`${BASE_URL}/organization/titles/${id}`, {
+        const response = await istek(`${BASE_URL}/organization/titles/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         if (!response.ok) throw await parseApiError(response, 'Ünvan silinemedi.');
         return response.json();

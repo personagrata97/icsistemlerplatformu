@@ -1,17 +1,14 @@
-import { Controller, Get, Post, Body, Param, Headers, UseGuards, Request, Query, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Headers, Request, Query, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { EtikBildirimDto } from './dto/ethics.dto';
 import { EthicsService } from './ethics.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Throttle } from '@nestjs/throttler';
 
 @Controller('audit/ethics')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class EthicsController {
     constructor(private readonly ethicsService: EthicsService) { }
 

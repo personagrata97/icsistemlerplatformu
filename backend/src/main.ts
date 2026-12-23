@@ -32,42 +32,14 @@ async function bootstrap() {
 
     // --- BODY PARSER LIMITS ---
     // Örneklem ve dosya yüklemeleri için makul DoS korumalı limit (50MB)
-    const { json, urlencoded } = await import('express');
+    const { json } = await import('express');
     app.use(json({ limit: '50mb' }));
-    app.use(urlencoded({ extended: true, limit: '50mb' }));
 
     // --- GÜVENLİK BAŞLIKLARI ---
+    // Arka uç sayfa üretmez; sayfaların içerik güvenliği ilkesi arayüzde (next.config.js) tanımlıdır.
     app.use(helmet({
-        contentSecurityPolicy: {
-            directives: {
-                defaultSrc: ["'self'"],
-                scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],  // Next.js gereksinimi
-                styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-                fontSrc: ["'self'", "https://fonts.gstatic.com"],
-                imgSrc: ["'self'", "data:", "blob:"],
-                connectSrc: ["'self'", ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map(o => o.trim()) : ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3010'])],
-                frameSrc: ["'self'", "blob:"],
-                objectSrc: ["'none'"],
-                baseUri: ["'self'"],
-                formAction: ["'self'"],
-            }
-        },
-        crossOriginEmbedderPolicy: false,
-        // İntranet güvenlik başlıkları
-        referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
-        hsts: { maxAge: 31536000, includeSubDomains: true },
+        contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
     }));
-
-    // --- CORS ---
-    const allowedOrigins = process.env.CORS_ORIGIN
-        ? process.env.CORS_ORIGIN.split(',').map(o => o.trim())
-        : ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3010'];
-
-    app.enableCors({
-        origin: allowedOrigins,
-        credentials: true,
-        exposedHeaders: ['Content-Disposition']
-    });
 
     // --- GLOBAL PIPES, FILTERS & INTERCEPTORS ---
     app.useGlobalPipes(new ValidationPipe({

@@ -8,10 +8,8 @@ import {
     Param,
     Query,
     Request,
-    UseGuards,
-} from '@nestjs/common';
+    } from '@nestjs/common';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ProfileService } from './profile.service';
 import { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { OturumYeterli } from '../auth/decorators/permissions.decorator';
@@ -23,7 +21,6 @@ import { OturumYeterli } from '../auth/decorators/permissions.decorator';
  */
 @BirimeAcik()
 @Controller('profile/me')
-@UseGuards(JwtAuthGuard)
 export class ProfileController {
     constructor(private readonly profileService: ProfileService) {}
 

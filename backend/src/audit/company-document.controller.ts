@@ -5,7 +5,6 @@ import {
     Body,
     Param,
     Query,
-    UseGuards,
     UseInterceptors,
     UploadedFile,
     Request,
@@ -15,14 +14,11 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import * as fs from 'fs';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { CompanyDocumentService } from './company-document.service';
 import { buildContentDisposition } from '../common/file-disposition.util';
 
 @Controller('audit/company-documents')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class CompanyDocumentController {
     constructor(private readonly documentService: CompanyDocumentService) {}
 

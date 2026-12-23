@@ -1,4 +1,4 @@
-import { getHeaders } from './audit-api';
+import { istek, UZUN_ISLEM } from './http';
 import { API_BASE_URL as PHAROS_API_URL } from './config';
 
 export const AI_MODELS = {
@@ -35,10 +35,8 @@ export interface AiAnalysisResult {
 
 export async function checkAuditronStatus(): Promise<boolean> {
     try {
-        const response = await fetch(`${PHAROS_API_URL}/pharos/status`, {
-            method: 'GET',
-            headers: getHeaders() as any,
-            signal: AbortSignal.timeout(15000)
+        const response = await istek(`${PHAROS_API_URL}/pharos/status`, {
+            timeout: 15_000,
         });
 
         if (!response.ok) return false;
@@ -51,11 +49,10 @@ export async function checkAuditronStatus(): Promise<boolean> {
 
 export async function analyzeWithAuditron(findingData: any): Promise<AiAnalysisResult | null> {
     try {
-        const response = await fetch(`${PHAROS_API_URL}/pharos/enhance`, {
+        const response = await istek(`${PHAROS_API_URL}/pharos/enhance`, {
             method: 'POST',
-            headers: { ...getHeaders(), 'Content-Type': 'application/json' } as any,
             body: JSON.stringify({ findingData }),
-            signal: AbortSignal.timeout(180000)
+            timeout: UZUN_ISLEM,
         });
 
         if (!response.ok) return null;

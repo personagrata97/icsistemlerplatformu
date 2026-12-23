@@ -776,7 +776,7 @@ function SettingsPageContent() {
                 onConfirm={handleConfirmDeleteRole}
                 title="Rolü Sil (Geri Dönüşüm Kutusuna Taşı)"
                 message={`"${roleToDelete?.name}" rolünü silmek istediğinize emin misiniz? Rol geri dönüşüm kutusuna taşınacaktır.`}
-                confirmText="Evet, Rolü Sil"
+                confirmText="Rolü Sil"
                 variant="danger"
                 isLoading={deleting}
                 requireReason={true}
@@ -792,7 +792,7 @@ function SettingsPageContent() {
                 onConfirm={handleConfirmRestoreRole}
                 title="Rolü Geri Yükle"
                 message={`"${roleToRestore?.name}" rolünü tekrar aktif sistem rollerine geri yüklemek istiyor musunuz?`}
-                confirmText="Evet, Geri Yükle"
+                confirmText="Geri Yükle"
                 variant="primary"
                 isLoading={restoring}
             />

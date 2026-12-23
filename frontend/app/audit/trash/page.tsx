@@ -676,7 +676,7 @@ function TrashPageContent() {
                 onConfirm={confirmPermanentDelete}
                 title="Kalıcı Olarak Sil"
                 message="Bu öğeyi ve ilgili tüm verileri kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 type="danger"
             />
 
@@ -696,7 +696,7 @@ function TrashPageContent() {
                 onConfirm={handleEmptyTrash}
                 title="Silinen Kayıtları Temizle"
                 message="Silinen kayıtlardaki tüm öğeleri kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                confirmText="Evet, Tümünü Sil"
+                confirmText="Tümünü Sil"
                 type="danger"
             />
         </div >

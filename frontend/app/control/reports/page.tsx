@@ -27,6 +27,7 @@ import { exportCorporateSummaryReportToPdf } from '@/lib/pdf-export';
 import { API_BASE_URL } from '@/lib/config';
 import { controlApi } from '@/lib/control-api';
 import { sanitizeTurkishFileName } from '@/lib/export-utils';
+import { istek } from '@/lib/http';
 
 interface ControlReportItem {
     id: string;
@@ -39,14 +40,6 @@ interface ControlReportItem {
     icerik: string;
     isPersistedDoc?: boolean;
 }
-
-const getAuthHeaders = (): HeadersInit => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-};
 
 const escapeHtml = (value: unknown): string =>
     String(value ?? '')
@@ -116,7 +109,7 @@ function ControlReportsPageContent() {
         setLoading(true);
         try {
             const [docsRes, statsRes, testsRes, defsRes] = await Promise.all([
-                fetch(`${API_BASE_URL}/documents?category=IC_KONTROL_RAPOR`, { headers: getAuthHeaders() })
+                istek(`${API_BASE_URL}/documents?category=IC_KONTROL_RAPOR`)
                     .then((r) => (r.ok ? r.json() : []))
                     .catch(() => []),
                 controlApi.getStats().catch(() => null),
@@ -187,9 +180,8 @@ function ControlReportsPageContent() {
                 durum: newReport.durum,
                 icerik: newReport.icerik.trim(),
             });
-            const res = await fetch(`${API_BASE_URL}/documents`, {
+            const res = await istek(`${API_BASE_URL}/documents`, {
                 method: 'POST',
-                headers: getAuthHeaders(),
                 body: JSON.stringify({
                     title: newReport.ad.trim(),
                     category: 'IC_KONTROL_RAPOR',
@@ -224,9 +216,8 @@ function ControlReportsPageContent() {
                     durum: 'KURULA SUNULDU',
                     icerik: item.icerik,
                 });
-                const docRes = await fetch(`${API_BASE_URL}/documents/${item.id}`, {
+                const docRes = await istek(`${API_BASE_URL}/documents/${item.id}`, {
                     method: 'PUT',
-                    headers: getAuthHeaders(),
                     body: JSON.stringify({ content: updatedMeta }),
                 });
                 if (!docRes.ok) {
@@ -248,9 +239,8 @@ function ControlReportsPageContent() {
             return;
         }
         try {
-            const res = await fetch(`${API_BASE_URL}/documents/${confirmDeleteReport.id}`, {
+            const res = await istek(`${API_BASE_URL}/documents/${confirmDeleteReport.id}`, {
                 method: 'DELETE',
-                headers: getAuthHeaders(),
             });
             if (!res.ok) throw new Error('Rapor silinemedi.');
             showToast(`${confirmDeleteReport.ad} raporu silindi.`, 'info');
@@ -506,7 +496,7 @@ function ControlReportsPageContent() {
                 onConfirm={handleDeleteConfirmed}
                 title="Raporu Sil"
                 message={confirmDeleteReport ? `"${confirmDeleteReport.ad}" (${confirmDeleteReport.code}) raporunu silmek istediğinize emin misiniz? Bu işlem geri alınamaz.` : ''}
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 cancelText="Vazgeç"
                 variant="danger"
             />

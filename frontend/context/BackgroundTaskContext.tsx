@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '@/lib/config';
 import { useToast } from '@/components/Toast';
+import { istek } from '@/lib/http';
 
 export type BackgroundTaskStatus = 'running' | 'completed' | 'failed';
 
@@ -52,11 +53,6 @@ function generateJobId(): string {
         return `job_${crypto.randomUUID()}`;
     }
     return `job_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function getAuthToken(): string | null {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem('access_token') || localStorage.getItem('token');
 }
 
 export function BackgroundTaskProvider({ children }: { children: React.ReactNode }) {
@@ -128,10 +124,7 @@ export function BackgroundTaskProvider({ children }: { children: React.ReactNode
 
             const poller = setInterval(async () => {
                 try {
-                    const token = getAuthToken();
-                    const res = await fetch(`${API_BASE_URL}/jobs/${encodeURIComponent(jobId)}`, {
-                        headers: token ? { Authorization: `Bearer ${token}` } : {},
-                    });
+                    const res = await istek(`${API_BASE_URL}/jobs/${encodeURIComponent(jobId)}`, { arkaPlan: true });
                     if (!res.ok) return;
                     const data = await res.json();
                     if (!data || data.status === 'pending') return;

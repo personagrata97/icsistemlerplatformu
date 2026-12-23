@@ -18,18 +18,19 @@ const veriVar = !yeniKurulum && (!oku('DATABASE_URL').startsWith('file:') || exi
 const yerel = process.argv.includes('--yerel');
 let degisti = false;
 const uretilen = [];
-for (const [ad, bayt, degisebilir] of [['JWT_SECRET', 64, true], ['ENCRYPTION_KEY', 32, false], ['LOG_SIGNING_KEY', 32, false]]) {
+for (const ad of ['ENCRYPTION_KEY', 'LOG_SIGNING_KEY']) {
     const deger = oku(ad);
-    if (deger && !(ornek(deger) && (degisebilir || !veriVar))) {
+    if (deger && !(ornek(deger) && !veriVar)) {
         if (ornek(deger) && yerel) { yaz('NODE_ENV', 'development'); degisti = true; }
         if (ornek(deger)) console.log(`${ad} örnek değerde bırakıldı; veritabanındaki kayıtlar bu anahtarla yazılmış. Canlı ortamda bu değerle uygulama başlamaz.`);
         continue;
     }
-    yaz(ad, randomBytes(bayt).toString('hex'));
+    yaz(ad, randomBytes(32).toString('hex'));
     uretilen.push(ad);
 }
 // Bilgisayarda deneme kurulumu (baslat_local.bat)
 if (yeniKurulum && yerel) yaz('NODE_ENV', 'development');
+if (yerel && (yeniKurulum || !oku('COOKIE_SECURE'))) { yaz('COOKIE_SECURE', 'false'); degisti = true; }
 if (uretilen.length || degisti) writeFileSync(yol, icerik, { mode: 0o600 });
 if (uretilen.length) {
     console.log(`backend/.env içinde üretilen anahtarlar: ${uretilen.join(', ')}. Bu dosyayı kimseyle paylaşmayın, anahtarların yedeğini veritabanı yedeğinden ayrı saklayın.`);

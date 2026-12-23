@@ -1,11 +1,8 @@
-import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Query, Request } from '@nestjs/common';
 import { KvkkService } from './kvkk.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('audit/kvkk')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class KvkkController {
     constructor(private readonly kvkkService: KvkkService) {}
 

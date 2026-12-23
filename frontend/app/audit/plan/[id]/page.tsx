@@ -556,7 +556,7 @@ function AuditPlanDetailPageContent() {
                 onConfirm={handleDelete}
                 title="Planı Sil"
                 message="Bu planı silmek istediğinize emin misiniz? Bu öğe çöp kutusuna taşınacaktır."
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 cancelText="İptal"
                 type="danger"
             />

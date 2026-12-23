@@ -1,8 +1,6 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, Request, UseGuards, UseInterceptors, UploadedFile, Res } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { WorkpaperService } from './workpaper.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { buildContentDisposition } from '../common/file-disposition.util';
@@ -10,7 +8,7 @@ import * as path from 'path';
 import { yetkiliMi } from '../auth/permission.util';
 
 @Controller('audit/workpapers')
-@UseGuards(JwtAuthGuard, PermissionsGuard, IndependenceGuard)
+@UseGuards(IndependenceGuard)
 export class WorkpaperController {
     constructor(private service: WorkpaperService) { }
 

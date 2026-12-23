@@ -1,11 +1,10 @@
 import {
-    BadRequestException, Body, Controller, ForbiddenException, Get, Param, ParseEnumPipe, Post, Request, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors,
+    BadRequestException, Body, Controller, ForbiddenException, Get, Param, ParseEnumPipe, Post, Request, Res, StreamableFile, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { createReadStream } from 'fs';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { yetkiliMi } from '../auth/permission.util';
 import { buildContentDisposition } from '../common/file-disposition.util';
 import { validateUploadedFileSecurity } from '../common/file-security.validator';
@@ -20,7 +19,6 @@ const kaynakPipe = new ParseEnumPipe(Object.fromEntries(KAYNAKLAR.map(k => [k, k
 /** Birim kullanıcısının kendi birimine iletilen kayıtlar. Yetki, birim rolü ve kullanıcının birimiyle sınırlıdır. */
 @BirimeAcik()
 @Controller('portal')
-@UseGuards(JwtAuthGuard)
 export class UnitPortalController {
     constructor(private readonly portal: UnitPortalService) { }
 

@@ -63,6 +63,7 @@ import AuditPlanningTab from '@/components/audit/detail/AuditPlanningTab';
 import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
+import { istek } from '@/lib/http';
 
 
 interface TeamMember {
@@ -426,12 +427,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const handleDownloadWorkpaper = async (wp: any) => {
         try {
             showToast('Dosya indiriliyor...', 'info');
-            const token = localStorage.getItem('access_token');
-            const res = await fetch(`${API_BASE_URL}/audit/workpapers/${wp.id}/download`, {
-                headers: {
-                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-                }
-            });
+            const res = await istek(`${API_BASE_URL}/audit/workpapers/${wp.id}/download`);
             if (!res.ok) throw new Error('Dosya indirilemedi');
             const blob = await res.blob();
             const url = window.URL.createObjectURL(blob);

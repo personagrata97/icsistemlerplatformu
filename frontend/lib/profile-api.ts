@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './config';
+import { istek } from './http';
 import { parseApiError } from './error-utils';
 
 export type ProfileModuleKey = 'audit' | 'control' | 'risk' | 'sanction' | 'portal';
@@ -85,14 +86,6 @@ export interface ProfileWorkspaceData {
     };
 }
 
-function getHeaders(): HeadersInit {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-}
-
 async function handleJson<T>(res: Response, fallback: string): Promise<T> {
     if (!res.ok) throw await parseApiError(res, fallback);
     const txt = await res.text();
@@ -101,9 +94,7 @@ async function handleJson<T>(res: Response, fallback: string): Promise<T> {
 
 export const profileApi = {
     async getWorkspace(moduleKey: ProfileModuleKey): Promise<ProfileWorkspaceData> {
-        const res = await fetch(`${API_BASE_URL}/profile/me/workspace?module=${encodeURIComponent(moduleKey)}`, {
-            headers: getHeaders(),
-        });
+        const res = await istek(`${API_BASE_URL}/profile/me/workspace?module=${encodeURIComponent(moduleKey)}`);
         return handleJson<ProfileWorkspaceData>(res, 'Çalışma alanı verileri yüklenemedi.');
     },
 
@@ -113,9 +104,8 @@ export const profileApi = {
         skills?: string[] | string;
         jobDescription?: string;
     }) {
-        const res = await fetch(`${API_BASE_URL}/profile/me`, {
+        const res = await istek(`${API_BASE_URL}/profile/me`, {
             method: 'PATCH',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleJson(res, 'Profil bilgileri güncellenemedi.');
@@ -129,18 +119,16 @@ export const profileApi = {
         description?: string;
         module?: ProfileModuleKey;
     }) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/leaves`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/leaves`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleJson(res, 'İzin talebi oluşturulamadı.');
     },
 
     async cancelLeave(id: string) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/leaves/${encodeURIComponent(id)}`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/leaves/${encodeURIComponent(id)}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleJson(res, 'İzin talebi iptal edilemedi.');
     },
@@ -154,35 +142,31 @@ export const profileApi = {
         status?: string;
         description?: string;
     }) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/trainings`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/trainings`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleJson(res, 'Eğitim kaydı eklenemedi.');
     },
 
     async deleteTraining(id: string) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/trainings/${encodeURIComponent(id)}`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/trainings/${encodeURIComponent(id)}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleJson(res, 'Eğitim kaydı silinemedi.');
     },
 
     async createCertificate(data: { name: string; provider?: string; date?: string }) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/certificates`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/certificates`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleJson(res, 'Sertifika eklenemedi.');
     },
 
     async deleteCertificate(id: string) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/certificates/${encodeURIComponent(id)}`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/certificates/${encodeURIComponent(id)}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleJson(res, 'Sertifika silinemedi.');
     },
@@ -196,18 +180,16 @@ export const profileApi = {
         isCurrent?: boolean;
         description?: string;
     }) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/experiences`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/experiences`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleJson(res, 'İş deneyimi eklenemedi.');
     },
 
     async deleteExperience(id: string) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/experiences/${encodeURIComponent(id)}`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/experiences/${encodeURIComponent(id)}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleJson(res, 'İş deneyimi silinemedi.');
     },
@@ -219,18 +201,16 @@ export const profileApi = {
         degree?: string;
         graduationYear?: number;
     }) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/education`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/education`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleJson(res, 'Öğrenim bilgisi eklenemedi.');
     },
 
     async deleteEducation(id: string) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/education/${encodeURIComponent(id)}`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/education/${encodeURIComponent(id)}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleJson(res, 'Öğrenim bilgisi silinemedi.');
     },
@@ -242,26 +222,23 @@ export const profileApi = {
         activityType: string;
         description?: string;
     }) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/timesheets`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/timesheets`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleJson(res, 'Efor kaydı eklenemedi.');
     },
 
     async deleteTimesheet(id: string) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/timesheets/${encodeURIComponent(id)}`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/timesheets/${encodeURIComponent(id)}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleJson(res, 'Efor kaydı silinemedi.');
     },
 
     async submitTimesheet(id: string) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/timesheets/${encodeURIComponent(id)}/submit`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/timesheets/${encodeURIComponent(id)}/submit`, {
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleJson(res, 'Efor kaydı onaya gönderilemedi.');
     },
@@ -276,9 +253,8 @@ export const profileApi = {
         hasFamilyLink?: boolean;
         hasPreviousRole?: boolean;
     }) {
-        const res = await fetch(`${API_BASE_URL}/profile/me/independence`, {
+        const res = await istek(`${API_BASE_URL}/profile/me/independence`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleJson(res, 'Bağımsızlık beyanı kaydedilemedi.');

@@ -129,7 +129,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
 
 /** Satır satır kaydı tutulmayan tablolar: kendisi zaten geçmiş kaydı olanlar, hesap sonuçları ve toplu yüklenen kaynak veriler. */
 export const KAYDI_TUTULMAYANLAR = new Set([
-    'AuditLog', 'Notification', 'RefreshToken', 'EthicsIpLog',
+    'AuditLog', 'Notification', 'UserSession', 'EthicsIpLog',
     'DocumentHistory', 'AuditWorkpaperHistory',
     'DocumentChunk', 'GunlukRiskOzet', 'LikiditeStresSonucu',
     'Musteri', 'Sozlesme', 'OdemeHareketi', 'Teslimat',
@@ -168,6 +168,7 @@ export const ISLEM_ADLARI: Record<string, string> = {
     'KAYIT/GÜNCELLEME': 'Kaydedildi',
     VIEW: 'Görüntülendi',
     HESAP_KİLİTLENDİ: 'Hesap kilitlendi',
+    GIRIS_BASARISIZ: 'Başarısız giriş',
     // Yetki
     ROL_OLUSTURULDU: 'Rol oluşturuldu',
     ROL_SILINDI: 'Rol silindi',

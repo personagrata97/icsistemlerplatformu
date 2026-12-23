@@ -1466,7 +1466,7 @@ function AuditUniversePageContent() {
                 onConfirm={confirmDelete}
                 title="Birimi Sil"
                 message="Bu birimi silmek istediğinize emin misiniz?"
-                confirmText="Evet, Sil"
+                confirmText="Sil"
 
                 type="danger"
             />

@@ -1,67 +1,23 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
-import { ThrottlerModule } from '@nestjs/throttler';
 
-describe('AuthController', () => {
-  let controller: AuthController;
-  let service: AuthService;
+describe('giriş ve çıkış uçları', () => {
+    const user = { id: 'u1', username: 'ayse', displayName: 'Ayşe', email: null, department: null, roles: [], roleNames: [], permissions: [] };
+    const servis: any = { girisYap: jest.fn().mockResolvedValue(user), cikisYap: jest.fn() };
+    const oturumlar: any = { ac: jest.fn().mockResolvedValue('anahtar'), kapat: jest.fn(), anahtarlaKapat: jest.fn() };
+    const res: any = { cookie: jest.fn(), clearCookie: jest.fn() };
+    const uc = new AuthController(servis, oturumlar);
 
-  const mockAuthService = {
-    login: jest.fn().mockResolvedValue({ access_token: 'at' }),
-    refreshToken: jest.fn().mockResolvedValue({ access_token: 'new-at' }),
-    logout: jest.fn().mockResolvedValue(undefined),
-  };
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      imports: [
-        ThrottlerModule.forRoot([{ ttl: 60, limit: 10 }]),
-      ],
-      controllers: [AuthController],
-      providers: [
-        { provide: AuthService, useValue: mockAuthService },
-      ],
-    }).compile();
-
-    controller = module.get<AuthController>(AuthController);
-    service = module.get<AuthService>(AuthService);
-    jest.clearAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
-  describe('login', () => {
-    it('should call authService.login', async () => {
-      const loginDto = { username: 'test', password: 'password' };
-      await controller.login(loginDto);
-      expect(service.login).toHaveBeenCalledWith(loginDto);
+    it('anahtar yalnızca betiklerin okuyamadığı çerezde gider, yanıtta yer almaz; önceki oturum kapanır', async () => {
+        const eski = 'e'.repeat(43);
+        const yanit = await uc.login({ username: 'ayse', password: 'x' }, { ip: '10.0.0.1', headers: { cookie: `pharos_oturum=${eski}` } } as any, res);
+        expect(JSON.stringify(yanit)).not.toContain('anahtar');
+        expect(res.cookie).toHaveBeenCalledWith('pharos_oturum', 'anahtar', { httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
+        expect(oturumlar.anahtarlaKapat).toHaveBeenCalledWith(eski);
     });
-  });
 
-  describe('refresh', () => {
-    it('should call authService.refreshToken', async () => {
-      const dto = { refresh_token: 'rt' };
-      await controller.refresh(dto);
-      expect(service.refreshToken).toHaveBeenCalledWith('rt');
+    it('çıkışta yalnızca kullanılan oturum kapanır', async () => {
+        await uc.logout({ user: { ...user, oturumId: 'o1' } }, res);
+        expect(oturumlar.kapat).toHaveBeenCalledWith('o1');
+        expect(res.clearCookie).toHaveBeenCalled();
     });
-  });
-
-  describe('logout', () => {
-    it('should call authService.logout', async () => {
-      const req = { user: { id: 'u1' } };
-      await controller.logout(req, { refresh_token: 'rt' });
-      expect(service.logout).toHaveBeenCalledWith('u1', 'rt');
-    });
-  });
-
-  describe('me', () => {
-    it('should return user profile from request', () => {
-      const req = { user: { id: 'u1', username: 'test', displayName: 'Deneme', email: 'a@b.c', department: 'Operasyon', roles: ['ADMIN'], permissions: [] } };
-      const result = controller.getProfile(req);
-      expect(result).toEqual(req.user);
-    });
-  });
 });

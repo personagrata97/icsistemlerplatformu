@@ -1,11 +1,8 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Request } from '@nestjs/common';
 import { CommunicationService } from './communication.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('audit/:auditId')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class CommunicationController {
     constructor(private readonly commService: CommunicationService) { }
 

@@ -1,30 +1,21 @@
-import { Injectable } from '@nestjs/common';
+import { ExecutionContext, Injectable } from '@nestjs/common';
 import { ThrottlerGuard, ThrottlerModuleOptions } from '@nestjs/throttler';
+import { IS_PUBLIC_KEY } from '../../auth/decorators/public.decorator';
+import { cerezdekiAnahtar } from '../../auth/session.service';
 
 const DAKIKA = 60_000;
 
-/** Jetondaki kullanıcı kimliği. Yalnızca sayaç ayırmak için okunur; jetonu JwtAuthGuard doğrular. */
-function jetonSahibi(req: any): string | null {
-    const jeton = /^Bearer [^.]+\.([^.]+)\./.exec(req.headers?.authorization || '')?.[1];
-    if (!jeton) return null;
-    try {
-        const { sub } = JSON.parse(Buffer.from(jeton, 'base64url').toString('utf8'));
-        return typeof sub === 'string' ? sub : null;
-    } catch {
-        return null;
-    }
-}
-
 /**
- * Bütün uçların istek sınırı. Sayaç bilgisayar ve kullanıcı ikilisine göre tutulur;
- * aynı sunucu üzerinden çalışan kullanıcılar birbirinin hakkını tüketmez.
- * Uygulama genelinde bir kez tanımlıdır, uçlar yalnızca @Throttle ile kendi sınırını yazar.
+ * Bütün uçların istek sınırı. Sayaç bilgisayar ve oturum ikilisine göre tutulur; aynı adresten çalışan
+ * kullanıcılar birbirinin hakkını tüketmez. Uygulama genelinde bir kez tanımlıdır, uçlar yalnızca @Throttle ile kendi sınırını yazar.
  */
 @Injectable()
 export class RateLimitGuard extends ThrottlerGuard {
-    protected async getTracker(req: any): Promise<string> {
-        const kullanici = jetonSahibi(req) ?? (typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '');
-        return `${req.ip}|${kullanici}`;
+    protected async getTracker(req: any, context?: ExecutionContext): Promise<string> {
+        // Herkese açık uçta çerez doğrulanmaz; uydurma çerezle yeni sayaç açılamasın diye orada dikkate alınmaz.
+        const acik = context && this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]);
+        const kim = acik ? (typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '') : cerezdekiAnahtar(req) ?? '';
+        return `${req.ip}|${kim}`;
     }
 }
 

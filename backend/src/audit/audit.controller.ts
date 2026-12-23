@@ -11,8 +11,6 @@ import { AuditTrashService } from './audit-trash.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
@@ -26,7 +24,7 @@ import { buildContentDisposition } from '../common/file-disposition.util';
 import * as path from 'path';
 
 @Controller('audit')
-@UseGuards(JwtAuthGuard, PermissionsGuard, IndependenceGuard)
+@UseGuards(IndependenceGuard)
 export class AuditController {
     constructor(private readonly auditStaffService: AuditStaffService, 
         private readonly auditService: AuditService,

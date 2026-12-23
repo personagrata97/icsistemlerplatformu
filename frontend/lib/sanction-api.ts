@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './config';
+import { istek, UZUN_ISLEM } from './http';
 import { parseApiError } from './error-utils';
 
 async function handleResponse(res: Response, fallbackMessage: string) {
@@ -10,7 +11,7 @@ async function handleResponse(res: Response, fallbackMessage: string) {
 
 export const sanctionApi = {
     async getDashboardStats() {
-        const res = await fetch(`${API_BASE_URL}/sanction/dashboard`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/dashboard`);
         return handleResponse(res, 'Yaptırım paneli istatistikleri alınamadı.');
     },
 
@@ -22,46 +23,44 @@ export const sanctionApi = {
         if (params?.page) query.append('page', String(params.page));
         if (params?.pageSize) query.append('pageSize', String(params.pageSize));
 
-        const res = await fetch(`${API_BASE_URL}/sanction/matches?${query.toString()}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/matches?${query.toString()}`);
         return handleResponse(res, 'Yaptırım eşleşmeleri alınamadı.');
     },
 
     async runScan(data: { query?: string; mode?: string }) {
-        const res = await fetch(`${API_BASE_URL}/sanction/scan`, {
+        const res = await istek(`${API_BASE_URL}/sanction/scan`, {
+            timeout: UZUN_ISLEM,
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res, 'Yaptırım taraması başarısız oldu.');
     },
 
     async screenPortfolio() {
-        const res = await fetch(`${API_BASE_URL}/sanction/screening/portfolio`, {
+        const res = await istek(`${API_BASE_URL}/sanction/screening/portfolio`, {
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res, 'Portföy taraması başarısız oldu.');
     },
 
     async syncList(kod: string) {
-        const res = await fetch(`${API_BASE_URL}/sanction/sync/${encodeURIComponent(kod)}`, {
+        const res = await istek(`${API_BASE_URL}/sanction/sync/${encodeURIComponent(kod)}`, {
+            timeout: UZUN_ISLEM,
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res, 'Liste senkronizasyonu başarısız oldu.');
     },
 
     async decideMatch(id: string, decision: 'YANLIS_ESLESME' | 'DOGRULANDI', reason?: string) {
-        const res = await fetch(`${API_BASE_URL}/sanction/matches/${encodeURIComponent(id)}/decide`, {
+        const res = await istek(`${API_BASE_URL}/sanction/matches/${encodeURIComponent(id)}/decide`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ decision, reason }),
         });
         return handleResponse(res, 'Yaptırım kararı kaydedilemedi.');
     },
 
     async getLists() {
-        const res = await fetch(`${API_BASE_URL}/sanction/lists`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/lists`);
         return handleResponse(res, 'Yaptırım listeleri alınamadı.');
     },
 
@@ -71,14 +70,13 @@ export const sanctionApi = {
         if (params?.page) query.append('page', String(params.page));
         if (params?.pageSize) query.append('pageSize', String(params.pageSize));
 
-        const res = await fetch(`${API_BASE_URL}/sanction/lists/${encodeURIComponent(kod)}/entities?${query.toString()}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/lists/${encodeURIComponent(kod)}/entities?${query.toString()}`);
         return handleResponse(res, 'Yaptırım listesi kayıtları alınamadı.');
     },
 
     async createCustomEntity(data: { adSoyad: string; tckn?: string; gerekce?: string }) {
-        const res = await fetch(`${API_BASE_URL}/sanction/lists/custom/entities`, {
+        const res = await istek(`${API_BASE_URL}/sanction/lists/custom/entities`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res, 'Özel kara liste kaydı eklenemedi.');
@@ -90,24 +88,23 @@ export const sanctionApi = {
         if (params?.pageSize) query.append('pageSize', String(params.pageSize));
         if (params?.search) query.append('search', params.search);
         if (params?.trigger) query.append('trigger', params.trigger);
-        const res = await fetch(`${API_BASE_URL}/sanction/history?${query.toString()}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/history?${query.toString()}`);
         return handleResponse(res, 'Tarama geçmişi alınamadı.');
     },
 
     async getReports() {
-        const res = await fetch(`${API_BASE_URL}/sanction/reports`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/reports`);
         return handleResponse(res, 'Yaptırım raporları alınamadı.');
     },
 
     async getParameters() {
-        const res = await fetch(`${API_BASE_URL}/sanction/parameters`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/parameters`);
         return handleResponse(res, 'Tarama parametreleri alınamadı.');
     },
 
     async updateParameter(id: string, deger: string) {
-        const res = await fetch(`${API_BASE_URL}/sanction/parameters/${encodeURIComponent(id)}`, {
+        const res = await istek(`${API_BASE_URL}/sanction/parameters/${encodeURIComponent(id)}`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ deger }),
         });
         return handleResponse(res, 'Parametre güncellenemedi.');
@@ -117,23 +114,21 @@ export const sanctionApi = {
         const query = new URLSearchParams();
         if (params?.page) query.append('page', String(params.page));
         if (params?.pageSize) query.append('pageSize', String(params.pageSize));
-        const res = await fetch(`${API_BASE_URL}/sanction/edd?${query.toString()}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/edd?${query.toString()}`);
         return handleResponse(res, 'EDD kayıtları alınamadı.');
     },
 
     async createEDDRecord(data: any) {
-        const res = await fetch(`${API_BASE_URL}/sanction/edd`, {
+        const res = await istek(`${API_BASE_URL}/sanction/edd`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res, 'EDD kaydı oluşturulamadı.');
     },
 
     async approveEDDRecord(id: string, decision: 'ONAYLANDI' | 'REDDEDILDI', note?: string) {
-        const res = await fetch(`${API_BASE_URL}/sanction/edd/${encodeURIComponent(id)}/approve`, {
+        const res = await istek(`${API_BASE_URL}/sanction/edd/${encodeURIComponent(id)}/approve`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ decision, note }),
         });
         return handleResponse(res, 'EDD üst onay kararı kaydedilemedi.');
@@ -144,22 +139,21 @@ export const sanctionApi = {
         if (musteriId) query.append('musteriId', musteriId);
         if (params?.page) query.append('page', String(params.page));
         if (params?.pageSize) query.append('pageSize', String(params.pageSize));
-        const res = await fetch(`${API_BASE_URL}/sanction/reputation/signals?${query.toString()}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/reputation/signals?${query.toString()}`);
         return handleResponse(res, 'İtibar sinyalleri alınamadı.');
     },
 
     async createFindingFromMatch(matchId: string) {
-        const res = await fetch(`${API_BASE_URL}/sanction/matches/${encodeURIComponent(matchId)}/finding`, {
+        const res = await istek(`${API_BASE_URL}/sanction/matches/${encodeURIComponent(matchId)}/finding`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res, 'Uyum eksikliği kaydı oluşturulamadı.');
     },
 
     async runMasakScan() {
-        const res = await fetch(`${API_BASE_URL}/sanction/masak/scan`, {
+        const res = await istek(`${API_BASE_URL}/sanction/masak/scan`, {
+            timeout: UZUN_ISLEM,
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res, 'MASAK ŞİB taraması çalıştırılamadı.');
     },
@@ -170,14 +164,13 @@ export const sanctionApi = {
         if (params?.search) query.append('search', params.search);
         if (params?.page) query.append('page', String(params.page));
         if (params?.pageSize) query.append('pageSize', String(params.pageSize));
-        const res = await fetch(`${API_BASE_URL}/sanction/masak/cases?${query.toString()}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/masak/cases?${query.toString()}`);
         return handleResponse(res, 'MASAK ŞİB vakaları alınamadı.');
     },
 
     async updateMasakCaseStatus(id: string, status: 'İncelemede' | 'MASAK_Bildirildi' | 'Kapatildi_Suphesiz', reason: string) {
-        const res = await fetch(`${API_BASE_URL}/sanction/masak/cases/${encodeURIComponent(id)}/status`, {
+        const res = await istek(`${API_BASE_URL}/sanction/masak/cases/${encodeURIComponent(id)}/status`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ status, reason }),
         });
         return handleResponse(res, 'MASAK ŞİB durumu güncellenemedi.');
@@ -187,37 +180,28 @@ export const sanctionApi = {
         const query = new URLSearchParams();
         if (params?.page) query.append('page', String(params.page));
         if (params?.pageSize) query.append('pageSize', String(params.pageSize));
-        const res = await fetch(`${API_BASE_URL}/sanction/whitelist?${query.toString()}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/whitelist?${query.toString()}`);
         return handleResponse(res, 'Beyaz liste kayıtları alınamadı.');
     },
 
     async reopenWhitelist(id: string, reason: string) {
-        const res = await fetch(`${API_BASE_URL}/sanction/whitelist/${encodeURIComponent(id)}/reopen`, {
+        const res = await istek(`${API_BASE_URL}/sanction/whitelist/${encodeURIComponent(id)}/reopen`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ reason }),
         });
         return handleResponse(res, 'Beyaz liste muafiyeti kaldırılamadı.');
     },
 
     async getKycRiskScores() {
-        const res = await fetch(`${API_BASE_URL}/sanction/kyc/risk-scores`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/sanction/kyc/risk-scores`);
         return handleResponse(res, 'Müşteri KYC risk skorları alınamadı.');
     },
 
     async evaluateAllKyc() {
-        const res = await fetch(`${API_BASE_URL}/sanction/kyc/evaluate-all`, {
+        const res = await istek(`${API_BASE_URL}/sanction/kyc/evaluate-all`, {
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res, 'KYC risk skorlaması ve otomatik EDD tetiklemesi çalıştırılamadı.');
     }
 };
 
-function getHeaders() {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('access_token') || localStorage.getItem('token')) : null;
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-}

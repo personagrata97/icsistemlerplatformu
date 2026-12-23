@@ -11,6 +11,7 @@ import { auditApi, API_BASE_URL } from '@/lib/audit-api';
 import { getAuditCode } from '@/lib/audit-utils';
 import { extractDownloadFileName } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { istek } from '@/lib/http';
 
 interface PartialCopyModalProps {
     isOpen: boolean;
@@ -58,14 +59,9 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
             showToast('Kısmi nüsha ve rapor kabuğu oluşturuluyor...', 'info');
 
             const selectedUnitObj = units.find(u => u.value === selectedUnit);
-            const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
 
-            const response = await fetch(`${API_BASE_URL}/audit/reports/partial-copy`, {
+            const response = await istek(`${API_BASE_URL}/audit/reports/partial-copy`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-                },
                 body: JSON.stringify({
                     reportId: selectedReportId || reportId,
                     mode,

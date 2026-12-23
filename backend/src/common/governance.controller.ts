@@ -4,7 +4,6 @@ import {
     Post,
     Body,
     Param,
-    UseGuards,
     Request,
     ForbiddenException,
     UseInterceptors,
@@ -14,13 +13,11 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import * as fs from 'fs';
 import * as path from 'path';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { GovernanceConfigService } from './governance-config.service';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { yetkiliMi } from '../auth/permission.util';
 
 @Controller('governance')
-@UseGuards(JwtAuthGuard)
 export class GovernanceController {
     constructor(private readonly governanceService: GovernanceConfigService) {}
 

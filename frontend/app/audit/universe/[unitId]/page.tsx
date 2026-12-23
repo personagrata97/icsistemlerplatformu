@@ -712,7 +712,7 @@ function UnitRcmPageContent() {
                 onConfirm={confirmDeleteProcess}
                 title="Süreci Sil"
                 message="Bu süreci silmek istediğinize emin misiniz? Bu süreçteki tüm riskler ve kontroller de silinecektir."
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 type="danger"
             />
             <ConfirmModal
@@ -721,7 +721,7 @@ function UnitRcmPageContent() {
                 onConfirm={confirmDeleteRisk}
                 title="Riski Sil"
                 message="Bu riski silmek istediğinize emin misiniz? Bu riskteki tüm kontroller de silinecektir."
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 type="danger"
             />
             <ConfirmModal
@@ -730,7 +730,7 @@ function UnitRcmPageContent() {
                 onConfirm={confirmDeleteControl}
                 title="Kontrolü Sil"
                 message="Bu kontrolü silmek istediğinize emin misiniz?"
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 type="danger"
             />
 

@@ -1,5 +1,5 @@
 # ==============================================================================
-# Emlak Katılım Tasarruf Finansman A.Ş. — İç Sistemler Platformu
+# Emlak Katılım Tasarruf Finansman AŞ — İç Sistemler Platformu
 # Kurumsal Üretim Docker Compose Yapılandırması
 # Kullanım: cp .env.example .env (sırları doldurun) -> docker compose up -d --build
 # ==============================================================================
@@ -40,15 +40,15 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-icsistemler}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD zorunludur}@postgres:5432/${POSTGRES_DB:-icsistemler_db}?schema=public"
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET ortam degiskeni .env icinde tanimlanmalidir}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY ortam degiskeni .env icinde tanimlanmalidir}
       ENCRYPTION_SALT: ${ENCRYPTION_SALT:-}
       LOG_SIGNING_KEY: ${LOG_SIGNING_KEY:?LOG_SIGNING_KEY ortam degiskeni .env icinde tanimlanmalidir}
-      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-15m}
-      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-7d}
       NODE_ENV: production
       PORT: 3001
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3010}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3010}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # Kullanıcının IP adresi arayüz kapsayıcısının ilettiği başlıktan okunur
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,uniquelocal}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -62,8 +62,9 @@ services:
       LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:-}
       OLLAMA_HOST: ${OLLAMA_HOST:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:32b}
+    # Kullanıcılar arka uca yalnızca arayüz üzerinden ulaşır; bu kapı sunucunun kendisine açıktır (sağlık denetimi).
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     volumes:
       - uploads_data:/app/uploads
       - private_uploads_data:/app/private_uploads
@@ -82,16 +83,14 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001/api/v1}
+        INTERNAL_API_URL: http://backend:3001
         NEXT_PUBLIC_ETHICS_URL: ${NEXT_PUBLIC_ETHICS_URL:-}
-        NEXT_PUBLIC_ETHICS_HOST: ${NEXT_PUBLIC_ETHICS_HOST:-etik.emlakkatilimtfs.com.tr}
     container_name: icsistemler_frontend
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     environment:
-      INTERNAL_API_URL: "http://backend:3001"
       NODE_ENV: production
     ports:
       - "3010:3000"

@@ -6,8 +6,6 @@ import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { validateUploadedFileSecurity } from '../common/file-security.validator';
 import { CalculateSampleSizeDto, DatabaseSampleDto, FileSampleConfigDto, RecordSampleResultsDto } from './dto/sampling.dto';
 import { SamplingService } from './sampling.service';
@@ -26,7 +24,7 @@ function hataMesajlari(hatalar: ValidationError[]): string[] {
 }
 
 @Controller('audit/sampling')
-@UseGuards(JwtAuthGuard, PermissionsGuard, IndependenceGuard)
+@UseGuards(IndependenceGuard)
 export class SamplingController {
     constructor(private readonly samplingService: SamplingService) { }
 

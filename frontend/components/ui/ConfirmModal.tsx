@@ -7,6 +7,8 @@ import Button from '@/components/ui/Button';
 interface ConfirmModalProps {
     isOpen: boolean;
     onClose: () => void;
+    /** Vazgeçme düğmesi pencereyi kapatmaktan farklı bir iş yapıyorsa verilir. */
+    onCancel?: () => void;
     onConfirm: () => void;
     title?: string;
     message?: string;
@@ -25,6 +27,7 @@ interface ConfirmModalProps {
 export default function ConfirmModal({
     isOpen,
     onClose,
+    onCancel = onClose,
     onConfirm,
     title = 'Onay Gerekli',
     message = 'Bu işlemi gerçekleştirmek istediğinize emin misiniz?',
@@ -72,7 +75,7 @@ export default function ConfirmModal({
                         variant="secondary"
                         type="button"
                         className="flex-1"
-                        onClick={onClose}
+                        onClick={onCancel}
                         disabled={isLoading}
                     >
                         {cancelText}
@@ -83,7 +86,7 @@ export default function ConfirmModal({
                         onClick={onConfirm}
                         isLoading={isLoading}
                     >
-                        {confirmText.toLowerCase().startsWith('evet') ? confirmText : `Evet, ${confirmText}`}
+                        {confirmText}
                     </Button>
                 </div>
             }

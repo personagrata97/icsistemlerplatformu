@@ -6,6 +6,8 @@ import Button from '@/components/ui/Button';
 import Tooltip from '@/components/ui/Tooltip';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { extractDownloadFileName } from '@/lib/export-utils';
+import { istek } from '@/lib/http';
+import { resolveAssetUrl } from '@/lib/config';
 
 interface AuditReportSectionProps {
     status: string;
@@ -33,14 +35,7 @@ const AuditReportSection: React.FC<AuditReportSectionProps> = ({
             }
             const fileUrl = parsed?.url || parsed?.path || '';
             const fallbackName = parsed?.fileName || 'İmzalı Rapor.pdf';
-            const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-            const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/api(\/v1)?\/?$/, '');
-            const isAbsolute = /^https?:\/\//i.test(fileUrl);
-            const targetUrl = isAbsolute
-                ? fileUrl
-                : `${apiOrigin}${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`;
-            const isTrustedOrigin = !isAbsolute || targetUrl.startsWith(apiOrigin) || (typeof window !== 'undefined' && targetUrl.startsWith(window.location.origin));
-            const res = await fetch(targetUrl, { headers: token && isTrustedOrigin ? { Authorization: `Bearer ${token}` } : {} });
+            const res = await istek(resolveAssetUrl(fileUrl) || '');
             if (!res.ok) throw new Error('Rapor dosyasına erişilemedi.');
             const fileName = extractDownloadFileName(res.headers.get('content-disposition'), fallbackName);
             const blob = await res.blob();

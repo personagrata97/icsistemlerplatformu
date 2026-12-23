@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './config';
+import { istek, type IstekAyari } from './http';
 import { parseApiError } from './error-utils';
 
 export type Kaynak = 'TEFTIS' | 'KONTROL' | 'RISK';
@@ -42,23 +43,17 @@ export const ASAMA: Record<Asama, { ad: string; renk: 'danger' | 'warning' | 'in
     KAPANDI: { ad: 'Kapandı', renk: 'success' },
 };
 
-async function istek(yol: string, init: RequestInit = {}): Promise<Response> {
-    const res = await fetch(`${API_BASE_URL}/portal/${yol}`, {
-        ...init,
-        headers: {
-            Authorization: `Bearer ${localStorage.getItem('access_token') ?? ''}`,
-            ...(typeof init.body === 'string' && { 'Content-Type': 'application/json' }),
-        },
-    });
+async function iste(yol: string, ayar?: IstekAyari): Promise<Response> {
+    const res = await istek(`${API_BASE_URL}/portal/${yol}`, ayar);
     if (!res.ok) throw await parseApiError(res, 'İşlem tamamlanamadı.');
     return res;
 }
-const gonder = async (yol: string, govde: object): Promise<PortalDetayi> => (await istek(yol, { method: 'POST', body: JSON.stringify(govde) })).json();
+const gonder = async (yol: string, govde: object): Promise<PortalDetayi> => (await iste(yol, { method: 'POST', body: JSON.stringify(govde) })).json();
 const kayitYolu = (kaynak: Kaynak, id: string) => `items/${kaynak}/${encodeURIComponent(id)}`;
 
 export const portalApi = {
-    list: async (): Promise<PortalKaydi[]> => (await istek('items')).json(),
-    detail: async (kaynak: Kaynak, id: string): Promise<PortalDetayi> => (await istek(kayitYolu(kaynak, id))).json(),
+    list: async (): Promise<PortalKaydi[]> => (await iste('items')).json(),
+    detail: async (kaynak: Kaynak, id: string): Promise<PortalDetayi> => (await iste(kayitYolu(kaynak, id))).json(),
     respond: (kaynak: Kaynak, id: string, govde: { gorus: Gorus; aciklama: string; aksiyonlar?: AksiyonGirdisi[] }) => gonder(`${kayitYolu(kaynak, id)}/response`, govde),
     addAction: (kaynak: Kaynak, id: string, govde: AksiyonGirdisi) => gonder(`${kayitYolu(kaynak, id)}/actions`, govde),
     complete: (id: string, aciklama: string) => gonder(`findings/${encodeURIComponent(id)}/complete`, { aciklama }),
@@ -68,10 +63,10 @@ export const portalApi = {
         form.append('file', dosya);
         if (aciklama) form.append('aciklama', aciklama);
         if (aksiyonId) form.append('aksiyonId', aksiyonId);
-        return (await istek(`${kayitYolu(kaynak, id)}/evidence`, { method: 'POST', body: form })).json();
+        return (await iste(`${kayitYolu(kaynak, id)}/evidence`, { method: 'POST', body: form })).json();
     },
     async downloadEvidence(kaynak: Kaynak, id: string, kanitId: string, ad: string): Promise<void> {
-        const blob = await (await istek(`${kayitYolu(kaynak, id)}/evidence/${encodeURIComponent(kanitId)}`)).blob();
+        const blob = await (await iste(`${kayitYolu(kaynak, id)}/evidence/${encodeURIComponent(kanitId)}`)).blob();
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;

@@ -13,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { useBackgroundTasks } from '@/context/BackgroundTaskContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { downloadBalanceSheetTemplate, downloadContractPortfolioTemplate, downloadWeeklyLyoTemplate } from '@/lib/risk-templates';
+import { istek } from '@/lib/http';
 
 interface DataQualityReport {
     dataset_type?: 'SOZLESME' | 'LIKIDITE' | 'BILANCO';
@@ -66,11 +67,9 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
         formData.append('file', file);
 
         try {
-            const token = typeof window !== 'undefined' ? (localStorage.getItem('access_token') || localStorage.getItem('token')) : null;
             // confirm=false ile sadece ön inceleme (pre-flight) yapıyoruz
-            const response = await fetch(`${API_BASE_URL}/risk/upload-excel`, {
+            const response = await istek(`${API_BASE_URL}/risk/upload-excel`, {
                 method: 'POST',
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
                 body: formData,
             });
             const result = await response.json().catch(() => ({}));
@@ -108,15 +107,13 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
             execute: (jobId, helpers) => {
                 setActiveJobId(jobId);
                 return new Promise<any>((resolve, reject) => {
-                    const token = typeof window !== 'undefined' ? (localStorage.getItem('access_token') || localStorage.getItem('token')) : null;
                     const formData = new FormData();
                     formData.append('file', file);
 
                     const xhr = new XMLHttpRequest();
                     xhr.open('POST', `${API_BASE_URL}/risk/upload-excel?confirm=true&jobId=${encodeURIComponent(jobId)}`);
-                    if (token) {
-                        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-                    }
+                    xhr.withCredentials = true;
+                    xhr.setRequestHeader('X-Requested-With', 'pharos');
 
                     xhr.upload.onprogress = (evt) => {
                         if (evt.lengthComputable && evt.total > 0) {

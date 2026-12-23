@@ -1,11 +1,8 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query } from '@nestjs/common';
 import { WorkpaperTemplateService } from './workpaper-template.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('audit/workpaper-templates')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class WorkpaperTemplateController {
     constructor(private readonly templateService: WorkpaperTemplateService) { }
 

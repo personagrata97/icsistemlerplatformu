@@ -1,6 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request, Res } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Request, Res } from '@nestjs/common';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { MultiYearPlanService } from './multi-year-plan.service';
 import { buildContentDisposition } from '../common/file-disposition.util';
@@ -9,7 +7,6 @@ import * as path from 'path';
 import * as fs from 'fs';
 
 @Controller('audit/multi-year-plans')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class MultiYearPlanController {
     constructor(private readonly multiYearPlanService: MultiYearPlanService) { }
 

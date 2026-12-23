@@ -24,6 +24,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { riskApi } from '@/lib/risk-api';
 import { autoSizeWorksheetColumns } from '@/lib/export-utils';
 import { TFS_KPI_GUIDE } from '@/lib/risk-tfs-guide';
+import { istek } from '@/lib/http';
 
 // KPI kod → Türkçe açıklama haritası
 const KPI_LABELS: Record<string, string> = {
@@ -100,12 +101,7 @@ function RiskCockpitPageContent() {
 
     const handleExportBddk = async (type: 'lyo' | 'npl') => {
         try {
-            const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-            const response = await fetch(`${API_BASE}/risk/bddk-export/${type}`, {
-                headers: {
-                    'Authorization': `Bearer ${token}`
-                }
-            });
+            const response = await istek(`${API_BASE}/risk/bddk-export/${type}`);
             if (!response.ok) throw new Error('Rapor alınamadı');
             const data = await response.json();
 

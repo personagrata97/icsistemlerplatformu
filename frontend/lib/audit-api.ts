@@ -8,20 +8,12 @@ import {
     extractDownloadFileName,
     sanitizeTurkishFileName,
 } from './export-utils';
-import { authEvents } from './auth-events';
+import { istek, UZUN_ISLEM } from './http';
 import { parseApiError, ApiError } from './error-utils';
 
 import { API_BASE_URL as CENTRAL_API_BASE_URL } from './config';
 
 export const API_BASE_URL = CENTRAL_API_BASE_URL; // Merkezi API Taban Adresi
-
-export const getHeaders = () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    return {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-    };
-};
 
 const transformDecimals = (data: any): any => {
     if (data === null || data === undefined) return data;
@@ -54,51 +46,10 @@ const transformDecimals = (data: any): any => {
 };
 
 const handleResponse = async (res: Response) => {
-    if (res.status === 401) {
-        if (typeof window !== 'undefined') {
-            // Zaten login sayfasındaysak tekrar yönlendirme
-            if (window.location.pathname === '/login') {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.message || 'Giriş yapılamadı. Lütfen bilgilerinizi kontrol edin.');
-            }
-
-            // Merkezi auth event sistemi üzerinden token yenileme dene.
-            // Başarısız olursa authEvents içindeki handler logout yapacak.
-            await authEvents.emitUnauthorized();
-        }
-        throw new Error('Oturum süresi doldu');
-    }
-    if (!res.ok) {
-        throw await parseApiError(res);
-    }
+    if (!res.ok) throw await parseApiError(res);
     const text = await res.text();
     const data = text ? JSON.parse(text) : {};
     return transformDecimals(data);
-};
-
-const fetchWithTimeout = async (resource: RequestInfo, options: RequestInit = {}) => {
-    const { timeout = 10000 } = options as any; // 10s default
-
-    const controller = new AbortController();
-    const id = setTimeout(() => controller.abort(), timeout);
-
-    try {
-        const response = await fetch(resource, {
-            ...options,
-            signal: controller.signal
-        });
-        clearTimeout(id);
-        return response;
-    } catch (error: any) {
-        clearTimeout(id);
-        if (error.name === 'AbortError') {
-            throw new Error('Sunucu yanıt vermiyor (Zaman aşımı)');
-        }
-        if (error.message === 'Failed to fetch' || error.message.includes('NetworkError')) {
-            throw new Error('Sunucuya erişilemiyor. Lütfen internet bağlantınızı kontrol edin veya daha sonra tekrar deneyin.');
-        }
-        throw error;
-    }
 };
 
 // --- TYPES ---
@@ -579,41 +530,33 @@ export const buildQueryString = (params?: Record<string, any>): string => {
 
 export const auditApi = {
     getAuditHistory: async (auditId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${auditId}/history`, {
-            headers: getHeaders(),
-        });
+        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/history`);
         return handleResponse(res);
     },
 
     getNotifications: async (params?: any) => {
         const query = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/notifications${query}`, {
-            headers: getHeaders(),
-        });
+        const res = await istek(`${API_BASE_URL}/notifications${query}`);
         return handleResponse(res);
     },
 
     getUnreadNotificationCount: async (params?: any) => {
         const query = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/notifications/unread-count${query}`, {
-            headers: getHeaders(),
-        });
+        const res = await istek(`${API_BASE_URL}/notifications/unread-count${query}`, { arkaPlan: true });
         return handleResponse(res);
     },
 
     markNotificationAsRead: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/notifications/${id}/read`, {
+        const res = await istek(`${API_BASE_URL}/notifications/${id}/read`, {
             method: 'PATCH',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
 
     markAllNotificationsAsRead: async (params?: any) => {
         const query = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/notifications/read-all${query}`, {
+        const res = await istek(`${API_BASE_URL}/notifications/read-all${query}`, {
             method: 'PATCH',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
@@ -621,7 +564,7 @@ export const auditApi = {
     // STAFF
     getStaff: async (params?: any): Promise<any> => {
         const query = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff${query}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/staff${query}`);
         const data = await handleResponse(res);
         const normalizeStaff = (s: any) => {
             if (!s || typeof s !== 'object') return s;
@@ -640,180 +583,157 @@ export const auditApi = {
     },
 
     createStaff: async (data: Partial<AuditStaff>): Promise<AuditStaff> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
 
     updateStaff: async (id: string, data: Partial<AuditStaff>): Promise<AuditStaff> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
 
     getStaffProfile: async (id: string): Promise<AuditStaff> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${id}/profile`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/staff/${id}/profile`);
         return handleResponse(res);
     },
 
     addStaffPromotion: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${id}/promotion`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/${id}/promotion`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     updateStaffPromotion: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/promotion/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/promotion/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     deleteStaffPromotion: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/promotion/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/promotion/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     addStaffExperience: async (userId: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${userId}/experience`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/${userId}/experience`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateStaffExperience: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/experience/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/experience/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteStaffExperience: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/experience/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/experience/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // --- LEAVE MANAGEMENT ---
     addStaffLeave: async (userId: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${userId}/leave`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/${userId}/leave`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateStaffLeave: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/leave/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/leave/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteStaffLeave: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/leave/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/leave/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
     // ------------------------
 
     addStaffEducation: async (userId: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${userId}/education`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/${userId}/education`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateStaffEducation: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/education/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/education/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteStaffEducation: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/education/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/education/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // --- Mesleki Eğitim ---
     addStaffTraining: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${id}/training`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/${id}/training`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     updateStaffTraining: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/training/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/training/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     deleteStaffTraining: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/training/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/training/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     createTrainingBatch: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/trainings/bulk`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/trainings/bulk`, {
             method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data),
-            timeout: 60000 // Increase client timeout to 60s for bulk operations
-        } as RequestInit & { timeout: number });
+            body: JSON.stringify(data)
+        });
         return handleResponse(res);
     },
 
     cancelTrainingBatch: async (batchId: string, notes: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/trainings/batch/${batchId}/cancel`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/trainings/batch/${batchId}/cancel`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ notes })
         });
         return handleResponse(res);
     },
 
     deleteStaff: async (id: string): Promise<void> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/${id}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
@@ -822,13 +742,8 @@ export const auditApi = {
         const formData = new FormData();
         formData.append('file', file);
 
-        // Remove Content-Type to let browser set boundary
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
-
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/upload-photo`, {
+        const res = await istek(`${API_BASE_URL}/audit/staff/upload-photo`, {
             method: 'POST',
-            headers: headers,
             body: formData
         });
         return handleResponse(res);
@@ -837,132 +752,121 @@ export const auditApi = {
     getCpeStats: async (year?: number) => {
         const query = year ? `?year=${year}` : '';
         // Controller endpoint is @Get('staff/cpe-stats')
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/staff/cpe-stats${query}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/staff/cpe-stats${query}`);
         return handleResponse(res);
     },
 
     // AUDITS
     getAudits: async (params?: any) => {
         const query = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits${query}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/audits${query}`);
         return handleResponse(res);
     },
 
     getAuditById: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${id}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/audits/${id}`);
         return handleResponse(res);
     },
 
     createAudit: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits`, {
+        const res = await istek(`${API_BASE_URL}/audit/audits`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
 
     updateAudit: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
 
     deleteAudit: async (id: string, reason?: string, comment?: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${id}`, {
             method: 'DELETE',
-            headers: getHeaders(),
             body: JSON.stringify({ reason, comment })
         });
         return handleResponse(res);
     },
 
     approveDeleteAudit: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${id}/approve-delete`, {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${id}/approve-delete`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     rejectDeleteAudit: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${id}/reject-delete`, {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${id}/reject-delete`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // COMMUNICATIONS & MEETINGS
     getAuditCommunications: async (auditId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/${auditId}/communications`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications`);
         return handleResponse(res);
     },
     getAuditCommunication: async (auditId: string, id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`);
         return handleResponse(res);
     },
     createAuditCommunication: async (auditId: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/${auditId}/communications`, {
+        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
     updateAuditCommunication: async (auditId: string, id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
     deleteAuditCommunication: async (auditId: string, id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
     getAuditMeetings: async (auditId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/${auditId}/meetings`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/${auditId}/meetings`);
         return handleResponse(res);
     },
     createAuditMeeting: async (auditId: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/${auditId}/meetings`, {
+        const res = await istek(`${API_BASE_URL}/audit/${auditId}/meetings`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
     updateAuditMeeting: async (auditId: string, id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
     deleteAuditMeeting: async (auditId: string, id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
 
     getWorkpapers: async (auditId: string): Promise<Workpaper[]> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${auditId}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${auditId}`);
         return handleResponse(res);
     },
 
     getWorkpaperHistory: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${id}/history`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/history`);
         return handleResponse(res);
     },
 
@@ -971,13 +875,9 @@ export const auditApi = {
         formData.append('file', file);
         formData.append('category', category);
 
-        // Don't set Content-Type header, let browser set it with boundary
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
 
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${auditId}`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${auditId}`, {
             method: 'POST',
-            headers,
             body: formData,
         });
 
@@ -986,9 +886,8 @@ export const auditApi = {
     },
 
     createWorkpaper: async (auditId: string, data: Partial<Workpaper>) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${auditId}`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${auditId}`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
@@ -998,12 +897,9 @@ export const auditApi = {
         const formData = new FormData();
         formData.append('file', file);
 
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
 
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${id}/file`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/file`, {
             method: 'PUT',
-            headers,
             body: formData,
         });
         if (!res.ok) throw await parseApiError(res, 'Dosya güncellenemedi.');
@@ -1011,98 +907,87 @@ export const auditApi = {
     },
 
     createWorkpaperFromTemplate: async (auditId: string, templateId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${auditId}/from-template/${templateId}`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${auditId}/from-template/${templateId}`, {
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
 
     lockWorkpaper: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${id}/lock`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/lock`, {
             method: 'PUT',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
 
     unlockWorkpaper: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${id}/unlock`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/unlock`, {
             method: 'PUT',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
 
     signOffWorkpaper: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${id}/sign-off`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/sign-off`, {
             method: 'PUT',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
 
     approveWorkpaperAsSupervisor: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${id}/supervisor-approve`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/supervisor-approve`, {
             method: 'PUT',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
 
     requestWorkpaperRevision: async (id: string, revisionNotes: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${id}/revision`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/revision`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify({ revisionNotes })
         });
         return handleResponse(res);
     },
 
     deleteWorkpaper: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpapers/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
     generateReport: async (type: string, period: string, templateId?: string, includeWatermark: boolean = true) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/reports/generate`, {
+        const res = await istek(`${API_BASE_URL}/audit/reports/generate`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ type, period, templateId, includeWatermark }),
         });
         return handleResponse(res);
     },
     generateWordReport: async (auditId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/reports/generate-word`, {
+        const res = await istek(`${API_BASE_URL}/audit/reports/generate-word`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ auditId })
         });
         return handleResponse(res);
     },
     getGeneratedReports: async (params?: any) => {
         const queryString = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/reports/history${queryString}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/reports/history${queryString}`);
         return handleResponse(res);
     },
     downloadReport: async (id: string) => {
-        const res = await fetch(`${API_BASE_URL}/audit/reports/download/${id}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/reports/download/${id}`);
         if (!res.ok) throw await parseApiError(res, 'Rapor indirilemedi.');
         return res.blob();
     },
     deleteReport: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/reports/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/reports/${id}`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
     restoreReport: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/reports/${id}/restore`, {
+        const res = await istek(`${API_BASE_URL}/audit/reports/${id}/restore`, {
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
@@ -1110,7 +995,7 @@ export const auditApi = {
     // ALL CONTROLS (for controls library page)
     getAllControls: async (params?: any) => {
         const query = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/controls${query}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/controls${query}`);
         return handleResponse(res);
     },
 
@@ -1122,87 +1007,79 @@ export const auditApi = {
 
     getFindings: async (params?: any) => {
         const query = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings${query}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/findings${query}`);
         return handleResponse(res);
     },
 
     // MULTI-YEAR PLAN
     getMultiYearPlans: async (params?: any) => {
         const query = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/multi-year-plans${query}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans${query}`);
         return handleResponse(res);
     },
     getMultiYearPlanById: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/multi-year-plans/${id}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}`);
         return handleResponse(res);
     },
     createMultiYearPlan: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/multi-year-plans`, {
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateMultiYearPlan: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/multi-year-plans/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     // BİRİMLE YAZIŞMA
     getConciliationMessages: async (findingId: string): Promise<BirimMesaji[]> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${findingId}/conciliation-messages`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/findings/${findingId}/conciliation-messages`);
         return handleResponse(res);
     },
     addConciliationMessage: async (findingId: string, message: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${findingId}/conciliation-messages`, {
+        const res = await istek(`${API_BASE_URL}/audit/findings/${findingId}/conciliation-messages`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ message })
         });
         return handleResponse(res);
     },
     deleteMultiYearPlan: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/multi-year-plans/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
     approveMultiYearPlan: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/multi-year-plans/${id}/approve`, {
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}/approve`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
     exportMultiYearPlan: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/multi-year-plans/${id}/export`, {
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}/export`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
     downloadMultiYearPlanFile: async (filename: string) => {
-        const res = await fetch(`${API_BASE_URL}/audit/multi-year-plans/download/${filename}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/download/${filename}`);
         if (!res.ok) throw await parseApiError(res, 'Dosya indirilemedi.');
         return res.blob();
     },
     addMultiYearPlanItem: async (planId: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/multi-year-plans/${planId}/items`, {
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${planId}/items`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteMultiYearPlanItem: async (itemId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/multi-year-plans/items/${itemId}`, {
+        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/items/${itemId}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
@@ -1210,32 +1087,29 @@ export const auditApi = {
 
 
     getFinding: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/findings/${id}`);
         return handleResponse(res);
     },
 
     checkRecurringFindings: async (data: { unitId?: string, department?: string, category?: string, title?: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/check-recurring`, {
+        const res = await istek(`${API_BASE_URL}/audit/findings/check-recurring`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
 
     createFinding: async (data: CreateFindingDto) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings`, {
+        const res = await istek(`${API_BASE_URL}/audit/findings`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
 
     updateFinding: async (id: string, data: UpdateFindingDto) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/findings/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
@@ -1243,23 +1117,21 @@ export const auditApi = {
 
     /** Kullanıcının bulguda yapabileceği işlemler; düğmeler bu listeden çizilir. */
     getFindingWorkflow: async (id: string): Promise<BulguAkisi> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/workflow`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/findings/${id}/workflow`);
         return handleResponse(res);
     },
 
     applyFindingWorkflow: async (id: string, islem: BulguIslemi, not?: string): Promise<{ success: boolean; durum: string }> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/workflow`, {
+        const res = await istek(`${API_BASE_URL}/audit/findings/${id}/workflow`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ islem, not }),
         });
         return handleResponse(res);
     },
 
     notifyFinding: async (id: string, email: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/notify`, {
+        const res = await istek(`${API_BASE_URL}/audit/findings/${id}/notify`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ email }),
         });
         return handleResponse(res);
@@ -1267,99 +1139,89 @@ export const auditApi = {
 
     // Team Management
     getAuditTeam: async (auditId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${auditId}/team`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/team`);
         return handleResponse(res);
     },
 
     assignTeamMember: async (auditId: string, data: { userId: string, rol: string, planlananGun?: number }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${auditId}/team`, {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/team`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     updateTeamMemberRole: async (auditId: string, memberId: string, data: { rol?: string, planlananGun?: number, gerceklesenGun?: number, aktif?: boolean }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${auditId}/team/${memberId}`, {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/team/${memberId}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     removeTeamMember: async (auditId: string, memberId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${auditId}/team/${memberId}`, {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/team/${memberId}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // Audit Program Management
     getAuditProgram: async (auditId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${auditId}/program`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/program`);
         return handleResponse(res);
     },
 
     createAuditProgram: async (auditId: string, data: { baslik: string, aciklama?: string, sorumluId?: string, planlananGun?: number }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${auditId}/program`, {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/program`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     addAuditProgramStep: async (programId: string, data: { testAdimi: string, yontem?: string, beklenenKanit?: string, sorumluId?: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program/${programId}/step`, {
+        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/step`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     updateAuditProgramStep: async (stepId: string, data: { durum?: string, sonuc?: string, notlar?: string, sorumluId?: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program-step/${stepId}`, {
+        const res = await istek(`${API_BASE_URL}/audit/program-step/${stepId}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     submitProgramForControl: async (programId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program/${programId}/submit-control`, {
+        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/submit-control`, {
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
 
     supervisorApproveProgram: async (programId: string, note?: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program/${programId}/supervisor-approve`, {
+        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/supervisor-approve`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ note }),
         });
         return handleResponse(res);
     },
 
     managerApproveProgram: async (programId: string, note?: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program/${programId}/manager-approve`, {
+        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/manager-approve`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ note }),
         });
         return handleResponse(res);
     },
 
     returnProgramForRevision: async (programId: string, note: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/program/${programId}/return-revision`, {
+        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/return-revision`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ note }),
         });
         return handleResponse(res);
@@ -1367,56 +1229,51 @@ export const auditApi = {
 
     // Quality File Review API
     getQualityChecklists: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/checklist-templates`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/quality/checklist-templates`);
         return handleResponse(res);
     },
 
     getQualityReviews: async (auditId?: string) => {
         const url = auditId ? `${API_BASE_URL}/audit/quality/reviews?auditId=${auditId}` : `${API_BASE_URL}/audit/quality/reviews`;
-        const res = await fetchWithTimeout(url, { headers: getHeaders() });
+        const res = await istek(url);
         return handleResponse(res);
     },
 
     createQualityReview: async (data: { auditId: string, tur: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/reviews`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/reviews`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     createQualityReviewFromChecklist: async (data: { auditId: string, tur: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/reviews/create-from-checklist`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/reviews/create-from-checklist`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     addQualityReviewItem: async (reviewId: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/reviews/${reviewId}/items`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/reviews/${reviewId}/items`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     updateQualityReviewItem: async (itemId: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/review-items/${itemId}`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/review-items/${itemId}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     completeQualityReview: async (reviewId: string, data: { genelSonuc: string, ozet?: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/reviews/${reviewId}/complete`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/reviews/${reviewId}/complete`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
@@ -1427,10 +1284,7 @@ export const auditApi = {
         Object.entries(bilgi).forEach(([alan, deger]) => { if (deger) formData.append(alan, deger); });
         formData.append('file', file);
 
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
-
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${findingId}/evidence`, { method: 'POST', headers, body: formData });
+        const res = await istek(`${API_BASE_URL}/audit/findings/${findingId}/evidence`, { method: 'POST', body: formData });
         return handleResponse(res);
     },
 
@@ -1439,30 +1293,24 @@ export const auditApi = {
         formData.append('justification', justification);
         formData.append('file', file);
 
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
-
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/${id}/accept-risk`, {
+        const res = await istek(`${API_BASE_URL}/audit/findings/${id}/accept-risk`, {
             method: 'POST',
-            headers: headers,
             body: formData,
         });
         return handleResponse(res);
     },
 
     createExtensionRequest: async (data: { findingId: string; requestedDeadline: string; reason: string; gmyOnayi?: boolean }): Promise<ExtensionRequest> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/extension-requests`, {
+        const res = await istek(`${API_BASE_URL}/audit/extension-requests`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
 
     handleExtensionRequest: async (id: string, status: 'Onaylandı' | 'Reddedildi', notes: string): Promise<ExtensionRequest> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/extension-requests/${id}/status`, {
+        const res = await istek(`${API_BASE_URL}/audit/extension-requests/${id}/status`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify({ status, notes }),
         });
         return handleResponse(res);
@@ -1471,66 +1319,58 @@ export const auditApi = {
 
     // AUDITABLE UNITS (UNIVERSE)
     getRiskyUnits: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/risky-units`, {
-            headers: getHeaders(),
-        });
+        const res = await istek(`${API_BASE_URL}/audit/risky-units`);
         return handleResponse(res);
     },
 
     getAuditableUnits: async (summaryOnly: boolean = true) => {
         const query = summaryOnly ? '?summary=true' : '';
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/units${query}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/units${query}`);
         return handleResponse(res);
     },
     createUnit: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/units`, {
+        const res = await istek(`${API_BASE_URL}/audit/units`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateUnit: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/units/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/units/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteUnit: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/units/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/units/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // EDUCATION
     getEducations: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/educations`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/educations`);
         return handleResponse(res);
     },
     createEducation: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/educations`, {
+        const res = await istek(`${API_BASE_URL}/audit/educations`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateEducation: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/educations/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/educations/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteEducation: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/educations/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/educations/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
@@ -1539,72 +1379,60 @@ export const auditApi = {
 
     // --- TIMESHEETS ---
     async getTimesheets(week?: string) {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets${week ? `?week=${week}` : ''}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/timesheets${week ? `?week=${week}` : ''}`);
         return handleResponse(res);
     },
 
     async getTimesheetStats() {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets/stats`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/timesheets/stats`);
         return handleResponse(res);
     },
 
     async getStaffTimesheetSummary() {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets/staff-summary`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/timesheets/staff-summary`);
         return handleResponse(res);
     },
 
     async logTime(data: any) {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets`, {
+        const res = await istek(`${API_BASE_URL}/audit/timesheets`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     async updateTimeEntry(id: string, data: any) {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/timesheets/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
 
     async deleteTimeEntry(id: string) {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/timesheets/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // IIA Std 2030: Denetim bazlı efor özeti
     async getAuditTimesheetSummary(auditId: string) {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets/audit/${auditId}/summary`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/timesheets/audit/${auditId}/summary`);
         return handleResponse(res);
     },
 
     // FOLLOW UP
     // ETHICS
     getEthicsStats: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/stats`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/ethics/stats`);
         return handleResponse(res);
     },
     // CONCILIATION
     // WORKFLOW
     emptyTrash: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/empty`, {
+        const res = await istek(`${API_BASE_URL}/audit/trash/empty`, {
             method: 'DELETE',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
@@ -1612,12 +1440,12 @@ export const auditApi = {
     // REPORTS
     getExecutiveStats: async (year?: number | string) => {
         const params = year ? `?year=${year}` : '';
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/executive/stats${params}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/executive/stats${params}`);
         return handleResponse(res);
     },
 
     getActivityReportStats: async (period: string = '2024') => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/reports/activity-stats?period=${period}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/reports/activity-stats?period=${period}`);
         return handleResponse(res);
     },
 
@@ -1626,114 +1454,102 @@ export const auditApi = {
 
     // RCM (RISK CONTROL MATRIX)
     getProcesses: async (unitId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/units/${unitId}/processes`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/units/${unitId}/processes`);
         return handleResponse(res);
     },
     createProcess: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/processes`, {
+        const res = await istek(`${API_BASE_URL}/audit/processes`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateProcess: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/processes/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/processes/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteProcess: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/processes/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/processes/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     getRisks: async (processId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/processes/${processId}/risks`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/processes/${processId}/risks`);
         return handleResponse(res);
     },
     createRisk: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/risks`, {
+        const res = await istek(`${API_BASE_URL}/audit/risks`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateRisk: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/risks/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/risks/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteRisk: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/risks/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/risks/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     getControls: async (riskId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/risks/${riskId}/controls`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/risks/${riskId}/controls`);
         return handleResponse(res);
     },
     createControl: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/controls`, {
+        const res = await istek(`${API_BASE_URL}/audit/controls`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateControl: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/controls/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/controls/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteControl: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/controls/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/controls/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // Audit Tests
     getAuditTests: async (auditId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/audits/${auditId}/tests`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/tests`);
         return handleResponse(res);
     },
     createAuditTest: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/tests`, {
+        const res = await istek(`${API_BASE_URL}/audit/tests`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateAuditTest: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/tests/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/tests/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteAuditTest: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/tests/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/tests/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
@@ -1745,9 +1561,8 @@ export const auditApi = {
             type: data.type,
             text: data.text,
         };
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/notes`, {
+        const res = await istek(`${API_BASE_URL}/audit/notes`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(payload)
         });
         return handleResponse(res);
@@ -1755,49 +1570,43 @@ export const auditApi = {
 
     // Timesheets
     getTimesheetsByAudit: async (auditId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets/audit/${auditId}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/timesheets/audit/${auditId}`);
         return handleResponse(res);
     },
     createTimesheet: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets`, {
+        const res = await istek(`${API_BASE_URL}/audit/timesheets`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateTimesheet: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/timesheets/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteTimesheet: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/timesheets/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/timesheets/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // AI
     analyzeFinding: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/pharos/analyze-finding`, {
+        const res = await istek(`${API_BASE_URL}/pharos/analyze-finding`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
 
     chat: async (message: string, history: any[] = []) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/pharos/chat`, {
+        const res = await istek(`${API_BASE_URL}/pharos/chat`, {
             method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify({ message, history }),
-            timeout: 60000 // 60s for AI
+            body: JSON.stringify({ message, history })
         } as any);
         return handleResponse(res);
     },
@@ -1807,31 +1616,26 @@ export const auditApi = {
     // Metrics
     getQualityMetrics: async (period?: string) => {
         const params = period ? `?period=${period}` : '';
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/metrics${params}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/quality/metrics${params}`);
         return handleResponse(res);
     },
     createQualityMetric: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/metrics`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/metrics`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateQualityMetric: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/metrics/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/metrics/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteQualityMetric: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/metrics/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/metrics/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
@@ -1839,37 +1643,30 @@ export const auditApi = {
     // Assessments
     getQualityAssessments: async (type?: string) => {
         const params = type ? `?type=${type}` : '';
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/assessments${params}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/quality/assessments${params}`);
         return handleResponse(res);
     },
     getQualityAssessment: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/assessments/${id}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/quality/assessments/${id}`);
         return handleResponse(res);
     },
     createQualityAssessment: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/assessments`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/assessments`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateQualityAssessment: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/assessments/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/assessments/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteQualityAssessment: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/assessments/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/assessments/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
@@ -1880,63 +1677,51 @@ export const auditApi = {
         if (assessmentId) params.append('assessmentId', assessmentId);
         if (status) params.append('status', status);
         const queryString = params.toString() ? `?${params.toString()}` : '';
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/actions${queryString}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/quality/actions${queryString}`);
         return handleResponse(res);
     },
     createQualityAction: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/actions`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/actions`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateQualityAction: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/actions/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/actions/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteQualityAction: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/actions/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/actions/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // Quality Stats
     getQualityStats: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/stats`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/quality/stats`);
         return handleResponse(res);
     },
 
     getAutoMetrics: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/auto-metrics`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/quality/auto-metrics`);
         return handleResponse(res);
     },
 
     seedGias2024Checklist: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/seed-gias-2024`, {
+        const res = await istek(`${API_BASE_URL}/audit/quality/seed-gias-2024`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     getAnnualAssuranceSummary: async (year?: number) => {
         const q = year ? `?year=${year}` : '';
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/quality/annual-assurance${q}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/quality/annual-assurance${q}`);
         return handleResponse(res);
     },
 
@@ -1946,9 +1731,7 @@ export const auditApi = {
         if (params.title) qs.append('title', params.title);
         if (params.category) qs.append('category', params.category);
         if (params.excludeAuditId) qs.append('excludeAuditId', params.excludeAuditId);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/findings/check-repeat?${qs.toString()}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/findings/check-repeat?${qs.toString()}`);
         return handleResponse(res);
     },
 
@@ -1961,67 +1744,53 @@ export const auditApi = {
         if (filters?.userId) params.append('userId', filters.userId);
         if (filters?.auditId) params.append('auditId', filters.auditId);
         const queryString = params.toString() ? `?${params.toString()}` : '';
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence${queryString}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/independence${queryString}`);
         return handleResponse(res);
     },
     getMyDeclarations: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/my`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/independence/my`);
         return handleResponse(res);
     },
     getMyIndependenceStatus: async (): Promise<{ yil: number; gerekli: boolean; durum: string | null; not: string | null }> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/my/status`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/independence/my/status`);
         return handleResponse(res);
     },
     getPendingDeclarations: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/pending`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/independence/pending`);
         return handleResponse(res);
     },
     getIndependenceStats: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/stats`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/independence/stats`);
         return handleResponse(res);
     },
     getIndependenceDeclaration: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/${id}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/independence/${id}`);
         return handleResponse(res);
     },
     createIndependenceDeclaration: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence`, {
+        const res = await istek(`${API_BASE_URL}/audit/independence`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateIndependenceDeclaration: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/independence/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     reviewIndependenceDeclaration: async (id: string, data: { status: string; reviewNotes?: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/${id}/review`, {
+        const res = await istek(`${API_BASE_URL}/audit/independence/${id}/review`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deleteIndependenceDeclaration: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/independence/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
@@ -2029,27 +1798,27 @@ export const auditApi = {
     // ==================== ÖRNEKLEME ====================
 
     getSamples: async (filtre?: { auditId?: string; method?: string; status?: string; conclusions?: string; search?: string; page?: number; pageSize?: number; sortBy?: string; sortDir?: 'asc' | 'desc' }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling${buildQueryString(filtre)}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/sampling${buildQueryString(filtre)}`);
         return handleResponse(res);
     },
     getSample: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/sampling/${id}`);
         return handleResponse(res);
     },
     getSamplingStats: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/stats/summary`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/sampling/stats/summary`);
         return handleResponse(res);
     },
     getSamplingRules: async (): Promise<SavingsFinanceRule[]> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/rules`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/sampling/rules`);
         return handleResponse(res);
     },
     calculateSampleSize: async (veri: {
         yontem: 'NITELIK' | 'PARASAL'; guvenDuzeyi: number; tolereEdilebilirOran?: number; beklenenOran?: number; evren?: number;
         defterDegeri?: number; tolereEdilebilirTutar?: number; beklenenTutar?: number;
     }): Promise<{ sampleSize: number; allowedDeviations: number | null }> => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/calculate`, {
-            method: 'POST', headers: getHeaders(), body: JSON.stringify(veri),
+        const res = await istek(`${API_BASE_URL}/audit/sampling/calculate`, {
+            method: 'POST', body: JSON.stringify(veri),
         });
         return handleResponse(res);
     },
@@ -2057,48 +1826,42 @@ export const auditApi = {
         const formData = new FormData();
         formData.append('config', JSON.stringify(config));
         formData.append('file', file);
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/from-file`, {
-            method: 'POST', headers, body: formData, timeout: 120000,
-        } as any);
+        const res = await istek(`${API_BASE_URL}/audit/sampling/from-file`, {
+            method: 'POST', body: formData, timeout: UZUN_ISLEM,
+        });
         return handleResponse(res);
     },
     createSampleFromDatabase: async (veri: Record<string, unknown>) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/from-database`, {
-            method: 'POST', headers: getHeaders(), body: JSON.stringify(veri), timeout: 120000,
-        } as any);
+        const res = await istek(`${API_BASE_URL}/audit/sampling/from-database`, {
+            method: 'POST', body: JSON.stringify(veri), timeout: UZUN_ISLEM,
+        });
         return handleResponse(res);
     },
     verifySampleSelection: async (id: string, file: File): Promise<{ verified: boolean; message: string }> => {
         const formData = new FormData();
         formData.append('file', file);
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/verify`, {
-            method: 'POST', headers, body: formData, timeout: 120000,
-        } as any);
+        const res = await istek(`${API_BASE_URL}/audit/sampling/${id}/verify`, {
+            method: 'POST', body: formData, timeout: UZUN_ISLEM,
+        });
         return handleResponse(res);
     },
     recordSampleResults: async (id: string, veri: { deviationsFound: number; conclusions?: string; testResult?: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/results`, {
-            method: 'PUT', headers: getHeaders(), body: JSON.stringify(veri),
+        const res = await istek(`${API_BASE_URL}/audit/sampling/${id}/results`, {
+            method: 'PUT', body: JSON.stringify(veri),
         });
         return handleResponse(res);
     },
     convertSampleToFinding: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/convert-to-finding`, { method: 'POST', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/sampling/${id}/convert-to-finding`, { method: 'POST' });
         return handleResponse(res);
     },
     deleteSample: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}`, { method: 'DELETE', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/sampling/${id}`, { method: 'DELETE' });
         return handleResponse(res);
     },
 
     downloadWorkpaper: async (id: string, defaultFileName: string = 'Çalışma Kağıdı') => {
-        const res = await fetch(`${API_BASE_URL}/audit/workpapers/${id}/download`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/download`);
         if (!res.ok) throw await parseApiError(res, 'Dosya indirilemedi.');
         
         const finalFileName = extractDownloadFileName(res.headers.get('content-disposition'), defaultFileName);
@@ -2115,65 +1878,53 @@ export const auditApi = {
     },
     // --- WORKPAPER TEMPLATES ---
     getWorkpaperTemplates: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpaper-templates`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/workpaper-templates`);
         return handleResponse(res);
     },
     seedWorkpaperTemplates: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpaper-templates/seed`, {
+        const res = await istek(`${API_BASE_URL}/audit/workpaper-templates/seed`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
 
     // --- DOCUMENTS VERSIONING ---
     getDocumentHistory: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/documents/${id}/history`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/documents/${id}/history`);
         return handleResponse(res);
     },
     restoreDocumentVersion: async (id: string, versionId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/documents/${id}/restore/${versionId}`, {
+        const res = await istek(`${API_BASE_URL}/documents/${id}/restore/${versionId}`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
     uploadDocument: async (formData: FormData) => {
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
         
-        const res = await fetchWithTimeout(`${API_BASE_URL}/documents/upload`, {
+        const res = await istek(`${API_BASE_URL}/documents/upload`, {
             method: 'POST',
-            headers: headers as any,
             body: formData
         });
         return handleResponse(res);
     },
     updateDocument: async (id: string, formData: FormData) => {
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
-        const res = await fetchWithTimeout(`${API_BASE_URL}/documents/${id}/update`, {
+        const res = await istek(`${API_BASE_URL}/documents/${id}/update`, {
             method: 'POST',
-            headers: headers as any,
             body: formData
         });
         return handleResponse(res);
     },
     getDocuments: async (category?: string, params?: any) => {
         const query = buildQueryString({ category, ...params });
-        const res = await fetchWithTimeout(`${API_BASE_URL}/documents${query}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/documents${query}`);
         return handleResponse(res);
     },
     previewDocument: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/documents/preview/${id}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/documents/preview/${id}`);
         return handleResponse(res);
     },
     getDocumentViewBlobUrl: async (id: string): Promise<string> => {
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
-        const res = await fetch(`${API_BASE_URL}/documents/view/${id}`, { headers: headers as any });
+        const res = await istek(`${API_BASE_URL}/documents/view/${id}`);
         if (!res.ok) {
             let msg = 'Doküman görüntülenemedi.';
             try {
@@ -2186,7 +1937,7 @@ export const auditApi = {
         return window.URL.createObjectURL(blob);
     },
     downloadEvidence: async (id: string, ad: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/evidence/${id}/file`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/evidence/${id}/file`);
         if (!res.ok) await handleResponse(res);
         const url = URL.createObjectURL(await res.blob());
         const a = document.createElement('a');
@@ -2196,9 +1947,7 @@ export const auditApi = {
         URL.revokeObjectURL(url);
     },
     downloadDocument: async (id: string, fallbackName = 'Doküman') => {
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
-        const res = await fetch(`${API_BASE_URL}/documents/download/${id}`, { headers: headers as any });
+        const res = await istek(`${API_BASE_URL}/documents/download/${id}`);
         if (!res.ok) {
             let msg = 'Doküman indirilemedi.';
             try {
@@ -2219,90 +1968,80 @@ export const auditApi = {
         setTimeout(() => window.URL.revokeObjectURL(url), 5000);
     },
     deleteDocument: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/documents/${id}`, {
+        const res = await istek(`${API_BASE_URL}/documents/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
     searchDocuments: async (query: string, category?: string) => {
         const params = new URLSearchParams({ q: query });
         if (category) params.append('category', category);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/documents/search?${params.toString()}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/documents/search?${params.toString()}`);
         return handleResponse(res);
     },
     aiSearchDocuments: async (query: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/documents/ai-search?q=${encodeURIComponent(query)}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/documents/ai-search?q=${encodeURIComponent(query)}`);
         return handleResponse(res);
     },
 
     // --- ETHICS ---
     getEthicsReports: async (filters?: any) => {
         const params = new URLSearchParams(filters);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics?${params.toString()}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/ethics?${params.toString()}`);
         return handleResponse(res);
     },
 
     getReportWithHistory: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/${id}/history`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/history`);
         return handleResponse(res);
     },
     // Bildirim sahibinin istekleri oturum bilgisi taşımaz; kurum içinden yapılan bildirim de kişiye bağlanamaz.
     createEthicsReport: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics`, {
+        const res = await istek(`${API_BASE_URL}/audit/ethics`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            kimliksiz: true,
             body: JSON.stringify(data),
         });
         return handleResponse(res);
     },
     updateEthicsReport: async (id: string, status: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/${id}/status`, {
+        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/status`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ status }),
         });
         return handleResponse(res);
     },
     updateEthicsReportNotes: async (id: string, notes: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/${id}/notes`, {
+        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/notes`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ notes }),
         });
         return handleResponse(res);
     },
 
     assignEthicsReport: async (id: string, assigneeId: string, conflictDeclared: boolean, justification?: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/${id}/assign`, {
+        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/assign`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ assigneeId, conflictDeclared, justification })
         });
         return handleResponse(res);
     },
     declareEthicsConflict: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/${id}/declare-conflict`, {
+        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/declare-conflict`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
     closeEthicsReport: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/${id}/close`, {
+        const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/close`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     getEthicsReportByCode: async (code: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/query`, {
-            headers: { 'X-Takip-Kodu': code }
+        const res = await istek(`${API_BASE_URL}/audit/ethics/query`, {
+            headers: { 'X-Takip-Kodu': code }, kimliksiz: true
         });
         if (res.status === 404) return null;
         return handleResponse(res);
@@ -2310,17 +2049,19 @@ export const auditApi = {
     uploadEthicsEvidence: async (trackingCode: string, file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/query/evidence`, {
+        const res = await istek(`${API_BASE_URL}/audit/ethics/query/evidence`, {
             method: 'POST',
             headers: { 'X-Takip-Kodu': trackingCode },
+            kimliksiz: true,
             body: formData,
         });
         return handleResponse(res);
     },
     addReporterMessage: async (trackingCode: string, content: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/query/message`, {
+        const res = await istek(`${API_BASE_URL}/audit/ethics/query/message`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Takip-Kodu': trackingCode },
+            headers: { 'X-Takip-Kodu': trackingCode },
+            kimliksiz: true,
             body: JSON.stringify({ content })
         });
         return handleResponse(res);
@@ -2328,10 +2069,9 @@ export const auditApi = {
 
     // Admin message creation endpoint
     addEthicsMessage: async (reportId: string, content: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/${reportId}/message`, {
+        const res = await istek(`${API_BASE_URL}/audit/ethics/${reportId}/message`, {
             method: 'POST',
             body: JSON.stringify({ content }),
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
@@ -2392,44 +2132,38 @@ export const auditApi = {
     // PLANS
     getPlans: async (params?: any) => {
         const queryString = buildQueryString(params);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/plans${queryString}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/plans${queryString}`);
         return handleResponse(res);
     },
     getPlan: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/plans/${id}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/plans/${id}`);
         return handleResponse(res);
     },
     createPlan: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/plans`, {
+        const res = await istek(`${API_BASE_URL}/audit/plans`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updatePlan: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/plans/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/plans/${id}`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     deletePlan: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/plans/${id}`, {
+        const res = await istek(`${API_BASE_URL}/audit/plans/${id}`, {
             method: 'DELETE',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
     uploadPlanDocument: async (id: string, file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        const headers = getHeaders();
-        delete (headers as any)['Content-Type'];
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/plans/${id}/document`, {
+        const res = await istek(`${API_BASE_URL}/audit/plans/${id}/document`, {
             method: 'POST',
-            headers: headers as any,
             body: formData
         });
         return handleResponse(res);
@@ -2437,74 +2171,73 @@ export const auditApi = {
 
     // TRASH
     getDeletedAudits: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/audits`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/audits`);
         return handleResponse(res);
     },
     getDeletedFindings: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/findings`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/findings`);
         return handleResponse(res);
     },
     getDeletedPlans: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/plans`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/plans`);
         return handleResponse(res);
     },
     getDeletedEthics: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/ethics`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/ethics`);
         return handleResponse(res);
     },
     getDeletedDocuments: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/documents`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/documents`);
         return handleResponse(res);
     },
     restoreAudit: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/audits/${id}/restore`, { method: 'POST', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/audits/${id}/restore`, { method: 'POST' });
         return handleResponse(res);
     },
     restoreFinding: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/findings/${id}/restore`, { method: 'POST', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/findings/${id}/restore`, { method: 'POST' });
         return handleResponse(res);
     },
     restorePlan: async (id: string) => {
         // Assuming endpoint exists or similar pattern
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/plans/${id}/restore`, { method: 'POST', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/plans/${id}/restore`, { method: 'POST' });
         return handleResponse(res);
     },
     restoreEthics: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/ethics/${id}/restore`, { method: 'POST', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/ethics/${id}/restore`, { method: 'POST' });
         return handleResponse(res);
     },
     restoreDocument: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/documents/${id}/restore`, { method: 'POST', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/documents/${id}/restore`, { method: 'POST' });
         return handleResponse(res);
     },
 
     permanentDeleteAudit: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/audits/${id}/permanent`, { method: 'DELETE', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/audits/${id}/permanent`, { method: 'DELETE' });
         return handleResponse(res);
     },
     permanentDeleteFinding: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/findings/${id}/permanent`, { method: 'DELETE', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/findings/${id}/permanent`, { method: 'DELETE' });
         return handleResponse(res);
     },
     permanentDeletePlan: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/plans/${id}/permanent`, { method: 'DELETE', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/plans/${id}/permanent`, { method: 'DELETE' });
         return handleResponse(res);
     },
     permanentDeleteEthics: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/ethics/${id}/permanent`, { method: 'DELETE', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/ethics/${id}/permanent`, { method: 'DELETE' });
         return handleResponse(res);
     },
     permanentDeleteDocument: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/trash/documents/${id}/permanent`, { method: 'DELETE', headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/trash/documents/${id}/permanent`, { method: 'DELETE' });
         return handleResponse(res);
     },
 
 
 
     sendReportToBDDK: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/reports/${id}/send-to-bddk`, {
+        const res = await istek(`${API_BASE_URL}/audit/reports/${id}/send-to-bddk`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
@@ -2512,13 +2245,12 @@ export const auditApi = {
     // FOLLOW-UP & CONCILIATION (ADIM 1)
     getFollowUpActions: async (filtre: { page: number; pageSize: number; durum?: string; ara?: string; sortBy?: string; sortDir?: string }): Promise<AksiyonListesi> => {
         const dolu = Object.entries(filtre).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up?${new URLSearchParams(dolu)}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/follow-up?${new URLSearchParams(dolu)}`);
         return handleResponse(res);
     },
     updateFollowUpStatus: async (id: string, durum: 'TAMAMLANDI' | 'ACIK', aciklama: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up/${id}/status`, {
+        const res = await istek(`${API_BASE_URL}/audit/follow-up/${id}/status`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify({ durum, aciklama })
         });
         return handleResponse(res);
@@ -2526,21 +2258,19 @@ export const auditApi = {
 
     getConciliationObjections: async (filters?: { durum?: string; findingId?: string; page?: number; pageSize?: number }) => {
         const params = new URLSearchParams(filters as any);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliation?${params.toString()}`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/audit/conciliation?${params.toString()}`);
         return handleResponse(res);
     },
     addConciliationOpinion: async (objectionId: string, mufettisGorusu: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliation/${objectionId}/opinion`, {
+        const res = await istek(`${API_BASE_URL}/audit/conciliation/${objectionId}/opinion`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify({ mufettisGorusu })
         });
         return handleResponse(res);
     },
     decideConciliationObjection: async (objectionId: string, data: { durum: 'KABUL_EDILDI' | 'REDDEDILDI'; kararGerekce: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/conciliation/${objectionId}/decide`, {
+        const res = await istek(`${API_BASE_URL}/audit/conciliation/${objectionId}/decide`, {
             method: 'PUT',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
@@ -2548,56 +2278,47 @@ export const auditApi = {
 
     // Evidence API
     verifyEvidence: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/evidence/${id}/verify`, {
+        const res = await istek(`${API_BASE_URL}/audit/evidence/${id}/verify`, {
             method: 'POST',
-            headers: getHeaders()
         });
         return handleResponse(res);
     },
     invalidateEvidence: async (id: string, gerekce: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/evidence/${id}/invalidate`, {
+        const res = await istek(`${API_BASE_URL}/audit/evidence/${id}/invalidate`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify({ gerekce })
         });
         return handleResponse(res);
     },
     getEvidenceChain: async (bulguId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/evidence/chain/${bulguId}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/evidence/chain/${bulguId}`);
         return handleResponse(res);
     },
 
     // Company Document API
     createCompanyDocument: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents`, {
+        const res = await istek(`${API_BASE_URL}/audit/company-documents`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     updateCompanyDocumentVersion: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/${id}/version`, {
+        const res = await istek(`${API_BASE_URL}/audit/company-documents/${id}/version`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     linkDocumentToEntity: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/link`, {
+        const res = await istek(`${API_BASE_URL}/audit/company-documents/link`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(data)
         });
         return handleResponse(res);
     },
     getExpiringCompanyDocuments: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/expiring`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/company-documents/expiring`);
         return handleResponse(res);
     },
     getCompanyDocuments: async (params?: { tur?: string; durum?: string; search?: string }) => {
@@ -2606,41 +2327,29 @@ export const auditApi = {
         if (params?.durum) query.append('durum', params.durum);
         if (params?.search) query.append('search', params.search);
 
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents?${query.toString()}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/company-documents?${query.toString()}`);
         return handleResponse(res);
     },
     getDocumentReferences: async (kaynakTuru: string, kaynakId: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/references?kaynakTuru=${encodeURIComponent(kaynakTuru)}&kaynakId=${encodeURIComponent(kaynakId)}`, {
-            headers: getHeaders()
-        });
+        const res = await istek(`${API_BASE_URL}/audit/company-documents/references?kaynakTuru=${encodeURIComponent(kaynakTuru)}&kaynakId=${encodeURIComponent(kaynakId)}`);
         return handleResponse(res);
     },
     uploadCompanyDocument: async (formData: FormData) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/upload`, {
+        const res = await istek(`${API_BASE_URL}/audit/company-documents/upload`, {
             method: 'POST',
-            headers,
             body: formData,
         });
         return handleResponse(res);
     },
     uploadCompanyDocumentVersion: async (id: string, formData: FormData) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/${id}/upload-version`, {
+        const res = await istek(`${API_BASE_URL}/audit/company-documents/${id}/upload-version`, {
             method: 'POST',
-            headers,
             body: formData,
         });
         return handleResponse(res);
     },
     downloadCompanyDocument: async (id: string, fallbackName = 'Mevzuat Dokümanı') => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/company-documents/${id}/download`, { headers });
+        const res = await istek(`${API_BASE_URL}/audit/company-documents/${id}/download`);
         if (!res.ok) throw await parseApiError(res, 'Doküman indirilemedi.');
         const fileName = extractDownloadFileName(res.headers.get('content-disposition'), fallbackName);
         const blob = await res.blob();
@@ -2656,43 +2365,39 @@ export const auditApi = {
 
     // Air-Gapped Parametric Governance Engine API
     getGovernanceConfig: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/config`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/governance/config`);
         return handleResponse(res);
     },
     getGovernanceVersions: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/versions`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/governance/versions`);
         return handleResponse(res);
     },
     saveGovernanceConfig: async (payload: { config: any; title?: string; changeSummary?: string; sourceDocumentId?: string; publish?: boolean }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/config`, {
+        const res = await istek(`${API_BASE_URL}/governance/config`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(payload),
         });
         return handleResponse(res);
     },
     publishGovernanceDraft: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/versions/${id}/publish`, {
+        const res = await istek(`${API_BASE_URL}/governance/versions/${id}/publish`, {
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
     rollbackGovernanceVersion: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/versions/${id}/rollback`, {
+        const res = await istek(`${API_BASE_URL}/governance/versions/${id}/rollback`, {
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
     exportGovernanceBundle: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/export`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/governance/export`);
         return handleResponse(res);
     },
     importGovernanceBundle: async (bundle: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/import`, {
+        const res = await istek(`${API_BASE_URL}/governance/import`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(bundle),
         });
         return handleResponse(res);
@@ -2700,30 +2405,24 @@ export const auditApi = {
     uploadGovernanceLogo: async (file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-        const headers: any = token ? { 'Authorization': `Bearer ${token}` } : {};
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/upload-logo`, {
+        const res = await istek(`${API_BASE_URL}/governance/upload-logo`, {
             method: 'POST',
-            headers,
             body: formData,
         });
         return handleResponse(res);
     },
     runGovernanceDiagnostics: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/diagnostics`, { headers: getHeaders() });
+        const res = await istek(`${API_BASE_URL}/governance/diagnostics`);
         return handleResponse(res);
     },
     runGovernanceSelfHeal: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/self-heal`, {
+        const res = await istek(`${API_BASE_URL}/governance/self-heal`, {
             method: 'POST',
-            headers: getHeaders(),
         });
         return handleResponse(res);
     },
     getCombinedAssuranceSignals: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/combined-assurance/signals`, {
-            headers: getHeaders(),
-        });
+        const res = await istek(`${API_BASE_URL}/audit/combined-assurance/signals`);
         return handleResponse(res);
     },
     importCombinedSignalToAudit: async (payload: {
@@ -2731,9 +2430,8 @@ export const auditApi = {
         sourceId: string;
         targetAuditId: string;
     }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/combined-assurance/import-to-audit`, {
+        const res = await istek(`${API_BASE_URL}/audit/combined-assurance/import-to-audit`, {
             method: 'POST',
-            headers: getHeaders(),
             body: JSON.stringify(payload),
         });
         return handleResponse(res);

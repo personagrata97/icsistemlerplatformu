@@ -1,9 +1,7 @@
 import { takipKoduOzeti } from '../audit/ethics-code.util';
-import { Controller, Get, Headers, Param, Res, UseGuards, Request, NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
+import { Controller, Get, Headers, Param, Res, Request, NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
 import { yetkiliMi } from '../auth/permission.util';
 import { gorulebilirBulgu, gorulebilirDenetim } from '../audit/audit-access.util';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { createReadStream, existsSync } from 'fs';
 import { join, basename, resolve, sep } from 'path';
@@ -12,7 +10,6 @@ import { PrismaService } from '../common/prisma.service';
 import { Public } from '../auth/decorators/public.decorator';
 
 @Controller('secure-files')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class SecureFileController {
     constructor(private prisma: PrismaService) { }
 
@@ -114,6 +111,7 @@ export class SecureFileController {
         const lower = safeFilename.toLowerCase();
         if (lower.endsWith('.pdf')) res.set({ 'Content-Type': 'application/pdf' });
         else if (lower.endsWith('.png')) res.set({ 'Content-Type': 'image/png' });
+        else if (lower.endsWith('.webp')) res.set({ 'Content-Type': 'image/webp' });
         else if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) res.set({ 'Content-Type': 'image/jpeg' });
         else if (lower.endsWith('.doc') || lower.endsWith('.docx')) res.set({ 'Content-Type': 'application/msword' });
         else if (lower.endsWith('.xls') || lower.endsWith('.xlsx')) res.set({ 'Content-Type': 'application/vnd.ms-excel' });

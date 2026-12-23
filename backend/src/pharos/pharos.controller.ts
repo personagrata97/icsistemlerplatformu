@@ -1,11 +1,8 @@
-import { Controller, Post, Body, Get, UseInterceptors, UploadedFile, HttpException, HttpStatus, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, Body, Get, UseInterceptors, UploadedFile, HttpException, HttpStatus, Req } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { PharosService } from './pharos.service';
 
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('pharos')
 export class PharosController {
     constructor(private readonly pharosService: PharosService) { }

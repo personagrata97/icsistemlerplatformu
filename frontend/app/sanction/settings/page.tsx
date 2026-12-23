@@ -202,7 +202,7 @@ function SanctionSettingsPageContent() {
                 onConfirm={handleSaveConfirm}
                 title="Parametre Değişikliğini Onayla"
                 message="Bu parametre değişikliği yaptırım ve itibar riski taramalarına anında uygulanacaktır. Onaylıyor musunuz?"
-                confirmText="Evet, Değişikliği Uygula"
+                confirmText="Değişikliği Uygula"
                 variant="primary"
                 isLoading={submitting}
             />

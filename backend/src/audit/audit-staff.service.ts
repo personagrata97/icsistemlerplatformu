@@ -889,7 +889,7 @@ export class AuditStaffService {
         }
         const safeBase = path.basename(rawName, ext).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'avatar';
         const filename = `AVATAR_${Date.now()}_${safeBase}${ext}`;
-        const uploadDir = path.resolve(process.cwd(), 'uploads', 'avatars');
+        const uploadDir = path.resolve(process.cwd(), 'uploads', 'photos');
 
         await fs.promises.mkdir(uploadDir, { recursive: true });
 
@@ -899,7 +899,7 @@ export class AuditStaffService {
         }
         await fs.promises.writeFile(uploadPath, file.buffer);
 
-        return { url: `/uploads/avatars/${filename}`, filename };
+        return { url: `/api/v1/secure-files/photos/${filename}`, filename };
     }
 
     // --- LEAVE MANAGEMENT ---

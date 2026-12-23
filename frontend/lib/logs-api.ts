@@ -1,4 +1,5 @@
 import { API_BASE_URL } from './config';
+import { istek } from './http';
 import { parseApiError } from './error-utils';
 
 export type KayitModulu = 'audit' | 'control' | 'risk' | 'sanction' | 'settings';
@@ -48,8 +49,7 @@ export interface ButunlukSonucu {
 }
 
 async function oku<T>(yol: string, hata: string): Promise<T> {
-    const token = localStorage.getItem('access_token');
-    const res = await fetch(`${API_BASE_URL}/logs${yol}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const res = await istek(`${API_BASE_URL}/logs${yol}`);
     if (!res.ok) throw await parseApiError(res, hata);
     return res.json();
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Param, Query, UploadedFile, UseInterceptors, Body, UseGuards, Request, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Query, UploadedFile, UseInterceptors, Body, Request, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ScenarioEngineService } from '../scenario-engine/scenario-engine.service';
 import { AlertService } from '../alert-system/alert.service';
@@ -19,8 +19,6 @@ import { MasakService } from '../sanction/masak.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { validateUploadedFileSecurity } from '../common/file-security.validator';
 import { JobProgressService } from '../common/job-progress.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { parsePaginationParams, buildPaginatedResponse } from '../common/pagination.util';
 import { yetkisiOlan } from '../auth/permission.util';
@@ -29,7 +27,6 @@ import { ROL } from '../auth/permission-catalog';
 const ALLOWED_LIMIT_SORT_FIELDS = new Set(['kpi_kodu', 'seviye', 'esik_deger', 'karsilastirma', 'created_at']);
 
 @Controller('risk')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class RiskController {
     constructor(
         private scenarioEngine: ScenarioEngineService,

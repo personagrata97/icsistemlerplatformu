@@ -6,6 +6,7 @@ import LoadingState from '@/components/ui/LoadingState';
 import Button from '@/components/ui/Button';
 import { API_BASE_URL } from '@/lib/config';
 import { useToast } from '@/components/Toast';
+import { istek } from '@/lib/http';
 
 export default function ExecutiveRiskCockpit() {
     const { showToast } = useToast();
@@ -31,10 +32,7 @@ export default function ExecutiveRiskCockpit() {
 
     const handleExportBddk = async (type: 'lyo' | 'npl') => {
         try {
-            const token = typeof window !== 'undefined' ? (localStorage.getItem('access_token') || localStorage.getItem('token')) : null;
-            const response = await fetch(`${API_BASE_URL}/risk/bddk-export/${type}`, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
-            });
+            const response = await istek(`${API_BASE_URL}/risk/bddk-export/${type}`);
             if (!response.ok) {
                 const err = await response.json().catch(() => ({}));
                 throw new Error(err.message || `Rapor alınamadı (HTTP ${response.status})`);

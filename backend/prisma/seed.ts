@@ -13,7 +13,7 @@ async function main() {
     console.log('🧹 Eski veriler temizleniyor...');
 
     try {
-        await prisma.refreshToken.deleteMany();
+        await prisma.userSession.deleteMany();
         await prisma.userRole.deleteMany();
         await prisma.rolePermission.deleteMany();
         await prisma.notification.deleteMany();

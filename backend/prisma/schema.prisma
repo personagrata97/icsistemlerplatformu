@@ -1132,7 +1132,7 @@ model User {
   reportedEthics     EthicsReport[]            @relation("ReportedEthics")
   assignedEthics     EthicsReport[]            @relation("AssignedEthics")
   ethicsMessages     EthicsMessage[]
-  refreshTokens      RefreshToken[]
+  sessions           UserSession[]
   roles              UserRole[]
   promotions         UserPromotion[]
   experiences        UserExperience[]
@@ -1232,15 +1232,20 @@ model RolePermission {
   @@map("role_permission")
 }
 
-model RefreshToken {
-  id        String   @id @default(cuid())
-  userId    String
-  token     String   @unique
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+/// Açık oturumlar. Tarayıcıdaki oturum anahtarının yalnızca özeti tutulur.
+model UserSession {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+  ipAddress  String?
+  userAgent  String?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("refresh_token")
+  @@index([userId])
+  @@map("user_session")
 }
 
 model AiDocument {

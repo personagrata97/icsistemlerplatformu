@@ -1,11 +1,8 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query } from '@nestjs/common';
 import { OrganizationService } from './organization.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('organization')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class OrganizationController {
     constructor(private readonly organizationService: OrganizationService) { }
 

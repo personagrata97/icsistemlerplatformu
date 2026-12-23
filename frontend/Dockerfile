@@ -15,13 +15,11 @@ RUN npm ci --legacy-peer-deps || npm install --legacy-peer-deps
 # Kaynak kodları kopyala
 COPY . .
 
-# Next.js istemci API adresi ve Etik Subdomain ayarları derleme anında (build-time) gömülür
-ARG NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
+# Bu iki değer derleme sırasında uygulamaya yazılır
+ARG INTERNAL_API_URL=http://backend:3001
 ARG NEXT_PUBLIC_ETHICS_URL=
-ARG NEXT_PUBLIC_ETHICS_HOST=etik.emlakkatilimtfs.com.tr
-ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV INTERNAL_API_URL=${INTERNAL_API_URL}
 ENV NEXT_PUBLIC_ETHICS_URL=${NEXT_PUBLIC_ETHICS_URL}
-ENV NEXT_PUBLIC_ETHICS_HOST=${NEXT_PUBLIC_ETHICS_HOST}
 ENV NODE_ENV=production
 
 # Üretim derlemesi

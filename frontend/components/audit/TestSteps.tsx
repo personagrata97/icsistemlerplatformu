@@ -696,7 +696,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                 onConfirm={confirmDeleteTest}
                 title="Test Adımını Sil"
                 message="Bu test adımını silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 type="danger"
             />
 

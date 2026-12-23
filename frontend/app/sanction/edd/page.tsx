@@ -771,7 +771,7 @@ function EnhancedDueDiligencePageContent() {
                 onConfirm={handleConfirmSubmit}
                 title="EDD Kararını Onaya Gönder"
                 message="Genişletilmiş Durum Tespiti kararınız denetim izine yazılarak saklanacaktır. Devam etmek istiyor musunuz?"
-                confirmText="Evet, Kararı Kaydet"
+                confirmText="Kararı Kaydet"
                 variant="danger"
                 isLoading={submitting}
             />

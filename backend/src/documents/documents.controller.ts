@@ -1,13 +1,10 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, HttpCode, HttpStatus, UseInterceptors, UploadedFile, UseGuards, Req, HttpException, Res, Logger } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, HttpCode, HttpStatus, UseInterceptors, UploadedFile, Req, HttpException, Res, Logger } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { DocumentsService, CreateDocumentDto, DocumentCategory } from './documents.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { buildContentDisposition } from '../common/file-disposition.util';
 
 @Controller('documents')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class DocumentsController {
     private readonly logger = new Logger(DocumentsController.name);
     constructor(private readonly documentsService: DocumentsService) { }

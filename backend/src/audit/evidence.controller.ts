@@ -1,13 +1,10 @@
-import { Controller, Get, Post, Body, Param, Res, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Res, Request } from '@nestjs/common';
 import { Response } from 'express';
 import { buildContentDisposition } from '../common/file-disposition.util';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { EvidenceService } from './evidence.service';
 
 @Controller('audit/evidence')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class EvidenceController {
     constructor(private readonly evidenceService: EvidenceService) {}
 

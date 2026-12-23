@@ -33,8 +33,7 @@ export function AuditTitleProvider({ children }: { children: React.ReactNode }) 
             setTrashCount(0);
             return;
         }
-        const token = localStorage.getItem('access_token');
-        if (!token || !window.location.pathname.startsWith('/audit')) return;
+        if (!window.location.pathname.startsWith('/audit')) return;
 
         try {
             const { auditApi } = await import('@/lib/audit-api');

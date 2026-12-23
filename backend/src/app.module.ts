@@ -2,7 +2,7 @@ import { Module, MiddlewareConsumer, RequestMethod, Logger } from '@nestjs/commo
 import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { DataMaskingInterceptor } from './common/data-masking.interceptor';
-import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { SessionGuard } from './auth/guards/session.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ISTEK_SINIRLARI, RateLimitGuard } from './common/guards/rate-limit.guard';
@@ -69,7 +69,7 @@ import { HealthController } from './health.controller';
         },
         {
             provide: APP_GUARD,
-            useClass: JwtAuthGuard,
+            useClass: SessionGuard,
         },
         {
             provide: APP_GUARD,

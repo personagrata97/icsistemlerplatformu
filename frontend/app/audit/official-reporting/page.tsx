@@ -421,7 +421,7 @@ function OfficialReportingPageContent() {
                 onConfirm={confirmDeleteReport}
                 title="Raporu Geri Dönüşüm Kutusuna Taşı"
                 message="Bu rapor kaydı arşivlenecek (silinen raporlara taşınacak). İhtiyaç halinde 'Silinen Raporları Göster' seçeneğinden istediğiniz zaman geri yükleyebilirsiniz."
-                confirmText="Evet, Arşive Taşı"
+                confirmText="Arşive Taşı"
                 type="danger"
             />
         </div>

@@ -494,7 +494,7 @@ export default function ModuleKnowledgeBase({
                 onConfirm={handleDelete}
                 title="Dokümanı Sil"
                 message={`"${confirmDeleteDoc?.name || confirmDeleteDoc?.title}" dokümanını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`}
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 cancelText="Vazgeç"
                 variant="danger"
             />

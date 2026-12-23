@@ -7,18 +7,14 @@ import {
     Body,
     Param,
     Query,
-    UseGuards,
     Request,
     ForbiddenException,
 } from '@nestjs/common';
 import { ControlService } from './control.service';
 import { yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('control')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class ControlController {
     constructor(private readonly controlService: ControlService) {}
 

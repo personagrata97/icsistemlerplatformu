@@ -344,7 +344,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/workpapers/:auditId/from-template/:templateId | AUDIT:CREATE |  |
 | POST /auth/login | Herkese açık | Evet |
 | POST /auth/logout | Oturum yeterli | Evet |
-| POST /auth/refresh | Herkese açık | Evet |
 | POST /control/deficiencies/:id/action-plan | CONTROL:EDIT |  |
 | POST /control/deficiencies/:id/decide-conciliation | CONTROL:DEFICIENCY_DECIDE |  |
 | POST /control/deficiencies/:id/evidences | CONTROL:EDIT |  |

@@ -95,3 +95,33 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - `alert.controller.ts` ve `control.controller.ts` içindeki birim kullanıcısı dalları artık çalışmıyor (birim yalnızca portalı kullanır); G-06 ile kaldırılacak. Birim adına yanıt giren eski uçlar da (`unit-response`) o maddede değerlendirilecek.
 - `DocumentHistoryModal` ve `lib/risk-api.ts` içindeki `submitUnitResponse` hiçbir yerden çağrılmıyor.
 - Sayfalarda iç içe iki `<main>` öğesi var (`LayoutWrapper` ve `ModuleShell`); ekran okuyucu için teke indirilecek (Faz 3).
+
+## G-03, G-04, G-10, G-21 ve A-02 (istek katmanı): Oturum
+
+- **Karar:** İmzalı erişim ve yenileme jetonları kaldırıldı. Oturum sunucuda durur; tarayıcıda sayfadaki betiklerin okuyamadığı tek bir çerez (`pharos_oturum`) vardır, veritabanında yalnızca özeti saklanır. Çıkış, hesap kapatma ve rol değişikliği bir sonraki istekte geçerlidir. `JWT_SECRET` ve ilgili ayarlar kalktı.
+- **Süreler:** 30 dakika işlem yapılmazsa, en geç 12 saat sonunda kapanır; bir kullanıcının en çok iki açık oturumu olur (`backend/src/auth/session-policy.ts`; Y-02'de Ayarlar'a bağlanacak). Beş hatalı denemede hesap 15 dakika kilitlenir.
+- **Boşta kalma:** Son işlem zamanı sekmeler arasında ortaktır; boşta kalan sekme çalışılan sekmeyi kapatmaz. Bitmeden iki dakika önce uyarılır. Uzun form dolduran kullanıcının oturumu sunucuda da açık tutulur. Bildirim sayacı gibi kendiliğinden giden istekler oturumu uzatmaz.
+- **İstekler:** Arayüzdeki bütün istekler `frontend/lib/http.ts` içindeki `istek` işlevinden geçer. Tarayıcı yalnızca arayüzün adresine bağlanır; `NEXT_PUBLIC_API_URL` ve `CORS_ORIGIN` kaldırıldı. Etik bildirim ve sorgulama istekleri çerezsiz gider, bildirim oturumu açık çalışana bağlanamaz.
+- **Etik adresi:** `etik.` ile başlayan adresten yalnızca bildirim ve sorgulama sayfaları ile bunların uçları açılır. Önceden bütün uçlar bu adresten de erişilebilirdi.
+- **Düzeltilen yan hatalar:** Personel fotoğrafı yayımlanmayan klasöre yazılıyordu, hiç görünmüyordu. Docker kurulumunda arayüz arka uca ulaşamıyordu (adres derleme sırasında gerekli). Risk, İç Kontrol ve MASAK ekranları oturumu hiç yenilemiyordu.
+- **G-22'de kaldırılacak paketler:** `@nestjs/jwt`, `@nestjs/passport`, `passport`, `passport-jwt` ve tür paketleri.
+- **Sırada, bu işte bulunan:** Denetim süresi resmi tatilleri yurt dışındaki `date.nager.at` adresinden okuyor; adres artık içerik güvenliği ilkesiyle de kapalı. İş günü hesabı yedi yerde ayrı yazılmış, `holiday` tablosunun ekranı yok. Tek iş günü takvimi yapılacak.
+- **Tasarım birliği (kullanıcı isteği):** "Kaydı aç" işleminin 13 ayrı adı, işlem sütununun dört ayrı başlığı var. İşlem adı, simgesi, rengi ve sırası tek sözlükten gelecek; ardından her pencere (ilk olarak bulgu yazma) yerleşim, boyut ve içerik bakımından tek tek ele alınacak.
+- **Giriş ekranı:** Etik Hat'ın yeri kendi adresidir; giriş ekranında büyük kart yerine tek satırlık bağlantı kaldı. E-posta ile giriş desteklenmediği için alan adı "Kullanıcı Adı" oldu.
+
+## Ekran kontrol listesi
+
+Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran bitmiş sayılmaz. Açık ve koyu temada, 1280, 1440, 1920 ve telefon genişliğinde bakılır.
+
+1. **Gerekli mi, yeri doğru mu?** Aynı iş başka yerde yapılıyor mu? Menüdeki, sekmedeki ve sayfa başlığındaki adı aynı mı?
+2. **İçerik tam mı?** O işi yapan kişinin ihtiyaç duyduğu her alan var mı, işe yaramayan alan var mı? Alanların sırası işin sırası mı?
+3. **Ortak bileşen mi?** Tablo, düğme, rozet, tarih, tutar, kişi, boş durum, yükleniyor durumu ve hata iletisi ortak bileşenden mi geliyor?
+4. **Ad birliği:** Aynı işlem her ekranda aynı ad, simge, renk ve sırayla mı geçiyor?
+5. **Yerleşim:** Boyut, boşluk, hizalama ve oranlar öteki ekranlarla aynı mı? Taşan, kesilen, sıkışan metin var mı?
+6. **Pencereler:** Boyutu içeriğine uygun mu? Zorunlu alanlar belli mi? Kaydedilmemiş bilgi yanlışlıkla kaybolabilir mi? Klavyeyle kullanılabiliyor mu?
+7. **Metin:** Doğal, kısa ve TDK'ya uygun mu? İngilizce sözcük, standart atfı, abartılı ifade ya da ham kod var mı?
+8. **Yetki:** Her rolle açıldığında yalnızca yapabileceği işlemler mi görünüyor, sunucu da aynı kuralı uyguluyor mu?
+9. **Doğruluk:** Sayılar, oranlar ve süreler elle hesapla tutuyor mu? Kart ile liste aynı sonucu mu veriyor?
+10. **Uç durumlar:** Hiç kayıt, tek kayıt, binlerce kayıt, çok uzun metin, bağlantı kesintisi, aynı anda iki kişinin işlemi.
+11. **Çıktılar:** PDF, Word ve Excel ekranla aynı bilgiyi mi veriyor, dosya adı anlamlı mı?
+12. **Bağlantılar:** Kayıttan ilgili denetime, bulguya, riske ve geçmişine gidilebiliyor mu? Veriyi üreten modülle bağı kurulu mu?

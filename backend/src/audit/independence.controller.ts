@@ -7,14 +7,11 @@ import {
     Body,
     Param,
     Query,
-    UseGuards,
     Request,
     UseInterceptors,
     UploadedFile,
 BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { IndependenceService } from './independence.service';
 import { BeyanGuncelleDto, BeyanInceleDto, BeyanOlusturDto } from './dto/independence.dto';
@@ -23,7 +20,6 @@ import { extname } from 'path';
 import { yetkiliMi } from '../auth/permission.util';
 
 @Controller('audit/independence')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class IndependenceController {
     constructor(private readonly independenceService: IndependenceService) { }
 

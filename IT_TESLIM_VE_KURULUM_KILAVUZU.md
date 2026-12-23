@@ -25,13 +25,12 @@ Bu doküman, **Pharos İç Sistemler Platformu**'nun (Teftiş Kurulu Müdürlü�
    ```bash
    cp .env.example .env
    ```
-2. `.env` içinde zorunlu kriptografik sırları ve kurum alan adlarını doldurun (`POSTGRES_PASSWORD`, `JWT_SECRET`, `ENCRYPTION_KEY`, `LOG_SIGNING_KEY`, `CORS_ORIGIN`, `NEXT_PUBLIC_API_URL`):
+2. `.env` içinde zorunlu kriptografik sırları ve kurum alan adlarını doldurun (`POSTGRES_PASSWORD`, `ENCRYPTION_KEY`, `LOG_SIGNING_KEY`, `FRONTEND_URL`, `NEXT_PUBLIC_ETHICS_URL`):
    ```bash
-   node -e "console.log('JWT_SECRET=' + require('crypto').randomBytes(64).toString('hex'))"
    node -e "console.log('ENCRYPTION_KEY=' + require('crypto').randomBytes(32).toString('hex'))"
    node -e "console.log('LOG_SIGNING_KEY=' + require('crypto').randomBytes(32).toString('hex'))"
    ```
-   > **Açılış denetimi:** `POSTGRES_PASSWORD`, `JWT_SECRET`, `ENCRYPTION_KEY` veya `LOG_SIGNING_KEY` tanımlanmazsa, kısaysa ya da örnek değerde bırakılırsa uygulama başlamaz ve nedenini yazar.
+   > **Açılış denetimi:** `POSTGRES_PASSWORD`, `ENCRYPTION_KEY` veya `LOG_SIGNING_KEY` tanımlanmazsa, kısaysa ya da örnek değerde bırakılırsa uygulama başlamaz ve nedenini yazar.
    > `LOG_SIGNING_KEY` işlem kayıtlarını imzalar. Kurulumdan sonra değiştirilmez ve yedeği veritabanı yedeğinden ayrı yerde saklanır; değişirse eski kayıtların bütünlüğü doğrulanamaz.
 3. Servisleri derleyip başlatın (Dockerfile üretim derlemesinde Prisma sağlayıcısını otomatik `postgresql` olarak yapılandırır, root dışı `node` kullanıcısıyla çalışır ve TLS sertifika doğrulamasını sıkı tutar):
    ```bash
@@ -55,8 +54,8 @@ Bu doküman, **Pharos İç Sistemler Platformu**'nun (Teftiş Kurulu Müdürlü�
 - **Disk Alanı:** En az 10 GB (PDF raporları, çalışma kâğıtları ve kanıt arşivleri için yedeklemeli paylaşımlı disk önerilir)
 
 #### Adım 1 — Ortam Değişkenlerini Hazırlayın
-1. `backend/.env.example` → `backend/.env` olarak kopyalayın; `NODE_ENV=production` olduğunu denetleyin. `backend` klasöründe `node scripts/anahtar-uret.js` komutu boş olan `JWT_SECRET`, `ENCRYPTION_KEY` ve `LOG_SIGNING_KEY` değerlerini üretir; var olan anahtarlara dokunmaz.
-2. `frontend/.env.example` → `frontend/.env.production` (yerelde `.env.local`) olarak kopyalayın; `NEXT_PUBLIC_API_URL` ve `INTERNAL_API_URL` değerlerini girin.
+1. `backend/.env.example` → `backend/.env` olarak kopyalayın; `NODE_ENV=production` olduğunu denetleyin. `backend` klasöründe `node scripts/anahtar-uret.js` komutu boş olan `ENCRYPTION_KEY` ve `LOG_SIGNING_KEY` değerlerini üretir; var olan anahtarlara dokunmaz.
+2. `frontend/.env.example` → `frontend/.env.production` (yerelde `.env.local`) olarak kopyalayın; `INTERNAL_API_URL` değerine arka ucun adresini yazın. Tarayıcı yalnızca arayüzün adresine bağlanır, `/api` isteklerini arka uca arayüz sunucusu iletir; bu değer derleme sırasında okunduğu için değişince arayüz yeniden derlenir.
 
 #### Adım 2 — Kurumsal Veritabanı Geçişi (SQLite → PostgreSQL / MS SQL Server)
 1. `backend/prisma/schema.prisma` içindeki `datasource db` bloğunu hedef veritabanına güncelleyin:
@@ -179,21 +178,22 @@ server {
   - Modüller arası yetki sızıntısı kapatılmıştır; yalnızca `ADMIN` / `SUPER_ADMIN` / `SYSTEM_ADMIN` platform geneli geçiş yetkisine sahiptir.
   - Çalışma kâğıdı, denetim programı ve bulgu onaylarında 4-göz prensibi (SoD) ile bağımsızlık beyanı kontrolü (`IndependenceGuard`) aktiftir.
 - **IDOR, Dosya ve XSS Güvenliği:**
-  - Tüm gizli çalışma kâğıtları, raporlar, bağımsızlık beyanları ve kanıtlar `/api/v1/secure-files/*` ve `/api/v1/documents/*` üzerinden JWT + yetki + kanonik dizin sınır kontrolü + `path.basename` + `X-Content-Type-Options: nosniff` başlığı ile sunulur.
+  - Tüm gizli çalışma kâğıtları, raporlar, bağımsızlık beyanları ve kanıtlar `/api/v1/secure-files/*` ve `/api/v1/documents/*` üzerinden oturum + yetki + kanonik dizin sınır kontrolü + `path.basename` + `X-Content-Type-Options: nosniff` başlığı ile sunulur.
   - `.docx` HTML önizlemeleri hem sunucu hem istemci katmanında XSS sanitizasyonundan geçirilir.
 - **KVKK Maskeleme, AES-256 Şifreleme ve WORM Denetim İzi:**
   - `DataMaskingInterceptor` ile yetkisiz rollerde hassas PII alanları (`tckn`, `vkn`, `iban`, `telefon`, `eposta`, `adres`) maskelenir; `passwordHash` tüm rollerden koşulsuz temizlenir.
   - Etik Hat hassas alanları **AES-256-GCM** (`ENCRYPTION_KEY`, `ENCRYPTION_SALT`) ile şifrelenir.
   - `AuditLog` tablosu **SHA-256 hash zinciri** ve `delete`/`deleteMany` engeli ile gerçek WORM bütünlüğü sağlar; log kayıtlarında PII/token alanları otomatik sansürlenir.
 - **6361 Sayılı TFŞ 3 Dönemli Tahsisat Kural Motoru:** `savings-allocation.calculator.ts` sözleşme tarihine ve noter çekiliş durumuna göre 150/180 gün bekleme ve %40/%45 asgari tasarruf oranlarını denetler.
-- **HTTP Güvenlik Başlıkları:** Helmet (CSP, HSTS, Referrer-Policy) ve katı `CORS_ORIGIN` beyaz listesi aktiftir; Dockerfile'larda TLS doğrulaması (`strict-ssl`) açıktır.
+- **Oturum:** Giriş yapılınca tarayıcıya sayfadaki betiklerin okuyamadığı tek bir çerez verilir; oturumun kendisi sunucudadır, 30 dakika işlem yapılmazsa ya da 12 saat sonunda kapanır, bir kullanıcının en çok iki oturumu açık kalır. Rol, yetki ya da hesap durumu değişince bir sonraki istekte geçerli olur. Canlı ortamda platform yalnızca `https` ile açılır; `http` ile açılırsa tarayıcı oturum çerezini saklamaz.
+- **HTTP Güvenlik Başlıkları:** İçerik güvenliği ilkesi, HSTS ve Referrer-Policy başlıkları aktiftir, başka adreslerden gelen tarayıcı isteklerine izin verilmez; Dockerfile'larda TLS doğrulaması (`strict-ssl`) açıktır.
 
 ---
 
 ## 5. Canlıya Geçiş Öncesi IT Onay Kontrol Listesi
 
-- [ ] `.env` (Docker) veya `backend/.env` içinde `NODE_ENV=production`, güçlü `JWT_SECRET` (64+ byte), `ENCRYPTION_KEY` (32+ byte), `LOG_SIGNING_KEY` (32+ byte) ve güçlü veritabanı parolası tanımlandı.
-- [ ] `CORS_ORIGIN` ve `NEXT_PUBLIC_API_URL` kurumun HTTPS alan adlarına ayarlandı (TLS 1.2/1.3 kurumsal reverse proxy arkasında).
+- [ ] `.env` (Docker) veya `backend/.env` içinde `NODE_ENV=production`, `ENCRYPTION_KEY` (32+ byte), `LOG_SIGNING_KEY` (32+ byte) ve güçlü veritabanı parolası tanımlandı.
+- [ ] `FRONTEND_URL` kurumun HTTPS adresine ayarlandı, `COOKIE_SECURE=true` bırakıldı (TLS 1.2/1.3 kurumsal reverse proxy arkasında).
 - [ ] Varsayılan test hesaplarının (`admin` vb.) parolaları değiştirildi veya kurumsal LDAP/AD entegrasyonu aktif edildi.
 - [ ] Veritabanı (günlük artımlı + haftalık tam) ile `backend/uploads` ve `backend/private_uploads` dizinleri eş zamanlı yedekleme kapsamına alındı (6361 / BDDK 10 yıllık saklama yükümlülüğü).
 - [ ] `GET /api/v1/health` ucu kurum içi izleme (monitoring/SIEM) sistemine eklendi.

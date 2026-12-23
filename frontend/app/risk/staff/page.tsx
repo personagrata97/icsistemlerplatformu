@@ -377,7 +377,7 @@ function RiskStaffPageContent() {
                 onConfirm={() => deleteConfirmId && handleDeleteStaff(deleteConfirmId)}
                 title="Personeli Kadrodan Çıkar"
                 message="Bu personel kaydını pasife almak istediğinize emin misiniz?"
-                confirmText="Evet, Pasife Al"
+                confirmText="Pasife Al"
                 cancelText="Vazgeç"
                 variant="danger"
             />

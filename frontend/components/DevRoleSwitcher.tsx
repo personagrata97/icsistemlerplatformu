@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronDown, UserCog } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
+import { istek } from '@/lib/http';
 import { API_BASE_URL } from '@/lib/config';
 import { getUserErrorMessage, parseApiError } from '@/lib/error-utils';
 
@@ -30,13 +31,12 @@ export default function DevRoleSwitcher() {
     const gec = async ({ username, hedef }: (typeof DENEME_KULLANICILARI)[number]) => {
         setBekleyen(username);
         try {
-            const res = await fetch(`${API_BASE_URL}/auth/login`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: DENEME_SIFRESI }),
+            const res = await istek(`${API_BASE_URL}/auth/login`, {
+                method: 'POST', body: JSON.stringify({ username, password: DENEME_SIFRESI }),
             });
             if (res.status === 401) throw new Error(`"${username}" deneme kullanıcısı bulunamadı. Sunucu klasöründe "npm run demo:birim" komutunu çalıştırın.`);
             if (!res.ok) throw await parseApiError(res, 'Kullanıcı değiştirilemedi.');
-            const { access_token, refresh_token, user: yeni } = await res.json();
-            login(access_token, refresh_token, yeni);
+            login(await res.json());
             window.location.assign(hedef);
         } catch (hata) {
             showToast(getUserErrorMessage(hata, 'Kullanıcı değiştirilemedi.'), 'error');

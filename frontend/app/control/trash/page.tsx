@@ -262,7 +262,7 @@ function ControlTrashPageContent() {
                 onConfirm={() => confirmRestore.item && handleRestore(confirmRestore.item)}
                 title="Kaydı Geri Yükle"
                 message={`${confirmRestore.item?.code} kaydını geri yüklemek istediğinize emin misiniz?`}
-                confirmText="Evet, Geri Yükle"
+                confirmText="Geri Yükle"
                 type="info"
             />
             <ConfirmModal

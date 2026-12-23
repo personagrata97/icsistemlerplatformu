@@ -5,16 +5,12 @@ import {
     Body,
     Param,
     Query,
-    UseGuards,
     Request,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { ConciliationService } from './conciliation-new.service';
 
 @Controller('audit/conciliation')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class ConciliationNewController {
     constructor(private readonly conciliationService: ConciliationService) {}
 

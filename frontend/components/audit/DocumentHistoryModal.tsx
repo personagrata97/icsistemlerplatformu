@@ -163,7 +163,7 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
                 onConfirm={confirmRestore}
                 title="Versiyonu Geri Yükle"
                 message={`Dokümanı v${restoreConfirm?.version} sürümüne geri döndürmek istediğinize emin misiniz? Güncel versiyon arşivlenecektir.`}
-                confirmText="Evet, Geri Al"
+                confirmText="Geri Al"
                 cancelText="İptal"
                 type="warning"
             />

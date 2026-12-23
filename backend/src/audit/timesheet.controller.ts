@@ -1,11 +1,8 @@
-import { Controller, Get, Post, Delete, Put, Body, Param, Request, UseGuards, Query } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Put, Body, Param, Request, Query } from '@nestjs/common';
 import { TimesheetService } from './timesheet.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('audit/timesheets')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class TimesheetController {
     constructor(private timesheetService: TimesheetService) { }
 

@@ -1076,7 +1076,7 @@ function RiskLiquidityPageContent() {
                 onConfirm={handleConfirmDelete}
                 title="Likidite Pozisyonunu Sil"
                 message="Seçili tarihe ait günlük likidite pozisyonu silinecek ve haftalık LYO ortalaması yeniden hesaplanacaktır. Devam edilsin mi?"
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 type="danger"
             />
         </div>

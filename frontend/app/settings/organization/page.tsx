@@ -411,7 +411,7 @@ function OrganizationSettingsPageContent() {
                 onConfirm={confirmDelete}
                 title="Birimi Sil"
                 message="Bu birimi ve ona bağlı tüm alt birimleri silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 cancelText="İptal"
                 type="danger"
             />

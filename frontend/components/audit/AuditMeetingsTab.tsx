@@ -165,7 +165,7 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                 onConfirm={confirmDelete}
                 title="Toplantıyı Sil"
                 message="Bu toplantıyı silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
-                confirmText="Evet, Sil"
+                confirmText="Sil"
                 cancelText="İptal"
                 type="danger"
             />

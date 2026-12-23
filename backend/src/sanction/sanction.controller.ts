@@ -1,16 +1,13 @@
 import { GoruntulemeKaydi } from '../common/interceptors/access-log.interceptor';
-import { Controller, Get, Post, Body, Query, Param, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, Param, Req } from '@nestjs/common';
 import { SanctionService } from './sanction.service';
 import { MasakService } from './masak.service';
 import { SanctionImportService } from './sanction-import.service';
 import { SanctionCronService } from './sanction-cron.service';
 import { ReputationSignalService } from './reputation-signal.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('sanction')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class SanctionController {
     constructor(
         private readonly sanctionService: SanctionService,
