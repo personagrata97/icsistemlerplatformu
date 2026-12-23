@@ -27,8 +27,8 @@ import { getStatusBadgeClass, getRiskBadgeClass, calculateBusinessDays, formatDa
 import FindingsTable from '@/components/audit/FindingsTable';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
 import RiskAcceptanceModal from '@/components/RiskAcceptanceModal';
-import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import PageTabs from '@/components/shared/PageTabs';
+import { useRouter, useSearchParams } from 'next/navigation';
 import FindingDetailModal from '@/components/modals/FindingDetailModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -52,15 +52,11 @@ import Modal from '@/components/ui/Modal';
 // --- Sub-Components ---
 // (Modals have been moved to separate files)
 
-import { isAuditManagerRole, isAuditInspectorRole } from '@/lib/permissions-map';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function FindingsPageInner() {
     const { user, hasPermission, hasRole } = useAuth();
-    const isAuditor = isAuditManagerRole(hasRole) || isAuditInspectorRole(hasRole) || hasRole('ADMIN') || hasRole('SYSTEM_ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('AUDIT_MANAGER') || hasRole('AUDIT_SUPERVISOR');
     const router = useRouter();
-    const pathname = usePathname();
-    const isUnit = (!isAuditor && checkRole(hasRole, ROLES.UNIT)) || pathname.startsWith('/audit/unit');
     const { showToast } = useToast();
     const { setTitle, setSubtitle, refreshTrashCount } = useAuditTitle();
     const [findings, setFindings] = useState<Finding[]>([]);
@@ -237,11 +233,6 @@ function FindingsPageInner() {
 
     const handleConfirmDelete = async () => {
         if (!deleteConfirm.id) return;
-        if (isUnit) {
-            showToast('Birim kullanıcılarının bulgu silme yetkisi bulunmamaktadır.', 'error');
-            setDeleteConfirm({ isOpen: false, id: null });
-            return;
-        }
         try {
             const response = await auditApi.deleteFinding(String(deleteConfirm.id));
             if (response.success) {
@@ -373,41 +364,7 @@ function FindingsPageInner() {
         const year = f.dueDate ? new Date(f.dueDate).getFullYear().toString() : '2025';
         const matchesYear = filterYear.length === 0 || filterYear.includes(year);
 
-        // Birim doğrulaması: Yalnızca birimin sorumluluğundaki ve resmi olarak tebliğ edilmiş bulguları göster
-        const relevantToUnit = isUnit ? (() => {
-            if (['Taslak', 'Gözden Geçirme Bekliyor', 'Gözetim Onayında', 'Müdür Onayında', 'Onay Bekliyor', 'Tebliğe Hazır', 'Onaylandı'].includes(f.status)) {
-                return false;
-            }
-            let unitName = (f as any).department || f.audit?.unit?.name || (f.audit as any)?.AuditableUnit?.name;
-            if (!unitName && audits.length > 0) {
-                const relatedAudit = audits.find(a => a.id === f.auditId || String(a.id) === String(f.auditId));
-                unitName = (relatedAudit as any)?.department || relatedAudit?.unit?.name || (relatedAudit as any)?.AuditableUnit?.name;
-            }
-
-            if (!user?.department || !unitName) return true;
-
-            const uDep = user.department.toLocaleLowerCase('tr-TR').trim();
-            const uName = unitName.toLocaleLowerCase('tr-TR').trim();
-            return uName.includes(uDep) || uDep.includes(uName) || f.assignedUserId === user?.id;
-        })() : true;
-
-        // Sekme (Tab) Tabanlı Veri Filtreleme
-        const currentTabParam = searchParams.get('tab');
-        const relevantToTab = (() => {
-            if (currentTabParam === 'all') return true;
-            if (currentTabParam === 'teblig' || pathname === '/audit/conciliation') {
-                return ['Tebliğ Edildi', 'Birim Yanıtladı', 'Cevaplandı', 'Risk Kabul Edildi', 'Mutabık Değil', 'Revizyon Gerekli'].includes(f.status);
-            }
-            if (currentTabParam === 'aksiyon' || pathname === '/audit/follow-up') {
-                return ['Takip Ediliyor', 'Doğrulama Bekliyor', 'Revizyon Gerekli', 'Tamamlandı', 'Kapalı', 'Kapalı (Mutabık Değil)'].includes(f.status);
-            }
-            if (pathname === '/audit/unit/findings' && !currentTabParam) {
-                return true;
-            }
-            return true;
-        })();
-
-        return matchesTerm && matchesRisk && matchesStatus && matchesAudit && matchesInspector && matchesYear && relevantToUnit && relevantToTab;
+        return matchesTerm && matchesRisk && matchesStatus && matchesAudit && matchesInspector && matchesYear;
     });
 
     // Filtre değiştiğinde sayfayı sıfırla
@@ -424,150 +381,6 @@ function FindingsPageInner() {
     const canDelete = hasPermission('AUDIT', 'DELETE');
 
     const renderStats = () => {
-        if (isUnit) return null;
-
-        // Mutabakat Sekmesi Dashboardu
-        if (pathname === '/audit/conciliation') {
-            const baseFindings = findings.filter(f => {
-                const matchesTerm = (f.title?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-                    (f.code?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR'));
-                const matchesAudit = filterAudit.length === 0 || filterAudit.includes(String(f.auditId));
-                const matchesInspector = filterInspector.length === 0 || filterInspector.includes(f.assignedUserId || '');
-                const year = f.dueDate ? new Date(f.dueDate).getFullYear().toString() : '2025';
-                const matchesYear = filterYear.length === 0 || filterYear.includes(year);
-                return matchesTerm && matchesAudit && matchesInspector && matchesYear && ['Tebliğ Edildi', 'Birim Yanıtladı', 'Cevaplandı', 'Risk Kabul Edildi', 'Mutabık Değil'].includes(f.status);
-            });
-
-            const toggleStatusFilter = (status: string) => {
-                if (filterStatus.includes(status)) {
-                    setFilterStatus(filterStatus.filter(s => s !== status));
-                } else {
-                    setFilterStatus([...filterStatus, status]);
-                }
-            };
-
-            return (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-                    <StatCard
-                        title="Mutabakat Toplamı"
-                        value={baseFindings.length}
-                        tone="total"
-                        active={filterStatus.length === 0}
-                        onClick={() => setFilterStatus([])}
-                    />
-                    <StatCard
-                        title="Tebliğ Edildi"
-                        value={baseFindings.filter(f => f.status === 'Tebliğ Edildi').length}
-                        tone="warning"
-                        active={filterStatus.includes('Tebliğ Edildi')}
-                        onClick={() => toggleStatusFilter('Tebliğ Edildi')}
-                    />
-                    <StatCard
-                        title="Birim Yanıtladı"
-                        value={baseFindings.filter(f => f.status === 'Birim Yanıtladı').length}
-                        tone="info"
-                        active={filterStatus.includes('Birim Yanıtladı')}
-                        onClick={() => toggleStatusFilter('Birim Yanıtladı')}
-                    />
-                    <StatCard
-                        title="Cevaplandı"
-                        value={baseFindings.filter(f => f.status === 'Cevaplandı').length}
-                        tone="planned"
-                        active={filterStatus.includes('Cevaplandı')}
-                        onClick={() => toggleStatusFilter('Cevaplandı')}
-                    />
-                    <StatCard
-                        title="Risk Kabul"
-                        value={baseFindings.filter(f => f.status === 'Risk Kabul Edildi').length}
-                        tone="success"
-                        active={filterStatus.includes('Risk Kabul Edildi')}
-                        onClick={() => toggleStatusFilter('Risk Kabul Edildi')}
-                    />
-                    <StatCard
-                        title="Mutabık Değil"
-                        value={baseFindings.filter(f => f.status === 'Mutabık Değil').length}
-                        tone="critical"
-                        active={filterStatus.includes('Mutabık Değil')}
-                        onClick={() => toggleStatusFilter('Mutabık Değil')}
-                    />
-                </div>
-            );
-        }
-
-        // Aksiyon Takip Sekmesi Dashboardu
-        if (pathname === '/audit/follow-up') {
-            const baseFindings = findings.filter(f => {
-                const matchesTerm = (f.title?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-                    (f.code?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR'));
-                const matchesAudit = filterAudit.length === 0 || filterAudit.includes(String(f.auditId));
-                const matchesInspector = filterInspector.length === 0 || filterInspector.includes(f.assignedUserId || '');
-                const year = f.dueDate ? new Date(f.dueDate).getFullYear().toString() : '2025';
-                const matchesYear = filterYear.length === 0 || filterYear.includes(year);
-                return matchesTerm && matchesAudit && matchesInspector && matchesYear && ['Takip Ediliyor', 'Doğrulama Bekliyor', 'Revizyon Gerekli', 'Tamamlandı', 'Kapalı', 'Kapalı (Mutabık Değil)'].includes(f.status);
-            });
-
-            const toggleStatusFilter = (status: string) => {
-                if (filterStatus.includes(status)) {
-                    setFilterStatus(filterStatus.filter(s => s !== status));
-                } else {
-                    setFilterStatus([...filterStatus, status]);
-                }
-            };
-
-            return (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-                    <StatCard
-                        title="Takip Toplamı"
-                        value={baseFindings.length}
-                        tone="total"
-                        active={filterStatus.length === 0}
-                        onClick={() => setFilterStatus([])}
-                    />
-                    <StatCard
-                        title="Takip Ediliyor"
-                        value={baseFindings.filter(f => f.status === 'Takip Ediliyor').length}
-                        color="orange"
-                        active={filterStatus.includes('Takip Ediliyor')}
-                        onClick={() => toggleStatusFilter('Takip Ediliyor')}
-                    />
-                    <StatCard
-                        title="Doğrulama Bekliyor"
-                        value={baseFindings.filter(f => f.status === 'Doğrulama Bekliyor').length}
-                        tone="planned"
-                        active={filterStatus.includes('Doğrulama Bekliyor')}
-                        onClick={() => toggleStatusFilter('Doğrulama Bekliyor')}
-                    />
-                    <StatCard
-                        title="Revizyon Gerekli"
-                        value={baseFindings.filter(f => f.status === 'Revizyon Gerekli').length}
-                        tone="critical"
-                        active={filterStatus.includes('Revizyon Gerekli')}
-                        onClick={() => toggleStatusFilter('Revizyon Gerekli')}
-                    />
-                    <StatCard
-                        title="Tamamlandı"
-                        value={baseFindings.filter(f => f.status === 'Tamamlandı').length}
-                        tone="success"
-                        active={filterStatus.includes('Tamamlandı')}
-                        onClick={() => toggleStatusFilter('Tamamlandı')}
-                    />
-                    <StatCard
-                        title="Kapalı"
-                        value={baseFindings.filter(f => f.status === 'Kapalı' || f.status === 'Kapalı (Mutabık Değil)').length}
-                        tone="neutral"
-                        active={filterStatus.includes('Kapalı')}
-                        onClick={() => {
-                            if (filterStatus.includes('Kapalı')) {
-                                setFilterStatus(filterStatus.filter(s => s !== 'Kapalı' && s !== 'Kapalı (Mutabık Değil)'));
-                            } else {
-                                setFilterStatus([...filterStatus, 'Kapalı', 'Kapalı (Mutabık Değil)']);
-                            }
-                        }}
-                    />
-                </div>
-            );
-        }
-
         // Tüm Bulgular Dashboardu (Varsayılan)
         const baseFindings = findings.filter(f => {
             const matchesTerm = (f.title?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
@@ -664,27 +477,6 @@ function FindingsPageInner() {
     };
 
     const getStatusOptions = () => {
-        if (pathname === '/audit/conciliation' || pathname === '/audit/unit/findings') {
-            return [
-                { value: "Tebliğ Edildi", label: "Tebliğ Edildi" },
-                { value: "Birim Yanıtladı", label: "Birim Yanıtladı" },
-                { value: "Cevaplandı", label: "Cevaplandı" },
-                { value: "Risk Kabul Edildi", label: "Risk Kabul Edildi" },
-                { value: "Mutabık Değil", label: "Mutabık Değil" },
-                { value: "Revizyon Gerekli", label: "Revizyon Gerekli" }
-            ];
-        }
-        if (pathname === '/audit/follow-up') {
-            return [
-                { value: "Takip Ediliyor", label: "Takip Ediliyor" },
-                { value: "Doğrulama Bekliyor", label: "Doğrulama Bekliyor" },
-                { value: "Revizyon Gerekli", label: "Revizyon Gerekli" },
-                { value: "Tamamlandı", label: "Tamamlandı" },
-                { value: "Kapalı", label: "Kapalı" },
-                { value: "Kapalı (Mutabık Değil)", label: "Kapalı (Mutabık Değil)" }
-            ];
-        }
-        
         const allOptions = [
             { value: "Taslak", label: "Taslak" },
             { value: "Onay Bekliyor", label: "Onay Bekliyor" },
@@ -698,10 +490,6 @@ function FindingsPageInner() {
             { value: "Kapalı", label: "Kapalı" }
         ];
 
-        if (isUnit) {
-            return allOptions.filter(opt => !['Taslak', 'Onay Bekliyor', 'Onaylandı'].includes(opt.value));
-        }
-
         return allOptions;
     };
 
@@ -710,36 +498,8 @@ function FindingsPageInner() {
     return (
         <>
             {/* Page Header */}
-            <PageHeader 
-                title={pathname === '/audit/unit/findings' ? 'Birim Bulguları & Aksiyon Takibi' : pathname === '/audit/conciliation' ? 'Tebliğ ve Mutabakat' : pathname === '/audit/follow-up' ? 'Aksiyon Takip' : 'Bulgular & Aksiyonlar'} 
-                subtitle={
-                    pathname === '/audit/unit/findings' ? 'Biriminize resmi olarak tebliğ edilen bulguların mutabakat, yanıt ve aksiyon kanıt süreçleri' :
-                    pathname === '/audit/conciliation' ? 'Tebliğ edilen bulguların birimlerle mutabakat süreçleri ve yanıtların değerlendirilmesi' : 
-                    pathname === '/audit/follow-up' ? 'Mutabık kalınan bulguların aksiyon planları ve kanıt yükleme süreçlerinin takibi' : 
-                    'Tespitlerden mutabakat ve aksiyon takibine kadar tüm bulgu süreçlerinin yönetimi'
-                } 
-            />
-
-            <div className="mb-6">
-                <PageToolbar
-                    noSearch={true}
-                    leftActions={
-                        <SegmentedTabs
-                            tabs={isUnit ? [
-                                { id: '/audit/unit/findings?tab=all', label: 'Tüm Bulgular', icon: List },
-                                { id: '/audit/unit/findings?tab=teblig', label: 'Tebliğ ve Mutabakat', icon: FileSignature },
-                                { id: '/audit/unit/findings?tab=aksiyon', label: 'Aksiyon Takip', icon: Clock }
-                            ] : [
-                                { id: '/audit/findings', label: 'Tüm Bulgular', icon: List },
-                                { id: '/audit/conciliation', label: 'Tebliğ ve Mutabakat', icon: FileSignature },
-                                { id: '/audit/follow-up', label: 'Aksiyon Takip', icon: Clock }
-                            ]}
-                            activeTab={isUnit ? (`/audit/unit/findings?tab=${searchParams.get('tab') || 'all'}`) : (pathname === '/audit/conciliation' ? '/audit/conciliation' : pathname)}
-                            onChange={(id) => router.push(id)}
-                        />
-                    }
-                />
-            </div>
+            <PageHeader title="Bulgular ve Aksiyonlar" subtitle="Tespitten kapanışa kadar bütün bulguların takibi" />
+            <PageTabs sekmeler="bulgular" />
 
             {/* Stats Dashboard */}
             {renderStats()}
@@ -750,7 +510,7 @@ function FindingsPageInner() {
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 onRefresh={() => loadData(false)}
-                showAddButton={canCreate && !isUnit && pathname === '/audit/findings'}
+                showAddButton={canCreate}
                 onAddClick={() => {
                     setSelectedFinding(null);
                     setIsCreateModalOpen(true);
@@ -779,10 +539,9 @@ function FindingsPageInner() {
                                 onChange: setFilterAudit,
                                 showSearch: true,
                                 staticOptions: audits
-                                    .filter(a => !isUnit || (a.unit?.name && user?.department && a.unit.name.toLocaleLowerCase('tr-TR').trim() === user.department.toLocaleLowerCase('tr-TR').trim()))
                                     .map(a => ({ value: String(a.id), label: `${a.code || 'KOD-YOK'} - ${a.title}` }))
                             },
-                            ...(!isUnit ? [{
+                            {
                                 id: 'riskLevel',
                                 label: 'Risk Seviyesi',
                                 accessor: 'riskLevel' as const,
@@ -794,7 +553,7 @@ function FindingsPageInner() {
                                     { value: 'Orta', label: 'Orta' },
                                     { value: 'Düşük', label: 'Düşük' }
                                 ]
-                            }] : []),
+                            },
                             {
                                 id: 'status',
                                 label: 'Durum',
@@ -811,14 +570,13 @@ function FindingsPageInner() {
             <FindingsTable
                 findings={paginatedFindings}
                 loading={loading}
-                isUnit={isUnit}
-                isManager={isUnit ? false : checkRole(hasRole, ROLES.FINDING_MANAGER)}
+                isManager={checkRole(hasRole, ROLES.FINDING_MANAGER)}
                 onView={handleView}
-                onEdit={isUnit ? undefined as any : handleEditFinding}
-                onDelete={isUnit ? undefined as any : handleDeleteClick}
-                onStatusUpdate={isUnit ? undefined as any : handleStatusUpdate}
-                onNotify={isUnit ? undefined as any : handleNotifyClick}
-                onReviewRequest={isUnit ? undefined as any : ((finding) => { setActionFinding(finding); setShowReviewModal(true); })}
+                onEdit={handleEditFinding}
+                onDelete={handleDeleteClick}
+                onStatusUpdate={handleStatusUpdate}
+                onNotify={handleNotifyClick}
+                onReviewRequest={((finding) => { setActionFinding(finding); setShowReviewModal(true); })}
                 searchTerm={searchTerm}
                 onClearFilters={() => {
                     setSearchTerm('');
@@ -854,14 +612,14 @@ function FindingsPageInner() {
                 isOpen={isDetailModalOpen}
                 onClose={() => setIsDetailModalOpen(false)}
                 finding={selectedFinding}
-                onStatusUpdate={isUnit ? undefined : handleStatusUpdate}
-                onNotify={isUnit ? undefined : handleNotifyClick}
+                onStatusUpdate={handleStatusUpdate}
+                onNotify={handleNotifyClick}
                 onAcceptRisk={handleAcceptRiskClick}
                 onExtensionRequest={handleExtensionClick}
-                onReviewRequest={isUnit ? undefined : ((finding) => { setActionFinding(finding); setShowReviewModal(true); })}
-                onEdit={isUnit ? undefined : handleEditFinding}
-                onDelete={isUnit ? undefined : handleDeleteClick}
-                isManager={isUnit ? false : checkRole(hasRole, ROLES.FINDING_MANAGER)}
+                onReviewRequest={((finding) => { setActionFinding(finding); setShowReviewModal(true); })}
+                onEdit={handleEditFinding}
+                onDelete={handleDeleteClick}
+                isManager={checkRole(hasRole, ROLES.FINDING_MANAGER)}
                 user={user}
                 onRefresh={loadData}
             />

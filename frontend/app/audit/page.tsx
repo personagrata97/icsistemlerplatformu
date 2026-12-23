@@ -92,14 +92,9 @@ function AuditDashboardContent() {
     const isInspector = hasRole('AUDIT_INSPECTOR');
     const isSupervisor = hasRole('AUDIT_SUPERVISOR');
     const isAuditor = isManager || isInspector || isSupervisor;
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
 
-    // Kısıtlı Görünüm: Müfettiş veya Sistem Yöneticisi OLMAYAN kullanıcılar.
-    // Standart çalışanlar ve Birim kullanıcıları bu gruba dahildir.
-    // Bu kullanıcılar Ana Panel yerine Portal görünümünü görmelidir.
-    const isRestrictedUser = !isAuditor && !hasRole('SYSTEM_ADMIN');
-
-
+    // Teftiş görevi olmayan çalışan panel yerine bildirim formuna gider.
+    const isRestrictedUser = !isAuditor && !hasRole('SYSTEM_ADMIN') && !hasRole('EXECUTIVE');
 
     const [stats, setStats] = useState<any>(null);
 
@@ -122,50 +117,30 @@ function AuditDashboardContent() {
 
     const loadData = async (showOverlay = true) => {
         if (showOverlay) setLoading(true);
-        // GÜVENLİK VE MANTIK: Kısıtlı kullanıcılar (Örn: Etik İhbarcı) sayfaya girmeden yönlendirilir,
-        // bu yüzden veri yüklemeyi tamamen kilitliyoruz.
-        // ANCAK! Kullanıcı bir Birim (Unit) ise, kendi paneli için veriye ihtiyacı vardır.
-        if (isRestrictedUser && !isUnit) {
+        if (isRestrictedUser) {
             setLoading(false);
             return;
         }
 
         try {
-            let auditsData: any = [];
-            let findingsData: any = [];
-            let unitsData: any = [];
-            let logsData: any = [];
-
-            if (isUnit) {
-                // Sadece Birim yetkilisi ise: Gereksiz risk haritası veya sistem loglarını çekme
-                const [auditsData, findingsData] = await Promise.all([
-                    auditApi.getAudits(),
-                    auditApi.getFindings()
-                ]);
-                
-                setAudits(auditsData?.items || (Array.isArray(auditsData) ? auditsData : []));
-                setFindings(findingsData?.items || (Array.isArray(findingsData) ? findingsData : []));
-            } else {
-                // Müfettiş veya Yönetici: Tüm paneli besleyecek dataları Server-Side'dan çek (Data Leakage Fix)
-                const [execStats, unitsData] = await Promise.all([
-                    auditApi.getExecutiveStats(selectedYear),
-                    auditApi.getAuditableUnits()
-                ]);
-                
-                setStats(execStats);
-                setUnits(unitsData?.items || (Array.isArray(unitsData) ? unitsData : []));
-                if (execStats.recentLogs) {
-                    setActivities(execStats.recentLogs.map((log: any) => ({
-                        id: log.id,
-                        action: log.action || 'İşlem',
-                        user: log.user || 'Sistem',
-                        date: log.date ? formatDate(log.date) : 'Bugün',
-                        status: 'Bilgi',
-                        targetId: log.targetId,
-                        targetType: log.targetType,
-                        details: log.details
-                    })));
-                }
+            const [execStats, unitsData] = await Promise.all([
+                auditApi.getExecutiveStats(selectedYear),
+                auditApi.getAuditableUnits()
+            ]);
+            
+            setStats(execStats);
+            setUnits(unitsData?.items || (Array.isArray(unitsData) ? unitsData : []));
+            if (execStats.recentLogs) {
+                setActivities(execStats.recentLogs.map((log: any) => ({
+                    id: log.id,
+                    action: log.action || 'İşlem',
+                    user: log.user || 'Sistem',
+                    date: log.date ? formatDate(log.date) : 'Bugün',
+                    status: 'Bilgi',
+                    targetId: log.targetId,
+                    targetType: log.targetType,
+                    details: log.details
+                })));
             }
 
             // Yıl filtresi seçeneklerini (Şimdilik statik tutuyoruz)
@@ -178,7 +153,6 @@ function AuditDashboardContent() {
             ]);
 
             setLastUpdate(formatDateTime(new Date()));
-            showToast('Veriler başarıyla yüklendi', 'success');
         } catch (error) {
             console.error('Ana panel veri yükleme hatası:', error);
             // Demo veriye geçme — boş durum göster
@@ -196,99 +170,18 @@ function AuditDashboardContent() {
     }, [selectedYear]);
 
     useEffect(() => {
-        if (!loading && isRestrictedUser) {
-            if (isUnit) {
-                router.replace('/audit/unit');
-            } else {
-                router.replace('/audit/ethics/submit');
-            }
-        }
-    }, [loading, isRestrictedUser, isUnit, router]);
+        if (isRestrictedUser) router.replace('/audit/ethics/submit');
+    }, [isRestrictedUser, router]);
 
     const handleRefresh = () => {
         loadData(false);
     };
 
-    if (loading) {
+    if (loading || isRestrictedUser) {
         return (
             <div className="flex items-center justify-center h-[calc(100vh-100px)] w-full">
                 <LoadingState message="Veriler yükleniyor, lütfen bekleyin..." className="bg-transparent" />
             </div>
-        );
-    }
-
-    // KISITLI KULLANICILAR İÇİN GÖRÜNÜM (Standart Çalışan ve Birim)
-    if (isRestrictedUser) {
-        // Merkezi Bileşenlerle Gerçek Birim Görünümü (Unit Dashboard)
-        const unitAudits = filterByYear(audits, ['startDate', 'createdAt', 'created_at'], selectedYear);
-        const unitFindings = filterByYear(findings, ['createdAt', 'created_at'], selectedYear); 
-        
-        const requiresAction = unitFindings.filter(f => ['Tebliğ Edildi', 'Revizyon Gerekli'].includes(f.status)).length;
-        const followUp = unitFindings.filter(f => f.status === 'Takip Ediliyor').length;
-        const pendingReview = unitFindings.filter(f => ['Birim Yanıtladı', 'Doğrulama Bekliyor'].includes(f.status)).length;
-
-        return (
-            <>
-                <PageHeader title={`${user?.department || 'Birim'} Portalı`} subtitle="Sorumluluğunuzdaki denetim bulgularını ve aksiyon planlarını yönetin" />
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 mt-6">
-                    <StatCard 
-                        title="Yanıt Bekleyen" 
-                        value={requiresAction.toString()} 
-                        color="red"
-                        infoTooltip="Aksiyon planı girmeniz gereken bulgular"
-                    />
-                    <StatCard 
-                        title="Kanıt Bekleyen" 
-                        value={followUp.toString()} 
-                        color="orange"
-                        infoTooltip="Aksiyonu tamamlayıp kanıt yüklemeniz gereken bulgular"
-                    />
-                    <StatCard 
-                        title="Onayda Bekleyen" 
-                        value={pendingReview.toString()} 
-                        color="blue"
-                        infoTooltip="Müfettişin incelediği yanıt/kanıtlar"
-                    />
-                    <StatCard 
-                        title="Toplam Bulgu" 
-                        value={unitFindings.length.toString()} 
-                        color="green"
-                        infoTooltip="Tüm aktif ve kapanmış bulgular"
-                    />
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <DashboardWidget title="Aksiyon Bekleyen Bulgular" subtitle="Öncelikli olarak yanıtlamanız gereken tespitler" actionHref="/audit/unit/findings?tab=teblig" actionLabel="Mutabakat Ekranına Git" widgetType="findings">
-                        {unitFindings.filter(f => ['Tebliğ Edildi', 'Revizyon Gerekli', 'Takip Ediliyor'].includes(f.status)).slice(0, 5).map(f => (
-                            <DashboardListItem
-                                key={f.id}
-                                href={`/audit/unit/findings?id=${f.id}`}
-                                code={f.code || `#${String(f.id).substring(0, 7)}`}
-                                title={f.title || f.headline}
-                                subtitle={<span className="text-xs text-gray-500">Vade:&nbsp;{f.dueDate ? formatDate(f.dueDate) : 'Belirtilmedi'}</span>}
-                                status={f.status}
-                            />
-                        ))}
-                        {unitFindings.filter(f => ['Tebliğ Edildi', 'Revizyon Gerekli', 'Takip Ediliyor'].includes(f.status)).length === 0 && (
-                            <div className="p-6 text-center text-gray-500">Aksiyon bekleyen bulgu bulunmamaktadır.</div>
-                        )}
-                    </DashboardWidget>
-
-                    <DashboardWidget title="Biriminizin Son Denetimleri" subtitle="Geçmiş ve devam eden denetimler" widgetType="audits" actionHref="/audit/unit/audits" actionLabel="Tüm Denetimlere Git">
-                        {unitAudits.slice(0, 5).map(a => (
-                            <DashboardListItem
-                                key={a.id}
-                                href={`/audit/unit/audits?id=${a.id}`}
-                                icon={<EntityIcon type="AUDIT" variant="solid" size={16} />}
-                                title={a.title}
-                                subtitle={<span className="text-xs text-gray-500">{a.year || extractYear(a.startDate) || '2026'}</span>}
-                                rightContent={<StatusBadge value={a.status} />}
-                            />
-                        ))}
-                    </DashboardWidget>
-                </div>
-            </>
         );
     }
 

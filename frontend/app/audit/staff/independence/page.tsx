@@ -3,7 +3,7 @@ import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
-import StaffTabs from '@/components/audit/staff/StaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import PageHeader from '@/components/ui/PageHeader';
 import DateDisplay from '@/components/ui/DateDisplay';
 import EmptyState from '@/components/ui/EmptyState';
@@ -160,8 +160,8 @@ function IndependencePageContent() {
 
     return (
         <div className="space-y-6">
-            <StaffTabs />
-            <PageHeader title="Bağımsızlık İzleme" subtitle="Yıllık bağımsızlık beyanları, etik taahhütler ve çıkar çatışması bildirimleri" />
+            <PageTabs sekmeler="denetimEkibi" />
+            <PageHeader title="Bağımsızlık Beyanları" subtitle="Yıllık bağımsızlık beyanları, etik taahhütler ve çıkar çatışması bildirimleri" />
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard 
@@ -223,7 +223,7 @@ function IndependencePageContent() {
                         'Çıkar Çatışması Bildirimi': s.conflict || '-',
                         'Bildirim Detayı': s.conflictDetails || '-',
                     }));
-                    auditApi.exportToExcel(rows, 'Bağımsızlık İzleme Raporu');
+                    auditApi.exportToExcel(rows, 'Bağımsızlık Beyanları');
                 }}
                 filters={
                     <DataFilterPanel

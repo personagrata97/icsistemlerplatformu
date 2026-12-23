@@ -546,7 +546,7 @@ function RiskLiquidityPageContent() {
         return (
             <div className="space-y-6">
                 <PageHeader
-                    title="Likidite (LYO) & TFŞ Raporlama"
+                    title="Likidite ve Öz Kaynak"
                     subtitle="28.11.2025 RG 33091 haftalık LYO takibi, bilanço öz kaynak girişi ve veri şablonları"
                 />
                 <div className="py-16">
@@ -559,7 +559,7 @@ function RiskLiquidityPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Likidite (LYO) & TFŞ Raporlama"
+                title="Likidite ve Öz Kaynak"
                 subtitle="28.11.2025 RG 33091 haftalık LYO takibi, bilanço öz kaynak girişi ve veri şablonları"
                 actions={
                     <SegmentedTabs

@@ -366,7 +366,7 @@ function SamplingPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Denetim Örneklemesi"
+                title="Örnekleme"
                 subtitle="İstatistiksel örnekleme planları ve sonuç değerlendirmesi"
             />
 

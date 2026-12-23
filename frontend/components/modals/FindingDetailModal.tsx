@@ -1,6 +1,4 @@
-import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import DatePicker from '@/components/ui/DatePicker';
 import React, { useState } from 'react';
 import { AlertTriangle, Clock, AlertCircle, CheckCircle, User, Tag, FileText, Check, Shield, Activity, Calendar, History, Search, Send, PlayCircle, XCircle, FileSearch, Edit2, Trash2, X, Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -15,8 +13,6 @@ import { formatDate, renderSmartText, formatLogDetails } from '@/lib/audit-utils
 import Button from '@/components/ui/Button';
 import SectionHeader from '@/components/ui/SectionHeader';
 import StructuredText from '@/components/ui/StructuredText';
-import { FileUpload } from '@/components/ui/FileUpload';
-import { checkDueDateCompliance } from '@/lib/finding-policy';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface FindingDetailModalProps {
@@ -41,11 +37,6 @@ export default function FindingDetailModal({
 }: FindingDetailModalProps) {
     const [activeTab, setActiveTab] = useState('details');
     
-    // Unit Response Form States
-    const [actionPlan, setActionPlan] = useState('');
-    const [actionOwner, setActionOwner] = useState('');
-    const [targetDate, setTargetDate] = useState('');
-    const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // 3-Stage Approval Return Modal States
@@ -141,95 +132,8 @@ export default function FindingDetailModal({
     const canAcceptRisk = isManager && onAcceptRisk && finding.status !== 'Taslak' && finding.status !== 'Tamamlandı' && finding.status !== 'Risk Kabul Edildi';
     const canRequestExtension = onExtensionRequest && (finding.status === 'Tebliğ Edildi' || finding.status === 'Birim Yanıtladı' || finding.status === 'Takip Ediliyor') && finding.dueDate;
 
-    const normalizedUserRoles = (user?.roles || []).map((r: any) => String(typeof r === 'string' ? r : r?.code || r?.role?.code || '').toUpperCase());
-    const isUnitRole = normalizedUserRoles.some((r: string) => ['BIRIM', 'UNIT', 'AUDIT_UNIT', 'BIRIM_KULLANICISI'].includes(r));
-    const canRespond = (finding.status === 'Tebliğ Edildi' || finding.status === 'Revizyon Gerekli') && isUnitRole;
-    const canUploadEvidence = finding.status === 'Takip Ediliyor' && isUnitRole;
 
-    const isBranchAudit = Boolean(
-        finding?.department?.toLowerCase().includes('şube') ||
-        finding?.department?.toLowerCase().includes('sube') ||
-        (finding?.audit as any)?.type?.toLowerCase().includes('şube') ||
-        (finding?.audit as any)?.type?.toLowerCase().includes('sube') ||
-        (finding?.audit as any)?.title?.toLowerCase().includes('şube') ||
-        (finding?.audit as any)?.title?.toLowerCase().includes('sube')
-    );
-
-    const targetDateCompliance = targetDate ? checkDueDateCompliance({
-        dueDate: targetDate,
-        risk: finding?.riskLevel,
-        solutionCategory: finding?.solutionCategory,
-        isBranch: isBranchAudit,
-        notificationDate: (finding as any)?.notificationDate || (finding as any)?.created_at
-    }) : { isValid: true };
-
-    const handleSubmitResponse = async () => {
-        if (!actionPlan.trim()) {
-            showToast('Lütfen aksiyon planını giriniz.', 'warning');
-            return;
-        }
-        if (targetDate && !targetDateCompliance.isValid) {
-            showToast(targetDateCompliance.error || 'Aksiyon termin tarihi Bulgu Takip Prosedürüne uygun değildir.', 'error');
-            return;
-        }
-        try {
-            setIsSubmitting(true);
-            const payload = {
-                status: 'Birim Yanıtladı',
-                actionPlan: actionPlan,
-                departmentResponse: actionPlan,
-                actionOwner: actionOwner,
-                dueDate: targetDate || finding.dueDate
-            };
-            await auditApi.updateFinding(String(finding.id), payload);
-            await auditApi.createLog({
-                action: 'Birim Yanıtı',
-                user: user?.displayName || 'Kullanıcı',
-                details: `${finding.code} bulgusuna aksiyon planı girildi.`,
-                targetType: 'Finding',
-                targetId: finding.id
-            });
-            showToast('Yanıtınız başarıyla iletildi.', 'success');
-            if (onRefresh) onRefresh();
-            onClose();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Yanıt gönderilirken hata oluştu.'), 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    const handleSubmitEvidence = async () => {
-        if (!evidenceFiles || evidenceFiles.length === 0) {
-            showToast('Lütfen en az bir kanıt dosyası seçiniz.', 'warning');
-            return;
-        }
-        try {
-            setIsSubmitting(true);
-            for (const f of evidenceFiles) {
-                await auditApi.uploadFindingEvidence(String(finding.id), f);
-            }
-            const payload = { status: 'Doğrulama Bekliyor' };
-            await auditApi.updateFinding(String(finding.id), payload);
-            await auditApi.createLog({
-                action: 'Kanıt Yüklendi',
-                user: user?.displayName || 'Kullanıcı',
-                details: `${finding.code} bulgusu için ${evidenceFiles.length} adet kanıt yüklenip doğrulamaya gönderildi.`,
-                targetType: 'Finding',
-                targetId: finding.id
-            });
-            setEvidenceFiles([]);
-            showToast('Kanıtlar başarıyla iletildi.', 'success');
-            if (onRefresh) onRefresh();
-            onClose();
-        } catch (error: any) {
-            showToast(error?.message || 'Kanıt yüklenemedi, işlem iptal edildi.', 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    const canEditOrDelete = !isUnitRole && (isManager || isCreator || isAssignedUser);
+    const canEditOrDelete = (isManager || isCreator || isAssignedUser);
 
     return (
         <>
@@ -242,7 +146,7 @@ export default function FindingDetailModal({
                 <div className="flex justify-between w-full">
                     <div className="flex gap-2">
                         {canEditOrDelete && onEdit && <Button variant="secondary" onClick={() => onEdit(finding)}>Düzenle</Button>}
-                        {!isUnitRole && canAcceptRisk && <Button variant="danger" onClick={() => onAcceptRisk(finding)}>Risk Kabulü</Button>}
+                        {canAcceptRisk && <Button variant="danger" onClick={() => onAcceptRisk(finding)}>Risk Kabulü</Button>}
                         {canRequestExtension && <Button variant="secondary" onClick={() => onExtensionRequest(finding)}>Süre Uzat</Button>}
                         {canEditOrDelete && onDelete && <Button variant="danger" onClick={() => onDelete(finding)}>Sil</Button>}
                     </div>
@@ -251,13 +155,13 @@ export default function FindingDetailModal({
                         <Button variant="secondary" onClick={onClose}>Kapat</Button>
                         
                         {/* Auditor & Approval Workflow Buttons (3-Stage Chain) */}
-                        {!isUnitRole && (finding.status === 'Taslak' || finding.status === 'Revizyon Gerekli') && (
+                        {(finding.status === 'Taslak' || finding.status === 'Revizyon Gerekli') && (
                             <Button variant="primary" disabled={isSubmitting} onClick={handleSubmitToSupervisor}>
                                 Gözetim Onayına Gönder
                             </Button>
                         )}
 
-                        {!isUnitRole && ['Gözetim Onayında', 'Gözden Geçirme Bekliyor', 'Gözetim Bekliyor'].includes(finding.status) && isSupervisorRole && !isConflict && (
+                        {['Gözetim Onayında', 'Gözden Geçirme Bekliyor', 'Gözetim Bekliyor'].includes(finding.status) && isSupervisorRole && !isConflict && (
                             <>
                                 <Button variant="danger" disabled={isSubmitting} onClick={() => { setReturnStage('supervisor'); setReturnNote(''); }}>
                                     Revizyon İste
@@ -268,7 +172,7 @@ export default function FindingDetailModal({
                             </>
                         )}
 
-                        {!isUnitRole && ['Müdür Onayında', 'Onay Bekliyor'].includes(finding.status) && isBoardManagerRole && !isConflict && (
+                        {['Müdür Onayında', 'Onay Bekliyor'].includes(finding.status) && isBoardManagerRole && !isConflict && (
                             <>
                                 <Button variant="danger" disabled={isSubmitting} onClick={() => { setReturnStage('manager'); setReturnNote(''); }}>
                                     Revizyon İste
@@ -279,30 +183,30 @@ export default function FindingDetailModal({
                             </>
                         )}
 
-                        {!isUnitRole && onNotify && (finding.status === 'Onaylandı' || finding.status === 'Tebliğe Hazır') && (
+                        {onNotify && (finding.status === 'Onaylandı' || finding.status === 'Tebliğe Hazır') && (
                             <Button variant="primary" onClick={() => onNotify(finding)}>Tebliğ Et</Button>
                         )}
 
-                        {!isUnitRole && onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && hasActiveFollowUps() && (
+                        {onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && hasActiveFollowUps() && (
                             <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Takip Ediliyor')}>Takibe Al</Button>
                         )}
 
-                        {!isUnitRole && onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && !hasActiveFollowUps() && (
+                        {onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && !hasActiveFollowUps() && (
                             <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Tamamlandı')}>Doğrula ve Kapat</Button>
                         )}
 
-                        {!isUnitRole && onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === false && (
+                        {onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === false && (
                             <>
                                 <Button variant="secondary" onClick={() => onStatusUpdate(finding, 'Takip Ediliyor')}>Israr Et (Takibe Al)</Button>
                                 <Button variant="secondary" onClick={() => onStatusUpdate(finding, 'Tamamlandı')}>İptal/Kapat</Button>
                             </>
                         )}
 
-                        {!isUnitRole && onStatusUpdate && finding.status === 'Takip Ediliyor' && (
+                        {onStatusUpdate && finding.status === 'Takip Ediliyor' && (
                             <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Doğrulama Bekliyor')}>Kanıt Geldi (Doğrulamaya Al)</Button>
                         )}
 
-                        {!isUnitRole && onStatusUpdate && finding.status === 'Doğrulama Bekliyor' && (
+                        {onStatusUpdate && finding.status === 'Doğrulama Bekliyor' && (
                             <>
                                 <Button variant="danger" onClick={() => onStatusUpdate(finding, 'Takip Ediliyor')}>Reddet</Button>
                                 <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Tamamlandı')}>Onayla ve Kapat</Button>
@@ -490,55 +394,12 @@ export default function FindingDetailModal({
                         </div>
 
                         {/* Additional Sections: Action Plan & Evidence */}
-                        {(finding.actionPlan || finding.inspectorEvidence?.length || finding.unitEvidence?.length || canRespond || canUploadEvidence) && (
+                        {(finding.actionPlan || finding.inspectorEvidence?.length || finding.unitEvidence?.length) && (
                             <div className="space-y-4 pt-6 border-t border-gray-200">
                                 <SectionHeader variant="plain" title="Yanıt ve Aksiyonlar" icon={CheckCircle} />
 
                                 <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-                                    {canRespond ? (
-                                        <div className="space-y-4 mb-6 bg-emerald-50/30 p-5 rounded-xl border border-emerald-100">
-                                            <h4 className="text-sm font-bold text-emerald-800 flex items-center gap-2">
-                                                <Edit2 size={16} /> Aksiyon Planı ve Yanıt Girişi
-                                            </h4>
-                                            <div>
-                                                <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Aksiyon Planınız <span className="text-red-500">*</span></label>
-                                                <FormTextarea className="w-full rounded-lg border-emerald-200 focus:border-emerald-500 focus:ring-emerald-500/20 text-sm"
-                                                    rows={4}
-                                                    placeholder="Bulguya istinaden alınacak aksiyonları ve kök neden analizini detaylıca açıklayınız..."
-                                                    value={actionPlan}
-                                                    onChange={e => setActionPlan(e.target.value)}
-                                                />
-                                            </div>
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <div>
-                                                    <FormInput label="Aksiyon Sorumlusu"
-                                                        type="text" className="w-full rounded-lg border-emerald-200 focus:border-emerald-500 text-sm"
-                                                        placeholder="Örn: Ahmet Yılmaz (Kredi Tahsis)"
-                                                        value={actionOwner}
-                                                        onChange={e => setActionOwner(e.target.value)}
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <DatePicker label="Hedeflenen Termin (Vade)"
-                                                        value={targetDate}
-                                                        onChange={date => setTargetDate(date)}
-                                                        error={Boolean(targetDate && !targetDateCompliance.isValid)}
-                                                    />
-                                                    {targetDate && !targetDateCompliance.isValid && (
-                                                        <div className="p-2.5 mt-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 font-semibold flex items-start gap-1.5 animate-in fade-in">
-                                                            <AlertCircle size={14} className="text-red-600 shrink-0 mt-0.5" />
-                                                            <span>{targetDateCompliance.error}</span>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <div className="flex justify-end pt-2">
-                                                <Button variant="primary" onClick={handleSubmitResponse} disabled={isSubmitting}>
-                                                    {isSubmitting ? 'Kaydediliyor...' : 'Yanıtı Gönder ve Onaya Sun'}
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    ) : finding.actionPlan ? (
+                                    {finding.actionPlan ? (
                                         <div className="mb-6">
                                             <h4 className="text-sm font-bold text-emerald-700 mb-2">Birim Aksiyon Planı</h4>
                                             <p className="text-sm text-gray-700 bg-emerald-50/50 p-4 rounded-lg border border-emerald-100">{finding.actionPlan}</p>
@@ -546,31 +407,6 @@ export default function FindingDetailModal({
                                     ) : (
                                         <div className="text-center py-6 text-gray-400 bg-gray-50 rounded border border-dashed text-sm mb-6">
                                             Henüz aksiyon planı girilmemiş.
-                                        </div>
-                                    )}
-
-                                    {canUploadEvidence && (
-                                        <div className="mb-6 bg-blue-50/30 p-5 rounded-xl border border-blue-100">
-                                            <h4 className="text-sm font-bold text-blue-800 flex items-center gap-2 mb-3">
-                                                <FileSearch size={16} /> Kanıt Yükleme ve Doğrulama Talebi
-                                            </h4>
-                                            <p className="text-xs text-blue-600 mb-4">Bu bulgu için aksiyonlarınız tamamlandıysa, lütfen kanıt dosyalarınızı ekleyip müfettişin doğrulamasına sunun.</p>
-                                            
-                                            <div className="mb-4">
-                                                <FileUpload
-                                                    label=""
-                                                    description="Kanıt dosyalarını buraya bırakın veya tıklayarak seçin (PDF, Excel, Word, Görsel)"
-                                                    maxSizeMB={10}
-                                                    multiple={true}
-                                                    onFileSelect={(files) => setEvidenceFiles(files ? Array.from(files) : [])}
-                                                />
-                                            </div>
-                                            
-                                            <div className="flex justify-end">
-                                                <Button variant="primary" onClick={handleSubmitEvidence} disabled={isSubmitting}>
-                                                    {isSubmitting ? 'Gönderiliyor...' : 'Kanıtları Gönder ve Doğrulama İste'}
-                                                </Button>
-                                            </div>
                                         </div>
                                     )}
 
@@ -669,6 +505,3 @@ export default function FindingDetailModal({
         </>
     );
 }
-
-// Add these to types/audit.ts if not present, but for now assuming they are on Finding type or we can extend locally if needed.
-// However, previous code showed them on finding object.

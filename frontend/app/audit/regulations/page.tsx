@@ -445,7 +445,7 @@ function CompanyDocumentManagementPage() {
     return (
         <div className="space-y-6 pb-12">
             <PageHeader
-                title="Şirket İçi Mevzuat ve Doküman Takibi"
+                title="İç Mevzuat Takibi"
                 subtitle="Denetimlerde atıf yapılan yönetmelik, prosedür, talimat ve iç mevzuat dokümanlarının versiyon ve kural uyarlama yönetimi."
                 actions={
                     <div className="flex flex-wrap items-center gap-2">

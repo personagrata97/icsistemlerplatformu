@@ -20,7 +20,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     disabled,
     ...props
 }, ref) => {
-    const baseClasses = "inline-flex items-center justify-center font-semibold transition-all active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none rounded-lg";
+    const baseClasses = "inline-flex items-center justify-center whitespace-nowrap font-semibold transition-all active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none rounded-lg";
 
     const variants: Record<string, string> = {
         primary: "bg-[#009c45] hover:bg-[#007a36] text-white shadow-md hover:shadow-lg hover:shadow-green-900/20",
@@ -50,10 +50,10 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
             disabled={disabled || isLoading}
             {...props}
         >
-            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {!isLoading && leftIcon && <span className="mr-2">{leftIcon}</span>}
+            {isLoading && <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
+            {!isLoading && leftIcon && <span className="shrink-0">{leftIcon}</span>}
             {children}
-            {!isLoading && rightIcon && <span className="ml-2">{rightIcon}</span>}
+            {!isLoading && rightIcon && <span className="shrink-0">{rightIcon}</span>}
         </button>
     );
 });

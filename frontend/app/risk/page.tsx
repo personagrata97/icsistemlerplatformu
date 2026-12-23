@@ -103,9 +103,9 @@ function RiskDashboardPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Risk Yönetimi Paneli" subtitle="Genel risk ısı haritası, yasal rasyolar, KRI izleme ve stres testleri" />
+            <PageHeader title="Ana Panel" subtitle="Genel risk ısı haritası, yasal rasyolar, KRI izleme ve stres testleri" />
             <SectionCard
-                title={`${TERMS.riskModule} - Risk İzleme ve Erken Uyarı Paneli`}
+                title="Risk İzleme Paneli"
                 subtitle={TERMS.riskModuleDescription}
                 icon={<ShieldAlert size={16} />}
                 compact

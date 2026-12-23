@@ -3,7 +3,7 @@ import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
-import StaffTabs from '@/components/audit/staff/StaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
@@ -170,7 +170,7 @@ function CalendarPageContent() {
 
     return (
         <div className="space-y-6">
-            <StaffTabs />
+            <PageTabs sekmeler="denetimEkibi" />
             <PageHeader title="Kapasite ve Takvim" subtitle="Personel izinleri, geçici görevlendirmeler, eğitim takvimi ve aktif denetim görev planlaması" />
             
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

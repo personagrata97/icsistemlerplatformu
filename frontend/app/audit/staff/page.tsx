@@ -34,7 +34,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Alert from '@/components/ui/Alert';
 import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
-import StaffTabs from '@/components/audit/staff/StaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import Checkbox from '@/components/ui/Checkbox';
 import { useAuth } from '@/context/AuthContext';
 import { checkRole, ROLES } from '@/lib/auth-constants';
@@ -299,8 +299,8 @@ function AuditStaffPageContent() {
         if (!editingStaff) return;
         try {
             setLoadingDeclarations(true);
-            const data = await auditApi.getIndependenceDeclarations({ userId: editingStaff.id });
-            setDeclarations(Array.isArray(data) ? data : []);
+            const data: any = await auditApi.getIndependenceDeclarations({ userId: editingStaff.id });
+            setDeclarations(data?.items ?? (Array.isArray(data) ? data : []));
         } catch (error) {
             console.error('Bağımsızlık beyanları yüklenirken hata:', error);
             showToast(getUserErrorMessage(error, 'Bağımsızlık beyanları yüklenirken hata oluştu.'), 'error');
@@ -1142,7 +1142,7 @@ function AuditStaffPageContent() {
 
     const pageContent = (
         <div className="space-y-6">
-            <StaffTabs />
+            <PageTabs sekmeler="denetimEkibi" />
             <PageHeader title="Denetim Ekibi" subtitle="Personel listesi, kaynak planlama, yetkinlik matrisi ve uyum süreçleri" />
             
             <PageToolbar
@@ -1204,20 +1204,6 @@ function AuditStaffPageContent() {
                 }
                 rightActions={
                     <div className="flex gap-2">
-                        <Button 
-                            variant="secondary" 
-                            leftIcon={<Award size={18} />}
-                            onClick={() => router.push('/audit/staff/cpe')}
-                        >
-                            Eğitim Raporu
-                        </Button>
-                        <Button 
-                            variant="secondary" 
-                            leftIcon={<Shield size={18} />}
-                            onClick={() => router.push('/audit/staff/skills')}
-                        >
-                            Yetkinlikler
-                        </Button>
                         {canManage && (
                             <Button variant="secondary" onClick={() => { setBulkTrainingForm({ name: '', provider: '', hours: undefined, startDate: new Date().toISOString().split('T')[0], endDate: new Date().toISOString().split('T')[0], status: 'Tamamlandı', participantIds: [] as string[] }); setIsBulkTrainingModalOpen(true); }} className="border-primary/20 text-primary hover:bg-primary/5" leftIcon={<ShieldCheck size={18} />}>
                                 Toplu Eğitim

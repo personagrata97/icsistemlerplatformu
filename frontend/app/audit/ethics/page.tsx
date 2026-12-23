@@ -99,7 +99,7 @@ function EthicsPageContent() {
     const [stats, setStats] = useState<any>(null);
 
     useEffect(() => {
-        setTitle('Etik Bildirim Hattı');
+        setTitle('Gelen Bildirimler');
         setSubtitle('Etik ihlal bildirimleri ve inceleme süreçleri');
         loadData();
     }, [currentPage]);
@@ -248,7 +248,7 @@ function EthicsPageContent() {
 
     return (
         <>
-            <PageHeader title="Etik Bildirimler ve İhbarlar" subtitle="Etik bildirimlerin alınması, inceleme süreçleri ve vaka dosyaları" />
+            <PageHeader title="Gelen Bildirimler" subtitle="Etik bildirimlerin alınması, inceleme süreçleri ve vaka dosyaları" />
             <CreateEthicsReportModal
                 isOpen={showAddModal}
                 onClose={() => setShowAddModal(false)}

@@ -19,7 +19,7 @@ export const PLATFORM_ROLE_LABELS: Record<string, string> = {
     'AUDIT_MANAGER': 'Teftiş Kurulu Müdürü',
     'AUDIT_SUPERVISOR': 'Gözetim Sorumlusu',
     'AUDIT_INSPECTOR': 'Müfettiş',
-    'AUDIT_UNIT': 'Denetlenen Birim',
+    'AUDIT_UNIT': 'Birim Kullanıcısı',
     'AUDIT_VIEWER': 'Denetim İzleyicisi',
     'CONTROL_ADMIN': 'İç Kontrol Yöneticisi',
     'CONTROL_MANAGER': 'İç Kontrol ve Uyum Müdürü',
@@ -88,35 +88,35 @@ export default function ModuleHeader({
     const roleLabel = getRoleDisplayName(typeof primaryRole === 'string' ? primaryRole : (primaryRole as any)?.code);
 
     return (
-        <header className="header flex items-center justify-between h-20 bg-white border-b border-gray-200 px-8">
-            <div className="flex items-center">
+        <header className="header bg-white border-b border-gray-200 gap-2">
+            <div className="flex items-center min-w-0">
                 {!hideSidebarToggle && (
                     <Tooltip content="Menüyü Aç/Kapat" position="bottom">
                         <button
                             onClick={onToggleSidebar}
-                            className="mr-4 p-2 text-gray-600 hover:text-primary rounded-lg transition-colors"
+                            className="mr-1 sm:mr-4 p-2 text-gray-600 hover:text-primary rounded-lg transition-colors"
                         >
                             <Menu size={24} />
                         </button>
                     </Tooltip>
                 )}
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary">
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="hidden sm:flex w-10 h-10 shrink-0 bg-primary/10 rounded-lg items-center justify-center text-primary">
                         <ShieldCheck size={24} strokeWidth={2.5} />
                     </div>
-                    <div>
-                        <h1 className="text-xl font-bold text-gray-900 tracking-tight leading-none" id="page-title">
+                    <div className="min-w-0">
+                        <h1 className="text-base sm:text-xl font-bold text-gray-900 tracking-tight leading-tight truncate" id="page-title">
                             {String(title || '')}
                         </h1>
                         {subtitle && (
-                            <p className="text-xs text-gray-500 font-medium mt-1">{subtitle}</p>
+                            <p className="hidden lg:block text-xs text-gray-500 font-medium mt-0.5 truncate">{subtitle}</p>
                         )}
                     </div>
                 </div>
             </div>
 
-            <div className="flex items-center gap-4">
-                <Tooltip content="Ana Ekran (Modül Seçimi)" position="bottom">
+            <div className="flex items-center gap-0.5 sm:gap-2 lg:gap-4 shrink-0">
+                <Tooltip content="Modül Seçimi" position="bottom">
                     <Link
                         href="/"
                         className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
@@ -143,8 +143,8 @@ export default function ModuleHeader({
                 <NotificationDropdown textColor="text-gray-400" badgeRingColor="ring-white" />
 
                 {user && (
-                    <div className="flex items-center gap-3 pl-2 sm:pl-4 border-l border-gray-200">
-                        <div className="text-right hidden sm:block">
+                    <div className="flex items-center gap-0.5 sm:gap-3 sm:pl-4 sm:border-l border-gray-200">
+                        <div className="text-right hidden md:block">
                             <p className="text-sm font-semibold text-gray-800 leading-none">
                                 {String(user.displayName || '')}
                             </p>
@@ -153,7 +153,7 @@ export default function ModuleHeader({
 
                         {hasModuleSystemMenu && (
                             <div className="relative" ref={settingsRef}>
-                                <Tooltip content="Modül Sistem Araçları" position="bottom">
+                                <Tooltip content="Kayıtlar ve Geri Dönüşüm" position="bottom">
                                     <button
                                         onClick={() => setIsSettingsOpen(!isSettingsOpen)}
                                         className={`p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors ${isSettingsOpen ? 'bg-primary/5 text-primary' : 'bg-gray-50'}`}
@@ -164,7 +164,7 @@ export default function ModuleHeader({
 
                                 {isSettingsOpen && (
                                     <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-2xl border border-gray-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                                        <DropdownHeader title="Sistem & Güvenlik" />
+                                        <DropdownHeader title="Kayıtlar" />
                                         <div className="p-2 space-y-1">
                                             <Link
                                                 href={`/${currentModule}/logs`}
@@ -173,7 +173,7 @@ export default function ModuleHeader({
                                             >
                                                 <div className="flex items-center gap-3 w-full">
                                                     <History size={16} className="text-gray-400 group-hover:text-primary transition-colors" />
-                                                    <span>İşlem Kayıtları (Log)</span>
+                                                    <span>İşlem Kayıtları</span>
                                                 </div>
                                             </Link>
                                             <div className="h-px bg-gray-100 my-1"></div>

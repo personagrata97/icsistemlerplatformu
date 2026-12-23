@@ -95,7 +95,7 @@ export const riskApi = {
 
     async getTrash() {
         const res = await fetch(`${API_BASE_URL}/risk/trash`, { headers: getHeaders() });
-        if (!res.ok) throw await parseApiError(res, 'Çöp kutusu verileri alınamadı.');
+        if (!res.ok) throw await parseApiError(res, 'Geri dönüşüm kutusu verileri alınamadı.');
         return res.json();
     },
 
@@ -122,7 +122,7 @@ export const riskApi = {
             method: 'DELETE',
             headers: getHeaders(),
         });
-        if (!res.ok) throw await parseApiError(res, 'Çöp kutusu boşaltılamadı.');
+        if (!res.ok) throw await parseApiError(res, 'Geri dönüşüm kutusu boşaltılamadı.');
         return res.json();
     },
 

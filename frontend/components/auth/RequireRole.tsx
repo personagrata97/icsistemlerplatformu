@@ -93,16 +93,6 @@ export default function RequireRole({ allowedRoles, children }: RequireRoleProps
         );
 
     if (!isAllowed) {
-        const isUnitUser = hasRole('AUDIT_UNIT') || hasRole('AUDIT_VIEWER') || hasRole('BIRIM_KULLANICISI');
-        const currentMod = pathname?.startsWith('/control')
-            ? 'control'
-            : pathname?.startsWith('/risk')
-            ? 'risk'
-            : pathname?.startsWith('/audit')
-            ? 'audit'
-            : null;
-        const fallbackHref = isUnitUser && currentMod ? `/${currentMod}/unit` : '/';
-        const fallbackLabel = isUnitUser && currentMod ? "Birim Portalı'na Dön" : 'Modül Seçimine Dön';
         return (
             <div className="min-h-[400px] flex items-center justify-center p-6">
                 <div className="max-w-md w-full bg-white border border-red-100 rounded-2xl p-8 text-center space-y-4 shadow-sm">
@@ -110,13 +100,13 @@ export default function RequireRole({ allowedRoles, children }: RequireRoleProps
                         <Lock size={32} />
                     </div>
                     <div>
-                        <h3 className="text-lg font-bold text-gray-900">Erişim Engellendi / Yetki Yetersiz</h3>
-                        <p className="text-xs text-gray-500 mt-1">Bu sayfaya erişim yetkiniz bulunmamaktadır. Erişim denemesi güvenlik kaydına işlenmiştir.</p>
+                        <h3 className="text-lg font-bold text-gray-900">Bu sayfayı açma yetkiniz yok</h3>
+                        <p className="text-xs text-gray-500 mt-1">Erişim gerekiyorsa sistem yöneticinize başvurun.</p>
                     </div>
                     <div className="pt-2">
-                        <Link href={fallbackHref}>
+                        <Link href="/">
                             <Button variant="secondary" leftIcon={<ArrowLeft size={16} />}>
-                                {fallbackLabel}
+                                Modül Seçimine Dön
                             </Button>
                         </Link>
                     </div>

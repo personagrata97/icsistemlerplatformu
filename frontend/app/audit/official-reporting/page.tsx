@@ -430,7 +430,7 @@ function OfficialReportingPageContent() {
                 isOpen={!!deleteReportId}
                 onClose={() => setDeleteReportId(null)}
                 onConfirm={confirmDeleteReport}
-                title="Raporu Çöp Kutusuna Taşı"
+                title="Raporu Geri Dönüşüm Kutusuna Taşı"
                 message="Bu rapor kaydı arşivlenecek (silinen raporlara taşınacak). İhtiyaç halinde 'Silinen Raporları Göster' seçeneğinden istediğiniz zaman geri yükleyebilirsiniz."
                 confirmText="Evet, Arşive Taşı"
                 type="danger"

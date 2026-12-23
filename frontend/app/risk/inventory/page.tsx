@@ -138,7 +138,7 @@ function RiskInventoryContent() {
     return (
         <div className="space-y-6 pb-12">
             <PageHeader
-                title="Risk Göstergeleri & Limit Envanteri"
+                title="Risk Göstergeleri"
                 subtitle={`İzlenen risk göstergeleri (KPI), limit eşikleri, izleme dönemleri ve sorumlu birim haritası (${MODULE_TERMS.risk.evren}).`}
                 actions={
                     <RefreshButton onClick={loadKpis} />

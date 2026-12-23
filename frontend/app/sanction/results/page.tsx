@@ -245,7 +245,7 @@ function SanctionResultsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Eşleşme, MASAK ŞİB & Beyaz Liste Yönetimi" subtitle="Yaptırım çakışmaları, 5 senaryolu MASAK Şüpheli İşlem Bildirimi kuyruğu ve denetim izli yanlış pozitif muafiyetleri" />
+            <PageHeader title="Tarama Sonuçları" subtitle="Yaptırım çakışmaları, 5 senaryolu MASAK Şüpheli İşlem Bildirimi kuyruğu ve denetim izli yanlış pozitif muafiyetleri" />
 
             <SegmentedTabs
                 activeTab={activeTab}

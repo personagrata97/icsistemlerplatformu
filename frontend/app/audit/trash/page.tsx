@@ -122,7 +122,7 @@ function TrashPageContent() {
                 documents: []
             });
         } catch (error) {
-            console.error('Çöp kutusu yükleme hatası:', error);
+            console.error('Geri dönüşüm kutusu yükleme hatası:', error);
             showToast(getUserErrorMessage(error, 'Silinen kayıtlar yüklenirken hata oluştu'), 'error');
         } finally {
             setLoading(false);
@@ -226,7 +226,7 @@ function TrashPageContent() {
             showToast('Tüm kayıtlar kalıcı olarak silindi', 'success');
             refreshTrashCount();
         } catch (error) {
-            console.error('Çöp kutusu boşaltma hatası:', error);
+            console.error('Geri dönüşüm kutusu boşaltma hatası:', error);
             showToast(getUserErrorMessage(error, 'İşlem başarısız oldu'), 'error');
         }
     };
@@ -339,7 +339,7 @@ function TrashPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Çöp Kutusu" subtitle="Silinen veya arşive kaldırılan tüm denetim verileri." />
+            <PageHeader title="Geri Dönüşüm Kutusu" subtitle="Silinen veya arşive kaldırılan tüm denetim verileri." />
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-2">
@@ -348,7 +348,7 @@ function TrashPageContent() {
                     value={deletedItems.audits.length + deletedItems.findings.length + deletedItems.ethics.length + deletedItems.plans.length}
                     tone="neutral"
                     icon={<Trash2 size={20} />}
-                    infoTooltip="Çöp kutusunda yer alan tüm türlerdeki (denetim, bulgu, vb.) toplam kayıt sayısıdır."
+                    infoTooltip="Geri dönüşüm kutusunda yer alan tüm türlerdeki (denetim, bulgu, vb.) toplam kayıt sayısıdır."
                     active={selectedRecordTypes.length === 0}
                     onClick={() => setSelectedRecordTypes([])}
                 />

@@ -229,7 +229,7 @@ function RiskActionsContent() {
     return (
         <div className="space-y-6 pb-12">
             <PageHeader
-                title="Risk Aksiyon Takibi & Kanıt Yönetimi"
+                title="Aksiyon Takibi"
                 subtitle={`Limit aşımı ve risk göstergeleri kaynaklı aksiyon planları, termin takibi, sorumlu birimler ve doğrulama kanıtları (${MODULE_TERMS.risk.birimKisa}).`}
                 actions={
                     <RefreshButton onClick={loadActions} />

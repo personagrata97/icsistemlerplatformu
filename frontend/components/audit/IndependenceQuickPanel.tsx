@@ -36,8 +36,7 @@ export function IndependenceQuickPanel({ auditId, isDeclared: isDeclaredProp = f
             await auditApi.createIndependenceDeclaration({
                 auditId,
                 hasConflict: false,
-                conflictDetails: '',
-                declarationText: 'Mesleki etik kurallara ve bağımsızlık ilkelerine uygun olduğumu beyan ederim. Bu denetim süreci boyunca tarafsızlığımı koruyacağımı taahhüt ederim.'
+                conflictDetails: undefined,
             });
             setIsDeclared(true);
             showToast('Bağımsızlık beyanınız kaydedildi.', 'success');
@@ -57,11 +56,10 @@ export function IndependenceQuickPanel({ auditId, isDeclared: isDeclaredProp = f
                 auditId,
                 hasConflict: true,
                 conflictDetails: reason,
-                declarationText: 'İstisna bildirimi: ' + reason
             });
             setIsDeclared(true);
             setIsExceptionModalOpen(false);
-            showToast('Bağımsızlık istisna bildiriminiz kaydedildi ve yönetici incelemesine iletildi.', 'warning');
+            showToast('Bağımsızlık istisna bildiriminiz yönetici incelemesine iletildi.', 'warning');
             onDeclared();
         } catch (error: any) {
             console.error('İstisna beyan hatası:', error);

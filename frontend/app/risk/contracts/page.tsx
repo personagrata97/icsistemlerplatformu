@@ -84,7 +84,7 @@ function ContractsPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Sözleşme & Portföy Yönetimi"
+                title="Sözleşme ve Portföy Analizi"
                 subtitle="Risk Altındaki Sözleşmeler, Ödeme ve Teslimat Geçmişi"
             />
             <PageToolbar

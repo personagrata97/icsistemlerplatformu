@@ -3,7 +3,7 @@ import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
-import StaffTabs from '@/components/audit/staff/StaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
@@ -154,7 +154,7 @@ function TimesheetPageContent() {
 
     return (
         <div className="space-y-6">
-            <StaffTabs />
+            <PageTabs sekmeler="denetimEkibi" />
             <PageHeader title="Efor ve Zaman İzleme" subtitle="Aylık denetim eforları, gerçekleşen çalışma saatleri ve idari izinler" />
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -1,0 +1,213 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { CalendarClock, CheckCheck, Download, FileText, ListChecks, MessageSquare, Plus, Upload } from 'lucide-react';
+import { useToast } from '@/components/Toast';
+import { PortalActionModal, PortalCompleteModal, PortalEvidenceModal, PortalExtensionModal } from '@/components/portal/PortalModals';
+import PortalResponseForm from '@/components/portal/PortalResponseForm';
+import Badge from '@/components/ui/Badge';
+import Button from '@/components/ui/Button';
+import CodeBadge from '@/components/ui/CodeBadge';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
+import { ErrorState } from '@/components/ui/EmptyState';
+import LoadingState from '@/components/ui/LoadingState';
+import PageHeader from '@/components/ui/PageHeader';
+import SectionCard from '@/components/ui/SectionCard';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { formatDate, formatDateTime } from '@/lib/format-utils';
+import { ASAMA, Kaynak, KAYNAK_ADI, portalApi, PortalDetayi } from '@/lib/portal-api';
+
+const BELGE_DURUMU = {
+    BEKLIYOR: { ad: 'İnceleniyor', renk: 'info' },
+    KABUL: { ad: 'Kabul edildi', renk: 'success' },
+    RED: { ad: 'Reddedildi', renk: 'danger' },
+} as const;
+
+type AcikPencere = 'aksiyon' | 'belge' | 'tamamla' | 'sure' | null;
+
+function siradakiAdim(k: PortalDetayi): string {
+    if (k.asama === 'YANIT_BEKLIYOR') return 'Tespiti inceleyip aşağıdaki formdan yanıtınızı gönderin.';
+    if (k.asama === 'INCELEMEDE') return 'Yanıtınız inceleniyor. Sonucu bildirim olarak alacaksınız.';
+    if (k.asama === 'KAPANDI') return 'Bu kayıt kapatıldı. Yapmanız gereken bir işlem yok.';
+    if (k.islemler.tamamla) return 'Aksiyonu tamamladığınızda belgesini ekleyip doğrulamaya gönderin.';
+    if (k.aksiyonlar.length === 0) return 'Yapacağınız işi ve termin tarihini aksiyon olarak ekleyin.';
+    return 'Aksiyonu tamamladığınızda belgesini ekleyin; kayıt inceleme sonrası kapatılır.';
+}
+
+export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; id: string } }) {
+    const { kaynak, id } = params;
+    const { showToast } = useToast();
+    const [kayit, setKayit] = useState<PortalDetayi | null>(null);
+    const [hata, setHata] = useState<string | null>(null);
+    const [pencere, setPencere] = useState<AcikPencere>(null);
+
+    const yukle = useCallback(async () => {
+        try {
+            setKayit(await portalApi.detail(kaynak, id));
+            setHata(null);
+        } catch (e) {
+            setHata(getUserErrorMessage(e, 'Kayıt yüklenemedi.'));
+        }
+    }, [kaynak, id]);
+    useEffect(() => { yukle(); }, [yukle]);
+
+    const guncelle = (yeni: PortalDetayi, mesaj: string) => {
+        setKayit(yeni);
+        setPencere(null);
+        showToast(mesaj, 'success');
+    };
+    const indir = async (kanitId: string, ad: string) => {
+        try {
+            await portalApi.downloadEvidence(kaynak, id, kanitId, ad);
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Belge indirilemedi.'), 'error');
+        }
+    };
+
+    if (hata) return <ErrorState message={hata} onRetry={yukle} />;
+    if (!kayit) return <LoadingState message="Kayıt yükleniyor..." />;
+
+    const { islemler } = kayit;
+    const pencereOzellikleri = { kayit, onClose: () => setPencere(null), onSaved: guncelle };
+
+    return (
+        <div className="space-y-5 pb-16">
+            <PageHeader
+                title={KAYNAK_ADI[kaynak]}
+                subtitle={kayit.kod ?? undefined}
+                breadcrumb={[{ label: 'Birim Portalı', href: '/portal' }, { label: kayit.baslik }]}
+                actions={
+                    <>
+                        {islemler.sureUzat && <Button variant="secondary" leftIcon={<CalendarClock size={16} />} onClick={() => setPencere('sure')}>Süre Uzatma İste</Button>}
+                        {islemler.tamamla && <Button leftIcon={<CheckCheck size={16} />} onClick={() => setPencere('tamamla')}>Doğrulamaya Gönder</Button>}
+                    </>
+                }
+            />
+
+            <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                    {kayit.kod && <CodeBadge code={kayit.kod} />}
+                    <StatusBadge type="risk" value={kayit.seviye} />
+                    <Badge variant={ASAMA[kayit.asama].renk}>{ASAMA[kayit.asama].ad}</Badge>
+                </div>
+                <h2 className="text-lg font-bold text-slate-900">{kayit.baslik}</h2>
+                <p className="text-sm text-slate-600">{siradakiAdim(kayit)}</p>
+                <DetailMetaGrid
+                    columns={3}
+                    items={[
+                        { label: 'Tebliğ Tarihi', value: kayit.tebligTarihi && formatDate(kayit.tebligTarihi) },
+                        {
+                            label: kaynak === 'KONTROL' && kayit.asama === 'YANIT_BEKLIYOR' ? 'Son Yanıt Tarihi' : 'Termin Tarihi',
+                            value: kayit.sonTarih && <span className={kayit.gecikti ? 'text-rose-700 font-bold' : ''}>{formatDate(kayit.sonTarih)}{kayit.gecikti && ' (gecikti)'}</span>,
+                        },
+                        ...(kayit.denetim ? [{ label: 'Denetim', value: kayit.denetim }] : []),
+                    ]}
+                />
+            </div>
+
+            <SectionCard title="Tespit Ayrıntıları" icon={<FileText />} bodyClassName="space-y-4">
+                {kayit.bolumler.map(b => (
+                    <div key={b.baslik}>
+                        <h4 className="text-xs font-bold text-slate-500 mb-1">{b.baslik}</h4>
+                        <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">{b.metin}</p>
+                    </div>
+                ))}
+            </SectionCard>
+
+            {islemler.yanitla && <PortalResponseForm kayit={kayit} onSaved={guncelle} />}
+
+            {kayit.yanit && (
+                <SectionCard title={islemler.yanitla ? 'Önceki Yanıtınız' : 'Yanıtınız'} subtitle={kayit.yanit.tarih ? formatDateTime(kayit.yanit.tarih) : undefined} icon={<MessageSquare />}>
+                    <p className="text-sm font-bold text-slate-900 mb-1">{kayit.yanit.gorus}</p>
+                    <p className="text-sm text-slate-800 whitespace-pre-line">{kayit.yanit.aciklama}</p>
+                </SectionCard>
+            )}
+
+            {(kayit.aksiyonlar.length > 0 || islemler.aksiyonEkle) && (
+                <SectionCard
+                    title="Aksiyonlar"
+                    icon={<ListChecks />}
+                    actions={islemler.aksiyonEkle && (
+                        <Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} onClick={() => setPencere('aksiyon')}>
+                            {kaynak === 'KONTROL' && kayit.aksiyonlar.length > 0 ? 'Planı Değiştir' : 'Aksiyon Ekle'}
+                        </Button>
+                    )}
+                >
+                    {kayit.aksiyonlar.length === 0 && <p className="text-sm text-slate-500">Henüz aksiyon eklenmedi.</p>}
+                    <ul className="divide-y divide-slate-100">
+                        {kayit.aksiyonlar.map((a, i) => (
+                            <li key={a.id ?? i} className="py-3 first:pt-0 last:pb-0 flex flex-wrap justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="text-sm text-slate-800 whitespace-pre-line">{a.tanim}</p>
+                                    <p className="text-xs text-slate-500 mt-1">{[a.termin && `Termin: ${formatDate(a.termin)}`, a.sorumlu && `Sorumlu: ${a.sorumlu}`].filter(Boolean).join(' · ')}</p>
+                                </div>
+                                {a.durum && <StatusBadge value={a.durum} />}
+                            </li>
+                        ))}
+                    </ul>
+                </SectionCard>
+            )}
+
+            {(kayit.kanitlar.length > 0 || islemler.kanitYukle) && (
+                <SectionCard
+                    title="Belgeler"
+                    icon={<Upload />}
+                    actions={islemler.kanitYukle && <Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} onClick={() => setPencere('belge')}>Belge Ekle</Button>}
+                >
+                    {kayit.kanitlar.length === 0 && <p className="text-sm text-slate-500">Henüz belge eklenmedi.</p>}
+                    <ul className="divide-y divide-slate-100">
+                        {kayit.kanitlar.map(k => (
+                            <li key={k.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="text-sm font-semibold text-slate-800 break-all">{k.ad}</p>
+                                    <p className="text-xs text-slate-500 mt-0.5">{formatDateTime(k.tarih)}{k.aciklama && k.aciklama !== k.ad && ` · ${k.aciklama}`}</p>
+                                    {k.durum === 'RED' && k.redGerekcesi && <p className="text-xs text-rose-700 mt-1">Ret gerekçesi: {k.redGerekcesi}</p>}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Badge variant={BELGE_DURUMU[k.durum].renk}>{BELGE_DURUMU[k.durum].ad}</Badge>
+                                    {k.indirilebilir && <Button size="sm" variant="secondary" leftIcon={<Download size={14} />} onClick={() => indir(k.id, k.ad)}>İndir</Button>}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </SectionCard>
+            )}
+
+            {kayit.sureUzatmalar.length > 0 && (
+                <SectionCard title="Süre Uzatma Talepleri" icon={<CalendarClock />}>
+                    <ul className="divide-y divide-slate-100">
+                        {kayit.sureUzatmalar.map(s => (
+                            <li key={s.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap justify-between gap-3">
+                                <div>
+                                    <p className="text-sm font-semibold text-slate-800">İstenen tarih: {formatDate(s.yeniTarih)}</p>
+                                    <p className="text-sm text-slate-600 whitespace-pre-line">{s.gerekce}</p>
+                                    {s.not && <p className="text-xs text-slate-500 mt-1">Karar notu: {s.not}</p>}
+                                </div>
+                                <StatusBadge value={s.durum} />
+                            </li>
+                        ))}
+                    </ul>
+                </SectionCard>
+            )}
+
+            {kayit.yazismalar.length > 0 && (
+                <SectionCard title="Yazışmalar" icon={<MessageSquare />}>
+                    <ul className="divide-y divide-slate-100">
+                        {kayit.yazismalar.map(m => (
+                            <li key={m.id} className="py-3 first:pt-0 last:pb-0">
+                                <p className="text-xs text-slate-500">{m.gonderen} · {formatDateTime(m.tarih)}</p>
+                                <p className="text-sm text-slate-800 whitespace-pre-line mt-0.5">{m.mesaj}</p>
+                            </li>
+                        ))}
+                    </ul>
+                </SectionCard>
+            )}
+
+            {pencere === 'aksiyon' && <PortalActionModal {...pencereOzellikleri} />}
+            {pencere === 'belge' && <PortalEvidenceModal {...pencereOzellikleri} />}
+            {pencere === 'tamamla' && <PortalCompleteModal {...pencereOzellikleri} />}
+            {pencere === 'sure' && <PortalExtensionModal {...pencereOzellikleri} />}
+        </div>
+    );
+}

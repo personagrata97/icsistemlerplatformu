@@ -86,7 +86,7 @@ function UnitAuditsPageContent() {
                 'Denetim Kodu': code,
                 'Denetim Adı': audit.title || '-',
                 'Birim': audit.department || user?.department || '-',
-                'Dönem': audit.period || '2026',
+                'Dönem': audit.period || '-',
                 'Durum': audit.status || '-',
                 'Tebliğ Edilen Bulgu': '0 Bulgu'
             }];
@@ -122,7 +122,7 @@ function UnitAuditsPageContent() {
                             'Denetim Kodu': getAuditCode(a, '-'),
                             'Denetim Görevi Adı': a.title,
                             'Birim': a.department || '-',
-                            'Dönem': a.period || '2026',
+                            'Dönem': a.period || '-',
                             'Başlangıç': formatDate(a.startDate || a.plannedStartDate),
                             'Bitiş': formatDate(a.endDate || a.plannedEndDate),
                             'Tebliğ Edilen Bulgu Sayısı': Array.isArray(a.findings) ? a.findings.length : 0,
@@ -185,7 +185,7 @@ function UnitAuditsPageContent() {
                         width: '190px',
                         render: (item: any) => (
                             <div className="text-xs text-gray-600 tabular-nums">
-                                <div>{item.period || '2026'}</div>
+                                <div>{item.period || '-'}</div>
                                 <div className="text-[10px] text-gray-400">
                                     {formatDate(item.startDate || item.plannedStartDate)} - {formatDate(item.endDate || item.plannedEndDate)}
                                 </div>
@@ -288,7 +288,7 @@ function UnitAuditsPageContent() {
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200/70 text-xs text-slate-600">
                                 <div>
                                     <span className="text-slate-400 block">Dönem</span>
-                                    <span className="font-semibold text-slate-800">{selectedAudit.period || '2026'}</span>
+                                    <span className="font-semibold text-slate-800">{selectedAudit.period || '-'}</span>
                                 </div>
                                 <div>
                                     <span className="text-slate-400 block">Başlangıç - Bitiş</span>
@@ -339,7 +339,7 @@ function UnitAuditsPageContent() {
                                                 rightIcon={<ArrowRight size={14} />}
                                                 onClick={() => {
                                                     setSelectedAudit(null);
-                                                    router.push(`/audit/unit/findings?id=${finding.id}`);
+                                                    router.push(`/portal/TEFTIS/${finding.id}`);
                                                 }}
                                             >
                                                 Yanıtla / İncele

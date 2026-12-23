@@ -13,7 +13,7 @@ export default function AuditEthicsSubmitRedirect() {
 
     return (
         <div className="min-h-[400px] flex items-center justify-center p-6 text-slate-500 font-medium text-sm">
-            <PageHeader title="Etik İhbar Bildirim Formu" subtitle="Yeni etik ihlal veya mevzuata aykırılık bildirimi oluşturma" />
+            <PageHeader title="Bildirim Yap" subtitle="Yeni etik ihlal veya mevzuata aykırılık bildirimi oluşturma" />
             Etik Bildirim Portalına yönlendiriliyorsunuz...
         </div>
     );

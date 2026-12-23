@@ -117,10 +117,9 @@ function FindingDetailPageContent() {
     const searchParams = useSearchParams();
     const { showToast } = useToast();
     const { user, hasRole } = useAuth();
-    const isUnit = checkRole(hasRole, ROLES.UNIT) && !checkRole(hasRole, ROLES.AUDITOR_ALL);
 
     // Determine back URL
-    const backUrl = searchParams.get('from') || (isUnit ? '/audit/unit/findings' : '/audit/findings');
+    const backUrl = searchParams.get('from') || '/audit/findings';
 
     const findingId = params.id as string;
 
@@ -133,7 +132,6 @@ function FindingDetailPageContent() {
     const [showHistory, setShowHistory] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [showNoteModal, setShowNoteModal] = useState(false);
-    const [showResponseModal, setShowResponseModal] = useState(false);
     const [showAttachmentModal, setShowAttachmentModal] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<'details' | 'conciliation' | 'evidences' | 'history'>('details');
@@ -332,42 +330,6 @@ function FindingDetailPageContent() {
             showToast('Bulgu başarıyla güncellendi', 'success');
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Güncelleme sırasında hata oluştu'), 'error');
-        }
-    };
-
-    // Save department response
-    const handleSaveDepartmentResponse = async () => {
-        if (!finding) return;
-
-        try {
-            const updatePayload: any = {
-                departmentResponse,
-                lastEditedAt: new Date().toISOString()
-            };
-
-            const statusChanged = finding.status === 'Tebliğ Edildi';
-            if (statusChanged) {
-                updatePayload.status = 'Birim Yanıtladı';
-            }
-
-            await auditApi.updateFinding(findingId, updatePayload);
-
-            await addProcessLog(
-                'Birim Yanıtı Kaydedildi',
-                departmentResponse.substring(0, 100) + '...',
-                finding.status,
-                statusChanged ? 'Birim Yanıtladı' : finding.status
-            );
-
-            setFinding(prev => prev ? { 
-                ...prev, 
-                departmentResponse, 
-                status: statusChanged ? 'Birim Yanıtladı' : prev.status 
-            } : null);
-            setShowResponseModal(false);
-            showToast(statusChanged ? 'Birim yanıtı kaydedildi ve durum "Birim Yanıtladı" olarak güncellendi.' : 'Birim yanıtı kaydedildi.', 'success');
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Kaydetme sırasında hata oluştu'), 'error');
         }
     };
 
@@ -605,21 +567,13 @@ function FindingDetailPageContent() {
                             <h2 className="text-xl font-bold mb-2 ml-1">{finding.title}</h2>
                         )}
                         {audit && (
-                            <Link href={isUnit ? '/audit/unit/audits' : `/audit/audits/${audit.id}`} className="text-sm text-primary hover:underline flex items-center gap-1">
+                            <Link href={`/audit/audits/${audit.id}`} className="text-sm text-primary hover:underline flex items-center gap-1">
                                 <ExternalLink size={12} /> {audit.title} ({audit.auditCode})
                             </Link>
                         )}
                     </div>
                     <div className="flex gap-2">
-                        {isUnit ? (
-                            <Button
-                                variant="primary"
-                                leftIcon={<MessageSquare size={18} />}
-                                onClick={() => setShowResponseModal(true)}
-                            >
-                                Birim Yanıtı ve Aksiyon Planı Gir
-                            </Button>
-                        ) : isEditing ? (
+                        {isEditing ? (
                             <>
                                 <Button variant="secondary" onClick={() => setIsEditing(false)}>
                                     İptal
@@ -733,7 +687,7 @@ function FindingDetailPageContent() {
                                     </p>
                                 )}
                             </div>
-                            {finding.auditTest && !isUnit && (
+                            {finding.auditTest && (
                                 <div>
                                     <h4 className="text-sm text-gray-500 mb-1">İlgili Test Adımı</h4>
                                     <div className="flex items-center gap-2">
@@ -825,11 +779,6 @@ function FindingDetailPageContent() {
                                 title="Birim Yanıtı ve Aksiyon Planı"
                                 icon={<MessageSquare size={16} />}
                                 compact
-                                actions={
-                                    <Button type="button" variant="ghost" size="sm" onClick={() => setShowResponseModal(true)} aria-label="Birim Yanıtını Düzenle" className="!px-2">
-                                        <Edit2 size={15} />
-                                    </Button>
-                                }
                             >
                                 {
                                     finding.departmentResponse ? (
@@ -915,9 +864,7 @@ function FindingDetailPageContent() {
                                             </div>
                                             <div className="flex gap-1 items-center" onClick={(e) => e.stopPropagation()}>
                                                 <TableActions items={
-                                                    isUnit
-                                                        ? [{ label: 'İndir', icon: Download, onClick: () => handleDownloadAttachment(att) }]
-                                                        : [
+                                                    [
                                                             { label: 'İndir', icon: Download, onClick: () => handleDownloadAttachment(att) },
                                                             { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteAttachment(att) }
                                                         ]
@@ -1027,37 +974,6 @@ function FindingDetailPageContent() {
                         onChange={e => setActionNote(e.target.value)}
                         placeholder="Red gerekçesi veya değerlendirme notunuzu giriniz..."
                     />
-                </div>
-            </Modal>
-
-            {/* Department Response Modal */}
-            <Modal
-                isOpen={showResponseModal}
-                onClose={() => setShowResponseModal(false)}
-                title="Birim Yanıtı ve Aksiyon Planı"
-                size="lg"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowResponseModal(false)}>İptal</Button>
-                        <Button
-                            variant="primary"
-                            onClick={handleSaveDepartmentResponse}
-                            leftIcon={<Save size={16} />}
-                        >
-                            Kaydet
-                        </Button>
-                    </div>
-                }
-            >
-                <div className="space-y-4">
-                    <div className="form-group">
-                        <FormTextarea label="Aksiyon Planı ve Birim Yanıtı"
-                            rows={6}
-                            value={departmentResponse}
-                            onChange={e => setDepartmentResponse(e.target.value)}
-                            placeholder="Birimin bulguya resmi yanıtını ve alınacak aksiyon planını buraya giriniz..."
-                        />
-                    </div>
                 </div>
             </Modal>
 

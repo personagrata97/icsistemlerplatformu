@@ -15,7 +15,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
-import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import LoadingState from '@/components/ui/LoadingState';
 import { Scale, Clock, CheckCircle2, AlertOctagon, Send, List, FileSignature, RefreshCw, ExternalLink } from 'lucide-react';
 import { useToast } from '@/components/Toast';
@@ -107,32 +107,14 @@ function ConciliationPageContent() {
             birim.toLocaleLowerCase('tr-TR').includes(query);
     });
 
-    const navTabs = [
-        { id: '/audit/findings', label: 'Tüm Bulgular', icon: List },
-        { id: '/audit/conciliation', label: 'Tebliğ ve Mutabakat', icon: FileSignature },
-        { id: '/audit/follow-up', label: 'Aksiyon Takip', icon: Clock }
-    ];
-
     const pendingObjections = objections.filter((o: any) => o.durum === 'BEKLEMEDE').length;
     const acceptedObjections = objections.filter((o: any) => o.durum === 'KABUL_EDILDI').length;
     const rejectedObjections = objections.filter((o: any) => o.durum === 'REDDEDILDI').length;
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Tebliğ ve Mutabakat Süreci" subtitle="Tebliğ edilen bulguların birim mutabakatları, itiraz değerlendirmeleri ve uzlaşı kararları." />
-            {/* Top Navigation Tabs */}
-            <div className="mb-6">
-                <PageToolbar
-                    noSearch={true}
-                    leftActions={
-                        <SegmentedTabs
-                            tabs={navTabs}
-                            activeTab="/audit/conciliation"
-                            onChange={(id) => router.push(id)}
-                        />
-                    }
-                />
-            </div>
+            <PageHeader title="Tebliğ ve Mutabakat" subtitle="Tebliğ edilen bulguların birim mutabakatları, itiraz değerlendirmeleri ve uzlaşı kararları." />
+            <PageTabs sekmeler="bulgular" />
 
             {/* StatCards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

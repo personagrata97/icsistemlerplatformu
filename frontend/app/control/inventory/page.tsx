@@ -196,7 +196,7 @@ function ControlInventoryPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Süreç & Kontrol Envanteri" subtitle="Tüm kurumsal süreçlerin, kontrol noktalarının ve risk kütüphanesinin yönetimi" />
+            <PageHeader title="Süreç ve Kontrol Envanteri" subtitle="Tüm kurumsal süreçlerin, kontrol noktalarının ve risk kütüphanesinin yönetimi" />
             {/* Stat Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard

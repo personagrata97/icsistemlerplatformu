@@ -74,9 +74,7 @@ export function StatCard({ title, value, icon, color, bg, onClick, className }: 
 }
 
 export function AccessDenied() {
-    const { hasRole } = useAuth();
     const pathname = usePathname();
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
     const currentMod = pathname?.startsWith('/control')
         ? 'control'
         : pathname?.startsWith('/risk')
@@ -84,8 +82,8 @@ export function AccessDenied() {
         : pathname?.startsWith('/audit')
         ? 'audit'
         : null;
-    const returnUrl = isUnit && currentMod ? `/${currentMod}/unit` : currentMod ? `/${currentMod}` : '/';
-    const returnLabel = isUnit && currentMod ? "Birim Portalı'na Dön" : 'Ana Panele Dön';
+    const returnUrl = currentMod ? `/${currentMod}` : '/';
+    const returnLabel = 'Ana Panele Dön';
 
     return (
         <div className="fixed inset-0 z-[100] bg-slate-50 flex items-center justify-center p-4">

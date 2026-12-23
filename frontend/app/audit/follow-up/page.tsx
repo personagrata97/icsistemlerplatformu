@@ -17,7 +17,7 @@ import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
-import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import LoadingState from '@/components/ui/LoadingState';
 import { CheckCircle2, Clock, AlertTriangle, FileCheck, ShieldCheck, Download, List, FileSignature, RefreshCw, ExternalLink } from 'lucide-react';
 import { useToast } from '@/components/Toast';
@@ -128,32 +128,14 @@ function FollowUpPageContent() {
             sorumlu.toLocaleLowerCase('tr-TR').includes(query);
     });
 
-    const navTabs = [
-        { id: '/audit/findings', label: 'Tüm Bulgular', icon: List },
-        { id: '/audit/conciliation', label: 'Tebliğ ve Mutabakat', icon: FileSignature },
-        { id: '/audit/follow-up', label: 'Aksiyon Takip', icon: Clock }
-    ];
-
     const pendingEvidences = actions.filter((a: any) => a.durum === 'KANIT_BEKLENIYOR' || (a.evidences && a.evidences.some((e: any) => e.onayDurumu === 'BEKLEMEDE'))).length;
     const completedActions = actions.filter((a: any) => a.durum === 'TAMAMLANDI' || a.durum === 'KAPATILDI').length;
     const overdueActions = actions.filter((a: any) => new Date(a.terminTarihi) < new Date() && a.durum !== 'TAMAMLANDI' && a.durum !== 'KAPATILDI').length;
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Aksiyon Takip ve Doğrulama" subtitle="Kesinleşmiş bulguların aksiyon vadeleri, kanıt incelemeleri ve kapanış doğrulamaları." />
-            {/* Top Navigation Tabs */}
-            <div className="mb-6">
-                <PageToolbar
-                    noSearch={true}
-                    leftActions={
-                        <SegmentedTabs
-                            tabs={navTabs}
-                            activeTab="/audit/follow-up"
-                            onChange={(id) => router.push(id)}
-                        />
-                    }
-                />
-            </div>
+            <PageHeader title="Aksiyon Takibi" subtitle="Kesinleşmiş bulguların aksiyon vadeleri, kanıt incelemeleri ve kapanış doğrulamaları." />
+            <PageTabs sekmeler="bulgular" />
 
             {/* StatCards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -96,7 +96,7 @@ function CustomListPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Özel Kurum Kara Listesi" subtitle="Şirketimize özel kara liste, yasaklı şirketler ve iç izleme kayıtları" />
+            <PageHeader title="Kurum İçi Liste" subtitle="Şirketimize özel kara liste, yasaklı şirketler ve iç izleme kayıtları" />
             <PageToolbar
                 searchPlaceholder="Kişi/kurum adı veya TCKN/VKN ile ara..."
                 searchValue={searchTerm}

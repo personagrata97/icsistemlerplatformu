@@ -34,7 +34,7 @@ function RiskKnowledgeBaseContent() {
 
     return (
         <ModuleKnowledgeBase
-            title="Risk Yönetimi Bilgi Bankası"
+            title="Bilgi Bankası"
             subtitle="6361 Sayılı Kanun risk mevzuatı, stres testi metodolojileri, limit politikaları ve şablonlar"
             tabs={RISK_KB_TABS}
             defaultTab="RISK_YONETIMI"

@@ -83,7 +83,7 @@ function EuListPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Avrupa Birliği (EU) Listesi" subtitle="AB Konseyi mali yaptırım ve kısıtlayıcı tedbirler konsolide listesi" />
+            <PageHeader title="Avrupa Birliği Listesi" subtitle="AB Konseyi mali yaptırım ve kısıtlayıcı tedbirler konsolide listesi" />
             <PageToolbar
                 searchPlaceholder="EU ID, İsim veya Regülasyon Kodu ile ara..."
                 searchValue={searchTerm}

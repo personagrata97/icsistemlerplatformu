@@ -83,7 +83,7 @@ function SanctionSettingsPageContent() {
         <div className="space-y-6">
             <PageHeader title="Tarama Ayarları" subtitle="Bulanık mantık (Fuzzy matching) eşik değerleri, algoritma ve liste güncelleme parametreleri" />
             <SectionCard
-                title={`${TERMS.sanctionModule} - Dinamik Eşik ve Parametre Yönetimi`}
+                title="Tarama Ayarları"
                 subtitle="Yaptırım taraması ve itibar riski eşik değerlerini buradan merkezi olarak yönetebilirsiniz."
                 icon={<Sliders size={16} />}
                 compact

@@ -221,7 +221,7 @@ function RiskStaffPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Risk Yönetimi Kadrosu & Yetkinlik" subtitle="Risk Yönetimi Müdürlüğü personel envanteri, mesleki sertifikalar ve eğitim takibi" />
+            <PageHeader title="Risk Ekibi" subtitle="Risk Yönetimi Müdürlüğü personel envanteri, mesleki sertifikalar ve eğitim takibi" />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard

@@ -54,7 +54,6 @@ const AuditFindingsTab: React.FC<AuditFindingsTabProps> = ({
             <FindingsTable
                 findings={findings}
                 loading={loading}
-                isUnit={isUnit}
                 isManager={canDelete && !isLocked}
                 onView={onViewFinding}
                 onEdit={onEditFinding}

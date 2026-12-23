@@ -53,7 +53,7 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
     const { showToast } = useToast();
     const [workspace, setWorkspace] = useState<ProfileWorkspaceData | null>(null);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<string>('overview');
+    const [activeTab, setActiveTab] = useState<string>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab')) || 'overview');
 
     const loadWorkspace = useCallback(async (showSpinner = false) => {
         try {

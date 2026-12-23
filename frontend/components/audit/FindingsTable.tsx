@@ -13,7 +13,6 @@ import { Finding } from '@/lib/audit-api';
 interface FindingsTableProps {
     findings: Finding[];
     loading: boolean;
-    isUnit?: boolean;
     isManager?: boolean;
     onView: (finding: Finding) => void;
     onEdit: (finding: Finding) => void;
@@ -28,7 +27,6 @@ interface FindingsTableProps {
 const FindingsTable: React.FC<FindingsTableProps> = ({
     findings,
     loading,
-    isUnit = false,
     isManager = false,
     onView,
     onEdit,
@@ -83,14 +81,14 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
                 </div>
             )
         },
-        ...(!isUnit ? [{
+        {
             key: 'riskLevel',
             header: 'Risk',
             sortable: true,
             width: '120px',
             align: 'center',
             type: 'risk'
-        } as Column<Finding>] : []),
+        },
         {
             key: 'status',
             header: 'Durum',
@@ -107,14 +105,14 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
             align: 'center',
             type: 'date'
         },
-        ...(!isUnit ? [{
+        {
             key: 'assignedUser',
             header: 'Müfettiş',
             sortable: true,
             width: '180px',
             align: 'center',
             type: 'user'
-        } as Column<Finding>] : []),
+        },
         {
             key: 'actions',
             header: 'İşlemler',

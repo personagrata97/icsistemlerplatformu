@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 export interface PageTitleContextType {
     title: string;
@@ -13,13 +14,19 @@ const PageTitleContext = createContext<PageTitleContextType | undefined>(undefin
 
 export function PageTitleProvider({
     children,
-    initialTitle = 'Genel Bakış',
 }: {
     children: React.ReactNode;
-    initialTitle?: string;
 }) {
-    const [title, setTitle] = useState(initialTitle);
-    const [subtitle, setSubtitle] = useState<string | undefined>(undefined);
+    // Başlık, onu yazan sayfayla birlikte tutulur; başka sayfaya geçince eski başlık ekranda kalmaz.
+    const pathname = usePathname();
+    const yol = useRef(pathname);
+    yol.current = pathname;
+    const [baslik, setBaslik] = useState<{ yol: string | null; metin: string }>({ yol: null, metin: '' });
+    const [altBaslik, setAltBaslik] = useState<{ yol: string | null; metin?: string }>({ yol: null });
+    const setTitle = useCallback((metin: string) => setBaslik({ yol: yol.current, metin }), []);
+    const setSubtitle = useCallback((metin: string | undefined) => setAltBaslik({ yol: yol.current, metin }), []);
+    const title = baslik.yol === pathname ? baslik.metin : '';
+    const subtitle = altBaslik.yol === pathname ? altBaslik.metin : undefined;
 
     return (
         <PageTitleContext.Provider value={{ title, setTitle, subtitle, setSubtitle }}>

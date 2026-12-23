@@ -1,20 +1,6 @@
-'use client';
-import { ToastProvider } from '@/components/Toast';
-import RiskLayoutComponent from '@/components/risk/RiskLayout';
+import ModuleShell from '@/components/shared/ModuleShell';
 import { RiskTitleProvider } from '@/context/RiskTitleContext';
 
-export default function RiskAppLayout({
-    children,
-}: {
-    children: React.ReactNode
-}) {
-    return (
-        <ToastProvider>
-            <RiskTitleProvider>
-                <RiskLayoutComponent>
-                    {children}
-                </RiskLayoutComponent>
-            </RiskTitleProvider>
-        </ToastProvider>
-    )
+export default function RiskLayout({ children }: { children: React.ReactNode }) {
+    return <RiskTitleProvider><ModuleShell modul="risk">{children}</ModuleShell></RiskTitleProvider>;
 }

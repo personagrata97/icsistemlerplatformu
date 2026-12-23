@@ -2055,6 +2055,10 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
+    getMyIndependenceStatus: async (): Promise<{ yil: number; gerekli: boolean; durum: string | null; not: string | null }> => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/my/status`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
     getPendingDeclarations: async () => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/independence/pending`, {
             headers: getHeaders()

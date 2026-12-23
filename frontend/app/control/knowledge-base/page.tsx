@@ -34,7 +34,7 @@ function ControlKnowledgeBaseContent() {
 
     return (
         <ModuleKnowledgeBase
-            title="İç Kontrol Bilgi Bankası"
+            title="Bilgi Bankası"
             subtitle="6361 Sayılı Kanun mevzuatı, kontrol rehberleri, iç prosedürler ve standart şablonlar"
             tabs={CONTROL_KB_TABS}
             defaultTab="IC_KONTROL"

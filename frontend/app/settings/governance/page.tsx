@@ -17,6 +17,8 @@ import {
     CheckCircle2,
     AlertTriangle,
 } from 'lucide-react';
+import PageHeader from '@/components/ui/PageHeader';
+import RequireRole from '@/components/auth/RequireRole';
 import Button from '@/components/ui/Button';
 import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -37,7 +39,7 @@ import { useRouter } from 'next/navigation';
 
 type SubSection = 'identity' | 'workflow' | 'findingPolicy' | 'sampling' | 'versions' | 'diagnostics';
 
-export default function GovernanceEngineTab() {
+function KurumParametreleri() {
     const { showToast } = useToast();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
@@ -75,7 +77,7 @@ export default function GovernanceEngineTab() {
             setFrontendGovernanceConfig(resolvedCfg);
             setVersions(Array.isArray(versRes) ? versRes : []);
         } catch (err: any) {
-            showToast(err?.message || 'Yönetişim ayarları yüklenemedi', 'error');
+            showToast(err?.message || 'Kurum parametreleri yüklenemedi', 'error');
         } finally {
             setLoading(false);
         }
@@ -91,16 +93,16 @@ export default function GovernanceEngineTab() {
             setSaving(true);
             await auditApi.saveGovernanceConfig({
                 config,
-                title: versionTitle.trim() || `Yönetişim Güncellemesi (${formatDate(new Date())})`,
+                title: versionTitle.trim() || `Parametre Güncellemesi (${formatDate(new Date())})`,
                 changeSummary: changeSummary.trim() || 'Yönetici paneli üzerinden parametre güncellemesi yapıldı.',
                 publish: true,
             });
-            showToast('Yeni yönetişim versiyonu kaydedildi ve yayına alındı.', 'success');
+            showToast('Yeni sürüm kaydedildi ve yürürlüğe girdi.', 'success');
             setVersionTitle('');
             setChangeSummary('');
             await loadGovernanceData();
         } catch (err: any) {
-            showToast(err?.message || 'Yönetişim yapılandırması kaydedilemedi', 'error');
+            showToast(err?.message || 'Kurum parametreleri kaydedilemedi', 'error');
         } finally {
             setSaving(false);
         }
@@ -139,7 +141,7 @@ export default function GovernanceEngineTab() {
             URL.revokeObjectURL(url);
             showToast('Çevrimdışı transfer paketi indirildi.', 'success');
         } catch (err: any) {
-            showToast(err?.message || 'Paket dışa aktarılamadı', 'error');
+            showToast(err?.message || 'Dosya indirilemedi', 'error');
         }
     };
 
@@ -150,12 +152,12 @@ export default function GovernanceEngineTab() {
             const parsed = JSON.parse(text);
             setSaving(true);
             await auditApi.importGovernanceBundle(parsed);
-            showToast('Yönetişim paketi doğrulandı ve yeni versiyon olarak yüklendi.', 'success');
+            showToast('Dosya doğrulandı ve yeni sürüm olarak yüklendi.', 'success');
             setUploadModalType(null);
             setPendingUploadFile(null);
             await loadGovernanceData();
         } catch (err: any) {
-            showToast(err?.message || 'Paket içe aktarılırken hata oluştu (geçerli JSON ve SHA-256 hash kontrol ediniz).', 'error');
+            showToast(err?.message || 'Dosya yüklenemedi. Sistemden indirilmiş, değiştirilmemiş bir parametre dosyası seçin.', 'error');
         } finally {
             setSaving(false);
         }
@@ -212,7 +214,7 @@ export default function GovernanceEngineTab() {
     };
 
     if (loading || !config) {
-        return <LoadingState message="Kurumsal yönetişim parametreleri yükleniyor..." />;
+        return <LoadingState message="Kurum parametreleri yükleniyor..." />;
     }
 
     const identity = config.identity || {};
@@ -223,20 +225,21 @@ export default function GovernanceEngineTab() {
     const solutionCategories: string[] = Array.isArray(findingPolicy.solutionCategories) ? findingPolicy.solutionCategories : [];
 
     const navItems: { id: SubSection; label: string; icon: any }[] = [
-        { id: 'identity', label: 'Kurum Kimliği ve Rapor Standardı', icon: Building2 },
+        { id: 'identity', label: 'Kurum ve Rapor Düzeni', icon: Building2 },
         { id: 'workflow', label: 'İş Akışı ve Onay Kuralları', icon: ShieldCheck },
-        { id: 'findingPolicy', label: 'Bulgu SLA Matrisi ve Takvim', icon: Clock },
-        { id: 'sampling', label: 'Örnekleme ve Kalite Periyotları', icon: Layers },
-        { id: 'versions', label: `Versiyon Geçmişi (${versions.length})`, icon: History },
-        { id: 'diagnostics', label: 'Sistem Bütünlüğü ve Bakım', icon: Wrench },
+        { id: 'findingPolicy', label: 'Bulgu Süreleri', icon: Clock },
+        { id: 'sampling', label: 'Denetim Sıklığı ve Kalite', icon: Layers },
+        { id: 'versions', label: `Sürüm Geçmişi (${versions.length})`, icon: History },
+        { id: 'diagnostics', label: 'Kayıt Kontrolü', icon: Wrench },
     ];
 
     return (
         <div className="space-y-6">
+            <PageHeader title="Kurum Parametreleri" subtitle="Kurum bilgileri, onay kuralları, bulgu süreleri ve rapor düzeni" />
             {/* Top Status & Publish Bar */}
             <SectionCard
-                title={`Merkezi Parametre ve Kurumsal Yönetişim Motoru (Aktif: v${activeVersion?.versionNumber || 1})`}
-                subtitle="Şirket içi kapalı ağ yapısında çalışır; kurum adı, logo, rapor standartları, onay kapıları ve SLA süreleri yazılım müdahalesi olmadan güncellenir."
+                title={`Yürürlükteki Sürüm: ${activeVersion?.versionNumber || 1}`}
+                subtitle="Yaptığınız değişiklikler Kaydet ve Yayınla dediğinizde yeni sürüm olarak yürürlüğe girer. Eski sürümlere Sürüm Geçmişi sekmesinden dönebilirsiniz."
                 icon={<Building2 size={16} />}
                 compact
                 actions={
@@ -255,7 +258,7 @@ export default function GovernanceEngineTab() {
                             leftIcon={<Download size={15} />}
                             onClick={handleExportBundle}
                         >
-                            Paketi Dışa Aktar (JSON)
+                            Dosyaya Aktar
                         </Button>
                         <Button
                             size="sm"
@@ -266,7 +269,7 @@ export default function GovernanceEngineTab() {
                                 setUploadModalType('bundle');
                             }}
                         >
-                            Paketten Yükle
+                            Dosyadan Yükle
                         </Button>
                         <Button
                             size="sm"
@@ -282,16 +285,16 @@ export default function GovernanceEngineTab() {
             >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <FormInput
-                        label="Versiyon Başlığı (Opsiyonel)"
+                        label="Sürüm Başlığı (isteğe bağlı)"
                         value={versionTitle}
                         onChange={(e) => setVersionTitle(e.target.value)}
                         placeholder="Örn: 2026 Prosedür Revizyonu"
                     />
                     <FormInput
-                        label="Değişiklik Özeti / Gerekçesi"
+                        label="Değişiklik Gerekçesi"
                         value={changeSummary}
                         onChange={(e) => setChangeSummary(e.target.value)}
-                        placeholder="Örn: Soğuma süresi ve kritik bulgu SLA güncellemesi"
+                        placeholder="Örn: Kritik bulgu süresi güncellendi"
                     />
                 </div>
             </SectionCard>
@@ -307,7 +310,7 @@ export default function GovernanceEngineTab() {
             {subTab === 'identity' && (
                 <div className="space-y-6">
                     <SectionCard
-                        title="Kurum Kimliği ve Rapor Tasarım Standardı"
+                        title="Kurum Bilgileri ve Rapor Düzeni"
                         icon={<Building2 size={16} />}
                         compact
                         bodyClassName="space-y-5"
@@ -319,7 +322,7 @@ export default function GovernanceEngineTab() {
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, companyName: e.target.value } })}
                             />
                             <FormInput
-                                label="Kurum Tam Ünvanı"
+                                label="Kurum Tam Unvanı"
                                 value={identity.companyFullName || ''}
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, companyFullName: e.target.value } })}
                             />
@@ -334,7 +337,7 @@ export default function GovernanceEngineTab() {
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, platformName: e.target.value } })}
                             />
                             <FormInput
-                                label="Birim Başkanı Ünvanı"
+                                label="Birim Yöneticisi Unvanı"
                                 value={identity.headTitle || ''}
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, headTitle: e.target.value } })}
                             />
@@ -347,17 +350,17 @@ export default function GovernanceEngineTab() {
 
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-3 border-t border-slate-100 items-end">
                             <CustomSelect
-                                label="Yazı Tipi (PDF & Word)"
+                                label="Yazı Tipi (PDF ve Word)"
                                 value={identity.fontFamily || 'Arial'}
                                 onChange={(val) => setConfig({ ...config, identity: { ...identity, fontFamily: val as string } })}
                                 options={[
-                                    { value: 'Arial', label: 'Arial (Kurumsal Standart)' },
+                                    { value: 'Arial', label: 'Arial' },
                                     { value: 'Calibri', label: 'Calibri' },
                                     { value: 'Times New Roman', label: 'Times New Roman' },
                                 ]}
                             />
                             <FormInput
-                                label="Gövde Punto Boyutu (pt)"
+                                label="Metin Boyutu (punto)"
                                 type="number"
                                 min={8}
                                 max={14}
@@ -369,7 +372,7 @@ export default function GovernanceEngineTab() {
                                 value={identity.textAlign || 'justify'}
                                 onChange={(val) => setConfig({ ...config, identity: { ...identity, textAlign: val as string } })}
                                 options={[
-                                    { value: 'justify', label: 'İki Yana Yaslı (Justify)' },
+                                    { value: 'justify', label: 'İki Yana Yaslı' },
                                     { value: 'left', label: 'Sola Yaslı' },
                                 ]}
                             />
@@ -404,8 +407,8 @@ export default function GovernanceEngineTab() {
 
                     {/* Report Types & Prefixes Table */}
                     <DataTable
-                        title="Rapor Türleri ve Numaralandırma Önekleri"
-                        description="Standart 3 harf / kodu olmayanlar boş bırakılır"
+                        title="Rapor Türleri ve Numara Kodları"
+                        description="Rapor numarasının başındaki kod; kodu olmayan türde boş bırakın"
                         icon={Layers}
                         rowKey="key"
                         data={reportTypes}
@@ -463,10 +466,10 @@ export default function GovernanceEngineTab() {
                             },
                             {
                                 key: 'numberFormat',
-                                header: 'Numara Formatı',
+                                header: 'Numara Biçimi',
                                 align: 'left',
                                 sortable: true,
-                                render: (rt: any) => <span className="tabular-nums text-xs text-slate-500">{rt.numberFormat || '- (Kodsuz)'}</span>,
+                                render: (rt: any) => <span className="tabular-nums text-xs text-slate-500">{rt.numberFormat || '-'}</span>,
                             },
                         ]}
                     />
@@ -476,7 +479,7 @@ export default function GovernanceEngineTab() {
             {/* 2. Workflow, Independence & Gatekeepers */}
             {subTab === 'workflow' && (
                 <SectionCard
-                    title="İş Akışı, Bağımsızlık Süreleri ve Kontrol Kapıları"
+                    title="İş Akışı ve Bağımsızlık Kuralları"
                     icon={<ShieldCheck size={16} />}
                     compact
                     bodyClassName="space-y-5"
@@ -484,7 +487,7 @@ export default function GovernanceEngineTab() {
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <FormInput
-                            label="Eski Birimde Denetim Soğuma Süresi (Yıl - En Az 2)"
+                            label="Eski Birimini Denetleme Yasağı (yıl, en az 2)"
                             type="number"
                             min={2}
                             max={10}
@@ -492,7 +495,7 @@ export default function GovernanceEngineTab() {
                             onChange={(e) => setConfig({ ...config, workflow: { ...workflow, coolingOffAssignmentYears: Math.max(2, Number(e.target.value) || 2) } })}
                         />
                         <FormInput
-                            label="Danışmanlık Sonrası Güvence Denetimi Yasağı (Yıl - En Az 1)"
+                            label="Danışmanlık Verilen Birimi Denetleme Yasağı (yıl, en az 1)"
                             type="number"
                             min={1}
                             max={10}
@@ -500,7 +503,7 @@ export default function GovernanceEngineTab() {
                             onChange={(e) => setConfig({ ...config, workflow: { ...workflow, coolingOffConsultingYears: Math.max(1, Number(e.target.value) || 1) } })}
                         />
                         <CustomSelect
-                            label="Kritik/Yüksek Bulgu Kapanış Yetki Eşiği"
+                            label="Kritik ve Yüksek Bulguyu Kapatabilecek Rol"
                             value={workflow.criticalHighCloseMinRole || 'AUDIT_SUPERVISOR'}
                             onChange={(val) => setConfig({ ...config, workflow: { ...workflow, criticalHighCloseMinRole: val as string } })}
                             options={[
@@ -512,13 +515,14 @@ export default function GovernanceEngineTab() {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
                         {[
-                            { key: 'requireIndependenceDeclaration', label: 'Saha çalışması öncesi bağımsızlık beyanı zorunluluğu' },
-                            { key: 'requireApprovedProgramForFieldwork', label: 'Saha çalışmasına geçişte 2 kademeli onaylı program zorunluluğu' },
-                            { key: 'requireWorkpaperSupervisorSignOff', label: 'Çalışma kağıtlarında gözetim onayı zorunluluğu' },
-                            { key: 'requireManagerApprovalForNotification', label: 'Bulgu tebliği öncesi Kurul Müdürü onayı zorunluluğu' },
-                            { key: 'requireJustificationOnStatusReturn', label: 'Aşama iade ve revizyon işlemlerinde gerekçe zorunluluğu' },
-                            { key: 'enforceFourEyesOnApprovals', label: 'Hazırlayan / inceleyen / onaylayan ayrımı (4 Göz İlkesi)' },
-                            { key: 'closingRequiresAllFindingsApproved', label: 'Denetim kapanışı öncesi tüm bulguların onaylı olması şartı' },
+                            { key: 'requireIndependenceDeclaration', label: 'Saha çalışmasından önce bağımsızlık beyanı aransın' },
+                            { key: 'requireApprovalForCleanDeclaration', label: 'Çatışma bildirilmeyen beyan da yönetici onayından geçsin' },
+                            { key: 'requireApprovedProgramForFieldwork', label: 'Saha çalışmasından önce denetim programı iki kademede onaylansın' },
+                            { key: 'requireWorkpaperSupervisorSignOff', label: 'Çalışma kâğıtlarında gözetim onayı aransın' },
+                            { key: 'requireManagerApprovalForNotification', label: 'Bulgu tebliğinden önce Kurul Müdürü onaylasın' },
+                            { key: 'requireJustificationOnStatusReturn', label: 'İade ve revizyonda gerekçe yazılsın' },
+                            { key: 'enforceFourEyesOnApprovals', label: 'Hazırlayan kişi kendi işini onaylayamasın' },
+                            { key: 'closingRequiresAllFindingsApproved', label: 'Denetim kapanmadan önce bütün bulgular onaylanmış olsun' },
                         ].map((item) => (
                             <div key={item.key} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200 gap-3">
                                 <span className="text-xs font-medium text-slate-700">{item.label}</span>
@@ -535,7 +539,7 @@ export default function GovernanceEngineTab() {
             {/* 3. Finding Policy SLA Matrix & Year-End Blackout */}
             {subTab === 'findingPolicy' && (
                 <SectionCard
-                    title="Bulgu Azami Termin (SLA) Matrisi ve Yıl Sonu Kısıtı"
+                    title="Bulgu Giderme Süreleri ve Yıl Sonu Kısıtı"
                     icon={<Clock size={16} />}
                     compact
                     bodyClassName="space-y-5"
@@ -738,7 +742,7 @@ export default function GovernanceEngineTab() {
                             onChange={(e) => setConfig({ ...config, samplingAndRisk: { ...samplingAndRisk, externalQualityReviewYears: Number(e.target.value) || 5 } })}
                         />
                         <FormInput
-                            label="Yıllık Sürekli Eğitim (CPE) Hedefi (Saat)"
+                            label="Yıllık Mesleki Eğitim Hedefi (saat)"
                             type="number"
                             min={0}
                             value={samplingAndRisk.annualCpeTargetHours ?? 40}
@@ -751,7 +755,7 @@ export default function GovernanceEngineTab() {
             {/* 5. Version History & Rollback */}
             {subTab === 'versions' && (
                 <SectionCard
-                    title="Yönetişim Yapılandırma Versiyon Geçmişi"
+                    title="Sürüm Geçmişi"
                     icon={<History size={16} />}
                     compact
                     actions={
@@ -790,7 +794,7 @@ export default function GovernanceEngineTab() {
                                         disabled={saving}
                                         onClick={() => handleRollbackVersion(v.id, v.versionNumber)}
                                     >
-                                        Bu Versiyona Dön
+                                        Bu Sürüme Dön
                                     </Button>
                                 )}
                             </div>
@@ -802,8 +806,8 @@ export default function GovernanceEngineTab() {
             {/* 6. System Integrity Diagnostics & Self-Heal */}
             {subTab === 'diagnostics' && (
                 <SectionCard
-                    title="Sistem Bütünlüğü Denetimi ve Tutarlılık Onarımı"
-                    subtitle="Denetim izi hash zincirini, süresi dolan mevzuat inceleme tarihlerini, ekip senkronizasyonunu ve termin tarihi geçen bulguları kontrol eder."
+                    title="Kayıt Kontrolü ve Onarım"
+                    subtitle="İşlem kayıtlarının değiştirilmediğini, gözden geçirme tarihi dolan mevzuatı, denetim ekiplerini ve süresi geçen bulguları kontrol eder."
                     icon={<Wrench size={16} />}
                     compact
                     bodyClassName="space-y-4"
@@ -816,7 +820,7 @@ export default function GovernanceEngineTab() {
                                 disabled={runningDiagnostics || runningSelfHeal}
                                 onClick={handleRunDiagnostics}
                             >
-                                {runningDiagnostics ? 'Taranıyor...' : 'Bütünlüğü Denetle'}
+                                {runningDiagnostics ? 'Taranıyor...' : 'Kontrol Et'}
                             </Button>
                             <Button
                                 size="sm"
@@ -825,7 +829,7 @@ export default function GovernanceEngineTab() {
                                 disabled={runningSelfHeal || runningDiagnostics}
                                 onClick={handleRunSelfHeal}
                             >
-                                {runningSelfHeal ? 'Onarılıyor...' : 'Otomatik Onarımı Çalıştır'}
+                                {runningSelfHeal ? 'Onarılıyor...' : 'Onar'}
                             </Button>
                         </>
                     }
@@ -834,13 +838,13 @@ export default function GovernanceEngineTab() {
                     {!diagnostics ? (
                         <Alert
                             variant="info"
-                            title="Henüz Tarama Yapılmadı"
-                            description="Veritabanı ve iş akışı kayıtlarının tutarlılığını görmek için 'Bütünlüğü Denetle' butonuna basınız."
+                            title="Henüz kontrol yapılmadı"
+                            description="Kayıtların tutarlılığını görmek için Kontrol Et düğmesine basın."
                         />
                     ) : (
                         <div className="space-y-3">
                             <div className="text-xs text-slate-600 flex items-center gap-4 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                                <span><strong>Mod:</strong> {diagnostics.dryRun ? 'Salt Okunur Kontrol' : 'Otomatik Onarım Uygulandı'}</span>
+                                <span><strong>İşlem:</strong> {diagnostics.dryRun ? 'Yalnızca kontrol' : 'Onarım yapıldı'}</span>
                                 <span><strong>Toplam Tespit:</strong> {diagnostics.summary?.issuesFound ?? 0}</span>
                                 <span><strong>Onarılan Kayıt:</strong> {diagnostics.summary?.repaired ?? 0}</span>
                             </div>
@@ -874,7 +878,7 @@ export default function GovernanceEngineTab() {
                     setUploadModalType(null);
                     setPendingUploadFile(null);
                 }}
-                title={uploadModalType === 'bundle' ? 'Yönetişim Paketi İçe Aktar (.json)' : 'Yeni Şirket Logosu Yükle (.png / .jpg)'}
+                title={uploadModalType === 'bundle' ? 'Parametre Dosyası Yükle' : 'Yeni Şirket Logosu Yükle (.png / .jpg)'}
                 size="md"
                 footer={
                     <div className="flex justify-end gap-2 w-full">
@@ -909,10 +913,10 @@ export default function GovernanceEngineTab() {
                     multiple={false}
                     accept={uploadModalType === 'bundle' ? '.json' : '.png,.jpg,.jpeg'}
                     maxSizeMB={10}
-                    label={uploadModalType === 'bundle' ? 'Yönetişim Paketi Dosyası (.json)' : 'Şirket Logosu (.png, .jpg)'}
+                    label={uploadModalType === 'bundle' ? 'Parametre dosyası (.json)' : 'Şirket Logosu (.png, .jpg)'}
                     description={
                         uploadModalType === 'bundle'
-                            ? 'SHA-256 doğrulamalı kurumsal yönetişim paketini (.json) sürükleyin veya seçin'
+                            ? 'Bu ekrandan indirilen parametre dosyasını sürükleyin veya seçin'
                             : 'Rapor başlıklarında ve sol menüde kullanılacak kurumsal logoyu sürükleyin veya seçin'
                     }
                     onFileSelect={(files) => setPendingUploadFile(files?.[0] || null)}
@@ -923,12 +927,20 @@ export default function GovernanceEngineTab() {
                 isOpen={!!rollbackTarget}
                 onClose={() => setRollbackTarget(null)}
                 onConfirm={confirmRollbackVersion}
-                title="Versiyon Geri Yükleme Onayı"
-                message={`v${rollbackTarget?.versionNo} yapılandırmasını tekrar aktif hale getirmek istediğinize emin misiniz?`}
-                confirmText="Aktif Et"
+                title="Eski Sürüme Dön"
+                message={`${rollbackTarget?.versionNo}. sürüm yeniden yürürlüğe girsin mi?`}
+                confirmText="Yürürlüğe Al"
                 variant="warning"
                 isLoading={saving}
             />
         </div>
+    );
+}
+
+export default function KurumParametreleriPage() {
+    return (
+        <RequireRole allowedRoles={['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER']}>
+            <KurumParametreleri />
+        </RequireRole>
     );
 }

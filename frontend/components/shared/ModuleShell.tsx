@@ -1,0 +1,59 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
+import { usePageTitle } from '@/context/PageTitleContext';
+import { gorunenMenu, ModulKodu, MODULLER, seciliOge } from '@/lib/navigation';
+import ModuleHeader from './ModuleHeader';
+import ModuleSidebar from './ModuleSidebar';
+import '@/app/platform-shell.css';
+
+/** Bütün modüllerin ortak çerçevesi: menü, üst çubuk ve içerik alanı. */
+export default function ModuleShell({ modul, children }: { modul: ModulKodu; children: React.ReactNode }) {
+    const pathname = usePathname() || '';
+    const router = useRouter();
+    const { hasRole, hasPermission } = useAuth();
+    const { title, subtitle } = usePageTitle();
+    // Geniş ekranda menü açık başlar ve düğme kapatır; dar ekranda kapalı başlar ve düğme açar.
+    const [degisti, setDegisti] = useState(false);
+    const menu = gorunenMenu(modul, hasRole, hasPermission);
+    const ogeler = menu.flatMap(g => g.ogeler);
+    const menuAdi = ogeler.find(o => o.href === seciliOge(menu, pathname))?.ad;
+    // Modülün ilk sayfası kullanıcıya kapalıysa açabildiği ilk sayfaya geçilir.
+    const kok = `/${modul}`;
+    const kokTanimli = MODULLER[modul].menu.some(g => g.ogeler.some(o => o.href === kok));
+    const yonlen = pathname === kok && kokTanimli && ogeler.length > 0 && !ogeler.some(o => o.href === kok) ? ogeler[0].href : null;
+
+    useEffect(() => {
+        if (yonlen) router.replace(yonlen);
+    }, [yonlen, router]);
+
+    useEffect(() => {
+        if (window.matchMedia('(max-width: 1023px)').matches) setDegisti(false);
+    }, [pathname]);
+
+    return (
+        <div id="app" className="app-container">
+            <div className="app-body">
+                {menu.length > 0 && (
+                    <>
+                        <div className={`sidebar-wrapper ${degisti ? 'toggled' : ''} h-full z-40 bg-white shrink-0`}>
+                            <ModuleSidebar menu={menu} />
+                        </div>
+                        <div className="sidebar-overlay" aria-hidden="true" onClick={() => setDegisti(false)} />
+                    </>
+                )}
+                <main className="main-content">
+                    <ModuleHeader
+                        title={title || menuAdi || MODULLER[modul].ad}
+                        subtitle={subtitle}
+                        onToggleSidebar={() => setDegisti(d => !d)}
+                        hideSidebarToggle={menu.length === 0}
+                    />
+                    <div className="content-area">{yonlen ? null : children}</div>
+                </main>
+            </div>
+        </div>
+    );
+}

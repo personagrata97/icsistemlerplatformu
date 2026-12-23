@@ -284,24 +284,21 @@ function OrganizationSettingsPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Teşkilat Şeması & Birim Yönetimi"
-                subtitle="Kurum içi genel müdürlük, başkanlık, müdürlük ve servis hiyerarşisini yönetin"
+                title="Organizasyon Yapısı"
+                subtitle="Kurumun müdürlük, birim, servis ve şubeleri"
                 icon={<Settings className="w-6 h-6 text-primary" />}
                 actions={
                     <div className="flex items-center gap-3">
-                        <Link href="/settings" className="btn btn-secondary gap-2">
-                            <ArrowLeft size={16} /> Ayarlara Dön
-                        </Link>
                         <Button onClick={handleCreateRoot} variant="primary" leftIcon={<Plus size={18} />}>
-                            Kök Birim Ekle
+                            Ana Birim Ekle
                         </Button>
                     </div>
                 }
             />
 
             <SectionCard
-                title="Kurumsal Hiyerarşi Modeli"
-                subtitle="Sistemdeki yetki devirleri, mutabakatlar ve kullanıcı atamaları bu ağaca göre çalışır."
+                title="Birimler"
+                subtitle="Yetki devirleri, tebliğler ve kullanıcı atamaları bu yapıya göre çalışır."
                 icon={<Network size={16} />}
                 compact
             >
@@ -310,8 +307,8 @@ function OrganizationSettingsPageContent() {
                         <LoadingState message="Organizasyon yapısı yükleniyor..." />
                     ) : hierarchy.length === 0 ? (
                         <EmptyState
-                            title="Sistemde kayıtlı organizasyon yapısı bulunmuyor"
-                            description="Denetim evreninizi oluşturmak için hiyerarşi modelini kurmaya başlayın"
+                            title="Henüz birim eklenmedi"
+                            description="Önce en üstteki birimi, sonra ona bağlı birimleri ekleyin"
                             icon={Network}
                             action={{
                                 label: "İlk Birimi Ekle",
@@ -398,7 +395,7 @@ function OrganizationSettingsPageContent() {
 
                         <div className="md:col-span-2">
                             <FormTextarea
-                                label="Birim Açıklaması / Misyonu (Opsiyonel)"
+                                label="Görev Tanımı (isteğe bağlı)"
                                 rows={3}
                                 placeholder="Birimin görev alanını ve sorumluluklarını kısaca açıklayın..."
                                 value={formData.description}

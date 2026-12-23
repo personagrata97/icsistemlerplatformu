@@ -108,10 +108,39 @@ h6 {
     overflow: hidden;
 }
 
-.sidebar-wrapper.collapsed {
-    width: 0;
-    opacity: 0;
-    pointer-events: none;
+.sidebar-overlay {
+    display: none;
+}
+
+@media (min-width: 1024px) {
+    .sidebar-wrapper.toggled {
+        width: 0;
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+@media (max-width: 1023px) {
+    .sidebar-wrapper {
+        position: fixed;
+        inset: 0 auto 0 0;
+        transform: translateX(-100%);
+        visibility: hidden;
+    }
+
+    .sidebar-wrapper.toggled {
+        transform: none;
+        visibility: visible;
+        box-shadow: 0 0 24px rgba(0, 0, 0, 0.2);
+    }
+
+    .sidebar-wrapper.toggled + .sidebar-overlay {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        background: rgba(0, 0, 0, 0.5);
+    }
 }
 
 .sidebar-header {
@@ -280,19 +309,10 @@ h6 {
 }
 
 /* Utilities */
-.hidden {
-    display: none !important;
-}
-
 .text-primary {
     color: var(--primary);
 }
 
-.grid-cols-3 {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.5rem;
-}
 
 /* Modal - Note: React renders modal conditionally, so no need for open class */
 .modal-overlay {
@@ -392,18 +412,6 @@ h6 {
 
 /* Responsive Design */
 @media (max-width: 768px) {
-    .sidebar {
-        position: fixed;
-        left: -100%;
-        height: 100%;
-        z-index: 50;
-        box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-    }
-
-    .sidebar.active {
-        left: 0;
-    }
-
     .main-content {
         width: 100%;
     }

@@ -4,7 +4,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import RequireRole from '@/components/auth/RequireRole';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import ControlStaffTabs from '@/components/control/ControlStaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
@@ -58,7 +58,7 @@ function ControlStaffTimesheetPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader title="Zaman Çizelgesi (Timesheet)" subtitle="İç kontrol faaliyetleri ve saha testleri için gerçekleşen çalışma süreleri" />
-            <ControlStaffTabs />
+            <PageTabs sekmeler="kontrolEkibi" />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard

@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { Search, Plus, Filter, FileText, Download, MoreVertical, Eye, Share2, Printer, Archive, Trash2, CheckCircle, Clock, AlertTriangle, FileBarChart, Shield, Activity, BarChart2, Layers } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import AuditHeader from '@/components/audit/AuditHeader';
+import AuditHeader from '@/components/shared/ModuleHeader';
 import StatCard from '@/components/ui/StatCard';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { auditApi } from '@/lib/audit-api';

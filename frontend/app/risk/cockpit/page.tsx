@@ -202,7 +202,7 @@ function RiskCockpitPageContent() {
     if (loading) return (
         <div className="space-y-6">
             <PageHeader
-                title="Risk Paneli"
+                title="Ana Panel"
                 subtitle="Finansman, Likidite, NPL ve Konsantrasyon Göstergeleri"
             />
             <div className="flex items-center justify-center h-[calc(100vh-180px)] w-full">
@@ -220,7 +220,7 @@ function RiskCockpitPageContent() {
         return (
             <div className="space-y-8">
                 <PageHeader
-                    title="Risk Paneli"
+                    title="Ana Panel"
                     subtitle="Finansman, Likidite, NPL ve Konsantrasyon Göstergeleri"
                 />
                 {/* Rehber Kutusu */}
@@ -294,7 +294,7 @@ function RiskCockpitPageContent() {
     return (
         <div className="space-y-8">
             <PageHeader
-                title="Risk Paneli"
+                title="Ana Panel"
                 subtitle="Finansman, Likidite, NPL ve Konsantrasyon Göstergeleri"
             />
             {/* 1. DURUM ÇUBUĞU */}

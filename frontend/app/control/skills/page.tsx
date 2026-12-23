@@ -16,7 +16,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import LoadingState from '@/components/ui/LoadingState';
 import { Award, Users, TrendingUp, Edit2 } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import ControlStaffTabs from '@/components/control/ControlStaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import PersonCell from '@/components/ui/PersonCell';
 import { controlApi } from '@/lib/control-api';
@@ -184,7 +184,7 @@ function ControlSkillsPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader title="Yetkinlik Matrisi & Kalite" subtitle="Personel uzmanlık alanları, kalite güvence puanları ve yetkinlik boşluk analizi" />
-            <ControlStaffTabs />
+            <PageTabs sekmeler="kontrolEkibi" />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard title="Değerlendirilen Personel" value={staffList.length} icon={Users} color="blue" />

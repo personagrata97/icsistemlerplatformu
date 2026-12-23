@@ -24,7 +24,7 @@ import { ROLES, checkRole } from '@/lib/auth-constants';
 import Badge from '@/components/ui/Badge';
 import { Lock } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
-import StaffTabs from '@/components/audit/staff/StaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 const normalizeName = (name: string) => {
@@ -212,8 +212,8 @@ function CpePageContent() {
 
     return (
         <div className="space-y-6">
-            <StaffTabs />
-            <PageHeader title="Eğitim Raporu" subtitle="Personel eğitim süreleri ve gelişim istatistikleri" />
+            <PageTabs sekmeler="denetimEkibi" />
+            <PageHeader title="Mesleki Eğitim" subtitle="Personel eğitim süreleri ve gelişim istatistikleri" />
 
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

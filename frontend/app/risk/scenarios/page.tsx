@@ -147,7 +147,7 @@ function ScenariosPageContent() {
     return (
         <div className="space-y-8">
             <PageHeader
-                title="Stres Testi ve Senaryo Analizleri"
+                title="Senaryo ve Stres Testi"
                 subtitle="Baz, Olumsuz ve Şiddetli Stres Senaryo Simülasyonları"
             />
 

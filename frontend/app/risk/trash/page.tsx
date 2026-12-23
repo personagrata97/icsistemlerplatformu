@@ -140,7 +140,7 @@ function RiskTrashPageContent() {
             showToast('Geri dönüşüm kutusu tamamen boşaltıldı.', 'success');
             await loadTrash();
         } catch (err: any) {
-            showToast(err?.message || 'Çöp kutusu boşaltılamadı.', 'error');
+            showToast(err?.message || 'Geri dönüşüm kutusu boşaltılamadı.', 'error');
         }
     };
 
@@ -155,7 +155,7 @@ function RiskTrashPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Çöp Kutusu" subtitle="Silinen risk senaryoları ve arşiv kayıtları" />
+            <PageHeader title="Geri Dönüşüm Kutusu" subtitle="Silinen risk senaryoları ve arşiv kayıtları" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard
                     title="Toplam Silinen Kayıt"
@@ -216,7 +216,7 @@ function RiskTrashPageContent() {
                 rightActions={
                     isManager ? (
                         <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={() => setShowEmptyConfirm(true)} disabled={trashItems.length === 0}>
-                            Çöp Kutusunu Boşalt
+                            Geri Dönüşüm Kutusunu Boşalt
                         </Button>
                     ) : undefined
                 }

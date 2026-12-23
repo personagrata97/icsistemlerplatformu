@@ -333,7 +333,7 @@ function RiskAlertsContent() {
     return (
         <div className="space-y-6 pb-12">
             <PageHeader
-                title="Risk Limit Aşımları & Akış Yönetimi"
+                title="Limit Aşımları ve Uyarılar"
                 subtitle={`Risk göstergelerinde oluşan limit aşımlarının birimlere atanması, mutabakat yanıtları, aksiyon ve kanıt takibi (${MODULE_TERMS.risk.birimKisa}).`}
                 actions={
                     <RefreshButton onClick={loadAlerts} />

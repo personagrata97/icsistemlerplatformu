@@ -69,7 +69,7 @@ function ControlTrashPageContent() {
             const data = await controlApi.getTrash();
             setTrashItems(Array.isArray(data) ? data : []);
         } catch (err: any) {
-            showToast(err?.message || 'Çöp kutusu verileri yüklenemedi.', 'error');
+            showToast(err?.message || 'Geri dönüşüm kutusu verileri yüklenemedi.', 'error');
             setTrashItems([]);
         } finally {
             setLoading(false);
@@ -119,7 +119,7 @@ function ControlTrashPageContent() {
             showToast('Geri dönüşüm kutusu tamamen boşaltıldı.', 'success');
             await loadTrash();
         } catch (err: any) {
-            showToast(err?.message || 'Çöp kutusu boşaltılamadı.', 'error');
+            showToast(err?.message || 'Geri dönüşüm kutusu boşaltılamadı.', 'error');
         }
     };
 
@@ -134,7 +134,7 @@ function ControlTrashPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Çöp Kutusu" subtitle="Silinen iç kontrol kayıtları ve geri yükleme merkezi" />
+            <PageHeader title="Geri Dönüşüm Kutusu" subtitle="Silinen iç kontrol kayıtları ve geri yükleme merkezi" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard
                     title="Toplam Silinen Kayıt"
@@ -195,7 +195,7 @@ function ControlTrashPageContent() {
                 rightActions={
                     isManager ? (
                         <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={() => setShowEmptyConfirm(true)} disabled={trashItems.length === 0}>
-                            Çöp Kutusunu Boşalt
+                            Geri Dönüşüm Kutusunu Boşalt
                         </Button>
                     ) : undefined
                 }
@@ -295,8 +295,8 @@ function ControlTrashPageContent() {
                 isOpen={showEmptyConfirm}
                 onClose={() => setShowEmptyConfirm(false)}
                 onConfirm={handleEmptyTrash}
-                title="Çöp Kutusunu Boşalt"
-                message="Çöp kutusundaki tüm mühürsüz kayıtlar kalıcı olarak silinecektir. Emin misiniz?"
+                title="Geri Dönüşüm Kutusunu Boşalt"
+                message="Geri dönüşüm kutusundaki tüm mühürsüz kayıtlar kalıcı olarak silinecektir. Emin misiniz?"
                 confirmText="Tümünü Sil"
                 type="danger"
             />

@@ -38,7 +38,7 @@ function KnowledgeBasePageContent() {
 
     return (
         <ModuleKnowledgeBase
-            title="Sürekli Gelişim ve Bilgi Bankası"
+            title="Bilgi Bankası"
             subtitle="Denetim rehberleri, metodolojiler, mevzuat ve kurumsal hafıza merkezi"
             tabs={AUDIT_KB_TABS}
             defaultTab="TEFTIS_KURULU"

@@ -58,7 +58,7 @@ function SanctionReportsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Yaptırım Raporları" subtitle="MASAK bildirim belgeleri, eşleşme istatistikleri ve dönemsel yaptırım uyum raporları" />
+            <PageHeader title="Raporlar" subtitle="MASAK bildirim belgeleri, eşleşme istatistikleri ve dönemsel yaptırım uyum raporları" />
             <PageToolbar
                 searchPlaceholder="Rapor adı ile ara..."
                 searchValue={searchTerm}

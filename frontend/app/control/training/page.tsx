@@ -20,7 +20,7 @@ import TableActions from '@/components/ui/TableActions';
 import LoadingState from '@/components/ui/LoadingState';
 import { BookOpen, Award, Users, Plus, Eye, Calendar, CheckCircle2 } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import ControlStaffTabs from '@/components/control/ControlStaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import { controlApi } from '@/lib/control-api';
 
 interface TrainingRow {
@@ -192,7 +192,7 @@ function ControlTrainingPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader title="Eğitim & Gelişim Takibi" subtitle="İç kontrol personeli mesleki eğitim kayıtları ve gelişim saati takibi" />
-            <ControlStaffTabs />
+            <PageTabs sekmeler="kontrolEkibi" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard title="Toplam Eğitim Kaydı" value={trainingList.length} icon={BookOpen} color="blue" />
                 <StatCard title="Toplam Eğitim Saati" value={`${totalHours} Saat`} icon={CheckCircle2} color="emerald" />

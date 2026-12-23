@@ -206,7 +206,7 @@ function ControlRCSAPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Birim Öz Değerlendirmeleri (RCSA) & COSO 2013"
+                title="Birim Öz Değerlendirmeleri"
                 subtitle="İş birimlerinin kendi süreç içi risk ve kontrollerini dönemsel değerlendirme, 5×5 doğal/artık risk matrisi ve KCI izleme modülü"
                 actions={
                     <SegmentedTabs

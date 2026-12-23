@@ -22,7 +22,7 @@ import Badge from '@/components/ui/Badge';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatusBadge from '@/components/ui/StatusBadge';
 import StatCard from '@/components/ui/StatCard';
-import ControlStaffTabs from '@/components/control/ControlStaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 import { controlApi } from '@/lib/control-api';
 
 const formatPhone = (phone?: string) => {
@@ -236,8 +236,8 @@ function ControlStaffPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="İç Kontrol Kadro Yönetimi" subtitle="İç Kontrol ve Uyum Müdürlüğü personel listesi, sicil, sertifika ve eğitim kayıtları" />
-            <ControlStaffTabs />
+            <PageHeader title="İç Kontrol Ekibi" subtitle="İç Kontrol ve Uyum Müdürlüğü personel listesi, sicil, sertifika ve eğitim kayıtları" />
+            <PageTabs sekmeler="kontrolEkibi" />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard

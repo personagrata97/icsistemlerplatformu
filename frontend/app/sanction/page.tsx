@@ -66,7 +66,7 @@ function SanctionDashboardPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Yaptırım Taraması ve MASAK Uyum Paneli"
+                title="Ana Panel"
                 subtitle="MASAK (5549/6415/7262), Resmî Gazete, OFAC ve BM Listeleri Canlı Uyum Takibi"
             />
 

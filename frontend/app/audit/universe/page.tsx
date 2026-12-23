@@ -786,7 +786,7 @@ function AuditUniversePageContent() {
         },
         {
             id: 'org-sube-agi',
-            title: 'Şube Ağı ve Saha Teşkilatı',
+            title: 'Şubeler',
             children: [
                 { id: 'org-sube', title: 'Bölge ve Şube Müdürlükleri', unitType: 'Şube', children: [] },
             ]

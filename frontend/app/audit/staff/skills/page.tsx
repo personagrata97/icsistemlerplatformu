@@ -29,7 +29,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import Timeline, { TimelineEvent, TimelineActionType } from '@/components/ui/Timeline';
 import { useAuth } from '@/context/AuthContext';
 import { ROLES, checkRole } from '@/lib/auth-constants';
-import StaffTabs from '@/components/audit/staff/StaffTabs';
+import PageTabs from '@/components/shared/PageTabs';
 
 const normalizeName = (name: string) => {
     return name.toLowerCase()
@@ -409,7 +409,7 @@ function SkillsMatrixPageContent() {
 
     return (
         <div className="space-y-6">
-            <StaffTabs />
+            <PageTabs sekmeler="denetimEkibi" />
             <PageHeader title="Yetkinlik Matrisi" subtitle="Personel uzmanlık alanları ve denetim kabiliyetleri" />
 
 

@@ -86,7 +86,7 @@ function EthicsReportsPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Etik Bildirim İstatistikleri"
+                title="Etik Raporları"
                 subtitle="Sistemdeki toplam bildirimler, öncelik dağılımları ve kategori bazlı vaka analizleri."
             />
 
