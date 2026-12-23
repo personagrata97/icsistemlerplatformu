@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from 'async_hooks';
 import { istekBaglami } from './request-context';
 import { degisenAlanlar, degisiklikMetni, kayitAdi, kayitIcerigi, verilenDegisiklik } from './logs/change-diff';
 import { islemTuru, KAYDI_TUTULMAYANLAR, kayitTuruAdi } from './logs/log-catalog';
-import { imzaAnahtariniDogrula, kayitOzeti, ZINCIR_BASI } from './logs/log-chain';
+import { kayitOzeti, ZINCIR_BASI } from './logs/log-chain';
 
 type KayitVerisi = Prisma.AuditLogUncheckedCreateInput;
 
@@ -43,7 +43,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     }
 
     async onModuleInit() {
-        imzaAnahtariniDogrula();
         await this.$connect();
 
         // İşlem kayıtları yalnızca eklenebilir; değiştirilemez ve silinemez.

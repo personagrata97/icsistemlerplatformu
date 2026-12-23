@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import { gizliAnahtar } from '../secret-keys';
 
 /**
  * İşlem kayıtları birbirine zincirlenir: her kaydın özeti, bir önceki kaydın özetini de kapsar.
@@ -6,18 +7,6 @@ import * as crypto from 'crypto';
  * Özet gizli anahtarla üretildiği için yalnızca veritabanına erişen biri zinciri yeniden kuramaz.
  */
 export const ZINCIR_BASI = '0';
-
-function imzaAnahtari(): string {
-    const anahtar = process.env.LOG_SIGNING_KEY;
-    if (anahtar) return anahtar;
-    if (process.env.NODE_ENV === 'production') {
-        throw new Error('LOG_SIGNING_KEY ortam değişkeni tanımlı değil. İşlem kayıtları bu anahtarla imzalanır.');
-    }
-    return 'gelistirme-ortami-islem-kaydi-anahtari';
-}
-
-/** Uygulama açılışında çağrılır; canlı ortamda anahtar yoksa uygulama başlamaz. */
-export const imzaAnahtariniDogrula = () => { imzaAnahtari(); };
 
 export interface ZincirKaydi {
     sequence: number;
@@ -39,7 +28,7 @@ export function kayitOzeti(oncekiOzet: string, k: ZincirKaydi): string {
         oncekiOzet, k.sequence, new Date(k.date).toISOString(), k.user ?? null, k.userId ?? null, k.action ?? null, k.kind ?? null,
         k.details ?? null, k.targetType ?? null, k.targetId ?? null, k.auditId ?? null, k.changeData ?? null, k.ipAddress ?? null,
     ]);
-    return crypto.createHmac('sha256', imzaAnahtari()).update(icerik).digest('hex');
+    return crypto.createHmac('sha256', gizliAnahtar('LOG_SIGNING_KEY')).update(icerik).digest('hex');
 }
 
 /** Sıra numarası ve imza eklenmeden önce yazılmış kayıtların özeti. Yalnızca zincirin başındaki eski kayıtları doğrulamak için. */

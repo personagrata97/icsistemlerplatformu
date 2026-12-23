@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import { gizliAnahtar } from './secret-keys';
 
 /**
  * Veritabanında şifreli tutulan alanların tek şifreleme yeri.
@@ -11,9 +12,7 @@ export const SIFRE_COZULEMEDI = 'Şifreli veri okunamadı';
 const anahtarlar = new Map<string, Buffer>();
 
 function anahtar(tuz: string): Buffer {
-    const ana = process.env.ENCRYPTION_KEY;
-    if (!ana && process.env.NODE_ENV === 'production') throw new Error('ENCRYPTION_KEY ortam değişkeni tanımlı değil.');
-    const kaynak = ana || 'icsistemler-platformu-secure-key-1234567890';
+    const kaynak = gizliAnahtar('ENCRYPTION_KEY');
     const ad = `${tuz}|${kaynak}`;
     if (!anahtarlar.has(ad)) anahtarlar.set(ad, crypto.scryptSync(kaynak, tuz, 32));
     return anahtarlar.get(ad)!;

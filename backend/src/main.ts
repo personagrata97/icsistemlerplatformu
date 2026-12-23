@@ -14,10 +14,13 @@ import { AppModule } from './app.module';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+import { anahtarlariDogrula } from './common/secret-keys';
 import helmet from 'helmet';
 import { join } from 'path';
 
 async function bootstrap() {
+    anahtarlariDogrula();
+
     // --- NESTJS APP INITIALIZATION ---
     const app = await NestFactory.create<NestExpressApplication>(AppModule, {
         bodyParser: false, // Varsayılan limitleri devre dışı bırakıyoruz ki aşağıdakiler geçerli olsun

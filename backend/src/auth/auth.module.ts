@@ -12,11 +12,8 @@ import { PermissionSyncService } from './permission-sync.service';
 @Module({
     imports: [
         PassportModule.register({ defaultStrategy: 'jwt' }),
-        JwtModule.register({
-            secret: jwtConstants.secret,
-            signOptions: {
-                expiresIn: jwtConstants.accessTokenExpiration,
-            },
+        JwtModule.registerAsync({
+            useFactory: () => ({ secret: jwtConstants.secret, signOptions: { expiresIn: jwtConstants.accessTokenExpiration } }),
         }),
     ],
     controllers: [AuthController],

@@ -9,6 +9,7 @@ echo ===================================================
 echo [1/4] Veritabani Senkronize Ediliyor...
 cd backend
 call npx prisma generate
+call node scripts/anahtar-uret.js --yerel
 call node scripts/veritabani-guncelle.js
 cd ..
 

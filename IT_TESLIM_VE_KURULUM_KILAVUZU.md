@@ -31,7 +31,7 @@ Bu doküman, **Pharos İç Sistemler Platformu**'nun (Teftiş Kurulu Müdürlü�
    node -e "console.log('ENCRYPTION_KEY=' + require('crypto').randomBytes(32).toString('hex'))"
    node -e "console.log('LOG_SIGNING_KEY=' + require('crypto').randomBytes(32).toString('hex'))"
    ```
-   > **Fail-Fast Koruması:** `POSTGRES_PASSWORD`, `JWT_SECRET`, `ENCRYPTION_KEY` veya `LOG_SIGNING_KEY` tanımlanmazsa Docker Compose ve Backend başlatılmaz.
+   > **Açılış denetimi:** `POSTGRES_PASSWORD`, `JWT_SECRET`, `ENCRYPTION_KEY` veya `LOG_SIGNING_KEY` tanımlanmazsa, kısaysa ya da örnek değerde bırakılırsa uygulama başlamaz ve nedenini yazar.
    > `LOG_SIGNING_KEY` işlem kayıtlarını imzalar. Kurulumdan sonra değiştirilmez ve yedeği veritabanı yedeğinden ayrı yerde saklanır; değişirse eski kayıtların bütünlüğü doğrulanamaz.
 3. Servisleri derleyip başlatın (Dockerfile üretim derlemesinde Prisma sağlayıcısını otomatik `postgresql` olarak yapılandırır, root dışı `node` kullanıcısıyla çalışır ve TLS sertifika doğrulamasını sıkı tutar):
    ```bash
@@ -55,7 +55,7 @@ Bu doküman, **Pharos İç Sistemler Platformu**'nun (Teftiş Kurulu Müdürlü�
 - **Disk Alanı:** En az 10 GB (PDF raporları, çalışma kâğıtları ve kanıt arşivleri için yedeklemeli paylaşımlı disk önerilir)
 
 #### Adım 1 — Ortam Değişkenlerini Hazırlayın
-1. `backend/.env.example` → `backend/.env` olarak kopyalayın; `NODE_ENV=production`, güçlü `JWT_SECRET` (64+ byte) , `ENCRYPTION_KEY` (32+ byte) ve `LOG_SIGNING_KEY` (32+ byte) değerlerini tanımlayın.
+1. `backend/.env.example` → `backend/.env` olarak kopyalayın; `NODE_ENV=production` olduğunu denetleyin. `backend` klasöründe `node scripts/anahtar-uret.js` komutu boş olan `JWT_SECRET`, `ENCRYPTION_KEY` ve `LOG_SIGNING_KEY` değerlerini üretir; var olan anahtarlara dokunmaz.
 2. `frontend/.env.example` → `frontend/.env.production` (yerelde `.env.local`) olarak kopyalayın; `NEXT_PUBLIC_API_URL` ve `INTERNAL_API_URL` değerlerini girin.
 
 #### Adım 2 — Kurumsal Veritabanı Geçişi (SQLite → PostgreSQL / MS SQL Server)

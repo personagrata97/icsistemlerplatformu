@@ -1,3 +1,4 @@
+import { gizliAnahtar } from './secret-keys';
 import * as crypto from 'crypto';
 import { anahtarliOzet, sifrele, sifreCoz, SIFRE_COZULEMEDI } from './field-crypto';
 
@@ -16,7 +17,7 @@ describe('Alan şifreleme', () => {
 
     it('eski AES-256-CBC değeri okur; iki nokta içeren düz metne dokunmaz', () => {
         const iv = crypto.randomBytes(16);
-        const c = crypto.createCipheriv('aes-256-cbc', crypto.scryptSync(process.env.ENCRYPTION_KEY || 'icsistemler-platformu-secure-key-1234567890', 'salt', 32), iv);
+        const c = crypto.createCipheriv('aes-256-cbc', crypto.scryptSync(gizliAnahtar('ENCRYPTION_KEY'), 'salt', 32), iv);
         expect(sifreCoz(`${iv.toString('hex')}:${c.update('eski', 'utf8', 'hex')}${c.final('hex')}`)).toBe('eski');
         expect(sifreCoz('Saat 14:30 toplantı')).toBe('Saat 14:30 toplantı');
     });
