@@ -136,35 +136,6 @@ function FindingsPageInner() {
         }
     }, [linkedId, findings]);
 
-    // Örneklemeden gelen yeni bulgu yönlendirmesini sessionStorage üzerinden işle
-    useEffect(() => {
-        try {
-            const samplingDataStr = sessionStorage.getItem('newFindingFromSampling');
-            if (samplingDataStr) {
-                const data = JSON.parse(samplingDataStr);
-                
-                // Oluşturma modalını aç ve ön doldur
-                setSelectedFinding({
-                    auditId: data.auditId || '',
-                    title: `Örneklem Hatası: ${data.title}`,
-                    description: `Sistem üzerinden yapılan örnekleme sonucunda tespit edilen hatalar (${data.deviations} sapma) bulguya dönüştürülmüştür. Örneklem ID: ${data.sampleId}`,
-                    riskLevel: 'Orta',
-                    category: 'Operasyonel Risk',
-                    assignedUserId: '',
-                    dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                    departmentResponse: '',
-                    id: undefined // Yeni bulgu olarak işlenecek
-                } as any);
-                setIsCreateModalOpen(true);
-                
-                // Sayfa yenilenirken tekrar açılmaması için session'dan temizle
-                sessionStorage.removeItem('newFindingFromSampling');
-            }
-        } catch(e) {
-            console.error("Session storage read error:", e);
-        }
-    }, [audits]);
-
     const loadData = async (showOverlay = true) => {
         try {
             if (showOverlay) setLoading(true);

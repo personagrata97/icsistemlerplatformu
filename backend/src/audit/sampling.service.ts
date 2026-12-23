@@ -50,6 +50,11 @@ export interface OrneklemDegerlendirmesi {
     kabul: boolean | null;
 }
 
+/** Listede seçilen kayıtların kendisi taşınmaz; binlerce satırlık JSON olabilir. */
+const LISTE_ALANLARI = Object.fromEntries(
+    Object.keys(Prisma.AuditSampleScalarFieldEnum).filter(a => a !== 'selectedItems').map(a => [a, true]),
+) as Record<Exclude<Prisma.AuditSampleScalarFieldEnum, 'selectedItems'>, true>;
+
 @Injectable()
 export class SamplingService {
     constructor(
@@ -80,10 +85,9 @@ export class SamplingService {
         const [items, total] = await Promise.all([
             this.prisma.auditSample.findMany({
                 where, skip, take,
-                omit: { selectedItems: true },
-                include: { audit: { select: { id: true, title: true, auditCode: true } } },
+                select: { ...LISTE_ALANLARI, audit: { select: { id: true, title: true, auditCode: true } } },
                 orderBy: sortBy && siralanabilir.has(sortBy) ? { [sortBy]: sortDir } : { created_at: 'desc' },
-            } as Prisma.AuditSampleFindManyArgs),
+            }),
             this.prisma.auditSample.count({ where }),
         ]);
         return buildPaginatedResponse(items, total, page, pageSize);
@@ -149,7 +153,9 @@ export class SamplingService {
                 populationSize: secim.evren.length,
                 sampleSize: secim.secilen.length,
                 selectedItems: JSON.stringify(secim.secilen),
-                notes: `Dosyadaki ${this.adet(satirlar.length)} kayda ${kurallar.length} kural uygulandı, evren ${this.adet(secim.evren.length)} kayıt. ${secim.aciklama}`,
+                notes: `${kurallar.some(k => k.type === 'filter')
+                    ? `Dosyadaki ${this.adet(satirlar.length)} kayıttan filtreye uyan ${this.adet(secim.evren.length)} kayıt evreni oluşturdu.`
+                    : `Dosyadaki ${this.adet(satirlar.length)} kaydın tamamı evrene alındı.`} ${secim.aciklama}`,
                 populationWorkpaperId: calismaKagidi.id,
             },
         });
@@ -201,7 +207,7 @@ export class SamplingService {
         const sample = await this.prisma.auditSample.create({
             data: {
                 ...taslak,
-                title: kural ? `[${kural.code}] ${kural.title} — ${kaynakAdi} Örneklemi` : `Mevzuat Kuralları — ${kaynakAdi} Örneklemi`,
+                title: kural ? `[${kural.code}] ${kural.title} — ${kaynakAdi} Örneklemi` : `Mevzuat Kuralları: ${kaynakAdi} Örneklemi`,
                 selectedItems: JSON.stringify(secim.secilen),
                 ruleId: kural?.id,
                 deviationsFound: sapma,

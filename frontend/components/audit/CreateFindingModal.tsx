@@ -4,7 +4,7 @@ import ActionList from './ActionList';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import Switch from '@/components/ui/Switch';
-import { auditApi, Audit, Finding, Process, Risk, Control, CreateFindingDto } from '@/lib/audit-api';
+import { auditApi, Audit, Finding, Process, Risk, Control, CreateFindingDto, SavingsFinanceRule } from '@/lib/audit-api';
 import { adminApi } from '@/lib/admin-api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
@@ -16,7 +16,6 @@ import Button from '@/components/ui/Button';
 import Tooltip from '@/components/ui/Tooltip';
 import SectionCard from '@/components/ui/SectionCard';
 import { FileUpload } from '@/components/ui/FileUpload';
-import { SAVINGS_FINANCE_RULES } from '@/lib/savings-finance-rules';
 import { SOLUTION_CATEGORIES, MAX_DAYS_MATRIX, checkDueDateCompliance } from '@/lib/finding-policy';
 import { getRiskTextColor } from '@/lib/risk-colors';
 
@@ -50,6 +49,12 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
     const [controls, setControls] = useState<Control[]>([]);
     const [inspectors, setInspectors] = useState<any[]>([]);
     const [selectedRuleId, setSelectedRuleId] = useState<string>('');
+    const [mevzuatKurallari, setMevzuatKurallari] = useState<SavingsFinanceRule[]>([]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        auditApi.getSamplingRules().then(setMevzuatKurallari).catch(() => showToast('Mevzuat kuralları yüklenemedi.', 'error'));
+    }, [isOpen, showToast]);
 
     const [form, setForm] = useState({
         auditId: '',
@@ -613,7 +618,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             onChange={(val) => {
                                 const ruleId = val as string;
                                 setSelectedRuleId(ruleId);
-                                const rule = SAVINGS_FINANCE_RULES.find(r => r.id === ruleId);
+                                const rule = mevzuatKurallari.find(r => r.id === ruleId);
                                 if (rule) {
                                     setForm(prev => ({
                                         ...prev,
@@ -632,7 +637,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             }}
                             options={[
                                 { value: '', label: 'Manuel Bulgu Girişi (Kural Şablonu Seçilmedi)' },
-                                ...SAVINGS_FINANCE_RULES.map(r => ({
+                                ...mevzuatKurallari.map(r => ({
                                     value: r.id,
                                     label: `[${r.code}] ${r.title}`
                                 }))
@@ -640,7 +645,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             showSearch
                         />
                         {(() => {
-                            const activeRule = SAVINGS_FINANCE_RULES.find(r => r.id === selectedRuleId);
+                            const activeRule = mevzuatKurallari.find(r => r.id === selectedRuleId);
                             if (!activeRule) return null;
                             return (
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-1">

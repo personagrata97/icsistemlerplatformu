@@ -456,6 +456,46 @@ export const getWorkpaperUrl = (auditId: string, filename: string) => {
     return `${API_BASE_URL}/audit/audits/${auditId}/workpapers/${encodeURIComponent(filename)}`;
 };
 
+export interface SavingsFinanceRule {
+    id: string;
+    code: string;
+    title: string;
+    category:
+        | 'MUSTERI_SOZLESME_LIMIT'
+        | 'TAHSISAT_VADE'
+        | 'ORGANIZASYON_TAKSIT'
+        | 'CAYMA_FESIH'
+        | 'GRUP_CEKILIS'
+        | 'TEMINAT_ODEME'
+        | 'LIKIDITE_FINANSAL_RASYO';
+    categoryLabel: string;
+    sourceTables: Array<'SOZLESME' | 'TESLIMAT' | 'ODEME'>;
+    riskLevel: 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük';
+    periodComparison: {
+        previousPeriod: {
+            periodLabel: string;
+            thresholdSummary: string;
+        };
+        currentPeriod: {
+            periodLabel: string;
+            effectiveDate: string;
+            thresholdSummary: string;
+        };
+    };
+    variables: string[];
+    formulaSummary: string;
+    findingTemplate: {
+        title: string;
+        criteria: string;
+        conditionTemplate: string;
+        rootCause: string;
+        effect: string;
+        recommendation: string;
+    };
+    /** false: kural örneklem verisiyle değil, Risk Yönetimi hesaplamasıyla izlenir */
+    ornekleDenetlenebilir?: boolean;
+}
+
 export const buildQueryString = (params?: Record<string, any>): string => {
     if (!params) return '';
     const query = new URLSearchParams();
@@ -2109,126 +2149,72 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    // ==================== SAMPLING ====================
+    // ==================== ÖRNEKLEME ====================
 
-    getSamples: async (filters?: { auditId?: string; method?: string; status?: string; page?: number; pageSize?: number }) => {
-        const params = new URLSearchParams();
-        if (filters?.auditId) params.append('auditId', filters.auditId);
-        if (filters?.method) params.append('method', filters.method);
-        if (filters?.status) params.append('status', filters.status);
-        if (filters?.page) params.append('page', String(filters.page));
-        if (filters?.pageSize) params.append('pageSize', String(filters.pageSize));
-        const queryString = params.toString() ? `?${params.toString()}` : '';
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling${queryString}`, {
-            headers: getHeaders()
-        });
+    getSamples: async (filtre?: { auditId?: string; method?: string; status?: string; conclusions?: string; search?: string; page?: number; pageSize?: number; sortBy?: string; sortDir?: 'asc' | 'desc' }) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling${buildQueryString(filtre)}`, { headers: getHeaders() });
         return handleResponse(res);
     },
     getSample: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}`, {
-            headers: getHeaders()
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+    getSamplingStats: async () => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/stats/summary`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+    getSamplingRules: async (): Promise<SavingsFinanceRule[]> => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/rules`, { headers: getHeaders() });
+        return handleResponse(res);
+    },
+    calculateSampleSize: async (veri: {
+        yontem: 'NITELIK' | 'PARASAL'; guvenDuzeyi: number; tolereEdilebilirOran?: number; beklenenOran?: number; evren?: number;
+        defterDegeri?: number; tolereEdilebilirTutar?: number; beklenenTutar?: number;
+    }): Promise<{ sampleSize: number; allowedDeviations: number | null }> => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/calculate`, {
+            method: 'POST', headers: getHeaders(), body: JSON.stringify(veri),
         });
         return handleResponse(res);
     },
-    createSample: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    generateAdvancedSample: async (data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/advanced-generate`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    generateSampleFromDatabase: async (data: {
-        auditId: string;
-        sourceTable?: string;
-        method?: string;
-        sampleSize?: number;
-        statusFilter?: string;
-        ruleId?: string;
-        periodMode?: 'AUTO' | 'PRE_2025' | 'POST_2025';
-        onlyViolations?: boolean;
-    }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/from-database`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    convertSampleToFinding: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/convert-to-finding`, {
-            method: 'POST',
-            headers: getHeaders()
-        });
-        return handleResponse(res);
-    },
-    generateAdvancedSampleWithFile: async (config: any, file: File) => {
+    createSampleFromFile: async (config: Record<string, unknown>, file: File) => {
         const formData = new FormData();
         formData.append('config', JSON.stringify(config));
         formData.append('file', file);
         const headers = getHeaders();
         delete (headers as any)['Content-Type'];
-        
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/advanced-generate-with-file`, {
-            method: 'POST',
-            headers,
-            body: formData,
-            timeout: 120000, // 2 dakika (büyük dosya parse süresi için)
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/from-file`, {
+            method: 'POST', headers, body: formData, timeout: 120000,
         } as any);
         return handleResponse(res);
     },
-    updateSample: async (id: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}`, {
-            method: 'PUT',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
+    createSampleFromDatabase: async (veri: Record<string, unknown>) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/from-database`, {
+            method: 'POST', headers: getHeaders(), body: JSON.stringify(veri), timeout: 120000,
+        } as any);
+        return handleResponse(res);
+    },
+    verifySampleSelection: async (id: string, file: File): Promise<{ verified: boolean; message: string }> => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const headers = getHeaders();
+        delete (headers as any)['Content-Type'];
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/verify`, {
+            method: 'POST', headers, body: formData, timeout: 120000,
+        } as any);
+        return handleResponse(res);
+    },
+    recordSampleResults: async (id: string, veri: { deviationsFound: number; conclusions?: string; testResult?: string }) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/results`, {
+            method: 'PUT', headers: getHeaders(), body: JSON.stringify(veri),
         });
+        return handleResponse(res);
+    },
+    convertSampleToFinding: async (id: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/convert-to-finding`, { method: 'POST', headers: getHeaders() });
         return handleResponse(res);
     },
     deleteSample: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}`, {
-            method: 'DELETE',
-            headers: getHeaders()
-        });
-        return handleResponse(res);
-    },
-    selectSample: async (id: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/select`, {
-            method: 'POST',
-            headers: getHeaders()
-        });
-        return handleResponse(res);
-    },
-    calculateSampleSize: async (data: { populationSize: number; confidenceLevel: number; errorRate: number }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/calculate`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    performSampleSelection: async (id: string, data?: { items?: string[] }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/select`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data || {})
-        });
-        return handleResponse(res);
-    },
-    recordSampleResults: async (id: string, data: { testResult: string; deviationsFound: number; conclusions: string; notes?: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}/results`, {
-            method: 'PUT',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/${id}`, { method: 'DELETE', headers: getHeaders() });
         return handleResponse(res);
     },
 
@@ -2250,13 +2236,6 @@ export const auditApi = {
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
     },
-    getSamplingStats: async () => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/sampling/stats/summary`, {
-            headers: getHeaders()
-        });
-        return handleResponse(res);
-    },
-
     // --- WORKPAPER TEMPLATES ---
     getWorkpaperTemplates: async () => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/workpaper-templates`, {

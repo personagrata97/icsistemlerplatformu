@@ -414,28 +414,24 @@ export function drawPdfCoverPage(
 }
 
 /**
- * Tüm jsPDF AutoTable tabloları için ortak kurumsal tema ayarları döner.
+ * jsPDF AutoTable tablolarının ortak kurumsal ayarları; ölçüler belge birimine (pt/mm) göre çevrilir.
  */
-export function getCorporateAutoTableTheme(font: string) {
+export function getCorporateAutoTableTheme(doc: jsPDF) {
+    const font = getPdfFontFamily();
+    const s = doc.internal.pageSize.getWidth() < 400 ? 25.4 / 72 : 1;
     return {
         theme: 'grid' as const,
-        headStyles: {
-            font,
-            fillColor: PDF_COLORS.primary,
-            textColor: PDF_COLORS.white,
-            fontStyle: 'bold' as const,
-            fontSize: 9.5,
-        },
+        margin: { top: getPdfContentStartY(doc), bottom: getPdfSafeBottom(doc), left: 36 * s, right: 36 * s },
+        headStyles: { font, fillColor: PDF_COLORS.primary, textColor: PDF_COLORS.white, fontStyle: 'bold' as const },
         styles: {
             font,
-            fontSize: 9.5,
-            cellPadding: 6,
+            fontSize: 9,
+            cellPadding: 6 * s,
+            overflow: 'linebreak' as const,
             lineColor: PDF_COLORS.border,
-            lineWidth: 0.5,
+            lineWidth: 0.5 * s,
             textColor: PDF_COLORS.text,
         },
-        alternateRowStyles: {
-            fillColor: PDF_COLORS.bgLight,
-        },
+        alternateRowStyles: { fillColor: PDF_COLORS.bgLight },
     };
 }

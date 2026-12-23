@@ -30,7 +30,10 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 
 ### 23 Aralık 2026
 
-- **T-01 (sunucu):** Örnekleme motoru yenilendi. Örnekleme ekranı yeni uçlara henüz bağlanmadı; bağlanana kadar bu dalda çalışmaz.
+- **T-01, T-02, T-03, T-04:** Örnekleme motoru ve ekranı yenilendi. Büyüklük hesabı, seçim, kural denetimi ve değerlendirme sunucudadır; ekran yalnızca gösterir. Mevzuat kurallarının ön yüzdeki kopyası kaldırıldı, tek kaynak `backend/src/audit/savings-finance-rules.ts`. Dosyadan ve veritabanından seçim, doğrulama, sonuç, bulgu oluşturma, silme, PDF ve Excel tarayıcıda denendi.
+- **Sekme adresi:** Sayfa içi sekmeler `useUrlTab` ile adreste (`?tab=`) tutulur; bağlantı doğrudan sekmeyi açar, yenilemede sekme kaybolmaz.
+- **Ortak seçim kutusu:** `CustomSelect` klavyeyle açılır ve gezilir; ekran okuyucuya tanıtılır. Esc yalnızca listeyi kapatır, pencereyi kapatmaz.
+- **PDF tabloları:** Ortak tema `getCorporateAutoTableTheme(doc)`; diğer çıktılar da sırası geldikçe buna geçirilecek.
 - **İşlem kaydı kilitlenmesi:** İşlem (transaction) içindeki kayıtlar işlem bittikten sonra yazılır.
 - **Birim Portalı:** Birim kullanıcısı bulgu, eksiklik ve risk aksiyonlarını yalnızca portalda görür ve yanıtlar. Birim kullanıcısına uçlar varsayılan olarak kapalıdır; açık olanlar `@BirimeAcik()` ile işaretlenir.
 - **Bağımsızlık beyanı:** Bütün ekranlar aynı servisi kullanır. Saha rolleri yıllık beyan vermeden denetim kayıtlarını açamaz; Teftiş Müdürü yıllık beyandan muaftır. Çatışma bildirilen denetim herkese, müdüre de, kapalıdır.
