@@ -10,14 +10,17 @@ import {
     Request,
     UseGuards,
 } from '@nestjs/common';
+import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ProfileService } from './profile.service';
+import { BeyanOlusturDto } from '../audit/dto/independence.dto';
 
 /**
  * Pharos İç Sistemler Platformu — Kişisel Çalışma Alanı (Self-Service) API
  * Tüm uçlar yalnızca oturum açmış kullanıcının JWT kimliği (req.user.id) üzerinden çalışır.
  * Path parametresinde userId bulunmadığından IDOR erişimi mümkün değildir.
  */
+@BirimeAcik()
 @Controller('profile/me')
 @UseGuards(JwtAuthGuard)
 export class ProfileController {
@@ -99,7 +102,7 @@ export class ProfileController {
     }
 
     @Post('independence')
-    createMyIndependence(@Request() req: any, @Body() body: any) {
+    createMyIndependence(@Request() req: any, @Body() body: BeyanOlusturDto) {
         return this.profileService.createMyIndependence(req.user, body);
     }
 }

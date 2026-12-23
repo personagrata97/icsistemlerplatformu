@@ -12,6 +12,7 @@ import {
     ForbiddenException,
 } from '@nestjs/common';
 import { ControlService } from './control.service';
+import { yalnizBirimMi } from '../auth/unit-role';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -22,17 +23,7 @@ export class ControlController {
     constructor(private readonly controlService: ControlService) {}
 
     private isUnitOnlyUser(user: any): boolean {
-        const roles: string[] = Array.isArray(user?.roles)
-            ? user.roles.map((r: any) => (typeof r === 'string' ? r : r?.code || r?.role?.code || ''))
-            : (user?.role ? [String(user.role)] : []);
-        const privileged = [
-            'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN',
-            'CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER',
-            'COMPLIANCE_ADMIN', 'KONTROL_YONETICISI', 'KONTROL_UZMANI', 'DENETCI',
-        ];
-        if (roles.some((r) => privileged.includes(r))) return false;
-        const unitRoles = ['BIRIM_KULLANICISI', 'AUDIT_UNIT', 'AUDIT_VIEWER', 'AUDITEE', 'UNIT_USER'];
-        return roles.some((r) => unitRoles.includes(r));
+        return yalnizBirimMi(user);
     }
 
     // İstatistikler

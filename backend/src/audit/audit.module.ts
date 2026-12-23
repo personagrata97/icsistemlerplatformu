@@ -104,6 +104,6 @@ import { CompanyDocumentService } from './company-document.service';
         EvidenceService,
         CompanyDocumentService,
     ],
-    exports: [AuditService, FindingService, AuditTrashService, AuditLogService, AuditRiskService, PdfReportService, WordReportService, PartialReportService, EvidenceService, CompanyDocumentService],
+    exports: [IndependenceService, AuditService, FindingService, AuditTrashService, AuditLogService, AuditRiskService, PdfReportService, WordReportService, PartialReportService, EvidenceService, CompanyDocumentService],
 })
 export class AuditModule { }

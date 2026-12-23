@@ -1,3 +1,4 @@
+import { birimeAcikKosulu } from '../audit/finding-visibility';
 import {
     Injectable,
     BadRequestException,
@@ -7,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../audit/audit-log.service';
+import { IndependenceService } from '../audit/independence.service';
+import { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { NotificationService } from '../common/notification/notification.service';
 
 export type ProfileModuleKey = 'audit' | 'control' | 'risk' | 'sanction' | 'portal';
@@ -114,6 +117,7 @@ export class ProfileService {
         private readonly prisma: PrismaService,
         private readonly auditLogService: AuditLogService,
         private readonly notificationService: NotificationService,
+        private readonly independenceService: IndependenceService,
     ) {}
 
     private resolveModuleKey(requestedModule?: string, reqUser?: any): ProfileModuleKey {
@@ -1004,14 +1008,10 @@ export class ProfileService {
     // =========================================================================
     private async buildPortalModuleData(user: any) {
         const dept = user.department || '__NONE__';
-        const UNIT_VISIBLE = [
-            'Tebliğ Edildi', 'Birim Yanıtladı', 'Takip Ediliyor', 'Doğrulama Bekliyor',
-            'Devam Ediyor', 'Tamamlandı', 'Kapatıldı', 'Kapalı', 'Tarihi Geçmiş', 'Risk Kabul Edildi', 'Açık',
-        ];
 
         const [unitFindings, unitDefs] = await Promise.all([
             this.prisma.finding.findMany({
-                where: { isDeleted: false, department: dept, status: { in: UNIT_VISIBLE } },
+                where: { isDeleted: false, department: dept, ...birimeAcikKosulu() },
                 include: { audit: { select: { title: true, auditCode: true } } },
                 orderBy: { dueDate: 'asc' },
                 take: 80,
@@ -1062,7 +1062,7 @@ export class ProfileService {
                 riskLevel: f.risk,
                 myRole: 'Birim Sorumlusu',
                 plannedEndDate: f.dueDate,
-                href: `/audit/findings/${f.id}`,
+                href: `/portal/TEFTIS/${f.id}`,
             })),
             findings: openUnitDefs.map((d) => ({
                 id: d.id,
@@ -1073,7 +1073,7 @@ export class ProfileService {
                 dueDate: d.dueDate,
                 department: dept,
                 auditTitle: d.control?.title || '-',
-                href: '/control/unit/deficiencies',
+                href: `/portal/KONTROL/${d.id}`,
             })),
             actions: [],
             availableAudits: [],
@@ -1473,64 +1473,8 @@ export class ProfileService {
         return { ...updated, hours: Number(updated.hours) };
     }
 
-    async createMyIndependence(reqUser: any, data: {
-        declarationType: string;
-        year?: number;
-        auditId?: string;
-        hasConflict?: boolean;
-        conflictDetails?: string;
-        hasFinancialLink?: boolean;
-        hasFamilyLink?: boolean;
-        hasPreviousRole?: boolean;
-    }) {
-        const hasAny = Boolean(data.hasConflict || data.hasFinancialLink || data.hasFamilyLink || data.hasPreviousRole);
-        if (hasAny && !data.conflictDetails?.trim()) {
-            throw new BadRequestException('Çıkar çatışması veya ilişki beyan edildiğinde açıklama girilmesi zorunludur.');
-        }
-        const resolvedAuditId = data.declarationType === 'Görev Bazlı' ? (data.auditId || null) : null;
-        if (resolvedAuditId) {
-            const targetAudit = await this.prisma.audit.findFirst({
-                where: { id: resolvedAuditId, isDeleted: false },
-                select: { id: true },
-            });
-            if (!targetAudit) {
-                throw new BadRequestException('Seçilen denetim kaydı bulunamadı.');
-            }
-        }
-        const dec = await this.prisma.independenceDeclaration.create({
-            data: {
-                userId: reqUser.id,
-                declarationType: data.declarationType || 'Yıllık',
-                year: data.year || new Date().getFullYear(),
-                auditId: resolvedAuditId,
-                hasConflict: hasAny,
-                hasFinancialLink: Boolean(data.hasFinancialLink),
-                hasFamilyLink: Boolean(data.hasFamilyLink),
-                hasPreviousRole: Boolean(data.hasPreviousRole),
-                conflictDetails: data.conflictDetails?.trim() || null,
-                status: hasAny ? 'İnceleme Bekliyor' : 'Onaylandı',
-                declaredAt: new Date(),
-            },
-            include: { audit: { select: { id: true, title: true, auditCode: true } } },
-        });
-        const scopeLabel = dec.audit ? `${dec.audit.auditCode || ''} ${dec.audit.title}`.trim() : `${dec.year} ${dec.declarationType}`;
-        await this.auditLogService.createLog({
-            user: reqUser.displayName || reqUser.username,
-            action: 'Bağımsızlık Beyanı İmzalandı',
-            details: `${dec.declarationType} (${scopeLabel}) bağımsızlık beyanı imzalandı. Çatışma: ${hasAny ? 'Var' : 'Yok'}.`,
-            targetType: 'IndependenceDeclaration',
-            targetId: dec.id,
-        });
-        if (hasAny) {
-            await this.notifyManagers(reqUser, {
-                title: 'Çıkar Çatışması Beyanı — İnceleme Bekliyor',
-                description: `${reqUser.displayName || reqUser.username}, ${scopeLabel} bağımsızlık beyanında çıkar çatışması / ilişki bildiriminde bulundu.`,
-                type: 'warning',
-                category: 'BAĞIMSIZLIK',
-                link: '/audit/executive',
-                module: 'audit',
-            });
-        }
-        return dec;
+    async createMyIndependence(reqUser: any, data: BeyanOlusturDto) {
+        const { declarationType, auditId } = data;
+        return this.independenceService.create(reqUser, { ...data, auditId: declarationType === 'Görev Bazlı' ? auditId : undefined });
     }
 }

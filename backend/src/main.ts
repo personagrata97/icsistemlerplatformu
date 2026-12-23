@@ -23,6 +23,10 @@ async function bootstrap() {
         bodyParser: false, // Varsayılan limitleri devre dışı bırakıyoruz ki aşağıdakiler geçerli olsun
     });
 
+    // Kullanıcının gerçek IP adresi, önündeki güvenilir sunucunun ilettiği X-Forwarded-For başlığından okunur.
+    // Varsayılan yalnızca aynı makinedir; arayüz ya da ters vekil başka makinedeyse TRUST_PROXY'ye adresi yazılır.
+    app.set('trust proxy', process.env.TRUST_PROXY?.split(',').map(a => a.trim()).filter(Boolean) || 'loopback');
+
     // --- BODY PARSER LIMITS ---
     // Örneklem ve dosya yüklemeleri için makul DoS korumalı limit (50MB)
     const { json, urlencoded } = await import('express');

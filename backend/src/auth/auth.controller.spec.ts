@@ -59,7 +59,7 @@ describe('AuthController', () => {
 
   describe('me', () => {
     it('should return user profile from request', () => {
-      const req = { user: { id: 'u1', username: 'test', roles: ['ADMIN'], permissions: [] } };
+      const req = { user: { id: 'u1', username: 'test', displayName: 'Deneme', email: 'a@b.c', department: 'Operasyon', roles: ['ADMIN'], permissions: [] } };
       const result = controller.getProfile(req);
       expect(result).toEqual(req.user);
     });

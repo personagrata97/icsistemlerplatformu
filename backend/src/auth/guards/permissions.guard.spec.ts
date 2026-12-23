@@ -93,4 +93,29 @@ describe('PermissionsGuard', () => {
 
         await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
     });
+
+    describe('birim kullanıcısı', () => {
+        const birim = { id: 'b1', roles: ['AUDIT_UNIT'], permissions: [{ module: 'AUDIT', action: 'VIEW' }] };
+        const meta = (acik: boolean, yetki?: any) => jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: any) =>
+            (key === 'birimeAcik' ? acik : key === 'permissions' ? yetki : undefined) as any);
+
+        it('yetki kodu tutsa bile kendisine açılmamış uca erişemez', async () => {
+            meta(false, [{ module: 'AUDIT', action: 'VIEW' }]);
+            await expect(guard.canActivate(createMockContext(birim))).rejects.toThrow(ForbiddenException);
+        });
+        it('yetki istemeyen ama açılmamış uca da erişemez', async () => {
+            meta(false);
+            await expect(guard.canActivate(createMockContext(birim))).rejects.toThrow(ForbiddenException);
+        });
+        it('kendisine açılan uca yetkisi ölçüsünde erişir', async () => {
+            meta(true, [{ module: 'AUDIT', action: 'VIEW' }]);
+            await expect(guard.canActivate(createMockContext(birim))).resolves.toBe(true);
+            meta(true, [{ module: 'AUDIT', action: 'EDIT' }]);
+            await expect(guard.canActivate(createMockContext(birim))).rejects.toThrow(ForbiddenException);
+        });
+        it('başka görevi de olan kullanıcı birim kısıtına girmez', async () => {
+            meta(false, [{ module: 'AUDIT', action: 'VIEW' }]);
+            await expect(guard.canActivate(createMockContext({ ...birim, roles: ['AUDIT_UNIT', 'AUDIT_INSPECTOR'] }))).resolves.toBe(true);
+        });
+    });
 });

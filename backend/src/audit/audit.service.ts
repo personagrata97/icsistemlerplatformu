@@ -1,3 +1,5 @@
+import { yalnizBirimMi } from '../auth/unit-role';
+import { birimeAcikKosulu } from './finding-visibility';
 import { Injectable, ForbiddenException, ConflictException, Logger, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
@@ -26,21 +28,6 @@ export class AuditService {
         private trashService: AuditTrashService,
         private notificationService: NotificationService
     ) { }
-
-    private readonly UNIT_VISIBLE_FINDING_STATUSES = [
-        'Tebliğ Edildi',
-        'Birim Yanıtladı',
-        'Takip Ediliyor',
-        'Doğrulama Bekliyor',
-        'Revizyon Gerekli',
-        'Tamamlandı',
-        'Kapalı',
-        'Kapatıldı',
-        'Risk Kabul Edildi',
-        'Denetim Esnasında Giderildi',
-        'Açık',
-        'Süresi Geçti',
-    ];
 
     private getRoleCodes(user: any): string[] {
         if (!user || !user.roles) return [];
@@ -73,11 +60,7 @@ export class AuditService {
     }
 
     private isUnitUser(user: any): boolean {
-        if (this.isAuditorOrAbove(user)) return false;
-        const roleCodes = this.getRoleCodes(user);
-        return roleCodes.includes('AUDIT_UNIT') ||
-            roleCodes.includes('BIRIM_KULLANICISI') ||
-            roleCodes.includes('AUDIT_VIEWER');
+        return yalnizBirimMi(user);
     }
 
     private isSupervisor(user: any): boolean {
@@ -136,13 +119,6 @@ export class AuditService {
             ),
         );
     }
-
-
-
-
-
-    // ETHICS (Mock)
-
 
     // Risk hesaplama: Sistem, Açık Bulgular/Risk Skoruna (RCM) göre Denetim Evrenini otomatik günceller
     // Risk hesaplama mantığı AuditRiskService'e taşındı.
@@ -229,7 +205,7 @@ export class AuditService {
                                         department: safeUser.department,
                                         isDeleted: false,
                                         isConfidential: false,
-                                        ...(unitUser ? { status: { in: this.UNIT_VISIBLE_FINDING_STATUSES } } : {})
+                                        ...(unitUser ? birimeAcikKosulu() : {})
                                     }
                                 }
                             }
@@ -269,7 +245,7 @@ export class AuditService {
                             isDeleted: false,
                             ...(unitUser ? {
                                 isConfidential: false,
-                                status: { in: this.UNIT_VISIBLE_FINDING_STATUSES },
+                                ...birimeAcikKosulu(),
                                 ...(safeUser.department ? { department: safeUser.department } : {})
                             } : {})
                         }
@@ -322,7 +298,7 @@ export class AuditService {
                         isDeleted: false,
                         ...(unitUser ? {
                             isConfidential: false,
-                            status: { in: this.UNIT_VISIBLE_FINDING_STATUSES },
+                            ...birimeAcikKosulu(),
                             ...(user?.department ? { department: user.department } : {})
                         } : {})
                     }
@@ -2357,187 +2333,6 @@ export class AuditService {
 
     // Experience
     // Education
-    // ETHICS REPORTS
-    async getEthicsReports() {
-        return this.prisma.ethicsReport.findMany({ orderBy: { created_at: 'desc' } });
-    }
-
-    async createEthicsReport(data: any) {
-        // Generate a cryptographically secure tracking code with collision check
-        let trackingCode = '';
-        let isUnique = false;
-        let retries = 0;
-        const MAX_RETRIES = 10;
-
-        while (!isUnique && retries < MAX_RETRIES) {
-            // Generate XXXX-XXXX-XXXX-XXXX format (16 chars, base32)
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            const segment = (len: number) => {
-                let result = '';
-                const randomBytes = crypto.randomBytes(len);
-                for (let j = 0; j < len; j++) {
-                    result += chars.charAt(randomBytes[j] % chars.length);
-                }
-                return result;
-            };
-            trackingCode = `${segment(4)}-${segment(4)}-${segment(4)}-${segment(4)}`;
-
-            // Check DB for collision
-            const existing = await this.prisma.ethicsReport.findUnique({
-                where: { trackingCode }
-            });
-
-            if (!existing) {
-                isUnique = true;
-            } else {
-                retries++;
-                this.logger.warn(`Collision detected for tracking code ${trackingCode}. Retrying... (${retries}/${MAX_RETRIES})`);
-            }
-        }
-
-        if (!isUnique) {
-            throw new Error('Benzersiz takip kodu oluşturulamadı. Lütfen tekrar deneyiniz.');
-        }
-
-        const createData: any = {
-            ...data,
-            trackingCode,
-            status: 'Beklemede'
-        };
-
-        if (data.linkedAuditIds && Array.isArray(data.linkedAuditIds) && data.linkedAuditIds.length > 0) {
-            createData.linkedAudits = {
-                connect: data.linkedAuditIds.map((auditId: string) => ({ id: auditId }))
-            };
-            delete createData.linkedAuditIds; // Remove from top-level data to avoid conflict
-        }
-
-        return this.prisma.ethicsReport.create({
-            data: createData
-        });
-    }
-
-    async updateEthicsReportStatus(id: string, status: string) {
-        const report = await this.prisma.ethicsReport.findUnique({ where: { id } });
-        if (!report) throw new Error('Bildirim bulunamadı');
-
-        return this.prisma.ethicsReport.update({
-            where: { id },
-            data: { status }
-        });
-    }
-
-    async getReportWithHistory(id: string) {
-        const report = await this.prisma.ethicsReport.findUnique({
-            where: { id },
-            include: {
-                messages: {
-                    include: { sender: true },
-                    orderBy: { created_at: 'asc' }
-                },
-                evidences: true,
-                investigationNotes: {
-                    include: { author: true },
-                    orderBy: { created_at: 'desc' }
-                },
-                linkedFindings: true,
-                linkedAudits: true, // Many-to-Many
-                assignee: {
-                    select: {
-                        id: true,
-                        displayName: true,
-                        title: true,
-                        email: true
-                    }
-                },
-                reporter: {
-                    select: {
-                        id: true,
-                        displayName: true,
-                        email: true
-                    }
-                }
-            }
-        });
-
-        if (!report) return null;
-
-        // Frontend compatibility for single linkedAuditId (take the first one if any)
-        const compatibilityReport: any = { ...report };
-        if (report.linkedAudits && report.linkedAudits.length > 0) {
-            compatibilityReport.linkedAuditId = report.linkedAudits[0].id;
-        }
-
-        return compatibilityReport;
-    }
-
-    // UPDATE REPORT (Status, Assignee, etc.)
-    async updateEthicsReport(id: string, data: any, user: any) {
-        const report = await this.prisma.ethicsReport.findUnique({ where: { id } });
-        if (!report) throw new NotFoundException('Bildirim bulunamadı');
-
-        // Security check could go here...
-
-        const updateData: any = { ...data };
-
-        // Handle linkedAudits update (connect/disconnect) if provided as ID array
-        if (data.linkedAuditIds && Array.isArray(data.linkedAuditIds)) {
-            updateData.linkedAudits = {
-                set: data.linkedAuditIds.map((auditId: string) => ({ id: auditId }))
-            };
-            delete updateData.linkedAuditIds;
-        }
-
-        // Handle Status Change Logic (Log it)
-        if (data.status && data.status !== report.status) {
-            // Log status change
-            // ...
-        }
-
-        const updatedReport = await this.prisma.ethicsReport.update({
-            where: { id },
-            data: updateData,
-            include: { linkedAudits: true } // Return updated relation
-        });
-
-        return updatedReport;
-    }
-
-    async closeEthicsReport(id: string, data: any, user: any) {
-        const report = await this.prisma.ethicsReport.findUnique({ where: { id } });
-        if (!report) throw new NotFoundException('Bildirim bulunamadı');
-
-        const closeData: any = {
-            status: 'Kapatıldı', // or 'Tamamlandı' based on outcome
-            closedAt: new Date(),
-            closedById: user.id,
-            investigationOutcome: data.outcome,
-            closingSummary: data.summary,
-            disciplinaryAction: data.disciplinaryAction,
-            disciplinaryActionDetails: data.disciplinaryActionDetails
-        };
-
-        // If outcome implies an audit or finding link
-        if (data.linkedFindingId) closeData.linkedFindingId = data.linkedFindingId;
-
-        // Handle Multiple Audits Link
-        if (data.linkedAuditIds && Array.isArray(data.linkedAuditIds)) {
-            closeData.linkedAudits = {
-                connect: data.linkedAuditIds.map((auditId: string) => ({ id: auditId }))
-            };
-        } else if (data.linkedAuditId) {
-            // Backward compatibility for single ID
-            closeData.linkedAudits = {
-                connect: { id: data.linkedAuditId }
-            };
-        }
-
-        return this.prisma.ethicsReport.update({
-            where: { id },
-            data: closeData
-        });
-    }
-
     // REPORTS
     async generateReport(type: string, period: string) {
         let startDate = new Date();

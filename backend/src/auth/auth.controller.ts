@@ -1,11 +1,13 @@
 import { Body, Controller, Post, HttpCode, HttpStatus, UseGuards, Request, Get } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { BirimeAcik } from './decorators/unit-access.decorator';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { Public } from './decorators/public.decorator';
 
+@BirimeAcik()
 @Controller('auth')
 export class AuthController {
     constructor(private authService: AuthService) { }
@@ -13,7 +15,6 @@ export class AuthController {
     // Login: Dakikada maksimum 5 deneme (brute-force koruması)
     @Public()
     @HttpCode(HttpStatus.OK)
-    @UseGuards(ThrottlerGuard)
     @Throttle({ default: { limit: 5, ttl: 60000 } })
     @Post('login')
     login(@Body() loginDto: LoginDto) {
@@ -23,7 +24,6 @@ export class AuthController {
     // Refresh: Dakikada maksimum 10 istek
     @Public()
     @HttpCode(HttpStatus.OK)
-    @UseGuards(ThrottlerGuard)
     @Throttle({ default: { limit: 10, ttl: 60000 } })
     @Post('refresh')
     refresh(@Body() refreshTokenDto: RefreshTokenDto) {
@@ -44,6 +44,9 @@ export class AuthController {
         return {
             id: req.user.id,
             username: req.user.username,
+            displayName: req.user.displayName,
+            email: req.user.email ?? null,
+            department: req.user.department ?? null,
             roles: req.user.roles,
             permissions: req.user.permissions,
         };

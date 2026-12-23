@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { demoBirimVerisi } from './demo-birim';
 
 const prisma = new PrismaClient();
 
@@ -302,7 +303,7 @@ async function main() {
 
     console.log('✅ Kullanıcı ve yetki sistemi seed tamamlandı!');
     console.log('   - Ortak Demo Şifresi: Test1234!');
-    console.log('   - Hesaplar: admin, mudur, mufettis, gozetmen, risk_user, compliance_user');
+    console.log('   - Hesaplar: admin, mudur, mufettis, gozetmen, birim, risk_user, compliance_user');
 
     // 1. KPI Tanımları
     console.log('📊 KPI tanımları oluşturuluyor...');
@@ -580,6 +581,8 @@ async function main() {
         ]
     });
 
+
+    await demoBirimVerisi(prisma);
 
     console.log('✅ Seed işlemi tamamlandı!');
 }

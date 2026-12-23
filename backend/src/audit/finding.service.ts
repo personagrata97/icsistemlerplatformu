@@ -13,32 +13,14 @@ import { BRAND_COLORS, EMAIL_COLORS } from '../common/brand-colors';
 import { ORG } from '../common/org-config';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { validateFindingDueDate, OFFICIAL_FINDING_STATUSES } from './finding-policy.validator';
+import { yalnizBirimMi } from '../auth/unit-role';
+import { birimeAcikKosulu, birimeAcikMi } from './finding-visibility';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 const PDFDocument = require('pdfkit');
 
 @Injectable()
 export class FindingService {
     private readonly logger = new Logger(FindingService.name);
-
-    /**
-     * Birim kullanıcılarının (AUDIT_UNIT / BIRIM_KULLANICISI) yalnızca resmi tebliğ sonrası
-     * görebileceği bulgu durumları. Taslak ve iç inceleme aşamasındaki bulgular birime gösterilmez.
-     * Bulgu Takip Prosedürü uyarınca: 'Tamamlandı', 'Devam Ediyor', 'Kapatıldı', 'Tarihi Geçmiş', 'Risk Kabul Edildi'
-     */
-    private readonly UNIT_VISIBLE_STATUSES = [
-        'Tebliğ Edildi',
-        'Birim Yanıtladı',
-        'Takip Ediliyor',
-        'Doğrulama Bekliyor',
-        'Devam Ediyor',
-        'Tamamlandı',
-        'Tarihi Geçmiş',
-        'Süresi Geçti',
-        'Kapatıldı',
-        'Risk Kabul Edildi',
-        'Denetim Esnasında Giderildi',
-        'Açık',
-    ];
 
     constructor(
         private prisma: PrismaService,
@@ -82,11 +64,7 @@ export class FindingService {
     }
 
     private isUnitUser(user: any): boolean {
-        if (this.isAuditorOrAbove(user)) return false;
-        const roleCodes = this.getRoleCodes(user);
-        return roleCodes.includes('AUDIT_UNIT') ||
-            roleCodes.includes('BIRIM_KULLANICISI') ||
-            roleCodes.includes('AUDIT_VIEWER');
+        return yalnizBirimMi(user);
     }
 
     private async syncActionsAndObjection(
@@ -103,10 +81,6 @@ export class FindingService {
             if (user?.id) {
                 const existingUser = await this.prisma.user.findUnique({ where: { id: String(user.id) }, select: { id: true } });
                 fallbackUserId = existingUser?.id;
-            }
-            if (!fallbackUserId) {
-                const firstUser = await this.prisma.user.findFirst({ select: { id: true } });
-                fallbackUserId = firstUser?.id;
             }
             if (!fallbackUserId) return;
 
@@ -208,7 +182,7 @@ export class FindingService {
             if (unitUser) {
                 scope = 'DEPARTMENT';
                 // Birim kullanıcısı henüz tebliğ edilmemiş (Taslak / Gözetim / Müdür Onayında / Tebliğe Hazır) bulguları göremez!
-                andConditions.push({ status: { in: this.UNIT_VISIBLE_STATUSES } });
+                andConditions.push(birimeAcikKosulu());
             }
 
             if (scope === 'OWN') {
@@ -320,7 +294,7 @@ export class FindingService {
             let scope = auditViewPerm?.scope || 'OWN';
             if (unitUser) {
                 scope = 'DEPARTMENT';
-                if (!this.UNIT_VISIBLE_STATUSES.includes(finding.status)) {
+                if (!birimeAcikMi(finding)) {
                     throw new ForbiddenException('Bu bulgu henüz biriminize resmi olarak tebliğ edilmemiştir.');
                 }
             }
@@ -538,19 +512,7 @@ export class FindingService {
         const finding = await this.prisma.finding.findUnique({ where: { id } });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı');
 
-        const unitUser = this.isUnitUser(user);
-        if (unitUser) {
-            const hasDeptAccess = (Boolean(user?.department) && finding.department === user.department) || finding.assignedUserId === user?.id;
-            if (!hasDeptAccess || !this.UNIT_VISIBLE_STATUSES.includes(finding.status)) {
-                throw new ForbiddenException('Bu bulgu üzerinde işlem yapma yetkiniz bulunmamaktadır.');
-            }
-            // Bulgu Takip Prosedürü Madde 49-55: Birim kullanıcısı yalnızca "Tamamlandı" veya "Devam Ediyor" seçebilir.
-            // "Kapatıldı", "Tarihi Geçmiş", "Risk Kabul Edildi" sadece Teftiş Kurulu yetkisindedir.
-            const allowedUnitStatuses = ['Tamamlandı', 'Devam Ediyor', 'Birim Yanıtladı', 'Takip Ediliyor', 'Doğrulama Bekliyor'];
-            if (data.status && data.status !== finding.status && !allowedUnitStatuses.includes(data.status)) {
-                throw new ForbiddenException(`Bulgu Takip Prosedürü Uyarınca: Birim kullanıcısı bulgu durumunu "${data.status}" olarak değiştiremez. Yalnızca "Tamamlandı" veya "Devam Ediyor" seçilebilir.`);
-            }
-        }
+        if (this.isUnitUser(user)) throw new ForbiddenException('Birim yanıtları Birim Portalı üzerinden verilir.');
 
         // Bulgu Takip Prosedürü Süre ve Yıl Sonu Validasyonu
         if (data.dueDate) {
@@ -584,13 +546,7 @@ export class FindingService {
             'isRecurring', 'recurringFindingId', 'recurringNote',
             'isConfidential', 'confidentialityNote'
         ];
-        const unitAllowedFields = [
-            'status', 'evidence', 'departmentResponse', 'rootCause',
-            'actionPlan', 'isAgreed', 'disagreementReason'
-        ];
-        const fields = unitUser ? unitAllowedFields : auditorFields;
-
-        fields.forEach(field => {
+        auditorFields.forEach(field => {
             if (data[field] !== undefined) {
                 if (field === 'category') {
                     updateData.category = Array.isArray(data.category) ? data.category.join(', ') : data.category;
@@ -606,15 +562,13 @@ export class FindingService {
             }
         });
 
-        if (!unitUser) {
-            if (data.finalInspectorOpinion !== undefined) updateData.closingRemarks = data.finalInspectorOpinion || null;
-            if (data.workingPaperRef !== undefined && updateData.workpaperId === undefined) updateData.workpaperId = data.workingPaperRef || null;
-            if (data.isRepeatFinding !== undefined && updateData.isRecurring === undefined) updateData.isRecurring = Boolean(data.isRepeatFinding);
-            if (data.relatedFindingId !== undefined && updateData.recurringFindingId === undefined) updateData.recurringFindingId = data.relatedFindingId || null;
-            if (data.status === 'Mutabakat Bekliyor') updateData.status = 'Taslak';
-        }
+        if (data.finalInspectorOpinion !== undefined) updateData.closingRemarks = data.finalInspectorOpinion || null;
+        if (data.workingPaperRef !== undefined && updateData.workpaperId === undefined) updateData.workpaperId = data.workingPaperRef || null;
+        if (data.isRepeatFinding !== undefined && updateData.isRecurring === undefined) updateData.isRecurring = Boolean(data.isRepeatFinding);
+        if (data.relatedFindingId !== undefined && updateData.recurringFindingId === undefined) updateData.recurringFindingId = data.relatedFindingId || null;
+        if (data.status === 'Mutabakat Bekliyor') updateData.status = 'Taslak';
 
-        if (!unitUser && data.notificationDate) updateData.notificationDate = new Date(data.notificationDate);
+        if (data.notificationDate) updateData.notificationDate = new Date(data.notificationDate);
         if (data.responseDate) updateData.responseDate = new Date(data.responseDate);
 
         // Y4: BİRLEŞTİRİLMİŞ 10 ADIMLI BULGU DURUM GEÇİŞ DOĞRULAMASI (STATE MACHINE)

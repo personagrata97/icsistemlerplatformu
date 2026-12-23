@@ -1,8 +1,10 @@
 import { Controller, Get, Patch, Param, UseGuards, Request, Query } from '@nestjs/common';
 import { NotificationService } from './notification.service';
+import { BirimeAcik } from '../../auth/decorators/unit-access.decorator';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 
 @UseGuards(JwtAuthGuard)
+@BirimeAcik()
 @Controller('notifications')
 export class NotificationController {
   constructor(private readonly notificationService: NotificationService) {}

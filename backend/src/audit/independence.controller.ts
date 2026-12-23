@@ -11,12 +11,13 @@ import {
     Request,
     UseInterceptors,
     UploadedFile,
-} from '@nestjs/common';
+BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { IndependenceService } from './independence.service';
+import { BeyanGuncelleDto, BeyanInceleDto, BeyanOlusturDto } from './dto/independence.dto';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 
@@ -66,6 +67,13 @@ export class IndependenceController {
         });
     }
 
+    // Oturum sahibinin yıllık beyan durumu
+    @Get('my/status')
+    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    yillikDurum(@Request() req: any) {
+        return this.independenceService.yillikDurum(req.user);
+    }
+
     // Get pending declarations (admin review queue)
     @Get('pending')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
@@ -100,21 +108,21 @@ export class IndependenceController {
     // Create new declaration
     @Post()
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
-    create(@Request() req: any, @Body() data: any) {
+    create(@Request() req: any, @Body() data: BeyanOlusturDto) {
         return this.independenceService.create(req.user, data);
     }
 
     // Update declaration
     @Put(':id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
-    update(@Request() req: any, @Param('id') id: string, @Body() data: any) {
+    update(@Request() req: any, @Param('id') id: string, @Body() data: BeyanGuncelleDto) {
         return this.independenceService.update(id, req.user, data);
     }
 
     // Review declaration (admin / supervisor approve)
     @Put(':id/review')
     @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
-    review(@Request() req: any, @Param('id') id: string, @Body() data: any) {
+    review(@Request() req: any, @Param('id') id: string, @Body() data: BeyanInceleDto) {
         return this.independenceService.review(id, req.user, data);
     }
 
@@ -134,13 +142,13 @@ export class IndependenceController {
                 if (file.mimetype === 'application/pdf') {
                     cb(null, true);
                 } else {
-                    cb(new Error('Sadece PDF dosyaları kabul edilir'), false);
+                    cb(new BadRequestException('Yalnızca PDF dosyası yüklenebilir.'), false);
                 }
             },
         }),
     )
-    uploadSigned(@Param('id') id: string, @UploadedFile() file: any) {
-        return this.independenceService.uploadSignedDocument(id, file?.path);
+    uploadSigned(@Request() req: any, @Param('id') id: string, @UploadedFile() file: any) {
+        return this.independenceService.uploadSignedDocument(id, req.user, file?.path);
     }
 
     // Delete declaration

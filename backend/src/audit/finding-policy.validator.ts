@@ -114,13 +114,15 @@ export function validateFindingDueDate(params: {
     const riskKey = params.risk || 'Orta';
     const categoryKey = params.category || '';
     const matrix = fp.maxDaysMatrix || MAX_DAYS_MATRIX;
-    const maxDays = matrix[riskKey]?.[categoryKey];
+    const riskMatrix = matrix[riskKey];
+    // Çözüm kategorisi seçilmemişse süre sınırsız kalmaz; o risk düzeyindeki en uzun süre uygulanır.
+    const maxDays = riskMatrix ? riskMatrix[categoryKey] ?? Math.max(...Object.values(riskMatrix)) : undefined;
 
     if (maxDays !== undefined) {
         // Tolerans olarak hafta sonu vb. için +5 gün pay tanınır
         if (diffDays > maxDays + 5) {
             throw new BadRequestException(
-                `Bulgu Takip Prosedürü Süre Matrisi Uyarınca: "${riskKey}" risk düzeyinde ve "${categoryKey}" kategorisindeki bulgular için azami süre ${maxDays === 0 ? 'Hemen (Aynı Gün)' : `${maxDays} gün`} olarak belirlenmiştir.`
+                `Bulgu Takip Prosedürü Süre Matrisi Uyarınca: "${riskKey}" risk düzeyindeki ${categoryKey ? `"${categoryKey}" kategorisindeki ` : ''}bulgular için azami süre ${maxDays === 0 ? 'Hemen (Aynı Gün)' : `${maxDays} gün`} olarak belirlenmiştir.`
             );
         }
     }

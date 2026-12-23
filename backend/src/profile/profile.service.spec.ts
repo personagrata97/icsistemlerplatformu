@@ -67,7 +67,7 @@ describe('ProfileService', () => {
         };
         auditLogService = { createLog: jest.fn().mockResolvedValue(undefined) };
         notificationService = { create: jest.fn().mockResolvedValue(undefined) };
-        service = new ProfileService(prisma, auditLogService, notificationService);
+        service = new ProfileService(prisma, auditLogService, notificationService, { create: jest.fn() } as any);
     });
 
     it('4857 İş Kanunu kıdem kademesine göre doğru yıllık izin hakkı hesaplar', () => {

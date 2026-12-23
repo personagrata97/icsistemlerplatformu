@@ -2,6 +2,8 @@ import { Injectable, CanActivate, ExecutionContext, ForbiddenException, Logger, 
 import { Reflector } from '@nestjs/core';
 import { PERMISSIONS_KEY, PermissionRequirement } from '../decorators/permissions.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { BIRIME_ACIK_KEY } from '../decorators/unit-access.decorator';
+import { yalnizBirimMi } from '../unit-role';
 import { AuditLogService } from '../../audit/audit-log.service';
 
 @Injectable()
@@ -28,14 +30,19 @@ export class PermissionsGuard implements CanActivate {
             [context.getHandler(), context.getClass()]
         );
 
+        const request = context.switchToHttp().getRequest();
+        const { user } = request;
+
+        // Birim kullanıcısı yalnızca kendisine açılan uçları kullanır (varsayılan: kapalı)
+        if (yalnizBirimMi(user) && !this.reflector.getAllAndOverride<boolean>(BIRIME_ACIK_KEY, [context.getHandler(), context.getClass()])) {
+            throw new ForbiddenException('Bu işlem birim kullanıcılarına kapalıdır.');
+        }
+
         // Eğer belirli bir yetki gerekli değilse, geçiş izni ver
         if (!requiredPermissions || requiredPermissions.length === 0) {
             return true;
         }
 
-        const request = context.switchToHttp().getRequest();
-        const { user } = request;
-        
         // Yönetici ayrıcalığı: Yalnızca platform geneli sistem yöneticileri (ADMIN, SUPER_ADMIN, SYSTEM_ADMIN) yetki kontrolünü geçer ve işlem loglanır.
         // Modül yöneticileri (AUDIT_ADMIN, RISK_ADMIN vb.) yalnızca kendi modül yetkileriyle işlem yapabilir (Yetki Ayrılığı / SoD).
         if (user && user.roles && (user.roles.includes('ADMIN') || user.roles.includes('SUPER_ADMIN') || user.roles.includes('SYSTEM_ADMIN'))) {

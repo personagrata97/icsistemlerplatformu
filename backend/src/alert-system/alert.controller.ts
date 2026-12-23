@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Put, Param, Query, Body, UseGuards, Request, ForbiddenException } from '@nestjs/common';
 import { AlertService } from './alert.service';
+import { yalnizBirimMi } from '../auth/unit-role';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -10,13 +11,7 @@ export class AlertController {
     constructor(private alertService: AlertService) { }
 
     private isUnitOnlyUser(user: any): boolean {
-        const roles: string[] = Array.isArray(user?.roles)
-            ? user.roles.map((r: any) => (typeof r === 'string' ? r : r?.code || r?.role?.code || ''))
-            : (user?.role ? [String(user.role)] : []);
-        const privileged = ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'RISK_VIEWER', 'RISK_YONETICISI', 'RISK_UZMANI'];
-        if (roles.some((r) => privileged.includes(r))) return false;
-        const unitRoles = ['BIRIM_KULLANICISI', 'AUDIT_UNIT', 'AUDIT_VIEWER', 'AUDITEE', 'UNIT_USER'];
-        return roles.some((r) => unitRoles.includes(r));
+        return yalnizBirimMi(user);
     }
 
     @Get()

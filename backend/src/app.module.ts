@@ -4,7 +4,8 @@ import { APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { DataMaskingInterceptor } from './common/data-masking.interceptor';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from './auth/guards/permissions.guard';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { ISTEK_SINIRLARI, RateLimitGuard } from './common/guards/rate-limit.guard';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PrismaService } from './common/prisma.service'; // Keeping original import
 import { CommonModule } from './common/common.module';
@@ -25,6 +26,7 @@ import { EmailModule } from './email/email.module';
 import { OrganizationModule } from './organization/organization.module';
 import { ProfileModule } from './profile/profile.module';
 import { NotificationModule } from './common/notification/notification.module';
+import { UnitPortalModule } from './unit-portal/unit-portal.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -36,11 +38,7 @@ import { HealthController } from './health.controller';
         ConfigModule.forRoot({
             isGlobal: true,
         }),
-        // Dakikada 180 genel istek limiti (DoS/brute force koruması; auth uçlarında ayrıca 5/10 dk sınırı vardır)
-        ThrottlerModule.forRoot([{
-            ttl: 60000,
-            limit: 180,
-        }]),
+        ThrottlerModule.forRoot(ISTEK_SINIRLARI),
         RiskEngineModule,
         ScenarioEngineModule,
         AlertSystemModule,
@@ -56,12 +54,13 @@ import { HealthController } from './health.controller';
         EmailModule,
         OrganizationModule,
         ProfileModule,
+        UnitPortalModule,
     ],
     controllers: [HealthController],
     providers: [
         {
             provide: APP_GUARD,
-            useClass: ThrottlerGuard,
+            useClass: RateLimitGuard,
         },
         {
             provide: APP_INTERCEPTOR,
@@ -84,7 +83,9 @@ export class AppModule {
     configure(consumer: MiddlewareConsumer) {
         consumer
             .apply((req, res, next) => {
-                this.logger.log(`${req.method} ${req.url}`);
+                // Takip kodu ve adresteki sorgu değerleri günlüğe yazılmaz.
+                const yol = req.originalUrl.split('?')[0].replace(/(\/ethics\/query\/)[^/]+/, '$1***');
+                this.logger.log(`${req.method} ${yol}`);
                 next();
             })
             .forRoutes({ path: '*', method: RequestMethod.ALL });

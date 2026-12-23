@@ -1,4 +1,5 @@
 import { Controller, Get, Param, Query, Res, UseGuards, Request, NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
+import { yalnizBirimMi } from '../auth/unit-role';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -25,15 +26,7 @@ export class SecureFileController {
     }
 
     private isUnitOnlyUser(user: any): boolean {
-        const codes = this.getRoleCodes(user);
-        if (codes.length === 0) return false;
-        const auditorRoles = [
-            'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN',
-            'AUDIT_ADMIN', 'AUDIT_MANAGER', 'AUDIT_SUPERVISOR', 'AUDIT_INSPECTOR',
-            'AUDITOR', 'INSPECTOR', 'AUDIT_LEAD', 'MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI',
-        ];
-        if (codes.some((c) => auditorRoles.includes(c))) return false;
-        return codes.some((c) => ['AUDIT_UNIT', 'BIRIM_KULLANICISI', 'AUDIT_VIEWER', 'AUDITEE'].includes(c));
+        return yalnizBirimMi(user);
     }
 
     private isEthicsAuthorized(user: any): boolean {
@@ -252,6 +245,18 @@ export class SecureFileController {
         }
 
         return this.serveFile('evidence', filename, res);
+    }
+
+    @Get('control-evidence/:filename')
+    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    getControlEvidenceFile(@Param('filename') filename: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+        return this.serveFile('control-evidence', filename, res);
+    }
+
+    @Get('risk-evidence/:filename')
+    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    getRiskEvidenceFile(@Param('filename') filename: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+        return this.serveFile('risk-evidence', filename, res);
     }
 
     @Get('audits/:auditId/:filename')

@@ -33,6 +33,7 @@ export interface GovernanceWorkflowConfig {
     coolingOffAssignmentYears: number;     // Eski görev yaptığı birimde denetim yasağı (yıl)
     coolingOffConsultingYears: number;     // Danışmanlık yaptığı birimde güvence denetimi yasağı (yıl)
     requireIndependenceDeclaration: boolean; // Saha başlangıcı öncesi beyan zorunluluğu
+    requireApprovalForCleanDeclaration: boolean; // Çatışma bildirilmeyen beyan da yönetici onayından geçsin
     requireApprovedProgramForFieldwork: boolean; // Çalışma programı Başmüfettiş+Müdür onayı
     requireWorkpaperSupervisorSignOff: boolean; // Çalışma kağıtlarında Süpervizör onay zorunluluğu
     requireManagerApprovalForNotification: boolean; // Bulgu tebliği öncesi Müdür onayı
@@ -118,6 +119,7 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         coolingOffAssignmentYears: 2,
         coolingOffConsultingYears: 1,
         requireIndependenceDeclaration: true,
+        requireApprovalForCleanDeclaration: false,
         requireApprovedProgramForFieldwork: true,
         requireWorkpaperSupervisorSignOff: true,
         requireManagerApprovalForNotification: true,

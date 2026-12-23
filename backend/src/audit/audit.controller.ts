@@ -7,12 +7,14 @@ import { ReportGeneratorService } from './report-generator.service';
 import { FindingService } from './finding.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditLogService } from './audit-log.service';
+import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
+import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import { CreateAuditDto, UpdateAuditDto } from './dto/audit.dto';
 import { CreateFindingDto, UpdateFindingDto } from './dto/finding.dto';
 import { CreateAuditExtensionDto, HandleAuditExtensionDto } from './dto/audit-extension.dto';
@@ -41,6 +43,7 @@ export class AuditController {
         return this.auditService.getRiskyUnits();
     }
 
+    @BirimeAcik()
     @Get('audits')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     async getAudits(
@@ -486,30 +489,35 @@ export class AuditController {
     }
 
     // STAFF
+    @BeyanAranmaz()
     @Get('staff')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' }, { module: 'ADMIN', action: 'VIEW' })
     async getStaff() {
         return this.auditStaffService.getStaff();
     }
 
+    @BeyanAranmaz()
     @Post('staff')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' }, { module: 'RISK', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
     async createStaff(@Body() data: any) {
         return this.auditStaffService.createStaff(data);
     }
 
+    @BeyanAranmaz()
     @Put('staff/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' }, { module: 'RISK', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
     async updateStaff(@Param('id') id: string, @Body() data: any, @Request() req: any) {
         return this.auditStaffService.updateStaff(id, data, req.user);
     }
 
+    @BeyanAranmaz()
     @Delete('staff/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' }, { module: 'RISK', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
     async deleteStaff(@Param('id') id: string, @Req() req: any) {
         return this.auditStaffService.deleteStaff(id, req.user);
     }
 
+    @BeyanAranmaz()
     @Post('staff/upload-photo')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     @UseInterceptors(FileInterceptor('file', {
@@ -526,42 +534,26 @@ export class AuditController {
         return this.auditStaffService.uploadStaffPhoto(file);
     }
 
+    @BeyanAranmaz()
     @Post('staff/:id/promotion')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async addStaffPromotion(@Param('id') id: string, @Body() data: any, @Request() req: any) {
         return this.auditStaffService.addStaffPromotion(id, data, req.user);
     }
 
+    @BeyanAranmaz()
     @Put('staff/promotion/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async updateStaffPromotion(@Param('id') id: string, @Body() data: any, @Req() req: any) {
         return this.auditStaffService.updateStaffPromotion(id, data, req.user);
     }
 
+    @BeyanAranmaz()
     @Delete('staff/promotion/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffPromotion(@Param('id') id: string, @Req() req: any) {
         const reason = req.body?.reason || req.query?.reason || 'Kayıt silindi';
         return this.auditStaffService.deleteStaffPromotion(id, req.user, reason);
-    }
-
-    // ETHICS REPORTS (Yalnızca yetkili yöneticiler / denetim onay yetkisi)
-    @Get('ethics-reports')
-    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'VIEW' })
-    async getEthicsReports() {
-        return this.auditService.getEthicsReports();
-    }
-
-    @Post('ethics-reports')
-    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
-    async createEthicsReport(@Body() data: any) {
-        return this.auditService.createEthicsReport(data);
-    }
-
-    @Put('ethics-reports/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
-    async updateEthicsReport(@Param('id') id: string, @Body() data: any) {
-        return this.auditService.updateEthicsReportStatus(id, data.status);
     }
 
     // AUDIT PLAN
@@ -622,15 +614,19 @@ export class AuditController {
     async deleteUnit(@Param('id') id: string) { return this.auditService.deleteUnit(id); }
 
     // EDUCATION
+    @BeyanAranmaz()
     @Get('educations')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
     async getEducations() { return this.auditService.getEducations(); }
+    @BeyanAranmaz()
     @Post('educations')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async createEducation(@Body() data: any, @Request() req: any) { return this.auditService.createEducation(data, req.user); }
+    @BeyanAranmaz()
     @Put('educations/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async updateEducation(@Param('id') id: string, @Body() data: any, @Request() req: any) { return this.auditService.updateEducation(id, data, req.user); }
+    @BeyanAranmaz()
     @Delete('educations/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteEducation(@Param('id') id: string, @Request() req: any) { return this.auditService.deleteEducation(id, req.user); }
@@ -842,10 +838,12 @@ export class AuditController {
     async deleteAuditTest(@Param('id') id: string, @Request() req: any) { return this.auditService.deleteAuditTest(id, req.user); }
 
     // Staff Career & Education
+    @BeyanAranmaz()
     @Get('staff/:id/profile')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' }, { module: 'ADMIN', action: 'VIEW' })
     async getStaffProfile(@Param('id') id: string, @Req() req: any) { return this.auditStaffService.getStaffProfile(id, req.user); }
 
+    @BeyanAranmaz()
     @Get('staff/cpe-stats')
     @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' }, { module: 'ADMIN', action: 'VIEW' })
     async getCpeStats(@Query('year') year: string, @Req() req: any) {
@@ -855,18 +853,21 @@ export class AuditController {
 
     // --- Mesleki Eğitim Endpoints ---
 
+    @BeyanAranmaz()
     @Post('staff/:userId/training')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' }, { module: 'RISK', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
     async addStaffTraining(@Param('userId') userId: string, @Body() data: any, @Request() req: any) {
         return this.auditStaffService.addStaffTraining(userId, data, req.user);
     }
 
+    @BeyanAranmaz()
     @Put('staff/training/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async updateStaffTraining(@Param('id') id: string, @Body() data: any, @Request() req: any) {
         return this.auditStaffService.updateStaffTraining(id, data, req.user);
     }
 
+    @BeyanAranmaz()
     @Delete('staff/training/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffTraining(@Param('id') id: string, @Req() req: any) {
@@ -874,18 +875,21 @@ export class AuditController {
         return this.auditStaffService.deleteStaffTraining(id, req.user, reason);
     }
 
+    @BeyanAranmaz()
     @Post('staff/trainings/bulk')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async createTrainingBatch(@Body() data: any) {
         return this.auditService.createTrainingBatch(data);
     }
 
+    @BeyanAranmaz()
     @Post('staff/trainings/batch/:batchId/cancel')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async cancelTrainingBatch(@Param('batchId') batchId: string, @Body() body: { notes: string }) {
         return this.auditService.cancelTrainingBatch(batchId, body.notes);
     }
 
+    @BeyanAranmaz()
     @Post('staff/:userId/experience')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async addStaffExperience(@Param('userId') userId: string, @Body() data: any, @Req() req: any) {
@@ -893,16 +897,19 @@ export class AuditController {
     }
 
     // --- LEAVE ENDPOINTS ---
+    @BeyanAranmaz()
     @Post('staff/:userId/leave')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async addStaffLeave(@Param('userId') userId: string, @Body() data: any, @Req() req: any) {
         return this.auditStaffService.addStaffLeave(userId, data, req.user);
     }
+    @BeyanAranmaz()
     @Put('staff/leave/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async updateStaffLeave(@Param('id') id: string, @Body() data: any, @Req() req: any) {
         return this.auditStaffService.updateStaffLeave(id, data, req.user);
     }
+    @BeyanAranmaz()
     @Delete('staff/leave/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffLeave(@Param('id') id: string, @Req() req: any) {
@@ -910,11 +917,13 @@ export class AuditController {
         return this.auditStaffService.deleteStaffLeave(id, req.user, reason);
     }
     // -----------------------
+    @BeyanAranmaz()
     @Put('staff/experience/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async updateStaffExperience(@Param('id') id: string, @Body() data: any, @Req() req: any) {
         return this.auditStaffService.updateStaffExperience(id, data, req.user);
     }
+    @BeyanAranmaz()
     @Delete('staff/experience/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffExperience(@Param('id') id: string, @Req() req: any) {
@@ -922,16 +931,19 @@ export class AuditController {
         return this.auditStaffService.deleteStaffExperience(id, req.user, reason);
     }
 
+    @BeyanAranmaz()
     @Post('staff/:userId/education')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async addStaffEducation(@Param('userId') userId: string, @Body() data: any, @Req() req: any) {
         return this.auditStaffService.addStaffEducation(userId, data, req.user);
     }
+    @BeyanAranmaz()
     @Put('staff/education/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async updateStaffEducation(@Param('id') id: string, @Body() data: any, @Req() req: any) {
         return this.auditStaffService.updateStaffEducation(id, data, req.user);
     }
+    @BeyanAranmaz()
     @Delete('staff/education/:id')
     @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
     async deleteStaffEducation(@Param('id') id: string, @Req() req: any) {
@@ -1021,7 +1033,6 @@ export class AuditController {
 
     @Get('findings/:id/fast-track-details')
     @Public()
-    @UseGuards(ThrottlerGuard)
     @Throttle({ default: { limit: 20, ttl: 60000 } })
     async getFastTrackDetails(
         @Param('id') id: string,
@@ -1032,7 +1043,6 @@ export class AuditController {
 
     @Post('findings/:id/fast-track-authenticate')
     @Public()
-    @UseGuards(ThrottlerGuard)
     @Throttle({ default: { limit: 5, ttl: 60000 } })
     async fastTrackAuthenticate(
         @Param('id') id: string,
@@ -1043,20 +1053,18 @@ export class AuditController {
 
     @Post('findings/:id/fast-track-approve')
     @Public()
-    @UseGuards(ThrottlerGuard)
     @Throttle({ default: { limit: 5, ttl: 60000 } })
     async fastTrackApprove(
         @Param('id') id: string,
         @Body() body: any,
         @Req() req: any
     ) {
-        const clientIp = req.ip || req.headers['x-forwarded-for'] || '127.0.0.1';
+        const clientIp = req.ip;
         return this.findingService.fastTrackApprove(id, body, clientIp);
     }
 
     @Get('findings/:id/fast-track-download/:filename')
     @Public()
-    @UseGuards(ThrottlerGuard)
     @Throttle({ default: { limit: 15, ttl: 60000 } })
     async getFastTrackEvidence(
         @Param('id') id: string,
