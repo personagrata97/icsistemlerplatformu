@@ -1,11 +1,27 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { AsyncLocalStorage } from 'async_hooks';
 import { computeAuditLogHash } from './audit-log-chain.util';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
     private readonly logger = new Logger(PrismaService.name);
     private logChainQueue: Promise<any> = Promise.resolve();
+    private readonly islemKayitlari = new AsyncLocalStorage<Prisma.AuditLogCreateArgs[]>();
+
+    /**
+     * Çok adımlı işlem sürerken işlem kayıtları bekletilir ve işlem onaylandıktan sonra yazılır.
+     * Ayrı bağlantıdan yazmak veritabanını kilitler; geri alınan işlemin kaydı da kalmamalıdır.
+     */
+    override async $transaction(islem: any, secenekler?: any): Promise<any> {
+        if (typeof islem !== 'function') return super.$transaction(islem, secenekler);
+        const bekleyenler: Prisma.AuditLogCreateArgs[] = [];
+        const sonuc = await this.islemKayitlari.run(bekleyenler, () => super.$transaction(islem, secenekler));
+        for (const kayit of bekleyenler) {
+            await this.auditLog.create(kayit).catch(e => this.logger.error('İşlem kaydı yazılamadı:', e));
+        }
+        return sonuc;
+    }
 
     async onModuleInit() {
         await this.$connect();
@@ -183,7 +199,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
                     }
 
                     // AuditLog oluştur (Geçerli hashleme bu tabloda tetiklenecek WORM middleware ile kendi çalışacak)
-                    await this.auditLog.create({
+                    const kayit: Prisma.AuditLogCreateArgs = {
                         data: {
                             user: actionUser,
                             action: actionMap[params.action] || params.action.toUpperCase(),
@@ -193,7 +209,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
                             targetId: targetId ? String(targetId) : null,
                             changeData: changeDataStr !== '{}' && changeDataStr !== 'null' ? changeDataStr : null
                         }
-                    });
+                    };
+                    const bekleyenler = this.islemKayitlari.getStore();
+                    if (bekleyenler) bekleyenler.push(kayit);
+                    else await this.auditLog.create(kayit);
                 } catch (e) {
                     this.logger.error('Global Audit Trail (CRUD Loglama) hatası:', e);
                 }
