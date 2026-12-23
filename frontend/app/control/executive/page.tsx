@@ -19,12 +19,13 @@ import {
 import { RISK_PALETTE, normalizeRiskLevel } from '@/lib/risk-colors';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
+import useUrlTab from '@/hooks/useUrlTab';
 
 const formatTrNow = () => new Date().toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function ControlExecutiveDashboardContent() {
     const { showToast } = useToast();
-    const [activeTab, setActiveTab] = useState<'overview' | 'quality' | 'team'>('overview');
+    const [activeTab, setActiveTab] = useUrlTab(['overview', 'team', 'quality'] as const, 'overview');
     const [selectedYear, setSelectedYear] = useState('Tümü');
     const [lastUpdate, setLastUpdate] = useState<string>('');
     const [loading, setLoading] = useState(true);
@@ -153,8 +154,8 @@ function ControlExecutiveDashboardContent() {
                         <SegmentedTabs
                             tabs={[
                                 { id: 'overview', label: 'Genel Bakış', icon: Target },
-                                { id: 'team', label: 'Kadro & Kaynak', icon: Users },
-                                { id: 'quality', label: 'Kalite Metrikleri', icon: Shield }
+                                { id: 'team', label: 'Kadro ve Kaynak', icon: Users },
+                                { id: 'quality', label: 'Kalite Göstergeleri', icon: Shield }
                             ]}
                             activeTab={activeTab}
                             onChange={(id) => setActiveTab(id as any)}

@@ -29,6 +29,7 @@ import TableActions from '@/components/ui/TableActions';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import PersonCell from '@/components/ui/PersonCell';
+import useUrlTab from '@/hooks/useUrlTab';
 
 interface EthicsReport {
     id: string;
@@ -80,7 +81,7 @@ function EthicsPageContent() {
     const { setTitle, setSubtitle } = useAuditTitle();
     const { showToast } = useToast();
     const [loading, setLoading] = useState(false);
-    const [viewMode, setViewMode] = useState<'list' | 'dashboard'>('dashboard');
+    const [viewMode, setViewMode] = useUrlTab(['dashboard', 'list'] as const, 'dashboard');
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState<string[]>([]);
     const [filterPriority, setFilterPriority] = useState<string[]>([]);

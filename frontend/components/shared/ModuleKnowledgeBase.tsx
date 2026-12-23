@@ -17,6 +17,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
+import useUrlTab from '@/hooks/useUrlTab';
 
 export interface KnowledgeBaseTab {
     id: string;
@@ -47,7 +48,7 @@ export default function ModuleKnowledgeBase({
     const [documents, setDocuments] = useState<any[]>([]);
     const [staff, setStaff] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<string>(defaultTab || tabs[0]?.id || 'MEVZUAT');
+    const [activeTab, setActiveTab] = useUrlTab(tabs.map(t => t.id), defaultTab || tabs[0]?.id || 'MEVZUAT');
     const [searchTerm, setSearchTerm] = useState('');
     const [filterUploader, setFilterUploader] = useState<string[]>([]);
     const [filterYear, setFilterYear] = useState<string[]>([]);

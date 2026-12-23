@@ -33,12 +33,13 @@ import { checkRole } from '@/lib/auth-constants';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
 import Pagination from '@/components/ui/Pagination';
+import useUrlTab from '@/hooks/useUrlTab';
 
 function EnhancedDueDiligencePageContent() {
     const { showToast } = useToast();
     const { user, hasRole } = useAuth();
     const isComplianceManager = checkRole(hasRole, ['UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']);
-    const [activeTab, setActiveTab] = useState<'edd' | 'kyc'>('edd');
+    const [activeTab, setActiveTab] = useUrlTab(['edd', 'kyc'] as const, 'edd');
     const [searchTerm, setSearchTerm] = useState('');
     const [riskFilter, setRiskFilter] = useState<string[]>([]);
     const [selectedSignal, setSelectedSignal] = useState<any>(null);
@@ -262,8 +263,8 @@ function EnhancedDueDiligencePageContent() {
                 activeTab={activeTab}
                 onChange={(id) => setActiveTab(id as 'edd' | 'kyc')}
                 tabs={[
-                    { id: 'edd', label: 'İtibar Sinyalleri & EDD Kayıtları', icon: ShieldAlert, count: openSignalsCount },
-                    { id: 'kyc', label: 'Müşteri KYC/AML Risk Skorlama', icon: Activity, count: kycSummary.yuksek || undefined },
+                    { id: 'edd', label: 'Sıkılaştırılmış Tedbirler', icon: ShieldAlert, count: openSignalsCount },
+                    { id: 'kyc', label: 'Müşteri Risk Puanları', icon: Activity, count: kycSummary.yuksek || undefined },
                 ]}
             />
 

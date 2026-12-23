@@ -25,6 +25,7 @@ import LoadingState from '@/components/ui/LoadingState';
 import { FileCheck, CheckCircle2, Clock, Plus, ShieldCheck, XCircle, RotateCcw, Grid3X3, Activity } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
+import useUrlTab from '@/hooks/useUrlTab';
 
 interface SelfAssessmentRow {
     id: string;
@@ -42,7 +43,7 @@ interface SelfAssessmentRow {
 
 function ControlRCSAPageContent() {
     const { showToast } = useToast();
-    const [activeTab, setActiveTab] = useState<'assessments' | 'heatmap' | 'kci'>('assessments');
+    const [activeTab, setActiveTab] = useUrlTab(['assessments', 'heatmap', 'kci'] as const, 'assessments');
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [cosoData, setCosoData] = useState<any>(null);
@@ -213,9 +214,9 @@ function ControlRCSAPageContent() {
                         activeTab={activeTab}
                         onChange={(id) => setActiveTab(id as 'assessments' | 'heatmap' | 'kci')}
                         tabs={[
-                            { id: 'assessments', label: 'Öz Değerlendirmeler (RCSA)', icon: FileCheck, count: normalizedRows.length },
-                            { id: 'heatmap', label: '5×5 Isı Haritası & COSO', icon: Grid3X3 },
-                            { id: 'kci', label: 'KCI & ToD / ToE İzleme', icon: Activity, count: cosoData?.kciAlerts?.length || undefined },
+                            { id: 'assessments', label: 'Öz Değerlendirmeler', icon: FileCheck, count: normalizedRows.length },
+                            { id: 'heatmap', label: 'Isı Haritası', icon: Grid3X3 },
+                            { id: 'kci', label: 'Kontrol Göstergeleri', icon: Activity, count: cosoData?.kciAlerts?.length || undefined },
                         ]}
                     />
                 }

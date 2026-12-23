@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import './globals.css'
 import './dark-mode.css'
 import type { Metadata } from 'next'
@@ -11,6 +12,7 @@ import { GlobalModalPresenter } from '@/components/modals/GlobalModalPresenter'
 import { AuthProvider } from '@/context/AuthContext'
 import { PageTitleProvider } from '@/context/PageTitleContext'
 import { ThemeProvider } from '@/context/ThemeContext'
+import LoadingState from '@/components/ui/LoadingState'
 
 const poppins = localFont({
     src: [
@@ -71,7 +73,7 @@ export default function RootLayout({
                                 <BackgroundTaskProvider>
                                     <ModalProvider>
                                         <LayoutWrapper>
-                                            {children}
+                                            <Suspense fallback={<LoadingState message="Yükleniyor..." />}>{children}</Suspense>
                                         </LayoutWrapper>
                                         <GlobalModalPresenter />
                                         <BackgroundTaskTray />

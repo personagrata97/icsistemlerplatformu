@@ -41,6 +41,7 @@ import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import Alert from '@/components/ui/Alert';
 import SectionCard from '@/components/ui/SectionCard';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useUrlTab from '@/hooks/useUrlTab';
 
 interface Finding {
     id: string;
@@ -134,7 +135,7 @@ function FindingDetailPageContent() {
     const [showNoteModal, setShowNoteModal] = useState(false);
     const [showAttachmentModal, setShowAttachmentModal] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-    const [activeTab, setActiveTab] = useState<'details' | 'conciliation' | 'evidences' | 'history'>('details');
+    const [activeTab, setActiveTab] = useUrlTab(['details', 'conciliation', 'evidences', 'history'] as const, 'details');
 
     const [pendingTransition, setPendingTransition] = useState<any>(null);
 
@@ -693,7 +694,7 @@ function FindingDetailPageContent() {
                                     <div className="flex items-center gap-2">
                                         <ClipboardList size={14} className="text-primary" />
                                         <Link
-                                            href={`/audit/audits/${finding.auditId}?tab=tests`}
+                                            href={`/audit/audits/${finding.auditId}?tab=audit_program`}
                                             className="text-sm text-primary hover:underline font-medium"
                                         >
                                             {finding.auditTest.title || 'Test Adımı'}

@@ -37,6 +37,7 @@ import { DateDisplay } from '@/components/ui/DateDisplay';
 import { clsx } from 'clsx';
 import EmptyState from '@/components/ui/EmptyState';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import useUrlTab from '@/hooks/useUrlTab';
 
 // Plan Türü Renkleri
 const PLAN_TYPE_COLORS: Record<string, string> = {
@@ -65,7 +66,7 @@ function AuditPlanDetailPageContent() {
     // States
     const [plan, setPlan] = useState<any>(null);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState('overview');
+    const [activeTab, setActiveTab] = useUrlTab(['overview', 'audits', 'resources'] as const, 'overview');
     const [availableAudits, setAvailableAudits] = useState<any[]>([]);
     const [staffList, setStaffList] = useState<any[]>([]);
     const [historicalStats, setHistoricalStats] = useState<{ type: string, avgDays: number, count: number }[]>([]);

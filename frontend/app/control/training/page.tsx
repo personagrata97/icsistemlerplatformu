@@ -22,6 +22,7 @@ import { BookOpen, Award, Users, Plus, Eye, Calendar, CheckCircle2 } from 'lucid
 import { useToast } from '@/components/Toast';
 import PageTabs from '@/components/shared/PageTabs';
 import { controlApi } from '@/lib/control-api';
+import useUrlTab from '@/hooks/useUrlTab';
 
 interface TrainingRow {
     id: string;
@@ -54,7 +55,7 @@ function ControlTrainingPageContent() {
     const [searchTerm, setSearchTerm] = useState('');
     const [targetFilter, setTargetFilter] = useState<string[]>([]);
     const [statusFilter, setStatusFilter] = useState<string[]>([]);
-    const [activeTab, setActiveTab] = useState<string>('catalog');
+    const [activeTab, setActiveTab] = useUrlTab(['catalog', 'personnel'] as const, 'catalog');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [selectedTraining, setSelectedTraining] = useState<TrainingRow | null>(null);
     const [selectedPerson, setSelectedPerson] = useState<PersonnelRow | null>(null);
@@ -206,7 +207,7 @@ function ControlTrainingPageContent() {
                     { id: 'personnel', label: 'Kişi Bazlı Eğitim Takibi', icon: Users }
                 ]}
                 activeTab={activeTab}
-                onChange={(id) => setActiveTab(id)}
+                onChange={(id) => setActiveTab(id as 'catalog' | 'personnel')}
             />
 
             <PageToolbar

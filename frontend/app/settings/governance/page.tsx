@@ -36,15 +36,17 @@ import { DateDisplay } from '@/components/ui/DateDisplay';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import { useRouter } from 'next/navigation';
+import useUrlTab from '@/hooks/useUrlTab';
 
-type SubSection = 'identity' | 'workflow' | 'findingPolicy' | 'sampling' | 'versions' | 'diagnostics';
+const BOLUMLER = ['identity', 'workflow', 'findingPolicy', 'sampling', 'versions', 'diagnostics'] as const;
+type SubSection = typeof BOLUMLER[number];
 
 function KurumParametreleri() {
     const { showToast } = useToast();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [subTab, setSubTab] = useState<SubSection>('identity');
+    const [subTab, setSubTab] = useUrlTab(BOLUMLER, 'identity');
 
     const [activeVersion, setActiveVersion] = useState<any>(null);
     const [config, setConfig] = useState<any>(null);

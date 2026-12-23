@@ -32,6 +32,7 @@ import { riskApi } from '@/lib/risk-api';
 import { downloadBalanceSheetTemplate, downloadContractPortfolioTemplate, downloadWeeklyLyoTemplate } from '@/lib/risk-templates';
 import { autoSizeWorksheetColumns } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useUrlTab from '@/hooks/useUrlTab';
 
 interface LiquidityPositionRow {
     id: string;
@@ -174,7 +175,7 @@ const TFS_REPORTING_GUIDE: TfsReportingGuideRow[] = [
 
 function RiskLiquidityPageContent() {
     const { showToast } = useToast();
-    const [activeTab, setActiveTab] = useState<'lyo' | 'balance' | 'guide'>('lyo');
+    const [activeTab, setActiveTab] = useUrlTab(['lyo', 'balance', 'guide'] as const, 'lyo');
     const [loading, setLoading] = useState(true);
     const [positions, setPositions] = useState<LiquidityPositionRow[]>([]);
     const [weeklySummary, setWeeklySummary] = useState<WeeklySummary | null>(null);
@@ -566,9 +567,9 @@ function RiskLiquidityPageContent() {
                         activeTab={activeTab}
                         onChange={(id) => setActiveTab(id as 'lyo' | 'balance' | 'guide')}
                         tabs={[
-                            { id: 'lyo', label: 'Haftalık LYO & RG 33091', icon: Scale, count: positions.length },
-                            { id: 'balance', label: 'Bilanço & Öz Kaynak', icon: Landmark, count: balanceData?.history?.length || undefined },
-                            { id: 'guide', label: 'TFŞ Risk & Veri Rehberi', icon: BookOpen, count: TFS_REPORTING_GUIDE.length },
+                            { id: 'lyo', label: 'Haftalık LYO', icon: Scale, count: positions.length },
+                            { id: 'balance', label: 'Bilanço ve Öz Kaynak', icon: Landmark, count: balanceData?.history?.length || undefined },
+                            { id: 'guide', label: 'Raporlama Rehberi', icon: BookOpen, count: TFS_REPORTING_GUIDE.length },
                         ]}
                     />
                 }

@@ -465,7 +465,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     icon={Calendar}
                     color="indigo"
                     infoTooltip="Önümüzdeki 30 gün içerisinde başlayacak onaylı izin planları."
-                    actionHref="/audit/staff?tab=calendar"
+                    actionHref="/audit/staff/calendar"
                     actionLabel="Tüm İzinleri Gör"
                 >
                     <div className="space-y-2">

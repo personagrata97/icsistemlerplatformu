@@ -143,6 +143,9 @@ export default function TableActions({ items, buttonSize = 20, variant = 'defaul
             <button
                 ref={buttonRef}
                 type="button"
+                aria-label="İşlemler"
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
                 className={getButtonClasses()}
                 onClick={handleOpen}
             >

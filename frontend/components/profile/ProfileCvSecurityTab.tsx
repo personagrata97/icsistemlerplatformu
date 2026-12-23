@@ -84,7 +84,7 @@ export function ProfileCvSecurityTab({
     const [availableAudits, setAvailableAudits] = useState<{ id: string; auditCode?: string; title: string }[]>([]);
 
     useEffect(() => {
-        if (!showIndModal || workspace.module !== 'audit') return;
+        if (!showIndModal || workspace.module !== 'audit' || indForm.declarationType !== 'Görev Bazlı') return;
         let cancelled = false;
         auditApi.getAudits({ page: 1, pageSize: 100 })
             .then((res: any) => {
@@ -104,7 +104,7 @@ export function ProfileCvSecurityTab({
         return () => {
             cancelled = true;
         };
-    }, [showIndModal, workspace.module, workspace.moduleData.tasks]);
+    }, [showIndModal, workspace.module, workspace.moduleData.tasks, indForm.declarationType]);
 
     const showIndependence = workspace.module === 'audit' || workspace.module === 'control';
 
@@ -237,7 +237,7 @@ export function ProfileCvSecurityTab({
 
     return (
         <div className="space-y-5">
-            {/* 1. Kişisel & Kurumsal Kimlik + Özgeçmiş PDF */}
+            {/* 1. Kişisel ve Kurumsal Kimlik + Özgeçmiş PDF */}
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                 <SectionHeader
                     title="Kişisel Bilgiler ve Özgeçmiş"
@@ -620,18 +620,17 @@ export function ProfileCvSecurityTab({
                             required
                         />
                     </div>
-                    <CustomSelect
-                        label={indForm.declarationType === 'Görev Bazlı' ? 'İlgili Denetim / Görev' : 'İlgili Denetim / Görev (Yalnızca Görev Bazlı)'}
-                        required={indForm.declarationType === 'Görev Bazlı' && availableAudits.length > 0}
-                        disabled={indForm.declarationType !== 'Görev Bazlı'}
-                        value={indForm.auditId}
-                        onChange={(v) => setIndForm({ ...indForm, auditId: String(v) })}
-                        options={availableAudits.map((a) => ({
-                            value: a.id,
-                            label: a.auditCode ? `${a.auditCode} — ${a.title}` : a.title,
-                        }))}
-                        placeholder={indForm.declarationType === 'Görev Bazlı' ? 'Denetim seçiniz...' : 'Yıllık genel beyan — tüm görevler için geçerli'}
-                    />
+                    {indForm.declarationType === 'Görev Bazlı' && (
+                        <CustomSelect
+                            label="İlgili Denetim"
+                            required={availableAudits.length > 0}
+                            value={indForm.auditId}
+                            onChange={(v) => setIndForm({ ...indForm, auditId: String(v) })}
+                            options={availableAudits.map((a) => ({ value: a.id, label: [a.auditCode, a.title].filter(Boolean).join(' - ') }))}
+                            placeholder="Denetim seçin"
+                            isSearchable
+                        />
+                    )}
                     <div className="flex flex-col gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
                         <Checkbox className="w-full" checked={indForm.hasFinancialLink} onChange={(v) => setIndForm({ ...indForm, hasFinancialLink: v })} label="Denetlenen/izlenen alanla finansal çıkar ilişkim bulunmaktadır" />
                         <Checkbox className="w-full" checked={indForm.hasFamilyLink} onChange={(v) => setIndForm({ ...indForm, hasFamilyLink: v })} label="İlgili birimlerde birinci/ikinci derece yakınım görev yapmaktadır" />

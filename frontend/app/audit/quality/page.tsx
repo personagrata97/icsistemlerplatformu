@@ -40,6 +40,7 @@ import { checkRole, ROLES } from '@/lib/auth-constants';
 import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import QualityFileReviewsTab from '@/components/audit/quality/QualityFileReviewsTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useUrlTab from '@/hooks/useUrlTab';
 
 // ======================== INTERFACES ========================
 
@@ -109,10 +110,11 @@ const getStatusColor = (status: string) => {
 const TABS = [
     { id: 'overview', label: 'Genel Bakış', icon: Target },
     { id: 'file_reviews', label: 'Dosya Gözden Geçirmeleri', icon: FileText },
-    { id: 'metrics', label: 'Performans Metrikleri', icon: BarChart3 },
+    { id: 'metrics', label: 'Performans Göstergeleri', icon: BarChart3 },
     { id: 'assessments', label: 'Değerlendirmeler', icon: ClipboardCheck },
     { id: 'actions', label: 'İyileştirme Planları', icon: ListChecks },
 ];
+const SEKME_KIMLIKLERI = TABS.map(t => t.id);
 
 function QualityAssurancePageContent() {
     const { hasRole } = useAuth();
@@ -124,7 +126,7 @@ function QualityAssurancePageContent() {
 
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState('overview');
+    const [activeTab, setActiveTab] = useUrlTab(SEKME_KIMLIKLERI, 'overview');
 
     // Data
     const [metrics, setMetrics] = useState<QualityMetric[]>([]);

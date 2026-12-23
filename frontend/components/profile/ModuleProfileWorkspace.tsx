@@ -32,6 +32,7 @@ import {
 import { ProfileLeavesTab, ProfileTrainingTab } from './ProfileLeavesAndTrainingTab';
 import { ProfileTimesheetTab } from './ProfileTimesheetTab';
 import { ProfileCvSecurityTab } from './ProfileCvSecurityTab';
+import useUrlTab from '@/hooks/useUrlTab';
 
 const MODULE_SUBTITLES: Record<ProfileModuleKey, string> = {
     audit: 'Görevler, bulgu takipleri, efor, izin ve özgeçmiş yönetimi',
@@ -42,18 +43,20 @@ const MODULE_SUBTITLES: Record<ProfileModuleKey, string> = {
 };
 
 const MODULE_TRACKING_LABELS: Record<ProfileModuleKey, string> = {
-    audit: 'Bulgularım & Takipler',
+    audit: 'Bulgularım',
     control: 'Eksikliklerim',
     risk: 'Aksiyonlarım',
-    sanction: 'EDD & Kararlarım',
+    sanction: 'Kararlarım',
     portal: 'Kontrol Eksiklikleri',
 };
+
+const SEKMELER = ['overview', 'tasks', 'tracking', 'timesheet', 'leaves', 'training', 'cv'] as const;
 
 export default function ModuleProfileWorkspace({ module }: { module: ProfileModuleKey }) {
     const { showToast } = useToast();
     const [workspace, setWorkspace] = useState<ProfileWorkspaceData | null>(null);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<string>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab')) || 'overview');
+    const [activeTab, setActiveTab] = useUrlTab(SEKMELER, 'overview');
 
     const loadWorkspace = useCallback(async (showSpinner = false) => {
         try {
@@ -108,21 +111,21 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
 
     const trainingTabLabel =
         module === 'audit'
-            ? 'Eğitim & CPE'
+            ? 'Eğitimlerim'
             : module === 'sanction'
-              ? 'Uyum & MASAK Eğitimleri'
+              ? 'Eğitimlerim'
               : module === 'portal'
                 ? 'Eğitimlerim'
-                : 'Eğitim & Gelişim';
+                : 'Eğitimlerim';
 
     const tabs = [
-        { id: 'overview', label: 'Genel Bakış & Performans', icon: LayoutDashboard },
+        { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
         { id: 'tasks', label: 'Görevlerim', icon: Briefcase, badge: workspace.moduleData.tasks.length || undefined },
         { id: 'tracking', label: MODULE_TRACKING_LABELS[module], icon: AlertTriangle, badge: workspace.moduleData.findings.length || undefined },
-        { id: 'timesheet', label: module === 'audit' || module === 'control' ? 'Efor & Takvimim' : 'Takvimim', icon: Clock },
+        { id: 'timesheet', label: module === 'audit' || module === 'control' ? 'Efor ve Takvimim' : 'Takvimim', icon: Clock },
         { id: 'leaves', label: 'İzinlerim', icon: Calendar },
         { id: 'training', label: trainingTabLabel, icon: GraduationCap },
-        { id: 'cv', label: module === 'audit' || module === 'control' ? 'Özgeçmiş & Bağımsızlık' : 'Özgeçmişim', icon: FileText },
+        { id: 'cv', label: module === 'audit' || module === 'control' ? 'Özgeçmiş ve Bağımsızlık' : 'Özgeçmişim', icon: FileText },
     ];
 
     return (
@@ -201,7 +204,7 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
                     <SegmentedTabs
                         tabs={tabs}
                         activeTab={activeTab}
-                        onChange={setActiveTab}
+                        onChange={id => setActiveTab(id as typeof SEKMELER[number])}
                     />
                 </div>
                 <RefreshButton onClick={() => loadWorkspace(false)} />

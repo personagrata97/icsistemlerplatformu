@@ -51,6 +51,7 @@ import DatePicker from "@/components/ui/DatePicker";
 import FormField from "@/components/ui/FormField";
 import Badge from "@/components/ui/Badge";
 import { checkRole, ROLES } from '@/lib/auth-constants';
+import useUrlTab from '@/hooks/useUrlTab';
 interface AuditableUnit {
     id: string;
     name: string;
@@ -392,7 +393,7 @@ function AuditUniversePageContent() {
     const [newUnit, setNewUnit] = useState<NewUnitType>(INITIAL_UNIT);
     const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
     const [scorecardModal, setScorecardModal] = useState<{isOpen: boolean, unitName: string}>({isOpen: false, unitName: ''});
-    const [viewMode, setViewMode] = useState<'grouped' | 'table' | 'heatmap' | 'coverage' | 'tree' | 'matrix'>('table');
+    const [viewMode, setViewMode] = useUrlTab(['table', 'heatmap', 'grouped', 'coverage', 'tree', 'matrix'] as const, 'table');
     const [saving, setSaving] = useState(false);
     const [activeTab, setActiveTab] = useState(0);
     const [selectedParent, setSelectedParent] = useState<string>('');

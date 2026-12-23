@@ -1,10 +1,9 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Check, CheckCircle, X, Search } from 'lucide-react';
-import useOnClickOutside from '@/hooks/useOnClickOutside';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 
 interface Option {
@@ -58,6 +57,9 @@ export default function CustomSelect({
 }: CustomSelectProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [activeIndex, setActiveIndex] = useState(-1);
+    const listId = useId();
+    const triggerRef = useRef<HTMLDivElement>(null);
 
     // Internal showSearch determination
     const finalShowSearch = showSearch || isSearchable || isCreatable;
@@ -192,46 +194,51 @@ export default function CustomSelect({
         return value === optionValue;
     };
 
-    const getDisplayValue = () => {
-        if (!value || (Array.isArray(value) && value.length === 0)) {
-            return <span className="text-slate-400 font-semibold">{placeholder}</span>;
-        }
-
-        if (isMulti) {
-            const count = (value as string[]).length;
-            return <span className="text-slate-700 font-semibold text-sm">{count} seçildi</span>;
-        }
-
-        const selectedOption = options.find(o => o.value === value);
-        return (
-            <span className={`font-semibold truncate ${selectedOption?.className ? 'px-2 py-0.5 rounded text-sm ' + selectedOption.className : 'text-slate-700'}`}>
-                {selectedOption?.label || value}
-            </span>
-        );
-    };
-
     const toggleDropdown = () => {
         if (!disabled) {
             setIsOpen(!isOpen);
             setSearchTerm(''); // Reset search on open
+            setActiveIndex((options || []).findIndex(o => o.value === value));
         }
     };
 
-    // Helper to get selected option styles for container (optional, if we want full bg)
-    const getSelectedContainerStyle = () => {
-        if (!isMulti && value) {
-            const selectedOption = options.find(o => o.value === value);
-            // If the option has a specific background class (starts with bg-), we might want to apply a lighter version or border color to the container
-            // But for now, let's stick to colouring the text/span inside as implemented in getDisplayValue
-            // If the user wants the WHOLE box colored, we'd check selectedOption.className
-            if (selectedOption?.className?.includes('bg-')) {
-                return selectedOption.className.replace('text-', 'border-').split(' ').filter(c => c.startsWith('bg-') || c.startsWith('border-')).join(' ') + ' bg-opacity-20 border-opacity-50';
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        const inSearch = (e.target as HTMLElement).tagName === 'INPUT';
+        if (!isOpen) {
+            if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+                e.preventDefault();
+                toggleDropdown();
+            }
+            return;
+        }
+        if (e.key === 'Escape') {
+            // Yalnızca liste kapanır; içinde bulunduğu pencere açık kalır.
+            e.preventDefault();
+            e.stopPropagation();
+            setIsOpen(false);
+            triggerRef.current?.focus();
+        } else if (e.key === 'Tab') {
+            setIsOpen(false);
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            let next = activeIndex + step;
+            while (displayOptions[next]?.disabled) next += step;
+            if (displayOptions[next]) {
+                setActiveIndex(next);
+                document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: 'nearest' });
+            }
+        } else if (e.key === 'Enter' || (e.key === ' ' && !inSearch)) {
+            const option = displayOptions[activeIndex];
+            e.preventDefault();
+            if (option) {
+                handleSelect(option.value, option.disabled);
+                if (!isMulti) triggerRef.current?.focus();
             }
         }
-        return '';
     };
 
-    const selectedOption = !isMulti && value ? options.find(o => o.value === value) : null;
+    const selectedOption = isMulti ? undefined : (options || []).find(o => o.value === value);
     const containerDynamicClass = selectedOption?.className ? selectedOption.className : '';
 
     const variants = {
@@ -277,7 +284,7 @@ export default function CustomSelect({
             ) : (
                 <div
                     className={`
-                        w-full flex items-center justify-between cursor-pointer transition-all gap-2 select-none outline-none focus:outline-none
+                        w-full flex items-center justify-between cursor-pointer transition-all gap-2 select-none outline-none focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20
                         ${variantClass} ${sizeClass} ${variant === 'default' ? 'h-[42px] min-h-[42px]' : ''}
                         ${isOpen && variant === 'default' ? 'border-primary ring-4 ring-primary/10' : ''}
                         ${isOpen && variant !== 'default' ? 'ring-2 ring-primary/20 border-primary' : ''}
@@ -286,11 +293,21 @@ export default function CustomSelect({
                     `}
                     style={{ WebkitTapHighlightColor: 'transparent' }}
                     onClick={toggleDropdown}
-                    tabIndex={0}
+                    onKeyDown={handleKeyDown}
+                    ref={triggerRef}
+                    tabIndex={disabled ? -1 : 0}
+                    role="combobox"
+                    aria-label={label || placeholder}
+                    aria-haspopup="listbox"
+                    aria-expanded={isOpen}
+                    aria-controls={isOpen ? listId : undefined}
+                    aria-activedescendant={isOpen && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
+                    aria-required={required || undefined}
+                    aria-disabled={disabled || undefined}
                 >
                     <div className="flex-1 overflow-hidden flex items-center">
                         {!value || (Array.isArray(value) && value.length === 0) ? (
-                            <span className="text-slate-400 font-normal">{placeholder}</span>
+                            <span className="text-slate-400 font-normal truncate">{selectedOption?.label ?? placeholder}</span>
                         ) : isMulti ? (
                             <span className="text-slate-800 font-medium text-sm">{(value as string[]).length} seçildi</span>
                         ) : (
@@ -309,6 +326,7 @@ export default function CustomSelect({
                 isOpen && position.width > 0 && typeof document !== 'undefined' && createPortal(
                     <div
                         ref={modalRef}
+                        onKeyDown={handleKeyDown}
                         data-ignore-outside-clicks="true"
                         className="fixed z-[999999] bg-white/95 backdrop-blur-md border border-slate-200/60 rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col"
                         style={{
@@ -317,6 +335,7 @@ export default function CustomSelect({
                             left: position.left,
                             minWidth: position.width,
                             width: 'auto',
+                            maxWidth: `calc(100vw - ${position.left + 16}px)`,
                             maxHeight: position.maxHeight
                         }}
                     >
@@ -329,10 +348,11 @@ export default function CustomSelect({
                                         className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all bg-white"
                                         placeholder="Ara..."
                                         value={searchTerm}
-                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        onChange={(e) => { setSearchTerm(e.target.value); setActiveIndex(e.target.value ? 0 : -1); }}
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter' && isCreatable && searchTerm.trim() !== '') {
                                                 e.preventDefault();
+                                                e.stopPropagation();
                                                 const exactMatch = filteredOptions.find(o => o.label.toLocaleLowerCase('tr-TR') === searchTerm.toLocaleLowerCase('tr-TR'));
                                                 if (exactMatch) {
                                                     handleSelect(exactMatch.value);
@@ -380,29 +400,27 @@ export default function CustomSelect({
                             </div>
                         )}
 
-                        <div className="p-1.5 overflow-y-auto custom-scrollbar flex-1 min-h-0">
+                        <div id={listId} role="listbox" aria-label={label || placeholder} aria-multiselectable={isMulti || undefined} className="p-1.5 overflow-y-auto custom-scrollbar flex-1 min-h-0">
                             {displayOptions.length === 0 ? (
                                 <div className="py-3 text-center text-xs text-gray-500">Sonuç bulunamadı</div>
                             ) : (
-                                displayOptions.map((option) => {
+                                displayOptions.map((option, index) => {
                                     const selected = isSelected(option.value);
                                     return (
                                         <div
                                             key={option.value}
+                                            id={`${listId}-${index}`}
+                                            role="option"
+                                            aria-selected={selected}
+                                            aria-disabled={option.disabled || undefined}
                                             className={`
+                                            ${index === activeIndex ? 'ring-1 ring-inset ring-primary/40' : ''}
                                             flex items-center justify-between px-3 py-2.5 text-sm rounded-lg transition-all duration-200 mb-0.5 last:mb-0
                                             ${option.disabled ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'cursor-pointer'}
                                             ${selected && !option.disabled ? 'bg-primary/10 text-primary font-bold shadow-sm' : ''}
                                             ${!selected && !option.disabled ? 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' : ''}
                                             ${option.className && !selected ? option.className.replace('bg-', 'hover:bg-').replace('border-', 'hover:border-') : ''}  
                                         `}
-                                            /* Note: applying fixed bg class to dropdown item might look weird if selected state overrides it. 
-                                               Let's keep dropdown items clean or just apply text color? 
-                                               User said "Risklerin rengine dönsün orası. SEÇİNCE ama." 
-                                               So mainly focusing on the trigger button. 
-                                               But nice to show color in dropdown too. 
-                                               Let's add a small dot or text color in dropdown.
-                                            */
                                             onClick={() => handleSelect(option.value, option.disabled)}
                                         >
                                             <div className="flex items-center gap-3">

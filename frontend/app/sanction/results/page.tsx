@@ -26,13 +26,14 @@ import { formatDate } from '@/lib/audit-utils';
 import Pagination from '@/components/ui/Pagination';
 import { useAuth } from '@/context/AuthContext';
 import { checkRole } from '@/lib/auth-constants';
+import useUrlTab from '@/hooks/useUrlTab';
 
 function SanctionResultsPageContent() {
     const { showToast } = useToast();
     const { hasRole } = useAuth();
     const isComplianceManager = checkRole(hasRole, ['UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']);
 
-    const [activeTab, setActiveTab] = useState<'matches' | 'masak' | 'whitelist'>('matches');
+    const [activeTab, setActiveTab] = useUrlTab(['matches', 'masak', 'whitelist'] as const, 'matches');
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<string[]>([]);
@@ -252,8 +253,8 @@ function SanctionResultsPageContent() {
                 onChange={(id) => setActiveTab(id as 'matches' | 'masak' | 'whitelist')}
                 tabs={[
                     { id: 'matches', label: 'Yaptırım Eşleşmeleri', icon: ShieldAlert, count: total },
-                    { id: 'masak', label: 'MASAK ŞİB Kuyruğu', icon: Activity, count: masakTotal || undefined },
-                    { id: 'whitelist', label: 'Beyaz Liste (Whitelist)', icon: ShieldCheck, count: whitelistTotal || undefined },
+                    { id: 'masak', label: 'Şüpheli İşlem Bildirimleri', icon: Activity, count: masakTotal || undefined },
+                    { id: 'whitelist', label: 'Beyaz Liste', icon: ShieldCheck, count: whitelistTotal || undefined },
                 ]}
             />
 

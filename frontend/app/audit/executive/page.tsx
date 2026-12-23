@@ -27,6 +27,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { useExecutiveCalculations } from '@/hooks/useExecutiveCalculations';
 import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useUrlTab from '@/hooks/useUrlTab';
 
 function ExecutiveDashboardContent() {
     const router = useRouter();
@@ -35,7 +36,7 @@ function ExecutiveDashboardContent() {
     const [loading, setLoading] = useState(true);
     const isExecutive = checkRole(hasRole, ROLES.EXECUTIVE);
 
-    const [activeTab, setActiveTab] = useState<'overview' | 'quality' | 'team'>('overview');
+    const [activeTab, setActiveTab] = useUrlTab(['overview', 'team', 'quality'] as const, 'overview');
     const [stats, setStats] = useState<any>(null);
     const [pendingItems, setPendingItems] = useState<any[]>([]);
     const [showPendingModal, setShowPendingModal] = useState(false);
@@ -159,8 +160,8 @@ function ExecutiveDashboardContent() {
                         <SegmentedTabs
                             tabs={[
                                 { id: 'overview', label: 'Genel Bakış', icon: Briefcase },
-                                { id: 'team', label: 'Kadro & Onaylar', icon: Users },
-                                { id: 'quality', label: 'Kalite Metrikleri', icon: CheckCircle }
+                                { id: 'team', label: 'Kadro ve Onaylar', icon: Users },
+                                { id: 'quality', label: 'Kalite Göstergeleri', icon: CheckCircle }
                             ]}
                             activeTab={activeTab}
                             onChange={(id) => setActiveTab(id as any)}

@@ -65,6 +65,7 @@ import AuditMeetingsTab from '@/components/audit/AuditMeetingsTab';
 import AuditPlanningTab from '@/components/audit/detail/AuditPlanningTab';
 import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useUrlTab from '@/hooks/useUrlTab';
 
 
 interface TeamMember {
@@ -109,6 +110,10 @@ const opinionOptions = [
     { value: "Görüş Bildirilemedi", label: "Görüş Bildirilemedi", subtitle: "Kapsam kısıtlaması veya yetersiz kanıt", className: "text-gray-700 bg-gray-50" }
 ];
 
+const SEKMELER = [
+    'overview', 'planning', 'team', 'audit_program', 'field_work', 'attachments', 'findings', 'communications', 'report_attachments', 'report', 'history',
+] as const;
+
 function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -141,18 +146,9 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
     const [duration, setDuration] = useState(0);
     const [actualDuration, setActualDuration] = useState(0);
-    const [activeTab, setActiveTab] = useState('overview');
+    const [activeTab, setActiveTab] = useUrlTab(SEKMELER, 'overview');
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        const tabParam = searchParams?.get('tab');
-        if (tabParam) {
-            if (tabParam === 'workpapers') setActiveTab('attachments');
-            else if (tabParam === 'team_timesheet') setActiveTab('team');
-            else if (tabParam === 'program') setActiveTab('audit_program');
-            else setActiveTab(tabParam);
-        }
-    }, [searchParams]);
 
     // Independence States
     const [myDeclaration, setMyDeclaration] = useState<any>(null);
@@ -1225,14 +1221,14 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     tabs={[
                         { id: 'overview', label: 'Genel Bakış', icon: Activity },
                         { id: 'planning', label: 'Planlama', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                        { id: 'team', label: 'Ekip & Efor', icon: Users },
+                        { id: 'team', label: 'Ekip ve Efor', icon: Users },
                         { id: 'audit_program', label: 'Program', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
                         { id: 'field_work', label: 'Saha', icon: PenTool, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
                         { id: 'attachments', label: 'Çalışma Kâğıtları', icon: Paperclip, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
                         { id: 'findings', label: 'Bulgular', icon: AlertCircle, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
                         { id: 'communications', label: 'İletişim', icon: MessageSquare },
                         { id: 'report_attachments', label: 'Rapor Ekleri', icon: FileText, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                        { id: 'report', label: 'Sonuç & Rapor', icon: FileText, disabled: restrictConfidentiality, disabledTooltip: "Denetim Ekibinde Değilsiniz" },
+                        { id: 'report', label: 'Sonuç ve Rapor', icon: FileText, disabled: restrictConfidentiality, disabledTooltip: "Denetim Ekibinde Değilsiniz" },
                         { id: 'history', label: 'Süreç Geçmişi', icon: HistoryIcon, disabled: restrictConfidentiality, disabledTooltip: "Denetim Ekibinde Değilsiniz" },
                     ]}
                     activeTab={effectiveTab}
@@ -1241,7 +1237,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                             showToast(blockedReason, 'warning');
                             return;
                         }
-                        setActiveTab(tab);
+                        setActiveTab(tab as typeof SEKMELER[number]);
                     }}
                 />
 
@@ -1299,7 +1295,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         </div>
                     )}
 
-                    {(effectiveTab === 'team' || effectiveTab === 'team_timesheet') && (
+                    {effectiveTab === 'team' && (
                         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <AuditTeamTab
                                 auditId={id}

@@ -29,6 +29,7 @@ import '@/app/platform-shell.css';
 import { formatDate } from '@/lib/audit-utils';
 import { autoSizeWorksheetColumns } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useUrlTab from '@/hooks/useUrlTab';
 
 // --- Prisma-aligned interfaces ---
 
@@ -90,16 +91,8 @@ function SettingsPageContent() {
     const { user } = useAuth();
     const { showToast } = useToast();
 
-    const [activeTab, setActiveTab] = useState<'roles' | 'users' | 'trash'>('roles');
+    const [activeTab, setActiveTab] = useUrlTab(['roles', 'users', 'trash'] as const, 'roles');
 
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const tab = new URLSearchParams(window.location.search).get('tab');
-            if (tab === 'roles' || tab === 'users' || tab === 'trash') {
-                setActiveTab(tab);
-            }
-        }
-    }, []);
     const [roles, setRoles] = useState<Role[]>([]);
     const [deletedRoles, setDeletedRoles] = useState<DeletedRole[]>([]);
     const [allPermissions, setAllPermissions] = useState<Permission[]>([]);
