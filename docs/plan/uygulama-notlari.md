@@ -1,0 +1,47 @@
+# Uygulama Notları
+
+Bu dosya, planın uygulanması sırasında yapılanları, bulunan yeni sorunları ve teslim ölçütlerini tutar.
+
+## Teslim ölçütleri
+
+Bir ekran veya dosya, aşağıdakilerin tamamı kontrol edilmeden bitmiş sayılmaz.
+
+| # | Ölçüt | Nasıl doğrulanır |
+|---|---|---|
+| 1 | Ortak bileşen kullanımı: tablo, pencere, düğme, sekme, form, tarih, rozet | Dosyada elle yazılmış karşılığı kalmadığı aranır |
+| 2 | Dil: Türkçe, sade; yabancı terim, abartı ve standart atfı yok | Metin taraması ve ekran kontrolü |
+| 3 | Yetki: sunucuda denetlenir, ekrandaki gizleme tek önlem değildir | Yetkisiz kullanıcıyla uç denenir |
+| 4 | Uç durumlar: boş liste, uzun metin, geçersiz tarih, çift gönderim, eş zamanlı değişiklik, büyük dosya, bağlantı kesilmesi | Test veya ekran denemesi |
+| 5 | Akış: her durumdan çıkış vardır; görevler ayrılığı korunur | Baştan sona rol değiştirerek deneme |
+| 6 | Yetim kayıt, sayfa, uç, tablo ve ayar kalmaz | Kullanım araması |
+| 7 | Hesaplar ve tarihler | Bağımsız elle hesapla karşılaştıran test |
+| 8 | PDF, Word ve Excel çıktıları | Dosya üretilip açılarak bakılır |
+| 9 | Modüller arası bağ | Kaynak kayıttan hedef kayda ve geriye gidilir |
+| 10 | Kuruma özgü değerler ayardan gelir; banka ve başka kurumlara uyarlanabilir | Kodda sabit değer araması |
+| 11 | Dış sistemler: CRM, veritabanı, Qlik Sense, Active Directory, e-posta sunucusu | Kaynaktan bağımsız arayüz ve deneme bağlantısı |
+| 12 | Birimlere otomatik e-posta: birim adresi, sorumlu, bilgi alıcısı ve şablonlar ayarlardan yönetilir | Deneme sunucusuna gönderim |
+| 13 | Başarım: sayfa boyutu, sorgu sayısı, gereksiz bağımlılık | Derleme çıktısı ve sorgu kaydı |
+| 14 | Boyut, hizalama, simetri ve orantı: aynı işin düğmesi, boşluğu, yazı boyu ve sütun düzeni her ekranda aynı | 1280, 1440 ve 1920 genişlikte, koyu görünümde ve uzun metinle ekran kontrolü |
+
+Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır.
+
+## Yapılanlar
+
+
+### 23 Aralık 2026
+
+- **T-01 (sunucu):** Örnekleme motoru yenilendi. Örnekleme ekranı yeni uçlara henüz bağlanmadı; bağlanana kadar bu dalda çalışmaz.
+- **İşlem kaydı kilitlenmesi:** İşlem (transaction) içindeki kayıtlar işlem bittikten sonra yazılır.
+- **Birim Portalı:** Birim kullanıcısı bulgu, eksiklik ve risk aksiyonlarını yalnızca portalda görür ve yanıtlar. Birim kullanıcısına uçlar varsayılan olarak kapalıdır; açık olanlar `@BirimeAcik()` ile işaretlenir.
+- **Bağımsızlık beyanı:** Bütün ekranlar aynı servisi kullanır. Saha rolleri yıllık beyan vermeden denetim kayıtlarını açamaz; Teftiş Müdürü yıllık beyandan muaftır. Çatışma bildirilen denetim herkese, müdüre de, kapalıdır.
+- **İstek sınırı:** Sınır kullanıcı ve IP başına sayılır; aynı istek iki kez sayılmaz. Sunucu önünde ayrı makinede ters vekil varsa `TRUST_PROXY` tanımlanır.
+- **E-01:** Etik hatta IP adresi, IP özeti ve tarayıcı bilgisi tutulmaz. Takip kodu, mesaj ve not metni işlem kaydına, sunucu günlüğüne ve kurul e-postasına yazılmaz. Takip koduyla sorgulayan kişi inceleme notunu, görevli müfettişi ve kurum içi mesajları göremez. Kullanılmayan ikinci uç takımı (`audit/ethics-reports`) kaldırıldı.
+- **Tek menü ve çerçeve:** Modüllerin menüsü ve sayfa sekmeleri `frontend/lib/navigation.ts` dosyasındadır. Sayfa kendi başlığını yazmazsa menüdeki ad görünür.
+- **Derleme:** `tsconfig.build.json` ile yalnızca `src` derlenir; kökteki deneme betikleri ürüne girmez.
+
+**Menü kuralı:** Bir sayfaya "menüde yok" demeden önce üst çubuk, sekmeler, sayfa içi bağlantılar ve git geçmişi taranır. Bilerek başka yerden açılan sayfa menüye eklenmez.
+
+**Açık kalanlar**
+- Etik: Müfettiş bildirimi takip koduyla görüyor; kodu bilen, bildirim sahibi adına mesaj yazabilir. Kurum içi ekranlarda ayrı bir kayıt numarası gösterilecek (E-02 ile).
+- Etik: E-01'den önce yazılmış işlem kayıtlarında IP özeti ve takip kodu durur; ekranda gizlenir. Teslimde boş veritabanıyla başlanmalıdır.
+- Risk: Verisi olmayan gösterge "Düşük" görünüyor; "Veri yok" olmalı.

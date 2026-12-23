@@ -153,7 +153,7 @@ Bu fazın amacı, modüllerin her birinde ayrı ayrı yazılmış aynı işleri 
      ```prisma
      model ChangeRequest {
        id             String    @id @default(uuid())
-       konu           String    // PARAMETRE | RISK_LIMITI | TESKILAT | UNVAN | IS_AKISI | KULLANICI_ROL | ROL_YETKI | ZAMANLANMIS_IS | AD_GRUP_ESLEME | TEFTIS_AYARI
+       konu           String    // PARAMETRE | RISK_LIMITI | ORGANIZASYON | UNVAN | IS_AKISI | KULLANICI_ROL | ROL_YETKI | ZAMANLANMIS_IS | AD_GRUP_ESLEME | TEFTIS_AYARI
        modul          String    // AUDIT | CONTROL | RISK | SANCTION | ETHICS | ADMIN
        hedefKimlik    String?
        oncekiJson     String
