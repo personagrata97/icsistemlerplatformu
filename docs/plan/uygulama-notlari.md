@@ -41,6 +41,7 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - **E-01:** Etik hatta IP adresi, IP özeti ve tarayıcı bilgisi tutulmaz. Takip kodu, mesaj ve not metni işlem kaydına, sunucu günlüğüne ve kurul e-postasına yazılmaz. Takip koduyla sorgulayan kişi inceleme notunu, görevli müfettişi ve kurum içi mesajları göremez. Kullanılmayan ikinci uç takımı (`audit/ethics-reports`) kaldırıldı.
 - **Tek menü ve çerçeve:** Modüllerin menüsü ve sayfa sekmeleri `frontend/lib/navigation.ts` dosyasındadır. Sayfa kendi başlığını yazmazsa menüdeki ad görünür.
 - **Derleme:** `tsconfig.build.json` ile yalnızca `src` derlenir; kökteki deneme betikleri ürüne girmez.
+- **Mükerrer servis kodu:** `audit.service.ts` içinde hiç çağrılmayan 25 yöntem (bulgu, silme, süre uzatma ve çöp kutusu kopyaları, 1.130 satır) kaldırıldı. Bulgu işlemlerinin tek yeri `finding.service.ts`.
 
 **Menü kuralı:** Bir sayfaya "menüde yok" demeden önce üst çubuk, sekmeler, sayfa içi bağlantılar ve git geçmişi taranır. Bilerek başka yerden açılan sayfa menüye eklenmez.
 
@@ -48,3 +49,6 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - Etik: Müfettiş bildirimi takip koduyla görüyor; kodu bilen, bildirim sahibi adına mesaj yazabilir. Kurum içi ekranlarda ayrı bir kayıt numarası gösterilecek (E-02 ile).
 - Etik: E-01'den önce yazılmış işlem kayıtlarında IP özeti ve takip kodu durur; ekranda gizlenir. Teslimde boş veritabanıyla başlanmalıdır.
 - Risk: Verisi olmayan gösterge "Düşük" görünüyor; "Veri yok" olmalı.
+- T-06 ile çalışan akışa eklenecek kurallar (kaldırılan kopyada vardı, `finding.service.ts` içinde yok): onaya gönderirken kök neden ve öneri zorunlu; mutabık kalınmadıysa gerekçe zorunlu; iptalde kapanış notu zorunlu; tekerrürde önceki bulgu ve açıklama zorunlu; bulgu kodu çakışırsa yeniden deneme.
+- T-06: `updateFinding` risk kabulü alanlarını (`isRiskAccepted`, gerekçe) düzenleme yetkisiyle kabul ediyor; risk kabulü yalnızca kendi ucundan yapılmalı. Risk kabul belgesinin dosya adı da temizlenmeden yazılıyor.
+- Silinmiş personeli listeleme ve geri yükleme yöntemleri (`audit-staff.service.ts`) hiçbir uca bağlı değil; Ayarlar incelemesinde ya bağlanacak ya kaldırılacak.

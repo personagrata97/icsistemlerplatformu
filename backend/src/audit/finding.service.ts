@@ -12,11 +12,10 @@ import { PdfReportService } from './pdf-report.service';
 import { BRAND_COLORS, EMAIL_COLORS } from '../common/brand-colors';
 import { ORG } from '../common/org-config';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
-import { validateFindingDueDate, OFFICIAL_FINDING_STATUSES } from './finding-policy.validator';
+import { validateFindingDueDate } from './finding-policy.validator';
 import { yalnizBirimMi } from '../auth/unit-role';
 import { birimeAcikKosulu, birimeAcikMi } from './finding-visibility';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
-const PDFDocument = require('pdfkit');
 
 @Injectable()
 export class FindingService {
@@ -53,14 +52,6 @@ export class FindingService {
         return roleCodes.includes('AUDIT_SUPERVISOR') ||
             roleCodes.includes('GOZETIM_SORUMLUSU') ||
             roleCodes.includes('AUDIT_LEAD');
-    }
-
-    private isAuditorOrAbove(user: any): boolean {
-        if (this.isSupervisorOrAbove(user)) return true;
-        const roleCodes = this.getRoleCodes(user);
-        return roleCodes.includes('AUDIT_INSPECTOR') ||
-            roleCodes.includes('MUFETTIS') ||
-            roleCodes.includes('AUDITOR');
     }
 
     private isUnitUser(user: any): boolean {
