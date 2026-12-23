@@ -408,7 +408,7 @@ export class ProfileService {
                 }),
                 this.prisma.ethicsReport.findMany({
                     where: { assigneeId: userId },
-                    select: { id: true, trackingCode: true, type: true, priority: true, status: true, created_at: true },
+                    select: { id: true, recordNo: true, type: true, priority: true, status: true, created_at: true },
                     orderBy: { created_at: 'desc' },
                     take: 30,
                 }),

@@ -76,7 +76,7 @@ function EthicsReportsPageContent() {
         const matchesSearch = !q ||
             (r.type || r.title || '').toLocaleLowerCase('tr-TR').includes(q) ||
             (r.id || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            (r.trackingCode || '').toLocaleLowerCase('tr-TR').includes(q);
+            (r.recordNo || '').toLocaleLowerCase('tr-TR').includes(q);
         const matchesPriority = priorityFilter.length === 0 || (r.priority && priorityFilter.includes(r.priority));
         const matchesStatus = statusFilter.length === 0 || (r.status && statusFilter.includes(r.status));
         return matchesSearch && matchesPriority && matchesStatus;
@@ -157,9 +157,9 @@ function EthicsReportsPageContent() {
                 columns={[
                     {
                         key: 'id',
-                        header: 'Kod',
+                        header: 'Kayıt No',
                         align: 'left',
-                        render: (item: any) => <CodeBadge code={item.trackingCode || item.id}/>
+                        render: (item: any) => <CodeBadge code={item.recordNo || '-'}/>
                     },
                     {
                         key: 'type',

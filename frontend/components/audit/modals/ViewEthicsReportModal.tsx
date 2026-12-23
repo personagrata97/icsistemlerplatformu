@@ -30,7 +30,7 @@ interface EthicsReport {
     priority: 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük';
     description?: string;
     reporter?: string;
-    trackingCode?: string;
+    recordNo?: string;
     slaDeadline?: string;
     investigationOutcome?: string;
     closingSummary?: string;
@@ -69,28 +69,6 @@ const OUTCOME_OPTIONS = [
     { value: 'Kanıt Yetersiz', label: 'Kanıt Yetersiz', requiresAudit: false },
     { value: 'Takipsiz Bırakıldı', label: 'Takipsiz Bırakıldı (Kişi Ayrıldı vb.)', requiresAudit: false },
 ];
-
-// Helper to fix filename encoding issues (Latin1 to UTF8)
-const fixFileName = (name: string) => {
-    try {
-        if (!name) return '';
-        // Common Turkish character repairs
-        return name
-            .replace(/Ã¼/g, 'ü').replace(/Ã§/g, 'ç').replace(/Ã¶/g, 'ö').replace(/Ä±/g, 'ı').replace(/ÄŸ/g, 'ğ').replace(/ÅŸ/g, 'ş').replace(/Ã‡/g, 'Ç').replace(/Ã–/g, 'Ö').replace(/Ä°/g, 'İ').replace(/Ä/g, 'Ğ').replace(/Å/g, 'Ş').replace(/Ãœ/g, 'Ü') // UTF-8 misinterpretation
-            .replace(/ÅŸ/g, 'ş')
-            .replace(/Ã…Å¸/g, 'ş')
-            .replace(/PaydaÅŸ/g, 'Paydaş')
-            .replace(/Payda\?/g, 'Paydaş')
-            .replace(/PaydaÅ\?/g, 'Paydaş')
-            .replace(/Payda\?\?/g, 'Paydaş')
-            // Clean up potentially corrupted suffixes or double chars if they exist in source
-            .replace(/Paydaşş/g, 'Paydaş')
-            .replace(/\uFFFD/g, '') // Remove Replacement Character
-            .replace(/☒/g, '') // Remove box symbol if literal
-            .replace(/[^\x20-\x7E\u00A0-\u00FF\u0100-\u017F\u0180-\u024F]/g, '') // Remove non-printable / weird controls, keeping extended latin
-            ;
-    } catch (e) { return name; }
-};
 
 export default function ViewEthicsReportModal({
     isOpen,
@@ -357,8 +335,8 @@ export default function ViewEthicsReportModal({
                             }[report.type] || report.type}
                         </span>
                     </div>
-                    {report.trackingCode && (
-                        <span className="text-xs text-gray-400 tabular-nums pl-11">Takip Kodu: {report.trackingCode}</span>
+                    {report.recordNo && (
+                        <span className="text-xs text-gray-400 tabular-nums pl-11">Kayıt No: {report.recordNo}</span>
                     )}
                 </div>
             }
@@ -709,8 +687,7 @@ export default function ViewEthicsReportModal({
                         {(fullReport?.evidences?.length > 0) && (
                             <div className="mb-4 animate-in slide-in-from-bottom-2 duration-300">
                                 <EvidenceList 
-                                    evidences={fullReport.evidences} 
-                                    trackingCode={report?.trackingCode} 
+                                    evidences={fullReport.evidences}
                                 />
                             </div>
                         )}

@@ -111,7 +111,7 @@ export default function CreateEthicsReportModal({
                     <div className="space-y-2">
                         <h3 className="text-xl font-bold text-gray-900">Bildirim Sisteme Kaydedildi</h3>
                         <p className="text-gray-500 max-w-sm">
-                            Manuel bildirim başarıyla oluşturulmuştur. Takip kodu aşağıdadır:
+                            Bildirim sahibi sürecini aşağıdaki takip koduyla izleyebilir.
                         </p>
                     </div>
                     <div className="p-4 bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl w-full max-w-xs transition-all hover:border-primary/30">
@@ -120,7 +120,7 @@ export default function CreateEthicsReportModal({
                     </div>
                     <p className="text-xs text-amber-600 font-medium bg-amber-50 p-3 rounded-xl border border-amber-100 flex gap-2 items-center">
                         <AlertCircle size={14} />
-                        Bu kod ile bildirim takibi yapılabilir. Sorumlu kişi ataması yaparak süreci başlatabilirsiniz.
+                        Kodu şimdi bildirim sahibine iletin; güvenlik nedeniyle bir daha gösterilmez.
                     </p>
                 </div>
             ) : (

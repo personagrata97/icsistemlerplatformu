@@ -86,7 +86,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/educations | AUDIT:VIEW |  |
 | GET /audit/ethics | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /audit/ethics/:id/history | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
-| GET /audit/ethics/query/:code | Herkese açık |  |
+| GET /audit/ethics/query | Herkese açık |  |
 | GET /audit/ethics/stats | ETHICS:VIEW_ALL |  |
 | GET /audit/evidence/chain/:bulguId | AUDIT:VIEW |  |
 | GET /audit/evidence/entity | AUDIT:VIEW |  |
@@ -280,8 +280,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/ethics/:id/message | ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/:id/notes | ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/:id/status | ETHICS:INVESTIGATE |  |
-| POST /audit/ethics/query/:code/evidence | Herkese açık |  |
-| POST /audit/ethics/query/:code/message | Herkese açık |  |
+| POST /audit/ethics/query/evidence | Herkese açık |  |
+| POST /audit/ethics/query/message | Herkese açık |  |
 | POST /audit/evidence | AUDIT:EDIT |  |
 | POST /audit/evidence/:id/invalidate | AUDIT:FINDING_SUPERVISE |  |
 | POST /audit/evidence/:id/verify | AUDIT:FINDING_SUPERVISE |  |

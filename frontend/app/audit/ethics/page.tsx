@@ -41,7 +41,7 @@ interface EthicsReport {
     priority: 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük';
     description?: string;
     reporter?: string;
-    trackingCode?: string;
+    recordNo?: string;
     slaDeadline?: string;
     created_at?: string;
     assignee?: { id: string; displayName: string; title?: string };
@@ -115,7 +115,7 @@ function EthicsPageContent() {
 
     useEffect(() => {
         if (linkedId && items.length > 0) {
-            const linkedReport = items.find(item => item.id === linkedId || item.trackingCode === linkedId);
+            const linkedReport = items.find(item => item.id === linkedId || item.recordNo === linkedId);
             if (linkedReport) {
                 // Determine if we should switch to list view or just open modal
                 // Let's just open the modal, user can see background
@@ -354,7 +354,7 @@ function EthicsPageContent() {
                         showExportButton={true}
                         onExportClick={() => {
                             const rows = items.map((item) => ({
-                                'Takip Kodu': item.trackingCode || '-',
+                                'Kayıt No': item.recordNo || '-',
                                 'Başlık': item.title || '-',
                                 'Tür': TYPE_MAP[item.type] || item.type || '-',
                                 'Kaynak': SOURCE_MAP[item.source] || item.source || '-',
@@ -417,7 +417,7 @@ function EthicsPageContent() {
                                         </div>
                                         <div className="flex flex-col">
                                             <span className="text-gray-900 font-semibold line-clamp-1">{TYPE_MAP[item.type] || item.type}</span>
-                                            <span className="text-[10px] text-gray-400 tabular-nums tracking-tighter uppercase">{item.trackingCode || 'NO-CODE'}</span>
+                                            <span className="text-[10px] text-gray-400 tabular-nums tracking-tighter uppercase">{item.recordNo || '-'}</span>
                                         </div>
                                     </div>
                                 )

@@ -35,14 +35,14 @@ describe('EmailService', () => {
         'Subject',
         'Content',
         'msg-id-123',
-        'TC-456'
+        'ETK-2026-0001'
       );
 
       expect(result).toBe(true);
       expect(mockMailerService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
           to: 'test@example.com',
-          subject: 'Re: [ETİK-TC-456] Subject',
+          subject: 'Re: [ETK-2026-0001] Subject',
           headers: {
             'In-Reply-To': 'msg-id-123',
             'References': 'msg-id-123',
@@ -64,7 +64,7 @@ describe('EmailService', () => {
       expect(result).toBe(true);
       expect(mockMailerService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
-          subject: '[ETİK-TC-1] Bildiriminiz Alındı',
+          subject: 'Bildiriminiz alındı',
           to: 'user@test.com'
         })
       );

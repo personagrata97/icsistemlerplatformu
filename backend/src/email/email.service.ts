@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 
+const etikAdresi = () => `${process.env.FRONTEND_URL || 'http://localhost:3010'}/ethics`;
+
 @Injectable()
 export class EmailService {
     private readonly logger = new Logger(EmailService.name);
@@ -30,11 +32,11 @@ export class EmailService {
         subject: string,
         content: string,
         inReplyTo?: string,
-        trackingCode?: string
+        kayitNo?: string
     ): Promise<boolean> {
         try {
             const safeSubject = this.sanitizeHeader(subject);
-            const safeCode = trackingCode ? this.sanitizeHeader(trackingCode) : undefined;
+            const safeCode = kayitNo ? this.sanitizeHeader(kayitNo) : undefined;
             const headers: Record<string, string> = {};
             if (inReplyTo) {
                 const safeReplyTo = this.sanitizeHeader(inReplyTo);
@@ -45,7 +47,7 @@ export class EmailService {
             await this.mailerService.sendMail({
                 to: this.sanitizeHeader(to),
                 subject: safeCode
-                    ? `Re: [ETİK-${safeCode}] ${safeSubject}`
+                    ? `Re: [${safeCode}] ${safeSubject}`
                     : `Re: ${safeSubject}`,
                 text: this.generatePlainTextEmail(content, safeCode),
                 html: this.generateHtmlEmail(content, safeCode),
@@ -69,7 +71,7 @@ export class EmailService {
         try {
             await this.mailerService.sendMail({
                 to,
-                subject: `[ETİK-${trackingCode}] Bildiriminiz Alındı`,
+                subject: 'Bildiriminiz alındı',
                 html: this.generateReceiptHtml(trackingCode),
                 text: this.generateReceiptText(trackingCode),
             });
@@ -249,13 +251,13 @@ Lütfen gerekli hazırlık çalışmalarını ve dokümantasyon hazırlıkların
         }
     }
 
-    private generateHtmlEmail(content: string, trackingCode?: string): string {
-        const safeCode = trackingCode ? this.escapeHtml(trackingCode) : '';
+    private generateHtmlEmail(content: string, kayitNo?: string): string {
+        const safeCode = kayitNo ? this.escapeHtml(kayitNo) : '';
         return `
             <div style="font-family: 'Segoe UI', Tahoma, sans-serif; padding: 20px; max-width: 600px;">
                 <div style="background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%); padding: 20px; border-radius: 10px 10px 0 0;">
                     <h2 style="color: white; margin: 0;">Emlak Katılım Etik Hattı</h2>
-                    ${safeCode ? `<p style="color: #93c5fd; margin: 5px 0 0 0; font-size: 12px;">Takip Kodu: ${safeCode}</p>` : ''}
+                    ${safeCode ? `<p style="color: #93c5fd; margin: 5px 0 0 0; font-size: 12px;">Kayıt no: ${safeCode}</p>` : ''}
                 </div>
                 <div style="background: #f8fafc; padding: 20px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 10px 10px;">
                     <div style="white-space: pre-wrap; color: #374151; line-height: 1.6;">
@@ -264,24 +266,24 @@ Lütfen gerekli hazırlık çalışmalarını ve dokümantasyon hazırlıkların
                     <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                     <p style="color: #6b7280; font-size: 12px; margin: 0;">
                         Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Bildirim Hattı sistemi tarafından gönderilmiştir.
-                        ${safeCode ? `<br>Bildirimi takip etmek için takip kodunuzu kullanabilirsiniz: <strong>${safeCode}</strong>` : ''}
+                        <br>Bildiriminizi, size verilen takip koduyla <a href="${etikAdresi()}">etik hat sayfasından</a> izleyebilir ve yanıtlayabilirsiniz.
                     </p>
                 </div>
             </div>
         `;
     }
 
-    private generatePlainTextEmail(content: string, trackingCode?: string): string {
+    private generatePlainTextEmail(content: string, kayitNo?: string): string {
         return `
 EMLAK KATILIM ETİK HATTI
-${trackingCode ? `Takip Kodu: ${trackingCode}` : ''}
+${kayitNo ? `Kayıt no: ${kayitNo}` : ''}
 ${'─'.repeat(40)}
 
 ${content}
 
 ${'─'.repeat(40)}
 Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Bildirim Hattı sistemi tarafından gönderilmiştir.
-${trackingCode ? `Bildirimi takip etmek için takip kodunuzu kullanabilirsiniz: ${trackingCode}` : ''}
+Bildiriminizi, size verilen takip koduyla ${etikAdresi()} adresinden izleyebilir ve yanıtlayabilirsiniz.
         `.trim();
     }
 
@@ -303,7 +305,7 @@ ${trackingCode ? `Bildirimi takip etmek için takip kodunuzu kullanabilirsiniz: 
                     </div>
                     <p style="color: #374151; font-size: 14px;">
                         Bu kodu saklayınız. Bildirimin durumunu 
-                        <a href="${process.env.FRONTEND_URL || 'http://localhost:3010'}/audit/ethics/submit" style="color: #059669;">
+                        <a href="${etikAdresi()}" style="color: #059669;">
                             buradan
                         </a> 
                         takip edebilirsiniz.
@@ -328,7 +330,7 @@ Etik bildirimi sisteme başarıyla kaydedilmiştir.
 TAKİP KODUNUZ: ${trackingCode}
 
 Bu kodu saklayınız. Bildirimin durumunu takip etmek için 
-${process.env.FRONTEND_URL || 'http://localhost:3010'}/ethics 
+${etikAdresi()} 
 adresini ziyaret edebilirsiniz.
 
 ${'─'.repeat(40)}

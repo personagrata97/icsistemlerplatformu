@@ -1,3 +1,4 @@
+import { sifreCoz, SIFRE_COZULEMEDI } from '../common/field-crypto';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import * as crypto from 'crypto';
@@ -14,8 +15,6 @@ const HIGH_RISK_COUNTRIES = new Set(['IR', 'KP', 'MM', 'SY', 'AF', 'YE', 'LY', '
 @Injectable()
 export class SanctionService {
     private readonly logger = new Logger(SanctionService.name);
-    private cachedDerivedKey: Buffer | null = null;
-    private cachedGcmKey: Buffer | null = null;
 
     constructor(
         private prisma: PrismaService,
@@ -23,72 +22,10 @@ export class SanctionService {
         private auditLogService: AuditLogService,
     ) {}
 
-    private getEncryptionKey(): string {
-        const key = process.env.ENCRYPTION_KEY;
-        if (!key) {
-            if (process.env.NODE_ENV === 'production') {
-                this.logger.error('KRİTİK GÜVENLİK ENGELİ: ENCRYPTION_KEY ortam değişkeni eksik!');
-                throw new Error('KRİTİK GÜVENLİK ENGELİ: Production ortamında ENCRYPTION_KEY ortam değişkeni tanımlı değildir!');
-            }
-            return 'icsistemler-platformu-secure-key-1234567890';
-        }
-        return key;
-    }
-
-    private getDerivedKey(): Buffer {
-        if (!this.cachedDerivedKey) {
-            this.cachedDerivedKey = crypto.scryptSync(this.getEncryptionKey(), 'salt', 32);
-        }
-        return this.cachedDerivedKey;
-    }
-
-    private getDerivedKeyGcm(): Buffer {
-        if (!this.cachedGcmKey) {
-            const salt = process.env.ENCRYPTION_SALT || 'icsistemler-platformu-kdf-salt-v2';
-            this.cachedGcmKey = crypto.scryptSync(this.getEncryptionKey(), salt, 32);
-        }
-        return this.cachedGcmKey;
-    }
-
-    private decrypt(text: string | null | undefined): string | null {
-        if (!text) return null;
-        if (!text.includes(':')) return text;
-        try {
-            if (text.startsWith('gcm:')) {
-                const [, ivHex, tagHex, encryptedHex] = text.split(':');
-                if (!ivHex || !tagHex || encryptedHex === undefined) {
-                    throw new Error('Geçersiz GCM şifre biçimi');
-                }
-                const decipher = crypto.createDecipheriv(
-                    'aes-256-gcm',
-                    this.getDerivedKeyGcm(),
-                    Buffer.from(ivHex, 'hex')
-                );
-                decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-                let decrypted = decipher.update(Buffer.from(encryptedHex, 'hex'));
-                decrypted = Buffer.concat([decrypted, decipher.final()]);
-                return decrypted.toString('utf8');
-            }
-
-            // Eski AES-256-CBC formatıyla geriye dönük uyumluluk
-            const textParts = text.split(':');
-            const iv = Buffer.from(textParts.shift()!, 'hex');
-            const encryptedText = Buffer.from(textParts.join(':'), 'hex');
-            const key = this.getDerivedKey();
-            const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
-            let decrypted = decipher.update(encryptedText);
-            decrypted = Buffer.concat([decrypted, decipher.final()]);
-            return decrypted.toString('utf8');
-        } catch (e) {
-            this.logger.error('Sanction Deşifre hatası', e);
-            return '*** ŞİFRELİ VERİ (DEŞİFRE EDİLEMEDİ) ***';
-        }
-    }
-
     private decryptPlainOrNull(raw: string | null | undefined): string | null {
         if (!raw) return null;
-        const val = raw.includes(':') ? this.decrypt(raw) : raw;
-        if (!val || val.startsWith('*** ŞİFRELİ VERİ')) return null;
+        const val = sifreCoz(raw);
+        if (!val || val === SIFRE_COZULEMEDI) return null;
         return val.trim();
     }
 

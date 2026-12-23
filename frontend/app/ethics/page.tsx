@@ -26,7 +26,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import { EvidenceList, decodeFilename } from '@/components/audit/ethics/EvidenceList';
+import { EvidenceList } from '@/components/audit/ethics/EvidenceList';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 type PortalMode = 'landing' | 'submit' | 'query' | 'result';
@@ -81,6 +81,7 @@ export default function PublicEthicsPortalPage() {
     const [trackingResult, setTrackingResult] = useState<string | null>(null);
     const [queryCode, setQueryCode] = useState('');
     const [reportDetails, setReportDetails] = useState<any>(null);
+    const [sorgulananKod, setSorgulananKod] = useState('');
     const [chatFile, setChatFile] = useState<FileList | null>(null);
     const [formFiles, setFormFiles] = useState<FileList | null>(null);
     const [copied, setCopied] = useState(false);
@@ -154,7 +155,7 @@ export default function PublicEthicsPortalPage() {
             };
 
             const res = await auditApi.createEthicsReport(payload);
-            const trackingCode = res?.trackingCode || 'KOD-HATA';
+            const trackingCode = res.trackingCode;
             setTrackingResult(trackingCode);
 
             // Sequentially upload selected formFiles
@@ -184,19 +185,19 @@ export default function PublicEthicsPortalPage() {
         setIsSending(true);
         try {
             if (message.trim()) {
-                await auditApi.addReporterMessage(reportDetails.trackingCode, message);
+                await auditApi.addReporterMessage(sorgulananKod, message);
             }
             if (chatFile && chatFile.length > 0) {
                 showToast('Ekler yükleniyor...', 'info');
                 for (let i = 0; i < chatFile.length; i++) {
-                    await auditApi.uploadEthicsEvidence(reportDetails.trackingCode, chatFile[i]);
+                    await auditApi.uploadEthicsEvidence(sorgulananKod, chatFile[i]);
                 }
             }
             showToast('Mesaj ve ekler başarıyla iletildi', 'success');
             setMessage('');
             setChatFile(null);
             setChatUploadKey(prev => prev + 1);
-            const updated = await auditApi.getEthicsReportByCode(reportDetails.trackingCode);
+            const updated = await auditApi.getEthicsReportByCode(sorgulananKod);
             setReportDetails(updated);
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Mesaj gönderilemedi'), 'error');
@@ -233,6 +234,7 @@ export default function PublicEthicsPortalPage() {
             const res = await auditApi.getEthicsReportByCode(queryCode);
             if (res) {
                 setReportDetails(res);
+                setSorgulananKod(queryCode.trim().toUpperCase());
                 setMode('result');
             } else {
                 showToast('Geçersiz takip kodu.', 'error');
@@ -563,7 +565,7 @@ export default function PublicEthicsPortalPage() {
                     action: 'EVIDENCE_UPLOADED',
                     date: getValidDate(ev.createdAt || ev.created_at || reportDetails.createdAt || reportDetails.created_at),
                     user: ev.uploadedBy ? 'MÜFETTİŞ' : reporterDisplayName,
-                    details: `Kanıt yüklendi: ${decodeFilename(ev.fileName)}`
+                    details: `Kanıt yüklendi: ${ev.fileName}`
                 });
             });
         }
@@ -596,8 +598,8 @@ export default function PublicEthicsPortalPage() {
                         rightContent={
                             <div className="flex items-center gap-4 flex-wrap sm:flex-nowrap">
                                 <div className="bg-white px-5 py-2.5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Takip No:</span>
-                                    <span className="text-primary tabular-nums font-black text-lg">{reportDetails.trackingCode}</span>
+                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Takip Kodu:</span>
+                                    <span className="text-primary tabular-nums font-black text-lg">{sorgulananKod}</span>
                                 </div>
                                 <div className="bg-primary text-white px-5 py-2.5 rounded-2xl text-[10px] font-black shadow-lg shadow-primary/20">
                                     {reportDetails.status || 'YENİ'}
@@ -778,7 +780,7 @@ export default function PublicEthicsPortalPage() {
                                             </div>
                                         </div>
 
-                                        <EvidenceList evidences={reportDetails.evidences || reportDetails.files} trackingCode={reportDetails.trackingCode} />
+                                        <EvidenceList evidences={reportDetails.evidences || reportDetails.files} takipKodu={sorgulananKod} />
                                     </div>
                                 )}
                             </div>

@@ -59,11 +59,16 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
   - Rol ve yetki değişiklikleri yetki adlarıyla, risk veri yüklemeleri dosya adı ve kayıt sayısıyla, senaryo hesaplamaları senaryo adlarıyla yazılır.
   - Yaptırım modülünün ayrı kayıt tablosu (`sanction_log`) kaldırıldı. Eski veritabanı `backend/scripts/veritabani-guncelle.js` ile güncellenir.
 - **G-15 (sağlık ucu):** Oturumsuz erişilen `/health` ve `/health/ready` yalnızca çalışma ve veritabanı durumunu söyler; yapılandırma, sürüm ya da kayıt sayısı vermez.
+- **E-02 ve G-19: Etik bildirimlerin gizliliği:**
+  - Takip kodunun kendisi saklanmaz, yalnızca geri döndürülemeyen özeti durur. Kod bildirim yapılırken bir kez gösterilir; kurum içinde bildirim kayıt numarasıyla (ETK-2026-0001) anılır.
+  - Kod adreste taşınmaz, `X-Takip-Kodu` başlığında gönderilir. Bildirim sahibinin istekleri oturum bilgisi içermez.
+  - Kimlik, açıklama, mesaj, inceleme notu, kapanış özeti ve disiplin ayrıntısı şifreli saklanır. Anonim bildirimde gönderilmiş kimlik bilgisi hiç yazılmaz.
+  - Atanan müfettiş çıkar çatışması beyanı vermeden bildirimde işlem yapamaz; denetim artık sunucudadır.
+  - Şifreleme tek yerdedir: `backend/src/common/field-crypto.ts` (AES-256-GCM; eski AES-256-CBC değerleri okur). `ENCRYPTION_KEY` ve `ENCRYPTION_SALT` kurulumdan sonra değiştirilmez; değişirse şifreli veriler ve takip kodları kullanılamaz.
 
 **Menü kuralı:** Bir sayfaya "menüde yok" demeden önce üst çubuk, sekmeler, sayfa içi bağlantılar ve git geçmişi taranır. Bilerek başka yerden açılan sayfa menüye eklenmez.
 
 **Açık kalanlar**
-- Etik: Müfettiş bildirimi takip koduyla görüyor; kodu bilen, bildirim sahibi adına mesaj yazabilir. Kurum içi ekranlarda ayrı bir kayıt numarası gösterilecek (E-02 ile).
 - Etik: E-01'den önce yazılmış işlem kayıtlarında IP özeti ve takip kodu durur; ekranda gizlenir. Teslimde boş veritabanıyla başlanmalıdır.
 - Risk: Verisi olmayan gösterge "Düşük" görünüyor; "Veri yok" olmalı.
 - T-06 ile çalışan akışa eklenecek kurallar (kaldırılan kopyada vardı, `finding.service.ts` içinde yok): onaya gönderirken kök neden ve öneri zorunlu; mutabık kalınmadıysa gerekçe zorunlu; iptalde kapanış notu zorunlu; tekerrürde önceki bulgu ve açıklama zorunlu; bulgu kodu çakışırsa yeniden deneme.

@@ -1,4 +1,5 @@
-import { Controller, Get, Param, Query, Res, UseGuards, Request, NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
+import { takipKoduOzeti } from '../audit/ethics-code.util';
+import { Controller, Get, Headers, Param, Res, UseGuards, Request, NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
 import { yetkiliMi } from '../auth/permission.util';
 import { gorulebilirBulgu, gorulebilirDenetim } from '../audit/audit-access.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -44,16 +45,16 @@ export class SecureFileController {
     @Get('ethics/:filename')
     async getEthicsFile(
         @Param('filename') filename: string,
-        @Query('trackingCode') trackingCode: string,
+        @Headers('x-takip-kodu') trackingCode: string,
         @Res({ passthrough: true }) res: Response
     ): Promise<StreamableFile> {
         if (!trackingCode) {
-            throw new ForbiddenException('Bu dosyaya erişim yetkiniz yok (Yetkili oturum veya geçerli Takip Kodu gereklidir).');
+            throw new ForbiddenException('Bu dosyayı açmak için takip kodu gerekir.');
         }
 
         const report = await this.prisma.ethicsReport.findUnique({
-            where: { trackingCode },
-            include: { evidences: true }
+            where: { trackingCode: takipKoduOzeti(trackingCode) },
+            select: { evidences: { where: { isInternal: false }, select: { fileUrl: true } } }
         });
 
         if (!report) {

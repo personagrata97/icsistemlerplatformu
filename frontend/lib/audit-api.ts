@@ -2326,10 +2326,11 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
+    // Bildirim sahibinin istekleri oturum bilgisi taşımaz; kurum içinden yapılan bildirim de kişiye bağlanamaz.
     createEthicsReport: async (data: any) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics`, {
             method: 'POST',
-            headers: getHeaders(),
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data),
         });
         return handleResponse(res);
@@ -2375,8 +2376,8 @@ export const auditApi = {
         return handleResponse(res);
     },
     getEthicsReportByCode: async (code: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/query/${code}`, {
-            headers: getHeaders()
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/query`, {
+            headers: { 'X-Takip-Kodu': code }
         });
         if (res.status === 404) return null;
         return handleResponse(res);
@@ -2384,16 +2385,17 @@ export const auditApi = {
     uploadEthicsEvidence: async (trackingCode: string, file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/query/${trackingCode}/evidence`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/query/evidence`, {
             method: 'POST',
+            headers: { 'X-Takip-Kodu': trackingCode },
             body: formData,
         });
         return handleResponse(res);
     },
     addReporterMessage: async (trackingCode: string, content: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/query/${trackingCode}/message`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/ethics/query/message`, {
             method: 'POST',
-            headers: getHeaders(),
+            headers: { 'Content-Type': 'application/json', 'X-Takip-Kodu': trackingCode },
             body: JSON.stringify({ content })
         });
         return handleResponse(res);

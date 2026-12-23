@@ -1,9 +1,8 @@
 'use client';
 
 import React from 'react';
+import { useToast } from '@/components/Toast';
 import { Paperclip, ChevronDown, FileText, Eye, Download } from 'lucide-react';
-import Tooltip from '@/components/ui/Tooltip';
-import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 
 interface EvidenceFile {
@@ -17,52 +16,12 @@ interface EvidenceFile {
 
 interface EvidenceListProps {
     evidences: EvidenceFile[];
-    trackingCode?: string;
+    /** Bildirim sahibinin ekranında verilir; kurum içinde oturum yetkisi yeterlidir. */
+    takipKodu?: string;
 }
 
-// Highly reliable decoder for Turkish/UTF-8 character encoding issues
-export const decodeFilename = (str: string): string => {
-    if (!str) return '';
-    
-    // First, let's try a direct UTF-8 byte conversion which handles almost all double-encoded cases
-    try {
-        const bytes = new Uint8Array(str.split('').map(c => c.charCodeAt(0)));
-        const decoded = new TextDecoder('utf-8').decode(bytes);
-        // If it successfully decodes and contains Turkish characters, return it
-        if (/[çÇğĞıİöÖşŞüÜ]/.test(decoded)) {
-            return decoded;
-        }
-    } catch (e) {}
-
-    // Fallback 1: Standard decodeURIComponent(escape(str))
-    try {
-        const decoded = decodeURIComponent(escape(str));
-        if (/[çÇğĞıİöÖşŞüÜ]/.test(decoded)) {
-            return decoded;
-        }
-    } catch (e) {}
-
-    // Fallback 2: Manual character map for common broken UTF-8/Latin1 representations
-    let temp = str;
-    const replacements: Record<string, string> = {
-        'Ã¼': 'ü', 'Ãœ': 'Ü',
-        'Ä±': 'ı', 'Ä°': 'İ',
-        'Ã¶': 'ö', 'Ã–': 'Ö',
-        'Ã§': 'ç', 'Ã‡': 'Ç',
-        'ÄŸ': 'ğ', 'Äž': 'Ğ',
-        'ÅŸ': 'ş', 'Åž': 'Ş',
-        'Å_': 'ş', 'Åz': 'Ş',
-        'Ã': 'ı',
-    };
-    
-    Object.entries(replacements).forEach(([bad, good]) => {
-        temp = temp.replace(new RegExp(bad, 'g'), good);
-    });
-    
-    return temp;
-};
-
-export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, trackingCode }) => {
+export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, takipKodu }) => {
+    const { showToast } = useToast();
     if (!evidences || evidences.length === 0) return null;
 
     return (
@@ -81,28 +40,21 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, trackingC
                     <ul className="space-y-3 pb-2">
                         {evidences.map((file, i) => {
                             const rawName = file.fileName || file.name || 'Bilinmeyen Dosya';
-                            const name = decodeFilename(rawName);
+                            const name = rawName;
                             const size = file.fileSize 
                                 ? `${(file.fileSize / 1024 / 1024).toFixed(2)} MB` 
                                 : (file.size || '-');
                             
                             const filename = file.fileUrl ? file.fileUrl.replace(/\\/g, '/').split('/').pop() : '';
                             
-                            // Build secure endpoint URL without leaking JWT in query string
-                            let endpointUrl = '';
-                            if (filename) {
-                                endpointUrl = `/api/v1/secure-files/ethics/${encodeURIComponent(filename)}`;
-                                if (trackingCode) {
-                                    endpointUrl += `?trackingCode=${encodeURIComponent(trackingCode)}`;
-                                }
-                            }
+                            const endpointUrl = filename ? `/api/v1/secure-files/ethics/${takipKodu ? '' : 'staff/'}${encodeURIComponent(filename)}` : '';
 
                             const openEvidenceBlob = async (mode: 'view' | 'download') => {
                                 if (!endpointUrl) return;
                                 try {
                                     const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
                                     const res = await fetch(endpointUrl, {
-                                        headers: token ? { Authorization: `Bearer ${token}` } : {}
+                                        headers: takipKodu ? { 'X-Takip-Kodu': takipKodu } : token ? { Authorization: `Bearer ${token}` } : {}
                                     });
                                     if (!res.ok) throw new Error('Kanıt dosyasına erişilemedi');
                                     const blob = await res.blob();
@@ -119,7 +71,8 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, trackingC
                                     }
                                     setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
                                 } catch (err) {
-                                    console.error('Ethics evidence open error:', err);
+                                    console.error('Kanıt dosyası açılamadı:', err);
+                                    showToast('Dosya açılamadı. Lütfen yeniden deneyin.', 'error');
                                 }
                             };
  

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, UseGuards, Request, Query, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Headers, UseGuards, Request, Query, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
@@ -21,6 +21,62 @@ export class EthicsController {
     async createReport(@Body() body: EtikBildirimDto) {
         const { trackingCode, status } = await this.ethicsService.createReport(body);
         return { trackingCode, status };
+    }
+
+    // Takip kodu adreste taşınmaz (sunucu ve vekil günlüklerine düşmesin diye), X-Takip-Kodu başlığında gelir.
+    @Public()
+    @Throttle({ default: { limit: 15, ttl: 60000 } })
+    @Get('query')
+    async queryByCode(@Headers('x-takip-kodu') code: string) {
+        return this.ethicsService.queryReportByCode(code);
+    }
+
+    @Public()
+    @Throttle({ default: { limit: 10, ttl: 60000 } })
+    @Post('query/message')
+    async reporterMessage(@Headers('x-takip-kodu') code: string, @Body('content') content: string) {
+        if (!content || !content.trim()) {
+            throw new BadRequestException('Mesaj içeriği boş olamaz.');
+        }
+        if (content.length > 2000) {
+            throw new BadRequestException('Mesaj içeriği maksimum 2000 karakter olabilir.');
+        }
+        return this.ethicsService.addMessage(await this.ethicsService.findIdByCode(code), content.trim(), null, true);
+    }
+
+    @Public()
+    @Throttle({ default: { limit: 10, ttl: 60000 } })
+    @Post('query/evidence')
+    @UseInterceptors(FileInterceptor('file', {
+        storage: diskStorage({
+            destination: './private_uploads/ethics', // Secure storage
+            filename: (req, file, cb) => {
+                const randomName = Array(32).fill(null).map(() => (Math.round(Math.random() * 16)).toString(16)).join('');
+                cb(null, `${randomName}${extname(file.originalname)}`);
+            }
+        }),
+        limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB Maksimum
+        fileFilter: (req, file, cb) => {
+            const allowed = [
+                'application/pdf',
+                'image/jpeg',
+                'image/png',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/vnd.ms-excel',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            ];
+            if (allowed.includes(file.mimetype)) {
+                cb(null, true);
+            } else {
+                cb(new BadRequestException('Yalnızca PDF, Word, Excel, JPG ve PNG dosyaları yüklenebilir.'), false);
+            }
+        }
+    }))
+    async uploadPublicEvidence(@Headers('x-takip-kodu') code: string, @UploadedFile() file: any) {
+        if (!file) throw new BadRequestException('Dosya seçin.');
+        const { fileName, fileSize } = await this.ethicsService.addEvidence(await this.ethicsService.findIdByCode(code), file);
+        return { fileName, fileSize };
     }
 
     @Get()
@@ -90,60 +146,5 @@ export class EthicsController {
     @RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED')
     async getHistory(@Param('id') id: string, @Request() req: any) {
         return this.ethicsService.getReportWithHistory(id, req.user);
-    }
-
-    @Public()
-    @Throttle({ default: { limit: 15, ttl: 60000 } })
-    @Get('query/:code')
-    async queryByCode(@Param('code') code: string) {
-        return this.ethicsService.queryReportByCode(code);
-    }
-
-    @Public()
-    @Throttle({ default: { limit: 10, ttl: 60000 } })
-    @Post('query/:code/message')
-    async reporterMessage(@Param('code') code: string, @Body('content') content: string) {
-        if (!content || !content.trim()) {
-            throw new BadRequestException('Mesaj içeriği boş olamaz.');
-        }
-        if (content.length > 2000) {
-            throw new BadRequestException('Mesaj içeriği maksimum 2000 karakter olabilir.');
-        }
-        return this.ethicsService.addMessage(await this.ethicsService.findIdByCode(code), content.trim(), null, true);
-    }
-
-    @Public()
-    @Throttle({ default: { limit: 10, ttl: 60000 } })
-    @Post('query/:code/evidence')
-    @UseInterceptors(FileInterceptor('file', {
-        storage: diskStorage({
-            destination: './private_uploads/ethics', // Secure storage
-            filename: (req, file, cb) => {
-                const randomName = Array(32).fill(null).map(() => (Math.round(Math.random() * 16)).toString(16)).join('');
-                cb(null, `${randomName}${extname(file.originalname)}`);
-            }
-        }),
-        limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB Maksimum
-        fileFilter: (req, file, cb) => {
-            const allowed = [
-                'application/pdf',
-                'image/jpeg',
-                'image/png',
-                'application/msword',
-                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                'application/vnd.ms-excel',
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            ];
-            if (allowed.includes(file.mimetype)) {
-                cb(null, true);
-            } else {
-                cb(new BadRequestException('Yalnızca PDF, Word, Excel, JPG ve PNG dosyaları yüklenebilir.'), false);
-            }
-        }
-    }))
-    async uploadPublicEvidence(@Param('code') code: string, @UploadedFile() file: any) {
-        if (!file) throw new BadRequestException('Dosya seçin.');
-        const { fileName, fileSize } = await this.ethicsService.addEvidence(await this.ethicsService.findIdByCode(code), file);
-        return { fileName, fileSize };
     }
 }

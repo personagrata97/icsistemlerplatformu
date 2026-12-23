@@ -183,7 +183,7 @@ server {
   - `.docx` HTML önizlemeleri hem sunucu hem istemci katmanında XSS sanitizasyonundan geçirilir.
 - **KVKK Maskeleme, AES-256 Şifreleme ve WORM Denetim İzi:**
   - `DataMaskingInterceptor` ile yetkisiz rollerde hassas PII alanları (`tckn`, `vkn`, `iban`, `telefon`, `eposta`, `adres`) maskelenir; `passwordHash` tüm rollerden koşulsuz temizlenir.
-  - Etik Hat hassas alanları **AES-256-CBC** (`ENCRYPTION_KEY`) ile şifrelenir.
+  - Etik Hat hassas alanları **AES-256-GCM** (`ENCRYPTION_KEY`, `ENCRYPTION_SALT`) ile şifrelenir.
   - `AuditLog` tablosu **SHA-256 hash zinciri** ve `delete`/`deleteMany` engeli ile gerçek WORM bütünlüğü sağlar; log kayıtlarında PII/token alanları otomatik sansürlenir.
 - **6361 Sayılı TFŞ 3 Dönemli Tahsisat Kural Motoru:** `savings-allocation.calculator.ts` sözleşme tarihine ve noter çekiliş durumuna göre 150/180 gün bekleme ve %40/%45 asgari tasarruf oranlarını denetler.
 - **HTTP Güvenlik Başlıkları:** Helmet (CSP, HSTS, Referrer-Policy) ve katı `CORS_ORIGIN` beyaz listesi aktiftir; Dockerfile'larda TLS doğrulaması (`strict-ssl`) açıktır.

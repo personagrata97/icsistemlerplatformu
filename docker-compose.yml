@@ -42,6 +42,7 @@ services:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-icsistemler}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD zorunludur}@postgres:5432/${POSTGRES_DB:-icsistemler_db}?schema=public"
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET ortam degiskeni .env icinde tanimlanmalidir}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY ortam degiskeni .env icinde tanimlanmalidir}
+      ENCRYPTION_SALT: ${ENCRYPTION_SALT:-}
       LOG_SIGNING_KEY: ${LOG_SIGNING_KEY:?LOG_SIGNING_KEY ortam degiskeni .env icinde tanimlanmalidir}
       JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-15m}
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-7d}

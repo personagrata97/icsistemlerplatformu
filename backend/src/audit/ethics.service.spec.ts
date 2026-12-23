@@ -1,3 +1,7 @@
+import { sifrele, sifreCoz } from '../common/field-crypto';
+import { TAKIP_KODU_BICIMI, takipKoduOzeti } from './ethics-code.util';
+import { ROL } from '../auth/permission-catalog';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EthicsService } from './ethics.service';
@@ -13,6 +17,7 @@ describe('EthicsService Security & Encryption', () => {
             create: jest.fn(),
             findUnique: jest.fn(),
             findMany: jest.fn(),
+            findFirst: jest.fn(),
             update: jest.fn(),
             count: jest.fn(),
             groupBy: jest.fn(),
@@ -53,17 +58,6 @@ describe('EthicsService Security & Encryption', () => {
         expect(service).toBeDefined();
     });
 
-    it('should encrypt and decrypt sensitive reporter data securely', () => {
-        const plainText = 'Gizli İhbarcı Ahmet Yılmaz';
-        const encrypted = (service as any).encrypt(plainText);
-
-        expect(encrypted).not.toBe(plainText);
-        expect(encrypted).toContain(':');
-
-        const decrypted = (service as any).decrypt(encrypted);
-        expect(decrypted).toBe(plainText);
-    });
-
     it('should mask reporter email for public queries (KVKK Compliance)', () => {
         const masked = (service as any).maskEmail('ahmet.yilmaz@emlakkatilim.com.tr');
         expect(masked).toContain('@emlakkatilim.com.tr');
@@ -71,35 +65,43 @@ describe('EthicsService Security & Encryption', () => {
         expect(masked).toContain('*');
     });
 
-    it('should create ethics report with encrypted fields and tracking code', async () => {
-        mockPrisma.ethicsReport.findUnique.mockResolvedValue(null);
-        mockPrisma.ethicsReport.create.mockResolvedValue({
-            id: 'eth-1',
-            trackingCode: 'ABCD-1234-EFGH-5678',
-            type: 'Yolsuzluk',
-            status: 'Yeni',
-        });
+    const bildirim = { type: 'Yolsuzluk', name: 'Ali Can', email: 'ali@test.com', description: 'İlişkili taraf işlemi', priority: 'Yüksek' };
+    beforeEach(() => {
+        mockPrisma.ethicsReport.findFirst.mockResolvedValue({ recordNo: 'ETK-' + new Date().getFullYear() + '-0007' });
+        mockPrisma.ethicsReport.create.mockImplementation(async ({ data }: any) => ({ id: 'e1', ...data }));
+    });
 
-        const reportData = {
-            type: 'Yolsuzluk',
-            name: 'Ali Can',
-            email: 'ali@test.com',
-            description: 'İlişkili taraf işlemi ihlali',
-            priority: 'Yüksek',
-            anonymous: true,
-        };
+    it('bildirimi şifreli yazar; takip kodunun yalnızca özetini saklar, kodu bir kez döndürür', async () => {
+        const sonuc = await service.createReport({ ...bildirim, anonymous: false } as any);
+        const yazilan = mockPrisma.ethicsReport.create.mock.calls[0][0].data;
+        expect(sonuc.trackingCode).toMatch(TAKIP_KODU_BICIMI);
+        expect(JSON.stringify(yazilan)).not.toMatch(new RegExp(`${sonuc.trackingCode}|Ali Can|ali@test|İlişkili`));
+        expect(yazilan.trackingCode).toBe(takipKoduOzeti(` ${sonuc.trackingCode.toLowerCase().replace(/-/g, '')} `));
+        expect(sonuc.recordNo).toBe(`ETK-${new Date().getFullYear()}-0008`);
+        expect(sifreCoz(yazilan.description)).toBe('İlişkili taraf işlemi');
+        expect(mockEmail.sendReceiptConfirmation).toHaveBeenCalledWith('ali@test.com', sonuc.trackingCode);
+    });
 
-        const result = await service.createReport(reportData, null);
+    it('anonim bildirimde gönderilmiş kimlik bilgisini saklamaz, e-posta göndermez', async () => {
+        await service.createReport({ ...bildirim, anonymous: true } as any);
+        expect(mockPrisma.ethicsReport.create.mock.calls[0][0].data).toMatchObject({ name: null, email: null, phone: null });
+        expect(mockEmail.sendReceiptConfirmation).not.toHaveBeenCalled();
+    });
 
-        expect(result.id).toBe('eth-1');
-        expect(mockPrisma.ethicsReport.create).toHaveBeenCalled();
-        expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
-            expect.objectContaining({
-                data: expect.objectContaining({
-                    action: 'ETHICS_SUBMITTED',
-                })
-            })
-        );
+    it('kayıt numarası çakışırsa yeniden dener', async () => {
+        mockPrisma.ethicsReport.create.mockRejectedValueOnce({ code: 'P2002' });
+        await expect(service.createReport(bildirim as any)).resolves.toHaveProperty('id', 'e1');
+        expect(mockPrisma.ethicsReport.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('çıkar çatışması beyanı vermeyen müfettiş bildirimde işlem yapamaz; liste takip kodunu vermez', async () => {
+        const mufettis = rolKullanicisi(ROL.MUFETTIS, { id: 'u1' });
+        mockPrisma.ethicsReport.findUnique.mockResolvedValue({ assigneeId: 'u1', assigneeConflictDeclared: false, status: 'İnceleniyor' });
+        await expect(service.updateStatus('e1', 'Beklemede', mufettis)).rejects.toThrow('beyan');
+        await expect(service.addMessage('e1', 'Merhaba', mufettis)).rejects.toThrow('beyan');
+        mockPrisma.ethicsReport.findMany.mockResolvedValue([{ id: 'e1', recordNo: 'ETK-2026-0001', trackingCode: 'ozet', emailMessageId: 'm', name: sifrele('Ali') }]);
+        const { items }: any = await service.getReports({}, mufettis);
+        expect(items[0]).toEqual({ id: 'e1', recordNo: 'ETK-2026-0001', name: 'Ali' });
     });
 
     it('takip kodu sorgusu inceleme notunu, müfettişi ve kurum içi mesajı vermez', async () => {
@@ -107,7 +109,7 @@ describe('EthicsService Security & Encryption', () => {
             expect(select.internalNotes || select.assignee || select.closingSummary).toBeUndefined();
             expect(select.messages.where).toEqual({ isInternal: false });
             return {
-                id: 'e1', trackingCode: 'K', status: 'Yeni', description: 'metin', name: null, email: null, phone: null, created_at: 1, updated_at: 2,
+                id: 'e1', status: 'Yeni', description: 'metin', name: null, email: null, phone: null, created_at: 1, updated_at: 2,
                 messages: [{ id: 'm', content: 'Belge var mı?', senderId: 'u9', created_at: 3 }],
                 evidences: [{ id: 'k', fileName: 'a.pdf', fileUrl: 'private_uploads\\\\ethics\\\\x.pdf', created_at: 4 }],
             };
