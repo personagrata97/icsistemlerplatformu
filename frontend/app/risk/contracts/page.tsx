@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/lib/api-client';
@@ -337,8 +336,6 @@ function ContractsPageContent() {
 
 export default function ContractsPage() {
     return (
-        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <ContractsPageContent />
-        </RequireRole>
+        <ContractsPageContent />
     );
 }

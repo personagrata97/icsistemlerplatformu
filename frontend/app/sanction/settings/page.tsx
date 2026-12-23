@@ -1,7 +1,6 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
 import FormInput from '@/components/ui/FormInput';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState } from 'react';
@@ -150,7 +149,7 @@ function SanctionSettingsPageContent() {
                         width: '110px',
                         align: 'center',
                         render: (item: any) => (
-                            <Button size="sm" variant="secondary" leftIcon={<Edit3 size={14} />} onClick={() => handleEditParam(item)}>
+                            <Button yetki="SANCTION:PARAM_EDIT" size="sm" variant="secondary" leftIcon={<Edit3 size={14} />} onClick={() => handleEditParam(item)}>
                                 Değiştir
                             </Button>
                         )
@@ -214,8 +213,6 @@ function SanctionSettingsPageContent() {
 
 export default function SanctionSettingsPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <SanctionSettingsPageContent />
-        </RequireRole>
+        <SanctionSettingsPageContent />
     );
 }

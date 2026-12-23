@@ -29,22 +29,12 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
     canEdit = true
 }) => {
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
+    const { yetkili } = useAuth();
     const [programs, setPrograms] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
-    const isSupervisorRole =
-        hasRole('ADMIN') ||
-        hasRole('SUPER_ADMIN') ||
-        hasRole('AUDIT_SUPERVISOR') ||
-        hasRole('GOZETIM_SORUMLUSU') ||
-        hasRole('AUDIT_LEAD');
-    const isManagerRole =
-        hasRole('ADMIN') ||
-        hasRole('SUPER_ADMIN') ||
-        hasRole('AUDIT_MANAGER') ||
-        hasRole('KURUL_BASKANI') ||
-        hasRole('AUDIT_ADMIN');
+    const isSupervisorRole = yetkili('AUDIT:PROGRAM_SUPERVISE');
+    const isManagerRole = yetkili('AUDIT:PROGRAM_APPROVE');
 
     // Program Approval & Revision States
     const [revisionModalProgram, setRevisionModalProgram] = useState<any | null>(null);

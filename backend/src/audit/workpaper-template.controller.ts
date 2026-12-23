@@ -10,7 +10,7 @@ export class WorkpaperTemplateController {
     constructor(private readonly templateService: WorkpaperTemplateService) { }
 
     @Get()
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     findAll(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -26,31 +26,31 @@ export class WorkpaperTemplateController {
     }
 
     @Get(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     findOne(@Param('id') id: string) {
         return this.templateService.findOne(id);
     }
 
     @Post()
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     create(@Body() data: any) {
         return this.templateService.create(data);
     }
 
     @Put(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     update(@Param('id') id: string, @Body() data: any) {
         return this.templateService.update(id, data);
     }
 
     @Delete(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     remove(@Param('id') id: string) {
         return this.templateService.delete(id);
     }
 
     @Post('seed')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     seed() {
         return this.templateService.seedTemplates();
     }

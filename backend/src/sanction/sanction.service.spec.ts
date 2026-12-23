@@ -16,7 +16,7 @@ describe('SanctionService', () => {
 
     const mockNotificationService = {
         create: jest.fn().mockResolvedValue({}),
-        notifyByRole: jest.fn().mockResolvedValue(undefined),
+        notifyByPermission: jest.fn().mockResolvedValue(undefined),
         notifyByDepartment: jest.fn().mockResolvedValue(undefined),
     };
 

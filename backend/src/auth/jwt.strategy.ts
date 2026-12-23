@@ -65,6 +65,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             displayName: user.displayName,
             email: user.email,
             roles: roles,
+            roleNames: activeUserRoles.map(ur => ur.role.name),
             permissions: permissions,
             department: user.department,
             ipAddress: req?.ip || req?.connection?.remoteAddress || '127.0.0.1',

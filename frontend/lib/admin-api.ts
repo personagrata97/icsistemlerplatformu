@@ -81,18 +81,5 @@ export const adminApi = {
         });
         if (!res.ok) throw await parseApiError(res, 'Rol geri yüklenemedi.');
         return res.json();
-    },
-
-    async createAuditLog(data: { action: string; details: string; targetType?: string; targetId?: string }) {
-        try {
-            const res = await fetch(`${API_BASE_URL}/audit/logs`, {
-                method: 'POST',
-                headers: getHeaders(),
-                body: JSON.stringify(data),
-            });
-            if (!res.ok) console.warn('Denetim izi kaydedilemedi');
-        } catch (e) {
-            console.warn('Denetim izi kaydı başarısız (kritik değil):', e);
-        }
     }
 };

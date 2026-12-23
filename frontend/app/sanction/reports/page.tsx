@@ -1,7 +1,6 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -184,8 +183,6 @@ function SanctionReportsPageContent() {
 
 export default function SanctionReportsPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <SanctionReportsPageContent />
-        </RequireRole>
+        <SanctionReportsPageContent />
     );
 }

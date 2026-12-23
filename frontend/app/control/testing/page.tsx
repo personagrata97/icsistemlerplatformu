@@ -3,7 +3,6 @@ import PageHeader from '@/components/ui/PageHeader';
 
 import React from 'react';
 import ControlTestingSection from '@/components/control/ControlTestingSection';
-import RequireRole from '@/components/auth/RequireRole';
 
 function ControlTestingPageContent() {
     return (
@@ -16,8 +15,6 @@ function ControlTestingPageContent() {
 
 export default function ControlTestingPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'CONTROL_ADMIN', 'CONTROL_OFFICER', 'CONTROL_MANAGER', 'KONTROL_UZMANI', 'KONTROL_YONETICISI', 'SUPER_ADMIN']}>
-            <ControlTestingPageContent />
-        </RequireRole>
+        <ControlTestingPageContent />
     );
 }

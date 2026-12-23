@@ -1,6 +1,5 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -129,7 +128,7 @@ function MasakListPageContent() {
                     />
                 }
                 rightActions={
-                    <Button variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
+                    <Button yetki="SANCTION:LIST_UPDATE" variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
                         Resmî Gazete API Güncelle
                     </Button>
                 }
@@ -217,8 +216,6 @@ function MasakListPageContent() {
 
 export default function MasakListPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <MasakListPageContent />
-        </RequireRole>
+        <MasakListPageContent />
     );
 }

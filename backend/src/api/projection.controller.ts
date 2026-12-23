@@ -14,7 +14,7 @@ export class ProjectionController {
      * KPI için 6/12 aylık projeksiyon verileri
      */
     @Get('kpi')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getKpiProjections(@Query('kod') kpiCode: string) {
         // Son 12 aylık veriyi al
         const onikiAyOnce = new Date();

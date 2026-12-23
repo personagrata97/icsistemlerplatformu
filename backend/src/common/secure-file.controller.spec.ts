@@ -1,3 +1,5 @@
+import { ROL } from '../auth/permission-catalog';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SecureFileController } from './secure-file.controller';
 import { PrismaService } from '../common/prisma.service';
@@ -10,7 +12,10 @@ jest.mock('fs');
 
 describe('SecureFileController', () => {
   let controller: SecureFileController;
-  let prisma: PrismaService;
+  const prisma = {
+    audit: { count: jest.fn() }, finding: { count: jest.fn() }, evidence: { findFirst: jest.fn() },
+    ethicsReport: { count: jest.fn() }, independenceDeclaration: { count: jest.fn() },
+  };
 
   const mockResponse = {
     set: jest.fn().mockReturnThis(),
@@ -20,82 +25,64 @@ describe('SecureFileController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [SecureFileController],
       providers: [
-        { provide: PrismaService, useValue: {} },
+        { provide: PrismaService, useValue: prisma },
         { provide: AuditLogService, useValue: { createLog: jest.fn() } },
       ],
     }).compile();
 
     controller = module.get<SecureFileController>(SecureFileController);
-    prisma = module.get<PrismaService>(PrismaService);
     jest.clearAllMocks();
+    (fs.createReadStream as jest.Mock).mockReturnValue('stream');
   });
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
   });
 
-  describe('getEthicsFile', () => {
-    it('should serve ethics file for authorized ethics committee user', async () => {
-      (fs.existsSync as jest.Mock).mockReturnValue(true);
-      (fs.createReadStream as jest.Mock).mockReturnValue('stream');
+  describe('kayıt bazlı dosya erişimi', () => {
+    const istek = (rol: string) => ({ user: rolKullanicisi(rol, { id: 'u1' }) });
+    beforeEach(() => (fs.existsSync as jest.Mock).mockReturnValue(true));
 
-      const result = await controller.getEthicsFile('test.pdf', 'TR-CODE', mockResponse, { user: { id: 'u1', roles: ['ETIK_KURULU'] } });
-
-      expect(result).toBeInstanceOf(StreamableFile);
+    it('etik ekini kurul üyesine doğrudan, inceleyiciye yalnızca atandığı bildirimde verir', async () => {
+      await expect(controller.getEthicsFileAuthenticated('e.pdf', mockResponse, istek(ROL.ETIK_KURULU))).resolves.toBeInstanceOf(StreamableFile);
       expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'application/pdf' });
-    });
-  });
-
-  describe('IDOR Protected Methods', () => {
-    const mockUser = { id: 'u1', username: 'test' };
-    
-    it('getWorkpaperFile should throw if no user', async () => {
-      await expect(controller.getWorkpaperFile('a1', 'f1.png', mockResponse, {}))
-        .rejects.toThrow(ForbiddenException);
+      prisma.ethicsReport.count.mockResolvedValue(0);
+      await expect(controller.getEthicsFileAuthenticated('e.pdf', mockResponse, istek(ROL.MUFETTIS))).rejects.toThrow(ForbiddenException);
+      prisma.ethicsReport.count.mockResolvedValue(1);
+      await expect(controller.getEthicsFileAuthenticated('e.pdf', mockResponse, istek(ROL.MUFETTIS))).resolves.toBeInstanceOf(StreamableFile);
     });
 
-    it('getWorkpaperFile should serve if user present', async () => {
-        (fs.existsSync as jest.Mock).mockReturnValue(true);
-        const result = await controller.getWorkpaperFile('a1', 'f1.png', mockResponse, { user: mockUser });
-        expect(result).toBeInstanceOf(StreamableFile);
-        expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'image/png' });
+    it('çalışma kâğıdını ve denetim dosyasını yalnızca denetimi görebilene verir', async () => {
+      prisma.audit.count.mockResolvedValue(0);
+      await expect(controller.getWorkpaperFile('a1', 'f1.png', mockResponse, istek(ROL.MUFETTIS))).rejects.toThrow(ForbiddenException);
+      await expect(controller.getAuditReportFile('a1', 'f1.docx', mockResponse, istek(ROL.MUFETTIS))).rejects.toThrow(ForbiddenException);
+      prisma.audit.count.mockResolvedValue(1);
+      await expect(controller.getWorkpaperFile('a1', 'f1.png', mockResponse, istek(ROL.MUFETTIS))).resolves.toBeInstanceOf(StreamableFile);
+      expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'image/png' });
     });
 
-    it('getEvidenceFile should throw if no user', async () => {
-        await expect(controller.getEvidenceFile('f1.jpg', mockResponse, {}))
-          .rejects.toThrow(ForbiddenException);
-      });
-
-    it('getAuditReportFile should throw if no user', async () => {
-        await expect(controller.getAuditReportFile('a1', 'f1.docx', mockResponse, {}))
-          .rejects.toThrow(ForbiddenException);
-    });
-    
-    it('getIndependenceFile should throw if no user', async () => {
-        await expect(controller.getIndependenceFile('f1.xlsx', mockResponse, {}))
-          .rejects.toThrow(ForbiddenException);
+    it('bulgu kanıtını yalnızca bulguyu görebilene verir', async () => {
+      prisma.evidence.findFirst.mockResolvedValue({ kaynakTuru: 'BULGU', kaynakId: 'b1' });
+      prisma.finding.count.mockResolvedValue(0);
+      await expect(controller.getEvidenceFile('k.jpg', mockResponse, istek(ROL.MUFETTIS))).rejects.toThrow(ForbiddenException);
+      prisma.finding.count.mockResolvedValue(1);
+      await expect(controller.getEvidenceFile('k.jpg', mockResponse, istek(ROL.MUFETTIS))).resolves.toBeInstanceOf(StreamableFile);
     });
 
-    it('getWorkpaperFile should block unit-only users (IDOR)', async () => {
-        const unitUser = { id: 'u-unit', username: 'birim', roles: ['AUDIT_UNIT'] };
-        await expect(controller.getWorkpaperFile('a1', 'f1.png', mockResponse, { user: unitUser }))
-          .rejects.toThrow(ForbiddenException);
-    });
-
-    it('getIndependenceFile should block unit-only users (IDOR)', async () => {
-        const unitUser = { id: 'u-unit', username: 'birim', roles: ['BIRIM_KULLANICISI'] };
-        await expect(controller.getIndependenceFile('f1.xlsx', mockResponse, { user: unitUser }))
-          .rejects.toThrow(ForbiddenException);
+    it('beyan dosyasını sahibine ve inceleyen müdüre verir', async () => {
+      prisma.independenceDeclaration.count.mockResolvedValue(0);
+      await expect(controller.getIndependenceFile('b.pdf', mockResponse, istek(ROL.MUFETTIS))).rejects.toThrow(ForbiddenException);
+      await expect(controller.getIndependenceFile('b.pdf', mockResponse, istek(ROL.TEFTIS_MUDURU))).resolves.toBeInstanceOf(StreamableFile);
     });
   });
 
   describe('serveFile Logic', () => {
-    const ethicsUser = { user: { id: 'u1', roles: ['ETIK_KURULU'] } };
+    const ethicsUser = { user: rolKullanicisi(ROL.ETIK_KURULU) };
 
     it('should throw NotFoundException if file does not exist', async () => {
       (fs.existsSync as jest.Mock).mockReturnValue(false);
 
-      await expect(controller.getEthicsFile('missing.pdf', 'TR-CODE', mockResponse, ethicsUser))
+      await expect(controller.getEthicsFileAuthenticated('missing.pdf', mockResponse, ethicsUser))
         .rejects.toThrow(NotFoundException);
     });
 
@@ -106,13 +93,13 @@ describe('SecureFileController', () => {
             return true;
         });
 
-        const result = await controller.getEthicsFile('../../../etc/passwd', 'TR-CODE', mockResponse, ethicsUser);
+        const result = await controller.getEthicsFileAuthenticated('../../../etc/passwd', mockResponse, ethicsUser);
         expect(result).toBeInstanceOf(StreamableFile);
     });
 
     it('should set octet-stream for unknown extensions', async () => {
         (fs.existsSync as jest.Mock).mockReturnValue(true);
-        await controller.getEthicsFile('test.xyz', 'TR-CODE', mockResponse, ethicsUser);
+        await controller.getEthicsFileAuthenticated('test.xyz', mockResponse, ethicsUser);
         expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'application/octet-stream' });
     });
   });

@@ -1,6 +1,5 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
-import RequireRole from '@/components/auth/RequireRole';
 import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -269,6 +268,7 @@ function ControlRCSAPageContent() {
                 }
                 rightActions={
                     <Button
+                        yetki="CONTROL:CREATE"
                         variant="primary"
                         leftIcon={<Plus size={18} />}
                         onClick={() => setIsAddModalOpen(true)}
@@ -488,9 +488,9 @@ function ControlRCSAPageContent() {
                         <ModalFooter onCancel={() => setVerifyTarget(null)} cancelText="Kapat">
                             {verifyTarget.verificationResult !== 'Onaylandı' ? (
                                 <>
-                                    <Button variant="danger" leftIcon={<XCircle size={14} />} disabled={submitting} onClick={() => handleVerify('Reddedildi')}>Reddet</Button>
-                                    <Button variant="secondary" leftIcon={<RotateCcw size={14} />} disabled={submitting} onClick={() => handleVerify('Revize İste')}>Revize İste</Button>
-                                    <Button variant="primary" leftIcon={<CheckCircle2 size={14} />} disabled={submitting} onClick={() => handleVerify('Onaylandı')}>Onayla</Button>
+                                    <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="danger" leftIcon={<XCircle size={14} />} disabled={submitting} onClick={() => handleVerify('Reddedildi')}>Reddet</Button>
+                                    <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="secondary" leftIcon={<RotateCcw size={14} />} disabled={submitting} onClick={() => handleVerify('Revize İste')}>Revize İste</Button>
+                                    <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="primary" leftIcon={<CheckCircle2 size={14} />} disabled={submitting} onClick={() => handleVerify('Onaylandı')}>Onayla</Button>
                                 </>
                             ) : (
                                 <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
@@ -518,8 +518,6 @@ function ControlRCSAPageContent() {
 
 export default function ControlRCSAPage() {
     return (
-        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'KONTROL_YONETICISI', 'KONTROL_UZMANI', 'COMPLIANCE_ADMIN', 'ADMIN', 'SUPER_ADMIN']}>
-            <ControlRCSAPageContent />
-        </RequireRole>
+        <ControlRCSAPageContent />
     );
 }

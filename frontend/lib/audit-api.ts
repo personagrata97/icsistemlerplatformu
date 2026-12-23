@@ -2828,6 +2828,13 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
+    publishGovernanceDraft: async (id: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/governance/versions/${id}/publish`, {
+            method: 'POST',
+            headers: getHeaders(),
+        });
+        return handleResponse(res);
+    },
     rollbackGovernanceVersion: async (id: string) => {
         const res = await fetchWithTimeout(`${API_BASE_URL}/governance/versions/${id}/rollback`, {
             method: 'POST',

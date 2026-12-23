@@ -1,7 +1,6 @@
 'use client';
 import UnitBadge from '@/components/ui/UnitBadge';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Edit2, Trash2, Users, Award, ShieldCheck, Clock, Eye } from 'lucide-react';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -195,7 +194,7 @@ function ControlStaffPageContent() {
             } else {
                 const trMap: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', İ: 'i', ö: 'o', ş: 's', ü: 'u', Ç: 'c', Ğ: 'g', Ö: 'o', Ş: 's', Ü: 'u' };
                 const autoUsername = form.username.trim() || form.displayName.trim().split('').map((c) => trMap[c] || c).join('').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
-                await controlApi.createStaff({ ...payload, username: autoUsername, roleCode: 'CONTROL_OFFICER' });
+                await controlApi.createStaff({ ...payload, username: autoUsername, roleCode: 'IC_KONTROL_UZMANI' });
                 showToast(`Yeni İç Kontrol personeli (${form.displayName}) eklendi.`, 'success');
             }
             setIsAddModalOpen(false);
@@ -277,7 +276,7 @@ function ControlStaffPageContent() {
                     />
                 }
                 rightActions={
-                    <Button variant="primary" leftIcon={<Plus size={16} />} onClick={openAdd}>
+                    <Button yetki="CONTROL:STAFF_MANAGE" variant="primary" leftIcon={<Plus size={16} />} onClick={openAdd}>
                         Yeni Personel Ekle
                     </Button>
                 }
@@ -302,8 +301,8 @@ function ControlStaffPageContent() {
                         { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: ControlStaffMember) => (
                             <TableActions items={[
                                 { label: 'Detay', icon: Eye, onClick: () => setSelectedStaff(item) },
-                                { label: 'Düzenle', icon: Edit2, onClick: () => openEdit(item) },
-                                { label: 'Pasife Al', icon: Trash2, onClick: () => setDeleteConfirmId(item.id), variant: 'danger' as const },
+                                { yetki: 'CONTROL:STAFF_MANAGE', label: 'Düzenle', icon: Edit2, onClick: () => openEdit(item) },
+                                { yetki: 'CONTROL:STAFF_MANAGE', label: 'Pasife Al', icon: Trash2, onClick: () => setDeleteConfirmId(item.id), variant: 'danger' as const },
                             ]} />
                         ) },
                     ]}
@@ -398,8 +397,6 @@ function ControlStaffPageContent() {
 
 export default function ControlStaffPage() {
     return (
-        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'KONTROL_YONETICISI', 'KONTROL_UZMANI', 'COMPLIANCE_ADMIN', 'ADMIN', 'SUPER_ADMIN']}>
-            <ControlStaffPageContent />
-        </RequireRole>
+        <ControlStaffPageContent />
     );
 }

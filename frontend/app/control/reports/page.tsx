@@ -3,7 +3,6 @@ import { formatDate } from '@/lib/format-utils';
 import UnitBadge from '@/components/ui/UnitBadge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 import React, { useState, useEffect, useCallback } from 'react';
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -327,6 +326,7 @@ function ControlReportsPageContent() {
                     />
                 }
                 showAddButton
+                addYetki="DOCUMENT:MANAGE"
                 onAddClick={() => setIsAddModalOpen(true)}
                 addButtonText="Yeni Rapor Oluştur"
             />
@@ -387,7 +387,7 @@ function ControlReportsPageContent() {
                                         }
                                     },
                                     { label: 'Denetim Komitesine Gönder', icon: Send, onClick: () => handleSendToCommittee(item) },
-                                    ...(item.isPersistedDoc ? [{ label: 'Sil', icon: Trash2, onClick: () => setConfirmDeleteReport(item), variant: 'danger' as const }] : []),
+                                    ...(item.isPersistedDoc ? [{ yetki: 'DOCUMENT:DELETE' as const, label: 'Sil', icon: Trash2, onClick: () => setConfirmDeleteReport(item), variant: 'danger' as const }] : []),
                                 ]} />
                             )
                         }
@@ -516,8 +516,6 @@ function ControlReportsPageContent() {
 
 export default function ControlReportsPage() {
     return (
-        <RequireRole allowedRoles={['DENETCI', 'GOZETIM_SORUMLUSU', 'KONTROL_YONETICISI', 'COMPLIANCE_ADMIN', 'ADMIN', 'SUPER_ADMIN']}>
-            <ControlReportsPageContent />
-        </RequireRole>
+        <ControlReportsPageContent />
     );
 }

@@ -23,6 +23,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { parsePaginationParams, buildPaginatedResponse } from '../common/pagination.util';
+import { yetkisiOlan } from '../auth/permission.util';
+import { ROL } from '../auth/permission-catalog';
 
 const ALLOWED_LIMIT_SORT_FIELDS = new Set(['kpi_kodu', 'seviye', 'esik_deger', 'karsilastirma', 'created_at']);
 
@@ -47,7 +49,7 @@ export class RiskController {
      * Belirli bir senaryo için risk özetini döner
      */
     @Get('summary')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getRiskSummary(@Query('senaryo') senaryo: string = 'BAZ') {
         const ozet = await this.scenarioEngine.getScenarioSummary(senaryo);
         return {
@@ -61,7 +63,7 @@ export class RiskController {
      * Tüm senaryoları çalıştırır ve sonuçları kaydeder
      */
     @Get('run')
-    @RequirePermissions({ module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'CREATE' })
+    @RequirePermissions('RISK:CALCULATE')
     async runAllScenarios() {
         const result = await this.scenarioEngine.runAllScenarios();
 
@@ -89,7 +91,7 @@ export class RiskController {
      * Akıllı Excel Yükleme ve Validasyon Endpoint'i
      */
     @Post('upload-excel')
-    @RequirePermissions({ module: 'RISK', action: 'CREATE' }, { module: 'RISK', action: 'EDIT' })
+    @RequirePermissions('RISK:DATA_UPLOAD')
     @UseInterceptors(FileInterceptor('file', {
         limits: { fileSize: 50 * 1024 * 1024 },
         fileFilter: (req: any, file: any, callback: any) => {
@@ -265,7 +267,7 @@ export class RiskController {
      * BDDK Haftalık LYO Cetveli
      */
     @Get('bddk-export/lyo')
-    @RequirePermissions({ module: 'RISK', action: 'EXPORT' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:EXPORT')
     async getBddkLyoExport() {
         return this.bddkService.generateWeeklyLiquidityReport();
     }
@@ -275,7 +277,7 @@ export class RiskController {
      * BDDK Aylık NPL Cetveli
      */
     @Get('bddk-export/npl')
-    @RequirePermissions({ module: 'RISK', action: 'EXPORT' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:EXPORT')
     async getBddkNplExport() {
         return this.bddkService.generateMonthlyNplReport();
     }
@@ -364,7 +366,7 @@ export class RiskController {
     }
 
     @Get('liquidity-positions')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getLiquidityPositions(@Query('days') days?: string) {
         const requestedTake = Math.min(Math.max(parseInt(days || '30', 10) || 30, 1), 365);
         const rows = await this.prisma.likiditePozisyonu.findMany({
@@ -381,7 +383,7 @@ export class RiskController {
     }
 
     @Post('liquidity-positions')
-    @RequirePermissions({ module: 'RISK', action: 'CREATE' }, { module: 'RISK', action: 'EDIT' })
+    @RequirePermissions('RISK:DATA_UPLOAD')
     async saveLiquidityPosition(@Body() body: any, @Request() req?: any) {
         const dateRaw = String(body?.tarih || '').trim().slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) {
@@ -438,7 +440,7 @@ export class RiskController {
     }
 
     @Delete('liquidity-positions/:id')
-    @RequirePermissions({ module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'DELETE' }, { module: 'RISK', action: 'APPROVE' })
+    @RequirePermissions('RISK:DATA_UPLOAD')
     async deleteLiquidityPosition(@Param('id') id: string, @Request() req?: any) {
         const existing = await this.prisma.likiditePozisyonu.findUnique({ where: { id } });
         if (!existing) throw new NotFoundException('Likidite pozisyonu bulunamadı.');
@@ -464,7 +466,7 @@ export class RiskController {
     // ─── GERÇEK TFŞ BİLANÇO / ÖZ KAYNAK & ÇOKLU STRES KARŞILAŞTIRMA ─────
 
     @Get('balance-sheet')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getBalanceSheet() {
         const [latestRow, historyRow, latestLyoRows, activeContractsCount] = await Promise.all([
             this.prisma.auditParameter.findUnique({ where: { code: BALANCE_SHEET_PARAM_CODE } }),
@@ -520,7 +522,7 @@ export class RiskController {
     }
 
     @Post('balance-sheet')
-    @RequirePermissions({ module: 'RISK', action: 'CREATE' }, { module: 'RISK', action: 'EDIT' })
+    @RequirePermissions('RISK:DATA_UPLOAD')
     async saveBalanceSheet(@Body() body: any, @Request() req?: any) {
         const dateRaw = String(body?.donemTarihi || new Date().toISOString().split('T')[0]).trim().slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) {
@@ -611,7 +613,7 @@ export class RiskController {
     }
 
     @Get('scenarios/compare')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async compareStressScenarios() {
         if (!this.riskEngine) {
             return { scenarios: [], rows: [], bilanco_kaynagi: 'LIKIDITE_FALLBACK' };
@@ -662,7 +664,7 @@ export class RiskController {
      * Risk limit listesini döner
      */
     @Get('limits')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getLimits(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -694,7 +696,7 @@ export class RiskController {
      * Belirli limit eşik değerlerini günceller (girdi doğrulama + WORM AuditLog)
      */
     @Post('limits')
-    @RequirePermissions({ module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'APPROVE' })
+    @RequirePermissions('RISK:LIMIT_EDIT')
     async updateLimit(@Body() body: { id: string; esik_deger: number }, @Request() req?: any) {
         const { id, esik_deger } = body || {};
         if (!id || typeof id !== 'string') {
@@ -727,22 +729,14 @@ export class RiskController {
 
     // ─── RİSK YÖNETİMİ KADROSU (TEFTİŞ MODÜLÜNDEN BAĞIMSIZ) ──────────
     @Get('staff')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getRiskStaff() {
         const users = await this.prisma.user.findMany({
             where: {
                 isDeleted: false,
                 OR: [
                     { department: { contains: 'Risk' } },
-                    {
-                        roles: {
-                            some: {
-                                role: {
-                                    code: { in: ['RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'RISK_VIEWER', 'RISK_YONETICISI', 'RISK_UZMANI'] }
-                                }
-                            }
-                        }
-                    }
+                    yetkisiOlan('RISK:VIEW')
                 ]
             },
             select: {
@@ -781,10 +775,12 @@ export class RiskController {
     }
 
     @Post('staff')
-    @RequirePermissions({ module: 'RISK', action: 'APPROVE' }, { module: 'RISK', action: 'EDIT' })
+    @RequirePermissions('RISK:STAFF_MANAGE')
     async createRiskStaff(@Body() body: any, @Request() req?: any) {
         const displayName = (body.displayName || body.name || '').trim();
         if (!displayName) throw new BadRequestException('Ad Soyad zorunludur.');
+        const rolKodu = body.roleCode || ROL.RISK_UZMANI;
+        if (![ROL.RISK_UZMANI, ROL.RISK_YONETICISI, ROL.RISK_IZLEYICI].includes(rolKodu)) throw new BadRequestException('Seçilen rol risk yönetimi kadrosuna verilemez.');
         const trMap: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', İ: 'i', ö: 'o', ş: 's', ü: 'u', Ç: 'c', Ğ: 'g', Ö: 'o', Ş: 's', Ü: 'u' };
         const baseUsername = (body.username || displayName)
             .split('')
@@ -811,7 +807,7 @@ export class RiskController {
             }
         });
 
-        const role = await this.prisma.role.findFirst({ where: { code: { in: [body.roleCode || 'RISK_ANALYST', 'RISK_ANALYST', 'RISK_MANAGER'] } } });
+        const role = await this.prisma.role.findUnique({ where: { code: rolKodu } });
         if (role) {
             await this.prisma.userRole.create({ data: { userId: created.id, roleId: role.id } }).catch(() => {});
         }
@@ -827,7 +823,7 @@ export class RiskController {
     }
 
     @Put('staff/:id')
-    @RequirePermissions({ module: 'RISK', action: 'APPROVE' }, { module: 'RISK', action: 'EDIT' })
+    @RequirePermissions('RISK:STAFF_MANAGE')
     async updateRiskStaff(@Param('id') id: string, @Body() body: any, @Request() req?: any) {
         const user = await this.prisma.user.findUnique({ where: { id } });
         if (!user || user.isDeleted) throw new NotFoundException('Personel bulunamadı.');
@@ -857,7 +853,7 @@ export class RiskController {
 
     // ─── RİSK İŞLEM LOGLARI (TEFTİŞ /audit/logs BAĞIMSIZ) ────────────
     @Get('logs')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:LOG_VIEW')
     async getRiskLogs(@Query('limit') limit?: string) {
         const take = Math.min(Math.max(parseInt(limit || '100', 10) || 100, 1), 500);
         const items = await this.prisma.auditLog.findMany({
@@ -875,7 +871,7 @@ export class RiskController {
     }
 
     @Post('logs')
-    @RequirePermissions({ module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'CREATE' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async createRiskLog(@Body() body: { action: string; details: string; targetType?: string; targetId?: string }, @Request() req?: any) {
         const actor = req?.user?.displayName || req?.user?.username || req?.user?.id || 'Risk Kullanıcısı';
         return this.auditLogService.createLog({
@@ -889,7 +885,7 @@ export class RiskController {
 
     // ─── RİSK ÇÖP KUTUSU (GERÇEK ARŞİV / KAPALI KAYITLAR) ─────────────
     @Get('trash')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:DELETE')
     async getRiskTrash() {
         const archivedAlerts = await this.prisma.uyari.findMany({
             where: { durum: 'ARCHIVED' },
@@ -909,7 +905,7 @@ export class RiskController {
     }
 
     @Post('trash/:entityType/:id/restore')
-    @RequirePermissions({ module: 'RISK', action: 'APPROVE' }, { module: 'RISK', action: 'EDIT' })
+    @RequirePermissions('RISK:DELETE')
     async restoreRiskTrash(@Param('entityType') entityType: string, @Param('id') id: string, @Request() req?: any) {
         if (entityType === 'alert') {
             await this.prisma.uyari.update({ where: { uyari_id: id }, data: { durum: 'OPEN' } });
@@ -927,7 +923,7 @@ export class RiskController {
     }
 
     @Delete('trash/empty')
-    @RequirePermissions({ module: 'RISK', action: 'APPROVE' }, { module: 'RISK', action: 'DELETE' })
+    @RequirePermissions('RISK:DELETE')
     async emptyRiskTrash(@Request() req?: any) {
         const res = await this.prisma.uyari.deleteMany({ where: { durum: 'ARCHIVED' } });
         await this.auditLogService.createLog({
@@ -941,7 +937,7 @@ export class RiskController {
     }
 
     @Delete('trash/:entityType/:id/permanent')
-    @RequirePermissions({ module: 'RISK', action: 'APPROVE' }, { module: 'RISK', action: 'DELETE' })
+    @RequirePermissions('RISK:DELETE')
     async permanentDeleteRiskTrash(@Param('entityType') entityType: string, @Param('id') id: string, @Request() req?: any) {
         if (entityType === 'alert') {
             const rec = await this.prisma.uyari.findFirst({ where: { uyari_id: id, durum: 'ARCHIVED' } });

@@ -1,7 +1,6 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
 import FormTextarea from '@/components/ui/FormTextarea';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import { useState, useEffect } from 'react';
@@ -25,13 +24,12 @@ import { sanctionApi } from '@/lib/sanction-api';
 import { formatDate } from '@/lib/audit-utils';
 import Pagination from '@/components/ui/Pagination';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole } from '@/lib/auth-constants';
 import useUrlTab from '@/hooks/useUrlTab';
 
 function SanctionResultsPageContent() {
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
-    const isComplianceManager = checkRole(hasRole, ['UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']);
+    const { yetkili } = useAuth();
+    const onaylayabilir = yetkili('SANCTION:MATCH_APPROVE');
 
     const [activeTab, setActiveTab] = useUrlTab(['matches', 'masak', 'whitelist'] as const, 'matches');
     const [loading, setLoading] = useState(true);
@@ -540,7 +538,7 @@ function SanctionResultsPageContent() {
                                 header: 'İşlem',
                                 width: '150px',
                                 align: 'center',
-                                render: (item: any) => isComplianceManager ? (
+                                render: (item: any) => onaylayabilir ? (
                                     <Button
                                         size="sm"
                                         variant="secondary"
@@ -683,8 +681,6 @@ function SanctionResultsPageContent() {
 
 export default function SanctionResultsPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <SanctionResultsPageContent />
-        </RequireRole>
+        <SanctionResultsPageContent />
     );
 }

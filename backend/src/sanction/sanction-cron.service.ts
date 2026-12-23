@@ -35,7 +35,7 @@ export class SanctionCronService {
                     syncResults.push(res);
                 } catch (e) {
                     this.logger.error(`${kod} listesi senkronize edilirken hata oluştu`, e);
-                    await this.notificationService.notifyByRole('Uyum Görevlisi', {
+                    await this.notificationService.notifyByPermission('SANCTION:LIST_UPDATE', {
                         title: 'Yaptırım Listesi Güncellenemedi',
                         description: `${kod} kodlu yaptırım listesi senkronize edilirken hata oluştu. Listeler güncel olmayabilir.`,
                         type: 'error',

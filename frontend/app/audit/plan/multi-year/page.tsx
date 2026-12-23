@@ -1,7 +1,6 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import RequireRole from '@/components/auth/RequireRole';
 
 import LoadingState from '@/components/ui/LoadingState';
 import Button from '@/components/ui/Button';
@@ -154,6 +153,7 @@ function MultiYearPlanPageContent() {
                     <div className="flex items-center justify-between">
                         <h3 className="font-semibold text-gray-700">Plan Listesi</h3>
                         <Button
+                            yetki="AUDIT:PLAN_MANAGE"
                             onClick={() => setIsCreateModalOpen(true)}
                             leftIcon={<Plus size={18} />}
                             size="sm"
@@ -191,7 +191,7 @@ function MultiYearPlanPageContent() {
                                             {plan._count?.items || 0} Birim Planlandı
                                         </span>
                                         <div onClick={(e) => e.stopPropagation()}>
-                                            <Button variant="danger" size="sm" onClick={() => setConfirmDeletePlan(plan.id)} className="px-3 text-xs">
+                                            <Button yetki="AUDIT:PLAN_MANAGE" variant="danger" size="sm" onClick={() => setConfirmDeletePlan(plan.id)} className="px-3 text-xs">
                                                 Sil
                                             </Button>
                                         </div>
@@ -213,6 +213,7 @@ function MultiYearPlanPageContent() {
                                 </div>
                                 <div className="flex gap-2">
                                     <Button
+                                        yetki="AUDIT:EXPORT"
                                         onClick={handleExport}
                                         variant="secondary"
                                         size="sm"
@@ -222,6 +223,7 @@ function MultiYearPlanPageContent() {
                                     </Button>
                                     {selectedPlan.status === 'Taslak' && (
                                         <Button
+                                            yetki="AUDIT:PLAN_APPROVE"
                                             onClick={() => setIsApproveModalOpen(true)}
                                             variant="primary"
                                             size="sm"
@@ -405,8 +407,6 @@ function MultiYearPlanPageContent() {
 
 export default function MultiYearPlanPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <MultiYearPlanPageContent />
-        </RequireRole>
+        <MultiYearPlanPageContent />
     );
 }

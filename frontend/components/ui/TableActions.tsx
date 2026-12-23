@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { MoreHorizontal, LucideIcon } from 'lucide-react';
 import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
+import { useYetki } from '@/context/AuthContext';
+import type { YetkiKodu } from '@/lib/permission-codes';
 
 export type TableActionsItem = {
     label: string;
@@ -12,6 +14,8 @@ export type TableActionsItem = {
     variant?: 'default' | 'danger' | 'success' | 'warning';
     disabled?: boolean;
     hidden?: boolean;
+    /** Verilirse işlem yalnızca bu yetkilerden birine sahip kullanıcıya görünür. */
+    yetki?: YetkiKodu | readonly YetkiKodu[];
     type?: never;
 } | {
     type: 'divider';
@@ -30,7 +34,9 @@ export default function TableActions({ items, buttonSize = 20, variant = 'defaul
     const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
     const buttonRef = useRef<HTMLButtonElement>(null);
 
-    const visibleItems = (items || []).filter(item => !item.hidden);
+    const yetkili = useYetki();
+    const acikOlanlar = (items || []).filter(item => !item.hidden && (item.type === 'divider' || !item.yetki || yetkili(...[item.yetki].flat())));
+    const visibleItems = acikOlanlar.filter((item, i) => item.type !== 'divider' || acikOlanlar.slice(i + 1).some(sonraki => sonraki.type !== 'divider'));
 
     const getButtonClasses = () => {
         const base = "flex items-center justify-center transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary rounded-full";

@@ -6,6 +6,7 @@ import { BirimeAcik } from './decorators/unit-access.decorator';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { Public } from './decorators/public.decorator';
+import { OturumYeterli } from './decorators/permissions.decorator';
 
 @BirimeAcik()
 @Controller('auth')
@@ -32,6 +33,7 @@ export class AuthController {
 
     @UseGuards(JwtAuthGuard)
     @Post('logout')
+    @OturumYeterli()
     @HttpCode(HttpStatus.OK)
     async logout(@Request() req: any, @Body() body: { refresh_token?: string }) {
         await this.authService.logout(req.user.id, body.refresh_token);
@@ -40,6 +42,7 @@ export class AuthController {
 
     @UseGuards(JwtAuthGuard)
     @Get('me')
+    @OturumYeterli()
     getProfile(@Request() req: any) {
         return {
             id: req.user.id,
@@ -48,6 +51,7 @@ export class AuthController {
             email: req.user.email ?? null,
             department: req.user.department ?? null,
             roles: req.user.roles,
+            roleNames: req.user.roleNames,
             permissions: req.user.permissions,
         };
     }

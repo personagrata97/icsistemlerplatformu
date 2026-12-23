@@ -1,8 +1,9 @@
 import { Controller, Get, Param, Query, Res, UseGuards, Request, NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
-import { yalnizBirimMi } from '../auth/unit-role';
+import { yetkiliMi } from '../auth/permission.util';
+import { gorulebilirBulgu, gorulebilirDenetim } from '../audit/audit-access.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
-import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { createReadStream, existsSync } from 'fs';
 import { join, basename, resolve, sep } from 'path';
 import { Response } from 'express';
@@ -14,94 +15,28 @@ import { Public } from '../auth/decorators/public.decorator';
 export class SecureFileController {
     constructor(private prisma: PrismaService) { }
 
-    private getRoleCodes(user: any): string[] {
-        const roles = user?.roles || [];
-        if (!Array.isArray(roles)) return [];
-        return roles.map((r: any) => (typeof r === 'string' ? r : r?.code || r?.role?.code || '')).filter(Boolean);
-    }
-
-    private isPlatformOrAuditAdmin(user: any): boolean {
-        const codes = this.getRoleCodes(user);
-        return codes.some((c) => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER', 'KURUL_BASKANI'].includes(c));
-    }
-
-    private isUnitOnlyUser(user: any): boolean {
-        return yalnizBirimMi(user);
-    }
-
-    private isEthicsAuthorized(user: any): boolean {
-        const codes = this.getRoleCodes(user);
-        return codes.some((c) => [
-            'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN',
-            'AUDIT_ADMIN', 'AUDIT_MANAGER', 'KURUL_BASKANI', 'ETIK_KURULU', 'ETIK_DANISMANI',
-        ].includes(c));
-    }
-
     private async assertAuditFileAccess(auditId: string, user: any): Promise<void> {
-        if (!user) throw new ForbiddenException('Kimlik doğrulanamadı. (IDOR BLOCK)');
-        if (this.isPlatformOrAuditAdmin(user)) return;
-
-        if (this.prisma?.audit?.findUnique) {
-            const audit = await this.prisma.audit.findUnique({
-                where: { id: auditId },
-                select: {
-                    id: true,
-                    department: true,
-                    isConfidential: true,
-                    creatorId: true,
-                    supervisorId: true,
-                    team: true,
-                    teamMembers: { where: { aktif: true }, select: { userId: true } },
-                },
-            });
-            if (!audit) {
-                throw new NotFoundException('İlgili denetim kaydı bulunamadı.');
-            }
-            if (this.isUnitOnlyUser(user)) {
-                if (audit.isConfidential) {
-                    throw new ForbiddenException('Gizli denetime ait dosyalara erişim yetkiniz bulunmamaktadır.');
-                }
-                if (!user.department || (audit.department && audit.department !== user.department)) {
-                    throw new ForbiddenException('Yalnızca kendi biriminize ait denetim dosyalarına erişebilirsiniz.');
-                }
-                return;
-            }
-            if (audit.isConfidential) {
-                const uid = String(user.id || user.userId || user.sub || '');
-                let parsedTeamIds: string[] = [];
-                if (Array.isArray(audit.team)) {
-                    parsedTeamIds = audit.team.map((m: any) => String(typeof m === 'string' ? m : m?.id || ''));
-                } else if (typeof audit.team === 'string' && audit.team.trim()) {
-                    try {
-                        const arr = JSON.parse(audit.team);
-                        if (Array.isArray(arr)) parsedTeamIds = arr.map((m: any) => String(typeof m === 'string' ? m : m?.id || ''));
-                    } catch {
-                        // ignore non-JSON
-                    }
-                }
-                const relationalIds = (audit.teamMembers || []).map((tm) => String(tm.userId));
-                const isMember =
-                    String(audit.creatorId || '') === uid ||
-                    String(audit.supervisorId || '') === uid ||
-                    parsedTeamIds.includes(uid) ||
-                    relationalIds.includes(uid);
-                if (!isMember) {
-                    throw new ForbiddenException('Bu gizli denetime ait dosyalara erişim yetkiniz bulunmamaktadır.');
-                }
-            }
+        if (!(await this.prisma.audit.count({ where: { AND: [{ id: auditId, isDeleted: false }, gorulebilirDenetim(user)] } }))) {
+            throw new ForbiddenException('Bu denetimin dosyalarına erişim yetkiniz yok.');
         }
     }
 
+    /** Etik Kurulu bütün ekleri, inceleyici yalnızca kendisine atanan bildirimin eklerini açabilir. */
+    private async assertEthicsFileAccess(filename: string, user: any): Promise<void> {
+        if (yetkiliMi(user, 'ETHICS:VIEW_ALL')) return;
+        const dosya = basename(filename.replace(/\\\\/g, '/'));
+        const atanan = await this.prisma.ethicsReport.count({ where: { assigneeId: user.id, evidences: { some: { fileUrl: { endsWith: dosya } } } } });
+        if (!atanan) throw new ForbiddenException('Yalnızca size atanan etik bildirimlerin eklerini açabilirsiniz.');
+    }
+
     @Get('ethics/staff/:filename')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED')
     async getEthicsFileAuthenticated(
         @Param('filename') filename: string,
         @Res({ passthrough: true }) res: Response,
         @Request() req: any
     ): Promise<StreamableFile> {
-        if (!req.user || !this.isEthicsAuthorized(req.user)) {
-            throw new ForbiddenException('Etik bildirim eklerine yalnızca yetkili Etik Kurulu / Teftiş Kurulu yöneticileri erişebilir.');
-        }
+        await this.assertEthicsFileAccess(filename, req.user);
         return this.serveFile('ethics', filename, res);
     }
 
@@ -110,15 +45,8 @@ export class SecureFileController {
     async getEthicsFile(
         @Param('filename') filename: string,
         @Query('trackingCode') trackingCode: string,
-        @Res({ passthrough: true }) res: Response,
-        @Request() req: any
+        @Res({ passthrough: true }) res: Response
     ): Promise<StreamableFile> {
-        // 1. If authenticated & explicitly ethics-authorized
-        if (req.user && this.isEthicsAuthorized(req.user)) {
-            return this.serveFile('ethics', filename, res);
-        }
-
-        // 2. Public/anonymous access MUST provide valid trackingCode matching this exact file
         if (!trackingCode) {
             throw new ForbiddenException('Bu dosyaya erişim yetkiniz yok (Yetkili oturum veya geçerli Takip Kodu gereklidir).');
         }
@@ -195,107 +123,73 @@ export class SecureFileController {
 
     // --- 11. İŞ KURALI: IDOR KORUMALI DOSYA ERİŞİMİ ---
     @Get('workpapers/:auditId/:filename')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async getWorkpaperFile(
         @Param('auditId') auditId: string,
         @Param('filename') filename: string,
         @Res({ passthrough: true }) res: Response,
         @Request() req: any
     ): Promise<StreamableFile> {
-        const user = req.user;
-        if (!user) throw new ForbiddenException('Kimlik doğrulanamadı.');
-        if (this.isUnitOnlyUser(user)) {
-            throw new ForbiddenException('Denetlenen birim kullanıcıları iç denetim çalışma kağıtlarına erişemez.');
-        }
-        await this.assertAuditFileAccess(auditId, user);
+        await this.assertAuditFileAccess(auditId, req.user);
 
         return this.serveFile('workpapers', filename, res, auditId);
     }
 
     @Get('evidence/:filename')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'FINDINGS', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async getEvidenceFile(
         @Param('filename') filename: string,
         @Res({ passthrough: true }) res: Response,
         @Request() req: any
     ): Promise<StreamableFile> {
-        const user = req.user;
-        if (!user) throw new ForbiddenException('Kimlik doğrulanamadı.');
-        if (!this.isPlatformOrAuditAdmin(user) && this.prisma?.evidence?.findFirst) {
-            const safeName = basename(filename.replace(/\\/g, '/'));
-            const ev = await this.prisma.evidence.findFirst({
-                where: { OR: [{ dosyaId: { contains: safeName } }, { ad: { contains: safeName } }] },
-                select: { kaynakTuru: true, kaynakId: true },
-            });
-            if (ev?.kaynakTuru === 'BULGU' && ev.kaynakId && this.prisma?.finding?.findUnique) {
-                const finding = await this.prisma.finding.findUnique({
-                    where: { id: ev.kaynakId },
-                    select: { auditId: true, department: true, isConfidential: true },
-                });
-                if (finding) {
-                    if (this.isUnitOnlyUser(user)) {
-                        if (finding.isConfidential || !user.department || (finding.department && finding.department !== user.department)) {
-                            throw new ForbiddenException('Bu kanıt dosyasına erişim yetkiniz bulunmamaktadır.');
-                        }
-                    } else if (finding.auditId) {
-                        await this.assertAuditFileAccess(finding.auditId, user);
-                    }
-                }
-            }
+        const safeName = basename(filename.replace(/\\\\/g, '/'));
+        const ev = await this.prisma.evidence.findFirst({
+            where: { OR: [{ dosyaId: { contains: safeName } }, { ad: { contains: safeName } }] },
+            select: { kaynakTuru: true, kaynakId: true },
+        });
+        if (ev?.kaynakTuru === 'BULGU' && !(await this.prisma.finding.count({ where: { AND: [{ id: ev.kaynakId }, gorulebilirBulgu(req.user)] } }))) {
+            throw new ForbiddenException('Bu kanıt dosyasına erişim yetkiniz yok.');
         }
 
         return this.serveFile('evidence', filename, res);
     }
 
     @Get('control-evidence/:filename')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('CONTROL:VIEW')
     getControlEvidenceFile(@Param('filename') filename: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
         return this.serveFile('control-evidence', filename, res);
     }
 
     @Get('risk-evidence/:filename')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     getRiskEvidenceFile(@Param('filename') filename: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
         return this.serveFile('risk-evidence', filename, res);
     }
 
     @Get('audits/:auditId/:filename')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async getAuditReportFile(
         @Param('auditId') auditId: string,
         @Param('filename') filename: string,
         @Res({ passthrough: true }) res: Response,
         @Request() req: any
     ): Promise<StreamableFile> {
-        const user = req.user;
-        if (!user) throw new ForbiddenException('Kimlik doğrulanamadı. (IDOR BLOCK)');
-        await this.assertAuditFileAccess(auditId, user);
+        await this.assertAuditFileAccess(auditId, req.user);
 
         return this.serveFile('audits', filename, res, auditId);
     }
 
     @Get('independence/:filename')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async getIndependenceFile(
         @Param('filename') filename: string,
         @Res({ passthrough: true }) res: Response,
         @Request() req: any
     ): Promise<StreamableFile> {
-        const user = req.user;
-        if (!user) throw new ForbiddenException('Kimlik doğrulanamadı. (IDOR BLOCK)');
-        if (this.isUnitOnlyUser(user)) {
-            throw new ForbiddenException('Bağımsızlık beyanlarına erişim yetkiniz bulunmamaktadır.');
-        }
-        if (!this.isPlatformOrAuditAdmin(user) && this.prisma?.independenceDeclaration?.findFirst) {
-            const safeName = basename(filename.replace(/\\/g, '/'));
-            const decl = await this.prisma.independenceDeclaration.findFirst({
-                where: { signaturePath: { contains: safeName } },
-                select: { userId: true },
-            });
-            const uid = user.id || user.userId || user.sub;
-            if (decl && decl.userId !== uid) {
-                throw new ForbiddenException('Yalnızca kendi bağımsızlık beyanınıza ait dosyaya erişebilirsiniz.');
-            }
+        if (!yetkiliMi(req.user, 'AUDIT:INDEPENDENCE_REVIEW')) {
+            const safeName = basename(filename.replace(/\\\\/g, '/'));
+            const kendi = await this.prisma.independenceDeclaration.count({ where: { userId: req.user.id, signaturePath: { endsWith: safeName } } });
+            if (!kendi) throw new ForbiddenException('Yalnızca kendi bağımsızlık beyanınızın dosyasını açabilirsiniz.');
         }
 
         return this.serveFile('independence', filename, res);
@@ -303,41 +197,31 @@ export class SecureFileController {
 
     // --- Personel Fotoğrafları (Staff Photos) ---
     @Get('photos/:filename')
+    @OturumYeterli()
     async getPhotoFile(
         @Param('filename') filename: string,
-        @Res({ passthrough: true }) res: Response,
-        @Request() req: any
+        @Res({ passthrough: true }) res: Response
     ): Promise<StreamableFile> {
-        const user = req.user;
-        if (!user) throw new ForbiddenException('Kimlik doğrulanamadı.');
-
         return this.serveFile('photos', filename, res);
     }
 
     // --- Üretilen Raporlar (Generated Reports) ---
     @Get('reports/:filename')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'REPORTS', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async getReportFile(
         @Param('filename') filename: string,
-        @Res({ passthrough: true }) res: Response,
-        @Request() req: any
+        @Res({ passthrough: true }) res: Response
     ): Promise<StreamableFile> {
-        const user = req.user;
-        if (!user) throw new ForbiddenException('Kimlik doğrulanamadı.');
-
         return this.serveFile('reports', filename, res);
     }
 
     // --- Statik Varlıklar (Logo, Fontlar vb.) ---
     @Get('assets/:filename')
+    @OturumYeterli()
     async getAssetFile(
         @Param('filename') filename: string,
-        @Res({ passthrough: true }) res: Response,
-        @Request() req: any
+        @Res({ passthrough: true }) res: Response
     ): Promise<StreamableFile> {
-        const user = req.user;
-        if (!user) throw new ForbiddenException('Kimlik doğrulanamadı.');
-
         return this.serveFile('assets', filename, res);
     }
     // -------------------------------------------------------------

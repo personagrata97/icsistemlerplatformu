@@ -1,3 +1,4 @@
+import type { YetkiKodu } from './permission-codes';
 
 export type FindingStatus =
     | 'Taslak'
@@ -16,12 +17,10 @@ export type FindingStatus =
     | 'Risk Kabul Edildi'
     | 'Denetim Esnasında Giderildi';
 
-export type UserRole = 'Müfettiş' | 'Gözetim Sorumlusu' | 'Teftiş Kurulu Müdürü' | 'Birim Yöneticisi' | 'Sistem Yöneticisi';
-
 export interface WorkflowTransition {
     to: FindingStatus;
     label: string;
-    role: UserRole;
+    yetki: YetkiKodu;
     icon: string; // lucide ikon adı
     style: 'primary' | 'secondary' | 'success' | 'danger' | 'warning' | 'info';
     requireNote?: boolean;
@@ -46,49 +45,49 @@ export const findingWorkflow: Record<string, { transitions: WorkflowTransition[]
     'Taslak': {
         transitions: [
             // Gözetim sorumlusu varsa → Gözetim Onayında
-            { to: 'Gözetim Onayında', label: 'Gözetim Onayına Gönder', role: 'Müfettiş', icon: 'Send', style: 'primary', notify: ['supervisor'], requireSupervisor: true },
+            { to: 'Gözetim Onayında', label: 'Gözetim Onayına Gönder', yetki: 'AUDIT:EDIT', icon: 'Send', style: 'primary', notify: ['supervisor'], requireSupervisor: true },
             // Gözetim sorumlusu yoksa → direkt Müdür Onayında (CAE)
-            { to: 'Müdür Onayında', label: 'Kurul Müdürü Onayına Gönder', role: 'Müfettiş', icon: 'Send', style: 'primary', notify: ['cae'], requireNoSupervisor: true }
+            { to: 'Müdür Onayında', label: 'Kurul Müdürü Onayına Gönder', yetki: 'AUDIT:EDIT', icon: 'Send', style: 'primary', notify: ['cae'], requireNoSupervisor: true }
         ]
     },
     'Gözetim Onayında': {
         transitions: [
-            { to: 'Müdür Onayında', label: 'Gözetimi Onayla (Müdüre İlet)', role: 'Gözetim Sorumlusu', icon: 'CheckCircle', style: 'success', notify: ['cae'] },
-            { to: 'Revizyon Gerekli', label: 'Revizyon İste', role: 'Gözetim Sorumlusu', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
+            { to: 'Müdür Onayında', label: 'Gözetimi Onayla (Müdüre İlet)', yetki: 'AUDIT:FINDING_SUPERVISE', icon: 'CheckCircle', style: 'success', notify: ['cae'] },
+            { to: 'Revizyon Gerekli', label: 'Revizyon İste', yetki: 'AUDIT:FINDING_SUPERVISE', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
         ]
     },
     'Gözden Geçirme Bekliyor': {
         transitions: [
-            { to: 'Müdür Onayında', label: 'Gözetimi Onayla (Müdüre İlet)', role: 'Gözetim Sorumlusu', icon: 'CheckCircle', style: 'success', notify: ['cae'] },
-            { to: 'Revizyon Gerekli', label: 'Revizyon İste', role: 'Gözetim Sorumlusu', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
+            { to: 'Müdür Onayında', label: 'Gözetimi Onayla (Müdüre İlet)', yetki: 'AUDIT:FINDING_SUPERVISE', icon: 'CheckCircle', style: 'success', notify: ['cae'] },
+            { to: 'Revizyon Gerekli', label: 'Revizyon İste', yetki: 'AUDIT:FINDING_SUPERVISE', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
         ]
     },
     'Müdür Onayında': {
         transitions: [
-            { to: 'Tebliğe Hazır', label: 'Onayla (Tebliğe Hazır)', role: 'Teftiş Kurulu Müdürü', icon: 'CheckCircle', style: 'success', notify: ['inspector'] },
-            { to: 'Revizyon Gerekli', label: 'Revizyon İste', role: 'Teftiş Kurulu Müdürü', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
+            { to: 'Tebliğe Hazır', label: 'Onayla (Tebliğe Hazır)', yetki: 'AUDIT:FINDING_APPROVE', icon: 'CheckCircle', style: 'success', notify: ['inspector'] },
+            { to: 'Revizyon Gerekli', label: 'Revizyon İste', yetki: 'AUDIT:FINDING_APPROVE', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
         ]
     },
     'Onay Bekliyor': {
         transitions: [
-            { to: 'Tebliğe Hazır', label: 'Onayla (Tebliğe Hazır)', role: 'Teftiş Kurulu Müdürü', icon: 'CheckCircle', style: 'success', notify: ['inspector'] },
-            { to: 'Revizyon Gerekli', label: 'Revizyon İste', role: 'Teftiş Kurulu Müdürü', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
+            { to: 'Tebliğe Hazır', label: 'Onayla (Tebliğe Hazır)', yetki: 'AUDIT:FINDING_APPROVE', icon: 'CheckCircle', style: 'success', notify: ['inspector'] },
+            { to: 'Revizyon Gerekli', label: 'Revizyon İste', yetki: 'AUDIT:FINDING_APPROVE', icon: 'History', style: 'danger', requireNote: true, notify: ['inspector'] }
         ]
     },
     'Revizyon Gerekli': {
         transitions: [
-            { to: 'Gözetim Onayında', label: 'Tekrar Gözetim Onayına Gönder', role: 'Müfettiş', icon: 'RotateCw', style: 'warning', notify: ['supervisor'], requireSupervisor: true },
-            { to: 'Müdür Onayında', label: 'Tekrar Müdür Onayına Gönder', role: 'Müfettiş', icon: 'RotateCw', style: 'warning', notify: ['cae'], requireNoSupervisor: true }
+            { to: 'Gözetim Onayında', label: 'Tekrar Gözetim Onayına Gönder', yetki: 'AUDIT:EDIT', icon: 'RotateCw', style: 'warning', notify: ['supervisor'], requireSupervisor: true },
+            { to: 'Müdür Onayında', label: 'Tekrar Müdür Onayına Gönder', yetki: 'AUDIT:EDIT', icon: 'RotateCw', style: 'warning', notify: ['cae'], requireNoSupervisor: true }
         ]
     },
     'Tebliğe Hazır': {
         transitions: [
-            { to: 'Tebliğ Edildi', label: 'Tebliğ Et', role: 'Müfettiş', icon: 'Send', style: 'info', notify: ['unit'] }
+            { to: 'Tebliğ Edildi', label: 'Tebliğ Et', yetki: 'AUDIT:EDIT', icon: 'Send', style: 'info', notify: ['unit'] }
         ]
     },
     'Onaylandı': {
         transitions: [
-            { to: 'Tebliğ Edildi', label: 'Tebliğ Et', role: 'Müfettiş', icon: 'Send', style: 'info', notify: ['unit'] }
+            { to: 'Tebliğ Edildi', label: 'Tebliğ Et', yetki: 'AUDIT:EDIT', icon: 'Send', style: 'info', notify: ['unit'] }
         ]
     },
     'Tebliğ Edildi': {
@@ -97,19 +96,19 @@ export const findingWorkflow: Record<string, { transitions: WorkflowTransition[]
     },
     'Birim Yanıtladı': {
         transitions: [
-            { to: 'Takip Ediliyor', label: 'Takibe Al', role: 'Müfettiş', icon: 'PlayCircle', style: 'primary' },
-            { to: 'Tamamlandı', label: 'Doğrula ve Kapat', role: 'Müfettiş', icon: 'CheckCircle', style: 'success', requireNote: true }
+            { to: 'Takip Ediliyor', label: 'Takibe Al', yetki: 'AUDIT:EDIT', icon: 'PlayCircle', style: 'primary' },
+            { to: 'Tamamlandı', label: 'Doğrula ve Kapat', yetki: 'AUDIT:EDIT', icon: 'CheckCircle', style: 'success', requireNote: true }
         ]
     },
     'Takip Ediliyor': {
         transitions: [
-            { to: 'Doğrulama Bekliyor', label: 'Kanıt Geldi (Doğrulamaya Al)', role: 'Müfettiş', icon: 'FileSearch', style: 'primary' }
+            { to: 'Doğrulama Bekliyor', label: 'Kanıt Geldi (Doğrulamaya Al)', yetki: 'AUDIT:EDIT', icon: 'FileSearch', style: 'primary' }
         ]
     },
     'Doğrulama Bekliyor': {
         transitions: [
-            { to: 'Tamamlandı', label: 'Onayla ve Kapat', role: 'Müfettiş', icon: 'CheckCircle', style: 'success', requireNote: true },
-            { to: 'Takip Ediliyor', label: 'Reddet', role: 'Müfettiş', icon: 'XCircle', style: 'danger', requireNote: true }
+            { to: 'Tamamlandı', label: 'Onayla ve Kapat', yetki: 'AUDIT:EDIT', icon: 'CheckCircle', style: 'success', requireNote: true },
+            { to: 'Takip Ediliyor', label: 'Reddet', yetki: 'AUDIT:EDIT', icon: 'XCircle', style: 'danger', requireNote: true }
         ]
     },
     'Tamamlandı': { transitions: [] },
@@ -118,40 +117,23 @@ export const findingWorkflow: Record<string, { transitions: WorkflowTransition[]
 };
 
 /**
- * Mevcut duruma göre kullanılabilir geçişleri döndürür.
- * @param hasSupervisor Denetimde gözetim sorumlusu atanmış mı? (Gözetim sorumlusu bypass kontrolü)
+ * Mevcut durumda kullanıcının yapabileceği geçişleri döndürür.
+ * @param hasSupervisor Denetimde gözetim sorumlusu atanmış mı? Atanmamışsa gözetim adımı atlanır.
+ * @param kendiBulgusu Bulguyu oluşturan ya da sorumlusu, onay aşamasındaki kendi bulgusuna karar veremez.
  */
 export const getAvailableTransitions = (
     currentStatus: string,
-    userRole: UserRole,
-    hasSupervisor: boolean = true,
-    isCreatorOrAssignee: boolean = false
+    yetkili: (...kodlar: YetkiKodu[]) => boolean,
+    hasSupervisor: boolean,
+    kendiBulgusu: boolean
 ): WorkflowTransition[] => {
-    const statusConfig = findingWorkflow[currentStatus];
-    if (!statusConfig) return [];
-
-    const APPROVAL_STATUSES = new Set(['Gözetim Onayında', 'Gözden Geçirme Bekliyor', 'Müdür Onayında', 'Onay Bekliyor']);
-
-    return statusConfig.transitions.filter(t => {
-        // 4-Göz (SoD): Oluşturan/sorumlu kişi kendi bulgusunu gözetim/müdür onay aşamasında onaylayamaz
-        if (isCreatorOrAssignee && APPROVAL_STATUSES.has(currentStatus)) {
-            return false;
-        }
-
-        // Rol kontrolü — Sistem Yöneticisi yalnızca Müdür/Gözetim yetkilerini vekaleten kullanabilir, Birim Yöneticisi adımını atlayamaz
-        const roleMatch =
-            t.role === userRole ||
-            (userRole === 'Sistem Yöneticisi' && t.role !== 'Birim Yöneticisi') ||
-            (userRole === 'Teftiş Kurulu Müdürü' && (t.role === 'Teftiş Kurulu Müdürü' || t.role === 'Gözetim Sorumlusu'));
-        if (!roleMatch) return false;
-
-        // Gözetim sorumlusu bypass kontrolü
-        if (t.requireSupervisor && !hasSupervisor) return false;
-        if (t.requireNoSupervisor && hasSupervisor) return false;
-
-        return true;
-    });
+    if (kendiBulgusu && ONAY_DURUMLARI.has(currentStatus)) return [];
+    return (findingWorkflow[currentStatus]?.transitions ?? []).filter(t =>
+        yetkili(t.yetki) && !(t.requireSupervisor && !hasSupervisor) && !(t.requireNoSupervisor && hasSupervisor)
+    );
 };
+
+const ONAY_DURUMLARI = new Set(['Gözetim Onayında', 'Gözden Geçirme Bekliyor', 'Müdür Onayında', 'Onay Bekliyor']);
 
 // "Revizyon Gerekli" durumundan geçişe izin verilip verilmediğini kontrol et
 export const canTransitionFromRejection = (finding: { status: string; modifiedAfterRejection?: boolean }): { allowed: boolean; reason?: string } => {

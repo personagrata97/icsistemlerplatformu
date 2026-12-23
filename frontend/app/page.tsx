@@ -8,7 +8,6 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import EmptyState from '@/components/ui/EmptyState';
 import { TERMS } from '@/lib/terminology';
 import { gorunenMenu, ModulKodu, MODULLER } from '@/lib/navigation';
-import { getRoleDisplayName } from '@/components/shared/ModuleHeader';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 
 const KARTLAR: { modul: ModulKodu; aciklama: string; simge: LucideIcon; renk: { cerceve: string; simge: string; yazi: string } }[] = [
@@ -35,7 +34,7 @@ const KARTLAR: { modul: ModulKodu; aciklama: string; simge: LucideIcon; renk: { 
 ];
 
 export default function Home() {
-    const { user, isLoading, logout, hasRole, hasPermission } = useAuth();
+    const { user, isLoading, logout, yetkili } = useAuth();
 
     if (isLoading || !user) {
         return (
@@ -46,7 +45,7 @@ export default function Home() {
     }
 
     const kartlar = KARTLAR
-        .map(k => ({ ...k, adres: gorunenMenu(k.modul, hasRole, hasPermission)[0]?.ogeler[0].href }))
+        .map(k => ({ ...k, adres: gorunenMenu(k.modul, yetkili)[0]?.ogeler[0].href }))
         .filter(k => k.adres);
 
     const handleLogout = () => {
@@ -68,7 +67,7 @@ export default function Home() {
                     <ThemeToggle />
                     <div className="text-right hidden md:block">
                         <div className="text-sm font-bold text-slate-900">{user?.displayName || user?.username}</div>
-                        <div className="text-xs text-slate-500 font-medium">{getRoleDisplayName(typeof user?.roles?.[0] === 'string' ? user.roles[0] : (user?.roles?.[0] as any)?.code)}</div>
+                        <div className="text-xs text-slate-500 font-medium">{user.roleNames?.join(', ') || 'Rol verilmemiş'}</div>
                     </div>
                     <Tooltip content="Çıkış Yap">
                         <Button

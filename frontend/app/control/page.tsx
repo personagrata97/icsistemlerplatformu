@@ -1,6 +1,5 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
-import RequireRole from '@/components/auth/RequireRole';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
@@ -283,8 +282,6 @@ function PharosControlDashboardContent() {
 
 export default function PharosControlDashboard() {
     return (
-        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN', 'KONTROL_YONETICISI', 'KONTROL_UZMANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <PharosControlDashboardContent />
-        </RequireRole>
+        <PharosControlDashboardContent />
     );
 }

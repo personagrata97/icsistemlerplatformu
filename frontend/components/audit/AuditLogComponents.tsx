@@ -50,7 +50,6 @@ export const TYPE_ICONS: Record<string, React.ReactNode> = {
 
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 
 export function StatCard({ title, value, icon, color, bg, onClick, className }: any) {
     const renderIcon = () => {
@@ -73,52 +72,6 @@ export function StatCard({ title, value, icon, color, bg, onClick, className }: 
     );
 }
 
-export function AccessDenied() {
-    const pathname = usePathname();
-    const currentMod = pathname?.startsWith('/control')
-        ? 'control'
-        : pathname?.startsWith('/risk')
-        ? 'risk'
-        : pathname?.startsWith('/audit')
-        ? 'audit'
-        : null;
-    const returnUrl = currentMod ? `/${currentMod}` : '/';
-    const returnLabel = 'Ana Panele Dön';
-
-    return (
-        <div className="fixed inset-0 z-[100] bg-slate-50 flex items-center justify-center p-4">
-            <div className="max-w-md w-full p-8 bg-white rounded-3xl border border-slate-200/90 shadow-2xl text-center space-y-5 animate-in fade-in zoom-in-95 duration-200">
-                {/* Top Pill */}
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold">
-                    <Lock size={12} className="text-amber-600" />
-                    <span>Erişim Kısıtlı • 403</span>
-                </div>
-
-                {/* Icon */}
-                <div className="w-16 h-16 mx-auto flex items-center justify-center rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-600 shadow-inner">
-                    <ShieldAlert size={36} />
-                </div>
-
-                {/* Title & Description */}
-                <div className="space-y-2">
-                    <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Erişim Yetkisi Kısıtlandı</h2>
-                    <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto font-medium">
-                        Bu sayfaya erişim yetki matrisi kuralları gereğince kısıtlanmıştır. Erişim talepleriniz için lütfen Yetki Yöneticiniz ile iletişime geçiniz.
-                    </p>
-                </div>
-
-                {/* Action */}
-                <div className="pt-2">
-                    <Link href={returnUrl}>
-                        <Button variant="primary" size="md" leftIcon={<ArrowLeft size={16} />} className="shadow-md font-bold px-6">
-                            {returnLabel}
-                        </Button>
-                    </Link>
-                </div>
-            </div>
-        </div>
-    );
-}
 export function InfoItem({ label, value, icon }: any) {
     return (
         <div className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-lg shadow-sm">

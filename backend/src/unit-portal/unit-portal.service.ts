@@ -21,7 +21,7 @@ const RISK_SEVIYESI: Record<string, string> = { RED: 'Kritik', YELLOW: 'Orta', G
 
 type RiskUyarisi = Prisma.UyariGetPayload<{ include: { kpi: true } }>;
 type Eksiklik = ControlDeficiency & { control: { department: string | null } };
-interface Birim { id: string; ad: string; birim: string }
+interface Birim { id: string; ad: string; birim: string; kaynaklar: Kaynak[] }
 
 export function bulguAsamasi(b: Pick<Finding, 'status' | 'responseDate'>): Asama {
     switch (b.status) {
@@ -96,11 +96,12 @@ export class UnitPortalService {
             ...bulgular.map(x => this.bulguKaydi(x)),
             ...eksiklikler.map(x => this.eksiklikKaydi(x)),
             ...uyarilar.map(x => this.uyariKaydi(x, terminler.get(x.uyari_id) ?? null)),
-        ].sort((x, y) => Number(y.gecikti) - Number(x.gecikti) || oncelik[x.asama] - oncelik[y.asama]
+        ].filter(k => b.kaynaklar.includes(k.kaynak)).sort((x, y) => Number(y.gecikti) - Number(x.gecikti) || oncelik[x.asama] - oncelik[y.asama]
             || (x.sonTarih?.getTime() ?? Infinity) - (y.sonTarih?.getTime() ?? Infinity));
     }
 
     async detail(kaynak: Kaynak, id: string, b: Birim): Promise<PortalDetayi> {
+        if (!b.kaynaklar.includes(kaynak)) throw new ForbiddenException('Bu kayda erişim yetkiniz yok.');
         if (kaynak === 'TEFTIS') return this.bulguDetayi(await this.bulgu(id, b));
         if (kaynak === 'KONTROL') return this.eksiklikDetayi(await this.eksiklik(id, b));
         return this.uyariDetayi(await this.uyari(id, b));
@@ -116,7 +117,7 @@ export class UnitPortalService {
             await this.controlService.submitUnitResponse(id, dto.gorus, dto.aciklama, b.id, b.birim);
         } else {
             await this.alertService.submitUnitResponse(id, dto.gorus, dto.aciklama, b.id, b.birim);
-            await this.notificationService.notifyByRole('Risk', {
+            await this.notificationService.notifyByPermission('RISK:EDIT', {
                 title: 'Risk Uyarısına Birim Yanıtı', description: `${b.birim}: ${detay.baslik}`, type: 'info', module: 'risk', link: '/risk/alerts',
             });
         }

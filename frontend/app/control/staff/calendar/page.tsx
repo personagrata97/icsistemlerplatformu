@@ -2,7 +2,6 @@
 import { formatDate } from '@/lib/format-utils';
 import UnitBadge from '@/components/ui/UnitBadge';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import PageTabs from '@/components/shared/PageTabs';
@@ -229,8 +228,6 @@ function ControlStaffCalendarPageContent() {
 
 export default function ControlStaffCalendarPage() {
     return (
-        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN', 'KONTROL_YONETICISI', 'KONTROL_UZMANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <ControlStaffCalendarPageContent />
-        </RequireRole>
+        <ControlStaffCalendarPageContent />
     );
 }

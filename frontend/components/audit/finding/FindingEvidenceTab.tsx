@@ -18,7 +18,6 @@ import LoadingState from '@/components/ui/LoadingState';
 import { auditApi } from '@/lib/audit-api';
 import { formatDate } from '@/lib/audit-utils';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
@@ -28,9 +27,10 @@ interface FindingEvidenceTabProps {
 }
 
 export default function FindingEvidenceTab({ findingId, findingTitle }: FindingEvidenceTabProps) {
-    const { user, hasRole } = useAuth();
+    const { user, yetkili } = useAuth();
     const { showToast } = useToast();
-    const isUnit = checkRole(hasRole, ROLES.UNIT) && !checkRole(hasRole, ROLES.AUDITOR_ALL);
+    const degerlendirebilir = yetkili('AUDIT:FINDING_SUPERVISE');
+    const ekleyebilir = yetkili('AUDIT:EDIT');
 
     const [loading, setLoading] = useState(true);
     const [chainData, setChainData] = useState<any | null>(null);
@@ -214,14 +214,16 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                     icon={FileCheck}
                     rightContent={
                         <div className="flex items-center gap-2">
-                            {!isUnit && (
+                            {ekleyebilir && (
                                 <Button variant="secondary" size="sm" onClick={() => setShowLinkDocModal(true)} leftIcon={<Link size={14} />}>
                                     Doküman Atıfı Ekle
                                 </Button>
                             )}
-                            <Button variant="primary" size="sm" onClick={() => setShowAddModal(true)} leftIcon={<Plus size={14} />}>
-                                Yeni Kanıt Yükle
-                            </Button>
+                            {ekleyebilir && (
+                                <Button variant="primary" size="sm" onClick={() => setShowAddModal(true)} leftIcon={<Plus size={14} />}>
+                                    Yeni Kanıt Yükle
+                                </Button>
+                            )}
                         </div>
                     }
                 />
@@ -337,7 +339,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                                                 <PersonCell name={ev.yukleyen?.displayName || 'Müfettiş'} title={ev.yukleyen?.title} size="sm" />
                                             </div>
 
-                                            {!ev.gecersizMi && !isUnit && (
+                                            {degerlendirebilir && !ev.gecersizMi && (
                                                 <div className="flex items-center gap-2 mt-1">
                                                     {!ev.dogrulandiMi && (
                                                         <Button
@@ -356,7 +358,7 @@ export default function FindingEvidenceTab({ findingId, findingTitle }: FindingE
                                                         size="sm"
                                                         variant="ghost"
                                                         disabled={isUploader}
-                                                        title={isUploader ? '4-Göz Prensibi: Yükleyen kendi kanıtını geçersiz kılamaz.' : undefined}
+                                                        title={isUploader ? 'Yükleyen kendi kanıtını geçersiz kılamaz.' : undefined}
                                                         className="text-red-600 hover:bg-red-50"
                                                         onClick={() => {
                                                             setTargetEvidenceId(ev.id);

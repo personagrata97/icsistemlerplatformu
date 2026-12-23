@@ -333,7 +333,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                         { label: 'Versiyon Geçmişi', icon: History, onClick: () => handleViewHistory(wp) },
                         ...(Array.isArray(wp.notes) && wp.notes.length > 0 ? [{ label: 'Revizyon Notlarını Gör', icon: MessageSquare, onClick: () => setNotesModal({ isOpen: true, workpaper: wp }) }] : []),
                         ...(['Revizyon Bekliyor', 'Revizyon Gerekli', 'Revize İste'].includes(wp.status) ? [{
-                            label: 'Revize Versiyon Yükle',
+                            yetki: 'AUDIT:EDIT' as const, label: 'Revize Versiyon Yükle',
                             icon: Upload,
                             variant: 'default' as const,
                             onClick: () => {
@@ -341,12 +341,12 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                                 setReuploadWpId(wp.id);
                             }
                         }] : []),
-                        ...(['Taslak', 'Revizyon Bekliyor'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ label: 'Gözden Geçir', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSignOff(wp.id) }] : []),
-                        ...(wp.status === 'Gözden Geçirildi' && wp.reviewerId !== currentUser?.id && wp.preparerId !== currentUser?.id ? [{ label: 'Süpervizör Onayı', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSupervisorApprove(wp.id) }] : []),
-                        ...(['Taslak', 'Gözden Geçirildi'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ label: 'Revizyon İste', icon: RotateCcw, variant: 'warning' as const, onClick: () => setRevisionModal({ isOpen: true, workpaper: wp, note: '', submitting: false }) }] : []),
+                        ...(['Taslak', 'Revizyon Bekliyor'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ yetki: 'AUDIT:EDIT' as const, label: 'Gözden Geçir', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSignOff(wp.id) }] : []),
+                        ...(wp.status === 'Gözden Geçirildi' && wp.reviewerId !== currentUser?.id && wp.preparerId !== currentUser?.id ? [{ yetki: ['AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT'] as const, label: 'Süpervizör Onayı', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSupervisorApprove(wp.id) }] : []),
+                        ...(['Taslak', 'Gözden Geçirildi'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ yetki: ['AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT'] as const, label: 'Revizyon İste', icon: RotateCcw, variant: 'warning' as const, onClick: () => setRevisionModal({ isOpen: true, workpaper: wp, note: '', submitting: false }) }] : []),
                         ...(!['Gözden Geçirildi', 'Onaylandı'].includes(wp.status) ? [
                             { type: 'divider' as const },
-                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteClick(wp.id) }
+                            { yetki: 'AUDIT:EDIT' as const, label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteClick(wp.id) }
                         ] : [])
                     ]} />
                 </div>
@@ -366,6 +366,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 rightContent={
                     <div className="flex gap-2">
                         <Button
+                            yetki="AUDIT:CREATE"
                             onClick={() => {
                                 loadTemplates();
                                 setShowTemplatesModal(true);
@@ -377,6 +378,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                             Şablondan Ekle
                         </Button>
                         <Button
+                            yetki="AUDIT:CREATE"
                             variant="primary"
                             size="sm"
                             leftIcon={<Plus size={15} />}
@@ -440,6 +442,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                         <div className="col-span-full text-center py-8">
                             <p className="text-gray-500 mb-4">Henüz şablon bulunamadı.</p>
                             <Button
+                                yetki="AUDIT:QUALITY_MANAGE"
                                 onClick={async () => {
                                     await auditApi.seedWorkpaperTemplates();
                                     loadTemplates();

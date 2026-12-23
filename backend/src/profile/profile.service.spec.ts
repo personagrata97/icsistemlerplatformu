@@ -1,3 +1,4 @@
+import { etkinYetkili } from '../auth/permission.util';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ProfileService, calculateAnnualLeaveEntitlement } from './profile.service';
 
@@ -150,17 +151,7 @@ describe('ProfileService', () => {
 
         expect(prisma.user.findMany).toHaveBeenCalledWith(
             expect.objectContaining({
-                where: expect.objectContaining({
-                    roles: {
-                        some: {
-                            role: {
-                                code: {
-                                    in: ['ADMIN', 'SUPER_ADMIN', 'RISK_MANAGER', 'RISK_ADMIN'],
-                                },
-                            },
-                        },
-                    },
-                }),
+                where: { id: { not: 'user-1' }, ...etkinYetkili('RISK:STAFF_MANAGE') },
             }),
         );
         expect(notificationService.create).toHaveBeenCalledWith(

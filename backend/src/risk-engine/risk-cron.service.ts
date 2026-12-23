@@ -32,7 +32,7 @@ export class RiskCronService {
 
     if (!latestSummary || latestSummary.tarih < sevenDaysAgo) {
         const lastDateText = latestSummary ? latestSummary.tarih.toLocaleDateString('tr-TR') : 'Kayıt bulunamadı';
-        await this.notificationService.notifyByRole('Risk Yöneticisi', {
+        await this.notificationService.notifyByPermission('RISK:DATA_UPLOAD', {
             title: 'Veri Yüklemesi Gecikti',
             description: `Sisteme 7 günden uzun süredir risk verisi yüklenmemiştir. (Son veri tarihi: ${lastDateText}). Lütfen veri aktarımını kontrol edin.`,
             type: 'error',

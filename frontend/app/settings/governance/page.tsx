@@ -18,7 +18,6 @@ import {
     AlertTriangle,
 } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 import Button from '@/components/ui/Button';
 import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -35,6 +34,7 @@ import { setFrontendGovernanceConfig } from '@/lib/governance-runtime';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import useUrlTab from '@/hooks/useUrlTab';
 
@@ -44,6 +44,12 @@ type SubSection = typeof BOLUMLER[number];
 function KurumParametreleri() {
     const { showToast } = useToast();
     const router = useRouter();
+    const { yetkili } = useAuth();
+    const yayimlar = yetkili('AUDIT:GOVERNANCE_PUBLISH');
+    const kurallariDuzenler = yayimlar || yetkili('AUDIT:GOVERNANCE_EDIT');
+    // Sistem yöneticisi yalnızca kurum bilgilerini değiştirir; denetim kuralları teftiş yönetimine aittir.
+    const yalnizKimlik = !kurallariDuzenler;
+    const taslakKaydeder = !yayimlar && kurallariDuzenler;
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [subTab, setSubTab] = useUrlTab(BOLUMLER, 'identity');
@@ -74,7 +80,7 @@ function KurumParametreleri() {
                 auditApi.getGovernanceVersions().catch(() => []),
             ]);
             const resolvedCfg = cfgRes?.config || cfgRes;
-            setActiveVersion(cfgRes);
+            setActiveVersion(cfgRes?.meta);
             setConfig(resolvedCfg);
             setFrontendGovernanceConfig(resolvedCfg);
             setVersions(Array.isArray(versRes) ? versRes : []);
@@ -94,12 +100,12 @@ function KurumParametreleri() {
         try {
             setSaving(true);
             await auditApi.saveGovernanceConfig({
-                config,
+                config: yalnizKimlik ? { identity: config.identity } : config,
                 title: versionTitle.trim() || `Parametre Güncellemesi (${formatDate(new Date())})`,
                 changeSummary: changeSummary.trim() || 'Yönetici paneli üzerinden parametre güncellemesi yapıldı.',
-                publish: true,
+                publish: !taslakKaydeder,
             });
-            showToast('Yeni sürüm kaydedildi ve yürürlüğe girdi.', 'success');
+            showToast(taslakKaydeder ? 'Taslak kaydedildi. Yürürlüğe girmesi için yayımlanması gerekir.' : 'Yeni sürüm kaydedildi ve yürürlüğe girdi.', 'success');
             setVersionTitle('');
             setChangeSummary('');
             await loadGovernanceData();
@@ -124,6 +130,19 @@ function KurumParametreleri() {
             await loadGovernanceData();
         } catch (err: any) {
             showToast(err?.message || 'Geri alma işlemi başarısız oldu', 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handlePublishDraft = async (versionId: string, versionNo: number) => {
+        try {
+            setSaving(true);
+            await auditApi.publishGovernanceDraft(versionId);
+            showToast(`Sürüm ${versionNo} yürürlüğe girdi.`, 'success');
+            await loadGovernanceData();
+        } catch (err: any) {
+            showToast(err?.message || 'Taslak yayımlanamadı', 'error');
         } finally {
             setSaving(false);
         }
@@ -228,11 +247,11 @@ function KurumParametreleri() {
 
     const navItems: { id: SubSection; label: string; icon: any }[] = [
         { id: 'identity', label: 'Kurum ve Rapor Düzeni', icon: Building2 },
-        { id: 'workflow', label: 'İş Akışı ve Onay Kuralları', icon: ShieldCheck },
+        ...(yalnizKimlik ? [] : [{ id: 'workflow', label: 'İş Akışı ve Onay Kuralları', icon: ShieldCheck },
         { id: 'findingPolicy', label: 'Bulgu Süreleri', icon: Clock },
-        { id: 'sampling', label: 'Denetim Sıklığı ve Kalite', icon: Layers },
+        { id: 'sampling', label: 'Denetim Sıklığı ve Kalite', icon: Layers }] as const),
         { id: 'versions', label: `Sürüm Geçmişi (${versions.length})`, icon: History },
-        { id: 'diagnostics', label: 'Kayıt Kontrolü', icon: Wrench },
+        ...(yayimlar || yetkili('ADMIN:PARAM_EDIT') ? [{ id: 'diagnostics' as const, label: 'Kayıt Kontrolü', icon: Wrench }] : []),
     ];
 
     return (
@@ -247,6 +266,7 @@ function KurumParametreleri() {
                 actions={
                     <>
                         <Button
+                            yetki="DOCUMENT:MANAGE"
                             size="sm"
                             variant="secondary"
                             leftIcon={<Layers size={15} />}
@@ -263,6 +283,7 @@ function KurumParametreleri() {
                             Dosyaya Aktar
                         </Button>
                         <Button
+                            yetki="AUDIT:GOVERNANCE_PUBLISH"
                             size="sm"
                             variant="secondary"
                             leftIcon={<Upload size={14} />}
@@ -280,7 +301,7 @@ function KurumParametreleri() {
                             disabled={saving}
                             onClick={handlePublishConfig}
                         >
-                            {saving ? 'Kaydediliyor...' : 'Kaydet ve Yayınla'}
+                            {saving ? 'Kaydediliyor...' : taslakKaydeder ? 'Taslak Olarak Kaydet' : 'Kaydet ve Yayınla'}
                         </Button>
                     </>
                 }
@@ -393,6 +414,7 @@ function KurumParametreleri() {
                                 <code className="bg-slate-100 px-2 py-0.5 rounded text-slate-800">{identity.logoFilePath || '/uploads/assets/logo.png'}</code>
                             </div>
                             <Button
+                                yetki={['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH']}
                                 size="sm"
                                 variant="secondary"
                                 leftIcon={<Upload size={14} />}
@@ -408,7 +430,7 @@ function KurumParametreleri() {
                     </SectionCard>
 
                     {/* Report Types & Prefixes Table */}
-                    <DataTable
+                    {!yalnizKimlik && <DataTable
                         title="Rapor Türleri ve Numara Kodları"
                         description="Rapor numarasının başındaki kod; kodu olmayan türde boş bırakın"
                         icon={Layers}
@@ -474,7 +496,7 @@ function KurumParametreleri() {
                                 render: (rt: any) => <span className="tabular-nums text-xs text-slate-500">{rt.numberFormat || '-'}</span>,
                             },
                         ]}
-                    />
+                    />}
                 </div>
             )}
 
@@ -780,7 +802,7 @@ function KurumParametreleri() {
                                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                                 : 'bg-slate-100 text-slate-600'
                                         }`}>
-                                            {v.status === 'ACTIVE' ? 'Aktif' : v.status}
+                                            {v.status === 'ACTIVE' ? 'Yürürlükte' : v.status === 'DRAFT' ? 'Taslak' : 'Arşiv'}
                                         </span>
                                     </div>
                                     <p className="text-xs text-slate-500">
@@ -788,8 +810,19 @@ function KurumParametreleri() {
                                         {v.publishedAt ? <DateDisplay date={v.publishedAt} /> : 'Taslak'}
                                     </p>
                                 </div>
-                                {v.status !== 'ACTIVE' && (
+                                {v.status === 'DRAFT' && (
                                     <Button
+                                        yetki="AUDIT:GOVERNANCE_PUBLISH"
+                                        size="sm"
+                                        disabled={saving}
+                                        onClick={() => handlePublishDraft(v.id, v.versionNumber)}
+                                    >
+                                        Yayımla
+                                    </Button>
+                                )}
+                                {v.status === 'ARCHIVED' && (
+                                    <Button
+                                        yetki="AUDIT:GOVERNANCE_PUBLISH"
                                         size="sm"
                                         variant="secondary"
                                         leftIcon={<RotateCcw size={14} />}
@@ -941,8 +974,6 @@ function KurumParametreleri() {
 
 export default function KurumParametreleriPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER']}>
-            <KurumParametreleri />
-        </RequireRole>
+        <KurumParametreleri />
     );
 }

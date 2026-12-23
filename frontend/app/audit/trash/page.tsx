@@ -1,7 +1,6 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
 import DatePicker from '@/components/ui/DatePicker';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import { useState, useEffect } from 'react';
@@ -16,7 +15,6 @@ import RefreshButton from '@/components/ui/RefreshButton';
 import { useToast } from '@/components/Toast';
 import { getStatusColor, getRiskColor, formatDate, formatDateTime } from '@/lib/audit-utils';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -32,7 +30,6 @@ import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/ui/StatCard';
-import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface DeletedItems {
@@ -47,10 +44,9 @@ type TabType = 'all' | 'audits' | 'findings' | 'documents' | 'ethics' | 'plans';
 
 function TrashPageContent() {
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
+    const { user } = useAuth();
     const [loading, setLoading] = useState(true);
 
-    const isManager = checkRole(hasRole, ROLES.TRASH_MANAGER);
     // Data States
     const [deletedItems, setDeletedItems] = useState<DeletedItems>({
         audits: [],
@@ -77,19 +73,12 @@ function TrashPageContent() {
     const [trashSortCol, setTrashSortCol] = useState('');
     const [trashSortDir, setTrashSortDir] = useState<'asc' | 'desc'>('desc');
 
-    // Yetki kontrolü
-    const isAdmin = checkRole(hasRole, ROLES.ADMIN);
-
     const [isClient, setIsClient] = useState(false);
 
     useEffect(() => {
         setIsClient(true);
-        if (isAdmin) {
-            loadData();
-        } else {
-            setLoading(false);
-        }
-    }, [isAdmin]);
+        loadData();
+    }, []);
 
     const { setTitle, setSubtitle, refreshTrashCount } = useAuditTitle();
 
@@ -130,11 +119,6 @@ function TrashPageContent() {
     };
 
     const handleRestore = (id: string, type: TabType) => {
-        // YETKİ KONTROLÜ: Yalnızca Yönetici geri yükleyebilir
-        if (!isAdmin) {
-            showToast('Bu işlem için "Yönetici" yetkisine sahip olmalısınız.', 'error');
-            return;
-        }
         setConfirmRestore({ isOpen: true, id, type });
     };
 
@@ -168,11 +152,6 @@ function TrashPageContent() {
     };
 
     const handlePermanentDelete = async (id: string, type: TabType) => {
-        // YETKİ KONTROLÜ: Yalnızca Yönetici (ADMIN veya AUDIT_ADMIN) kalıcı silme yapabilir
-        if (!isManager) {
-            showToast('Kalıcı silme yetkisi sadece "Yönetici" ve "Denetim Yöneticisi" rollerine aittir.', 'error');
-            return;
-        }
         setConfirmDelete({ isOpen: true, id, type });
     };
 
@@ -206,13 +185,6 @@ function TrashPageContent() {
     };
 
     const handleEmptyTrash = async () => {
-        // YETKİ KONTROLÜ: Yalnızca Yönetici (ADMIN veya AUDIT_ADMIN) çöp kutusunu boşaltabilir
-        if (!isManager) {
-            setShowEmptyConfirm(false); // Açıksa modalı kapat
-            showToast('Silinen kayıtları temizleme yetkisi sadece "Yönetici" ve "Denetim Yöneticisi" rollerine aittir.', 'error');
-            return;
-        }
-
         try {
             await auditApi.emptyTrash();
             setDeletedItems({
@@ -322,10 +294,6 @@ function TrashPageContent() {
             setSelectedRecordTypes([type]);
         }
     };
-
-    if (!isAdmin) {
-        return <AccessDenied />;
-    }
 
     if (loading) {
         return (
@@ -561,7 +529,7 @@ function TrashPageContent() {
                                     <TableActions items={[
                                         { label: 'İncele', icon: Eye, onClick: () => { setSelectedItem(item); setShowViewModal(true); } },
                                         { label: 'Geri Yükle', icon: RotateCcw, onClick: () => handleRestore(item.id, item.sourceType) },
-                                        ...(isManager ? [{ label: 'Kalıcı Sil', icon: ShieldX, variant: 'danger' as const, onClick: () => handlePermanentDelete(item.id, item.sourceType) }] : [])
+                                        { label: 'Kalıcı Sil', icon: ShieldX, variant: 'danger' as const, onClick: () => handlePermanentDelete(item.id, item.sourceType) }
                                     ]} />
                                 </div>
                             );
@@ -738,8 +706,6 @@ function TrashPageContent() {
 
 export default function TrashPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <TrashPageContent />
-        </RequireRole>
+        <TrashPageContent />
     );
 }

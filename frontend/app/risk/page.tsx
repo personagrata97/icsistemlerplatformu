@@ -1,7 +1,6 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import StatCard from '@/components/ui/StatCard';
@@ -256,8 +255,6 @@ function RiskDashboardPageContent() {
 
 export default function RiskDashboardPage() {
     return (
-        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <RiskDashboardPageContent />
-        </RequireRole>
+        <RiskDashboardPageContent />
     );
 }

@@ -10,19 +10,19 @@ export class EvidenceController {
     constructor(private readonly evidenceService: EvidenceService) {}
 
     @Post()
-    @RequirePermissions({ module: 'AUDIT', action: 'CREATE' }, { module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     async attachEvidence(@Body() body: any, @Request() req: any) {
         return this.evidenceService.attachEvidence(body, req.user.id);
     }
 
     @Post(':id/verify')
-    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:FINDING_SUPERVISE')
     async verifyEvidence(@Param('id') id: string, @Request() req: any) {
         return this.evidenceService.verifyEvidence(id, req.user.id);
     }
 
     @Post(':id/invalidate')
-    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:FINDING_SUPERVISE')
     async invalidateEvidence(
         @Param('id') id: string,
         @Body('gerekce') gerekce: string,
@@ -32,7 +32,7 @@ export class EvidenceController {
     }
 
     @Get('entity')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async getEvidenceByEntity(
         @Query('kaynakTuru') kaynakTuru: string,
         @Query('kaynakId') kaynakId: string
@@ -41,7 +41,7 @@ export class EvidenceController {
     }
 
     @Get('chain/:bulguId')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async getEvidenceChain(@Param('bulguId') bulguId: string) {
         return this.evidenceService.getEvidenceChain(bulguId);
     }

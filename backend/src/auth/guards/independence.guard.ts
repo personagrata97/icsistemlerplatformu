@@ -4,23 +4,15 @@ import { PrismaService } from '../../common/prisma.service';
 import { getActiveGovernanceConfig } from '../../common/governance-config.types';
 import { BEYAN_ARANMAZ_KEY } from '../decorators/independence-exempt.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { rolKodlari } from '../unit-role';
-
-/** Denetim dosyalarında çalışan roller; yıllık beyan bunlardan aranır. */
-export const SAHA_ROLLERI = [
-    'AUDITOR', 'AUDIT_SUPERVISOR', 'AUDIT_LEAD', 'AUDIT_INSPECTOR', 'INSPECTOR', 'SENIOR_AUDITOR',
-    'JUNIOR_AUDITOR', 'ASSISTANT_AUDITOR', 'AUDIT_EXPERT', 'MUFETTIS', 'GOZETIM_SORUMLUSU',
-];
-/** Yöneticiler beyanları inceler. Yıllık beyan aranmaz, ama çatışma bildirdikleri denetime onlar da erişemez. */
-const YONETICI_ROLLERI = ['AUDIT_MANAGER', 'AUDIT_ADMIN'];
+import { yetkiliMi } from '../permission.util';
 
 /** Yönetici kararı bekleyen ya da engel konmuş beyan */
 export const ENGELLI_BEYAN_DURUMLARI = ['Sorun Var', 'İnceleme Bekliyor', 'Reddedildi'];
 
+/** Yıllık beyan denetim dosyalarında çalışanlardan aranır; beyanları inceleyen yöneticiden aranmaz. */
 export function yillikBeyanGerekliMi(user: any): boolean {
     if (!getActiveGovernanceConfig().workflow.requireIndependenceDeclaration) return false;
-    const roller = rolKodlari(user);
-    return roller.some(r => SAHA_ROLLERI.includes(r)) && !roller.some(r => YONETICI_ROLLERI.includes(r));
+    return yetkiliMi(user, 'AUDIT:EDIT') && !yetkiliMi(user, 'AUDIT:INDEPENDENCE_REVIEW');
 }
 
 /**
@@ -41,8 +33,7 @@ export class IndependenceGuard implements CanActivate {
         const user = request.user;
         if (!user) return true;
 
-        const roller = rolKodlari(user);
-        if (!roller.some(r => SAHA_ROLLERI.includes(r) || YONETICI_ROLLERI.includes(r))) return true;
+        if (!yetkiliMi(user, 'AUDIT:EDIT', 'AUDIT:INDEPENDENCE_REVIEW')) return true;
 
         const userId = user.userId || user.id;
         await this.denetimEngeliniKontrolEt(request, userId);

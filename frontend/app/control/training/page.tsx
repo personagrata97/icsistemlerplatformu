@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -226,7 +225,7 @@ function ControlTrainingPageContent() {
                     />
                 ) : undefined}
                 rightActions={
-                    <Button variant="primary" leftIcon={<Plus size={18} />} onClick={() => setIsAddModalOpen(true)}>
+                    <Button yetki="CONTROL:STAFF_MANAGE" variant="primary" leftIcon={<Plus size={18} />} onClick={() => setIsAddModalOpen(true)}>
                         Yeni Eğitim Kaydet
                     </Button>
                 }
@@ -373,8 +372,6 @@ function ControlTrainingPageContent() {
 
 export default function ControlTrainingPage() {
     return (
-        <RequireRole allowedRoles={['DENETCI', 'KONTROL_YONETICISI', 'COMPLIANCE_ADMIN', 'ADMIN', 'SUPER_ADMIN']}>
-            <ControlTrainingPageContent />
-        </RequireRole>
+        <ControlTrainingPageContent />
     );
 }

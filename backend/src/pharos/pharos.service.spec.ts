@@ -1,3 +1,5 @@
+import { ROL } from '../auth/permission-catalog';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PharosService } from './pharos.service';
 import { PrismaService } from '../common/prisma.service';
@@ -98,7 +100,7 @@ describe('PharosService', () => {
   });
 
   describe('getRelevantData', () => {
-      const adminUser = { id: 'admin-1', roles: ['ADMIN'] };
+      const adminUser = rolKullanicisi(ROL.TEFTIS_MUDURU);
 
       it('should return finding stats', async () => {
           mockPrismaService.finding.count.mockResolvedValueOnce(20); // total

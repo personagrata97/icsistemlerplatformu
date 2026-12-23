@@ -24,19 +24,19 @@ export class EthicsController {
     }
 
     @Get()
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED')
     async getReports(@Query() query: any, @Request() req: any) {
         return this.ethicsService.getReports(query, req.user);
     }
 
     @Get('stats')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
-    async getStats(@Request() req: any) {
-        return this.ethicsService.getReportStats(req.user);
+    @RequirePermissions('ETHICS:VIEW_ALL')
+    async getStats() {
+        return this.ethicsService.getReportStats();
     }
 
     @Post(':id/assign')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('ETHICS:ASSIGN')
     async assignReport(
         @Param('id') id: string,
         @Body('assigneeId') assigneeId: string,
@@ -47,25 +47,25 @@ export class EthicsController {
     }
 
     @Post(':id/declare-conflict')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('ETHICS:INVESTIGATE')
     async declareConflict(@Param('id') id: string, @Request() req: any) {
         return this.ethicsService.declareConflict(id, req.user.id);
     }
 
     @Post(':id/status')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('ETHICS:INVESTIGATE')
     async updateStatus(@Param('id') id: string, @Body('status') status: string, @Request() req: any) {
-        return this.ethicsService.updateStatus(id, status, req.user.id);
+        return this.ethicsService.updateStatus(id, status, req.user);
     }
 
     @Post(':id/notes')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('ETHICS:INVESTIGATE')
     async updateNotes(@Param('id') id: string, @Body('notes') notes: string, @Request() req: any) {
-        return this.ethicsService.updateInternalNotes(id, notes, req.user.id);
+        return this.ethicsService.updateInternalNotes(id, notes, req.user);
     }
 
     @Post(':id/close')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('ETHICS:CLOSE')
     async closeReport(
         @Param('id') id: string,
         @Body() body: {
@@ -81,15 +81,15 @@ export class EthicsController {
     }
 
     @Post(':id/message')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('ETHICS:INVESTIGATE')
     async addMessage(@Param('id') id: string, @Body('content') content: string, @Request() req: any) {
-        return this.ethicsService.addMessage(id, content, req.user.id, false);
+        return this.ethicsService.addMessage(id, content, req.user, false);
     }
 
     @Get(':id/history')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED')
     async getHistory(@Param('id') id: string, @Request() req: any) {
-        return this.ethicsService.getReportWithHistory(id, req.user.id, req.user);
+        return this.ethicsService.getReportWithHistory(id, req.user);
     }
 
     @Public()

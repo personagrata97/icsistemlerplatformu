@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, TrendingUp, Download, ShieldCheck, Upload, Activity, Database, Info, ArrowRight, FileText, BarChart3 } from 'lucide-react';
@@ -529,8 +528,6 @@ function RiskCockpitPageContent() {
 
 export default function RiskCockpitPage() {
     return (
-        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
-            <RiskCockpitPageContent />
-        </RequireRole>
+        <RiskCockpitPageContent />
     );
 }

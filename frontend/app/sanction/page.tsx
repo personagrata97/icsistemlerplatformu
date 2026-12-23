@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 import { useState, useEffect } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
@@ -216,8 +215,6 @@ function SanctionDashboardPageContent() {
 
 export default function SanctionDashboardPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <SanctionDashboardPageContent />
-        </RequireRole>
+        <SanctionDashboardPageContent />
     );
 }

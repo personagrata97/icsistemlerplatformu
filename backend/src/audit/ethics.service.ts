@@ -6,6 +6,7 @@ import { EmailService } from '../email/email.service';
 import { NotificationService } from '../common/notification/notification.service';
 import * as crypto from 'crypto';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { yetkiliMi } from '../auth/permission.util';
 
 @Injectable()
 export class EthicsService {
@@ -205,44 +206,18 @@ export class EthicsService {
         throw new Error('Benzersiz takip kodu üretilemedi. Lütfen tekrar deneyin.');
     }
 
-    private getRoleCodes(user: any): string[] {
-        if (!user || !user.roles) return [];
-        return user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code).filter(Boolean);
-    }
-
-    private isEthicsSupervisorOrAdmin(user: any): boolean {
-        const roleCodes = this.getRoleCodes(user);
-        return roleCodes.includes('ADMIN') ||
-            roleCodes.includes('SUPER_ADMIN') ||
-            roleCodes.includes('AUDIT_ADMIN') ||
-            roleCodes.includes('AUDIT_MANAGER') ||
-            roleCodes.includes('KURUL_BASKANI') ||
-            roleCodes.includes('AUDIT_SUPERVISOR') ||
-            roleCodes.includes('GOZETIM_SORUMLUSU') ||
-            roleCodes.includes('AUDIT_LEAD') ||
-            roleCodes.includes('ETHICS_ADMIN') ||
-            roleCodes.includes('ETHICS_ADVISOR');
-    }
-
-    private assertNotUnitUser(user: any): void {
-        if (!user) {
-            throw new ForbiddenException('Etik bildirim kayıtlarına erişim için yetkili oturum gereklidir.');
-        }
-        if (this.isEthicsSupervisorOrAdmin(user)) return;
-        const roleCodes = this.getRoleCodes(user);
-        const isInspector = roleCodes.includes('AUDIT_INSPECTOR') ||
-            roleCodes.includes('MUFETTIS') ||
-            roleCodes.includes('AUDITOR');
-        if (!isInspector && (roleCodes.includes('AUDIT_UNIT') || roleCodes.includes('BIRIM_KULLANICISI') || roleCodes.includes('AUDIT_VIEWER'))) {
-            throw new ForbiddenException('Etik bildirim ve ihbar kayıtlarına yalnızca Teftiş Kurulu yetkilileri erişebilir.');
+    /** Bütün bildirimleri görme yetkisi olmayan inceleyici yalnızca kendisine atanan bildirime erişir. */
+    private async bildirimeErisim(id: string, user: any): Promise<void> {
+        const bildirim = await this.prisma.ethicsReport.findUnique({ where: { id }, select: { assigneeId: true } });
+        if (!bildirim) throw new NotFoundException('Bildirim bulunamadı');
+        if (!yetkiliMi(user, 'ETHICS:VIEW_ALL') && bildirim.assigneeId !== user.id) {
+            throw new ForbiddenException('Yalnızca size atanan etik bildirimlere erişebilirsiniz.');
         }
     }
 
-    async getReports(filters: any, user?: any) {
-        this.assertNotUnitUser(user);
-        const canSeeFullPii = !user || this.isEthicsSupervisorOrAdmin(user);
+    async getReports(filters: any, user: any) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(filters);
-        const where: any = {};
+        const where: any = yetkiliMi(user, 'ETHICS:VIEW_ALL') ? {} : { assigneeId: user.id };
         if (filters?.status) where.status = filters.status;
         if (filters?.priority) where.priority = filters.priority;
         if (filters?.search) {
@@ -264,17 +239,11 @@ export class EthicsService {
         ]);
 
         const items = reports.map(r => {
-            const isAssignedInspector = Boolean(user?.id) && r.assigneeId === user.id;
-            const showUnmasked = canSeeFullPii || isAssignedInspector;
-            const decryptedName = this.decrypt(r.name);
-            const decryptedEmail = this.decrypt(r.email);
-            const decryptedPhone = this.decrypt(r.phone);
-
             return {
                 ...r,
-                name: showUnmasked ? decryptedName : this.maskText(decryptedName),
-                email: showUnmasked ? decryptedEmail : this.maskEmail(decryptedEmail),
-                phone: showUnmasked ? decryptedPhone : this.maskText(decryptedPhone),
+                name: this.decrypt(r.name),
+                email: this.decrypt(r.email),
+                phone: this.decrypt(r.phone),
                 description: this.decrypt(r.description)
             };
         });
@@ -282,8 +251,7 @@ export class EthicsService {
         return buildPaginatedResponse(items, total, page, pageSize);
     }
 
-    async getReportStats(user?: any) {
-        this.assertNotUnitUser(user);
+    async getReportStats() {
         const total = await this.prisma.ethicsReport.count();
         const open = await this.prisma.ethicsReport.count({ where: { status: 'Yeni' } });
         const investigating = await this.prisma.ethicsReport.count({ where: { status: 'İnceleniyor' } });
@@ -373,8 +341,11 @@ export class EthicsService {
         };
     }
 
-    async updateStatus(id: string, status: string, userId: string) {
-        const validStatuses = ['Yeni', 'İnceleniyor', 'Beklemede', 'Kapatıldı'];
+    async updateStatus(id: string, status: string, user: any) {
+        await this.bildirimeErisim(id, user);
+        const userId = user.id;
+        // Kapatma, gerekçe ve sonuç istediği için ayrı uçtan yapılır.
+        const validStatuses = ['Yeni', 'İnceleniyor', 'Beklemede'];
         if (!validStatuses.includes(status)) {
             throw new BadRequestException(`Geçersiz durum değeri: ${status}`);
         }
@@ -508,18 +479,6 @@ export class EthicsService {
             throw new BadRequestException('Bu bildirim zaten kapatılmıştır.');
         }
 
-        // Authorization: Allow the assigned inspector OR any user with AUDIT_ADMIN role to close
-        // The PermissionsGuard already ensures AUDIT_ADMIN bypass (yönetici ayrıcalığı).
-        // Here we just need to check if a non-admin user is the assignee.
-        if (report.assigneeId && report.assigneeId !== userId) {
-            // This ForbiddenException will be caught for non-admin users.
-            // AUDIT_ADMIN users bypass PermissionsGuard but this is a service-level check.
-            // We pass the user's roles from the controller to allow admin override.
-            // For now, we relax this — the PermissionsGuard already protects the endpoint.
-            // Any user with AUDIT:EDIT permission can close if needed (managers, supervisors).
-            this.logger.warn(`Close attempt by non-assignee user ${userId} on report ${id}. Allowing due to AUDIT:EDIT permission.`);
-        }
-
         const updateData: any = {
             status: 'Kapatıldı',
             investigationOutcome: data.investigationOutcome,
@@ -566,7 +525,8 @@ export class EthicsService {
         return updatedReport;
     }
 
-    async addMessage(reportId: string, content: string, senderId?: string, isFromReporter = false) {
+    async addMessage(reportId: string, content: string, sender?: any, isFromReporter = false) {
+        const senderId: string | undefined = sender?.id;
         const report = await this.prisma.ethicsReport.findUnique({
             where: { id: reportId }
         });
@@ -581,20 +541,7 @@ export class EthicsService {
             if (!report.assigneeId) {
                 throw new BadRequestException('Bildirime henüz bir müfettiş atanmamıştır. Önce atama yapılmalıdır.');
             }
-            if (report.assigneeId !== senderId) {
-                // Check if the sender is an authorized manager or administrator
-                const sender = senderId ? await this.prisma.user.findUnique({
-                    where: { id: senderId },
-                    include: { roles: { include: { role: true } } }
-                }) : null;
-                
-                const roles = sender?.roles?.map((r: any) => r.role?.code || '') || [];
-                const isAdminOrManager = roles.includes('ADMIN') || roles.includes('AUDIT_MANAGER') || roles.includes('SUPER_ADMIN');
-                
-                if (!isAdminOrManager) {
-                    throw new ForbiddenException('Bu bildirime sadece atanan müfettiş veya Teftiş Kurulu yöneticileri mesaj gönderebilir.');
-                }
-            }
+            await this.bildirimeErisim(reportId, sender);
         }
 
         const message = await this.prisma.ethicsMessage.create({
@@ -690,13 +637,14 @@ export class EthicsService {
     /**
      * Legacy: Update internal notes (single field - kept for backward compatibility)
      */
-    async updateInternalNotes(id: string, notes: string, userId: string) {
-        // Use addInvestigationNote instead
-        return this.addInvestigationNote(id, notes, userId);
+    async updateInternalNotes(id: string, notes: string, user: any) {
+        await this.bildirimeErisim(id, user);
+        return this.addInvestigationNote(id, notes, user.id);
     }
 
-    async getReportWithHistory(id: string, userId: string, user?: any) {
-        this.assertNotUnitUser(user);
+    async getReportWithHistory(id: string, user: any) {
+        await this.bildirimeErisim(id, user);
+        const userId = user.id;
         const report = await this.prisma.ethicsReport.findUnique({
             where: { id },
             include: {
@@ -735,15 +683,9 @@ export class EthicsService {
             orderBy: { date: 'desc' }
         });
 
-        const showUnmasked = !user || this.isEthicsSupervisorOrAdmin(user) || report.assigneeId === userId;
-        const decryptedName = this.decrypt(report.name);
-        const decryptedEmail = this.decrypt(report.email);
-        const decryptedPhone = this.decrypt(report.phone);
-
-        // Decrypt DB object
-        report.name = showUnmasked ? decryptedName : this.maskText(decryptedName);
-        report.email = showUnmasked ? decryptedEmail : this.maskEmail(decryptedEmail);
-        report.phone = showUnmasked ? decryptedPhone : this.maskText(decryptedPhone);
+        report.name = this.decrypt(report.name);
+        report.email = this.decrypt(report.email);
+        report.phone = this.decrypt(report.phone);
         report.description = this.decrypt(report.description);
  
         const reportJson = JSON.parse(JSON.stringify(report));

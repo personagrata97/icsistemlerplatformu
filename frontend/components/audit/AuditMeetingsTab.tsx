@@ -130,8 +130,8 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
             render: (_: any, row: any) => (
                 <TableActions
                     items={[
-                        { label: 'Düzenle', icon: Edit2, onClick: () => openEdit(row) },
-                        { label: 'Sil', icon: Trash2, onClick: () => handleDelete(row.id), variant: 'danger' }
+                        { yetki: 'AUDIT:EDIT', label: 'Düzenle', icon: Edit2, onClick: () => openEdit(row) },
+                        { yetki: 'AUDIT:EDIT', label: 'Sil', icon: Trash2, onClick: () => handleDelete(row.id), variant: 'danger' }
                     ]}
                 />
             )
@@ -145,7 +145,7 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                 description="Denetim kapsamında planlanan ve gerçekleştirilen toplantı kayıtları"
                 icon={Users}
                 rightElement={
-                    <Button size="sm" onClick={openCreate} leftIcon={<Plus size={16}/>}>
+                    <Button yetki="AUDIT:EDIT" size="sm" onClick={openCreate} leftIcon={<Plus size={16}/>}>
                         Yeni Toplantı
                     </Button>
                 }

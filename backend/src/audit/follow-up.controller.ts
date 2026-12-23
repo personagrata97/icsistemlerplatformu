@@ -21,7 +21,7 @@ export class FollowUpController {
 
     // Tüm aksiyonlar (dashboard)
     @Get()
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getAllActions(
         @Request() req: any,
         @Query('page') page?: string,
@@ -45,7 +45,7 @@ export class FollowUpController {
 
     // Bir bulguya ait aksiyonlar
     @Get('finding/:findingId')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getActionsByFinding(
         @Param('findingId') findingId: string,
         @Query('page') page?: string,
@@ -63,7 +63,7 @@ export class FollowUpController {
 
     // Yeni aksiyon oluştur
     @Post()
-    @RequirePermissions({ module: 'AUDIT', action: 'MANAGE' })
+    @RequirePermissions('AUDIT:EDIT')
     createAction(@Body() body: any, @Request() req: any) {
         return this.followUpService.createAction({
             findingId: body.findingId,
@@ -77,7 +77,7 @@ export class FollowUpController {
 
     // Aksiyon durumu güncelle
     @Put(':actionId/status')
-    @RequirePermissions({ module: 'AUDIT', action: 'MANAGE' })
+    @RequirePermissions('AUDIT:EDIT')
     updateActionStatus(
         @Param('actionId') actionId: string,
         @Body('durum') durum: string,
@@ -89,7 +89,7 @@ export class FollowUpController {
 
     // Kanıt yükle
     @Post(':actionId/evidence')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }) // Birim kullanıcısı da yükleyebilir
+    @RequirePermissions('AUDIT:EDIT') // Birim kullanıcısı da yükleyebilir
     uploadEvidence(
         @Param('actionId') actionId: string,
         @Body() body: any,
@@ -106,7 +106,7 @@ export class FollowUpController {
 
     // Kanıt onayla/reddet (yalnızca gözetim sorumlusu)
     @Put('evidence/:evidenceId/approve')
-    @RequirePermissions({ module: 'AUDIT', action: 'SUPERVISE' })
+    @RequirePermissions('AUDIT:FINDING_SUPERVISE')
     approveEvidence(
         @Param('evidenceId') evidenceId: string,
         @Body() body: any,

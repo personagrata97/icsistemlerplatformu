@@ -7,7 +7,6 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 
 const CLOSED_FINDING_STATUSES = [
     'Tamamlandı',
@@ -63,9 +62,8 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
     findings,
     readOnly = false
 }) => {
-    const { hasRole } = useAuth();
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const isLocked = readOnly || isUnit;
+    const { yetkili } = useAuth();
+    const isLocked = readOnly || !yetkili('AUDIT:EDIT');
     const suggestion = getSuggestedOpinion(findings || []);
     const openCriticalCount = (findings || []).filter(f => (f.riskLevel || f.risk) === 'Kritik' && !CLOSED_FINDING_STATUSES.includes(f.status)).length;
 

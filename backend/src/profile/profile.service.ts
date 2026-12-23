@@ -11,6 +11,8 @@ import { AuditLogService } from '../audit/audit-log.service';
 import { IndependenceService } from '../audit/independence.service';
 import { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { NotificationService } from '../common/notification/notification.service';
+import { etkinYetkili, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
+import { YetkiKodu } from '../auth/permission-catalog';
 
 export type ProfileModuleKey = 'audit' | 'control' | 'risk' | 'sanction' | 'portal';
 
@@ -93,12 +95,13 @@ export function calculateAnnualLeaveEntitlement(jobStartDate?: string | null): {
     return { seniorityYears: years, seniorityLabel, entitledDays };
 }
 
-const MODULE_MANAGER_ROLES: Record<ProfileModuleKey, string[]> = {
-    audit: ['ADMIN', 'SUPER_ADMIN', 'AUDIT_MANAGER', 'AUDIT_ADMIN'],
-    control: ['ADMIN', 'SUPER_ADMIN', 'CONTROL_MANAGER', 'CONTROL_ADMIN'],
-    risk: ['ADMIN', 'SUPER_ADMIN', 'RISK_MANAGER', 'RISK_ADMIN'],
-    sanction: ['ADMIN', 'SUPER_ADMIN', 'SANCTION_MANAGER', 'SANCTION_ADMIN', 'COMPLIANCE_ADMIN'],
-    portal: ['ADMIN', 'SUPER_ADMIN', 'UNIT_MANAGER', 'AUDIT_MANAGER', 'CONTROL_MANAGER'],
+/** İzin ve eğitim kayıtlarında bilgilendirilecek yöneticinin yetkisi */
+const MODUL_YONETICI_YETKISI: Record<ProfileModuleKey, YetkiKodu | null> = {
+    audit: 'AUDIT:STAFF_MANAGE',
+    control: 'CONTROL:STAFF_MANAGE',
+    risk: 'RISK:STAFF_MANAGE',
+    sanction: 'SANCTION:MATCH_APPROVE',
+    portal: null,
 };
 
 const MODULE_LEAVE_ROUTES: Record<ProfileModuleKey, { managerLink: string; proxyLink: string }> = {
@@ -123,11 +126,11 @@ export class ProfileService {
     private resolveModuleKey(requestedModule?: string, reqUser?: any): ProfileModuleKey {
         const normalized = String(requestedModule || '').toLowerCase() as ProfileModuleKey;
         if (VALID_MODULES.has(normalized)) return normalized;
-        const roles = this.extractRoleCodes(reqUser);
-        if (roles.some((r) => r.startsWith('RISK_'))) return 'risk';
-        if (roles.some((r) => r.startsWith('CONTROL_'))) return 'control';
-        if (roles.some((r) => r.startsWith('SANCTION_') || r.startsWith('COMPLIANCE_'))) return 'sanction';
-        if (roles.some((r) => r === 'UNIT_MANAGER' || r === 'UNIT_USER' || r === 'AUDIT_UNIT')) return 'portal';
+        if (yalnizBirimMi(reqUser)) return 'portal';
+        if (yetkiliMi(reqUser, 'AUDIT:VIEW')) return 'audit';
+        if (yetkiliMi(reqUser, 'CONTROL:VIEW')) return 'control';
+        if (yetkiliMi(reqUser, 'RISK:VIEW')) return 'risk';
+        if (yetkiliMi(reqUser, 'SANCTION:VIEW')) return 'sanction';
         return 'audit';
     }
 
@@ -145,22 +148,10 @@ export class ProfileService {
         try {
             const targetModule: ProfileModuleKey =
                 payload.module && VALID_MODULES.has(payload.module) ? payload.module : 'audit';
-            const roleCodes = MODULE_MANAGER_ROLES[targetModule] || MODULE_MANAGER_ROLES.audit;
+            const yetki = MODUL_YONETICI_YETKISI[targetModule];
+            if (!yetki) return;
             const managers = await this.prisma.user.findMany({
-                where: {
-                    isActive: true,
-                    isDeleted: false,
-                    id: { not: reqUser.id },
-                    roles: {
-                        some: {
-                            role: {
-                                code: {
-                                    in: roleCodes,
-                                },
-                            },
-                        },
-                    },
-                },
+                where: { id: { not: reqUser.id }, ...etkinYetkili(yetki) },
                 select: { id: true },
             });
             for (const m of managers) {
@@ -177,13 +168,6 @@ export class ProfileService {
         } catch (err) {
             this.logger.warn('Yönetici bildirimi gönderilemedi:', err);
         }
-    }
-
-    private extractRoleCodes(user: any): string[] {
-        if (!user?.roles) return [];
-        return user.roles
-            .map((r: any) => (typeof r === 'string' ? r : r.code || r.role?.code))
-            .filter(Boolean);
     }
 
     private normalizeModule(mod?: string): ProfileModuleKey {
@@ -282,7 +266,7 @@ export class ProfileService {
         // Modüle Özgü Tam İzole Veriler & Ortalama Süre Hesaplamaları
         let moduleData: any = {};
         if (moduleKey === 'audit') {
-            moduleData = await this.buildAuditModuleData(user, roleCodes, yearlyTimesheetHours);
+            moduleData = await this.buildAuditModuleData(user, reqUser, yearlyTimesheetHours);
         } else if (moduleKey === 'control') {
             moduleData = await this.buildControlModuleData(user, roleCodes, yearlyTimesheetHours);
         } else if (moduleKey === 'risk') {
@@ -373,10 +357,10 @@ export class ProfileService {
     // =========================================================================
     // MODÜL 1: PHAROS AUDIT (TEFTİŞ KURULU MÜDÜRLÜĞÜ)
     // =========================================================================
-    private async buildAuditModuleData(user: any, roleCodes: string[], yearlyTimesheetHours: number) {
+    private async buildAuditModuleData(user: any, reqUser: any, yearlyTimesheetHours: number) {
         const userId = user.id;
-        const isSupervisor = roleCodes.some((r) => ['AUDIT_SUPERVISOR', 'AUDIT_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(r));
-        const isManager = roleCodes.some((r) => ['AUDIT_MANAGER', 'AUDIT_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(r));
+        const isSupervisor = yetkiliMi(reqUser, 'AUDIT:FINDING_SUPERVISE');
+        const isManager = yetkiliMi(reqUser, 'AUDIT:FINDING_APPROVE');
 
         const [teamLinks, supervisedAudits, allMyFindings, myWorkpapers, myPrograms, myActions, myEthics, myExtensions] =
             await Promise.all([

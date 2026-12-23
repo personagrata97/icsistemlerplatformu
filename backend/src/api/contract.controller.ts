@@ -26,7 +26,7 @@ export class ContractController {
      * Sözleşmeleri listele (drill-down için)
      */
     @Get()
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' }, { module: 'SANCTION', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW', 'AUDIT:VIEW', 'SANCTION:VIEW')
     async getContracts(
         @Query('durum') durum?: string,
         @Query('page') page?: string,
@@ -69,7 +69,7 @@ export class ContractController {
      * NPL (Takipte) olan sözleşmeleri döndürür
      */
     @Get('npl')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW', 'AUDIT:VIEW')
     async getNplContracts() {
         return this.prisma.sozlesme.findMany({
             where: {

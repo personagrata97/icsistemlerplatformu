@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 import PageHeader from '@/components/ui/PageHeader';
 
 
@@ -424,8 +423,6 @@ function OrganizationSettingsPageContent() {
 
 export default function OrganizationSettingsPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
-            <OrganizationSettingsPageContent />
-        </RequireRole>
+        <OrganizationSettingsPageContent />
     );
 }

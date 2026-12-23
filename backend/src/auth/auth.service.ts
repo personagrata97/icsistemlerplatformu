@@ -35,6 +35,7 @@ export interface AuthResponse {
         email: string | null;
         department: string | null;
         roles: string[];
+        roleNames: string[];
         permissions: { module: string; action: string; scope: string }[];
     };
 }
@@ -220,6 +221,7 @@ export class AuthService {
                 email: user.email,
                 department: user.department,
                 roles,
+                roleNames: user.roles.map(ur => ur.role.name),
                 permissions,
             },
         };

@@ -19,10 +19,8 @@ import TableActions from '@/components/ui/TableActions';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
-import RequireRole from '@/components/auth/RequireRole';
 import { usePageTitle } from '@/context/PageTitleContext';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import { controlApi } from '@/lib/control-api';
 
 interface TrashItem {
@@ -45,10 +43,7 @@ const ENTITY_LABELS: Record<string, string> = {
 
 function ControlTrashPageContent() {
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
     const { setTitle, setSubtitle } = usePageTitle();
-    const isManager = checkRole(hasRole, ROLES.CONTROL_MANAGER);
-
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState<string[]>([]);
@@ -92,11 +87,6 @@ function ControlTrashPageContent() {
     };
 
     const handlePermanentDelete = async (item: TrashItem) => {
-        if (!isManager) {
-            setConfirmPermanentDelete({ isOpen: false, item: null });
-            showToast('Kalıcı silme yetkisi yalnızca yöneticilere aittir.', 'error');
-            return;
-        }
         try {
             await controlApi.permanentDeleteTrashItem(item.entityType, item.id);
             setConfirmPermanentDelete({ isOpen: false, item: null });
@@ -108,11 +98,6 @@ function ControlTrashPageContent() {
     };
 
     const handleEmptyTrash = async () => {
-        if (!isManager) {
-            setShowEmptyConfirm(false);
-            showToast('Kalıcı temizleme yetkisi yalnızca yöneticilere aittir.', 'error');
-            return;
-        }
         try {
             await controlApi.emptyTrash();
             setShowEmptyConfirm(false);
@@ -193,11 +178,9 @@ function ControlTrashPageContent() {
                     />
                 }
                 rightActions={
-                    isManager ? (
-                        <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={() => setShowEmptyConfirm(true)} disabled={trashItems.length === 0}>
+                                            <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={() => setShowEmptyConfirm(true)} disabled={trashItems.length === 0}>
                             Geri Dönüşüm Kutusunu Boşalt
                         </Button>
-                    ) : undefined
                 }
             />
 
@@ -224,7 +207,7 @@ function ControlTrashPageContent() {
                                 items={[
                                     { label: 'Detayları Görüntüle', icon: <Eye size={14} />, onClick: () => setSelectedItem(item) },
                                     { label: 'Geri Yükle', icon: <RotateCcw size={14} />, onClick: () => setConfirmRestore({ isOpen: true, item }) },
-                                    ...(isManager ? [{ label: 'Kalıcı Sil', icon: <Trash2 size={14} />, onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), variant: 'danger' as any }] : []),
+                                    { label: 'Kalıcı Sil', icon: <Trash2 size={14} />, onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), variant: 'danger' as any },
                                 ]}
                             />
                         ) }
@@ -306,8 +289,6 @@ function ControlTrashPageContent() {
 
 export default function ControlTrashPage() {
     return (
-        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN', 'KONTROL_YONETICISI', 'KONTROL_UZMANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <ControlTrashPageContent />
-        </RequireRole>
+        <ControlTrashPageContent />
     );
 }

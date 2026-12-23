@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 import { useState, useEffect } from 'react';
 import {
@@ -89,18 +88,13 @@ interface ReportHistory {
 }
 
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
-import { AccessDenied } from '@/components/audit/AuditLogComponents';
 
 function OfficialReportingPageContent() {
     const router = useRouter();
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
-    const isInspector = hasRole('AUDIT_INSPECTOR');
-    const isSupervisor = hasRole('AUDIT_SUPERVISOR');
-    const isManager = checkRole(hasRole, ROLES.BASIC_MANAGER) || hasRole('ADMIN');
-    const isAuditor = isInspector || isSupervisor || isManager;
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
+    const { yetkili } = useAuth();
+    const silmeOnayi = yetkili('AUDIT:DELETE_APPROVE');
+    const uretebilir = yetkili('AUDIT:EXPORT');
 
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState<any>(null);
@@ -116,14 +110,9 @@ function OfficialReportingPageContent() {
     const [totalItems, setTotalItems] = useState(0);
 
     useEffect(() => {
-        if (isUnit && !isAuditor) return;
         loadStats(true);
         loadReportHistory();
-    }, [page, showDeleted, isUnit, isAuditor]);
-
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
+    }, [page, showDeleted]);
 
     const loadReportHistory = async () => {
         try {
@@ -316,7 +305,7 @@ function OfficialReportingPageContent() {
 
                                 <Button
                                     onClick={() => handleGenerateReport(report.id)}
-                                    disabled={isGenerating}
+                                    disabled={isGenerating || !uretebilir}
                                     isLoading={isGenerating}
                                     variant="secondary"
                                     className="w-full bg-white text-gray-700 border border-gray-200"
@@ -405,11 +394,11 @@ function OfficialReportingPageContent() {
                             render: (report: any) => (
                                 <div className="flex justify-center gap-1" onClick={(e) => e.stopPropagation()}>
                                     <Button variant="secondary" size="sm" onClick={() => handleDownload(report)} className="px-3 whitespace-nowrap">İndir</Button>
-                                    {report.isDeleted ? (
+                                    {silmeOnayi && (report.isDeleted ? (
                                         <Button variant="primary" size="sm" onClick={() => handleRestoreReport(report.id)} className="px-3 whitespace-nowrap">Geri Yükle</Button>
                                     ) : (
                                         <Button variant="danger" size="sm" onClick={() => handleDeleteReport(report.id)} className="px-3">Sil</Button>
-                                    )}
+                                    ))}
                                 </div>
                             )
                         }
@@ -442,8 +431,6 @@ function OfficialReportingPageContent() {
 
 export default function OfficialReportingPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <OfficialReportingPageContent />
-        </RequireRole>
+        <OfficialReportingPageContent />
     );
 }

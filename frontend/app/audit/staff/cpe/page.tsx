@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
@@ -20,7 +19,6 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import EmptyState from '@/components/ui/EmptyState';
 import { formatDate, getPhotoUrl } from '@/lib/audit-utils';
 import { useAuth } from '@/context/AuthContext';
-import { ROLES, checkRole } from '@/lib/auth-constants';
 import Badge from '@/components/ui/Badge';
 import { Lock } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
@@ -44,8 +42,8 @@ const TITLES = [
 ];
 
 function CpePageContent() {
-    const { user, hasRole } = useAuth();
-    const canManage = hasRole ? checkRole(hasRole, ROLES.STAFF_MANAGER) : false;
+    const { user, yetkili } = useAuth();
+    const canManage = yetkili('AUDIT:STAFF_MANAGE');
 
     const checkIsSelf = (row: any) => {
         const isIdMatch = String(row.id) === String(user?.id);
@@ -458,8 +456,6 @@ function CpePageContent() {
 
 export default function CpePage() {
     return (
-        <RequireRole allowedRoles={['GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <CpePageContent />
-        </RequireRole>
+        <CpePageContent />
     );
 }

@@ -14,7 +14,7 @@ export class KvkkController {
     // ============================================================
 
     @Get('retention-policies')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('ADMIN:PARAM_EDIT')
     async getRetentionPolicies(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -30,13 +30,13 @@ export class KvkkController {
     }
 
     @Post('retention-policies')
-    @RequirePermissions({ module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('ADMIN:PARAM_EDIT')
     async createRetentionPolicy(@Body() body: any, @Request() req: any) {
         return this.kvkkService.createRetentionPolicy(body, req.user);
     }
 
     @Patch('retention-policies/:id')
-    @RequirePermissions({ module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('ADMIN:PARAM_EDIT')
     async updateRetentionPolicy(@Param('id') id: string, @Body() body: any, @Request() req: any) {
         return this.kvkkService.updateRetentionPolicy(id, body, req.user);
     }
@@ -46,7 +46,7 @@ export class KvkkController {
     // ============================================================
 
     @Get('data-subject-requests')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('ADMIN:PARAM_EDIT')
     async getDataSubjectRequests(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -64,19 +64,19 @@ export class KvkkController {
     }
 
     @Get('data-subject-requests/stats')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('ADMIN:PARAM_EDIT')
     async getDataSubjectRequestStats() {
         return this.kvkkService.getDataSubjectRequestStats();
     }
 
     @Post('data-subject-requests')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('ADMIN:PARAM_EDIT')
     async createDataSubjectRequest(@Body() body: any, @Request() req: any) {
         return this.kvkkService.createDataSubjectRequest(body, req.user);
     }
 
     @Patch('data-subject-requests/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('ADMIN:PARAM_EDIT')
     async updateDataSubjectRequest(@Param('id') id: string, @Body() body: any, @Request() req: any) {
         return this.kvkkService.updateDataSubjectRequest(id, body, req.user);
     }

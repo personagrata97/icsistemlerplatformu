@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -358,10 +357,8 @@ function UnitAuditsPageContent() {
 
 export default function UnitAuditsPage() {
     return (
-        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <Suspense fallback={<LoadingState message="Birim denetimleri yükleniyor..." />}>
-                <UnitAuditsPageContent />
-            </Suspense>
-        </RequireRole>
+        <Suspense fallback={<LoadingState message="Birim denetimleri yükleniyor..." />}>
+            <UnitAuditsPageContent />
+        </Suspense>
     );
 }

@@ -13,30 +13,19 @@ export class DocumentsController {
     constructor(private readonly documentsService: DocumentsService) { }
 
     @Get()
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'VIEW' },
-        { module: 'CONTROL', action: 'VIEW' },
-        { module: 'COMPLIANCE', action: 'VIEW' },
-        { module: 'RISK', action: 'VIEW' },
-        { module: 'SANCTION', action: 'VIEW' },
-    )
+    @RequirePermissions('DOCUMENT:VIEW')
     findAll(@Query('category') category: DocumentCategory | undefined, @Req() req: any) {
         return this.documentsService.findAll(category, req?.user);
     }
 
     @Get('stats')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'VIEW' },
-        { module: 'CONTROL', action: 'VIEW' },
-        { module: 'COMPLIANCE', action: 'VIEW' },
-        { module: 'RISK', action: 'VIEW' },
-        { module: 'SANCTION', action: 'VIEW' },
-    )
+    @RequirePermissions('DOCUMENT:VIEW')
     getStats() {
         return this.documentsService.getStats();
     }
 
     @Get('categories')
+    @RequirePermissions('DOCUMENT:VIEW')
     getCategories() {
         return [
             { id: 'TEFTIS_KURULU', label: 'Teftiş Kurulu Müdürlüğü' },
@@ -52,48 +41,25 @@ export class DocumentsController {
     }
 
     @Get('search')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'VIEW' },
-        { module: 'CONTROL', action: 'VIEW' },
-        { module: 'COMPLIANCE', action: 'VIEW' },
-        { module: 'RISK', action: 'VIEW' },
-        { module: 'SANCTION', action: 'VIEW' },
-    )
+    @RequirePermissions('DOCUMENT:VIEW')
     search(@Query('q') query: string, @Query('category') category: DocumentCategory | undefined, @Req() req: any) {
         return this.documentsService.search(query, category, req?.user);
     }
 
     @Get('ai-search')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'VIEW' },
-        { module: 'CONTROL', action: 'VIEW' },
-        { module: 'COMPLIANCE', action: 'VIEW' },
-        { module: 'RISK', action: 'VIEW' },
-    )
+    @RequirePermissions('DOCUMENT:VIEW')
     aiSearch(@Query('q') query: string) {
         return this.documentsService.aiSearch(query);
     }
 
     @Get('preview/:id')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'VIEW' },
-        { module: 'CONTROL', action: 'VIEW' },
-        { module: 'COMPLIANCE', action: 'VIEW' },
-        { module: 'RISK', action: 'VIEW' },
-        { module: 'SANCTION', action: 'VIEW' },
-    )
+    @RequirePermissions('DOCUMENT:VIEW')
     async previewFile(@Param('id') id: string, @Req() req: any) {
         return this.documentsService.previewFile(id, req.user);
     }
 
     @Get('download/:id')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'VIEW' },
-        { module: 'CONTROL', action: 'VIEW' },
-        { module: 'COMPLIANCE', action: 'VIEW' },
-        { module: 'RISK', action: 'VIEW' },
-        { module: 'SANCTION', action: 'VIEW' },
-    )
+    @RequirePermissions('DOCUMENT:VIEW')
     async downloadFile(@Param('id') id: string, @Req() req: any, @Res() res: any) {
         const fileInfo = await this.documentsService.serveFile(id, 'download', req.user);
         res.set({
@@ -105,13 +71,7 @@ export class DocumentsController {
     }
 
     @Get('view/:id')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'VIEW' },
-        { module: 'CONTROL', action: 'VIEW' },
-        { module: 'COMPLIANCE', action: 'VIEW' },
-        { module: 'RISK', action: 'VIEW' },
-        { module: 'SANCTION', action: 'VIEW' },
-    )
+    @RequirePermissions('DOCUMENT:VIEW')
     async viewFile(@Param('id') id: string, @Req() req: any, @Res() res: any) {
         const fileInfo = await this.documentsService.serveFile(id, 'view', req.user);
         res.set({
@@ -123,29 +83,13 @@ export class DocumentsController {
     }
 
     @Get(':id')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'VIEW' },
-        { module: 'CONTROL', action: 'VIEW' },
-        { module: 'COMPLIANCE', action: 'VIEW' },
-        { module: 'RISK', action: 'VIEW' },
-        { module: 'SANCTION', action: 'VIEW' },
-    )
+    @RequirePermissions('DOCUMENT:VIEW')
     findOne(@Param('id') id: string, @Req() req: any) {
         return this.documentsService.findOne(id, req?.user);
     }
 
     @Post('upload')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'CREATE' },
-        { module: 'AUDIT', action: 'EDIT' },
-        { module: 'CONTROL', action: 'CREATE' },
-        { module: 'CONTROL', action: 'EDIT' },
-        { module: 'COMPLIANCE', action: 'CREATE' },
-        { module: 'COMPLIANCE', action: 'EDIT' },
-        { module: 'RISK', action: 'CREATE' },
-        { module: 'RISK', action: 'EDIT' },
-        { module: 'ADMIN', action: 'EDIT' },
-    )
+    @RequirePermissions('DOCUMENT:MANAGE')
     @UseInterceptors(FileInterceptor('file', {
         limits: { fileSize: 50 * 1024 * 1024 },
         fileFilter: (req: any, file: any, callback: any) => {
@@ -176,26 +120,14 @@ export class DocumentsController {
     }
 
     @Post()
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'CREATE' },
-        { module: 'CONTROL', action: 'CREATE' },
-        { module: 'COMPLIANCE', action: 'CREATE' },
-        { module: 'RISK', action: 'CREATE' },
-        { module: 'ADMIN', action: 'EDIT' },
-    )
+    @RequirePermissions('DOCUMENT:MANAGE')
     @HttpCode(HttpStatus.CREATED)
     create(@Body() dto: CreateDocumentDto, @Req() req: any) {
         return this.documentsService.create(dto, req?.user);
     }
 
     @Put(':id')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'EDIT' },
-        { module: 'CONTROL', action: 'EDIT' },
-        { module: 'COMPLIANCE', action: 'EDIT' },
-        { module: 'RISK', action: 'EDIT' },
-        { module: 'ADMIN', action: 'EDIT' },
-    )
+    @RequirePermissions('DOCUMENT:MANAGE')
     updateMetadata(
         @Param('id') id: string,
         @Body() body: { title?: string; category?: DocumentCategory; content?: string },
@@ -205,25 +137,13 @@ export class DocumentsController {
     }
 
     @Delete(':id')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'DELETE' },
-        { module: 'CONTROL', action: 'DELETE' },
-        { module: 'COMPLIANCE', action: 'DELETE' },
-        { module: 'RISK', action: 'DELETE' },
-        { module: 'ADMIN', action: 'DELETE' },
-    )
+    @RequirePermissions('DOCUMENT:DELETE')
     remove(@Param('id') id: string, @Req() req: any) {
         return this.documentsService.remove(id, req.user);
     }
 
     @Post(':id/update')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'EDIT' },
-        { module: 'CONTROL', action: 'EDIT' },
-        { module: 'COMPLIANCE', action: 'EDIT' },
-        { module: 'RISK', action: 'EDIT' },
-        { module: 'ADMIN', action: 'EDIT' },
-    )
+    @RequirePermissions('DOCUMENT:MANAGE')
     @UseInterceptors(FileInterceptor('file', {
         limits: { fileSize: 50 * 1024 * 1024 },
         fileFilter: (req: any, file: any, callback: any) => {
@@ -244,18 +164,13 @@ export class DocumentsController {
     }
 
     @Get(':id/history')
-    @RequirePermissions(
-        { module: 'AUDIT', action: 'VIEW' },
-        { module: 'CONTROL', action: 'VIEW' },
-        { module: 'COMPLIANCE', action: 'VIEW' },
-        { module: 'RISK', action: 'VIEW' },
-    )
+    @RequirePermissions('DOCUMENT:VIEW')
     getDocumentHistory(@Param('id') id: string, @Req() req: any) {
         return this.documentsService.getDocumentHistory(id, req?.user);
     }
 
     @Post(':id/restore/:versionId')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('DOCUMENT:MANAGE')
     restoreVersion(@Param('id') id: string, @Param('versionId') versionId: string, @Req() req: any) {
         return this.documentsService.restoreVersion(id, versionId, req.user);
     }

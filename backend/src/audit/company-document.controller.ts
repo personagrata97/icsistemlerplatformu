@@ -11,7 +11,6 @@ import {
     Request,
     Res,
     BadRequestException,
-    ForbiddenException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
@@ -27,23 +26,14 @@ import { buildContentDisposition } from '../common/file-disposition.util';
 export class CompanyDocumentController {
     constructor(private readonly documentService: CompanyDocumentService) {}
 
-    private ensureDocumentAdmin(user: any) {
-        const codes: string[] = (user?.roles || []).map((r: any) =>
-            typeof r === 'string' ? r : r.code || r.role?.code || '',
-        );
-        const allowed = ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'AUDIT_MANAGER', 'AUDIT_ADMIN', 'AUDIT_EXECUTIVE', 'KURUL_BASKANI', 'TEFTIS_KURULU_BASKANI'];
-        if (!codes.some(c => allowed.includes(c))) {
-            throw new ForbiddenException('Mevzuat dokümanı ekleme/güncelleme yetkisi yalnızca Teftiş Kurulu Müdürü veya Sistem Yöneticisine aittir.');
-        }
-    }
-
     @Post()
+    @RequirePermissions('DOCUMENT:MANAGE')
     async createDocument(@Body() body: any, @Request() req: any) {
-        this.ensureDocumentAdmin(req.user);
         return this.documentService.createDocument(body);
     }
 
     @Post('upload')
+    @RequirePermissions('DOCUMENT:MANAGE')
     @UseInterceptors(
         FileInterceptor('file', {
             limits: { fileSize: 25 * 1024 * 1024 },
@@ -60,12 +50,12 @@ export class CompanyDocumentController {
         @Body() body: any,
         @Request() req: any,
     ) {
-        this.ensureDocumentAdmin(req.user);
         if (!file) throw new BadRequestException('Lütfen yüklenecek prosedür/mevzuat dosyasını seçiniz.');
         return this.documentService.uploadDocumentAndAnalyze(file, body, req.user);
     }
 
     @Post(':id/upload-version')
+    @RequirePermissions('DOCUMENT:MANAGE')
     @UseInterceptors(
         FileInterceptor('file', {
             limits: { fileSize: 25 * 1024 * 1024 },
@@ -83,13 +73,12 @@ export class CompanyDocumentController {
         @Body() body: any,
         @Request() req: any,
     ) {
-        this.ensureDocumentAdmin(req.user);
         if (!file) throw new BadRequestException('Yeni versiyon dosyası seçilmedi.');
         return this.documentService.uploadNewVersion(id, file, body, req.user);
     }
 
     @Get(':id/download')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('DOCUMENT:VIEW')
     async downloadDocument(@Param('id') id: string, @Res() res: Response) {
         const fileInfo = await this.documentService.getDownloadFilePath(id);
         const stream = fs.createReadStream(fileInfo.fullPath);
@@ -100,31 +89,31 @@ export class CompanyDocumentController {
     }
 
     @Post(':id/version')
+    @RequirePermissions('DOCUMENT:MANAGE')
     async updateVersion(@Param('id') id: string, @Body() body: any, @Request() req: any) {
-        this.ensureDocumentAdmin(req.user);
         return this.documentService.updateVersion(id, body);
     }
 
     @Post('link')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'AUDIT', action: 'CREATE' })
+    @RequirePermissions('AUDIT:EDIT')
     async linkToFinding(@Body() body: any) {
         return this.documentService.linkToFinding(body);
     }
 
     @Get('expiring')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('DOCUMENT:VIEW')
     async getExpiringDocuments() {
         return this.documentService.getExpiringDocuments();
     }
 
     @Get('by-unit')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('DOCUMENT:VIEW')
     async getDocumentsByUnit(@Query('sorumluBirimId') sorumluBirimId?: string) {
         return this.documentService.getDocumentsByUnit(sorumluBirimId);
     }
 
     @Get('references')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('DOCUMENT:VIEW')
     async getReferencesByEntity(
         @Query('kaynakTuru') kaynakTuru: string,
         @Query('kaynakId') kaynakId: string
@@ -133,7 +122,7 @@ export class CompanyDocumentController {
     }
 
     @Get()
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('DOCUMENT:VIEW')
     async getDocuments(
         @Query('tur') tur?: string,
         @Query('durum') durum?: string,
@@ -143,7 +132,7 @@ export class CompanyDocumentController {
     }
 
     @Get(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('DOCUMENT:VIEW')
     async getDocumentById(@Param('id') id: string) {
         return this.documentService.getDocumentById(id);
     }

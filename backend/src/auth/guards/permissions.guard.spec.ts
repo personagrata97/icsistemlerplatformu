@@ -1,121 +1,65 @@
-import { PermissionsGuard } from './permissions.guard';
+import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { rolKullanicisi } from '../../../test/rol-kullanicisi';
+import { HAZIR_ROLLER, ROL, YETKILER } from '../permission-catalog';
+import { PermissionsGuard } from './permissions.guard';
 
 describe('PermissionsGuard', () => {
-    let guard: PermissionsGuard;
-    let reflector: Reflector;
-    let auditLogService: any;
+    const reflector = new Reflector();
+    const guard = new PermissionsGuard(reflector);
+    const istek = (user: any) => ({
+        getHandler: () => null, getClass: () => null, switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    }) as unknown as ExecutionContext;
+    const uc = (meta: { isPublic?: boolean; permissions?: string[]; oturumYeterli?: boolean; birimeAcik?: boolean }) =>
+        jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((k: any) => (meta as any)[k]);
 
-    beforeEach(() => {
-        reflector = new Reflector();
-        auditLogService = {
-            createLog: jest.fn().mockResolvedValue(true),
-        };
-        guard = new PermissionsGuard(reflector, auditLogService);
+    it('herkese açık uca oturumsuz erişilir', () => {
+        uc({ isPublic: true });
+        expect(guard.canActivate(istek(undefined))).toBe(true);
     });
-
-    const createMockContext = (user: any): ExecutionContext => {
-        return {
-            getHandler: jest.fn(),
-            getClass: jest.fn(),
-            switchToHttp: () => ({
-                getRequest: () => ({
-                    user,
-                    url: '/api/v1/protected-resource',
-                    method: 'GET',
-                    ip: '127.0.0.1',
-                    headers: { 'user-agent': 'Jest-Test-Agent' },
-                }),
-            }),
-        } as any;
-    };
-
-    it('should allow access if @Public() metadata is present', async () => {
-        jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(true);
-        const context = createMockContext(null);
-
-        const canActivate = await guard.canActivate(context);
-        expect(canActivate).toBe(true);
+    it('oturumu olmayan, korunan uca erişemez', () => {
+        uc({ permissions: ['AUDIT:VIEW'] });
+        expect(() => guard.canActivate(istek(undefined))).toThrow(ForbiddenException);
     });
-
-    it('should allow GOD MODE and log AUDIT_LOG when ADMIN bypasses permission check', async () => {
-        jest.spyOn(reflector, 'getAllAndOverride')
-            .mockReturnValueOnce(false) // isPublic
-            .mockReturnValueOnce([{ module: 'AUDIT', action: 'DELETE' }]); // requiredPermissions
-
-        const adminUser = {
-            id: 'admin-123',
-            username: 'selim_admin',
-            roles: ['ADMIN'],
-            permissions: [],
-        };
-        const context = createMockContext(adminUser);
-
-        const canActivate = await guard.canActivate(context);
-
-        expect(canActivate).toBe(true);
-        expect(auditLogService.createLog).toHaveBeenCalledWith(
-            expect.objectContaining({
-                action: 'AYRICALIKLI_ERISIM_BYPASS',
-            })
-        );
+    it('yetkisi tanımlanmamış uç kimseye açılmaz', () => {
+        uc({});
+        for (const r of HAZIR_ROLLER) expect(() => guard.canActivate(istek(rolKullanicisi(r.kod)))).toThrow(ForbiddenException);
     });
-
-    it('should throw ForbiddenException if user lacks required permissions', async () => {
-        jest.spyOn(reflector, 'getAllAndOverride')
-            .mockReturnValueOnce(false) // isPublic
-            .mockReturnValueOnce([{ module: 'SETTINGS', action: 'DELETE' }]); // requiredPermissions
-
-        const standardUser = {
-            id: 'user-456',
-            username: 'stan_user',
-            roles: ['AUDITOR'],
-            permissions: [{ module: 'AUDIT', action: 'READ' }],
-        };
-        const context = createMockContext(standardUser);
-
-        await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+    it('sistem yöneticisi, yönetim yetkileri dışındaki hiçbir uca erişemez', () => {
+        for (const y of YETKILER) {
+            uc({ permissions: [y.kod] });
+            const dene = () => guard.canActivate(istek(rolKullanicisi(ROL.SISTEM_YONETICISI)));
+            if (y.modul === 'ADMIN') expect(dene()).toBe(true);
+            else expect(dene).toThrow(ForbiddenException);
+        }
     });
-
-    it('should NOT allow AUDIT_ADMIN to bypass non-AUDIT permissions (cross-module SoD)', async () => {
-        jest.spyOn(reflector, 'getAllAndOverride')
-            .mockReturnValueOnce(false) // isPublic
-            .mockReturnValueOnce([{ module: 'RISK', action: 'EDIT' }]); // requiredPermissions
-
-        const auditAdminUser = {
-            id: 'audit-admin-789',
-            username: 'gozetmen',
-            roles: ['AUDIT_ADMIN'],
-            permissions: [{ module: 'AUDIT', action: 'VIEW' }, { module: 'AUDIT', action: 'APPROVE' }],
-        };
-        const context = createMockContext(auditAdminUser);
-
-        await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+    it('eksik yetkiyi mesajda adıyla söyler', () => {
+        uc({ permissions: ['AUDIT:FINDING_APPROVE'] });
+        expect(() => guard.canActivate(istek(rolKullanicisi(ROL.MUFETTIS)))).toThrow('Bulguyu onaylama');
+    });
+    it('sayılan yetkilerden biri yeterlidir', () => {
+        uc({ permissions: ['RISK:VIEW', 'AUDIT:VIEW'] });
+        expect(guard.canActivate(istek(rolKullanicisi(ROL.MUFETTIS)))).toBe(true);
     });
 
     describe('birim kullanıcısı', () => {
-        const birim = { id: 'b1', roles: ['AUDIT_UNIT'], permissions: [{ module: 'AUDIT', action: 'VIEW' }] };
-        const meta = (acik: boolean, yetki?: any) => jest.spyOn(reflector, 'getAllAndOverride').mockImplementation((key: any) =>
-            (key === 'birimeAcik' ? acik : key === 'permissions' ? yetki : undefined) as any);
-
-        it('yetki kodu tutsa bile kendisine açılmamış uca erişemez', async () => {
-            meta(false, [{ module: 'AUDIT', action: 'VIEW' }]);
-            await expect(guard.canActivate(createMockContext(birim))).rejects.toThrow(ForbiddenException);
+        const birim = rolKullanicisi(ROL.BIRIM);
+        it('kendisine açılmamış uca, yetkisi tutsa da ortak uç da olsa erişemez', () => {
+            uc({ permissions: ['AUDIT:UNIT_RESPOND'] });
+            expect(() => guard.canActivate(istek(birim))).toThrow('birim kullanıcılarına kapalıdır');
+            uc({ oturumYeterli: true });
+            expect(() => guard.canActivate(istek(birim))).toThrow(ForbiddenException);
         });
-        it('yetki istemeyen ama açılmamış uca da erişemez', async () => {
-            meta(false);
-            await expect(guard.canActivate(createMockContext(birim))).rejects.toThrow(ForbiddenException);
+        it('kendisine açılan uca yetkisi ölçüsünde erişir', () => {
+            uc({ birimeAcik: true, permissions: ['AUDIT:UNIT_RESPOND'] });
+            expect(guard.canActivate(istek(birim))).toBe(true);
+            uc({ birimeAcik: true, permissions: ['AUDIT:EDIT'] });
+            expect(() => guard.canActivate(istek(birim))).toThrow(ForbiddenException);
         });
-        it('kendisine açılan uca yetkisi ölçüsünde erişir', async () => {
-            meta(true, [{ module: 'AUDIT', action: 'VIEW' }]);
-            await expect(guard.canActivate(createMockContext(birim))).resolves.toBe(true);
-            meta(true, [{ module: 'AUDIT', action: 'EDIT' }]);
-            await expect(guard.canActivate(createMockContext(birim))).rejects.toThrow(ForbiddenException);
-        });
-        it('başka görevi de olan kullanıcı birim kısıtına girmez', async () => {
-            meta(false, [{ module: 'AUDIT', action: 'VIEW' }]);
-            await expect(guard.canActivate(createMockContext({ ...birim, roles: ['AUDIT_UNIT', 'AUDIT_INSPECTOR'] }))).resolves.toBe(true);
+        it('başka görevi de olan kullanıcı birim kısıtına girmez', () => {
+            uc({ permissions: ['AUDIT:VIEW'] });
+            const cift = { ...birim, permissions: [...birim.permissions, ...rolKullanicisi(ROL.MUFETTIS).permissions] };
+            expect(guard.canActivate(istek(cift))).toBe(true);
         });
     });
 });

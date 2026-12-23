@@ -2,11 +2,18 @@ import { Injectable, Logger, ConflictException, ForbiddenException, NotFoundExce
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from './audit-log.service';
 import { NotificationService } from '../common/notification/notification.service';
-import * as bcrypt from 'bcrypt';
 import * as fs from 'fs';
 import * as path from 'path';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { yetkiliMi, yetkisiOlan } from '../auth/permission.util';
+import { ROL } from '../auth/permission-catalog';
+
+/** Teftiş kadrosunda verilebilen roller, yetki genişliğine göre sıralı */
+const KADRO_ROLLERI: string[] = [ROL.TEFTIS_MUDURU, ROL.GOZETIM, ROL.MUFETTIS];
+
+const teftisRolu = (roller: { role?: { code: string; name: string } }[] = []) =>
+    KADRO_ROLLERI.map(kod => roller.find(r => r.role?.code === kod)).find(Boolean) ?? roller[0];
 
 @Injectable()
 export class AuditStaffService {
@@ -18,8 +25,17 @@ export class AuditStaffService {
         private notificationService?: NotificationService
     ) {}
 
-    private isAdmin(user: any) {
-        return user?.roles?.includes('ADMIN') || user?.roles?.includes('SYSTEM_ADMIN') || user?.roles?.includes('AUDIT_MANAGER') || user?.roles?.includes('AUDIT_ADMIN') || user?.roles?.includes('BOARD') || user?.roles?.includes('AUDIT_SUPERVISOR');
+    private yonetebilir(user: any): boolean {
+        return yetkiliMi(user, 'AUDIT:STAFF_MANAGE');
+    }
+
+    /** Kadro ekranından yalnızca teftiş rolleri verilebilir; ekrandan rol adı ya da kodu gelebilir. */
+    private async kadroRolu(adVeyaKod: string) {
+        const role = await this.prisma.role.findFirst({
+            where: { code: { in: KADRO_ROLLERI }, isDeleted: false, OR: [{ code: adVeyaKod }, { name: adVeyaKod }] },
+        });
+        if (!role) throw new BadRequestException('Seçilen rol teftiş kadrosuna verilemez.');
+        return role;
     }
 
     async getStaff(params?: PaginationParams & { search?: string }) {
@@ -30,7 +46,7 @@ export class AuditStaffService {
                 OR: [
                     { department: 'Teftiş Kurulu' },
                     { department: 'İç Denetim' },
-                    { roles: { some: { role: { code: { in: ['AUDIT_ADMIN', 'AUDIT_INSPECTOR', 'AUDIT_UNIT', 'ADMIN', 'AUDIT_VIEWER', 'AUDIT_SUPERVISOR'] } } } } }
+                    yetkisiOlan('AUDIT:VIEW')
                 ]
             };
 
@@ -65,14 +81,8 @@ export class AuditStaffService {
             ]);
 
             const items = users.map(user => {
-                const roleObj = user.roles?.find((r: any) => r.role?.code.startsWith('AUDIT_')) || user.roles?.[0];
-                let roleName = 'Müfettiş';
-                if (roleObj && roleObj.role) {
-                    if (roleObj.role.code === 'AUDIT_ADMIN') roleName = 'Teftiş Kurulu Müdürü';
-                    else if (roleObj.role.code === 'ADMIN') roleName = 'Sistem Yöneticisi';
-                    else if (roleObj.role.code === 'AUDIT_VIEWER') roleName = 'İzleyici';
-                    else if (roleObj.role.code === 'AUDIT_SUPERVISOR') roleName = 'Gözetim Sorumlusu';
-                }
+                const roleObj = teftisRolu(user.roles);
+                const roleName = roleObj?.role?.name || 'Rol verilmemiş';
 
                 let certs = [];
                 try {
@@ -90,7 +100,7 @@ export class AuditStaffService {
                     email: user.email,
                     title: user.title || roleName,
                     role: roleName,
-                    roleCode: roleObj?.role?.code || 'AUDIT_INSPECTOR',
+                    roleCode: roleObj?.role?.code || null,
                     department: user.department || 'Teftiş Kurulu',
                     avatarUrl: user.photoUrl,
                     phone: user.phoneNumber,
@@ -109,7 +119,7 @@ export class AuditStaffService {
     }
 
     async getCpeStats(year: number, user?: any) {
-        const isAdmin = this.isAdmin(user);
+        const isAdmin = this.yonetebilir(user);
         try {
             const staffList = await this.prisma.user.findMany({
                 where: {
@@ -117,7 +127,7 @@ export class AuditStaffService {
                     OR: [
                         { department: 'Teftiş Kurulu' },
                         { department: 'İç Denetim' },
-                        { roles: { some: { role: { code: { in: ['AUDIT_ADMIN', 'AUDIT_INSPECTOR', 'AUDIT_UNIT', 'ADMIN', 'AUDIT_VIEWER', 'AUDIT_SUPERVISOR'] } } } } }
+                        yetkisiOlan('AUDIT:VIEW')
                     ]
                 },
                 include: {
@@ -162,18 +172,8 @@ export class AuditStaffService {
         }
     }
 
-    async createStaff(data: any) {
-        // Map frontend role name to DB Role Code
-        let roleCode = 'AUDIT_INSPECTOR'; // Default
-        if (data.role === 'Teftiş Kurulu Müdürü' || data.role === 'Yönetici') roleCode = 'AUDIT_ADMIN';
-        else if (data.role === 'Sistem Yöneticisi' || data.role === 'Admin') roleCode = 'ADMIN';
-        else if (data.role === 'İzleyici') roleCode = 'AUDIT_VIEWER';
-        else if (data.role === 'Gözetim Sorumlusu') roleCode = 'AUDIT_SUPERVISOR';
-
-        const role = await this.prisma.role.findFirst({ where: { code: roleCode } });
-        if (!role) {
-            this.logger.warn(`Role ${roleCode} not found, defaulting to basic user creation without explicit role link if fallback fails.`);
-        }
+    async createStaff(data: any, user: any) {
+        const role = await this.kadroRolu(data.role || ROL.MUFETTIS);
 
         try {
             const newUser = await this.prisma.user.create({
@@ -190,12 +190,7 @@ export class AuditStaffService {
                     certifications: JSON.stringify(data.certifications || []),
                     isActive: data.status === 'Aktif',
                     isAdUser: false,
-                    // Create relationship directly if role exists
-                    roles: role ? {
-                        create: {
-                            roleId: role.id
-                        }
-                    } : undefined
+                    roles: { create: { roleId: role.id } }
                 }
             });
 
@@ -204,7 +199,7 @@ export class AuditStaffService {
             try {
                 // Ensure createLog is available or use a safe wrapper
                 await this.auditLogService.createLog({ 
-                    user: 'System', // Or current user if passed
+                    user: user.displayName || user.username,
                     action: 'Personel Oluşturuldu',
                     details: `Personel "${newUser.displayName}" (${newUser.username}) oluşturuldu.`,
                     targetType: 'Staff',
@@ -227,7 +222,7 @@ export class AuditStaffService {
     async updateStaff(id: string, data: any, user: any) {
         const userId = user?.id || user?.sub || user?.userId;
         const isSelfUpdate = userId === id;
-        const isAdmin = this.isAdmin(user);
+        const isAdmin = this.yonetebilir(user);
 
         if (!isAdmin && !isSelfUpdate) {
             this.logger.warn(`Unauthorized staff update attempt. Actor: ${userId}, Target: ${id}`);
@@ -320,21 +315,21 @@ export class AuditStaffService {
 
             // Handle Role Update if provided (yalnızca yöneticiler için)
             if (isAdmin && data.role) {
-                let roleCode = 'AUDIT_INSPECTOR';
-                if (data.role === 'Teftiş Kurulu Müdürü' || data.role === 'Yönetici') roleCode = 'AUDIT_ADMIN';
-                else if (data.role === 'Sistem Yöneticisi' || data.role === 'Admin') roleCode = 'ADMIN';
-                else if (data.role === 'İzleyici') roleCode = 'AUDIT_VIEWER';
-                else if (data.role === 'Gözetim Sorumlusu') roleCode = 'AUDIT_SUPERVISOR';
-
-                const role = await this.prisma.role.findFirst({ where: { code: roleCode } });
-
-                if (role) {
-                    await this.prisma.userRole.deleteMany({ where: { userId: id } });
-                    await this.prisma.userRole.create({
-                        data: {
-                            userId: id,
-                            roleId: role.id
-                        }
+                const role = await this.kadroRolu(data.role);
+                const mevcut = await this.prisma.userRole.findMany({ where: { userId: id, role: { code: { in: KADRO_ROLLERI } } } });
+                if (mevcut.length !== 1 || mevcut[0].roleId !== role.id) {
+                    if (isSelfUpdate) throw new ForbiddenException('Kendi rolünüzü değiştiremezsiniz.');
+                    // Yalnızca teftiş rolü değişir; kişinin diğer modüllerdeki rolleri korunur.
+                    await this.prisma.$transaction([
+                        this.prisma.userRole.deleteMany({ where: { id: { in: mevcut.map(m => m.id) } } }),
+                        this.prisma.userRole.create({ data: { userId: id, roleId: role.id } }),
+                    ]);
+                    await this.auditLogService.createLog({
+                        user: user.displayName || user.username,
+                        action: 'Personel Rolü Değiştirildi',
+                        details: `"${updatedUser.displayName}" personelinin teftiş rolü "${role.name}" olarak değiştirildi.`,
+                        targetType: 'Staff',
+                        targetId: id,
                     });
                 }
             }
@@ -349,7 +344,7 @@ export class AuditStaffService {
     }
 
     async addStaffPromotion(id: string, data: any, user: any) {
-        if (!this.isAdmin(user)) throw new ForbiddenException('Yetkisiz işlem. Sadece yöneticiler terfi ekleyebilir.');
+        if (!this.yonetebilir(user)) throw new ForbiddenException('Yetkisiz işlem. Sadece yöneticiler terfi ekleyebilir.');
 
         const staff = await this.prisma.user.findUnique({ where: { id } });
         if (!staff) throw new NotFoundException('Personel bulunamadı');
@@ -400,7 +395,7 @@ export class AuditStaffService {
         const promo = await this.prisma.userPromotion.findUnique({ where: { id } });
         if (!promo) throw new NotFoundException('Terfi kaydı bulunamadı');
         // Permission check
-        if (!this.isAdmin(user)) throw new ForbiddenException('Yetkisiz işlem.');
+        if (!this.yonetebilir(user)) throw new ForbiddenException('Yetkisiz işlem.');
 
         try {
             const updatedPromo = await this.prisma.userPromotion.update({
@@ -434,7 +429,7 @@ export class AuditStaffService {
     async deleteStaffPromotion(id: string, user: any, reason?: string) {
         const promo = await this.prisma.userPromotion.findUnique({ where: { id } });
         if (!promo) throw new NotFoundException('Terfi kaydı bulunamadı');
-        if (!this.isAdmin(user)) throw new ForbiddenException('Yetkisiz işlem.');
+        if (!this.yonetebilir(user)) throw new ForbiddenException('Yetkisiz işlem.');
         const finalReason = (reason || user?.reason || '').trim();
         if (!finalReason) throw new BadRequestException('Terfi kaydını silmek için gerekçe belirtilmesi zorunludur.');
 
@@ -464,10 +459,13 @@ export class AuditStaffService {
         }
     }
 
+    /** Kişi kendi özgeçmişini, modül yöneticileri kendi ekiplerininkini açar; kariyer ayrıntısı kişiye ve kadroyu yönetene görünür. */
     async getStaffProfile(id: string, user?: any) {
         const isSelf = user?.id === id;
-        const canManage = this.isAdmin(user);
-        const hasFullAccess = isSelf || canManage;
+        if (!isSelf && !yetkiliMi(user, 'AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE', 'CONTROL:STAFF_MANAGE', 'RISK:STAFF_MANAGE', 'SANCTION:MATCH_APPROVE')) {
+            throw new ForbiddenException('Yalnızca kendi özgeçmişinizi görüntüleyebilirsiniz.');
+        }
+        const hasFullAccess = isSelf || this.yonetebilir(user);
         const staff = await this.prisma.user.findUnique({
             where: { id },
             include: {
@@ -485,15 +483,7 @@ export class AuditStaffService {
         });
         if (!staff) throw new NotFoundException('Personel bulunamadı');
 
-        // Determine primary role for display
-        const roleObj = staff.roles?.find((r: any) => r.role?.code.startsWith('AUDIT_')) || staff.roles?.[0];
-        let roleName = 'Müfettiş';
-        if (roleObj && roleObj.role) {
-            if (roleObj.role.code === 'AUDIT_ADMIN') roleName = 'Teftiş Kurulu Müdürü';
-            else if (roleObj.role.code === 'ADMIN') roleName = 'Sistem Yöneticisi';
-            else if (roleObj.role.code === 'AUDIT_VIEWER') roleName = 'İzleyici';
-            else if (roleObj.role.code === 'AUDIT_SUPERVISOR') roleName = 'Gözetim Sorumlusu';
-        }
+        const roleName = teftisRolu(staff.roles)?.role?.name || 'Rol verilmemiş';
 
         let certs = [];
         try {
@@ -564,7 +554,7 @@ export class AuditStaffService {
 
     async addStaffTraining(userId: string, data: any, user?: any) {
         const actorId = user?.id || user?.sub || user?.userId;
-        if (!user || (!this.isAdmin(user) && actorId !== userId)) {
+        if (!user || (!this.yonetebilir(user) && actorId !== userId)) {
             throw new ForbiddenException('Yetkisiz işlem: Başka bir personelin eğitim bilgisini ekleyemezsiniz.');
         }
 
@@ -599,7 +589,7 @@ export class AuditStaffService {
         if (!training) throw new NotFoundException('Eğitim bulunamadı');
 
         const actorId = user?.id || user?.sub || user?.userId;
-        if (!user || (!this.isAdmin(user) && actorId !== training.userId)) {
+        if (!user || (!this.yonetebilir(user) && actorId !== training.userId)) {
             throw new ForbiddenException('Yetkisiz işlem: Bu eğitim kaydını güncelleme yetkiniz bulunmamaktadır.');
         }
 
@@ -632,7 +622,7 @@ export class AuditStaffService {
     async deleteStaffTraining(id: string, user: any, reason?: string) {
         const training = await this.prisma.userTraining.findUnique({ where: { id } });
         if (!training) throw new NotFoundException('Eğitim bulunamadı');
-        if (!this.isAdmin(user) && user.id !== training.userId) {
+        if (!this.yonetebilir(user) && user.id !== training.userId) {
             throw new ForbiddenException('Eğitim silme işlemi için yetkiniz bulunmamaktadır.');
         }
         const finalReason = (reason || user?.reason || '').trim();
@@ -661,7 +651,7 @@ export class AuditStaffService {
     }
 
     async addStaffExperience(userId: string, data: any, user: any) {
-        if (!this.isAdmin(user) && user.id !== userId) throw new ForbiddenException('Yetkisiz işlem.');
+        if (!this.yonetebilir(user) && user.id !== userId) throw new ForbiddenException('Yetkisiz işlem.');
         try {
             const exp = await this.prisma.userExperience.create({
                 data: {
@@ -695,7 +685,7 @@ export class AuditStaffService {
     async updateStaffExperience(id: string, data: any, user: any) {
         const exp = await this.prisma.userExperience.findUnique({ where: { id } });
         if (!exp) throw new NotFoundException('Deneyim bulunamadı');
-        if (!this.isAdmin(user) && user.id !== exp.userId) throw new ForbiddenException('Yetkisiz işlem.');
+        if (!this.yonetebilir(user) && user.id !== exp.userId) throw new ForbiddenException('Yetkisiz işlem.');
 
         try {
             const updatedExp = await this.prisma.userExperience.update({
@@ -730,7 +720,7 @@ export class AuditStaffService {
     async deleteStaffExperience(id: string, user: any, reason?: string) {
         const exp = await this.prisma.userExperience.findUnique({ where: { id } });
         if (!exp) throw new NotFoundException('Deneyim bulunamadı');
-        if (!this.isAdmin(user) && user.id !== exp.userId) throw new ForbiddenException('Yetkisiz işlem.');
+        if (!this.yonetebilir(user) && user.id !== exp.userId) throw new ForbiddenException('Yetkisiz işlem.');
         const finalReason = (reason || user?.reason || '').trim();
         if (!finalReason) throw new BadRequestException('Deneyim kaydını silmek için gerekçe belirtilmesi zorunludur.');
 
@@ -760,7 +750,7 @@ export class AuditStaffService {
     }
 
     async addStaffEducation(userId: string, data: any, user: any) {
-        if (!this.isAdmin(user) && user.id !== userId) throw new ForbiddenException('Yetkisiz işlem.');
+        if (!this.yonetebilir(user) && user.id !== userId) throw new ForbiddenException('Yetkisiz işlem.');
         try {
             const edu = await this.prisma.userEducation.create({
                 data: {
@@ -793,7 +783,7 @@ export class AuditStaffService {
     async updateStaffEducation(id: string, data: any, user: any) {
         const edu = await this.prisma.userEducation.findUnique({ where: { id } });
         if (!edu) throw new NotFoundException('Eğitim bilgisi bulunamadı');
-        if (!this.isAdmin(user) && user.id !== edu.userId) throw new ForbiddenException('Yetkisiz işlem.');
+        if (!this.yonetebilir(user) && user.id !== edu.userId) throw new ForbiddenException('Yetkisiz işlem.');
 
         try {
             const updatedEdu = await this.prisma.userEducation.update({
@@ -827,7 +817,7 @@ export class AuditStaffService {
     async deleteStaffEducation(id: string, user: any, reason?: string) {
         const edu = await this.prisma.userEducation.findUnique({ where: { id } });
         if (!edu) throw new NotFoundException('Eğitim bilgisi bulunamadı');
-        if (!this.isAdmin(user) && user.id !== edu.userId) throw new ForbiddenException('Yetkisiz işlem.');
+        if (!this.yonetebilir(user) && user.id !== edu.userId) throw new ForbiddenException('Yetkisiz işlem.');
         const finalReason = (reason || user?.reason || '').trim();
         if (!finalReason) throw new BadRequestException('Öğrenim kaydını silmek için gerekçe belirtilmesi zorunludur.');
 
@@ -857,7 +847,7 @@ export class AuditStaffService {
     }
 
     async deleteStaff(id: string, user: any) {
-        if (!this.isAdmin(user)) {
+        if (!this.yonetebilir(user)) {
             throw new ForbiddenException('Personel silme işlemi için yetkiniz bulunmamaktadır.');
         }
 
@@ -891,63 +881,6 @@ export class AuditStaffService {
         }
     }
 
-    async getDeletedStaff() {
-        // For Trash Page
-        const users = await this.prisma.user.findMany({
-            where: {
-                isDeleted: true,
-                // Optional: Filter only Audit staff if needed, but deleted staff is deleted staff.
-                // Keeping it safe by filtering generic audit roles or dept if possible,
-                // but usually trash shows all deleted items relevant to context.
-                // Let's stick to same logic as getStaff but isDeleted: true
-                OR: [
-                    { department: 'Teftiş Kurulu' },
-                    { department: 'İç Denetim' },
-                    { roles: { some: { role: { code: { in: ['AUDIT_ADMIN', 'AUDIT_INSPECTOR', 'AUDIT_UNIT', 'ADMIN', 'AUDIT_VIEWER'] } } } } }
-                ]
-            },
-            orderBy: { deletedAt: 'desc' },
-            take: 200
-        });
-
-        return users.map(user => {
-            const { passwordHash: _ph, failedLoginAttempts: _fla, lockedUntil: _lu, ...safeUser } = user as any;
-            return {
-                id: user.id,
-                name: user.displayName || user.username,
-                deletedAt: user.deletedAt,
-                type: 'Personel',
-                originalData: safeUser
-            };
-        });
-    }
-
-    async restoreStaff(id: string, user?: any) {
-        if (user && !this.isAdmin(user)) {
-            throw new ForbiddenException('Personel geri yükleme yetkisi yalnızca yöneticilere aittir.');
-        }
-
-        await this.prisma.user.update({
-            where: { id },
-            data: {
-                isDeleted: false,
-                deletedAt: null,
-                isActive: true
-            }
-        });
-
-        const actorName = user?.displayName || user?.username || 'System';
-        await this.auditLogService.createLog({
-            user: actorName,
-            action: 'Personel Geri Yüklendi',
-            details: `Personel ID: ${id} geri yüklendi.`,
-            targetType: 'Staff',
-            targetId: id
-        });
-
-        return { success: true };
-    }
-
     async uploadStaffPhoto(file: any) {
         if (!file) throw new BadRequestException('Dosya yüklenmedi');
 
@@ -975,7 +908,7 @@ export class AuditStaffService {
     // --- LEAVE MANAGEMENT ---
 
     async addStaffLeave(userId: string, data: any, user: any) {
-        if (!this.isAdmin(user) && user.id !== userId) {
+        if (!this.yonetebilir(user) && user.id !== userId) {
             throw new ForbiddenException('Yetkisiz işlem: Başka bir personelin izin bilgisini ekleyemezsiniz.');
         }
 
@@ -1007,7 +940,7 @@ export class AuditStaffService {
         const leave = await this.prisma.userLeave.findUnique({ where: { id } });
         if (!leave) throw new NotFoundException('İzin bulunamadı');
 
-        if (!this.isAdmin(user) && user.id !== leave.userId) {
+        if (!this.yonetebilir(user) && user.id !== leave.userId) {
             throw new ForbiddenException('Yetkisiz işlem.');
         }
 
@@ -1058,7 +991,7 @@ export class AuditStaffService {
         const leave = await this.prisma.userLeave.findUnique({ where: { id } });
         if (!leave) throw new NotFoundException('İzin bulunamadı');
 
-        if (!this.isAdmin(user) && user.id !== leave.userId) {
+        if (!this.yonetebilir(user) && user.id !== leave.userId) {
             throw new ForbiddenException('İzin silme işlemi için yetkiniz bulunmamaktadır.');
         }
 

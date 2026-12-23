@@ -20,11 +20,9 @@ import TableActions from '@/components/ui/TableActions';
 import LoadingState from '@/components/ui/LoadingState';
 import { Users, Award, ShieldCheck, Activity, UserPlus, Edit3, Trash2, Eye } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import RequireRole from '@/components/auth/RequireRole';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { riskApi } from '@/lib/risk-api';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 
 const RISK_DEPARTMENTS = [
     { value: 'Risk Yönetimi Müdürlüğü', label: 'Risk Yönetimi Müdürlüğü' },
@@ -65,8 +63,8 @@ function parseCerts(raw: any): string[] {
 
 function RiskStaffPageContent() {
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
-    const isManager = checkRole(hasRole, ROLES.RISK_MANAGER);
+    const { yetkili } = useAuth();
+    const isManager = yetkili('RISK:STAFF_MANAGE');
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -389,8 +387,6 @@ function RiskStaffPageContent() {
 
 export default function RiskStaffPage() {
     return (
-        <RequireRole allowedRoles={['RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'RISK_YONETICISI', 'RISK_UZMANI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <RiskStaffPageContent />
-        </RequireRole>
+        <RiskStaffPageContent />
     );
 }

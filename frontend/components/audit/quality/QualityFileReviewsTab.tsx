@@ -201,6 +201,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                         <div className="flex items-center gap-3">
                             {activeReview.durum !== 'Tamamlandı' && (
                                 <Button
+                                    yetki="AUDIT:QUALITY_MANAGE"
                                     variant="primary"
                                     leftIcon={<CheckCircle size={16} />}
                                     onClick={() => setShowCompleteModal(true)}
@@ -286,6 +287,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                                                     {activeReview.durum !== 'Tamamlandı' && (
                                                         <div className="mt-3 flex justify-end">
                                                             <Button
+                                                                yetki="AUDIT:QUALITY_MANAGE"
                                                                 size="sm"
                                                                 variant="secondary"
                                                                 onClick={() => handleSaveItem(item.id)}
@@ -312,7 +314,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                         subtitle="Kurum İçi Kalite Güvence ve Denetim Standartlarına göre tamamlanmış denetimlerin dosya bazlı kalite kontrolü"
                         icon={ShieldCheck}
                         rightContent={
-                            <Button size="sm" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>
+                            <Button yetki="AUDIT:QUALITY_MANAGE" size="sm" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>
                                 Şablondan Gözden Geçirme Başlat
                             </Button>
                         }

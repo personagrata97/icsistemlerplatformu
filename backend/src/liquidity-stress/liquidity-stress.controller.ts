@@ -10,7 +10,7 @@ export class LiquidityStressController {
     constructor(private readonly liquidityStressService: LiquidityStressService) { }
 
     @Get()
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getStressResults() {
         return this.liquidityStressService.calculateAllScenarios();
     }

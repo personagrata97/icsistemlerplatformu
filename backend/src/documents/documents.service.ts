@@ -27,6 +27,7 @@ export interface CreateDocumentDto {
 }
 
 import { PharosService } from '../pharos/pharos.service';
+import { yetkiliMi } from '../auth/permission.util';
 
 @Injectable()
 export class DocumentsService {
@@ -87,39 +88,8 @@ export class DocumentsService {
         };
     }
 
-    private extractRoleCodes(user: any): string[] {
-        const userRoles = user?.roles || [];
-        if (!Array.isArray(userRoles)) return [];
-        return userRoles
-            .map((r: any) => (typeof r === 'string' ? r : r?.role?.code || r?.code || ''))
-            .filter(Boolean);
-    }
-
     private hasAuditAccess(user: any): boolean {
-        if (!user) return false;
-        const codes = this.extractRoleCodes(user);
-        const allowed = [
-            'ADMIN',
-            'SUPER_ADMIN',
-            'SYSTEM_ADMIN',
-            'KURUL_BASKANI',
-            'TEFTIS_KURULU_BASKANI',
-            'TEFTIS_KURULU_MUDURU',
-            'AUDIT_MANAGER',
-            'AUDIT_ADMIN',
-            'AUDIT_SUPERVISOR',
-            'AUDIT_INSPECTOR',
-            'AUDIT_EXECUTIVE',
-            'GOZETIM_SORUMLUSU',
-            'MUFETTIS',
-            'KIDEMLI_MUFETTIS',
-            'MUFETTIS_YARDIMCISI',
-            'INSPECTOR',
-            'AUDITOR',
-            'TEFTIS_UZMANI',
-            'EXECUTIVE',
-        ];
-        return codes.some((c) => allowed.includes(c));
+        return yetkiliMi(user, 'AUDIT:VIEW');
     }
 
     private assertDocumentAccess(doc: any, user?: any) {

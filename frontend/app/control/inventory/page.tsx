@@ -23,7 +23,6 @@ import Pagination from '@/components/ui/Pagination';
 import { Layers, CheckCircle2, Sliders, Activity, Plus, RefreshCw, BookOpen } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
-import RequireRole from '@/components/auth/RequireRole';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function ControlInventoryPageContent() {
@@ -275,10 +274,10 @@ function ControlInventoryPageContent() {
                 }
                 rightActions={
                     <div className="flex flex-wrap gap-2">
-                        <Button variant="secondary" isLoading={seedingLibrary} leftIcon={<BookOpen size={16} />} onClick={handleSeedTfsLibrary}>
+                        <Button yetki="CONTROL:CREATE" variant="secondary" isLoading={seedingLibrary} leftIcon={<BookOpen size={16} />} onClick={handleSeedTfsLibrary}>
                             6361 SK TFŞ Kontrol Kütüphanesi Yükle
                         </Button>
-                        <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsAddModalOpen(true)}>
+                        <Button yetki="CONTROL:CREATE" variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsAddModalOpen(true)}>
                             Yeni Kontrol Tanımla
                         </Button>
                     </div>
@@ -350,7 +349,7 @@ function ControlInventoryPageContent() {
                             width: '120px',
                             align: 'center',
                             render: (item: any) => (
-                                <Button size="sm" variant="secondary" onClick={() => openCosoModal(item)}>
+                                <Button yetki="CONTROL:EDIT" size="sm" variant="secondary" onClick={() => openCosoModal(item)}>
                                     COSO / KCI
                                 </Button>
                             )
@@ -561,8 +560,6 @@ function ControlInventoryPageContent() {
 
 export default function ControlInventoryPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'CONTROL_ADMIN', 'CONTROL_OFFICER', 'CONTROL_MANAGER', 'KONTROL_UZMANI', 'KONTROL_YONETICISI', 'SUPER_ADMIN']}>
-            <ControlInventoryPageContent />
-        </RequireRole>
+        <ControlInventoryPageContent />
     );
 }

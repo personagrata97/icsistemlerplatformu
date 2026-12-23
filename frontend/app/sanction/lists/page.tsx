@@ -1,6 +1,5 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -172,6 +171,7 @@ function SanctionListsOverviewPageContent() {
                                         <Button size="sm" variant="secondary">Detay</Button>
                                     </Link>
                                     <Button
+                                        yetki="SANCTION:LIST_UPDATE"
                                         size="sm"
                                         variant="primary"
                                         isLoading={syncingKod === item.kod}
@@ -201,8 +201,6 @@ function SanctionListsOverviewPageContent() {
 
 export default function SanctionListsOverviewPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <SanctionListsOverviewPageContent />
-        </RequireRole>
+        <SanctionListsOverviewPageContent />
     );
 }

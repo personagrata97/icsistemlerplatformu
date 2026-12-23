@@ -21,12 +21,10 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole } from '@/lib/auth-constants';
 import { auditApi } from '@/lib/audit-api';
 import { getStatusBadgeClass, formatAuditActionLabel } from '@/lib/audit-utils';
 import StatCard from '@/components/ui/StatCard';
 import {
-    AccessDenied,
     DetailModal,
     TYPE_COLORS,
     TYPE_ICONS,
@@ -50,7 +48,6 @@ interface ModuleLogsPageProps {
     title: string;
     subtitle: string;
     exportFilePrefix: string;
-    allowedAdminRoles: string[];
     onHeaderSync?: (title: string, subtitle: string) => void;
 }
 
@@ -70,11 +67,9 @@ export default function ModuleLogsPage({
     title,
     subtitle,
     exportFilePrefix,
-    allowedAdminRoles,
     onHeaderSync,
 }: ModuleLogsPageProps) {
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
     const [loading, setLoading] = useState(true);
     const [logs, setLogs] = useState<UnifiedAuditLog[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
@@ -90,8 +85,6 @@ export default function ModuleLogsPage({
     const [logFilterMode, setLogFilterMode] = useState<'all' | 'today' | 'critical'>('all');
     const [page, setPage] = useState(1);
     const [totalItems, setTotalItems] = useState(0);
-
-    const isAdmin = checkRole(hasRole, allowedAdminRoles);
 
     useEffect(() => {
         onHeaderSync?.(title, subtitle);
@@ -136,11 +129,8 @@ export default function ModuleLogsPage({
     );
 
     useEffect(() => {
-        if (isAdmin) loadData();
-        else setLoading(false);
-    }, [isAdmin, loadData]);
-
-    if (!isAdmin) return <AccessDenied />;
+        loadData();
+    }, [loadData]);
 
     const handleIntegrityCheck = async () => {
         setIntegrityLoading(true);

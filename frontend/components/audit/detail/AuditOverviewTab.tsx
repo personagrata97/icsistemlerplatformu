@@ -12,7 +12,6 @@ import AuditGanttChart from '../AuditGanttChart';
 import { RISK_PALETTE } from '@/lib/risk-colors';
 
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 
 interface AuditOverviewTabProps {
     auditData: any;
@@ -26,13 +25,6 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
     progress
 }) => {
     const router = useRouter();
-    const { hasRole } = useAuth();
-    const isInspector = hasRole('AUDIT_INSPECTOR');
-    const isSupervisor = hasRole('AUDIT_SUPERVISOR');
-    const isManager = hasRole('AUDIT_ADMIN') || hasRole('ADMIN');
-    const isAuditor = isInspector || isSupervisor || isManager;
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const canSeeQuality = !isUnit || isAuditor;
     // Timesheet Özeti
     const [timesheetSummary, setTimesheetSummary] = useState<any>(null);
 
@@ -186,29 +178,27 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
             )}
 
             {/* Kalite Güvence ve İyileştirme Programı */}
-            {canSeeQuality && (
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                    <SectionHeader
-                        title="Kalite Güvence Değerlendirmesi"
-                        subtitle="Bu denetim görevinin kalite metrikleri durumu"
-                        icon={ShieldCheck}
-                        rightContent={
-                            <div className="flex items-center gap-3">
-                                <span className="text-xs px-2.5 py-1 rounded-full bg-primary/10 text-primary font-semibold">
-                                    {auditData.qualityScore ? `%${auditData.qualityScore}` : 'Değerlendirilmedi'}
-                                </span>
-                                <ActionLink
-                                    onClick={() => router.push(`/audit/quality?auditId=${auditData.id}`)}
-                                    variant="primary"
-                                >
-                                    Değerlendirmeye Git
-                                </ActionLink>
-                            </div>
-                        }
-                        className="!border-b-0"
-                    />
-                </div>
-            )}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <SectionHeader
+                    title="Kalite Güvence Değerlendirmesi"
+                    subtitle="Bu denetim görevinin kalite metrikleri durumu"
+                    icon={ShieldCheck}
+                    rightContent={
+                        <div className="flex items-center gap-3">
+                            <span className="text-xs px-2.5 py-1 rounded-full bg-primary/10 text-primary font-semibold">
+                                {auditData.qualityScore ? `%${auditData.qualityScore}` : 'Değerlendirilmedi'}
+                            </span>
+                            <ActionLink
+                                onClick={() => router.push(`/audit/quality?auditId=${auditData.id}`)}
+                                variant="primary"
+                            >
+                                Değerlendirmeye Git
+                            </ActionLink>
+                        </div>
+                    }
+                    className="!border-b-0"
+                />
+            </div>
 
             {/* Gantt Chart (Takvim) */}
             <AuditGanttChart auditData={auditData} />

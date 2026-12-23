@@ -14,7 +14,7 @@ export class MultiYearPlanController {
     constructor(private readonly multiYearPlanService: MultiYearPlanService) { }
 
     @Get()
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     findAll(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -30,62 +30,62 @@ export class MultiYearPlanController {
     }
 
     @Get(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     findOne(@Param('id') id: string) {
         return this.multiYearPlanService.findOne(id);
     }
 
     @Post()
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:PLAN_MANAGE')
     create(@Body() data: any) {
         return this.multiYearPlanService.create(data);
     }
 
     @Put(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:PLAN_MANAGE')
     update(@Param('id') id: string, @Body() data: any, @Request() req: any) {
         return this.multiYearPlanService.update(id, data, req.user);
     }
 
     @Delete(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:PLAN_MANAGE')
     remove(@Param('id') id: string) {
         return this.multiYearPlanService.delete(id);
     }
 
     @Post(':id/items')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:PLAN_MANAGE')
     addItem(@Param('id') id: string, @Body() data: any) {
         return this.multiYearPlanService.addItem(id, data);
     }
 
     @Put('items/:itemId')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:PLAN_MANAGE')
     updateItem(@Param('itemId') itemId: string, @Body() data: any) {
         return this.multiYearPlanService.updateItem(itemId, data);
     }
 
     @Delete('items/:itemId')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:PLAN_MANAGE')
     removeItem(@Param('itemId') itemId: string) {
         return this.multiYearPlanService.deleteItem(itemId);
     }
 
     @Post(':id/approve')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:PLAN_APPROVE')
     approve(@Param('id') id: string, @Request() req: any) {
         return this.multiYearPlanService.approve(id, req.user);
     }
 
     @Post(':id/export')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:EXPORT')
     async export(@Param('id') id: string) {
         const filename = await this.multiYearPlanService.exportToExcel(id);
         return { filename };
     }
 
     @Get('download/:filename')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:EXPORT')
     download(@Param('filename') filename: string, @Res() res: Response) {
         const safeName = path.basename(filename || '');
         const plansDir = path.resolve(process.cwd(), 'uploads', 'plans');

@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
@@ -36,8 +35,9 @@ import useUrlTab from '@/hooks/useUrlTab';
 interface Permission {
     id: string;
     module: string;
+    moduleName: string;
     action: string;
-    description?: string;
+    description: string;
 }
 
 interface RolePermission {
@@ -84,14 +84,19 @@ interface UserRecord {
     roles: UserRole[];
 }
 
-// --- Helper ---
-const getPermissionLabel = (p: Permission) => `${p.module} modülünde ${p.action} yetkisi`;
+const KAPSAMLAR = [
+    { value: 'ALL', label: 'Tam Erişim' },
+    { value: 'DEPARTMENT', label: 'Yalnızca Kendi Birimi' },
+    { value: 'OWN', label: 'Yalnızca Kendi Kayıtları' },
+];
 
 function SettingsPageContent() {
-    const { user } = useAuth();
+    const { yetkili } = useAuth();
+    const rolYonetir = yetkili('ADMIN:ROLE_MANAGE');
+    const kullaniciYonetir = yetkili('ADMIN:USER_MANAGE');
     const { showToast } = useToast();
 
-    const [activeTab, setActiveTab] = useUrlTab(['roles', 'users', 'trash'] as const, 'roles');
+    const [activeTab, setActiveTab] = useUrlTab(['roles', 'users', 'trash'] as const, rolYonetir ? 'roles' : 'users');
 
     const [roles, setRoles] = useState<Role[]>([]);
     const [deletedRoles, setDeletedRoles] = useState<DeletedRole[]>([]);
@@ -127,11 +132,11 @@ function SettingsPageContent() {
         try {
             setLoading(true);
             const [rolesData, permsData, usersData, unitsData, deletedData] = await Promise.all([
-                adminApi.getRoles().catch(() => []),
-                adminApi.getPermissions().catch(() => []),
-                adminApi.getUsers().catch(() => []),
-                organizationApi.getUnits().catch(() => []),
-                adminApi.getDeletedRoles().catch(() => [])
+                adminApi.getRoles(),
+                rolYonetir ? adminApi.getPermissions() : [],
+                kullaniciYonetir ? adminApi.getUsers() : [],
+                organizationApi.getUnits(),
+                rolYonetir ? adminApi.getDeletedRoles() : []
             ]);
 
             const normalizedRoles = (Array.isArray(rolesData) ? rolesData : []).map((r: any) => ({
@@ -170,8 +175,7 @@ function SettingsPageContent() {
     const filteredPermissions = allPermissions.filter(perm => {
         const matchesModule = selectedModules.length === 0 || selectedModules.includes(perm.module);
         const matchesSearch = !searchTerm ||
-            String(perm.module || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(perm.action || '').toLocaleLowerCase('tr-TR').includes(q) ||
+            String(perm.moduleName || '').toLocaleLowerCase('tr-TR').includes(q) ||
             String(perm.description || '').toLocaleLowerCase('tr-TR').includes(q);
         return matchesModule && matchesSearch;
     });
@@ -228,12 +232,6 @@ function SettingsPageContent() {
                 permissionId: p.permissionId,
                 scope: p.scope
             })));
-            await adminApi.createAuditLog({
-                action: 'Rol Yetkileri Güncellendi',
-                details: `"${targetRole.name}" rolü yetki matrisi ve erişim kapsamları güncellendi.`,
-                targetType: 'Rol',
-                targetId: selectedRoleId
-            });
             showToast(`"${targetRole.name}" yetki matrisi başarıyla kaydedildi.`, 'success');
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Yetkiler kaydedilirken hata oluştu'), 'error');
@@ -277,12 +275,6 @@ function SettingsPageContent() {
             setShowNewRoleModal(false);
             setNewRoleData({ name: '', description: '' });
 
-            await adminApi.createAuditLog({
-                action: 'Yeni Rol Oluşturuldu',
-                details: `"${safeRole.name}" rolü oluşturuldu.`,
-                targetType: 'Rol',
-                targetId: safeRole.id
-            });
             showToast('Yeni rol başarıyla oluşturuldu', 'success');
         } catch (err: any) {
             showToast(err?.message || 'Rol oluşturulurken bir hata oluştu', 'error');
@@ -312,17 +304,7 @@ function SettingsPageContent() {
                 setSelectedRoleId(remaining[0]?.id || null);
             }
 
-            const newDeletedRole: DeletedRole = {
-                id: roleToDelete.id,
-                code: roleToDelete.code,
-                name: roleToDelete.name,
-                description: roleToDelete.description,
-                deleteReason: deleteReason || 'Yönetim Kararı Gereği Pasife Alındı',
-                deletedAt: new Date().toISOString(),
-                deletedBy: user?.displayName || user?.username || 'Sistem Yöneticisi'
-            };
-
-            setDeletedRoles(prev => [newDeletedRole, ...prev]);
+            setDeletedRoles(await adminApi.getDeletedRoles());
 
             showToast(`"${roleToDelete.name}" rolü Geri Dönüşüm Kutusuna taşındı.`, 'success');
             setRoleToDelete(null);
@@ -373,14 +355,7 @@ function SettingsPageContent() {
                     ? { ...u, roles: roleIds.map(rid => ({ role: roles.find(r => r.id === rid)! })).filter(r => r.role) as UserRole[] }
                     : u
             ));
-            const targetUser = users.find(u => u.id === userId);
-            await adminApi.createAuditLog({
-                action: 'Kullanıcı Rolleri Güncellendi',
-                details: `"${targetUser?.displayName || userId}" kullanıcısının rolleri güncellendi: ${selectedRoleNames.join(', ')}`,
-                targetType: 'Kullanıcı',
-                targetId: userId
-            });
-            showToast('Kullanıcı rolleri güncellendi', 'success');
+                        showToast('Kullanıcı rolleri güncellendi', 'success');
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Güncelleme başarısız oldu'), 'error');
         }
@@ -392,7 +367,7 @@ function SettingsPageContent() {
                 const row: Record<string, string> = { 'Rol': role.name };
                 allPermissions.forEach(perm => {
                     const match = role.permissions.find(p => p.permissionId === perm.id);
-                    row[getPermissionLabel(perm)] = match ? `EVET (${match.scope})` : 'HAYIR';
+                    row[`${perm.moduleName}: ${perm.description}`] = match ? KAPSAMLAR.find(k => k.value === match.scope)?.label || 'Tam Erişim' : '-';
                 });
                 return row;
             });
@@ -412,7 +387,7 @@ function SettingsPageContent() {
             const data = users.map(u => ({
  'Kullanıcı': u.displayName || u.username,
  'E-posta': u.email || '',
- 'Departman': u.department || '',
+ 'Birim': u.department || '',
  'Roller': u.roles?.map(r => r.role?.name).filter(Boolean).join(', ') || 'Atanmamış'
             }));
             const ws = XLSX.utils.json_to_sheet(data);
@@ -429,7 +404,7 @@ function SettingsPageContent() {
     if (loading && roles.length === 0) return <LoadingState message="Ayarlar yükleniyor..." />;
 
     const selectedRole = roles.find(r => r.id === selectedRoleId);
-    const modules = Array.from(new Set(allPermissions.map(p => p.module))).sort();
+    const modules = Array.from(new Map(allPermissions.map(p => [p.module, p.moduleName])), ([value, label]) => ({ value, label }));
 
     const userDepartments = users.map(u => u.department).filter(Boolean) as string[];
     const departments = Array.from(new Set([...organizationUnits, ...userDepartments])).sort();
@@ -440,9 +415,9 @@ function SettingsPageContent() {
 
             <SegmentedTabs
                 tabs={[
-                    { id: 'roles', label: 'Yetki Matrisi', icon: Shield },
-                    { id: 'users', label: 'Kullanıcı Rol Atamaları', icon: Users },
-                    { id: 'trash', label: `Silinen Roller (${deletedRoles.length})`, icon: Trash2 },
+                    ...(rolYonetir ? [{ id: 'roles', label: 'Yetki Matrisi', icon: Shield }] : []),
+                    ...(kullaniciYonetir ? [{ id: 'users', label: 'Kullanıcı Rol Atamaları', icon: Users }] : []),
+                    ...(rolYonetir ? [{ id: 'trash', label: `Silinen Roller (${deletedRoles.length})`, icon: Trash2 }] : []),
                 ]}
                 activeTab={activeTab}
                 onChange={(id) => setActiveTab(id as 'roles' | 'users' | 'trash')}
@@ -466,11 +441,11 @@ function SettingsPageContent() {
                             fields={[
                                 {
                                     id: 'module',
-                                    label: 'Uygulama Modülü',
+                                    label: 'Modül',
                                     accessor: 'module',
                                     value: selectedModules,
                                     onChange: setSelectedModules,
-                                    baseOptions: modules.map(m => ({ value: m, label: m })),
+                                    baseOptions: modules,
                                     placeholder: 'Modül seçiniz...',
                                 },
                             ]}
@@ -482,12 +457,12 @@ function SettingsPageContent() {
                             fields={[
                                 {
                                     id: 'department',
-                                    label: 'Departman',
+                                    label: 'Birim',
                                     accessor: 'department',
                                     value: selectedDepartments,
                                     onChange: setSelectedDepartments,
                                     baseOptions: departments.map(d => ({ value: d, label: d })),
-                                    placeholder: 'Departman seçiniz...',
+                                    placeholder: 'Birim seçiniz...',
                                 },
                             ]}
                         />
@@ -548,7 +523,7 @@ function SettingsPageContent() {
                                                 {selectedRole.name}
                                                 {selectedRole.isSystem && (
                                                     <span className="text-[10px] px-2 py-0.5 rounded bg-gray-100 text-gray-500 font-normal">
-                                                        Sistem Kök Rolü
+                                                        Sistem Rolü
                                                     </span>
                                                 )}
                                             </h3>
@@ -568,8 +543,12 @@ function SettingsPageContent() {
                                         )}
                                     </div>
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        {filteredPermissions.length > 0 ? filteredPermissions.map((perm) => {
+                                    <div className="space-y-6">
+                                        {filteredPermissions.length > 0 ? modules.filter(m => filteredPermissions.some(p => p.module === m.value)).map(m => (
+                                        <section key={m.value}>
+                                        <h4 className="text-sm font-bold text-gray-800 mb-3">{m.label}</h4>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        {filteredPermissions.filter(p => p.module === m.value).map((perm) => {
                                             const selectedPerms = Array.isArray(selectedRole.permissions) ? selectedRole.permissions : [];
                                             const isActive = selectedPerms.some(rp => rp.permissionId === perm.id);
                                             const currentScope = selectedPerms.find(rp => rp.permissionId === perm.id)?.scope || 'ALL';
@@ -580,14 +559,7 @@ function SettingsPageContent() {
                                                     className="flex flex-col gap-2 p-4 rounded-lg bg-gray-50/60 hover:bg-gray-100/60 transition-colors"
                                                 >
                                                     <div className="flex items-center justify-between gap-3">
-                                                        <div className="flex-1 min-w-0">
-                                                            <span className="inline-block px-2 py-0.5 rounded bg-gray-200 text-gray-500 text-[10px] font-bold mb-1">
-                                                                {perm.module}
-                                                            </span>
-                                                            <p className="font-semibold text-gray-700 text-xs truncate">
-                                                                {getPermissionLabel(perm)}
-                                                            </p>
-                                                        </div>
+                                                        <p className="flex-1 min-w-0 font-medium text-gray-700 text-sm">{perm.description}</p>
                                                         <Switch
                                                             checked={isActive}
                                                             onChange={() => togglePermission(selectedRoleId!, perm.id)}
@@ -597,18 +569,17 @@ function SettingsPageContent() {
                                                         <CustomSelect
                                                             value={currentScope}
                                                             onChange={(val) => updatePermissionScope(selectedRoleId!, perm.id, val as string)}
-                                                            options={[
-                                                                { value: 'ALL', label: 'Tam Erişim' },
-                                                                { value: 'DEPARTMENT', label: 'Birim Sınırlandırması' },
-                                                                { value: 'OWN', label: 'Sadece Kendi Kayıtları' }
-                                                            ]}
+                                                            options={KAPSAMLAR}
                                                             isMulti={false}
                                                             className="w-full text-[11px]"
                                                         />
                                                     )}
                                                 </div>
                                             );
-                                        }) : (
+                                        })}
+                                        </div>
+                                        </section>
+                                        )) : (
                                             <div className="col-span-full py-16 text-center border-2 border-dashed border-gray-100 rounded-xl">
                                                 <p className="text-gray-400 text-sm">Seçili kriterde yetki bulunamadı.</p>
                                             </div>
@@ -637,7 +608,7 @@ function SettingsPageContent() {
                                         </div>
                                         <div className="min-w-0">
                                             <div className="font-semibold text-gray-800 truncate">{u.displayName || u.username}</div>
-                                            <div className="text-[10px] text-gray-400">{u.email || u.username}</div>
+                                            <div className="text-xs text-gray-400">{u.email || u.username}</div>
                                         </div>
                                     </div>
                                 )
@@ -659,7 +630,7 @@ function SettingsPageContent() {
                             },
                             {
                                 key: 'department',
-                                header: 'Departman',
+                                header: 'Birim',
                                 align: 'left',
                                 sortable: true,
                                 render: (u) => (
@@ -710,7 +681,7 @@ function SettingsPageContent() {
                                 align: 'left',
                                 render: (r) => (
                                     <span className="text-xs text-red-700 font-medium bg-red-50/80 px-2.5 py-1.5 rounded-lg border border-red-100 block">
-                                        {r.deleteReason || r.description || 'Organizasyonel Değişiklik / Teftiş Kararı'}
+                                        {r.deleteReason || '-'}
                                     </span>
                                 )
                             },
@@ -832,8 +803,6 @@ function SettingsPageContent() {
 
 export default function SettingsPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
-            <SettingsPageContent />
-        </RequireRole>
+        <SettingsPageContent />
     );
 }

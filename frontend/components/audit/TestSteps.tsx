@@ -35,13 +35,11 @@ interface TestStepsProps {
 
 export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestStepsProps) {
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
+    const { user, yetkili } = useAuth();
     const [loading, setLoading] = useState(true);
     const [tests, setTests] = useState<AuditTest[]>([]);
 
-    // Role checks 
-    const isSupervisor = hasRole('ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('AUDIT_SUPERVISOR');
-    const isInspector = hasRole('AUDIT_INSPECTOR') || hasRole('Müfettiş') || hasRole('Başmüfettiş') || hasRole('Kıdemli Müfettiş');
+    const isSupervisor = yetkili('AUDIT:FINDING_SUPERVISE');
 
     // RCM Selection States
     const [showAddModal, setShowAddModal] = useState(false);

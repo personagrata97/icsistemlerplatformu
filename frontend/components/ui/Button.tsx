@@ -1,5 +1,9 @@
+'use client';
+
 import React from 'react';
 import { Loader2 } from 'lucide-react';
+import { useYetki } from '@/context/AuthContext';
+import type { YetkiKodu } from '@/lib/permission-codes';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline' | 'success' | 'warning' | 'info' | 'view';
@@ -7,6 +11,8 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     isLoading?: boolean;
     leftIcon?: React.ReactNode;
     rightIcon?: React.ReactNode;
+    /** Verilirse düğme yalnızca bu yetkilerden birine sahip kullanıcıya görünür. */
+    yetki?: YetkiKodu | readonly YetkiKodu[];
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
@@ -17,9 +23,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     isLoading = false,
     leftIcon,
     rightIcon,
+    yetki,
     disabled,
     ...props
 }, ref) => {
+    const yetkili = useYetki();
+    if (yetki && !yetkili(...[yetki].flat())) return null;
+
     const baseClasses = "inline-flex items-center justify-center whitespace-nowrap font-semibold transition-all active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none rounded-lg";
 
     const variants: Record<string, string> = {

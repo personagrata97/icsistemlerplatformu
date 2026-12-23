@@ -3,7 +3,6 @@
 import React, { createContext, useContext, useState } from 'react';
 import { useOptionalPageTitle } from './PageTitleContext';
 import { useAuth } from './AuthContext';
-import { isAuditManagerRole } from '@/lib/permissions-map';
 
 interface AuditTitleContextType {
     title: string;
@@ -18,8 +17,8 @@ const AuditTitleContext = createContext<AuditTitleContextType | undefined>(undef
 
 export function AuditTitleProvider({ children }: { children: React.ReactNode }) {
     const parentPageTitle = useOptionalPageTitle();
-    const { hasRole, isAuthenticated } = useAuth();
-    const canViewTrash = isAuthenticated && isAuditManagerRole(hasRole);
+    const { yetkili } = useAuth();
+    const canViewTrash = yetkili('AUDIT:DELETE_APPROVE');
     const [localTitle, setLocalTitle] = useState('Genel Bakış');
     const [localSubtitle, setLocalSubtitle] = useState<string | undefined>(undefined);
     const [trashCount, setTrashCount] = useState(0);

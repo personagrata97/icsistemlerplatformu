@@ -1,7 +1,6 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
 import FormTextarea from '@/components/ui/FormTextarea';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
@@ -28,7 +27,6 @@ import Tooltip from '@/components/ui/Tooltip';
 import EmptyState from '@/components/ui/EmptyState';
 import Timeline, { TimelineEvent, TimelineActionType } from '@/components/ui/Timeline';
 import { useAuth } from '@/context/AuthContext';
-import { ROLES, checkRole } from '@/lib/auth-constants';
 import PageTabs from '@/components/shared/PageTabs';
 
 const normalizeName = (name: string) => {
@@ -109,8 +107,8 @@ const SKILL_LEVELS = [
 ];
 
 function SkillsMatrixPageContent() {
-    const { user, hasRole } = useAuth();
-    const canManage = hasRole ? checkRole(hasRole, ROLES.STAFF_MANAGER) : false;
+    const { user, yetkili } = useAuth();
+    const canManage = yetkili('AUDIT:STAFF_MANAGE');
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -737,8 +735,6 @@ function SkillsMatrixPageContent() {
 
 export default function SkillsMatrixPage() {
     return (
-        <RequireRole allowedRoles={['GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <SkillsMatrixPageContent />
-        </RequireRole>
+        <SkillsMatrixPageContent />
     );
 }

@@ -29,13 +29,12 @@ interface ConciliationViewModalProps {
     isOpen: boolean;
     onClose: () => void;
     selectedItem: ConciliationItem | null;
-    onOpenResponse?: () => void;
 }
 
-export default function ConciliationViewModal({ isOpen, onClose, selectedItem, onOpenResponse }: ConciliationViewModalProps) {
-    const { user, hasRole } = useAuth();
+export default function ConciliationViewModal({ isOpen, onClose, selectedItem }: ConciliationViewModalProps) {
+    const { user, yetkili } = useAuth();
     const { showToast } = useToast();
-    const isAuditor = hasRole('ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('AUDIT_SUPERVISOR') || hasRole('AUDIT_INSPECTOR');
+    const duzenleyebilir = yetkili('AUDIT:EDIT');
 
     const [loading, setLoading] = useState(false);
     const [messagesLoading, setMessagesLoading] = useState(false);
@@ -261,7 +260,7 @@ export default function ConciliationViewModal({ isOpen, onClose, selectedItem, o
                         </div>
 
                         {/* Auditor Reply Form */}
-                        {isAuditor && (selectedItem.status === 'Mutabık' || selectedItem.status === 'Kısmen Mutabık' || selectedItem.status === 'Birim Yanıtladı') && (
+                        {duzenleyebilir && (selectedItem.status === 'Mutabık' || selectedItem.status === 'Kısmen Mutabık' || selectedItem.status === 'Birim Yanıtladı') && (
                             <div className="bg-white p-4 rounded-xl border border-blue-200 shadow-sm space-y-4">
                                 <h5 className="font-bold text-sm text-blue-900 flex items-center gap-2">
                                     <Send size={16} /> Birim Yanıtını Değerlendir
@@ -296,26 +295,6 @@ export default function ConciliationViewModal({ isOpen, onClose, selectedItem, o
                             </div>
                         )}
 
-                        {/* Auditee Reply Button */}
-                        {!isAuditor && selectedItem.status === 'Bekliyor' && onOpenResponse && (
-                            <div className="bg-amber-50 p-6 rounded-xl border border-amber-200 shadow-sm space-y-4 text-center">
-                                <h5 className="font-bold text-lg text-amber-900">
-                                    Aksiyon veya Mutabakat Yanıtı Bekleniyor
-                                </h5>
-                                <p className="text-sm text-amber-700">
-                                    Bu bulgu size tebliğ edilmiştir. Denetim ekibine yönetici seviyesinde bir mutabakat yanıtı ve kök neden analizi sunmanız gerekmektedir.
-                                </p>
-                                <div className="flex justify-center pt-2">
-                                    <Button
-                                        onClick={onOpenResponse}
-                                        variant="primary"
-                                        className="bg-amber-600 hover:bg-amber-700 text-white shadow-lg px-8 py-2"
-                                    >
-                                        Yanıtla / Aksiyon Planı Ekle
-                                    </Button>
-                                </div>
-                            </div>
-                        )}
                     </div>
                 </div>
             )}

@@ -6,7 +6,6 @@ import Button from '@/components/ui/Button';
 import FindingsTable from '@/components/audit/FindingsTable';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 
 interface AuditFindingsTabProps {
     findings: any[];
@@ -33,10 +32,8 @@ const AuditFindingsTab: React.FC<AuditFindingsTabProps> = ({
     onStatusUpdate,
     onNotify
 }) => {
-    const { hasRole } = useAuth();
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const isAuditor = checkRole(hasRole, ROLES.AUDITOR_ALL) || checkRole(hasRole, ROLES.BASIC_MANAGER);
-    const canAddFinding = isAuditor && !isUnit && !isLocked;
+    const { yetkili } = useAuth();
+    const canAddFinding = yetkili('AUDIT:CREATE') && !isLocked;
 
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
@@ -54,7 +51,7 @@ const AuditFindingsTab: React.FC<AuditFindingsTabProps> = ({
             <FindingsTable
                 findings={findings}
                 loading={loading}
-                isManager={canDelete && !isLocked}
+                isManager={yetkili('AUDIT:FINDING_APPROVE') && !isLocked}
                 onView={onViewFinding}
                 onEdit={onEditFinding}
                 onDelete={onDeleteFinding}

@@ -13,8 +13,8 @@ import { BRAND_COLORS, EMAIL_COLORS } from '../common/brand-colors';
 import { ORG } from '../common/org-config';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { validateFindingDueDate } from './finding-policy.validator';
-import { yalnizBirimMi } from '../auth/unit-role';
-import { birimeAcikKosulu, birimeAcikMi } from './finding-visibility';
+import { etkinYetkili, yetkiliMi } from '../auth/permission.util';
+import { gorulebilirBulgu } from './audit-access.util';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 
 @Injectable()
@@ -29,34 +29,6 @@ export class FindingService {
         private emailService: EmailService,
         private pdfReportService: PdfReportService
     ) { }
-
-    private getRoleCodes(user: any): string[] {
-        if (!user || !user.roles) return [];
-        return user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code).filter(Boolean);
-    }
-
-    private isAdmin(user: any): boolean {
-        const roleCodes = this.getRoleCodes(user);
-        return roleCodes.includes('ADMIN') ||
-            roleCodes.includes('SUPER_ADMIN') ||
-            roleCodes.includes('AUDIT_ADMIN') ||
-            roleCodes.includes('AUDIT_MANAGER') ||
-            roleCodes.includes('KURUL_BASKANI') ||
-            roleCodes.includes('SISTEM_YONETICISI') ||
-            roleCodes.includes('TEFTIS_KURULU_BASKANI');
-    }
-
-    private isSupervisorOrAbove(user: any): boolean {
-        if (this.isAdmin(user)) return true;
-        const roleCodes = this.getRoleCodes(user);
-        return roleCodes.includes('AUDIT_SUPERVISOR') ||
-            roleCodes.includes('GOZETIM_SORUMLUSU') ||
-            roleCodes.includes('AUDIT_LEAD');
-    }
-
-    private isUnitUser(user: any): boolean {
-        return yalnizBirimMi(user);
-    }
 
     private async syncActionsAndObjection(
         findingId: string,
@@ -159,44 +131,7 @@ export class FindingService {
     async getAllFindings(user: any, options?: PaginationParams & { search?: string; status?: string; risk?: string }) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(options);
         const andConditions: any[] = [{ isDeleted: false }];
-        const unitUser = this.isUnitUser(user);
-
-        if (!this.isAdmin(user)) {
-            andConditions.push({ isConfidential: false });
-
-            const auditViewPerm = user?.permissions?.find((p: any) =>
-                (p.module === 'AUDIT' || p.module === 'ALL') &&
-                (p.action === 'VIEW' || p.action === 'ALL')
-            );
-            let scope = auditViewPerm?.scope || 'OWN';
-
-            if (unitUser) {
-                scope = 'DEPARTMENT';
-                // Birim kullanıcısı henüz tebliğ edilmemiş (Taslak / Gözetim / Müdür Onayında / Tebliğe Hazır) bulguları göremez!
-                andConditions.push(birimeAcikKosulu());
-            }
-
-            if (scope === 'OWN') {
-                const orConditions: any[] = [
-                    { assignedUserId: user.id },
-                    { submittedById: user.id },
-                    { supervisorId: user.id },
-                    { audit: { supervisorId: user.id } },
-                    { audit: { creatorId: user.id } },
-                ];
-                if (user.displayName) orConditions.push({ audit: { supervisor: user.displayName } });
-                if (user.username) orConditions.push({ audit: { supervisor: user.username } });
-                andConditions.push({ OR: orConditions });
-            } else if (scope === 'DEPARTMENT') {
-                const deptOrConditions: any[] = [];
-                if (user?.department) deptOrConditions.push({ department: user.department });
-                if (user?.id) deptOrConditions.push({ assignedUserId: user.id });
-                if (deptOrConditions.length === 0) {
-                    return buildPaginatedResponse([], 0, page, pageSize);
-                }
-                andConditions.push({ OR: deptOrConditions });
-            }
-        }
+        andConditions.push(gorulebilirBulgu(user));
 
         if (options?.status) andConditions.push({ status: options.status });
         if (options?.risk) andConditions.push({ risk: options.risk });
@@ -240,7 +175,7 @@ export class FindingService {
             return {
                 ...finding,
                 // Birim kullanıcılarına iç inceleme/koçluk notları gösterilmez
-                notes: unitUser ? [] : finding.notes,
+                notes: finding.notes,
                 riskLevel: finding.risk,
                 history: logs.map(log => ({
                     action: log.action,
@@ -275,40 +210,8 @@ export class FindingService {
 
         if (!finding) throw new NotFoundException('Bulgu bulunamadı');
 
-        const unitUser = this.isUnitUser(user);
-
-        if (!this.isAdmin(user)) {
-            const auditViewPerm = user?.permissions?.find((p: any) =>
-                (p.module === 'AUDIT' || p.module === 'ALL') &&
-                (p.action === 'VIEW' || p.action === 'ALL')
-            );
-            let scope = auditViewPerm?.scope || 'OWN';
-            if (unitUser) {
-                scope = 'DEPARTMENT';
-                if (!birimeAcikMi(finding)) {
-                    throw new ForbiddenException('Bu bulgu henüz biriminize resmi olarak tebliğ edilmemiştir.');
-                }
-            }
-
-            let hasAccess = false;
-            if (scope === 'ALL') hasAccess = true;
-            else if (scope === 'DEPARTMENT') {
-                hasAccess = (Boolean(user?.department) && finding.department === user.department) || finding.assignedUserId === user?.id;
-            } else if (scope === 'OWN') {
-                hasAccess = finding.assignedUserId === user?.id ||
-                    finding.submittedById === user?.id ||
-                    finding.supervisorId === user?.id ||
-                    finding.audit?.supervisorId === user?.id ||
-                    finding.audit?.creatorId === user?.id ||
-                    (Boolean(finding.audit?.supervisor) && finding.audit?.supervisor === user?.displayName) ||
-                    (Boolean(finding.audit?.supervisor) && finding.audit?.supervisor === user?.username);
-            }
-            if (!hasAccess) throw new ForbiddenException('Bu bulguya erişim yetkiniz yok.');
-
-            // KVKK: Gizli bulguya admin dışı erişim engeli
-            if ((finding as any).isConfidential) {
-                throw new ForbiddenException('Bu bulgu gizlilik sınıflandırmasına tabidir. Erişim yetkiniz yok.');
-            }
+        if (!(await this.prisma.finding.count({ where: { AND: [{ id: finding.id }, gorulebilirBulgu(user)] } }))) {
+            throw new ForbiddenException('Bu bulguya erişim yetkiniz yok.');
         }
 
         const logs = await this.prisma.auditLog.findMany({
@@ -334,7 +237,7 @@ export class FindingService {
 
         return {
             ...finding,
-            notes: unitUser ? [] : finding.notes,
+            notes: finding.notes,
             riskLevel: finding.risk,
             history: logs.map(log => ({
                 action: log.action,
@@ -503,8 +406,6 @@ export class FindingService {
         const finding = await this.prisma.finding.findUnique({ where: { id } });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı');
 
-        if (this.isUnitUser(user)) throw new ForbiddenException('Birim yanıtları Birim Portalı üzerinden verilir.');
-
         // Bulgu Takip Prosedürü Süre ve Yıl Sonu Validasyonu
         if (data.dueDate) {
             const isBranch = Boolean(
@@ -588,7 +489,7 @@ export class FindingService {
 
         if (data.status && data.status !== finding.status) {
             const allowedTargets = FINDING_TRANSITIONS[finding.status] || [];
-            if (!allowedTargets.includes(data.status) && !this.isAdmin(user)) {
+            if (!allowedTargets.includes(data.status) && !yetkiliMi(user, 'AUDIT:FINDING_APPROVE')) {
                 throw new BadRequestException(`Geçersiz bulgu durum geçişi: "${finding.status}" → "${data.status}" geçişine izin verilmiyor. İzin verilen: ${allowedTargets.join(', ')}`);
             }
         }
@@ -597,19 +498,19 @@ export class FindingService {
         if ((data.status === 'Onaylandı' || data.status === 'Tebliğe Hazır') &&
             (finding.status === 'Onay Bekliyor' || finding.status === 'Gözden Geçirme Bekliyor') &&
             (finding.assignedUserId === user.id || finding.submittedById === user.id) &&
-            !this.isAdmin(user)) {
-            throw new ForbiddenException('Görevler Ayrılığı İlkesi: Kendi hazırladığınız bulguyu onaylayamazsınız.');
+            getActiveGovernanceConfig().workflow.enforceFourEyesOnApprovals) {
+            throw new ForbiddenException('Kendi hazırladığınız bulguyu onaylayamazsınız.');
         }
 
         if ((data.status === 'Tamamlandı' || data.status === 'Kapalı') && finding.status !== 'Tamamlandı' && finding.status !== 'Kapalı') {
             const isCriticalOrHigh = finding.risk === 'Kritik' || finding.risk === 'Yüksek' || finding.risk === 'CRITICAL' || finding.risk === 'HIGH';
-            const minCloseRole = getActiveGovernanceConfig().workflow?.criticalHighCloseMinRole || 'AUDIT_SUPERVISOR';
+            const kapatma = getActiveGovernanceConfig().workflow?.criticalHighCloseMinRole || 'AUDIT_SUPERVISOR';
             if (isCriticalOrHigh) {
-                if (minCloseRole === 'AUDIT_MANAGER' && !this.isAdmin(user)) {
-                    throw new ForbiddenException('Kritik ve Yüksek risk seviyesindeki bulgular yönetişim politikası uyarınca yalnızca Teftiş Kurulu Müdürü veya Sistem Yöneticisi tarafından kapatılabilir.');
+                if (kapatma === 'AUDIT_MANAGER' && !yetkiliMi(user, 'AUDIT:FINDING_APPROVE')) {
+                    throw new ForbiddenException('Kritik ve yüksek riskli bulguları yalnızca Teftiş Kurulu Müdürü kapatabilir.');
                 }
-                if (minCloseRole !== 'AUDIT_MANAGER' && !this.isSupervisorOrAbove(user)) {
-                    throw new ForbiddenException('Kritik ve Yüksek risk seviyesindeki bulgular sadece Gözetim Sorumlusu, Kurul Yöneticisi veya Sistem Yöneticisi tarafından kapatılabilir.');
+                if (kapatma !== 'AUDIT_MANAGER' && !yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE', 'AUDIT:FINDING_APPROVE')) {
+                    throw new ForbiddenException('Kritik ve yüksek riskli bulguları yalnızca Gözetim Sorumlusu ya da Teftiş Kurulu Müdürü kapatabilir.');
                 }
             }
 
@@ -692,7 +593,7 @@ export class FindingService {
         const finding = await this.prisma.finding.findUnique({ where: { id } });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı');
 
-        if (!this.isAdmin(user)) {
+        if (!yetkiliMi(user, 'AUDIT:DELETE_APPROVE')) {
             // K6: Silme talebi log kaydı
             await this.prisma.finding.update({
                 where: { id },
@@ -731,7 +632,6 @@ export class FindingService {
     }
 
     async approveDeleteFinding(id: string, user: any) {
-        if (!this.isAdmin(user)) throw new ForbiddenException('Yetkiniz yok.');
         const finding = await this.prisma.finding.findUnique({ where: { id } });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı');
 
@@ -755,7 +655,6 @@ export class FindingService {
     }
 
     async rejectDeleteFinding(id: string, user: any) {
-        if (!this.isAdmin(user)) throw new ForbiddenException('Yetkiniz yok.');
         const finding = await this.prisma.finding.findUnique({ where: { id } });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı');
 
@@ -778,9 +677,6 @@ export class FindingService {
     }
 
     async acceptRisk(id: string, justification: string, file: any, user: any) {
-        if (!this.isAdmin(user)) {
-            throw new ForbiddenException('Risk Kabul işlemi sadece Denetim Yöneticisi veya Sistem Yöneticisi tarafından gerçekleştirilebilir.');
-        }
         let finalJustification = justification;
         if (file) {
             const uploadDir = path.join(process.cwd(), 'uploads', 'findings', id, 'risk-acceptance');
@@ -1089,9 +985,6 @@ export class FindingService {
     }
 
     async handleExtensionRequest(requestId: string, status: string, notes: string, user: any) {
-        if (this.isUnitUser(user)) {
-            throw new ForbiddenException('Süre uzatma taleplerini yalnızca denetim ekibi yöneticileri veya gözetim sorumluları onaylayabilir.');
-        }
         const request = await this.prisma.extensionRequest.findUnique({ where: { id: requestId }, include: { finding: true } });
         if (!request) throw new NotFoundException('Talep bulunamadı');
 
@@ -1658,7 +1551,7 @@ export class FindingService {
                 decision: 'SUBMITTED',
                 userId: user.id,
                 userName: user.displayName || user.username,
-                userRole: user.roles?.[0]?.code || user.role || 'MUFETTIS',
+                userRole: 'MUFETTIS',
                 note: finding.status === 'Revizyon Gerekli' ? 'Revizyon sonrası tekrar gözetim onayına gönderildi' : 'Gözetim onayına gönderildi'
             }
         });
@@ -1699,7 +1592,7 @@ export class FindingService {
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
 
-        if (!this.isSupervisorOrAbove(user) && finding.audit?.supervisorId !== user.id) {
+        if (!yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE') && finding.audit?.supervisorId !== user.id) {
             throw new ForbiddenException('Bulguya gözetim onayı verme yetkisi yalnızca Gözetim Sorumlusu veya Kurul Yöneticisine aittir.');
         }
 
@@ -1710,7 +1603,7 @@ export class FindingService {
         const workflowCfg = getActiveGovernanceConfig().workflow;
 
         // Kendi bulgusunu onaylayamaz engeli (4 Göz İlkesi)
-        if (workflowCfg.enforceFourEyesOnApprovals && (finding.submittedById === user.id || finding.assignedUserId === user.id) && !this.getRoleCodes(user).includes('ADMIN')) {
+        if (workflowCfg.enforceFourEyesOnApprovals && (finding.submittedById === user.id || finding.assignedUserId === user.id)) {
             throw new ForbiddenException('Kendi hazırladığınız bulguyu gözetim sorumlusu olarak onaylayamazsınız (4 Göz İlkesi).');
         }
 
@@ -1755,12 +1648,12 @@ export class FindingService {
             link: `/audit/findings/${findingId}`,
         });
 
-        const managers = await this.prisma.userRole.findMany({
-            where: { role: { code: { in: ['AUDIT_MANAGER', 'KURUL_BASKANI', 'TEFTIS_KURULU_BASKANI'] } } },
-            select: { userId: true },
+        const managers = await this.prisma.user.findMany({
+            where: etkinYetkili('AUDIT:FINDING_APPROVE'),
+            select: { id: true },
         });
         await this.notifyApprovalRecipients(
-            managers.map(m => m.userId).filter(uid => uid !== user.id),
+            managers.map(m => m.id).filter(uid => uid !== user.id),
             {
                 title: 'Müdür Onayı Bekleyen Bulgu',
                 description: `${finding.code || finding.title} gözetim onayından geçti ve nihai onayınızı bekliyor.`,
@@ -1784,7 +1677,7 @@ export class FindingService {
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
 
-        if (!this.isSupervisorOrAbove(user) && finding.audit?.supervisorId !== user.id) {
+        if (!yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE') && finding.audit?.supervisorId !== user.id) {
             throw new ForbiddenException('Bulguyu gözetim aşamasında iade etme yetkiniz yok.');
         }
 
@@ -1845,9 +1738,6 @@ export class FindingService {
     }
 
     async submitToManager(findingId: string, user: any) {
-        if (this.isUnitUser(user)) {
-            throw new ForbiddenException('Birim kullanıcıları bulguyu müdür onayına gönderemez.');
-        }
         const finding = await this.prisma.finding.findUnique({
             where: { id: findingId, isDeleted: false }
         });
@@ -1870,7 +1760,7 @@ export class FindingService {
                 decision: 'SUBMITTED',
                 userId: user.id,
                 userName: user.displayName || user.username,
-                userRole: user.roles?.[0]?.code || 'GOZETIM_SORUMLUSU',
+                userRole: 'GOZETIM_SORUMLUSU',
                 note: 'Müdür / Kurul Başkanı onayına sunuldu'
             }
         });
@@ -1884,30 +1774,20 @@ export class FindingService {
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
 
-        if (!this.isAdmin(user)) {
-            throw new ForbiddenException('Bulguya müdür / kurul başkanı onayı yalnızca Teftiş Kurulu Müdürü veya Yönetici tarafından verilebilir.');
-        }
-
         if (!['Müdür Onayında', 'Onay Bekliyor'].includes(finding.status)) {
             throw new ForbiddenException(`Bulgu müdür onayında değil. Mevcut durum: ${finding.status}`);
         }
 
         // Kendi bulgusunu onaylayamaz engeli (4 Göz İlkesi & Farklı Kurum Ölçeklerine Uyumluluk)
         const enforceFourEyes = getActiveGovernanceConfig().workflow.enforceFourEyesOnApprovals;
-        if (enforceFourEyes && !this.getRoleCodes(user).includes('ADMIN')) {
+        if (enforceFourEyes) {
             if (finding.submittedById === user.id) {
                 throw new ForbiddenException('Kendi hazırladığınız bulguyu müdür olarak onaylayamazsınız (4 Göz İlkesi).');
             }
             if (finding.supervisorId === user.id) {
                 // Kurumda başka aktif Kurul Müdürü/Başkanı varsa gözetmen ile müdür aynı kişi olamaz;
                 // ancak tek yöneticili kadrolarda (1 Müdür + Müfettişler) hazırlayan farklı olduğu sürece 4 göz ilkesi sağlanır.
-                const otherManagersCount = await this.prisma.userRole.count({
-                    where: {
-                        userId: { not: user.id },
-                        user: { isActive: true },
-                        role: { code: { in: ['AUDIT_MANAGER', 'KURUL_BASKANI', 'TEFTIS_KURULU_BASKANI'] } }
-                    }
-                });
+                const otherManagersCount = await this.prisma.user.count({ where: { id: { not: user.id }, ...etkinYetkili('AUDIT:FINDING_APPROVE') } });
                 if (otherManagersCount > 0) {
                     throw new ForbiddenException('Gözetmenlik yaptığınız bulguyu müdür olarak onaylayamazsınız; kurumda başka yetkili yönetici bulunmaktadır (Yetki Ayrışması).');
                 }
@@ -1965,10 +1845,6 @@ export class FindingService {
             where: { id: findingId, isDeleted: false }
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
-
-        if (!this.isAdmin(user)) {
-            throw new ForbiddenException('Bulguyu müdür aşamasında iade etme yetkisi yalnızca Teftiş Kurulu Müdürüne aittir.');
-        }
 
         if (!['Müdür Onayında', 'Onay Bekliyor'].includes(finding.status)) {
             throw new ForbiddenException(`Bulgu müdür onayında değil. Mevcut durum: ${finding.status}`);

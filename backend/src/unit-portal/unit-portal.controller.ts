@@ -6,12 +6,13 @@ import { Response } from 'express';
 import { createReadStream } from 'fs';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { yalnizBirimMi } from '../auth/unit-role';
+import { yetkiliMi } from '../auth/permission.util';
 import { buildContentDisposition } from '../common/file-disposition.util';
 import { validateUploadedFileSecurity } from '../common/file-security.validator';
 import { AksiyonDto, KanitDto, SureUzatmaDto, TamamlaDto, YanitDto } from './dto/unit-portal.dto';
 import { UnitPortalService } from './unit-portal.service';
-import { Kaynak, KAYNAKLAR } from './unit-portal.types';
+import { Kaynak, KAYNAK_YETKISI, KAYNAKLAR } from './unit-portal.types';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 const BELGE_UZANTILARI = ['.pdf', '.docx', '.doc', '.xlsx', '.xls', '.png', '.jpg', '.jpeg', '.txt', '.csv', '.zip'];
 const kaynakPipe = new ParseEnumPipe(Object.fromEntries(KAYNAKLAR.map(k => [k, k])));
@@ -24,32 +25,36 @@ export class UnitPortalController {
     constructor(private readonly portal: UnitPortalService) { }
 
     private birim(req: any) {
-        if (!yalnizBirimMi(req.user)) throw new ForbiddenException('Birim portalı yalnızca birim kullanıcılarına açıktır.');
         if (!req.user.department) throw new ForbiddenException('Hesabınıza birim tanımlanmamış. Sistem yöneticinize başvurun.');
-        return { id: req.user.id, ad: req.user.displayName || req.user.username, birim: req.user.department };
+        return { id: req.user.id, ad: req.user.displayName || req.user.username, birim: req.user.department, kaynaklar: KAYNAKLAR.filter(k => yetkiliMi(req.user, KAYNAK_YETKISI[k])) };
     }
 
     @Get('items')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
     list(@Request() req: any) {
         return this.portal.list(this.birim(req));
     }
 
     @Get('items/:kaynak/:id')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
     detail(@Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string, @Request() req: any) {
         return this.portal.detail(kaynak, id, this.birim(req));
     }
 
     @Post('items/:kaynak/:id/response')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
     respond(@Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string, @Body() dto: YanitDto, @Request() req: any) {
         return this.portal.respond(kaynak, id, dto, this.birim(req));
     }
 
     @Post('items/:kaynak/:id/actions')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
     addAction(@Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string, @Body() dto: AksiyonDto, @Request() req: any) {
         return this.portal.addAction(kaynak, id, dto, this.birim(req));
     }
 
     @Post('items/:kaynak/:id/evidence')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
     @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 25 * 1024 * 1024 } }))
     addEvidence(
         @Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string,
@@ -62,6 +67,7 @@ export class UnitPortalController {
     }
 
     @Get('items/:kaynak/:id/evidence/:kanitId')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
     async evidence(
         @Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string, @Param('kanitId') kanitId: string,
         @Request() req: any, @Res({ passthrough: true }) res: Response,
@@ -75,11 +81,13 @@ export class UnitPortalController {
     }
 
     @Post('findings/:id/complete')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
     complete(@Param('id') id: string, @Body() dto: TamamlaDto, @Request() req: any) {
         return this.portal.complete(id, dto, this.birim(req));
     }
 
     @Post('findings/:id/extension')
+    @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
     requestExtension(@Param('id') id: string, @Body() dto: SureUzatmaDto, @Request() req: any) {
         return this.portal.requestExtension(id, dto, this.birim(req));
     }

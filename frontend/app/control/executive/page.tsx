@@ -1,7 +1,6 @@
 'use client';
 import UnitBadge from '@/components/ui/UnitBadge';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 import React, { useState, useEffect, useCallback } from 'react';
 import PageToolbar from '@/components/ui/PageToolbar';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -342,8 +341,6 @@ function ControlExecutiveDashboardContent() {
 
 export default function ControlExecutiveDashboard() {
     return (
-        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'KONTROL_YONETICISI', 'COMPLIANCE_ADMIN', 'ADMIN', 'SUPER_ADMIN']}>
-            <ControlExecutiveDashboardContent />
-        </RequireRole>
+        <ControlExecutiveDashboardContent />
     );
 }

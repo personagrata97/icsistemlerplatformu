@@ -10,42 +10,7 @@ import NotificationDropdown from '@/components/NotificationDropdown';
 import useOnClickOutside from '@/hooks/useOnClickOutside';
 import DropdownHeader from '@/components/ui/DropdownHeader';
 import ThemeToggle from '@/components/ui/ThemeToggle';
-
-export const PLATFORM_ROLE_LABELS: Record<string, string> = {
-    'ADMIN': 'Sistem Yöneticisi',
-    'SUPER_ADMIN': 'Sistem Yöneticisi',
-    'SYSTEM_ADMIN': 'Sistem Yöneticisi',
-    'AUDIT_ADMIN': 'Teftiş Yöneticisi',
-    'AUDIT_MANAGER': 'Teftiş Kurulu Müdürü',
-    'AUDIT_SUPERVISOR': 'Gözetim Sorumlusu',
-    'AUDIT_INSPECTOR': 'Müfettiş',
-    'AUDIT_UNIT': 'Birim Kullanıcısı',
-    'AUDIT_VIEWER': 'Denetim İzleyicisi',
-    'CONTROL_ADMIN': 'İç Kontrol Yöneticisi',
-    'CONTROL_MANAGER': 'İç Kontrol ve Uyum Müdürü',
-    'CONTROL_OFFICER': 'İç Kontrol Uzmanı',
-    'CONTROL_USER': 'İç Kontrol Personeli',
-    'CONTROL_VIEWER': 'İç Kontrol İzleyicisi',
-    'COMPLIANCE_ADMIN': 'İç Kontrol ve Uyum Yöneticisi',
-    'COMPLIANCE_OFFICER': 'Uyum Görevlisi',
-    'SANCTION_ADMIN': 'Yaptırım Tarama Yöneticisi',
-    'SANCTION_MANAGER': 'Uyum Birimi Yöneticisi',
-    'SANCTION_OFFICER': 'Uyum Uzmanı',
-    'RISK_ADMIN': 'Risk Yönetimi Yöneticisi',
-    'RISK_MANAGER': 'Risk Yönetimi Müdürü',
-    'RISK_EXPERT': 'Risk Uzmanı',
-    'RISK_ANALYST': 'Risk Analisti',
-    'RISK_VIEWER': 'Risk İzleyicisi',
-    'UNIT_MANAGER': 'Birim Yöneticisi',
-    'UNIT_USER': 'Birim Kullanıcısı',
-    'EXECUTIVE': 'Üst Yönetim',
-    'BOARD': 'Yönetim Kurulu',
-};
-
-export function getRoleDisplayName(role?: string): string {
-    if (!role) return 'Kullanıcı';
-    return PLATFORM_ROLE_LABELS[role] || role.replace(/^(AUDIT|CONTROL|RISK|SANCTION)_/, '').replace(/_/g, ' ');
-}
+import { modulBul, MODULLER, sayfaYetkisi } from '@/lib/navigation';
 
 export interface ModuleHeaderProps {
     title: string;
@@ -63,29 +28,22 @@ export default function ModuleHeader({
     hideLogout = false,
 }: ModuleHeaderProps) {
     const pathname = usePathname();
-    const { user, logout } = useAuth();
+    const { user, logout, yetkili } = useAuth();
 
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const settingsRef = useRef<HTMLDivElement>(null);
     useOnClickOutside(settingsRef, () => setIsSettingsOpen(false));
 
-    const currentModule = pathname?.startsWith('/control')
-        ? 'control'
-        : pathname?.startsWith('/risk')
-        ? 'risk'
-        : pathname?.startsWith('/sanction')
-        ? 'sanction'
-        : pathname?.startsWith('/settings') || pathname?.startsWith('/admin')
-        ? 'settings'
-        : pathname?.startsWith('/portal')
-        ? 'portal'
-        : 'audit';
+    const modul = modulBul(pathname || '');
+    const baglanti = (sayfa: string) => {
+        const yol = `/${modul}/${sayfa}`;
+        return yol in (MODULLER[modul].digerSayfalar ?? {}) && yetkili(...sayfaYetkisi(modul, yol)) ? yol : null;
+    };
+    const bilgiBankasi = baglanti('knowledge-base');
+    const kayitlar = baglanti('logs');
+    const geriDonusum = baglanti('trash');
 
-    const hasModuleKnowledgeBase = ['audit', 'control', 'risk'].includes(currentModule);
-    const hasModuleSystemMenu = ['audit', 'control', 'risk'].includes(currentModule);
-
-    const primaryRole = user?.roles?.[0];
-    const roleLabel = getRoleDisplayName(typeof primaryRole === 'string' ? primaryRole : (primaryRole as any)?.code);
+    const roleLabel = user?.roleNames?.join(', ') || 'Rol verilmemiş';
 
     return (
         <header className="header bg-white border-b border-gray-200 gap-2">
@@ -125,10 +83,10 @@ export default function ModuleHeader({
                     </Link>
                 </Tooltip>
 
-                {hasModuleKnowledgeBase && (
+                {bilgiBankasi && (
                     <Tooltip content="Bilgi Bankası" position="bottom">
                         <Link
-                            href={`/${currentModule}/knowledge-base`}
+                            href={bilgiBankasi}
                             className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
                         >
                             <BookOpen size={20} />
@@ -151,7 +109,7 @@ export default function ModuleHeader({
                             <p className="text-xs text-gray-500 mt-1">{roleLabel}</p>
                         </div>
 
-                        {hasModuleSystemMenu && (
+                        {(kayitlar || geriDonusum) && (
                             <div className="relative" ref={settingsRef}>
                                 <Tooltip content="Kayıtlar ve Geri Dönüşüm" position="bottom">
                                     <button
@@ -166,27 +124,31 @@ export default function ModuleHeader({
                                     <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-2xl border border-gray-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                                         <DropdownHeader title="Kayıtlar" />
                                         <div className="p-2 space-y-1">
-                                            <Link
-                                                href={`/${currentModule}/logs`}
-                                                onClick={() => setIsSettingsOpen(false)}
-                                                className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-primary/5 hover:text-primary rounded-lg transition-colors group"
-                                            >
-                                                <div className="flex items-center gap-3 w-full">
-                                                    <History size={16} className="text-gray-400 group-hover:text-primary transition-colors" />
-                                                    <span>İşlem Kayıtları</span>
-                                                </div>
-                                            </Link>
-                                            <div className="h-px bg-gray-100 my-1"></div>
-                                            <Link
-                                                href={`/${currentModule}/trash`}
-                                                onClick={() => setIsSettingsOpen(false)}
-                                                className="flex items-center gap-3 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors group"
-                                            >
-                                                <div className="flex items-center gap-3 w-full">
-                                                    <Trash2 size={16} className="text-red-400 group-hover:text-red-600 transition-colors" />
-                                                    <span>Geri Dönüşüm Kutusu</span>
-                                                </div>
-                                            </Link>
+                                            {kayitlar && (
+                                                <Link
+                                                    href={kayitlar}
+                                                    onClick={() => setIsSettingsOpen(false)}
+                                                    className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-primary/5 hover:text-primary rounded-lg transition-colors group"
+                                                >
+                                                    <div className="flex items-center gap-3 w-full">
+                                                        <History size={16} className="text-gray-400 group-hover:text-primary transition-colors" />
+                                                        <span>İşlem Kayıtları</span>
+                                                    </div>
+                                                </Link>
+                                            )}
+                                            {kayitlar && geriDonusum && <div className="h-px bg-gray-100 my-1"></div>}
+                                            {geriDonusum && (
+                                                <Link
+                                                    href={geriDonusum}
+                                                    onClick={() => setIsSettingsOpen(false)}
+                                                    className="flex items-center gap-3 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors group"
+                                                >
+                                                    <div className="flex items-center gap-3 w-full">
+                                                        <Trash2 size={16} className="text-red-400 group-hover:text-red-600 transition-colors" />
+                                                        <span>Geri Dönüşüm Kutusu</span>
+                                                    </div>
+                                                </Link>
+                                            )}
                                         </div>
                                     </div>
                                 )}

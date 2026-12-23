@@ -101,7 +101,7 @@ export default function ViewEthicsReportModal({
 }: ViewEthicsReportModalProps) {
     const router = useRouter();
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
+    const { user, yetkili } = useAuth();
     const [activeTab, setActiveTab] = useState('details');
     const [fullReport, setFullReport] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -132,14 +132,8 @@ export default function ViewEthicsReportModal({
     const isConflictDeclared = Boolean(activeReport?.assigneeConflictDeclared);
     const isConflictRequiredAndNotDeclared = !loading && Boolean(fullReport) && isCurrentUserAssignee && !isConflictDeclared;
     const isActionLocked = loading || isConflictRequiredAndNotDeclared;
-    const canManageEthics =
-        hasRole('ADMIN') ||
-        hasRole('SUPER_ADMIN') ||
-        hasRole('AUDIT_ADMIN') ||
-        hasRole('AUDIT_MANAGER') ||
-        hasRole('KURUL_BASKANI') ||
-        hasRole('ETHICS_OFFICER') ||
-        hasRole('BOARD_CHAIRMAN');
+    const atayabilir = yetkili('ETHICS:ASSIGN');
+    const kapatabilir = yetkili('ETHICS:CLOSE');
 
     useEffect(() => {
         if (isOpen && report?.id) {
@@ -398,7 +392,7 @@ export default function ViewEthicsReportModal({
                 ) : (
                     <div className="flex justify-end gap-3 w-full">
                         {/* Manager Reassign Button */}
-                        {canManageEthics && (activeReport?.status === 'Yeni' || activeReport?.status === 'İnceleniyor') && (
+                        {atayabilir && (activeReport?.status === 'Yeni' || activeReport?.status === 'İnceleniyor') && (
                             <Button
                                 onClick={() => setActiveTab('assignment')}
                                 variant="primary"
@@ -407,7 +401,7 @@ export default function ViewEthicsReportModal({
                                 {activeReport?.status === 'Yeni' ? 'Müfettiş Ata' : 'Görevi Devret'}
                             </Button>
                         )}
-                        {canManageEthics && activeReport?.status === 'Yeni' && (
+                        {atayabilir && activeReport?.status === 'Yeni' && (
                             <Button
                                 disabled={isActionLocked}
                                 onClick={() => {
@@ -419,7 +413,7 @@ export default function ViewEthicsReportModal({
                                 İncelemeye Al
                             </Button>
                         )}
-                        {activeReport?.status === 'İnceleniyor' && (canManageEthics || isCurrentUserAssignee) && (
+                        {activeReport?.status === 'İnceleniyor' && kapatabilir && (
                             <Button
                                 disabled={isActionLocked}
                                 onClick={() => setActiveTab('close')}
@@ -439,9 +433,9 @@ export default function ViewEthicsReportModal({
                         { id: 'details', label: 'Detaylar', icon: FileText },
                         { id: 'history', label: 'Süreç Geçmişi', icon: History },
                         { id: 'messages', label: 'Mesajlar', icon: MessageSquare },
-                        ...(canManageEthics && (activeReport?.status === 'Yeni' || activeReport?.status === 'İnceleniyor') ? [{ id: 'assignment', label: 'Atama', icon: UserPlus }] : []),
+                        ...(atayabilir && (activeReport?.status === 'Yeni' || activeReport?.status === 'İnceleniyor') ? [{ id: 'assignment', label: 'Atama', icon: UserPlus }] : []),
                         ...(activeReport?.status !== 'Yeni' || fullReport?.investigationNotes?.length > 0 ? [{ id: 'investigation', label: 'İnceleme Notları', icon: Briefcase }] : []),
-                        ...((canManageEthics || isCurrentUserAssignee) && activeReport?.status === 'İnceleniyor' ? [{ id: 'close', label: 'Kapatma', icon: CheckCircle }] : [])
+                        ...(kapatabilir && activeReport?.status === 'İnceleniyor' ? [{ id: 'close', label: 'Kapatma', icon: CheckCircle }] : [])
                     ]}
                     activeTab={activeTab}
                     onChange={setActiveTab}

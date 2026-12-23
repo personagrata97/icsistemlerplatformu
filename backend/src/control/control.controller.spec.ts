@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ControlController } from './control.controller';
 import { ControlService } from './control.service';
+import { ROL } from '../auth/permission-catalog';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
 
 describe('ControlController - Yetki & Rol Bazlı Erişim Testleri', () => {
     let controller: ControlController;
@@ -126,5 +128,13 @@ describe('ControlController - Yetki & Rol Bazlı Erişim Testleri', () => {
             );
             expect(res.status).toBe('Uzlaşıldı');
         });
+    });
+
+    it('eksikliği yalnızca karar yetkisi olan kapatır', async () => {
+        const uzman = { user: rolKullanicisi(ROL.IC_KONTROL_UZMANI) };
+        await expect(controller.updateDeficiencyStatus('d1', 'Kapalı', undefined, uzman)).rejects.toThrow('karar yetkisi');
+        await controller.updateDeficiencyStatus('d1', 'Aksiyonda', undefined, uzman);
+        await controller.updateDeficiencyStatus('d1', 'Kapalı', undefined, { user: rolKullanicisi(ROL.IC_KONTROL_YONETICISI) });
+        expect(mockControlService.updateDeficiencyStatus).toHaveBeenCalledTimes(2);
     });
 });

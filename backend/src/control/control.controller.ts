@@ -12,7 +12,7 @@ import {
     ForbiddenException,
 } from '@nestjs/common';
 import { ControlService } from './control.service';
-import { yalnizBirimMi } from '../auth/unit-role';
+import { yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -28,14 +28,14 @@ export class ControlController {
 
     // İstatistikler
     @Get('stats')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('CONTROL:VIEW')
     async getStats() {
         return this.controlService.getControlStats();
     }
 
     // Kontrol Envanteri Listeleme
     @Get('inventory')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('CONTROL:VIEW')
     async getInventory(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -59,7 +59,7 @@ export class ControlController {
 
     // Yeni Kontrol Tanımı Oluştur
     @Post('inventory')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'CREATE' }, { module: 'COMPLIANCE', action: 'CREATE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:CREATE')
     async createControlItem(@Body() body: any, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.createControlItem(body, userId);
@@ -67,7 +67,7 @@ export class ControlController {
 
     // Kontrol Testleri Listeleme
     @Get('tests')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('CONTROL:VIEW')
     async getControlTests(
         @Query('controlId') controlId?: string,
         @Query('page') page?: string,
@@ -85,7 +85,7 @@ export class ControlController {
 
     // Kontrol Testi Kaydetme (Sonuç Etkin Değilse Otomatik Eksiklik Oluşur)
     @Post('tests')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'CREATE' }, { module: 'COMPLIANCE', action: 'CREATE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:TEST_EXECUTE')
     async createControlTest(@Body() body: any, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.createControlTest(body, userId);
@@ -93,7 +93,7 @@ export class ControlController {
 
     // Kontrol Eksiklikleri Listeleme
     @Get('deficiencies')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('CONTROL:VIEW')
     async getControlDeficiencies(
         @Query('status') status?: string,
         @Query('severity') severity?: string,
@@ -124,20 +124,23 @@ export class ControlController {
 
     // Kontrol Eksikliği Durum Güncelleme
     @Put('deficiencies/:id/status')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:EDIT')
     async updateDeficiencyStatus(
         @Param('id') id: string,
         @Body('status') status: string,
         @Body('actionPlan') actionPlan?: string,
         @Request() req?: any,
     ) {
+        if (status === 'Kapalı' && !yetkiliMi(req.user, 'CONTROL:DEFICIENCY_DECIDE')) {
+            throw new ForbiddenException('Eksikliği yalnızca karar yetkisi olan kişi kapatabilir.');
+        }
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.updateDeficiencyStatus(id, status, userId, actionPlan);
     }
 
     // Mutabakata Gönder
     @Post('deficiencies/:id/send-to-conciliation')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:EDIT')
     async sendToConciliation(@Param('id') id: string, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.sendToConciliation(id, userId);
@@ -145,7 +148,7 @@ export class ControlController {
 
     // Birim Mutabakat Yanıtı Gir (Birim kullanıcısı yalnızca kendi biriminin eksikliğine yanıt verebilir)
     @Post('deficiencies/:id/unit-response')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('CONTROL:EDIT')
     async submitUnitResponse(
         @Param('id') id: string,
         @Body('response') response: 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR',
@@ -162,7 +165,7 @@ export class ControlController {
 
     // Birim Aksiyon Planı Gir (Birim kullanıcısı kendi biriminin eksikliğine aksiyon planı girebilir)
     @Post('deficiencies/:id/action-plan')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('CONTROL:EDIT')
     async submitUnitActionPlan(
         @Param('id') id: string,
         @Body('actionPlan') actionPlan: string,
@@ -179,7 +182,7 @@ export class ControlController {
 
     // Mutabakat Değerlendirme Kararı (İç Kontrol Yöneticisi)
     @Post('deficiencies/:id/decide-conciliation')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'APPROVE' })
+    @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
     async decideConciliation(
         @Param('id') id: string,
         @Body('decision') decision: 'UZLASILDI' | 'UST_YONETIM',
@@ -192,7 +195,7 @@ export class ControlController {
 
     // Resmi Tebliğ Et
     @Post('deficiencies/:id/notify')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'APPROVE' })
+    @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
     async officiallyNotify(@Param('id') id: string, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.officiallyNotify(id, userId);
@@ -200,7 +203,7 @@ export class ControlController {
 
     // Kanıt Yükle (Birim kullanıcısı yalnızca kendi biriminin eksikliğine kanıt yükleyebilir)
     @Post('deficiencies/:id/evidences')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('CONTROL:EDIT')
     async uploadEvidence(
         @Param('id') id: string,
         @Body('fileName') fileName: string,
@@ -218,7 +221,7 @@ export class ControlController {
 
     // Kanıt Değerlendir (Onayla / Reddet)
     @Put('evidences/:id/approval')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'APPROVE' })
+    @RequirePermissions('CONTROL:DEFICIENCY_DECIDE')
     async approveEvidence(
         @Param('id') id: string,
         @Body('approvalStatus') approvalStatus: 'ONAYLANDI' | 'REDDEDILDI',
@@ -231,7 +234,7 @@ export class ControlController {
 
     // Birim Öz Değerlendirme Listeleme
     @Get('self-assessment')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('CONTROL:VIEW')
     async getSelfAssessments(
         @Query('department') department?: string,
         @Query('page') page?: string,
@@ -257,7 +260,7 @@ export class ControlController {
 
     // Birim Öz Değerlendirme Girişi
     @Post('self-assessment')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('CONTROL:CREATE')
     async createSelfAssessment(@Body() body: any, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         const unitOnly = this.isUnitOnlyUser(req?.user);
@@ -272,7 +275,7 @@ export class ControlController {
 
     // Birim Öz Değerlendirme Doğrulama (Kontrol Yöneticisi)
     @Put('self-assessment/:id/verify')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'APPROVE' })
+    @RequirePermissions('CONTROL:ASSESSMENT_REVIEW')
     async verifySelfAssessment(
         @Param('id') id: string,
         @Body('result') result: 'Onaylandı' | 'Revize İste' | 'Reddedildi',
@@ -285,60 +288,60 @@ export class ControlController {
 
     // ─── İÇ KONTROL KADRO, EĞİTİM, EFOR & ÇÖP KUTUSU ─────────────────
     @Get('staff')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('CONTROL:VIEW')
     async getControlStaff() {
         return this.controlService.getControlStaff();
     }
 
     @Post('staff')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:STAFF_MANAGE')
     async createControlStaff(@Body() body: any, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.createControlStaff(body, userId);
     }
 
     @Put('staff/:id')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:STAFF_MANAGE')
     async updateControlStaff(@Param('id') id: string, @Body() body: any, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.updateControlStaff(id, body, userId);
     }
 
     @Post('staff/:id/trainings')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:STAFF_MANAGE')
     async addControlStaffTraining(@Param('id') id: string, @Body() body: any, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.addControlStaffTraining(id, body, userId);
     }
 
     @Get('timesheets')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('CONTROL:VIEW')
     async getControlTimesheets() {
         return this.controlService.getControlTimesheets();
     }
 
     @Get('trash')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('CONTROL:DELETE')
     async getControlTrash() {
         return this.controlService.getControlTrash();
     }
 
     @Post('trash/:entityType/:id/restore')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:DELETE')
     async restoreControlTrashItem(@Param('entityType') entityType: string, @Param('id') id: string, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.restoreControlTrashItem(entityType, id, userId);
     }
 
     @Delete('trash/empty')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'DELETE' }, { module: 'COMPLIANCE', action: 'DELETE' })
+    @RequirePermissions('CONTROL:DELETE')
     async emptyControlTrash(@Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.emptyControlTrash(userId);
     }
 
     @Delete('trash/:entityType/:id/permanent')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'DELETE' }, { module: 'COMPLIANCE', action: 'DELETE' })
+    @RequirePermissions('CONTROL:DELETE')
     async permanentDeleteControlTrashItem(@Param('entityType') entityType: string, @Param('id') id: string, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub;
         return this.controlService.permanentDeleteControlTrashItem(entityType, id, userId);
@@ -346,20 +349,20 @@ export class ControlController {
 
     // ─── COSO 2013 / KCI / 5×5 RCSA & 6361 SK TFŞ KÜTÜPHANESİ ─────────
     @Post('seed-tfs-library')
-    @RequirePermissions({ module: 'CONTROL', action: 'MANAGE' }, { module: 'CONTROL', action: 'CREATE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:CREATE')
     async seedTfsLibrary(@Request() req: any) {
         const userId = req.user?.id || req.user?.sub || 'Sistem';
         return this.controlService.seedTfsControlLibrary(userId);
     }
 
     @Get('coso-rcsa')
-    @RequirePermissions({ module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('CONTROL:VIEW')
     async getCosoRcsaMatrix() {
         return this.controlService.getCosoRcsaMatrix();
     }
 
     @Put('inventory/:id/coso-kci')
-    @RequirePermissions({ module: 'CONTROL', action: 'EDIT' }, { module: 'CONTROL', action: 'MANAGE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('CONTROL:EDIT')
     async updateControlCosoKci(@Param('id') id: string, @Body() body: any, @Request() req: any) {
         const userId = req.user?.id || req.user?.sub || 'Sistem';
         return this.controlService.updateControlCosoKci(id, body, userId);

@@ -31,7 +31,7 @@ export class SamplingController {
     constructor(private readonly samplingService: SamplingService) { }
 
     @Get()
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getAll(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -51,31 +51,31 @@ export class SamplingController {
     }
 
     @Get('stats/summary')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getStats() {
         return this.samplingService.getStats();
     }
 
     @Get('rules')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getRules() {
         return this.samplingService.getRules();
     }
 
     @Get(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getById(@Param('id') id: string) {
         return this.samplingService.getById(id);
     }
 
     @Post('calculate')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     calculateSampleSize(@Body() dto: CalculateSampleSizeDto) {
         return this.samplingService.calculateSampleSize(dto);
     }
 
     @Post('from-file')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:CREATE')
     @UseInterceptors(evrenDosyasi())
     async createFromFile(@Body('config') config: string, @UploadedFile() file: Express.Multer.File, @Request() req: any) {
         dosyaKontrol(file);
@@ -92,32 +92,32 @@ export class SamplingController {
     }
 
     @Post('from-database')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:CREATE')
     createFromDatabase(@Body() dto: DatabaseSampleDto, @Request() req: any) {
         return this.samplingService.createFromDatabase(dto, req.user);
     }
 
     @Post(':id/verify')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     @UseInterceptors(evrenDosyasi())
     verifySelection(@Param('id') id: string, @UploadedFile() file: Express.Multer.File) {
         return this.samplingService.verifySelection(id, dosyaKontrol(file));
     }
 
     @Put(':id/results')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     recordResults(@Param('id') id: string, @Body() dto: RecordSampleResultsDto, @Request() req: any) {
         return this.samplingService.recordResults(id, dto, req.user);
     }
 
     @Post(':id/convert-to-finding')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     convertToFinding(@Param('id') id: string, @Request() req: any) {
         return this.samplingService.convertToFinding(id, req.user);
     }
 
     @Delete(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     delete(@Param('id') id: string, @Request() req: any) {
         return this.samplingService.delete(id, req.user);
     }

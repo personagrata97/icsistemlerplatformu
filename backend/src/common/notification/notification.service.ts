@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { YetkiKodu, yetkiAdi } from '../../auth/permission-catalog';
+import { etkinYetkili } from '../../auth/permission.util';
 
 export interface NotificationPayload {
   title: string;
@@ -30,31 +32,14 @@ export class NotificationService {
     });
   }
 
-  async notifyByRole(roleName: string, data: NotificationPayload) {
-    const users = await this.prisma.user.findMany({
-      where: {
-        roles: {
-          some: {
-            role: {
-              name: {
-                contains: roleName
-              }
-            }
-          }
-        },
-        isActive: true,
-        isDeleted: false
-      }
-    });
-
+  /** Verilen yetkiyi taşıyan etkin kullanıcılara bildirim gönderir. */
+  async notifyByPermission(yetki: YetkiKodu, data: NotificationPayload) {
+    const users = await this.prisma.user.findMany({ where: etkinYetkili(yetki), select: { id: true } });
     if (users.length === 0) {
-      this.logger.warn(`No active users found for role: ${roleName}. Notification not sent.`);
+      this.logger.warn(`"${yetkiAdi(yetki)}" yetkisine sahip etkin kullanıcı yok; bildirim gönderilmedi: ${data.title}`);
       return;
     }
-
-    const creates = users.map(user => this.create({ ...data, userId: user.id }));
-    await Promise.allSettled(creates);
-    this.logger.log(`Sent notification to ${users.length} users with role ${roleName}`);
+    await Promise.allSettled(users.map(user => this.create({ ...data, userId: user.id })));
   }
 
   async notifyByDepartment(departmentName: string, data: NotificationPayload) {

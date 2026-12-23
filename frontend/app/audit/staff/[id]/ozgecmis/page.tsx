@@ -4,7 +4,6 @@ import PageHeader from '@/components/ui/PageHeader';
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole } from '@/lib/auth-constants';
 import { auditApi } from '@/lib/audit-api';
 import { AccessDeniedState } from '@/components/ui/EmptyState';
 import ResumeReasonModal, { type ResumeModuleKey } from '@/components/shared/ResumeReasonModal';
@@ -72,7 +71,7 @@ function StaffProfilePageContent() {
     const backLabel = safeReturnTo.includes('/profile') ? 'Çalışma Alanıma Dön' : moduleMeta.defaultBackLabel;
     const isFromProfile = safeReturnTo.includes('/profile');
 
-    const { user, hasRole, isLoading: authLoading } = useAuth();
+    const { user, yetkili, isLoading: authLoading } = useAuth();
     const { showToast } = useToast();
     const [staff, setStaff] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -82,24 +81,7 @@ function StaffProfilePageContent() {
 
     const staffId = Array.isArray(id) ? id[0] : id;
     const isSelfAccess = Boolean(user?.id && staffId && user.id === staffId);
-    const canViewOtherStaff = checkRole(hasRole, [
-        'GOZETIM_SORUMLUSU',
-        'KURUL_BASKANI',
-        'AUDIT_MANAGER',
-        'AUDIT_SUPERVISOR',
-        'CONTROL_ADMIN',
-        'CONTROL_MANAGER',
-        'KONTROL_YONETICISI',
-        'RISK_ADMIN',
-        'RISK_MANAGER',
-        'RISK_YONETICISI',
-        'SANCTION_ADMIN',
-        'COMPLIANCE_ADMIN',
-        'UYUM_YONETICISI',
-        'ADMIN',
-        'SUPER_ADMIN',
-        'SYSTEM_ADMIN',
-    ]);
+    const canViewOtherStaff = yetkili('AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE', 'CONTROL:STAFF_MANAGE', 'RISK:STAFF_MANAGE', 'SANCTION:MATCH_APPROVE');
     const hasAccess = isSelfAccess || canViewOtherStaff;
 
     useEffect(() => {

@@ -15,7 +15,6 @@ import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Badge from '@/components/ui/Badge';
 import Alert from '@/components/ui/Alert';
-import RequireRole from '@/components/auth/RequireRole';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 // Senaryo parametreleri — backend ScenarioParameters tipiyle uyumlu
@@ -158,6 +157,7 @@ function ScenariosPageContent() {
                 compact
                 actions={
                     <Button
+                        yetki="RISK:CALCULATE"
                         onClick={handleRunAll}
                         isLoading={running}
                         leftIcon={<PlayCircle size={16} />}
@@ -330,8 +330,6 @@ function ScenariosPageContent() {
 
 export default function ScenariosPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'RISK_YONETICISI', 'RISK_UZMANI', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <ScenariosPageContent />
-        </RequireRole>
+        <ScenariosPageContent />
     );
 }

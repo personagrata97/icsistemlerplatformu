@@ -18,10 +18,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { useToast } from '@/components/Toast';
-import RequireRole from '@/components/auth/RequireRole';
 import { useRiskTitle } from '@/context/RiskTitleContext';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import { riskApi } from '@/lib/risk-api';
 
 type TrashItemType = 'limit' | 'senaryo' | 'sozlesme' | 'dokuman';
@@ -52,10 +50,7 @@ const TYPE_COLORS: Record<TrashItemType, string> = {
 
 function RiskTrashPageContent() {
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
     const { setTitle, setSubtitle } = useRiskTitle();
-    const isManager = checkRole(hasRole, ROLES.RISK_MANAGER);
-
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState<string[]>([]);
@@ -99,10 +94,6 @@ function RiskTrashPageContent() {
     }, [loadTrash]);
 
     const handleRestore = async (item: TrashItem) => {
-        if (!isManager) {
-            showToast('Geri yükleme yetkisi yalnızca yöneticilere aittir.', 'error');
-            return;
-        }
         try {
             await riskApi.restoreTrashItem(item.type, item.id);
             setConfirmRestore({ isOpen: false, item: null });
@@ -114,10 +105,6 @@ function RiskTrashPageContent() {
     };
 
     const handlePermanentDelete = async (item: TrashItem) => {
-        if (!isManager) {
-            showToast('Kalıcı silme yetkisi yalnızca yöneticilere aittir.', 'error');
-            return;
-        }
         try {
             await riskApi.permanentDeleteTrashItem(item.type, item.id);
             setConfirmPermanentDelete({ isOpen: false, item: null });
@@ -129,11 +116,6 @@ function RiskTrashPageContent() {
     };
 
     const handleEmptyTrash = async () => {
-        if (!isManager) {
-            setShowEmptyConfirm(false);
-            showToast('Kalıcı temizleme yetkisi yalnızca yöneticilere aittir.', 'error');
-            return;
-        }
         try {
             await riskApi.emptyTrash();
             setShowEmptyConfirm(false);
@@ -214,11 +196,9 @@ function RiskTrashPageContent() {
                     />
                 }
                 rightActions={
-                    isManager ? (
-                        <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={() => setShowEmptyConfirm(true)} disabled={trashItems.length === 0}>
+                                            <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={() => setShowEmptyConfirm(true)} disabled={trashItems.length === 0}>
                             Geri Dönüşüm Kutusunu Boşalt
                         </Button>
-                    ) : undefined
                 }
             />
 
@@ -259,12 +239,8 @@ function RiskTrashPageContent() {
                             <TableActions
                                 items={[
                                     { label: 'Detayları Görüntüle', icon: <Eye size={14} />, onClick: () => setSelectedItem(item) },
-                                    ...(isManager
-                                        ? [
-                                              { label: 'Geri Yükle', icon: <RotateCcw size={14} />, onClick: () => setConfirmRestore({ isOpen: true, item }) },
-                                              { label: 'Kalıcı Sil', icon: <Trash2 size={14} />, onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), variant: 'danger' as const },
-                                          ]
-                                        : []),
+                                    { label: 'Geri Yükle', icon: <RotateCcw size={14} />, onClick: () => setConfirmRestore({ isOpen: true, item }) },
+                                    { label: 'Kalıcı Sil', icon: <Trash2 size={14} />, onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), variant: 'danger' as const },
                                 ]}
                             />
                         ),
@@ -286,11 +262,9 @@ function RiskTrashPageContent() {
                     size="lg"
                     footer={
                         <ModalFooter onCancel={() => setSelectedItem(null)} cancelText="Kapat">
-                            {isManager && (
-                                <Button variant="primary" leftIcon={<RotateCcw size={14} />} onClick={() => { setConfirmRestore({ isOpen: true, item: selectedItem }); setSelectedItem(null); }}>
+                                                            <Button variant="primary" leftIcon={<RotateCcw size={14} />} onClick={() => { setConfirmRestore({ isOpen: true, item: selectedItem }); setSelectedItem(null); }}>
                                     Geri Yükle
                                 </Button>
-                            )}
                         </ModalFooter>
                     }
                 >
@@ -350,8 +324,6 @@ function RiskTrashPageContent() {
 
 export default function RiskTrashPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'RISK_UZMANI', 'RISK_YONETICISI', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <RiskTrashPageContent />
-        </RequireRole>
+        <RiskTrashPageContent />
     );
 }

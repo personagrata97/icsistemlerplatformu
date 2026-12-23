@@ -22,7 +22,6 @@ import TableActions from '@/components/ui/TableActions';
 import ConfirmModal from '@/components/ConfirmModal';
 import PersonCell from '@/components/ui/PersonCell';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import RequireRole from '@/components/auth/RequireRole';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
@@ -35,24 +34,15 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function ControlConciliationPage() {
     return (
-        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN', 'KONTROL_UZMANI', 'KONTROL_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'BIRIM_KULLANICISI']}>
-            <ControlConciliationPageContent />
-        </RequireRole>
+        <ControlConciliationPageContent />
     );
 }
 
 function ControlConciliationPageContent() {
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
-    const isControlStaff =
-        hasRole('CONTROL_ADMIN') ||
-        hasRole('CONTROL_MANAGER') ||
-        hasRole('CONTROL_OFFICER') ||
-        hasRole('COMPLIANCE_ADMIN') ||
-        hasRole('KONTROL_YONETICISI') ||
-        hasRole('KONTROL_UZMANI') ||
-        hasRole('ADMIN') ||
-        hasRole('SUPER_ADMIN');
+    const { user, yetkili } = useAuth();
+    const duzenleyebilir = yetkili('CONTROL:EDIT');
+    const kararVerebilir = yetkili('CONTROL:DEFICIENCY_DECIDE');
 
     // State
     const [searchTerm, setSearchTerm] = useState('');
@@ -477,25 +467,25 @@ function ControlConciliationPageContent() {
                     size="lg"
                     footer={
                         <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
-                            {isControlStaff && (selectedDeficiency.status === 'Taslak' || selectedDeficiency.status === 'Açık') && (
+                            {duzenleyebilir && (selectedDeficiency.status === 'Taslak' || selectedDeficiency.status === 'Açık') && (
                                 <Button variant="primary" size="sm" onClick={() => handleSendToConciliation(selectedDeficiency.id)} disabled={submitting}>
                                     Mutabakata Gönder
                                 </Button>
                             )}
 
-                            {isControlStaff && (['Uzlaşıldı', 'Uyuşmazlık'].includes(selectedDeficiency.status) || (selectedDeficiency.status === 'Mutabakata Gönderildi' && selectedDeficiency.unitResponse && selectedDeficiency.unitResponse !== 'BEKLEMEDE')) && (
+                            {kararVerebilir && (['Uzlaşıldı', 'Uyuşmazlık'].includes(selectedDeficiency.status) || (selectedDeficiency.status === 'Mutabakata Gönderildi' && selectedDeficiency.unitResponse && selectedDeficiency.unitResponse !== 'BEKLEMEDE')) && (
                                 <Button variant="primary" size="sm" onClick={() => setShowDecisionModal(true)}>
                                     Mutabakat Kararı Ver
                                 </Button>
                             )}
 
-                            {isControlStaff && ['Uzlaşıldı', 'Uyuşmazlık', 'Üst Yönetim Değerlendirmesinde', 'Mutabakata Gönderildi'].includes(selectedDeficiency.status) && selectedDeficiency.status !== 'Tebliğ Edildi' && selectedDeficiency.status !== 'Kapalı' && (
+                            {kararVerebilir && ['Uzlaşıldı', 'Uyuşmazlık', 'Üst Yönetim Değerlendirmesinde', 'Mutabakata Gönderildi'].includes(selectedDeficiency.status) && selectedDeficiency.status !== 'Tebliğ Edildi' && selectedDeficiency.status !== 'Kapalı' && (
                                 <Button variant="secondary" size="sm" onClick={() => handleOfficiallyNotify(selectedDeficiency.id)} disabled={submitting}>
                                     Resmen Tebliğ Et
                                 </Button>
                             )}
 
-                            {selectedDeficiency.status !== 'Kapalı' && (
+                            {duzenleyebilir && selectedDeficiency.status !== 'Kapalı' && (
                                 <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
                                     Kanıt Yükle
                                 </Button>
@@ -578,7 +568,7 @@ function ControlConciliationPageContent() {
                                                     <span>• Durum: <StatusBadge type="status" value={ev.approvalStatus} /></span>
                                                 </div>
                                             </div>
-                                            {isControlStaff && ev.approvalStatus === 'BEKLEMEDE' && ev.uploadedById !== user?.id && (
+                                            {kararVerebilir && ev.approvalStatus === 'BEKLEMEDE' && ev.uploadedById !== user?.id && (
                                                 <Button size="sm" variant="secondary" onClick={() => { setSelectedEvidence(ev); setShowApprovalModal(true); }}>
                                                     Değerlendir
                                                 </Button>

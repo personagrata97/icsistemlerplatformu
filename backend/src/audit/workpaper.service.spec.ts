@@ -1,3 +1,5 @@
+import { ROL } from '../auth/permission-catalog';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { WorkpaperService } from './workpaper.service';
 
 describe('WorkpaperService (SoD & Role Checks)', () => {
@@ -25,10 +27,10 @@ describe('WorkpaperService (SoD & Role Checks)', () => {
     });
 
     it('should correctly recognize supervisor and manager roles including audit supervisorId', () => {
-        expect((service as any).hasSupervisorOrManagerRole({ id: 'u1', roles: ['KURUL_BASKANI'] })).toBe(true);
-        expect((service as any).hasSupervisorOrManagerRole({ id: 'u2', roles: ['GOZETIM_SORUMLUSU'] })).toBe(true);
-        expect((service as any).hasSupervisorOrManagerRole({ id: 'u3', roles: ['MUFETTIS'] }, 'u3')).toBe(true);
-        expect((service as any).hasSupervisorOrManagerRole({ id: 'u4', roles: ['MUFETTIS'] }, 'u9')).toBe(false);
-        expect((service as any).hasSupervisorOrManagerRole({ id: 'u5', roles: ['BIRIM_KULLANICISI'] })).toBe(false);
+        const onaylar = (rol: string, gozetimSorumlusu?: string) => (service as any).hasSupervisorOrManagerRole(rolKullanicisi(rol, { id: 'u3' }), gozetimSorumlusu);
+        expect([ROL.TEFTIS_MUDURU, ROL.GOZETIM].map(r => onaylar(r))).toEqual([true, true]);
+        expect(onaylar(ROL.MUFETTIS, 'u3')).toBe(true);
+        expect(onaylar(ROL.MUFETTIS, 'u9')).toBe(false);
+        expect([ROL.BIRIM, ROL.SISTEM_YONETICISI].map(r => onaylar(r))).toEqual([false, false]);
     });
 });

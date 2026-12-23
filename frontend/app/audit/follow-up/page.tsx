@@ -298,10 +298,10 @@ function FollowUpPageContent() {
                     size="md"
                     footer={
                         <div className="flex justify-between w-full">
-                            <Button variant="secondary" onClick={handleRejectEvidence} isLoading={submitting}>
+                            <Button yetki="AUDIT:FINDING_SUPERVISE" variant="secondary" onClick={handleRejectEvidence} isLoading={submitting}>
                                 Revizyon İste
                             </Button>
-                            <Button variant="primary" leftIcon={<ShieldCheck size={16} />} onClick={() => setIsConfirmOpen(true)}>
+                            <Button yetki="AUDIT:FINDING_SUPERVISE" variant="primary" leftIcon={<ShieldCheck size={16} />} onClick={() => setIsConfirmOpen(true)}>
                                 Kanıtı Onayla ve Bulguyu Kapat
                             </Button>
                         </div>
@@ -374,15 +374,12 @@ function FollowUpPageContent() {
     );
 }
 
-import RequireRole from '@/components/auth/RequireRole';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function FollowUpPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER', 'AUDIT_LEAD', 'AUDITOR', 'SUPER_ADMIN']}>
-            <Suspense fallback={<LoadingState message="Aksiyon Takip Yükleniyor..." />}>
-                <FollowUpPageContent />
-            </Suspense>
-        </RequireRole>
+        <Suspense fallback={<LoadingState message="Aksiyon Takip Yükleniyor..." />}>
+            <FollowUpPageContent />
+        </Suspense>
     );
 }

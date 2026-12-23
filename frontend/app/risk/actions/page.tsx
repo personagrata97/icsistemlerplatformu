@@ -3,7 +3,6 @@ import RefreshButton from '@/components/ui/RefreshButton';
 
 import React, { useState, useEffect } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Pagination from '@/components/ui/Pagination';
@@ -24,7 +23,6 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole } from '@/lib/auth-constants';
 import { riskApi } from '@/lib/risk-api';
 import {
     Activity, Clock, CheckCircle2, AlertTriangle, ShieldCheck,
@@ -34,16 +32,15 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function RiskActionsPage() {
     return (
-        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'BIRIM_KULLANICISI', 'AUDIT_UNIT']}>
-            <RiskActionsContent />
-        </RequireRole>
+        <RiskActionsContent />
     );
 }
 
 function RiskActionsContent() {
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
-    const isRiskStaff = checkRole(hasRole, ['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']);
+    const { user, yetkili } = useAuth();
+    const duzenleyebilir = yetkili('RISK:EDIT');
+    const kapatabilir = yetkili('RISK:ALERT_CLOSE');
 
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
@@ -215,11 +212,11 @@ function RiskActionsContent() {
                             icon: <FileText size={14} />,
                             onClick: () => { setSelectedAction(row); setShowDetailModal(true); }
                         },
-                        {
+                        ...(duzenleyebilir ? [{
                             label: 'Kanıt Belgesi Yükle',
                             icon: <Upload size={14} />,
                             onClick: () => { setSelectedAction(row); setShowUploadModal(true); }
-                        }
+                        }] : [])
                     ]}
                 />
             )
@@ -342,9 +339,11 @@ function RiskActionsContent() {
                     size="lg"
                     footer={
                         <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
-                            <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                Kanıt Yükle
-                            </Button>
+                            {duzenleyebilir && (
+                                <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
+                                    Kanıt Yükle
+                                </Button>
+                            )}
                         </ModalFooter>
                     }
                 >
@@ -374,7 +373,7 @@ function RiskActionsContent() {
                                                     <span>• Durum: <StatusBadge type="status" value={ev.onayDurumu} /></span>
                                                 </div>
                                             </div>
-                                            {isRiskStaff && ev.onayDurumu === 'BEKLEMEDE' && (
+                                            {kapatabilir && ev.onayDurumu === 'BEKLEMEDE' && (
                                                 <Button size="sm" variant="secondary" onClick={() => { setSelectedEvidence(ev); setShowApprovalModal(true); }}>
                                                     Değerlendir
                                                 </Button>

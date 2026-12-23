@@ -7,7 +7,8 @@ import { UserService } from './user.service';
 import { LdapService } from './ldap.service';
 import { JwtStrategy } from './jwt.strategy';
 import { jwtConstants } from './jwt.constants';
-import { PrismaService } from '../common/prisma.service';
+import { PermissionSyncService } from './permission-sync.service';
+import { AuditLogService } from '../audit/audit-log.service';
 
 @Module({
     imports: [
@@ -25,6 +26,8 @@ import { PrismaService } from '../common/prisma.service';
         UserService,
         LdapService,
         JwtStrategy,
+        AuditLogService,
+        PermissionSyncService,
     ],
     exports: [AuthService, UserService, LdapService, JwtModule, PassportModule],
 })

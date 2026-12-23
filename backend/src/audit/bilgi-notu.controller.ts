@@ -12,7 +12,7 @@ export class BilgiNotuController {
     constructor(private bilgiNotuService: BilgiNotuService) {}
 
     @Post('generate')
-    @RequirePermissions({ module: 'AUDIT', action: 'MANAGE' })
+    @RequirePermissions('AUDIT:EXPORT')
     async generate(
         @Body() body: {
             konu: string;

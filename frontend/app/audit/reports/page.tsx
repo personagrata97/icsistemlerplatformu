@@ -20,7 +20,6 @@ import TableActions from '@/components/ui/TableActions';
 import Button from '@/components/ui/Button';
 import PageToolbar from '@/components/ui/PageToolbar';
 import PartialCopyModal from '@/components/audit/PartialCopyModal';
-import RequireRole from '@/components/auth/RequireRole';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface ReportStats {
@@ -350,8 +349,6 @@ function ReportsPageContent() {
 
 export default function ReportsPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <ReportsPageContent />
-        </RequireRole>
+        <ReportsPageContent />
     );
 }

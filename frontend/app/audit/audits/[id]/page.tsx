@@ -2,7 +2,6 @@
 import PageHeader from '@/components/ui/PageHeader';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import RequireRole from '@/components/auth/RequireRole';
 
 import { useState, useEffect } from 'react';
 import Button from '@/components/ui/Button';
@@ -27,7 +26,6 @@ import { useToast } from '@/components/Toast';
 import FindingsTable from '@/components/audit/FindingsTable';
 import { useAuth } from '@/context/AuthContext';
 import { useAuditTitle } from '@/context/AuditTitleContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import DeleteRequestModal from '@/components/audit/DeleteRequestModal';
@@ -118,25 +116,12 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
+    const { user, yetkili } = useAuth();
     const { setTitle, setSubtitle } = useAuditTitle();
     const id = params.id as string;
 
-    const isSupervisorOrAbove =
-        hasRole('AUDIT_SUPERVISOR') ||
-        hasRole('GOZETIM_SORUMLUSU') ||
-        hasRole('AUDIT_LEAD') ||
-        hasRole('AUDIT_MANAGER') ||
-        hasRole('KURUL_BASKANI') ||
-        hasRole('AUDIT_ADMIN') ||
-        hasRole('ADMIN') ||
-        hasRole('SUPER_ADMIN');
-    const isManagerOrAbove =
-        hasRole('AUDIT_MANAGER') ||
-        hasRole('KURUL_BASKANI') ||
-        hasRole('AUDIT_ADMIN') ||
-        hasRole('ADMIN') ||
-        hasRole('SUPER_ADMIN');
+    const gozetimYetkisi = yetkili('AUDIT:FINDING_SUPERVISE');
+    const onayYetkisi = yetkili('AUDIT:AUDIT_APPROVE');
 
     const [pendingStatusReturn, setPendingStatusReturn] = useState<string | null>(null);
     const [statusJustificationInput, setStatusJustificationInput] = useState('');
@@ -226,7 +211,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [deleteTargetItem, setDeleteTargetItem] = useState<any>(null);
     const [pendingActionConfirm, setPendingActionConfirm] = useState<{ title: string; message: string; onConfirm: () => Promise<void> } | null>(null);
     const [isAssignedToAudit, setIsAssignedToAudit] = useState<boolean>(false);
-    const canDelete = checkRole(hasRole, ROLES.AUDIT_DELETE);
+    const canDelete = yetkili('AUDIT:DELETE');
 
 
 
@@ -959,7 +944,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     </Button>
                 );
             case 'Gözden Geçirme':
-                return isSupervisorOrAbove ? (
+                return gozetimYetkisi ? (
                     <div className="flex flex-wrap gap-2">
                         <Button size="sm" variant="danger" onClick={() => handleStatusUpdate('Devam Ediyor')}>
                             <RotateCcw size={16} /> Revizyona İade Et
@@ -974,7 +959,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     </span>
                 );
             case 'CAE Onayı Bekliyor':
-                return isManagerOrAbove ? (
+                return onayYetkisi ? (
                     <div className="flex flex-wrap gap-2">
                         <Button size="sm" variant="danger" onClick={() => handleStatusUpdate('Gözden Geçirme')}>
                             <RotateCcw size={16} /> Gözden Geçirmeye İade Et
@@ -1039,8 +1024,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 // If the response indicates success but it wasn't a direct delete, just refresh status
                 if (res.message?.includes('Onay') || res.message?.includes('onay')) {
                     loadData(); // Refresh to see new status
-                } else if (canDelete) {
-                    // Manager deleted it directly
+                } else {
                     router.push('/audit/audits');
                 }
             } else {
@@ -1146,15 +1130,13 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     // Filter audits that are "Deleted" status - show a banner
     const isDeleted = auditData.status === 'Silindi' || auditData.status === 'Silinme Onayı Bekliyor';
 
-    // Role, Confidentiality & Independence Logic (IIA 1100 & Audit Confidentiality)
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const isSupervisor = checkRole(hasRole, ROLES.AUDIT_SUPERVISOR);
-    const isTeamMember = isSupervisor || team.some((t: any) => t.id === user?.id || t.userId === user?.id || t.name === user?.displayName);
+    // Gizlilik: ekipte olmayan denetimin ayrıntısını, beyan vermemiş ekip üyesi çalışma sekmelerini göremez.
+    const isTeamMember = gozetimYetkisi || team.some((t: any) => t.id === user?.id || t.userId === user?.id || t.name === user?.displayName);
     const hasIndependence = !!myDeclaration;
 
     // Is the user restricted from viewing sensitive tabs?
-    const restrictConfidentiality = !isTeamMember && !isUnit;
-    const restrictIndependence = !isUnit && !hasIndependence && isTeamMember && !isSupervisor; // Only active team members must declare independence to perform fieldwork
+    const restrictConfidentiality = !isTeamMember;
+    const restrictIndependence = isTeamMember && !hasIndependence && !gozetimYetkisi;
 
     const isSensitiveTabBlocked = restrictConfidentiality || restrictIndependence;
     const blockedReason = restrictConfidentiality 
@@ -1255,17 +1237,15 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
                             {/* Right Side: Independence & Quick Stats */}
                             <div className="lg:col-span-4 flex flex-col gap-6">
-                                {!isUnit && (
-                                    <IndependenceQuickPanel
-                                        auditId={id}
-                                        userId={user?.id || ''}
-                                        onDeclared={() => {
-                                            checkIndependence();
-                                            loadData();
-                                        }}
-                                        isDeclared={!!myDeclaration}
-                                    />
-                                )}
+                                <IndependenceQuickPanel
+                                    auditId={id}
+                                    userId={user?.id || ''}
+                                    onDeclared={() => {
+                                        checkIndependence();
+                                        loadData();
+                                    }}
+                                    isDeclared={!!myDeclaration}
+                                />
 
                                 <div className="bg-slate-50 rounded-xl p-5 border border-slate-100">
                                     <h3 className="font-semibold text-slate-800 mb-4 flex items-center gap-2">
@@ -1302,7 +1282,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                 teamMembers={dbTeamMembers.length > 0 ? dbTeamMembers : (auditData?.teamMembers || [])}
                                 allStaff={allStaff}
                                 onRefresh={loadData}
-                                canManageTeam={isSupervisorOrAbove || isManagerOrAbove}
+                                canManageTeam={gozetimYetkisi}
                             />
                             <div className="border-t border-slate-200 mt-2 pt-6">
                                 <AuditTimesheetTab auditId={id as string} />
@@ -1446,7 +1426,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                             <AuditPlanningTab
                                 auditData={auditData}
                                 staffList={allStaff}
-                                isUnit={isUnit}
                                 onOpenOfficialLetter={(letterType) => {
                                     setEditingCommunication(null);
                                     setComposeDefaultType(letterType);
@@ -1850,8 +1829,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
 export default function AuditDetailPage(props: any) {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <AuditDetailPageContent {...props} />
-        </RequireRole>
+        <AuditDetailPageContent {...props} />
     );
 }

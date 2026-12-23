@@ -6,7 +6,6 @@ import {
     Scale, Plus, Download, Upload, Trash2, Edit2, BookOpen, Landmark, CalendarClock,
     AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, FileSpreadsheet
 } from 'lucide-react';
-import RequireRole from '@/components/auth/RequireRole';
 import PageHeader from '@/components/ui/PageHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatCard from '@/components/ui/StatCard';
@@ -479,8 +478,8 @@ function RiskLiquidityPageContent() {
             render: (row) => (
                 <TableActions
                     items={[
-                        { label: 'Düzenle', icon: Edit2, onClick: () => openEditEntry(row) },
-                        { label: 'Sil', icon: Trash2, variant: 'danger', onClick: () => setDeleteTarget(row) },
+                        { yetki: 'RISK:DATA_UPLOAD', label: 'Düzenle', icon: Edit2, onClick: () => openEditEntry(row) },
+                        { yetki: 'RISK:DATA_UPLOAD', label: 'Sil', icon: Trash2, variant: 'danger', onClick: () => setDeleteTarget(row) },
                     ]}
                 />
             ),
@@ -601,7 +600,7 @@ function RiskLiquidityPageContent() {
                                 <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={downloadWeeklyLyoTemplate}>
                                     LYO Şablonu
                                 </Button>
-                                <Button variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={openNewEntry}>
+                                <Button yetki="RISK:DATA_UPLOAD" variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={openNewEntry}>
                                     Pozisyon Gir
                                 </Button>
                             </div>
@@ -651,13 +650,13 @@ function RiskLiquidityPageContent() {
                                 <Button variant="secondary" leftIcon={<FileSpreadsheet size={16} />} onClick={downloadWeeklyLyoTemplate}>
                                     LYO Şablonu (.xlsx)
                                 </Button>
-                                <Button variant="secondary" leftIcon={<Upload size={16} />} onClick={() => setIsUploadModalOpen(true)}>
+                                <Button yetki="RISK:DATA_UPLOAD" variant="secondary" leftIcon={<Upload size={16} />} onClick={() => setIsUploadModalOpen(true)}>
                                     Excel ile Yükle
                                 </Button>
-                                <Button variant="secondary" leftIcon={<Download size={16} />} onClick={handleExportWeeklyBddk}>
+                                <Button yetki="RISK:EXPORT" variant="secondary" leftIcon={<Download size={16} />} onClick={handleExportWeeklyBddk}>
                                     BDDK BVTS LYO Raporu
                                 </Button>
-                                <Button variant="primary" leftIcon={<Plus size={16} />} onClick={openNewEntry}>
+                                <Button yetki="RISK:DATA_UPLOAD" variant="primary" leftIcon={<Plus size={16} />} onClick={openNewEntry}>
                                     Günlük Pozisyon Gir
                                 </Button>
                             </div>
@@ -741,7 +740,7 @@ function RiskLiquidityPageContent() {
                                 <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={downloadBalanceSheetTemplate}>
                                     Bilanço Excel Şablonu
                                 </Button>
-                                <Button variant="secondary" size="sm" leftIcon={<Upload size={14} />} onClick={() => setIsUploadModalOpen(true)}>
+                                <Button yetki="RISK:DATA_UPLOAD" variant="secondary" size="sm" leftIcon={<Upload size={14} />} onClick={() => setIsUploadModalOpen(true)}>
                                     Excel İle Yükle
                                 </Button>
                             </div>
@@ -868,7 +867,7 @@ function RiskLiquidityPageContent() {
                                         />
                                     </div>
                                 </div>
-                                <Button type="submit" variant="primary" isLoading={balanceSaving} leftIcon={<ShieldCheck size={16} />}>
+                                <Button yetki="RISK:DATA_UPLOAD" type="submit" variant="primary" isLoading={balanceSaving} leftIcon={<ShieldCheck size={16} />}>
                                     Bilanço Öz Kaynağını Kaydet ve Göstergeleri Güncelle
                                 </Button>
                             </div>
@@ -1086,8 +1085,6 @@ function RiskLiquidityPageContent() {
 
 export default function RiskLiquidityPage() {
     return (
-        <RequireRole allowedRoles={['RISK_ANALYST', 'RISK_MANAGER', 'RISK_ADMIN', 'RISK_UZMANI', 'RISK_YONETICISI', 'ADMIN', 'SUPER_ADMIN']}>
-            <RiskLiquidityPageContent />
-        </RequireRole>
+        <RiskLiquidityPageContent />
     );
 }

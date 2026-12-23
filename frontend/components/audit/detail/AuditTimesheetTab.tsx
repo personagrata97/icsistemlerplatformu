@@ -14,7 +14,6 @@ import ConfirmModal from '@/components/ConfirmModal';
 import FormInput from "@/components/ui/FormInput";
 import DatePicker from "@/components/ui/DatePicker";
 
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface AuditTimesheetTabProps {
@@ -22,7 +21,7 @@ interface AuditTimesheetTabProps {
 }
 
 export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
-    const { user, hasRole } = useAuth();
+    const { user, yetkili } = useAuth();
     const { showToast } = useToast();
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -31,10 +30,8 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
     const [showConfirmDelete, setShowConfirmDelete] = useState(false);
     const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
-    const isManager = checkRole(hasRole, ROLES.BASIC_MANAGER) || hasRole('ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('SYSTEM_ADMIN');
-    const isAuditor = checkRole(hasRole, ROLES.AUDITOR_ALL) || isManager;
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const canManageTimesheet = isAuditor && !isUnit;
+    const isManager = yetkili('AUDIT:STAFF_MANAGE');
+    const canManageTimesheet = yetkili('AUDIT:EDIT');
 
     useEffect(() => {
         loadTimesheets();
@@ -45,7 +42,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
         try {
             const data = await auditApi.getTimesheetsByAudit(auditId);
             const rawList = Array.isArray(data) ? data : [];
-            // Segregation of Duties: Non-managers only see their own timesheets
+            // Yönetici olmayan yalnızca kendi kayıtlarını görür
             const filtered = isManager ? rawList : rawList.filter((e: any) => e.userId === user?.id || e.user?.id === user?.id);
             setEntries(filtered);
         } catch (error) {

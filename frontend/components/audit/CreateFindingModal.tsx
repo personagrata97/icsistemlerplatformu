@@ -5,7 +5,6 @@ import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import Switch from '@/components/ui/Switch';
 import { auditApi, Audit, Finding, Process, Risk, Control, CreateFindingDto, SavingsFinanceRule } from '@/lib/audit-api';
-import { adminApi } from '@/lib/admin-api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -294,18 +293,9 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
     const loadInspectors = async () => {
         try {
-            const rawUsers = await adminApi.getUsers();
-            const users = extractArray<any>(rawUsers);
-            // Filter users who might act as reviewers. Usually inspectors/auditors.
-            // Using a loose filter here so it's robust. If they have 'Müfettiş' in title or role.
-            const reviewers = users.filter((u: any) =>
-                (Array.isArray(u.roles) && u.roles.some((r: any) => r.name?.toLowerCase().includes('müfettiş'))) ||
-                (u.title && u.title?.toLowerCase().includes('müfettiş'))
-            );
-            // Fallback to all users if nothing matches (for testing)
-            setInspectors(reviewers.length > 0 ? reviewers : users);
+            setInspectors(extractArray<any>(await auditApi.getStaff()).filter(u => u.active));
         } catch (error) {
-            console.error('Failed to load users for inspector list', error);
+            console.error('Müfettiş listesi yüklenemedi', error);
             setInspectors([]);
         }
     };

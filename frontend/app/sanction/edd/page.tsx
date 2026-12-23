@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState } from 'react';
@@ -29,7 +28,6 @@ import { TERMS } from '@/lib/terminology';
 import { useEffect } from 'react';
 import { sanctionApi } from '@/lib/sanction-api';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole } from '@/lib/auth-constants';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
 import Pagination from '@/components/ui/Pagination';
@@ -37,8 +35,8 @@ import useUrlTab from '@/hooks/useUrlTab';
 
 function EnhancedDueDiligencePageContent() {
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
-    const isComplianceManager = checkRole(hasRole, ['UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']);
+    const { user, yetkili } = useAuth();
+    const onaylayabilir = yetkili('SANCTION:MATCH_APPROVE');
     const [activeTab, setActiveTab] = useUrlTab(['edd', 'kyc'] as const, 'edd');
     const [searchTerm, setSearchTerm] = useState('');
     const [riskFilter, setRiskFilter] = useState<string[]>([]);
@@ -464,7 +462,7 @@ function EnhancedDueDiligencePageContent() {
                             align: 'center',
                             render: (item: any) => {
                                 const isSelf = String(item.inceleyenUser || '').trim().toLocaleLowerCase('tr-TR') === currentActorName;
-                                if (!isComplianceManager || item.ustOnayDurumu !== 'BEKLIYOR') {
+                                if (!onaylayabilir || item.ustOnayDurumu !== 'BEKLIYOR') {
                                     return <span className="text-xs text-slate-400">-</span>;
                                 }
                                 if (isSelf) {
@@ -784,8 +782,6 @@ function EnhancedDueDiligencePageContent() {
 
 export default function EnhancedDueDiligencePage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <EnhancedDueDiligencePageContent />
-        </RequireRole>
+        <EnhancedDueDiligencePageContent />
     );
 }

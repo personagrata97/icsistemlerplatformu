@@ -1,6 +1,5 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -192,8 +191,6 @@ function SanctionHistoryPageContent() {
 
 export default function SanctionHistoryPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <SanctionHistoryPageContent />
-        </RequireRole>
+        <SanctionHistoryPageContent />
     );
 }

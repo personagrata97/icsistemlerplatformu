@@ -42,6 +42,15 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - **Tek menü ve çerçeve:** Modüllerin menüsü ve sayfa sekmeleri `frontend/lib/navigation.ts` dosyasındadır. Sayfa kendi başlığını yazmazsa menüdeki ad görünür.
 - **Derleme:** `tsconfig.build.json` ile yalnızca `src` derlenir; kökteki deneme betikleri ürüne girmez.
 - **Mükerrer servis kodu:** `audit.service.ts` içinde hiç çağrılmayan 25 yöntem (bulgu, silme, süre uzatma ve çöp kutusu kopyaları, 1.130 satır) kaldırıldı. Bulgu işlemlerinin tek yeri `finding.service.ts`.
+- **G-01, G-05: Yetkiler:**
+  - Yetkilerin ve hazır rollerin tek tanımı `backend/src/auth/permission-catalog.ts` dosyasındadır; uygulama açılırken veritabanıyla eşitlenir. Uçların gerektirdiği yetkiler `uc-yetki-listesi.md` dosyasında listelenir (`UC_LISTESI_YAZ=1 npx jest permission-catalog` ile yeniden üretilir).
+  - Hiçbir rol denetimi atlamaz. Sistem yöneticisi yalnızca Ayarlar modülünü açar; iç sistemler kayıtlarını görmez. Kodda rol adına göre karar verilmez, yalnızca yetkiye bakılır.
+  - Menüde görünen sayfa ile açılabilen sayfa aynı kurala bağlıdır. Düğmeler `Button`, `TableActions` ve `PageToolbar` bileşenlerindeki `yetki` alanıyla gizlenir; asıl denetim sunucudadır.
+  - Rol ve yetki ekranı Türkçe adlarla ve modül modül gösterilir. Rol silmek için gerekçe zorunludur ve saklanır. Kişi kendi rolünü değiştiremez; rol yönetebilen son kullanıcının yetkisi kaldırılamaz.
+  - Kurum Parametreleri: sistem yöneticisi yalnızca kurum bilgilerini, teftiş yönetimi denetim kurallarını değiştirir. Yayımlama yetkisi olmayan kişi taslak kaydeder.
+  - Denetim planı: onaylayanı ve onay zamanını sunucu yazar; imzalı belge yoksa onaylanmaz; onaylı planı yalnızca onay yetkisi olan değiştirir veya siler.
+  - İç kontrol eksikliğini yalnızca karar yetkisi olan kapatır.
+  - Özgeçmiş ayrıntısı kişinin kendisine ve ekip yöneticilerine açıktır.
 
 **Menü kuralı:** Bir sayfaya "menüde yok" demeden önce üst çubuk, sekmeler, sayfa içi bağlantılar ve git geçmişi taranır. Bilerek başka yerden açılan sayfa menüye eklenmez.
 
@@ -52,3 +61,7 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - T-06 ile çalışan akışa eklenecek kurallar (kaldırılan kopyada vardı, `finding.service.ts` içinde yok): onaya gönderirken kök neden ve öneri zorunlu; mutabık kalınmadıysa gerekçe zorunlu; iptalde kapanış notu zorunlu; tekerrürde önceki bulgu ve açıklama zorunlu; bulgu kodu çakışırsa yeniden deneme.
 - T-06: `updateFinding` risk kabulü alanlarını (`isRiskAccepted`, gerekçe) düzenleme yetkisiyle kabul ediyor; risk kabulü yalnızca kendi ucundan yapılmalı. Risk kabul belgesinin dosya adı da temizlenmeden yazılıyor.
 - Silinmiş personeli listeleme ve geri yükleme yöntemleri (`audit-staff.service.ts`) hiçbir uca bağlı değil; Ayarlar incelemesinde ya bağlanacak ya kaldırılacak.
+- G-14: İç kontrol ve risk işlem kayıtları ekranı teftişin ucunu çağırdığı için yetki hatası veriyor; sayfalama ve arama da çalışmıyor. Sıradaki madde.
+- `alert.controller.ts` ve `control.controller.ts` içindeki birim kullanıcısı dalları artık çalışmıyor (birim yalnızca portalı kullanır); G-06 ile kaldırılacak. Birim adına yanıt giren eski uçlar da (`unit-response`) o maddede değerlendirilecek.
+- `DocumentHistoryModal` ve `lib/risk-api.ts` içindeki `submitUnitResponse` hiçbir yerden çağrılmıyor.
+- Sayfalarda iç içe iki `<main>` öğesi var (`LayoutWrapper` ve `ModuleShell`); ekran okuyucu için teke indirilecek (Faz 3).

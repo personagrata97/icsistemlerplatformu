@@ -7,7 +7,6 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Button from '@/components/ui/Button';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
-import RequireRole from '@/components/auth/RequireRole';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import EmptyState from '@/components/ui/EmptyState';
@@ -27,9 +26,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function RegulationsPage() {
     return (
-        <RequireRole allowedRoles={['AUDIT_MANAGER', 'AUDIT_SUPERVISOR', 'AUDIT_INSPECTOR', 'AUDIT_UNIT', 'MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'BIRIM_KULLANICISI', 'ADMIN', 'SUPER_ADMIN']}>
-            <CompanyDocumentManagementPage />
-        </RequireRole>
+        <CompanyDocumentManagementPage />
     );
 }
 
@@ -411,6 +408,7 @@ function CompanyDocumentManagementPage() {
                         </Button>
                     )}
                     <Button
+                        yetki="DOCUMENT:MANAGE"
                         size="sm"
                         variant="secondary"
                         leftIcon={<Edit3 size={12} />}
@@ -449,7 +447,7 @@ function CompanyDocumentManagementPage() {
                 subtitle="Denetimlerde atıf yapılan yönetmelik, prosedür, talimat ve iç mevzuat dokümanlarının versiyon ve kural uyarlama yönetimi."
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="primary" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>
+                        <Button yetki="DOCUMENT:MANAGE" variant="primary" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>
                             Yeni Doküman / Mevzuat Ekle
                         </Button>
                     </div>
@@ -475,6 +473,7 @@ function CompanyDocumentManagementPage() {
                                         </p>
                                     </div>
                                     <Button
+                                        yetki="DOCUMENT:MANAGE"
                                         size="sm"
                                         variant="secondary"
                                         onClick={() => {
@@ -782,6 +781,7 @@ function CompanyDocumentManagementPage() {
                         </Button>
                         {diffPreviewData?.diffs && diffPreviewData.diffs.length > 0 && (
                             <Button
+                                yetki="AUDIT:GOVERNANCE_PUBLISH"
                                 variant="primary"
                                 leftIcon={<CheckCircle2 size={15} />}
                                 disabled={applyingDiffs || selectedDiffPaths.length === 0}

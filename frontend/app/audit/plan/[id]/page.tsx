@@ -3,7 +3,6 @@ import PersonCell from '@/components/ui/PersonCell';
 import PageHeader from '@/components/ui/PageHeader';
 import SectionHeader from '@/components/ui/SectionHeader';
 import FormTextarea from '@/components/ui/FormTextarea';
-import RequireRole from '@/components/auth/RequireRole';
 
 import { useState, useEffect, useRef } from 'react';
 import { formatDate } from '@/lib/audit-utils';
@@ -59,9 +58,9 @@ function AuditPlanDetailPageContent() {
     const router = useRouter();
     const id = params?.id;
     const { showToast } = useToast();
-    const { user } = useAuth();
+    const { yetkili } = useAuth();
 
-    const isManager = !!user?.roles?.some(r => r === 'ADMIN' || r === 'AUDIT_ADMIN' || r === 'MANAGER');
+    const duzenleyebilir = yetkili('AUDIT:PLAN_MANAGE');
 
     // States
     const [plan, setPlan] = useState<any>(null);
@@ -211,18 +210,8 @@ function AuditPlanDetailPageContent() {
         setUploadingFile(true);
         try {
             await auditApi.uploadPlanDocument(String(id), signedFile);
-            await auditApi.updatePlan(String(id), {
-                status: 'Onaylandı',
-                approvedBy: user?.displayName || user?.email || 'Yönetici',
-                approvedAt: new Date().toISOString(),
-            });
-
-            setPlan({
-                ...plan,
-                status: 'Onaylandı',
-                approvedBy: user?.displayName || user?.email || 'Yönetici',
-                approvedAt: new Date().toISOString()
-            });
+            const onaylanan = await auditApi.updatePlan(String(id), { status: 'Onaylandı' });
+            setPlan({ ...plan, status: onaylanan.status, approvedBy: onaylanan.approvedBy, approvedAt: onaylanan.approvedAt });
 
             showToast('Plan başarıyla onaylandı', 'success');
             setSignedFile(null);
@@ -294,16 +283,18 @@ function AuditPlanDetailPageContent() {
                         <div className="flex items-center gap-1.5"><Calendar size={14} className="text-primary" /> {formatDate(plan.createdAt)}</div>
                     </div>
                 </div>
-                <div className="flex gap-2">
-                    <TableActions items={[
-                        { label: 'Düzenle', icon: Edit2, onClick: () => setShowEditModal(true) },
-                        { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setShowDeleteConfirm(true) }
-                    ]} />
-                </div>
+                {duzenleyebilir && (
+                    <div className="flex gap-2">
+                        <TableActions items={[
+                            { label: 'Düzenle', icon: Edit2, onClick: () => setShowEditModal(true) },
+                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setShowDeleteConfirm(true) }
+                        ]} />
+                    </div>
+                )}
             </div>
 
             {/* Approval Section for Manager */}
-            {isManager && plan.status !== 'Onaylandı' && (
+            {yetkili('AUDIT:PLAN_APPROVE') && plan.status !== 'Onaylandı' && (
                 <div className="rounded-2xl shadow-xs p-6 border-l-4 border-blue-500 bg-blue-50/50">
                     <SectionHeader
                         variant="plain"
@@ -576,8 +567,6 @@ function AuditPlanDetailPageContent() {
 
 export default function AuditPlanDetailPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <AuditPlanDetailPageContent />
-        </RequireRole>
+        <AuditPlanDetailPageContent />
     );
 }

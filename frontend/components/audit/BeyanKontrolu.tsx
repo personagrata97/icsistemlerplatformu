@@ -17,11 +17,11 @@ type Durum = Awaited<ReturnType<typeof auditApi.getMyIndependenceStatus>>;
 export default function BeyanKontrolu({ children }: { children: React.ReactNode }) {
     const pathname = usePathname() || '';
     const router = useRouter();
-    const { hasPermission } = useAuth();
+    const { yetkili } = useAuth();
     const [durum, setDurum] = useState<Durum | null>(null);
     const [yuklendi, setYuklendi] = useState(false);
     const serbest = SERBEST.some(y => pathname === y || pathname.startsWith(`${y}/`));
-    const yetkili = hasPermission('AUDIT', 'VIEW');
+    const teftisYetkisi = yetkili('AUDIT:VIEW');
     const gecerli = durum && (!durum.gerekli || durum.durum === 'Onaylandı');
 
     const yenile = useCallback(async () => {
@@ -36,10 +36,10 @@ export default function BeyanKontrolu({ children }: { children: React.ReactNode 
     }, []);
 
     useEffect(() => {
-        if (yetkili && !serbest && !gecerli) yenile();
-    }, [yetkili, serbest, gecerli, pathname, yenile]);
+        if (teftisYetkisi && !serbest && !gecerli) yenile();
+    }, [teftisYetkisi, serbest, gecerli, pathname, yenile]);
 
-    if (serbest || !yetkili || gecerli) return <>{children}</>;
+    if (serbest || !teftisYetkisi || gecerli) return <>{children}</>;
     if (!yuklendi) return <LoadingState message="Yükleniyor..." />;
     if (!durum) return <>{children}</>;
 

@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 import PageHeader from '@/components/ui/PageHeader';
 import { useState, useEffect } from 'react';
 import { Briefcase, Plus, Edit2, Trash2, Shield, ArrowUp, ArrowDown, CheckCircle, XCircle } from 'lucide-react';
@@ -376,8 +375,6 @@ function JobTitlesPageContent() {
 
 export default function JobTitlesPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <JobTitlesPageContent />
-        </RequireRole>
+        <JobTitlesPageContent />
     );
 }

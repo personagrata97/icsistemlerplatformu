@@ -3,10 +3,11 @@ import {
     FileBarChart, FileCheck, FileSearch, FileSignature, FileText, Gauge, Globe, Inbox, Landmark, Layers, LayoutDashboard, List, LucideIcon,
     Network, Search, Send, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target, UserCircle, Users,
 } from 'lucide-react';
-import { ROLES } from './auth-constants';
+import type { YetkiKodu } from './permission-codes';
 
 /**
  * Bütün modüllerin menüsü ve sayfalar arası sekmeleri burada tanımlanır.
+ * Sayfa yetkisi de buradan okunur: ModuleShell, açılan sayfayı sayfaYetkisi() ile denetler.
  * Düzen: Genel → modülün kendi çalışma sırası → raporlama. Aynı iş her modülde aynı adı ve simgeyi taşır.
  */
 export type ModulKodu = 'audit' | 'control' | 'risk' | 'sanction' | 'settings' | 'portal';
@@ -17,23 +18,28 @@ export interface MenuOgesi {
     simge: LucideIcon;
     /** Menüde bu öğeyi seçili gösteren diğer yollar */
     altYollar?: string[];
-    /** Verilmezse modülü gören herkes görür */
-    roller?: string[];
+    /** Sayılanlardan biri yeterlidir; verilmezse modülün yetkisi aranır */
+    yetki?: YetkiKodu[];
 }
 export interface MenuGrubu { ad: string; ogeler: MenuOgesi[] }
 export interface ModulTanimi {
     ad: string;
-    roller: string[];
-    /** Ayarlar ekranında tanımlanan özel roller modülü bu yetkiyle görür */
-    yetkiModulu?: string;
+    /** Modülün sayfalarında, ayrıca yetki belirtilmedikçe aranan yetki */
+    yetki: YetkiKodu[];
     menu: MenuGrubu[];
+    /** Menüde olmayan ama modülün yetkisinden farklı yetki isteyen sayfalar */
+    digerSayfalar?: Record<string, YetkiKodu[]>;
 }
 
-const ortak = (modul: ModulKodu, ek: MenuOgesi[] = [], anaPanel: Partial<MenuOgesi> = {}): MenuGrubu => ({
+const BILGI_BANKASI: YetkiKodu[] = ['DOCUMENT:VIEW'];
+const DENETIM_EKIBI: YetkiKodu[] = ['AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE'];
+const ETIK: YetkiKodu[] = ['ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED'];
+
+const ortak = (modul: ModulKodu, ek: MenuOgesi[] = [], anaPanel: Partial<MenuOgesi> = {}, profil: Partial<MenuOgesi> = {}): MenuGrubu => ({
     ad: 'Genel',
     ogeler: [
         { href: `/${modul}`, ad: 'Ana Panel', simge: LayoutDashboard, ...anaPanel },
-        { href: `/${modul}/profile`, ad: 'Çalışma Alanım', simge: UserCircle },
+        { href: `/${modul}/profile`, ad: 'Çalışma Alanım', simge: UserCircle, ...profil },
         ...ek,
     ],
 });
@@ -41,13 +47,20 @@ const ortak = (modul: ModulKodu, ek: MenuOgesi[] = [], anaPanel: Partial<MenuOge
 export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     audit: {
         ad: 'Teftiş',
-        roller: [...ROLES.AUDITOR_ALL, 'MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'EXECUTIVE'],
-        yetkiModulu: 'AUDIT',
+        yetki: ['AUDIT:VIEW'],
+        digerSayfalar: {
+            '/audit/knowledge-base': BILGI_BANKASI,
+            '/audit/logs': ['AUDIT:LOG_VIEW'],
+            '/audit/trash': ['AUDIT:DELETE_APPROVE'],
+            '/audit/staff/timesheet': ['AUDIT:STAFF_MANAGE'],
+            '/audit/staff/independence': ['AUDIT:INDEPENDENCE_REVIEW'],
+            '/audit/notifications': ['AUDIT:VIEW', ...ETIK],
+        },
         menu: [
             ortak('audit', [
-                { href: '/audit/executive', ad: 'Yönetici Paneli', simge: Target, roller: [...ROLES.DASHBOARD_MANAGER, 'KURUL_BASKANI', 'EXECUTIVE'] },
-                { href: '/audit/staff', ad: 'Denetim Ekibi', simge: Users },
-            ]),
+                { href: '/audit/executive', ad: 'Yönetici Paneli', simge: Target, yetki: ['AUDIT:EXECUTIVE_VIEW'] },
+                { href: '/audit/staff', ad: 'Denetim Ekibi', simge: Users, yetki: DENETIM_EKIBI },
+            ], {}, { yetki: ['AUDIT:VIEW', ...ETIK] }),
             {
                 ad: 'Planlama',
                 ogeler: [
@@ -68,14 +81,14 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ogeler: [
                     { href: '/audit/reports', ad: 'Raporlar', simge: FileBarChart },
                     { href: '/audit/official-reporting', ad: 'Resmi Raporlama', simge: ClipboardList },
-                    { href: '/audit/quality', ad: 'Kalite Güvence', simge: ShieldCheck },
+                    { href: '/audit/quality', ad: 'Kalite Güvence', simge: ShieldCheck, yetki: ['AUDIT:QUALITY_MANAGE', 'AUDIT:FINDING_SUPERVISE'] },
                 ],
             },
             {
                 ad: 'Etik ve İhbar',
                 ogeler: [
-                    { href: '/audit/ethics', ad: 'Gelen Bildirimler', simge: Inbox },
-                    { href: '/audit/ethics/reports', ad: 'Etik Raporları', simge: FileBarChart },
+                    { href: '/audit/ethics', ad: 'Gelen Bildirimler', simge: Inbox, yetki: ETIK },
+                    { href: '/audit/ethics/reports', ad: 'Etik Raporları', simge: FileBarChart, yetki: ['ETHICS:VIEW_ALL'] },
                     { href: '/audit/ethics/submit', ad: 'Bildirim Yap', simge: Send },
                 ],
             },
@@ -83,11 +96,11 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     control: {
         ad: 'İç Kontrol',
-        roller: [...ROLES.CONTROL_ALL, 'EXECUTIVE'],
-        yetkiModulu: 'CONTROL',
+        yetki: ['CONTROL:VIEW'],
+        digerSayfalar: { '/control/knowledge-base': BILGI_BANKASI, '/control/logs': ['CONTROL:LOG_VIEW'], '/control/trash': ['CONTROL:DELETE'] },
         menu: [
             ortak('control', [
-                { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, roller: [...ROLES.CONTROL_MANAGER, 'EXECUTIVE'] },
+                { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
                 { href: '/control/staff', ad: 'İç Kontrol Ekibi', simge: Users, altYollar: ['/control/skills', '/control/training'] },
             ]),
             {
@@ -110,8 +123,8 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     risk: {
         ad: 'Risk Yönetimi',
-        roller: [...ROLES.RISK_ALL, 'EXECUTIVE'],
-        yetkiModulu: 'RISK',
+        yetki: ['RISK:VIEW'],
+        digerSayfalar: { '/risk/knowledge-base': BILGI_BANKASI, '/risk/logs': ['RISK:LOG_VIEW'], '/risk/trash': ['RISK:DELETE'] },
         menu: [
             ortak('risk', [{ href: '/risk/staff', ad: 'Risk Ekibi', simge: Users }], { href: '/risk/cockpit', altYollar: ['/risk'] }),
             {
@@ -134,8 +147,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     sanction: {
         ad: 'MASAK Uyum',
-        roller: ROLES.SANCTION_ALL,
-        yetkiModulu: 'SANCTION',
+        yetki: ['SANCTION:VIEW'],
         menu: [
             ortak('sanction'),
             {
@@ -161,34 +173,39 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ad: 'Raporlama ve Ayarlar',
                 ogeler: [
                     { href: '/sanction/reports', ad: 'Raporlar', simge: FileBarChart },
-                    { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal },
+                    { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal, yetki: ['SANCTION:PARAM_EDIT'] },
                 ],
             },
         ],
     },
     settings: {
         ad: 'Ayarlar',
-        roller: [...ROLES.ADMIN, 'AUDIT_ADMIN', 'AUDIT_MANAGER'],
+        yetki: ['ADMIN:PARAM_EDIT'],
         menu: [
             {
                 ad: 'Kurum',
                 ogeler: [
-                    { href: '/settings/organization', ad: 'Organizasyon Yapısı', simge: Network, roller: ROLES.ADMIN },
-                    { href: '/settings/titles', ad: 'Kadro ve Unvanlar', simge: Briefcase, roller: ROLES.ADMIN },
-                    { href: '/settings/governance', ad: 'Kurum Parametreleri', simge: Building2 },
+                    { href: '/settings/organization', ad: 'Organizasyon Yapısı', simge: Network, yetki: ['ADMIN:ORG_MANAGE'] },
+                    { href: '/settings/titles', ad: 'Kadro ve Unvanlar', simge: Briefcase, yetki: ['ADMIN:ORG_MANAGE'] },
+                    { href: '/settings/governance', ad: 'Kurum Parametreleri', simge: Building2, yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
                 ],
             },
-            { ad: 'Erişim', ogeler: [{ href: '/settings', ad: 'Roller ve Yetkiler', simge: Shield, roller: ROLES.ADMIN }] },
+            {
+                ad: 'Erişim',
+                ogeler: [
+                    { href: '/settings', ad: 'Roller ve Yetkiler', simge: Shield, yetki: ['ADMIN:ROLE_MANAGE', 'ADMIN:USER_MANAGE'] },
+                ],
+            },
         ],
     },
     portal: {
         ad: 'Birim Portalı',
-        roller: ROLES.UNIT,
+        yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'],
         menu: [{
             ad: 'Birim Portalı',
             ogeler: [
                 { href: '/portal', ad: 'Birime İletilenler', simge: Inbox, altYollar: ['/portal/TEFTIS', '/portal/KONTROL', '/portal/RISK'] },
-                { href: '/portal/audits', ad: 'Birim Denetimleri', simge: ClipboardCheck },
+                { href: '/portal/audits', ad: 'Birim Denetimleri', simge: ClipboardCheck, yetki: ['AUDIT:UNIT_RESPOND'] },
                 { href: '/portal/profile', ad: 'Çalışma Alanım', simge: UserCircle },
             ],
         }],
@@ -222,17 +239,27 @@ export function modulBul(pathname: string): ModulKodu {
     return kok in MODULLER ? (kok as ModulKodu) : 'audit';
 }
 
-type RolKontrolu = (rol: string) => boolean;
-type YetkiKontrolu = (modul: string, islem: string) => boolean;
-const gorur = (hasRole: RolKontrolu, roller?: string[]) => !roller || roller.some(hasRole);
+export type YetkiKontrolu = (...kodlar: YetkiKodu[]) => boolean;
 
-/** Kullanıcının göreceği menü; modülü görmeye yetkisi yoksa boştur, öğesi kalmayan grup gösterilmez. */
-export function gorunenMenu(modul: ModulKodu, hasRole: RolKontrolu, hasPermission: YetkiKontrolu): MenuGrubu[] {
-    const { roller, yetkiModulu, menu } = MODULLER[modul];
-    if (!gorur(hasRole, roller) && !(yetkiModulu && hasPermission(yetkiModulu, 'VIEW'))) return [];
+/** Kullanıcının göreceği menü; açabileceği sayfa olmayan grup gösterilmez. */
+export function gorunenMenu(modul: ModulKodu, yetkili: YetkiKontrolu): MenuGrubu[] {
+    const { yetki, menu } = MODULLER[modul];
     return menu
-        .map(g => ({ ...g, ogeler: g.ogeler.filter(o => gorur(hasRole, o.roller)) }))
+        .map(g => ({ ...g, ogeler: g.ogeler.filter(o => yetkili(...(o.yetki ?? yetki))) }))
         .filter(g => g.ogeler.length > 0);
+}
+
+/** Yolun kendisi ya da alt sayfası mı? Modül kökü yalnızca birebir eşleşir. */
+const eslesir = (yol: string, pathname: string) => pathname === yol || (yol.lastIndexOf('/') !== 0 && pathname.startsWith(`${yol}/`));
+
+/** Sayfayı açmak için gereken yetkiler: menüdeki ya da diğer sayfalardaki en uzun eşleşme, yoksa modülün yetkisi. */
+export function sayfaYetkisi(modul: ModulKodu, pathname: string): YetkiKodu[] {
+    const { yetki, menu, digerSayfalar = {} } = MODULLER[modul];
+    const tanimlar: [string, YetkiKodu[]][] = [
+        ...menu.flatMap(g => g.ogeler).flatMap(o => [o.href, ...(o.altYollar ?? [])].map((yol): [string, YetkiKodu[]] => [yol, o.yetki ?? yetki])),
+        ...Object.entries(digerSayfalar),
+    ];
+    return tanimlar.filter(([yol]) => eslesir(yol, pathname)).sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? yetki;
 }
 
 /** Seçili öğe: açık sayfanın yoluyla en uzun eşleşen menü bağlantısı. Modül kökü yalnızca birebir eşleşir. */
@@ -241,8 +268,7 @@ export function seciliOge(menu: MenuGrubu[], pathname: string): string | null {
     let uzunluk = 0;
     for (const oge of menu.flatMap(g => g.ogeler)) {
         for (const yol of [oge.href, ...(oge.altYollar ?? [])]) {
-            const modulKoku = yol.lastIndexOf('/') === 0;
-            if ((pathname === yol || (!modulKoku && pathname.startsWith(`${yol}/`))) && yol.length > uzunluk) {
+            if (eslesir(yol, pathname) && yol.length > uzunluk) {
                 secili = oge.href;
                 uzunluk = yol.length;
             }

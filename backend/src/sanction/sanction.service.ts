@@ -505,22 +505,15 @@ export class SanctionService {
                 matches.push(match);
 
                 if (score >= kesinEsigi) {
-                    await this.notificationService.notifyByRole('Uyum Görevlisi', {
+                    await this.notificationService.notifyByPermission('SANCTION:MATCH_DECIDE', {
                         title: 'Kesin Eşleşme Tespit Edildi',
                         description: `Müşteri taramasında (Skor: ${score}) kesin eşleşme bulundu. İvedilikle inceleme gereklidir.`,
                         type: 'error',
                         module: 'sanction',
                         link: `/sanction/results`
                     });
-                    await this.notificationService.notifyByRole('Uyum Yöneticisi', {
-                        title: 'Kesin Eşleşme Tespit Edildi',
-                        description: `Müşteri taramasında (Skor: ${score}) kesin eşleşme bulundu.`,
-                        type: 'error',
-                        module: 'sanction',
-                        link: `/sanction/results`
-                    });
                 } else {
-                    await this.notificationService.notifyByRole('Uyum Görevlisi', {
+                    await this.notificationService.notifyByPermission('SANCTION:MATCH_DECIDE', {
                         title: 'Yeni Eşleşme Bulundu',
                         description: `Müşteri taramasında (Skor: ${score}) yeni eşleşme saptandı. İnceleme bekliyor.`,
                         type: 'warning',
@@ -929,7 +922,7 @@ export class SanctionService {
                 autoEddCreated++;
                 eddTriggered = true;
 
-                await this.notificationService.notifyByRole('Uyum Görevlisi', {
+                await this.notificationService.notifyByPermission('SANCTION:MATCH_DECIDE', {
                     title: 'Otomatik EDD Tetiklendi (Yüksek KYC Riski)',
                     description: `${m.ad_soyad} için dinamik KYC skoru ${score}/100 olarak hesaplandı ve EDD incelemesine alındı.`,
                     type: 'warning',
@@ -1164,7 +1157,7 @@ export class SanctionService {
         }
 
         // 3. Hat Teftiş Kuruluna Salt-Okunur Combined Assurance Bildirimi
-        await this.notificationService.notifyByRole('Teftiş Kurulu Müdürü', {
+        await this.notificationService.notifyByPermission('AUDIT:PLAN_APPROVE', {
             title: 'Doğrulanan Yaptırım Eşleşmesi Bildirimi',
             description: `Uyum Birimi tarafından doğrulanan yaptırım eşleşmesi (${code} — ${listeAd}) kayıt altına alındı.`,
             type: 'error',

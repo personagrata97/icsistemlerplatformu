@@ -1,6 +1,5 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -14,7 +13,6 @@ import {
 
 import useOnClickOutside from '@/hooks/useOnClickOutside';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import { useToast } from '@/components/Toast';
 import { auditApi, Audit, CreateFindingDto, User, Finding as ApiFinding } from '@/lib/audit-api';
 import PageHeader from '@/components/ui/PageHeader';
@@ -55,7 +53,7 @@ import Modal from '@/components/ui/Modal';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function FindingsPageInner() {
-    const { user, hasPermission, hasRole } = useAuth();
+    const { user, yetkili } = useAuth();
     const router = useRouter();
     const { showToast } = useToast();
     const { setTitle, setSubtitle, refreshTrashCount } = useAuditTitle();
@@ -348,8 +346,8 @@ function FindingsPageInner() {
     const indexOfFirstItem = indexOfLastItem - itemsPerPage;
     const paginatedFindings = filteredFindings.slice(indexOfFirstItem, indexOfLastItem);
 
-    const canCreate = hasPermission('AUDIT', 'CREATE');
-    const canDelete = hasPermission('AUDIT', 'DELETE');
+    const canCreate = yetkili('AUDIT:CREATE');
+    const canDelete = yetkili('AUDIT:DELETE');
 
     const renderStats = () => {
         // Tüm Bulgular Dashboardu (Varsayılan)
@@ -541,7 +539,7 @@ function FindingsPageInner() {
             <FindingsTable
                 findings={paginatedFindings}
                 loading={loading}
-                isManager={checkRole(hasRole, ROLES.FINDING_MANAGER)}
+                isManager={yetkili('AUDIT:FINDING_APPROVE')}
                 onView={handleView}
                 onEdit={handleEditFinding}
                 onDelete={handleDeleteClick}
@@ -590,7 +588,7 @@ function FindingsPageInner() {
                 onReviewRequest={((finding) => { setActionFinding(finding); setShowReviewModal(true); })}
                 onEdit={handleEditFinding}
                 onDelete={handleDeleteClick}
-                isManager={checkRole(hasRole, ROLES.FINDING_MANAGER)}
+                isManager={yetkili('AUDIT:FINDING_APPROVE')}
                 user={user}
                 onRefresh={loadData}
             />
@@ -768,8 +766,6 @@ function FindingsPageContent() {
 
 export default function FindingsPage() {
     return (
-        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <FindingsPageContent />
-        </RequireRole>
+        <FindingsPageContent />
     );
 }

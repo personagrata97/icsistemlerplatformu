@@ -102,7 +102,7 @@ export class ControlCronService {
           });
         }
 
-        await this.notificationService.notifyByRole('Kontrol Yöneticisi', {
+        await this.notificationService.notifyByPermission('CONTROL:DEFICIENCY_DECIDE', {
             title: 'Gecikmiş Eksiklik',
             description: `${def.responsibleUnit || 'Birim'} birimine ait ${def.code || def.id} numaralı eksikliğin termini geçmiştir.`,
             type: 'error',

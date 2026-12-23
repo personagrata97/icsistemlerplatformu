@@ -1,3 +1,5 @@
+import { ROL } from '../auth/permission-catalog';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from './audit.service';
 import { PrismaService } from '../common/prisma.service';
@@ -56,7 +58,7 @@ describe('AuditService Core Logic & Controls', () => {
     const mockUser = {
         id: 'user-admin-1',
         displayName: 'Selim Admin',
-        roles: ['ADMIN'],
+        permissions: rolKullanicisi(ROL.TEFTIS_MUDURU).permissions,
         department: 'Teftiş Kurulu',
     };
 

@@ -34,10 +34,7 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { buildFilterOptions } from '@/lib/filter-utils';
 import FormInput from "@/components/ui/FormInput";
 import FormTextarea from '@/components/ui/FormTextarea';
-import RequireRole from '@/components/auth/RequireRole';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
-import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import QualityFileReviewsTab from '@/components/audit/quality/QualityFileReviewsTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
@@ -117,12 +114,8 @@ const TABS = [
 const SEKME_KIMLIKLERI = TABS.map(t => t.id);
 
 function QualityAssurancePageContent() {
-    const { hasRole } = useAuth();
-    const isManager = checkRole(hasRole, ROLES.BASIC_MANAGER);
-    const isInspector = hasRole('AUDIT_INSPECTOR');
-    const isSupervisor = hasRole('AUDIT_SUPERVISOR');
-    const isAuditor = isManager || isInspector || isSupervisor;
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
+    const { yetkili } = useAuth();
+    const duzenleyebilir = yetkili('AUDIT:QUALITY_MANAGE');
 
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
@@ -396,10 +389,6 @@ function QualityAssurancePageContent() {
 
     // ======================== RENDER ========================
 
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
-
     if (loading) {
         return <div className="flex justify-center p-12"><LoadingState message="Kalite güvence verileri yükleniyor..." /></div>;
     }
@@ -547,7 +536,7 @@ function QualityAssurancePageContent() {
                     onSearchChange={setSearchTerm}
                     onRefresh={() => loadData(false)}
                     showAddButton={!!addAction}
-                    onAddClick={addAction?.onClick}
+                    onAddClick={duzenleyebilir ? addAction?.onClick : undefined}
                     addButtonText={addAction?.text}
                     showExportButton={activeTab !== 'overview'}
                     onExportClick={handleExport}
@@ -670,6 +659,7 @@ function QualityAssurancePageContent() {
                                 className="!mb-0 px-6 py-4 border-b border-gray-100 bg-white"
                                 rightContent={
                                     <Button
+                                        yetki="AUDIT:QUALITY_MANAGE"
                                         variant="secondary"
                                         size="sm"
                                         isLoading={seedingGias}
@@ -891,8 +881,8 @@ function QualityAssurancePageContent() {
                                                 <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getStatusColor(metric.status)}`}>{metric.status}</span>
                                                 <div className="flex gap-1 ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <TableActions items={[
-                                                        { label: 'Düzenle', icon: Edit, onClick: () => openEditMetric(metric) },
-                                                        { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteConfirm({ type: 'metric', id: metric.id }) }
+                                                        { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Düzenle', icon: Edit, onClick: () => openEditMetric(metric) },
+                                                        { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteConfirm({ type: 'metric', id: metric.id }) }
                                                     ]} />
                                                 </div>
                                             </div>
@@ -970,8 +960,8 @@ function QualityAssurancePageContent() {
                                     <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                         <TableActions
                                             items={[
-                                                { label: 'Düzenle', icon: Edit, onClick: () => openEditAssessment(a) },
-                                                { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteConfirm({ type: 'assessment', id: a.id }) }
+                                                { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Düzenle', icon: Edit, onClick: () => openEditAssessment(a) },
+                                                { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteConfirm({ type: 'assessment', id: a.id }) }
                                             ]}
                                         />
                                     </div>
@@ -1047,8 +1037,8 @@ function QualityAssurancePageContent() {
                                 <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                     <TableActions
                                         items={[
-                                            { label: 'Düzenle', icon: Edit, onClick: () => openEditAction(a) },
-                                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteConfirm({ type: 'action', id: a.id }) }
+                                            { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Düzenle', icon: Edit, onClick: () => openEditAction(a) },
+                                            { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteConfirm({ type: 'action', id: a.id }) }
                                         ]}
                                     />
                                 </div>
@@ -1158,8 +1148,6 @@ function QualityAssurancePageContent() {
 
 export default function QualityAssurancePage() {
     return (
-        <RequireRole allowedRoles={['GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <QualityAssurancePageContent />
-        </RequireRole>
+        <QualityAssurancePageContent />
     );
 }

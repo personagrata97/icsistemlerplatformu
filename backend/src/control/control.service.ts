@@ -12,6 +12,8 @@ import {
     extractTestType,
     formatTestMethodWithType,
 } from './control-coso.util';
+import { yetkisiOlan } from '../auth/permission.util';
+import { ROL } from '../auth/permission-catalog';
 
 @Injectable()
 export class ControlService {
@@ -239,7 +241,7 @@ export class ControlService {
             });
 
             const resultLabel = data.result === 'ETKIN_DEGIL' ? 'Etkin Değil' : 'Kısmen Etkin';
-            await this.notificationService.notifyByRole('Kontrol Yöneticisi', {
+            await this.notificationService.notifyByPermission('CONTROL:DEFICIENCY_DECIDE', {
                 title: 'Kontrol Testi Başarısız',
                 description: `${control.code} numaralı kontrol testi "${resultLabel}" sonuçlandı ve otomatik eksiklik kaydı oluşturuldu.`,
                 type: 'error',
@@ -675,17 +677,7 @@ export class ControlService {
                 OR: [
                     { department: { contains: 'Kontrol' } },
                     { department: { contains: 'Uyum' } },
-                    {
-                        roles: {
-                            some: {
-                                role: {
-                                    code: {
-                                        in: ['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN', 'KONTROL_YONETICISI', 'KONTROL_UZMANI']
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    yetkisiOlan('CONTROL:VIEW')
                 ]
             },
             select: {
@@ -743,6 +735,8 @@ export class ControlService {
     async createControlStaff(data: any, actorId: string) {
         const displayName = (data.displayName || data.name || `${data.firstName || ''} ${data.lastName || ''}`).trim();
         if (!displayName) throw new BadRequestException('Ad Soyad zorunludur.');
+        const rolKodu = data.roleCode || ROL.IC_KONTROL_UZMANI;
+        if (![ROL.IC_KONTROL_UZMANI, ROL.IC_KONTROL_YONETICISI].includes(rolKodu)) throw new BadRequestException('Seçilen rol iç kontrol kadrosuna verilemez.');
 
         const trMap: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', İ: 'i', ö: 'o', ş: 's', ü: 'u', Ç: 'c', Ğ: 'g', Ö: 'o', Ş: 's', Ü: 'u' };
         const baseUsername = (data.username || displayName)
@@ -770,10 +764,7 @@ export class ControlService {
             }
         });
 
-        const targetRoleCode = data.roleCode || 'CONTROL_OFFICER';
-        const role = await this.prisma.role.findFirst({
-            where: { code: { in: [targetRoleCode, 'CONTROL_OFFICER', 'COMPLIANCE_ADMIN'] } }
-        });
+        const role = await this.prisma.role.findUnique({ where: { code: rolKodu } });
         if (role) {
             await this.prisma.userRole.create({ data: { userId: created.id, roleId: role.id } }).catch(() => {});
         }

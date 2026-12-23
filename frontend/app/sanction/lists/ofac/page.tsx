@@ -1,6 +1,5 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -123,7 +122,7 @@ function OfacListPageContent() {
                     />
                 }
                 rightActions={
-                    <Button variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
+                    <Button yetki="SANCTION:LIST_UPDATE" variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
                         OFAC XML Senkronize Et
                     </Button>
                 }
@@ -212,8 +211,6 @@ function OfacListPageContent() {
 
 export default function OfacListPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <OfacListPageContent />
-        </RequireRole>
+        <OfacListPageContent />
     );
 }

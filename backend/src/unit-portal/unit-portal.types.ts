@@ -1,5 +1,9 @@
+import { YetkiKodu } from '../auth/permission-catalog';
+
 export const KAYNAKLAR = ['TEFTIS', 'KONTROL', 'RISK'] as const;
 export type Kaynak = (typeof KAYNAKLAR)[number];
+
+export const KAYNAK_YETKISI: Record<Kaynak, YetkiKodu> = { TEFTIS: 'AUDIT:UNIT_RESPOND', KONTROL: 'CONTROL:UNIT_RESPOND', RISK: 'RISK:UNIT_RESPOND' };
 
 export type Asama = 'YANIT_BEKLIYOR' | 'AKSIYONDA' | 'INCELEMEDE' | 'KAPANDI';
 

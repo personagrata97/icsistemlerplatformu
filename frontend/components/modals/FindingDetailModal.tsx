@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, Clock, AlertCircle, CheckCircle, User, Tag, FileText, Check, Shield, Activity, Calendar, History, Search, Send, PlayCircle, XCircle, FileSearch, Edit2, Trash2, X, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Finding, auditApi } from '@/lib/audit-api';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -44,12 +45,13 @@ export default function FindingDetailModal({
     const [returnNote, setReturnNote] = useState('');
     
     const { showToast } = useToast();
+    const { yetkili } = useAuth();
+    const duzenleyebilir = yetkili('AUDIT:EDIT');
+    const isSupervisorRole = yetkili('AUDIT:FINDING_SUPERVISE');
+    const isBoardManagerRole = yetkili('AUDIT:FINDING_APPROVE');
 
     if (!isOpen || !finding) return null;
 
-    const userRolesUpper = Array.isArray(user?.roles) ? user.roles.map((r: any) => (typeof r === 'string' ? r : r?.code || '').toUpperCase()) : [];
-    const isSupervisorRole = Boolean(isManager) || userRolesUpper.some((r: string) => ['ADMIN', 'SUPER_ADMIN', 'AUDIT_SUPERVISOR', 'GOZETIM_SORUMLUSU', 'AUDIT_LEAD', 'AUDIT_MANAGER', 'KURUL_BASKANI', 'AUDIT_ADMIN'].includes(r));
-    const isBoardManagerRole = Boolean(isManager) || userRolesUpper.some((r: string) => ['ADMIN', 'SUPER_ADMIN', 'AUDIT_MANAGER', 'KURUL_BASKANI', 'AUDIT_ADMIN'].includes(r));
 
     const handleSubmitToSupervisor = async () => {
         try {
@@ -129,11 +131,11 @@ export default function FindingDetailModal({
     const isCreator = (finding as any).createdById && user?.id === (finding as any).createdById;
     const isConflict = Boolean(isAssignedUser || isCreator);
 
-    const canAcceptRisk = isManager && onAcceptRisk && finding.status !== 'Taslak' && finding.status !== 'Tamamlandı' && finding.status !== 'Risk Kabul Edildi';
-    const canRequestExtension = onExtensionRequest && (finding.status === 'Tebliğ Edildi' || finding.status === 'Birim Yanıtladı' || finding.status === 'Takip Ediliyor') && finding.dueDate;
+    const canAcceptRisk = isBoardManagerRole && onAcceptRisk && finding.status !== 'Taslak' && finding.status !== 'Tamamlandı' && finding.status !== 'Risk Kabul Edildi';
+    const canRequestExtension = duzenleyebilir && onExtensionRequest && (finding.status === 'Tebliğ Edildi' || finding.status === 'Birim Yanıtladı' || finding.status === 'Takip Ediliyor') && finding.dueDate;
 
 
-    const canEditOrDelete = (isManager || isCreator || isAssignedUser);
+    const kendiKaydi = isManager || isCreator || isAssignedUser;
 
     return (
         <>
@@ -145,17 +147,17 @@ export default function FindingDetailModal({
             footer={
                 <div className="flex justify-between w-full">
                     <div className="flex gap-2">
-                        {canEditOrDelete && onEdit && <Button variant="secondary" onClick={() => onEdit(finding)}>Düzenle</Button>}
+                        {duzenleyebilir && kendiKaydi && onEdit && <Button variant="secondary" onClick={() => onEdit(finding)}>Düzenle</Button>}
                         {canAcceptRisk && <Button variant="danger" onClick={() => onAcceptRisk(finding)}>Risk Kabulü</Button>}
                         {canRequestExtension && <Button variant="secondary" onClick={() => onExtensionRequest(finding)}>Süre Uzat</Button>}
-                        {canEditOrDelete && onDelete && <Button variant="danger" onClick={() => onDelete(finding)}>Sil</Button>}
+                        {yetkili('AUDIT:DELETE') && kendiKaydi && onDelete && <Button variant="danger" onClick={() => onDelete(finding)}>Sil</Button>}
                     </div>
 
                     <div className="flex justify-end gap-2">
                         <Button variant="secondary" onClick={onClose}>Kapat</Button>
                         
                         {/* Auditor & Approval Workflow Buttons (3-Stage Chain) */}
-                        {(finding.status === 'Taslak' || finding.status === 'Revizyon Gerekli') && (
+                        {duzenleyebilir && (finding.status === 'Taslak' || finding.status === 'Revizyon Gerekli') && (
                             <Button variant="primary" disabled={isSubmitting} onClick={handleSubmitToSupervisor}>
                                 Gözetim Onayına Gönder
                             </Button>
@@ -183,30 +185,30 @@ export default function FindingDetailModal({
                             </>
                         )}
 
-                        {onNotify && (finding.status === 'Onaylandı' || finding.status === 'Tebliğe Hazır') && (
+                        {duzenleyebilir && onNotify && (finding.status === 'Onaylandı' || finding.status === 'Tebliğe Hazır') && (
                             <Button variant="primary" onClick={() => onNotify(finding)}>Tebliğ Et</Button>
                         )}
 
-                        {onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && hasActiveFollowUps() && (
+                        {duzenleyebilir && onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && hasActiveFollowUps() && (
                             <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Takip Ediliyor')}>Takibe Al</Button>
                         )}
 
-                        {onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && !hasActiveFollowUps() && (
+                        {duzenleyebilir && onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === true && !hasActiveFollowUps() && (
                             <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Tamamlandı')}>Doğrula ve Kapat</Button>
                         )}
 
-                        {onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === false && (
+                        {duzenleyebilir && onStatusUpdate && finding.status === 'Birim Yanıtladı' && finding.isAgreed === false && (
                             <>
                                 <Button variant="secondary" onClick={() => onStatusUpdate(finding, 'Takip Ediliyor')}>Israr Et (Takibe Al)</Button>
                                 <Button variant="secondary" onClick={() => onStatusUpdate(finding, 'Tamamlandı')}>İptal/Kapat</Button>
                             </>
                         )}
 
-                        {onStatusUpdate && finding.status === 'Takip Ediliyor' && (
+                        {duzenleyebilir && onStatusUpdate && finding.status === 'Takip Ediliyor' && (
                             <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Doğrulama Bekliyor')}>Kanıt Geldi (Doğrulamaya Al)</Button>
                         )}
 
-                        {onStatusUpdate && finding.status === 'Doğrulama Bekliyor' && (
+                        {duzenleyebilir && onStatusUpdate && finding.status === 'Doğrulama Bekliyor' && (
                             <>
                                 <Button variant="danger" onClick={() => onStatusUpdate(finding, 'Takip Ediliyor')}>Reddet</Button>
                                 <Button variant="primary" onClick={() => onStatusUpdate(finding, 'Tamamlandı')}>Onayla ve Kapat</Button>

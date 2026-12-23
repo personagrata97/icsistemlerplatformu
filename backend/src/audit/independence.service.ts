@@ -4,8 +4,9 @@ import { Prisma } from '@prisma/client';
 import { AuditLogService } from './audit-log.service';
 import { BeyanGuncelleDto, BeyanInceleDto, BeyanOlusturDto } from './dto/independence.dto';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
-import { SAHA_ROLLERI, yillikBeyanGerekliMi } from '../auth/guards/independence.guard';
+import { yillikBeyanGerekliMi } from '../auth/guards/independence.guard';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { etkinYetkili, yetkisiOlan } from '../auth/permission.util';
 
 @Injectable()
 export class IndependenceService {
@@ -244,8 +245,8 @@ export class IndependenceService {
         try {
             const yoneticiler = await this.prisma.user.findMany({
                 where: {
-                    isActive: true, isDeleted: false, id: { not: user.userId || user.id },
-                    roles: { some: { role: { code: { in: ['AUDIT_MANAGER', 'AUDIT_ADMIN', 'ADMIN', 'SUPER_ADMIN'] } } } },
+                    id: { not: user.userId || user.id },
+                    ...etkinYetkili('AUDIT:INDEPENDENCE_REVIEW'),
                 },
                 select: { id: true },
             });
@@ -380,17 +381,7 @@ export class IndependenceService {
         const userIdsWithDeclarations = new Set(usersWithDeclarations.map(d => d.userId));
 
         const allAuditors = await this.prisma.user.findMany({
-            where: {
-                isActive: true,
-                isDeleted: false,
-                roles: {
-                    some: {
-                        role: {
-                            code: { in: SAHA_ROLLERI },
-                        },
-                    },
-                },
-            },
+            where: { AND: [etkinYetkili('AUDIT:EDIT'), { NOT: yetkisiOlan('AUDIT:INDEPENDENCE_REVIEW') }] },
         });
 
         const pendingUsers = allAuditors.filter(u => !userIdsWithDeclarations.has(u.id));

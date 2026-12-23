@@ -11,7 +11,7 @@ export default function LayoutWrapper({ children }: { children: React.ReactNode 
     const router = useRouter();
     const { user } = useAuth();
     // Birim kullanıcısı her bağlantıdan Birim Portalı'na ulaşır; modül ekranlarını görmez.
-    const portalaGider = Boolean(user && isUnitOnlyUser(user.roles) && unitPortalTarget(pathname, ''));
+    const portalaGider = Boolean(user && isUnitOnlyUser(user.permissions) && unitPortalTarget(pathname, ''));
 
     useEffect(() => {
         if (!portalaGider) return;

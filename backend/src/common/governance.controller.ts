@@ -16,70 +16,74 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { GovernanceConfigService } from './governance-config.service';
+import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { yetkiliMi } from '../auth/permission.util';
 
 @Controller('governance')
 @UseGuards(JwtAuthGuard)
 export class GovernanceController {
     constructor(private readonly governanceService: GovernanceConfigService) {}
 
-    private ensureGovernanceAdmin(user: any) {
-        const codes: string[] = (user?.roles || []).map((r: any) =>
-            typeof r === 'string' ? r : r.code || r.role?.code || '',
-        );
-        const allowed = ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'AUDIT_MANAGER', 'AUDIT_ADMIN', 'AUDIT_EXECUTIVE', 'KURUL_BASKANI', 'TEFTIS_KURULU_BASKANI'];
-        if (!codes.some(c => allowed.includes(c))) {
-            throw new ForbiddenException('Kurumsal parametreleri ve mevzuat kurallarını yalnızca Teftiş Kurulu Müdürü veya Sistem Yöneticisi değiştirebilir.');
-        }
-    }
-
     @Get('config')
+    @OturumYeterli()
     async getActiveConfig() {
         return this.governanceService.getActiveConfigWithMeta();
     }
 
     @Get('versions')
+    @RequirePermissions('AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'ADMIN:PARAM_EDIT')
     async getVersions(@Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
         return this.governanceService.getVersions();
     }
 
     @Get('versions/:id')
+    @RequirePermissions('AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'ADMIN:PARAM_EDIT')
     async getVersionDetail(@Param('id') id: string, @Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
         return this.governanceService.getVersionDetail(id);
     }
 
     @Post('config')
+    @RequirePermissions('AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'ADMIN:PARAM_EDIT')
     async saveOrPublishConfig(@Body() body: any, @Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
+        // Kurum bilgilerini sistem yöneticisi, denetim kurallarını yalnızca teftiş yönetimi değiştirir.
+        const bolumler = Object.keys(body?.config ?? {});
+        if (!yetkiliMi(req.user, 'AUDIT:GOVERNANCE_PUBLISH')) {
+            const yalnizKimlik = bolumler.length > 0 && bolumler.every(b => b === 'identity');
+            if (yetkiliMi(req.user, 'ADMIN:PARAM_EDIT') && yalnizKimlik) return this.governanceService.saveOrPublishConfig(body, req.user);
+            if (!yetkiliMi(req.user, 'AUDIT:GOVERNANCE_EDIT')) {
+                throw new ForbiddenException('Sistem yöneticisi yalnızca kurum bilgilerini değiştirebilir. Denetim kuralları Teftiş Kurulu yönetimine aittir.');
+            }
+            if (body.publish !== false) throw new ForbiddenException('Kuralları taslak olarak kaydedebilirsiniz; yayımlama yetkiniz bulunmuyor.');
+        }
         return this.governanceService.saveOrPublishConfig(body, req.user);
     }
 
     @Post('versions/:id/publish')
+    @RequirePermissions('AUDIT:GOVERNANCE_PUBLISH')
     async publishDraft(@Param('id') id: string, @Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
         return this.governanceService.publishDraftOrRollback(id, req.user, false);
     }
 
     @Post('versions/:id/rollback')
+    @RequirePermissions('AUDIT:GOVERNANCE_PUBLISH')
     async rollbackVersion(@Param('id') id: string, @Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
         return this.governanceService.publishDraftOrRollback(id, req.user, true);
     }
 
     @Get('export')
+    @RequirePermissions('AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'ADMIN:PARAM_EDIT')
     async exportBundle(@Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
         return this.governanceService.exportConfigBundle();
     }
 
     @Post('import')
+    @RequirePermissions('AUDIT:GOVERNANCE_PUBLISH')
     async importBundle(@Body() body: any, @Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
         return this.governanceService.importConfigBundle(body, req.user);
     }
 
     @Post('upload-logo')
+    @RequirePermissions('ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH')
     @UseInterceptors(
         FileInterceptor('file', {
             limits: { fileSize: 5 * 1024 * 1024 },
@@ -92,7 +96,6 @@ export class GovernanceController {
         }),
     )
     async uploadLogo(@UploadedFile() file: Express.Multer.File, @Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
         if (!file || !file.buffer || file.buffer.length < 4) {
             throw new BadRequestException('Logo dosyası seçilmedi veya boş.');
         }
@@ -131,14 +134,14 @@ export class GovernanceController {
     }
 
     @Get('diagnostics')
+    @RequirePermissions('ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH')
     async runDiagnostics(@Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
         return this.governanceService.runSystemIntegrityAuditAndRepair(true, req.user);
     }
 
     @Post('self-heal')
+    @RequirePermissions('ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH')
     async runSelfHeal(@Request() req: any) {
-        this.ensureGovernanceAdmin(req.user);
         return this.governanceService.runSystemIntegrityAuditAndRepair(false, req.user);
     }
 }

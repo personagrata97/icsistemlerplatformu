@@ -726,69 +726,6 @@ export const hesaplaBirimKarnesi = (birimAdi: string, bulgular: any[]): BirimKar
     };
 };
 
-// Eski İş Akışı Yapılandırması (Durum Makinesi)
-export const findingWorkflow: Record<string, any> = {
-    'Taslak': {
-        transitions: [
-            { to: 'Onay Bekliyor', label: 'Onaya Gönder', role: 'Müfettiş', icon: 'Send', style: 'primary' },
-            { to: 'İnceleme Bekliyor', label: 'İncelemeye Gönder (Çapraz İnceleme)', role: 'Müfettiş', icon: 'UserCheck', style: 'info' }
-        ]
-    },
-    'Revizyon Gerekli': {
-        transitions: [
-            { to: 'Onay Bekliyor', label: 'Tekrar Onaya Gönder', role: 'Müfettiş', icon: 'Send', style: 'primary' },
-            { to: 'İnceleme Bekliyor', label: 'Tekrar İncelemeye Gönder', role: 'Müfettiş', icon: 'UserCheck', style: 'info' }
-        ]
-    },
-    'İnceleme Bekliyor': {
-        transitions: [
-            { to: 'İnceleme Tamamlandı', label: 'İncelemeyi Tamamla', role: 'İncelemeci', icon: 'CheckCircle', style: 'success' },
-            { to: 'Revizyon Gerekli', label: 'Revize Et (İade)', role: 'İncelemeci', icon: 'RefreshCcw', style: 'warning', requireNote: true }
-        ]
-    },
-    'İnceleme Tamamlandı': {
-        transitions: [
-            { to: 'Onay Bekliyor', label: 'Onaya Gönder (Gözetim)', role: 'Müfettiş', icon: 'Send', style: 'primary' }
-        ]
-    },
-    'Onay Bekliyor': {
-        transitions: [
-            { to: 'Onaylandı', label: 'Onayla', role: 'Gözetim Sorumlusu', icon: 'CheckCircle', style: 'success' },
-            { to: 'Revizyon Gerekli', label: 'Revize Et', role: 'Gözetim Sorumlusu', icon: 'History', style: 'danger', requireNote: true }
-        ]
-    },
-    'Onaylandı': {
-        transitions: [
-            { to: 'Tebliğ Edildi', label: 'Tebliğ Et', role: 'Müfettiş', icon: 'Send', style: 'info' }
-        ]
-    },
-    'Tebliğ Edildi': {
-        transitions: [
-            { to: 'Birim Yanıtladı', label: 'Birim Yanıtı Alındı', role: 'Sistem/Birim', icon: 'MessageSquare', style: 'secondary' }
-        ]
-    },
-    'Birim Yanıtladı': {
-        transitions: [
-            { to: 'Takip Ediliyor', label: 'Takibe Al', role: 'Müfettiş', icon: 'Eye', style: 'primary', condition: 'isAgreed && hasActions' },
-            { to: 'Tamamlandı', label: 'Doğrula ve Kapat', role: 'Müfettiş', icon: 'CheckCircle', style: 'success', condition: 'isAgreed && !hasActions' }
-        ]
-    },
-    'Takip Ediliyor': {
-        transitions: [
-            { to: 'Doğrulama Bekliyor', label: 'Kanıt Yüklendi', role: 'Birim', icon: 'Upload', style: 'info' }
-        ]
-    },
-    'Doğrulama Bekliyor': {
-        transitions: [
-            { to: 'Tamamlandı', label: 'Onayla ve Kapat', role: 'Müfettiş', icon: 'CheckCircle', style: 'success' },
-            { to: 'Takip Ediliyor', label: 'Reddet', role: 'Müfettiş', icon: 'XCircle', style: 'danger', requireNote: true }
-        ]
-    },
-    'Tamamlandı': { transitions: [] },
-    'Kapalı': { transitions: [] },
-    'Risk Kabul Edildi': { transitions: [] }
-};
-
 // Etik Bildirim Kategorileri - Tek Kaynak Doğruluk Noktası
 export const ETHICS_CATEGORIES = [
     { value: 'Yolsuzluk', label: 'Yolsuzluk ve Rüşvet' },

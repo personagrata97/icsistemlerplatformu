@@ -1,6 +1,5 @@
 'use client';
 import UnitBadge from '@/components/ui/UnitBadge';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
@@ -37,7 +36,6 @@ import Badge from '@/components/ui/Badge';
 import EntityIcon from '@/components/ui/EntityIcon';
 
 import EmptyState from '@/components/ui/EmptyState';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 
 import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -73,7 +71,7 @@ interface ActivityLog {
 function AuditDashboardContent() {
     const router = useRouter();
     const { showToast } = useToast();
-    const { hasRole, user } = useAuth();
+    const { user } = useAuth();
     const { isDark } = useTheme();
     const [loading, setLoading] = useState(true);
     const [audits, setAudits] = useState<any[]>([]);
@@ -86,15 +84,6 @@ function AuditDashboardContent() {
     const [availableYears, setAvailableYears] = useState<{value: string, label: string}[]>([
         { value: 'Tümü', label: 'Tüm Yıllar' }
     ]);
-
-    // Erişim Kontrolü
-    const isManager = checkRole(hasRole, ROLES.DASHBOARD_MANAGER);
-    const isInspector = hasRole('AUDIT_INSPECTOR');
-    const isSupervisor = hasRole('AUDIT_SUPERVISOR');
-    const isAuditor = isManager || isInspector || isSupervisor;
-
-    // Teftiş görevi olmayan çalışan panel yerine bildirim formuna gider.
-    const isRestrictedUser = !isAuditor && !hasRole('SYSTEM_ADMIN') && !hasRole('EXECUTIVE');
 
     const [stats, setStats] = useState<any>(null);
 
@@ -117,11 +106,6 @@ function AuditDashboardContent() {
 
     const loadData = async (showOverlay = true) => {
         if (showOverlay) setLoading(true);
-        if (isRestrictedUser) {
-            setLoading(false);
-            return;
-        }
-
         try {
             const [execStats, unitsData] = await Promise.all([
                 auditApi.getExecutiveStats(selectedYear),
@@ -169,15 +153,11 @@ function AuditDashboardContent() {
         loadData();
     }, [selectedYear]);
 
-    useEffect(() => {
-        if (isRestrictedUser) router.replace('/audit/ethics/submit');
-    }, [isRestrictedUser, router]);
-
     const handleRefresh = () => {
         loadData(false);
     };
 
-    if (loading || isRestrictedUser) {
+    if (loading) {
         return (
             <div className="flex items-center justify-center h-[calc(100vh-100px)] w-full">
                 <LoadingState message="Veriler yükleniyor, lütfen bekleyin..." className="bg-transparent" />
@@ -673,8 +653,6 @@ function AuditDashboardContent() {
 
 export default function AuditDashboard() {
     return (
-        <RequireRole allowedRoles={['BIRIM_KULLANICISI', 'MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <AuditDashboardContent />
-        </RequireRole>
+        <AuditDashboardContent />
     );
 }

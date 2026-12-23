@@ -1,7 +1,6 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
 import FormInput from '@/components/ui/FormInput';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import { useState } from 'react';
@@ -109,7 +108,7 @@ function SanctionScanPageContent() {
 
                 <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
                     <Button variant="secondary" onClick={() => { setSearchTerm(''); setResults([]); setHasScanned(false); }}>Temizle</Button>
-                    <Button variant="primary" isLoading={loading} leftIcon={<Search size={18} />} onClick={handleRunScan}>
+                    <Button yetki="SANCTION:SCREEN" variant="primary" isLoading={loading} leftIcon={<Search size={18} />} onClick={handleRunScan}>
                         Yaptırım Taramasını Başlat
                     </Button>
                 </div>
@@ -186,8 +185,6 @@ function SanctionScanPageContent() {
 
 export default function SanctionScanPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <SanctionScanPageContent />
-        </RequireRole>
+        <SanctionScanPageContent />
     );
 }

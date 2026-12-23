@@ -4,6 +4,8 @@ const pdfParse = require('pdf-parse');
 import * as mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import { EmailService } from '../email/email.service';
+import { yetkiliMi } from '../auth/permission.util';
+import { gorulebilirBulgu, gorulebilirDenetim } from '../audit/audit-access.util';
 
 // Bellekteki önbellek yapısı (DB'den yüklenir, arama hızlandırır)
 interface CachedChunk {
@@ -222,12 +224,6 @@ export class PharosService implements OnModuleInit {
 
         const data = await response.json();
         return data.response || '';
-    }
-
-    private isAdmin(user: any): boolean {
-        if (!user || !user.roles) return false;
-        const roleCodes = user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code);
-        return roleCodes.some((c: string) => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER', 'KURUL_BASKANI'].includes(c));
     }
 
     private splitIntoChunks(text: string, maxLen = 1000, overlap = 150): string[] {
@@ -680,23 +676,8 @@ SOHBET KURALLARI:
         const msg = message.toLocaleLowerCase('tr-TR');
         const parts: string[] = [];
 
-        const isAdminUser = this.isAdmin(user);
-        const whereAudit: any = { isDeleted: false };
-        const whereFinding: any = { isDeleted: false };
-
-        if (!isAdminUser) {
-            whereAudit.isConfidential = false;
-            whereFinding.isConfidential = false;
-
-            const auditOr: any[] = [{ supervisorId: user.id }];
-            const findingOr: any[] = [{ assignedUserId: user.id }, { audit: { supervisorId: user.id } }];
-            if (user.department) {
-                auditOr.push({ department: user.department });
-                findingOr.push({ department: user.department });
-            }
-            whereAudit.OR = auditOr;
-            whereFinding.OR = findingOr;
-        }
+        const whereAudit: any = { AND: [{ isDeleted: false }, gorulebilirDenetim(user)] };
+        const whereFinding: any = { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] };
 
         if (msg.includes('mufettis') || msg.includes('müfettiş') || msg.includes('denetci') || msg.includes('denetçi') || msg.includes('personel') || msg.includes('ekip')) {
             const audits = await this.prisma.audit.findMany({
@@ -757,7 +738,7 @@ SOHBET KURALLARI:
         }
 
         if (msg.includes('birim') || msg.includes('unit') || msg.includes('sube') || msg.includes('şube')) {
-            const unitWhere: any = !isAdminUser && user.department ? { name: user.department } : {};
+            const unitWhere: any = yetkiliMi(user, 'AUDIT:VIEW') ? {} : { id: { in: [] } };
             const units = await this.prisma.auditableUnit.findMany({
                 where: unitWhere,
                 select: { name: true, riskLevel: true, openFindingsCount: true },

@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -50,7 +49,6 @@ import FormTextarea from "@/components/ui/FormTextarea";
 import DatePicker from "@/components/ui/DatePicker";
 import FormField from "@/components/ui/FormField";
 import Badge from "@/components/ui/Badge";
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import useUrlTab from '@/hooks/useUrlTab';
 interface AuditableUnit {
     id: string;
@@ -357,19 +355,13 @@ const OrganizationTree = ({ hierarchy, units, canManage, onEdit, onDelete, onVie
 
 const getRiskCardClass = (riskLevel: string) => getRiskCardLightClass(riskLevel);
 
-import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function AuditUniversePageContent() {
     const router = useRouter();
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
-    const isManager = checkRole(hasRole, ROLES.UNIVERSE_MANAGER);
-    const isInspector = hasRole('AUDIT_INSPECTOR');
-    const isSupervisor = hasRole('AUDIT_SUPERVISOR');
-    const isAuditor = isManager || isInspector || isSupervisor;
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const canManage = checkRole(hasRole, ROLES.UNIVERSE_MANAGER);
+    const { yetkili } = useAuth();
+    const canManage = yetkili('AUDIT:UNIVERSE_MANAGE');
 
     const [loading, setLoading] = useState(true);
     const [units, setUnits] = useState<AuditableUnit[]>([]);
@@ -506,7 +498,7 @@ function AuditUniversePageContent() {
             const [data, staffData, assuranceData] = await Promise.all([
                 auditApi.getAuditableUnits(false),
                 auditApi.getStaff(),
-                isAuditor ? auditApi.getCombinedAssuranceSignals().catch(() => null) : Promise.resolve(null),
+                auditApi.getCombinedAssuranceSignals().catch(() => null),
             ]);
             setUnits(data?.items || (Array.isArray(data) ? data : []));
             setStaffList(staffData?.items || (Array.isArray(staffData) ? staffData : []));
@@ -794,10 +786,6 @@ function AuditUniversePageContent() {
         }
     ], []);
 
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
-
     if (loading) {
         return (
             <div className="flex justify-center p-12">
@@ -936,7 +924,7 @@ function AuditUniversePageContent() {
             </div>
 
             {/* IIA 2024 Standart 9.5 — Birleşik Güvence (2. Hat Salt-Okunur Sinyalleri) */}
-            {isAuditor && combinedAssurance && (
+            {combinedAssurance && (
                 <ThreeLinesSignalsPanel
                     combinedAssurance={combinedAssurance}
                     onImported={() => loadData(false)}
@@ -2118,8 +2106,6 @@ function AuditUniversePageContent() {
 
 export default function AuditUniversePage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <AuditUniversePageContent />
-        </RequireRole>
+        <AuditUniversePageContent />
     );
 }

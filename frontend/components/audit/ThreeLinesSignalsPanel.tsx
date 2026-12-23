@@ -128,6 +128,7 @@ export default function ThreeLinesSignalsPanel({ combinedAssurance, onImported }
             align: 'right',
             render: (row) => (
                 <Button
+                    yetki="AUDIT:CREATE"
                     type="button"
                     variant="secondary"
                     size="sm"

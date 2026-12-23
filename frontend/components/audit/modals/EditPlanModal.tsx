@@ -66,7 +66,7 @@ export default function EditPlanModal({
                         options={[
                             { value: 'Taslak', label: 'Taslak' },
                             { value: 'Onay Bekliyor', label: 'Onay Bekliyor' },
-                            { value: 'Onaylandı', label: 'Onaylandı' },
+                            ...(initialData?.status === 'Onaylandı' ? [{ value: 'Onaylandı', label: 'Onaylandı' }] : []),
                             { value: 'İptal', label: 'İptal' }
                         ]}
                     />

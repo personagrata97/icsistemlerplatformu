@@ -1,26 +1,17 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { ROL } from '../src/auth/permission-catalog';
+import { yetkileriEsitle } from '../src/auth/permission-sync';
 
 /**
- * Deneme ortamı için birim kullanıcısı, rol düzeltmeleri ve birime iletilmiş örnek kayıtlar.
+ * Deneme ortamı için birim kullanıcısı ve birime iletilmiş örnek kayıtlar.
  * Var olan veriyi silmez; tekrar çalıştırılabilir: npm run demo:birim
  */
 const BIRIM = 'Operasyon';
 const gun = (n: number) => new Date(Date.now() + n * 86400000);
 
 export async function demoBirimVerisi(prisma: PrismaClient) {
-    const rol = async (code: string, name: string, yetkiler: string[], scope: string) => {
-        const r = await prisma.role.upsert({ where: { code }, update: {}, create: { code, name, isSystem: true } });
-        const izinler = await prisma.permission.findMany({ where: { module: 'AUDIT', action: { in: yetkiler } } });
-        for (const p of izinler) {
-            const var_ = await prisma.rolePermission.findFirst({ where: { roleId: r.id, permissionId: p.id } });
-            if (!var_) await prisma.rolePermission.create({ data: { roleId: r.id, permissionId: p.id, scope } });
-        }
-        return r;
-    };
-    const birimRolu = await rol('AUDIT_UNIT', 'Birim Kullanıcısı', ['VIEW'], 'DEPARTMENT');
-    const gozetimRolu = await rol('AUDIT_SUPERVISOR', 'Gözetim Sorumlusu', ['VIEW', 'CREATE', 'EDIT', 'APPROVE', 'EXPORT'], 'ALL');
-    const mudurRolu = await prisma.role.findUnique({ where: { code: 'AUDIT_ADMIN' } });
+    await yetkileriEsitle(prisma);
 
     const sifre = await bcrypt.hash('Test1234!', 10);
     const birim = await prisma.user.upsert({
@@ -28,15 +19,9 @@ export async function demoBirimVerisi(prisma: PrismaClient) {
         update: { department: BIRIM, isActive: true },
         create: { username: 'birim', email: 'birim@emlakkatilimtfs.com.tr', passwordHash: sifre, displayName: 'Operasyon Birim Yetkilisi', department: BIRIM, isAdUser: false, title: 'Birim Yöneticisi' },
     });
-    const rolVer = async (username: string, roleId: string | undefined) => {
-        const u = await prisma.user.findUnique({ where: { username } });
-        if (!u || !roleId) return;
-        await prisma.userRole.deleteMany({ where: { userId: u.id } });
-        await prisma.userRole.create({ data: { userId: u.id, roleId } });
-    };
-    await rolVer('birim', birimRolu.id);
-    await rolVer('gozetmen', gozetimRolu.id);
-    await rolVer('mudur', mudurRolu?.id);
+    const rol = await prisma.role.findUniqueOrThrow({ where: { code: ROL.BIRIM } });
+    await prisma.userRole.deleteMany({ where: { userId: birim.id } });
+    await prisma.userRole.create({ data: { userId: birim.id, roleId: rol.id } });
 
     const denetim = await prisma.audit.findFirst({ where: { department: BIRIM, isDeleted: false } });
     if (denetim) {

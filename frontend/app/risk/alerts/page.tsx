@@ -3,7 +3,6 @@ import RefreshButton from '@/components/ui/RefreshButton';
 
 import React, { useState, useEffect } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Pagination from '@/components/ui/Pagination';
@@ -25,7 +24,6 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole } from '@/lib/auth-constants';
 import { riskApi } from '@/lib/risk-api';
 import {
     AlertTriangle, ShieldCheck, Clock, CheckCircle2,
@@ -35,16 +33,15 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function RiskAlertsPage() {
     return (
-        <RequireRole allowedRoles={['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'BIRIM_KULLANICISI', 'AUDIT_UNIT']}>
-            <RiskAlertsContent />
-        </RequireRole>
+        <RiskAlertsContent />
     );
 }
 
 function RiskAlertsContent() {
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
-    const isRiskStaff = checkRole(hasRole, ['RISK_UZMANI', 'RISK_YONETICISI', 'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']);
+    const { user, yetkili } = useAuth();
+    const duzenleyebilir = yetkili('RISK:EDIT');
+    const kapatabilir = yetkili('RISK:ALERT_CLOSE');
 
     // State
     const [searchTerm, setSearchTerm] = useState('');
@@ -61,15 +58,12 @@ function RiskAlertsContent() {
     const [showCloseModal, setShowCloseModal] = useState(false);
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [showApprovalModal, setShowApprovalModal] = useState(false);
-    const [showResponseModal, setShowResponseModal] = useState(false);
     const [selectedEvidence, setSelectedEvidence] = useState<any>(null);
 
     // Form inputs
     const [assignUnitId, setAssignUnitId] = useState('');
     const [assignUserId, setAssignUserId] = useState('');
     const [closeReason, setCloseReason] = useState('');
-    const [unitResponse, setUnitResponse] = useState<'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR'>('KATILIYOR');
-    const [unitResponseReason, setUnitResponseReason] = useState('');
     const [evidenceFileName, setEvidenceFileName] = useState('');
     const [evidenceDesc, setEvidenceDesc] = useState('');
     const [evidenceFilePath, setEvidenceFilePath] = useState('');
@@ -101,27 +95,6 @@ function RiskAlertsContent() {
     useEffect(() => {
         setCurrentPage(1);
     }, [searchTerm, selectedStatus, selectedRisk]);
-
-    const handleSubmitUnitResponse = async () => {
-        if (!selectedAlert) return;
-        if ((unitResponse === 'KISMEN_KATILIYOR' || unitResponse === 'KATILMIYOR') && !unitResponseReason.trim()) {
-            showToast('Kısmen katılma veya katılmama durumunda gerekçe yazılması zorunludur.', 'warning');
-            return;
-        }
-        setSubmitting(true);
-        try {
-            await riskApi.submitUnitResponse(selectedAlert.uyari_id, unitResponse, unitResponseReason);
-            showToast('Birim yanıtı başarıyla kaydedildi.', 'success');
-            setShowResponseModal(false);
-            setShowDetailModal(false);
-            setUnitResponseReason('');
-            await loadAlerts();
-        } catch (error: any) {
-            showToast(error?.message || 'Birim yanıtı kaydedilemedi.', 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
 
     // Handlers
     const handleAssignAlert = async () => {
@@ -309,17 +282,12 @@ function RiskAlertsContent() {
                             icon: <FileText size={14} />,
                             onClick: () => { setSelectedAlert(row); setShowDetailModal(true); }
                         },
-                        ...(isRiskStaff && row.durum !== 'CLOSED' ? [{
+                        ...(duzenleyebilir && row.durum !== 'CLOSED' ? [{
                             label: 'Birime Ata',
                             icon: <UserCheck size={14} />,
                             onClick: () => { setSelectedAlert(row); setShowAssignModal(true); }
                         }] : []),
-                        ...(!isRiskStaff && row.durum !== 'CLOSED' ? [{
-                            label: 'Birim Yanıtı Ver',
-                            icon: <Send size={14} />,
-                            onClick: () => { setSelectedAlert(row); setShowResponseModal(true); }
-                        }] : []),
-                        ...(row.durum !== 'CLOSED' ? [{
+                        ...(duzenleyebilir && row.durum !== 'CLOSED' ? [{
                             label: 'Kanıt Belgesi Yükle',
                             icon: <Upload size={14} />,
                             onClick: () => { setSelectedAlert(row); setShowUploadModal(true); }
@@ -485,27 +453,23 @@ function RiskAlertsContent() {
                         <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
                             {selectedAlert.durum !== 'CLOSED' && (
                                 <>
-                                    {isRiskStaff && selectedAlert.durum === 'OPEN' && (
+                                    {duzenleyebilir && selectedAlert.durum === 'OPEN' && (
                                         <Button variant="primary" size="sm" onClick={() => setShowAssignModal(true)}>
                                             Birime Ata
                                         </Button>
                                     )}
 
-                                    {!isRiskStaff && (
-                                        <Button variant="primary" size="sm" onClick={() => setShowResponseModal(true)}>
-                                            Birim Yanıtı Ver
-                                        </Button>
-                                    )}
-
-                                    {isRiskStaff && (
+                                    {kapatabilir && (
                                         <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)}>
                                             Uyarıyı Kapat
                                         </Button>
                                     )}
 
-                                    <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                        Kanıt Yükle
-                                    </Button>
+                                    {duzenleyebilir && (
+                                        <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
+                                            Kanıt Yükle
+                                        </Button>
+                                    )}
                                 </>
                             )}
                         </ModalFooter>
@@ -564,7 +528,7 @@ function RiskAlertsContent() {
                                                             <span>{ev.dosyaId} - {ev.aciklama}</span>
                                                             <div className="flex items-center gap-2">
                                                                 <StatusBadge type="status" value={ev.onayDurumu} />
-                                                                {isRiskStaff && ev.onayDurumu === 'BEKLEMEDE' && selectedAlert.durum !== 'CLOSED' && (
+                                                                {kapatabilir && ev.onayDurumu === 'BEKLEMEDE' && selectedAlert.durum !== 'CLOSED' && (
                                                                     <Button size="sm" variant="secondary" onClick={() => { setSelectedEvidence(ev); setShowApprovalModal(true); }}>
                                                                         Değerlendir
                                                                     </Button>
@@ -750,45 +714,6 @@ function RiskAlertsContent() {
                                 rows={3}
                             />
                         )}
-                    </div>
-                </Modal>
-            )}
-            {/* Unit Response Modal */}
-            {showResponseModal && selectedAlert && (
-                <Modal
-                    isOpen={showResponseModal}
-                    onClose={() => setShowResponseModal(false)}
-                    title="Birim Limit Aşımı Yanıtı"
-                    size="md"
-                    footer={
-                        <ModalFooter
-                            onCancel={() => setShowResponseModal(false)}
-                            onSubmit={handleSubmitUnitResponse}
-                            submitText={submitting ? 'Kaydediliyor...' : 'Yanıtı Gönder'}
-                            loading={submitting}
-                        />
-                    }
-                >
-                    <div className="space-y-4">
-                        <CustomSelect
-                            label="Görüşünüz"
-                            required
-                            value={unitResponse}
-                            onChange={(val) => setUnitResponse(val as any)}
-                            options={[
-                                { value: 'KATILIYOR', label: 'Katılıyorum (Düzeltici Aksiyon Alınacak)' },
-                                { value: 'KISMEN_KATILIYOR', label: 'Kısmen Katılıyorum' },
-                                { value: 'KATILMIYOR', label: 'Katılmıyorum' }
-                            ]}
-                        />
-                        <FormTextarea
-                            label="Yanıt Gerekçesi"
-                            required={unitResponse === 'KISMEN_KATILIYOR' || unitResponse === 'KATILMIYOR'}
-                            value={unitResponseReason}
-                            onChange={(e) => setUnitResponseReason(e.target.value)}
-                            placeholder="Görüşünüzün detaylı açıklamasını giriniz..."
-                            rows={3}
-                        />
                     </div>
                 </Modal>
             )}

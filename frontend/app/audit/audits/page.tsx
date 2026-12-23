@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 import { SearchInput } from '@/components/ui/SearchInput';
 import React, { useState, useEffect, useRef, Suspense } from 'react';
@@ -15,7 +14,6 @@ import { getStatusColor, formatDate, getAuditCode } from '@/lib/audit-utils';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import ConfirmModal from '@/components/ConfirmModal';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -161,18 +159,12 @@ function AuditsPageInner() {
     };
 
     // Yetki kontrolü
-    const { hasRole, user } = useAuth();
-    const isAuditor = hasRole('ADMIN') || hasRole('AUDIT_ADMIN') || hasRole('AUDIT_SUPERVISOR') || hasRole('AUDIT_INSPECTOR') || hasRole('SYSTEM_ADMIN');
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const canDelete = checkRole(hasRole, ROLES.AUDIT_DELETE);
+    const { yetkili } = useAuth();
+    const canDelete = yetkili('AUDIT:DELETE');
 
     // Denetim silme - tıklama işleyicisi
     const handleDeleteClick = (e: React.MouseEvent, id: string) => {
         e.stopPropagation(); // Satır tıklama yayılımını durdur
-        if (!canDelete) {
-            showToast('Bu işlem için yetkiniz bulunmamaktadır (Sadece Müdür yetkili)', 'error');
-            return;
-        }
         setDeleteConfirm({ isOpen: true, id });
     };
 
@@ -214,15 +206,7 @@ function AuditsPageInner() {
 
         const matchesInspector = filterInspector.length === 0 || auditAuditors.some(a => filterInspector.includes(a));
 
-        // Birim Filtrelemesi: Birim kullanıcısı ise sadece kendi birimine ait denetimleri görsün
-        const matchesUnit = (isUnit && !isAuditor) ? (() => {
-            if (!user?.department) return true;
-            const unitName = audit.unit?.name || audit.unitName;
-            if (!unitName) return true;
-            return unitName.toLocaleLowerCase('tr-TR').trim() === user.department.toLocaleLowerCase('tr-TR').trim();
-        })() : true;
-
-        return matchesSearch && matchesType && matchesStatus && matchesInspector && matchesUnit;
+        return matchesSearch && matchesType && matchesStatus && matchesInspector;
     });
 
     const indexOfLastItem = currentPage * itemsPerPage;
@@ -299,7 +283,7 @@ function AuditsPageInner() {
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 onRefresh={() => loadAudits(false)}
-                showAddButton={isAuditor}
+                showAddButton={yetkili('AUDIT:CREATE')}
                 onAddClick={() => {
                     setEditingId(null);
                     setIsCreateModalOpen(true);
@@ -476,8 +460,6 @@ function AuditsPageContent() {
 
 export default function AuditsPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <AuditsPageContent />
-        </RequireRole>
+        <AuditsPageContent />
     );
 }

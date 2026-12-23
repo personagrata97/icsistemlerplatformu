@@ -198,12 +198,14 @@ export function ErrorState({
 }
 
 export function AccessDeniedState({
-    title = 'Erişim Yetkisi Yok',
-    description = 'Bu alana erişim yetkiniz bulunmamaktadır. Lütfen sistem yöneticinizle iletişime geçin.',
+    title = 'Bu sayfayı açma yetkiniz yok',
+    description = 'Erişim gerekiyorsa sistem yöneticinize başvurun.',
+    backLabel = 'Modül Seçimine Dön',
     onBack
 }: {
     title?: string;
     description?: string;
+    backLabel?: string;
     onBack?: () => void;
 }) {
     return (
@@ -212,7 +214,7 @@ export function AccessDeniedState({
             title={title}
             description={description}
             variant="error"
-            action={onBack ? { label: 'Geri Dön', onClick: onBack } : undefined}
+            action={onBack ? { label: backLabel, onClick: onBack } : undefined}
         />
     );
 }

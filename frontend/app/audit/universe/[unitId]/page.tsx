@@ -1,6 +1,5 @@
 'use client';
 import FormTextarea from '@/components/ui/FormTextarea';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
@@ -14,7 +13,6 @@ import CodeBadge from '@/components/ui/CodeBadge';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import { auditApi } from '@/lib/audit-api';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
@@ -193,8 +191,8 @@ function UnitRcmPageContent() {
     const params = useParams();
     const router = useRouter();
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
-    const canManage = checkRole(hasRole, ROLES.UNIVERSE_MANAGER);
+    const { yetkili } = useAuth();
+    const canManage = yetkili('AUDIT:UNIVERSE_MANAGE');
     const unitId = params.unitId as string;
 
     const [unit, setUnit] = useState<any>(null);
@@ -1050,8 +1048,6 @@ function UnitRcmPageContent() {
 
 export default function UnitRcmPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <UnitRcmPageContent />
-        </RequireRole>
+        <UnitRcmPageContent />
     );
 }

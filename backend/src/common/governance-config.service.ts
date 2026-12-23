@@ -232,6 +232,7 @@ export class GovernanceConfigService implements OnModuleInit {
     async publishDraftOrRollback(versionId: string, user: any, isRollback = false) {
         const target = await this.prisma.governanceConfigVersion.findUnique({ where: { id: versionId } });
         if (!target) throw new NotFoundException('Hedef konfigürasyon versiyonu bulunamadı.');
+        if (!isRollback && target.status !== 'DRAFT') throw new BadRequestException('Yalnızca taslak sürüm yayımlanabilir.');
 
         const parsed = JSON.parse(target.configJson);
         const merged = deepMergeConfig(DEFAULT_GOVERNANCE_CONFIG, parsed);

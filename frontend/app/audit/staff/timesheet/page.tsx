@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
@@ -322,8 +321,6 @@ function TimesheetPageContent() {
 
 export default function TimesheetPage() {
     return (
-        <RequireRole allowedRoles={['GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <TimesheetPageContent />
-        </RequireRole>
+        <TimesheetPageContent />
     );
 }

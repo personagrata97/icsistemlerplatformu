@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
@@ -374,8 +373,6 @@ function CalendarPageContent() {
 
 export default function CalendarPage() {
     return (
-        <RequireRole allowedRoles={['GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <CalendarPageContent />
-        </RequireRole>
+        <CalendarPageContent />
     );
 }

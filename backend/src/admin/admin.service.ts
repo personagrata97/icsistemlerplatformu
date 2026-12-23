@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../audit/audit-log.service';
+import { YETKILER } from '../auth/permission-catalog';
 
 @Injectable()
 export class AdminService {
@@ -92,23 +93,13 @@ export class AdminService {
         return role;
     }
 
-    async getRoleById(id: string) {
-        return this.db.role.findUnique({
-            where: { id },
-            include: {
-                permissions: {
-                    include: {
-                        permission: true
-                    }
-                }
-            }
-        });
-    }
-
     async deleteRole(id: string, user?: any, reason?: string) {
         const role = await this.db.role.findUnique({ where: { id } });
         if (!role) throw new NotFoundException('Rol bulunamadı');
         if (role.isSystem) throw new BadRequestException('Sistem rolleri silinemez');
+
+        const gerekce = reason?.trim();
+        if (!gerekce) throw new BadRequestException('Silme gerekçesini yazın.');
 
         const performerName = user?.displayName || user?.username || 'Sistem Yöneticisi';
 
@@ -118,14 +109,15 @@ export class AdminService {
             data: {
                 isDeleted: true,
                 deletedAt: new Date(),
-                deletedBy: performerName
+                deletedBy: performerName,
+                deleteReason: gerekce
             }
         });
 
         await this.auditLogService.createLog({
             user: performerName,
             action: 'ROL_SILINDI',
-            details: `"${role.name}" (${role.code}) rolü silindi (Geri Dönüşüm Kutusuna Taşındı). ${reason ? `Gerekçe: ${reason}` : ''}`,
+            details: `"${role.name}" (${role.code}) rolü silindi ve geri dönüşüm kutusuna taşındı. Gerekçe: ${gerekce}`,
             targetType: 'Role',
             targetId: id
         });
@@ -145,7 +137,8 @@ export class AdminService {
             data: {
                 isDeleted: false,
                 deletedAt: null,
-                deletedBy: null
+                deletedBy: null,
+                deleteReason: null
             },
             include: {
                 permissions: {
@@ -173,9 +166,20 @@ export class AdminService {
 
         const safePermissions = Array.isArray(permissions) ? permissions : [];
 
-        // Sistem ADMIN rolünün tam yetkisinin boşaltılmasını engelle (Sistem kilitlenme koruması)
-        if (role.code === 'ADMIN' && safePermissions.length === 0) {
-            throw new BadRequestException('Sistem Yöneticisi (ADMIN) rolünün tüm yetkileri kaldırılamaz.');
+        const actorId = user?.id;
+        const katalogdaki = await this.prisma.permission.findMany({ where: { id: { in: safePermissions.map(p => p.permissionId) } } });
+        if (katalogdaki.length !== new Set(safePermissions.map(p => p.permissionId)).size) {
+            throw new BadRequestException('Seçilen yetkilerden biri bulunamadı. Sayfayı yenileyip yeniden deneyin.');
+        }
+        if (safePermissions.some(p => p.scope && !['OWN', 'DEPARTMENT', 'ALL'].includes(p.scope))) {
+            throw new BadRequestException('Yetki kapsamı geçersiz.');
+        }
+        if (actorId && await this.prisma.userRole.count({ where: { userId: actorId, roleId } })) {
+            throw new ForbiddenException('Kendi rolünüzün yetkilerini değiştiremezsiniz. Değişikliği başka bir sistem yöneticisi yapmalıdır.');
+        }
+        const rolYonetimiKaliyor = katalogdaki.some(p => p.module === 'ADMIN' && p.action === 'ROLE_MANAGE');
+        if (!rolYonetimiKaliyor && !(await this.baskaRolYoneticisiVar({ haricRolId: roleId }))) {
+            throw new BadRequestException('Bu değişiklikten sonra rolleri yönetebilecek kimse kalmıyor. En az bir etkin kullanıcıda bu yetki bulunmalıdır.');
         }
 
         const result = await this.prisma.$transaction(async (tx) => {
@@ -209,10 +213,28 @@ export class AdminService {
         return result;
     }
 
-    // PERMISSIONS
+    /** Verilen rol ya da kullanıcı dışında rolleri yönetebilecek etkin biri var mı? */
+    private async baskaRolYoneticisiVar(haric: { haricRolId?: string; haricKullaniciId?: string }): Promise<boolean> {
+        const sayi = await this.prisma.userRole.count({
+            where: {
+                user: { isActive: true, isDeleted: false },
+                ...(haric.haricKullaniciId ? { userId: { not: haric.haricKullaniciId } } : {}),
+                role: {
+                    isDeleted: false,
+                    ...(haric.haricRolId ? { id: { not: haric.haricRolId } } : {}),
+                    permissions: { some: { permission: { module: 'ADMIN', action: 'ROLE_MANAGE' } } },
+                },
+            },
+        });
+        return sayi > 0;
+    }
+
+    /** Yetki matrisi, katalogdaki modül ve işlem sırasıyla */
     async getAllPermissions() {
-        return this.prisma.permission.findMany({
-            orderBy: [{ module: 'asc' }, { action: 'asc' }]
+        const kayitlar = await this.prisma.permission.findMany();
+        return YETKILER.flatMap(y => {
+            const kayit = kayitlar.find(k => k.module === y.modul && k.action === y.islem);
+            return kayit ? [{ id: kayit.id, module: y.modul, moduleName: y.modulAdi, action: y.islem, description: y.ad }] : [];
         });
     }
 
@@ -257,27 +279,15 @@ export class AdminService {
             throw new BadRequestException('Geçersiz veya silinmiş rol kimliği (roleId) tespit edildi.');
         }
 
-        const targetHadAdmin = targetUser.roles.some((ur) => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(ur.role.code));
-        const targetWillHaveAdmin = newRoles.some((r) => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(r.code));
-        const actorId = user?.id || user?.userId || user?.sub;
-
-        // Kendi yöneticilik yetkisini yanlışlıkla kaldırmasını engelle
-        if (actorId && actorId === userId && targetHadAdmin && !targetWillHaveAdmin) {
-            throw new ForbiddenException('Kendi Sistem Yöneticisi yetkinizi kaldıramazsınız (Oturum kilitlenme koruması).');
+        if (user?.id === userId) {
+            throw new ForbiddenException('Kendi rollerinizi değiştiremezsiniz. Değişikliği başka bir sistem yöneticisi yapmalıdır.');
         }
 
-        // Sistemdeki son aktif ADMIN kullanıcısının yetkisinin alınmasını engelle
-        if (targetHadAdmin && !targetWillHaveAdmin) {
-            const otherActiveAdmins = await this.prisma.userRole.count({
-                where: {
-                    userId: { not: userId },
-                    user: { isActive: true, isDeleted: false },
-                    role: { code: { in: ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'] }, isDeleted: false },
-                },
-            });
-            if (otherActiveAdmins === 0) {
-                throw new BadRequestException('Sistemde en az bir aktif Sistem Yöneticisi bulunmalıdır.');
-            }
+        const rolYonetimiKaliyor = await this.prisma.rolePermission.count({
+            where: { roleId: { in: safeRoleIds }, permission: { module: 'ADMIN', action: 'ROLE_MANAGE' } },
+        });
+        if (!rolYonetimiKaliyor && !(await this.baskaRolYoneticisiVar({ haricKullaniciId: userId }))) {
+            throw new BadRequestException('Sistemde rolleri yönetebilecek en az bir etkin kullanıcı bulunmalıdır.');
         }
 
         const result = await this.prisma.$transaction(async (tx) => {

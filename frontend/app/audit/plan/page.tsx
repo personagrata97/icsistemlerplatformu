@@ -1,12 +1,11 @@
 'use client';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import RequireRole from '@/components/auth/RequireRole';
 
 import { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Calendar, RefreshCw, FileText, CheckCircle, AlertTriangle, Eye, Upload, PieChart, Loader2 } from 'lucide-react';
+import { Calendar, RefreshCw, FileText, CheckCircle, AlertTriangle, Edit2, Eye, Upload, PieChart, Loader2 } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
@@ -30,7 +29,6 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Modal from '@/components/ui/Modal';
 import CodeBadge from '@/components/ui/CodeBadge';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 
 // Yıllık İç Denetim Planı Yapısı
 interface AuditPlanItem {
@@ -51,20 +49,14 @@ interface AuditPlanItem {
 const PLAN_TYPES = ['Yıllık Plan', 'Revizyon-1', 'Revizyon-2', 'Revizyon-3'] as const;
 const STATUS_OPTIONS = ['Taslak', 'Onay Bekliyor', 'Onaylandı', 'İptal'] as const;
 
-import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function AuditPlanPageContent() {
     const pathname = usePathname();
     const router = useRouter();
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
-    const isManager = checkRole(hasRole, ROLES.TRASH_MANAGER) || hasRole('SYSTEM_ADMIN') || hasRole('Admin') || hasRole('Yönetici');
-    const isInspector = hasRole('AUDIT_INSPECTOR');
-    const isSupervisor = hasRole('AUDIT_SUPERVISOR');
-    const isAuditor = isManager || isInspector || isSupervisor;
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const canManage = isManager;
+    const { yetkili } = useAuth();
+    const canManage = yetkili('AUDIT:PLAN_MANAGE');
 
     const [loading, setLoading] = useState(true);
     const [plans, setPlans] = useState<AuditPlanItem[]>([]);
@@ -105,18 +97,13 @@ function AuditPlanPageContent() {
     const [totalItems, setTotalItems] = useState(0);
 
     useEffect(() => {
-        if (isUnit && !isAuditor) return;
         // Ana sayfaya gelindiğinde veya route değiştiğinde filtreleri varsayılana döndür
         setSearchTerm('');
         setFilterType([]);
         setFilterStatus([]);
         setSelectedYear([]);
         loadData();
-    }, [pathname, page, isUnit, isAuditor]);
-
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
+    }, [pathname, page]);
 
     const loadData = async (showOverlay = true) => {
         if (showOverlay) setLoading(true);
@@ -505,7 +492,7 @@ function AuditPlanPageContent() {
                             if (canManage) {
                                 items.push({
                                     label: 'Düzenle',
-                                    icon: AlertTriangle as any, // Using an icon, in real life Edit
+                                    icon: Edit2,
                                     onClick: () => {
                                         setEditingPlan(plan);
                                         setNewPlan({
@@ -614,7 +601,8 @@ function AuditPlanPageContent() {
                             label="Durum"
                             value={newPlan.status}
                             onChange={(val) => setNewPlan({ ...newPlan, status: val as any })}
-                            options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
+                            // Onay, imzalı belgeyle plan ayrıntısından verilir
+                            options={STATUS_OPTIONS.filter(s => s !== 'Onaylandı' || editingPlan?.status === s).map(s => ({ value: s, label: s }))}
                         />
                     </div>
 
@@ -692,8 +680,6 @@ function AuditPlanPageContent() {
 
 export default function AuditPlanPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <AuditPlanPageContent />
-        </RequireRole>
+        <AuditPlanPageContent />
     );
 }

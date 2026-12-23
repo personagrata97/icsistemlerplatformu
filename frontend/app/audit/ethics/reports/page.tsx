@@ -26,7 +26,6 @@ import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import InfoRow from '@/components/ui/InfoRow';
-import RequireRole from '@/components/auth/RequireRole';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function EthicsReportsPageContent() {
@@ -205,8 +204,6 @@ function EthicsReportsPageContent() {
 
 export default function EthicsReportsPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'AUDIT_ADMIN', 'ETHICS_OFFICER', 'BOARD_CHAIRMAN', 'SUPER_ADMIN', 'AUDIT_MANAGER']}>
-            <EthicsReportsPageContent />
-        </RequireRole>
+        <EthicsReportsPageContent />
     );
 }

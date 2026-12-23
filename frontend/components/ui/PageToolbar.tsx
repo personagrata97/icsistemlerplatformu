@@ -5,7 +5,7 @@ import { SearchInput } from './SearchInput';
 import RefreshButton from './RefreshButton';
 import { Filter, Download, Plus } from 'lucide-react';
 import Button from './Button';
-import Tooltip from './Tooltip';
+import type { YetkiKodu } from '@/lib/permission-codes';
 
 interface PageToolbarProps {
     searchPlaceholder?: string;
@@ -17,6 +17,8 @@ interface PageToolbarProps {
     showAddButton?: boolean;
     onAddClick?: () => void;
     addButtonText?: string;
+    /** Ekle düğmesi yalnızca bu yetkiyle görünür. */
+    addYetki?: YetkiKodu | readonly YetkiKodu[];
     showExportButton?: boolean;
     onExportClick?: () => void;
     filters?: React.ReactNode;
@@ -33,6 +35,7 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
     showAddButton = false,
     onAddClick,
     addButtonText = 'Yeni Ekle',
+    addYetki,
     showExportButton = false,
     onExportClick,
     filters,
@@ -73,6 +76,7 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
 
                 {showAddButton && (
                     <Button
+                        yetki={addYetki}
                         onClick={onAddClick}
                         className="gap-2 shadow-sm whitespace-nowrap"
                         leftIcon={<Plus size={18} />}

@@ -4,26 +4,34 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { usePageTitle } from '@/context/PageTitleContext';
-import { gorunenMenu, ModulKodu, MODULLER, seciliOge } from '@/lib/navigation';
+import { gorunenMenu, ModulKodu, MODULLER, sayfaYetkisi, seciliOge } from '@/lib/navigation';
+import { AccessDeniedState } from '@/components/ui/EmptyState';
+import LoadingState from '@/components/ui/LoadingState';
 import ModuleHeader from './ModuleHeader';
 import ModuleSidebar from './ModuleSidebar';
 import '@/app/platform-shell.css';
 
-/** Bütün modüllerin ortak çerçevesi: menü, üst çubuk ve içerik alanı. */
+/** Bütün modüllerin ortak çerçevesi: menü, üst çubuk, sayfa yetkisi ve içerik alanı. */
 export default function ModuleShell({ modul, children }: { modul: ModulKodu; children: React.ReactNode }) {
     const pathname = usePathname() || '';
     const router = useRouter();
-    const { hasRole, hasPermission } = useAuth();
+    const { user, isLoading, yetkili } = useAuth();
     const { title, subtitle } = usePageTitle();
     // Geniş ekranda menü açık başlar ve düğme kapatır; dar ekranda kapalı başlar ve düğme açar.
     const [degisti, setDegisti] = useState(false);
-    const menu = gorunenMenu(modul, hasRole, hasPermission);
+    const menu = gorunenMenu(modul, yetkili);
     const ogeler = menu.flatMap(g => g.ogeler);
     const menuAdi = ogeler.find(o => o.href === seciliOge(menu, pathname))?.ad;
     // Modülün ilk sayfası kullanıcıya kapalıysa açabildiği ilk sayfaya geçilir.
     const kok = `/${modul}`;
     const kokTanimli = MODULLER[modul].menu.some(g => g.ogeler.some(o => o.href === kok));
     const yonlen = pathname === kok && kokTanimli && ogeler.length > 0 && !ogeler.some(o => o.href === kok) ? ogeler[0].href : null;
+
+    const icerik = () => {
+        if (isLoading || !user || yonlen) return <LoadingState message="Yükleniyor..." />;
+        if (menu.length === 0 || !yetkili(...sayfaYetkisi(modul, pathname))) return <AccessDeniedState onBack={() => router.push('/')} />;
+        return children;
+    };
 
     useEffect(() => {
         if (yonlen) router.replace(yonlen);
@@ -51,7 +59,7 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
                         onToggleSidebar={() => setDegisti(d => !d)}
                         hideSidebarToggle={menu.length === 0}
                     />
-                    <div className="content-area">{yonlen ? null : children}</div>
+                    <div className="content-area">{icerik()}</div>
                 </main>
             </div>
         </div>

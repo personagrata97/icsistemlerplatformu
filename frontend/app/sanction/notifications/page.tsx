@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback } from 'react';
-import RequireRole from '@/components/auth/RequireRole';
 import ModuleNotificationsPage from '@/components/shared/ModuleNotificationsPage';
 import { useSanctionTitle } from '@/context/SanctionTitleContext';
 
@@ -27,8 +26,6 @@ function SanctionNotificationsContent() {
 
 export default function SanctionNotificationsPage() {
     return (
-        <RequireRole allowedRoles={['SANCTION_ADMIN', 'COMPLIANCE_ADMIN', 'SANCTION_OFFICER', 'COMPLIANCE_OFFICER', 'MASAK_OFFICER', 'CONTROL_OFFICER', 'CONTROL_MANAGER', 'ADMIN', 'SUPER_ADMIN']}>
-            <SanctionNotificationsContent />
-        </RequireRole>
+        <SanctionNotificationsContent />
     );
 }

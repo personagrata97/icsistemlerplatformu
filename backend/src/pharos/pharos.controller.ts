@@ -2,7 +2,7 @@ import { Controller, Post, Body, Get, UseInterceptors, UploadedFile, HttpExcepti
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
-import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { PharosService } from './pharos.service';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -11,12 +11,13 @@ export class PharosController {
     constructor(private readonly pharosService: PharosService) { }
 
     @Get('status')
+    @OturumYeterli()
     getStatus() {
         return this.pharosService.getStatus();
     }
 
     @Post('upload-document')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('DOCUMENT:MANAGE')
     @UseInterceptors(FileInterceptor('file', {
         limits: { fileSize: 50 * 1024 * 1024 },
         fileFilter: (req: any, file: any, callback: any) => {
@@ -56,7 +57,7 @@ export class PharosController {
     }
 
     @Post('enhance')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW', 'CONTROL:VIEW')
     async enhanceFinding(@Body('findingData') findingData: any, @Req() req: any) {
         if (!findingData) {
             return { success: false, error: 'Bulgu verisi gerekli' };
@@ -71,7 +72,7 @@ export class PharosController {
     }
 
     @Post('analyze-finding')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW', 'CONTROL:VIEW')
     async analyzeFinding(
         @Body() body: { findingTitle?: string; findingContent?: string; auditType?: string; department?: string },
         @Req() req: any,
@@ -182,7 +183,7 @@ export class PharosController {
     }
 
     @Post('rag-context')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW', 'CONTROL:VIEW')
     async getRagContext(@Body('text') text: string) {
         if (!text) {
             return { success: false, error: 'Metin gerekli' };
@@ -197,7 +198,7 @@ export class PharosController {
     }
 
     @Post('chat')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'CONTROL', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' }, { module: 'RISK', action: 'VIEW' }, { module: 'SANCTION', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW', 'CONTROL:VIEW', 'RISK:VIEW', 'SANCTION:VIEW')
     async chat(@Body() body: { message: string, history?: { role: string, content: string }[] }, @Req() req: any) {
         if (!body?.message || typeof body.message !== 'string' || !body.message.trim()) {
             return { success: false, error: 'Mesaj gerekli' };
@@ -221,7 +222,7 @@ export class PharosController {
     }
 
     @Get('knowledge-base/stats')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' }, { module: 'ADMIN', action: 'VIEW' })
+    @RequirePermissions('DOCUMENT:VIEW')
     async getKnowledgeBaseStats() {
         try {
             const stats = await this.pharosService.getKnowledgeBaseStats();
@@ -232,7 +233,7 @@ export class PharosController {
     }
 
     @Post('knowledge-base/refresh')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('DOCUMENT:MANAGE')
     async refreshKnowledgeBase() {
         try {
             const result = await this.pharosService.refreshVectorCache();
@@ -243,7 +244,7 @@ export class PharosController {
     }
 
     @Post('knowledge-base/delete')
-    @RequirePermissions({ module: 'AUDIT', action: 'DELETE' }, { module: 'ADMIN', action: 'DELETE' })
+    @RequirePermissions('DOCUMENT:DELETE')
     async deleteDocument(@Body('source') source: string) {
         if (!source) {
             throw new HttpException('Kaynak dosya adı gerekli', HttpStatus.BAD_REQUEST);

@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../email/email.service';
 import { AuditLogService } from './audit-log.service';
+import { etkinYetkili } from '../auth/permission.util';
 
 @Injectable()
 export class EscalationService {
@@ -146,14 +147,7 @@ export class EscalationService {
                 const departmentManager = await this.prisma.user.findFirst({
                     where: {
                         department: department,
-                        isActive: true,
-                        roles: {
-                            some: {
-                                role: {
-                                    code: { in: ['DEPARTMENT_MANAGER', 'UNIT_MANAGER', 'AUDIT_UNIT'] }
-                                }
-                            }
-                        }
+                        ...etkinYetkili('AUDIT:UNIT_RESPOND'),
                     }
                 });
                 if (departmentManager?.email) {

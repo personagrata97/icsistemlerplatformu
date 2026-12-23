@@ -2,7 +2,6 @@
 import UnitBadge from '@/components/ui/UnitBadge';
 import PageHeader from '@/components/ui/PageHeader';
 import FormTextarea from '@/components/ui/FormTextarea';
-import RequireRole from '@/components/auth/RequireRole';
 import React, { useState, useEffect, useCallback } from 'react';
 import DataTable from '@/components/ui/DataTable';
 import StatCard from '@/components/ui/StatCard';
@@ -226,7 +225,7 @@ function ControlSkillsPageContent() {
                         { key: 'data', header: 'Veri Analitiği', width: '120px', render: (item: StaffSkill) => <RatingStars level={item.skills.data_analysis} maxLevel={4} size={14} /> },
                         { key: 'ortPuan', header: 'Ortalama', width: '100px', sortable: true, render: (item: StaffSkill) => <span className="tabular-nums text-xs font-bold bg-slate-100 text-slate-800 px-2 py-1 rounded">{item.ortPuan} / 4</span> },
                         { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: StaffSkill) => (
-                            <TableActions items={[{ label: 'Değerlendir', icon: Edit2, onClick: () => handleEditSkills(item) }]} />
+                            <TableActions items={[{ yetki: 'CONTROL:STAFF_MANAGE', label: 'Değerlendir', icon: Edit2, onClick: () => handleEditSkills(item) }]} />
                         ) },
                     ]}
                     data={filteredStaff}
@@ -294,8 +293,6 @@ function ControlSkillsPageContent() {
 
 export default function ControlSkillsPage() {
     return (
-        <RequireRole allowedRoles={['CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER', 'KONTROL_YONETICISI', 'KONTROL_UZMANI', 'COMPLIANCE_ADMIN', 'ADMIN', 'SUPER_ADMIN']}>
-            <ControlSkillsPageContent />
-        </RequireRole>
+        <ControlSkillsPageContent />
     );
 }

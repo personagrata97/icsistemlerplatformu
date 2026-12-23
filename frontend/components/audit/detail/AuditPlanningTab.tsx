@@ -15,14 +15,12 @@ import { formatDate } from '@/lib/format-utils';
 interface AuditPlanningTabProps {
     auditData: any;
     staffList?: any[];
-    isUnit?: boolean;
     onOpenOfficialLetter?: (type: 'ASSIGNMENT_LETTER' | 'OPENING_SCOPE_LETTER') => void;
 }
 
 export default function AuditPlanningTab({
     auditData,
     staffList = [],
-    isUnit = false,
     onOpenOfficialLetter,
 }: AuditPlanningTabProps) {
     const [generating, setGenerating] = useState<'ASSIGNMENT' | 'OPENING_SCOPE' | null>(null);
@@ -80,59 +78,57 @@ export default function AuditPlanningTab({
             </div>
 
             {/* Resmi Denetim Başlangıç Belgeleri (Teftiş Kurulu Standart Yazışmaları) */}
-            {!isUnit && (
-                <div className="rounded-2xl border border-emerald-200/80 shadow-sm overflow-hidden bg-gradient-to-r from-emerald-50/50 via-white to-white">
-                    <SectionHeader
-                        title="Resmi Görevlendirme ve Başlangıç Belgeleri"
-                        icon={FileText}
-                    />
-                    <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div className="space-y-1 text-xs text-slate-600">
-                            <p className="font-semibold text-slate-800 text-sm">
-                                Denetim No: <span className="text-primary font-bold">{getAuditCode(auditData)}</span>
-                                <span className="mx-2 text-slate-300">|</span>
-                                Görevli Müfettişler: <span className="font-medium text-slate-700">{auditorsSummary}</span>
-                            </p>
-                            <p>
-                                Teftiş Kurulu Müdürlüğü Politikası ve İç Denetim Metodolojisi Prosedürü uyarınca <strong>Denetim Görevlendirme Yazısı</strong> (müfettişlere) ve <strong>Denetim Başlangıç ve Kapsam Mektubu</strong> (denetlenen birime) kurumsal antetli PDF olarak tek tıkla üretilir.
-                            </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="rounded-2xl border border-emerald-200/80 shadow-sm overflow-hidden bg-gradient-to-r from-emerald-50/50 via-white to-white">
+                <SectionHeader
+                    title="Resmi Görevlendirme ve Başlangıç Belgeleri"
+                    icon={FileText}
+                />
+                <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1 text-xs text-slate-600">
+                        <p className="font-semibold text-slate-800 text-sm">
+                            Denetim No: <span className="text-primary font-bold">{getAuditCode(auditData)}</span>
+                            <span className="mx-2 text-slate-300">|</span>
+                            Görevli Müfettişler: <span className="font-medium text-slate-700">{auditorsSummary}</span>
+                        </p>
+                        <p>
+                            Teftiş Kurulu Müdürlüğü Politikası ve İç Denetim Metodolojisi Prosedürü uyarınca <strong>Denetim Görevlendirme Yazısı</strong> (müfettişlere) ve <strong>Denetim Başlangıç ve Kapsam Mektubu</strong> (denetlenen birime) kurumsal antetli PDF olarak tek tıkla üretilir.
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            isLoading={generating === 'ASSIGNMENT'}
+                            leftIcon={<Download size={14} />}
+                            onClick={() => handleDownloadPdf('ASSIGNMENT')}
+                        >
+                            Görevlendirme Yazısı (PDF)
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            isLoading={generating === 'OPENING_SCOPE'}
+                            leftIcon={<Download size={14} />}
+                            onClick={() => handleDownloadPdf('OPENING_SCOPE')}
+                        >
+                            Başlangıç & Kapsam Mektubu (PDF)
+                        </Button>
+                        {onOpenOfficialLetter && (
                             <Button
                                 type="button"
-                                variant="primary"
+                                variant="outline"
                                 size="sm"
-                                isLoading={generating === 'ASSIGNMENT'}
-                                leftIcon={<Download size={14} />}
-                                onClick={() => handleDownloadPdf('ASSIGNMENT')}
+                                leftIcon={<Send size={14} />}
+                                onClick={() => onOpenOfficialLetter('OPENING_SCOPE_LETTER')}
                             >
-                                Görevlendirme Yazısı (PDF)
+                                İletişimden İlet
                             </Button>
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                isLoading={generating === 'OPENING_SCOPE'}
-                                leftIcon={<Download size={14} />}
-                                onClick={() => handleDownloadPdf('OPENING_SCOPE')}
-                            >
-                                Başlangıç & Kapsam Mektubu (PDF)
-                            </Button>
-                            {onOpenOfficialLetter && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    leftIcon={<Send size={14} />}
-                                    onClick={() => onOpenOfficialLetter('OPENING_SCOPE_LETTER')}
-                                >
-                                    İletişimden İlet
-                                </Button>
-                            )}
-                        </div>
+                        )}
                     </div>
                 </div>
-            )}
+            </div>
 
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <SectionHeader title="Denetim Amacı" icon={Target} />

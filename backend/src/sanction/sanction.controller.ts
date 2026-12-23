@@ -20,13 +20,13 @@ export class SanctionController {
     ) { }
 
     @Get('dashboard')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getDashboardStats() {
         return this.sanctionService.getDashboardStats();
     }
 
     @Get('matches')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getMatches(
         @Query('search') search?: string,
         @Query('status') status?: string,
@@ -43,7 +43,7 @@ export class SanctionController {
     }
 
     @Post('scan')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:SCREEN')
     async runScan(@Body() body: any, @Req() req: any) {
         const username = req.user?.displayName || req.user?.username || 'Sistem';
         if (body?.mode === 'PORTFOLIO') {
@@ -53,40 +53,40 @@ export class SanctionController {
     }
 
     @Post('screening/customer/:id')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:SCREEN')
     async screenCustomer(@Param('id') id: string) {
         return this.sanctionService.screenCustomer(id);
     }
 
     @Post('screening/portfolio')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:SCREEN')
     async screenPortfolio(@Req() req: any) {
         const username = req.user?.displayName || req.user?.username || 'Sistem Uyum Görevlisi';
         return this.sanctionService.screenAllPortfolios(username);
     }
 
     @Post('matches/:id/decide')
-    @RequirePermissions({ module: 'SANCTION', action: 'APPROVE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'APPROVE' })
+    @RequirePermissions('SANCTION:MATCH_DECIDE')
     async decideMatch(@Param('id') id: string, @Body() body: any, @Req() req: any) {
         const username = req.user?.displayName || req.user?.username || 'Sistem';
         return this.sanctionService.decideMatch(id, body.decision || body.status, body.reason, username);
     }
 
     @Post('matches/:id/finding')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:MATCH_DECIDE')
     async createFindingFromMatch(@Param('id') id: string, @Req() req: any) {
         const username = req.user?.displayName || req.user?.username || 'Sistem';
         return this.sanctionService.createFindingFromMatch(id, username);
     }
 
     @Get('lists')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getLists() {
         return this.sanctionService.getLists();
     }
 
     @Get('lists/:kod/entities')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getListEntities(
         @Param('kod') kod: string,
         @Query('search') search?: string,
@@ -103,26 +103,26 @@ export class SanctionController {
     }
 
     @Post('lists/custom/entities')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'CREATE' })
+    @RequirePermissions('SANCTION:LIST_UPDATE')
     async createCustomEntity(@Body() body: any, @Req() req: any) {
         const username = req.user?.displayName || req.user?.username || 'Sistem';
         return this.sanctionService.createCustomEntity(body, username);
     }
 
     @Post('sync/:kod')
-    @RequirePermissions({ module: 'SANCTION', action: 'EDIT' }, { module: 'SANCTION', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:LIST_UPDATE')
     async syncList(@Param('kod') kod: string) {
         return this.importService.syncList(kod);
     }
 
     @Post('cron/run')
-    @RequirePermissions({ module: 'SANCTION', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('SANCTION:LIST_UPDATE')
     async runCron() {
         return this.cronService.handleDailySanctionCron();
     }
 
     @Get('history')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getHistory(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -143,26 +143,26 @@ export class SanctionController {
     }
 
     @Get('reports')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getReports() {
         return this.sanctionService.getReports();
     }
 
     @Get('parameters')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getParameters() {
         return this.sanctionService.getParameters();
     }
 
     @Post('parameters/:id')
-    @RequirePermissions({ module: 'SANCTION', action: 'EDIT' }, { module: 'SANCTION', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:PARAM_EDIT')
     async updateParameter(@Param('id') id: string, @Body() body: any, @Req() req: any) {
         const username = req.user?.displayName || req.user?.username || 'Sistem Yöneticisi';
         return this.sanctionService.updateParameter(id, body.deger, username);
     }
 
     @Get('logs')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:LOG_VIEW')
     async getLogs(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -178,7 +178,7 @@ export class SanctionController {
     }
 
     @Post('logs')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:VIEW')
     async createLog(@Body() data: any, @Req() req?: any) {
         const actor = req?.user?.displayName || req?.user?.username || data?.user || 'Sistem';
         return this.sanctionService.createLog({
@@ -188,20 +188,20 @@ export class SanctionController {
     }
 
     @Get('masak/scan')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async scanMasak() {
         return this.masakService.scanForSuspiciousTransactions();
     }
 
     @Post('masak/scan')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:SCREEN')
     async runPersistentMasakScan(@Req() req: any) {
         const actor = req.user?.displayName || req.user?.username || 'Uyum Görevlisi';
         return this.masakService.scanForSuspiciousTransactions({ persist: true, actor });
     }
 
     @Get('masak/cases')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getMasakCases(
         @Query('status') status?: string,
         @Query('search') search?: string,
@@ -217,14 +217,14 @@ export class SanctionController {
     }
 
     @Post('masak/cases/:id/status')
-    @RequirePermissions({ module: 'SANCTION', action: 'EDIT' }, { module: 'SANCTION', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:MATCH_DECIDE')
     async updateMasakCaseStatus(@Param('id') id: string, @Body() body: any, @Req() req: any) {
         const actor = req.user?.displayName || req.user?.username || 'Uyum Görevlisi';
         return this.masakService.updateCaseStatus(id, body?.status, body?.reason, actor);
     }
 
     @Get('whitelist')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getWhitelist(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -236,20 +236,20 @@ export class SanctionController {
     }
 
     @Post('whitelist/:id/reopen')
-    @RequirePermissions({ module: 'SANCTION', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'APPROVE' })
+    @RequirePermissions('SANCTION:MATCH_APPROVE')
     async reopenWhitelist(@Param('id') id: string, @Body() body: any, @Req() req: any) {
         const actor = req.user?.displayName || req.user?.username || 'Uyum Yöneticisi';
         return this.sanctionService.reopenWhitelistEntry(id, body?.reason, actor);
     }
 
     @Get('kyc/risk-scores')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getKycRiskScores() {
         return this.sanctionService.calculateCustomerKycRisks({ persistAutoEdd: false });
     }
 
     @Post('kyc/evaluate-all')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:SCREEN')
     async evaluateAllKyc() {
         return this.sanctionService.calculateCustomerKycRisks({ persistAutoEdd: true });
     }
@@ -259,13 +259,13 @@ export class SanctionController {
     // ============================================================
 
     @Post('reputation/evaluate/:id')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'EDIT' })
+    @RequirePermissions('SANCTION:SCREEN')
     async evaluateReputation(@Param('id') id: string) {
         return this.signalService.evaluateSignalsForCustomer(id);
     }
 
     @Get('reputation/signals')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getSignals(
         @Query('musteriId') musteriId?: string,
         @Query('page') page?: string,
@@ -280,21 +280,21 @@ export class SanctionController {
     }
 
     @Post('edd')
-    @RequirePermissions({ module: 'SANCTION', action: 'CREATE' }, { module: 'SANCTION', action: 'EDIT' }, { module: 'COMPLIANCE', action: 'CREATE' })
+    @RequirePermissions('SANCTION:MATCH_DECIDE')
     async createEDDRecord(@Body() body: any, @Req() req: any) {
         const username = req.user?.displayName || req.user?.username || 'Uyum Görevlisi';
         return this.signalService.createEDDRecord({ ...body, user: username });
     }
 
     @Post('edd/:id/approve')
-    @RequirePermissions({ module: 'SANCTION', action: 'APPROVE' }, { module: 'COMPLIANCE', action: 'APPROVE' })
+    @RequirePermissions('SANCTION:MATCH_APPROVE')
     async approveEDDRecord(@Param('id') id: string, @Body() body: any, @Req() req: any) {
         const approver = req.user?.displayName || req.user?.username || 'Uyum Yöneticisi';
         return this.signalService.approveEDDRecord(id, body?.decision, approver, body?.note);
     }
 
     @Get('edd')
-    @RequirePermissions({ module: 'SANCTION', action: 'VIEW' }, { module: 'COMPLIANCE', action: 'VIEW' })
+    @RequirePermissions('SANCTION:VIEW')
     async getEDDRecords(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,

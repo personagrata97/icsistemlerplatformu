@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback } from 'react';
-import RequireRole from '@/components/auth/RequireRole';
 import ModuleNotificationsPage from '@/components/shared/ModuleNotificationsPage';
 import { useAuditTitle } from '@/context/AuditTitleContext';
 
@@ -27,8 +26,6 @@ function AuditNotificationsContent() {
 
 export default function NotificationsPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'AUDIT_ADMIN', 'BIRIM_KULLANICISI', 'ADMIN', 'SUPER_ADMIN']}>
-            <AuditNotificationsContent />
-        </RequireRole>
+        <AuditNotificationsContent />
     );
 }

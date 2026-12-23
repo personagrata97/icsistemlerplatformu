@@ -49,7 +49,7 @@ export class AlertService {
                     },
                 });
 
-                await this.notificationService.notifyByRole('Risk Yöneticisi', {
+                await this.notificationService.notifyByPermission('RISK:ALERT_CLOSE', {
                     title: 'Risk Limiti Aşıldı',
                     description: `${kpiCode} göstergesinde limit aşımı tespit edildi. Gerçekleşen: ${value.toFixed(4)}, Sınır: ${esikDeger}`,
                     type: 'warning',
@@ -60,7 +60,7 @@ export class AlertService {
                 // IIA 2024 Üçlü Savunma Hattı İlkesi: 2. Hat (Risk Yönetimi) doğrudan 3. Hat (Teftiş Kurulu)
                 // Audit/Finding tablolarına kayıt yazmaz; yalnızca kritik ihlallerde salt-okunur Birleşik Güvence bildirimi iletir.
                 if (scenarioCode === 'BAZ' && (limit.seviye === 'KRITIK' || limit.seviye === 'YUKSEK' || limit.seviye === 'RED')) {
-                    await this.notificationService.notifyByRole('Teftiş Kurulu', {
+                    await this.notificationService.notifyByPermission('AUDIT:PLAN_APPROVE', {
                         title: 'Kritik Risk Limiti Aşımı (Birleşik Güvence Sinyali)',
                         description: `${kpiCode} göstergesinde ${limit.seviye} düzeyinde limit ihlali oluştu (Değer: ${value.toFixed(2)}, Eşik: ${esikDeger}). Risk-bazlı denetim değerlendirmesi için inceleyebilirsiniz.`,
                         type: 'warning',
@@ -158,7 +158,7 @@ export class AlertService {
             targetId: alertId
         });
 
-        await this.notificationService.notifyByRole('Risk Uzmanı', {
+        await this.notificationService.notifyByPermission('RISK:EDIT', {
             title: 'Risk Uyarısı Atandı',
             description: `Risk uyarısı ${birimId} birimine atandı.`,
             type: 'info',
@@ -438,7 +438,7 @@ export class AlertService {
             targetId: alertId
         });
 
-        await this.notificationService.notifyByRole('Risk Yöneticisi', {
+        await this.notificationService.notifyByPermission('RISK:ALERT_CLOSE', {
             title: 'Risk Uyarısı Kapatıldı',
             description: `Risk uyarısı (${alertId}) başarıyla kapatıldı.`,
             type: 'info',

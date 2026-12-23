@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Put, Param, Query, Body, UseGuards, Request, ForbiddenException } from '@nestjs/common';
 import { AlertService } from './alert.service';
-import { yalnizBirimMi } from '../auth/unit-role';
+import { yalnizBirimMi } from '../auth/permission.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -15,7 +15,7 @@ export class AlertController {
     }
 
     @Get()
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getAlerts(
         @Query('durum') durum?: string,
         @Query('risk_seviyesi') riskSeviyesi?: string,
@@ -41,7 +41,7 @@ export class AlertController {
     }
 
     @Get('open')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getOpenAlerts(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -67,7 +67,7 @@ export class AlertController {
     }
 
     @Post(':id/assign')
-    @RequirePermissions({ module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'APPROVE' })
+    @RequirePermissions('RISK:EDIT')
     async assignAlert(
         @Param('id') id: string,
         @Body() body: { birimId: string; atananId?: string },
@@ -77,7 +77,7 @@ export class AlertController {
     }
 
     @Post(':id/unit-response')
-    @RequirePermissions({ module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('RISK:EDIT')
     async submitUnitResponse(
         @Param('id') id: string,
         @Body() body: { birimYaniti: string; yanitGerekcesi?: string },
@@ -97,7 +97,7 @@ export class AlertController {
     }
 
     @Post(':id/actions')
-    @RequirePermissions({ module: 'RISK', action: 'CREATE' }, { module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:EDIT')
     async createAction(
         @Param('id') alertId: string,
         @Body() body: { aksiyonTanimi: string; sorumluId?: string; sorumluBirimId?: string; terminTarihi?: string },
@@ -120,7 +120,7 @@ export class AlertController {
     }
 
     @Get('actions')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getActions(
         @Query('alertId') alertId?: string,
         @Query('durum') durum?: string,
@@ -143,7 +143,7 @@ export class AlertController {
     }
 
     @Put('actions/:id/status')
-    @RequirePermissions({ module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('RISK:EDIT')
     async updateActionStatus(
         @Param('id') actionId: string,
         @Body() body: { durum: string; tamamlanmaTarihi?: string },
@@ -164,7 +164,7 @@ export class AlertController {
     }
 
     @Post('actions/:id/evidence')
-    @RequirePermissions({ module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'VIEW' }, { module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('RISK:EDIT')
     async uploadActionEvidence(
         @Param('id') actionId: string,
         @Body() body: { dosyaId: string; aciklama: string },
@@ -186,7 +186,7 @@ export class AlertController {
     }
 
     @Put('evidences/:id/approval')
-    @RequirePermissions({ module: 'RISK', action: 'APPROVE' }, { module: 'RISK', action: 'EDIT' })
+    @RequirePermissions('RISK:ALERT_CLOSE')
     async approveActionEvidence(
         @Param('id') evidenceId: string,
         @Body() body: { onayDurumu: 'ONAYLANDI' | 'REDDEDILDI'; rejectionReason?: string },
@@ -198,7 +198,7 @@ export class AlertController {
     }
 
     @Post(':id/close-with-evidence')
-    @RequirePermissions({ module: 'RISK', action: 'APPROVE' }, { module: 'RISK', action: 'EDIT' })
+    @RequirePermissions('RISK:ALERT_CLOSE')
     async closeAlertWithEvidence(
         @Param('id') alertId: string,
         @Body() body: { kapanisGerekcesi: string },
@@ -208,7 +208,7 @@ export class AlertController {
     }
 
     @Post(':id/close')
-    @RequirePermissions({ module: 'RISK', action: 'APPROVE' })
+    @RequirePermissions('RISK:ALERT_CLOSE')
     async closeAlert(@Param('id') id: string, @Body() body?: { kapanisGerekcesi?: string }, @Request() req?: any) {
         return this.alertService.closeAlert(id, body?.kapanisGerekcesi, req?.user?.id || req?.user?.sub);
     }

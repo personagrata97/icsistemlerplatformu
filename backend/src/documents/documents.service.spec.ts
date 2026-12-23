@@ -1,3 +1,5 @@
+import { ROL } from '../auth/permission-catalog';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { DocumentsService } from './documents.service';
 import { NotFoundException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 
@@ -80,11 +82,9 @@ describe('DocumentsService Security', () => {
         expect(normalized.uploadDate).toEqual(new Date('2026-11-16T10:00:00.000Z'));
     });
 
-    it('should authorize all Teftiş Kurulu Müdürlüğü roles while blocking AUDITEE', () => {
-        expect((service as any).hasAuditAccess({ roles: ['MUFETTIS'] })).toBe(true);
-        expect((service as any).hasAuditAccess({ roles: ['KURUL_BASKANI'] })).toBe(true);
-        expect((service as any).hasAuditAccess({ roles: ['GOZETIM_SORUMLUSU'] })).toBe(true);
-        expect((service as any).hasAuditAccess({ roles: ['SUPER_ADMIN'] })).toBe(true);
-        expect((service as any).hasAuditAccess({ roles: ['AUDITEE'], username: 'birim1' })).toBe(false);
+    it('teftiş belgelerini teftiş kayıtlarını görebilene açar, birime ve sistem yöneticisine açmaz', () => {
+        const erisir = (rol: string) => (service as any).hasAuditAccess(rolKullanicisi(rol));
+        expect([ROL.TEFTIS_MUDURU, ROL.GOZETIM, ROL.MUFETTIS].map(erisir)).toEqual([true, true, true]);
+        expect([ROL.BIRIM, ROL.SISTEM_YONETICISI, ROL.RISK_UZMANI].map(erisir)).toEqual([false, false, false]);
     });
 });

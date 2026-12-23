@@ -1,4 +1,5 @@
 'use client';
+import { useAuth } from '@/context/AuthContext';
 import PageHeader from '@/components/ui/PageHeader';
 import { useState, useEffect, useRef } from 'react';
 import { Suspense } from 'react';
@@ -81,7 +82,10 @@ function EthicsPageContent() {
     const { setTitle, setSubtitle } = useAuditTitle();
     const { showToast } = useToast();
     const [loading, setLoading] = useState(false);
-    const [viewMode, setViewMode] = useUrlTab(['dashboard', 'list'] as const, 'dashboard');
+    // Genel bakış bütün bildirimlerin özetidir; inceleyici yalnızca kendisine atananların listesini görür.
+    const { yetkili } = useAuth();
+    const tumunuGorur = yetkili('ETHICS:VIEW_ALL');
+    const [viewMode, setViewMode] = useUrlTab(['dashboard', 'list'] as const, tumunuGorur ? 'dashboard' : 'list');
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState<string[]>([]);
     const [filterPriority, setFilterPriority] = useState<string[]>([]);
@@ -129,7 +133,7 @@ function EthicsPageContent() {
             if (showOverlay) setLoading(true);
             const [reportsData, statsData] = await Promise.all([
                 auditApi.getEthicsReports({ page: currentPage, pageSize: itemsPerPage }),
-                auditApi.getEthicsStats()
+                tumunuGorur ? auditApi.getEthicsStats() : null
             ]);
             const reportItems = reportsData?.items || (Array.isArray(reportsData) ? reportsData : []);
             setItems(reportItems);
@@ -266,17 +270,18 @@ function EthicsPageContent() {
 
             {loading && items.length === 0 && <LoadingState fullscreen message="Etik bildirimleri yükleniyor..." />}
 
-            {/* View Switcher at the top level */}
-            <div className="mb-4">
-                <SegmentedTabs
-                    tabs={[
-                        { id: 'dashboard', label: 'Genel Bakış', icon: LayoutDashboard },
-                        { id: 'list', label: 'Liste', icon: List }
-                    ]}
-                    activeTab={viewMode}
-                    onChange={(id) => setViewMode(id as 'list' | 'dashboard')}
-                />
-            </div>
+            {tumunuGorur && (
+                <div className="mb-4">
+                    <SegmentedTabs
+                        tabs={[
+                            { id: 'dashboard', label: 'Genel Bakış', icon: LayoutDashboard },
+                            { id: 'list', label: 'Liste', icon: List }
+                        ]}
+                        activeTab={viewMode}
+                        onChange={(id) => setViewMode(id as 'list' | 'dashboard')}
+                    />
+                </div>
+            )}
 
             {/* Content Area */}
             {viewMode === 'dashboard' && stats ? (
@@ -531,15 +536,12 @@ function EthicsPageContent() {
 }
 
 
-import RequireRole from '@/components/auth/RequireRole';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function EthicsPage() {
   return (
-    <RequireRole allowedRoles={['KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN', 'AUDIT_ADMIN', 'ETHICS_OFFICER', 'BOARD_CHAIRMAN', 'AUDIT_MANAGER']}>
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><LoadingState message="Sayfa Yükleniyor..." /></div>}>
-        <EthicsPageContent />
-      </Suspense>
-    </RequireRole>
+  <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><LoadingState message="Sayfa Yükleniyor..." /></div>}>
+    <EthicsPageContent />
+  </Suspense>
   );
 }

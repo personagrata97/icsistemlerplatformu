@@ -10,13 +10,13 @@ export class AdminController {
     constructor(private readonly adminService: AdminService) { }
 
     @Get('roles')
-    @RequirePermissions({ module: 'ADMIN', action: 'VIEW' })
+    @RequirePermissions('ADMIN:ROLE_MANAGE', 'ADMIN:USER_MANAGE')
     getRoles() {
         return this.adminService.getAllRoles();
     }
 
     @Post('roles')
-    @RequirePermissions({ module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('ADMIN:ROLE_MANAGE')
     createRole(
         @Body() data: { code: string; name: string; description?: string },
         @Request() req: any
@@ -25,13 +25,13 @@ export class AdminController {
     }
 
     @Get('roles/deleted')
-    @RequirePermissions({ module: 'ADMIN', action: 'VIEW' })
+    @RequirePermissions('ADMIN:ROLE_MANAGE')
     getDeletedRoles() {
         return this.adminService.getDeletedRoles();
     }
 
     @Delete('roles/:id')
-    @RequirePermissions({ module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('ADMIN:ROLE_MANAGE')
     deleteRole(
         @Param('id') id: string,
         @Body() body: { reason?: string },
@@ -41,7 +41,7 @@ export class AdminController {
     }
 
     @Post('roles/:id/restore')
-    @RequirePermissions({ module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('ADMIN:ROLE_MANAGE')
     restoreRole(
         @Param('id') id: string,
         @Request() req: any
@@ -50,7 +50,7 @@ export class AdminController {
     }
 
     @Patch('roles/:id/permissions')
-    @RequirePermissions({ module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('ADMIN:ROLE_MANAGE')
     updateRolePermissions(
         @Param('id') id: string,
         @Body() body: { permissions: { permissionId: string; scope: string }[] },
@@ -60,19 +60,19 @@ export class AdminController {
     }
 
     @Get('permissions')
-    @RequirePermissions({ module: 'ADMIN', action: 'VIEW' })
+    @RequirePermissions('ADMIN:ROLE_MANAGE')
     getPermissions() {
         return this.adminService.getAllPermissions();
     }
 
     @Get('users')
-    @RequirePermissions({ module: 'ADMIN', action: 'VIEW' })
+    @RequirePermissions('ADMIN:USER_MANAGE')
     getUsers() {
         return this.adminService.getAllUsers();
     }
 
     @Patch('users/:id/roles')
-    @RequirePermissions({ module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('ADMIN:USER_MANAGE')
     updateUserRoles(
         @Param('id') id: string,
         @Body() body: { roleIds: string[] },

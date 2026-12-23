@@ -184,10 +184,10 @@ export default function ControlDeficienciesSection() {
                     size="lg"
                     footer={
                         <div className="flex justify-between w-full">
-                            <Button variant="secondary" onClick={() => handleUpdateStatus('Aksiyonda')} isLoading={submitting}>
+                            <Button yetki="CONTROL:EDIT" variant="secondary" onClick={() => handleUpdateStatus('Aksiyonda')} isLoading={submitting}>
                                 Aksiyona Al
                             </Button>
-                            <Button variant="primary" onClick={() => handleUpdateStatus('Kapalı')} isLoading={submitting}>
+                            <Button yetki="CONTROL:DEFICIENCY_DECIDE" variant="primary" onClick={() => handleUpdateStatus('Kapalı')} isLoading={submitting}>
                                 Eksikliği Kapat
                             </Button>
                         </div>

@@ -3,7 +3,6 @@ import PageHeader from '@/components/ui/PageHeader';
 
 import React from 'react';
 import ControlDeficienciesSection from '@/components/control/ControlDeficienciesSection';
-import RequireRole from '@/components/auth/RequireRole';
 
 function ControlDeficienciesPageContent() {
     return (
@@ -16,8 +15,6 @@ function ControlDeficienciesPageContent() {
 
 export default function ControlDeficienciesPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'CONTROL_ADMIN', 'CONTROL_OFFICER', 'CONTROL_MANAGER', 'COMPLIANCE_ADMIN', 'KONTROL_UZMANI', 'KONTROL_YONETICISI', 'BIRIM_KULLANICISI', 'SUPER_ADMIN']}>
-            <ControlDeficienciesPageContent />
-        </RequireRole>
+        <ControlDeficienciesPageContent />
     );
 }

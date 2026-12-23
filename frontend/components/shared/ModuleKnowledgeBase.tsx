@@ -30,7 +30,6 @@ interface ModuleKnowledgeBaseProps {
     subtitle: string;
     tabs: KnowledgeBaseTab[];
     defaultTab?: string;
-    manageRoles: string[];
     onHeaderSync?: (title: string, subtitle: string) => void;
 }
 
@@ -39,14 +38,12 @@ export default function ModuleKnowledgeBase({
     subtitle,
     tabs,
     defaultTab,
-    manageRoles,
     onHeaderSync,
 }: ModuleKnowledgeBaseProps) {
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
+    const { yetkili } = useAuth();
 
     const [documents, setDocuments] = useState<any[]>([]);
-    const [staff, setStaff] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useUrlTab(tabs.map(t => t.id), defaultTab || tabs[0]?.id || 'MEVZUAT');
     const [searchTerm, setSearchTerm] = useState('');
@@ -64,19 +61,11 @@ export default function ModuleKnowledgeBase({
     const [pendingDocFile, setPendingDocFile] = useState<File | null>(null);
     const [pendingDocTitle, setPendingDocTitle] = useState('');
 
-    const canManageDocs =
-        hasRole('ADMIN') ||
-        hasRole('SUPER_ADMIN') ||
-        hasRole('SYSTEM_ADMIN') ||
-        manageRoles.some((r) => hasRole(r));
+    const canManageDocs = yetkili('DOCUMENT:MANAGE');
 
     useEffect(() => {
         onHeaderSync?.(title, subtitle);
     }, [title, subtitle, onHeaderSync]);
-
-    useEffect(() => {
-        loadStaff();
-    }, []);
 
     useEffect(() => {
         loadDocuments();
@@ -104,16 +93,6 @@ export default function ModuleKnowledgeBase({
             setTotalItems(0);
         } finally {
             setLoading(false);
-        }
-    };
-
-    const loadStaff = async () => {
-        try {
-            const data = await auditApi.getStaff();
-            const staffItems = data?.items || (Array.isArray(data) ? data : []);
-            setStaff(staffItems);
-        } catch {
-            // Opsiyonel filtre zenginleştirme
         }
     };
 
@@ -223,12 +202,7 @@ export default function ModuleKnowledgeBase({
     });
 
     const uploaders = Array.from(
-        new Set(
-            [
-                ...documents.map((d) => d.uploadedBy || 'Sistem'),
-                ...staff.map((s) => s.name || `${s.firstName || ''} ${s.lastName || ''}`.trim()),
-            ].filter(Boolean)
-        )
+        new Set(documents.map((d) => d.uploadedBy || 'Sistem'))
     )
         .sort()
         .map((name) => ({ value: name, label: name }));

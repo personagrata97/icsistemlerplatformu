@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
@@ -13,7 +12,6 @@ import RefreshButton from '@/components/ui/RefreshButton';
 import { formatDateTime } from '@/lib/audit-utils';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import PageHeader from '@/components/ui/PageHeader';
@@ -25,16 +23,13 @@ import ExecutiveOverview from '@/components/audit/executive/ExecutiveOverview';
 import ExecutiveTeam from '@/components/audit/executive/ExecutiveTeam';
 import EmptyState from '@/components/ui/EmptyState';
 import { useExecutiveCalculations } from '@/hooks/useExecutiveCalculations';
-import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
 
 function ExecutiveDashboardContent() {
     const router = useRouter();
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
     const [loading, setLoading] = useState(true);
-    const isExecutive = checkRole(hasRole, ROLES.EXECUTIVE);
 
     const [activeTab, setActiveTab] = useUrlTab(['overview', 'team', 'quality'] as const, 'overview');
     const [stats, setStats] = useState<any>(null);
@@ -52,21 +47,10 @@ function ExecutiveDashboardContent() {
     ];
 
     useEffect(() => {
-        if (!isExecutive) {
-            setLoading(false);
-            showToast('Bu sayfayı görüntüleme yetkiniz yok.', 'error');
-            router.push('/audit');
-            return;
-        }
         loadData();
-    }, [selectedYear, isExecutive, router]);
+    }, [selectedYear]);
 
     const loadData = async (showOverlay = true) => {
-        if (!isExecutive) {
-            setLoading(false);
-            return;
-        }
-
         if (showOverlay) setLoading(true);
         try {
             const data = await auditApi.getExecutiveStats(selectedYear);
@@ -124,10 +108,6 @@ function ExecutiveDashboardContent() {
         upcomingLeaves,
         pendingDeclarations
     } = useExecutiveCalculations(stats);
-
-    if (!isExecutive) {
-        return <AccessDenied />;
-    }
 
     if (loading) {
         return (
@@ -216,8 +196,6 @@ function ExecutiveDashboardContent() {
 
 export default function ExecutiveDashboard() {
     return (
-        <RequireRole allowedRoles={['AUDIT_MANAGER', 'KURUL_BASKANI', 'AUDIT_ADMIN', 'ADMIN', 'SUPER_ADMIN']}>
-            <ExecutiveDashboardContent />
-        </RequireRole>
+        <ExecutiveDashboardContent />
     );
 }

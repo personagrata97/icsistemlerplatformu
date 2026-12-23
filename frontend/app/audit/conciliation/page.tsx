@@ -249,14 +249,14 @@ function ConciliationPageContent() {
                     footer={
                         (selectedObjection.durum === 'BEKLEMEDE' || selectedObjection.durum === 'INCELEMEDE') ? (
                             <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-                                <Button variant="secondary" onClick={handleSaveInspectorOpinion} isLoading={submitting}>
+                                <Button yetki="AUDIT:EDIT" variant="secondary" onClick={handleSaveInspectorOpinion} isLoading={submitting}>
                                     Müfettiş Görüşü Kaydet
                                 </Button>
                                 <div className="flex items-center gap-2">
-                                    <Button variant="danger" onClick={() => handleConfirmDecision('REDDEDILDI')} isLoading={submitting}>
+                                    <Button yetki="AUDIT:FINDING_APPROVE" variant="danger" onClick={() => handleConfirmDecision('REDDEDILDI')} isLoading={submitting}>
                                         İtirazı Reddet (Bulguyu Koru)
                                     </Button>
-                                    <Button variant="primary" onClick={() => handleConfirmDecision('KABUL_EDILDI')} isLoading={submitting}>
+                                    <Button yetki="AUDIT:FINDING_APPROVE" variant="primary" onClick={() => handleConfirmDecision('KABUL_EDILDI')} isLoading={submitting}>
                                         İtirazı Kabul Et (Riski Kabul Et)
                                     </Button>
                                 </div>
@@ -314,15 +314,12 @@ function ConciliationPageContent() {
     );
 }
 
-import RequireRole from '@/components/auth/RequireRole';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function ConciliationPage() {
     return (
-        <RequireRole allowedRoles={['ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER', 'AUDIT_LEAD', 'AUDITOR', 'SUPER_ADMIN']}>
-            <Suspense fallback={<LoadingState message="Uzlaşma & Tebliğ Yükleniyor..." />}>
-                <ConciliationPageContent />
-            </Suspense>
-        </RequireRole>
+        <Suspense fallback={<LoadingState message="Uzlaşma & Tebliğ Yükleniyor..." />}>
+            <ConciliationPageContent />
+        </Suspense>
     );
 }

@@ -4,6 +4,7 @@ import { AuditLogService } from './audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { gorulebilirBulgu } from './audit-access.util';
 
 @Injectable()
 export class ConciliationService {
@@ -42,17 +43,7 @@ export class ConciliationService {
         if (filters?.durum) where.durum = filters.durum;
         if (filters?.findingId) where.findingId = filters.findingId;
 
-        if (user) {
-            const roles = user.roles?.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code) || [];
-            const isUnitOnly = (roles.includes('AUDIT_UNIT') || roles.includes('AUDIT_VIEWER')) &&
-                !roles.some((r: string) => ['ADMIN', 'SYSTEM_ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER', 'AUDIT_SUPERVISOR', 'AUDIT_INSPECTOR'].includes(r));
-            if (isUnitOnly) {
-                where.OR = [
-                    { itirazEdenId: user.id },
-                    ...(user.department ? [{ finding: { department: user.department } }] : [])
-                ];
-            }
-        }
+        if (user) where.finding = gorulebilirBulgu(user);
 
         const [items, total] = await Promise.all([
             this.prisma.findingObjection.findMany({

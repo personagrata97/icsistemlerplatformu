@@ -1,7 +1,6 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -110,7 +109,7 @@ function EuListPageContent() {
                     />
                 }
                 rightActions={
-                    <Button variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
+                    <Button yetki="SANCTION:LIST_UPDATE" variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
                         EU Senkronize Et
                     </Button>
                 }
@@ -184,8 +183,6 @@ function EuListPageContent() {
 
 export default function EuListPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <EuListPageContent />
-        </RequireRole>
+        <EuListPageContent />
     );
 }

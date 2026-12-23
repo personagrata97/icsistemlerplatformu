@@ -147,12 +147,8 @@ export class JobProgressService {
         }
 
         const requesterId = String(requester?.id || '');
-        const roles: string[] = Array.isArray(requester?.roles)
-            ? requester.roles.map((r: any) => (typeof r === 'string' ? r : r.code || r.role?.code))
-            : [];
-        const isAdmin = roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN' || r === 'SYSTEM_ADMIN');
 
-        if (state.ownerId && requesterId !== state.ownerId && !isAdmin) {
+        if (state.ownerId && requesterId !== state.ownerId) {
             throw new ForbiddenException('Bu işlem kaydını görüntüleme yetkiniz yok.');
         }
 

@@ -16,7 +16,7 @@ export class ScenarioEngineController {
      * POST /api/v1/scenario-engine/run
      */
     @Post('run')
-    @RequirePermissions({ module: 'RISK', action: 'EDIT' }, { module: 'RISK', action: 'CREATE' })
+    @RequirePermissions('RISK:CALCULATE')
     async runAllScenarios() {
         this.logger.log('Tüm senaryolar çalıştırılıyor...');
         const result = await this.scenarioService.runAllScenarios();
@@ -29,7 +29,7 @@ export class ScenarioEngineController {
      * GET /api/v1/scenario-engine/parameters/:code
      */
     @Get('parameters/:code')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getParameters(@Param('code') code: string) {
         return this.scenarioService.getScenarioParameters(code);
     }
@@ -39,7 +39,7 @@ export class ScenarioEngineController {
      * GET /api/v1/scenario-engine/summary/:code?date=2026-03-24
      */
     @Get('summary/:code')
-    @RequirePermissions({ module: 'RISK', action: 'VIEW' })
+    @RequirePermissions('RISK:VIEW')
     async getSummary(
         @Param('code') code: string,
         @Query('date') dateStr?: string

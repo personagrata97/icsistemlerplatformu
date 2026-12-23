@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect } from 'react';
@@ -174,8 +173,6 @@ function ControlsPageContent() {
 
 export default function ControlsPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <ControlsPageContent />
-        </RequireRole>
+        <ControlsPageContent />
     );
 }

@@ -1,10 +1,6 @@
-import { ROLES } from './auth-constants';
-
-const PERSONEL_ROLLERI = new Set([...ROLES.AUDITOR_ALL, ...ROLES.CONTROL_ALL, ...ROLES.RISK_ALL, ...ROLES.SANCTION_ALL, ...ROLES.EXECUTIVE]);
-
-/** Yalnızca birim rolü olan, iç sistemler personeli olmayan kullanıcı */
-export function isUnitOnlyUser(roles: string[]): boolean {
-    return roles.some(r => ROLES.UNIT.includes(r)) && !roles.some(r => PERSONEL_ROLLERI.has(r));
+/** Bütün yetkisi birimine iletilen kayıtlara yanıt vermek olan, iç sistemler personeli olmayan kullanıcı */
+export function isUnitOnlyUser(permissions: { action: string }[]): boolean {
+    return permissions.length > 0 && permissions.every(p => p.action === 'UNIT_RESPOND');
 }
 
 /** Birim kullanıcısının açtığı sayfanın portaldaki karşılığı; sayfa ona açıksa null. */

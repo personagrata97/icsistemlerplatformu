@@ -1,3 +1,5 @@
+import { ROL } from '../auth/permission-catalog';
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { FindingService } from './finding.service';
 import { PrismaService } from '../common/prisma.service';
@@ -58,7 +60,6 @@ describe('FindingService', () => {
     const mockUser = {
         id: 'u1',
         displayName: 'Test User',
-        roles: ['AUDITOR'],
         permissions: [{ module: 'AUDIT', action: 'VIEW', scope: 'OWN' }]
     };
 
@@ -83,22 +84,13 @@ describe('FindingService', () => {
         expect(service).toBeDefined();
     });
 
-    describe('isAdmin', () => {
-        it('should return true for ADMIN role string array', () => {
-            expect((service as any).isAdmin({ roles: ['ADMIN'] })).toBe(true);
-        });
-        it('should return false for AUDITOR role', () => {
-            expect((service as any).isAdmin({ roles: ['AUDITOR'] })).toBe(false);
-        });
-    });
-
     describe('getAllFindings', () => {
         it('should return findings with history for admin', async () => {
             mockPrisma.finding.findMany.mockResolvedValue([{ id: 'f1' }]);
             mockPrisma.finding.count.mockResolvedValue(1);
             mockPrisma.auditLog.findMany.mockResolvedValue([{ action: 'Test' }]);
             
-            const admin = { roles: ['ADMIN'] };
+            const admin = rolKullanicisi(ROL.TEFTIS_MUDURU);
             const result = await service.getAllFindings(admin);
             
             expect(result.items[0].history).toBeDefined();
@@ -159,7 +151,7 @@ describe('FindingService', () => {
             mockPrisma.finding.update.mockResolvedValue({ id: 'f1', status: 'Risk Kabul Edildi' });
             (fs.existsSync as jest.Mock).mockReturnValue(false);
 
-            const adminUser = { ...mockUser, roles: ['ADMIN'] };
+            const adminUser = { ...mockUser, permissions: rolKullanicisi(ROL.TEFTIS_MUDURU).permissions };
             const file = { originalname: 'risk.pdf', buffer: Buffer.from('data') };
             await service.acceptRisk('f1', 'Gerekçe', file, adminUser);
 
@@ -185,7 +177,7 @@ describe('FindingService', () => {
 
     describe('deleteFinding', () => {
         it('should soft delete finding for admin', async () => {
-            const adminUser = { ...mockUser, roles: ['ADMIN'] };
+            const adminUser = { ...mockUser, permissions: rolKullanicisi(ROL.TEFTIS_MUDURU).permissions };
             mockPrisma.finding.findUnique.mockResolvedValue({ id: 'f1', auditId: 'a1', code: 'F-1' });
             mockPrisma.finding.update.mockResolvedValue({ id: 'f1', isDeleted: true });
 

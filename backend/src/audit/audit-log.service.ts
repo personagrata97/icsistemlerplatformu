@@ -50,59 +50,6 @@ export class AuditLogService {
         return buildPaginatedResponse(items, total, page, pageSize);
     }
 
-    async getNotifications(params?: PaginationParams) {
-        const { page, pageSize, skip, take } = parsePaginationParams(params);
-        try {
-            const [logs, total] = await Promise.all([
-                this.prisma.auditLog.findMany({
-                    orderBy: { date: 'desc' },
-                    skip,
-                    take
-                }),
-                this.prisma.auditLog.count()
-            ]);
-
-            const categoryMap: { [key: string]: string } = {
-                'STAFF': 'PERSONEL',
-                'AUTH': 'GİRİŞ',
-                'AUDIT': 'DENETİM',
-                'GENERAL': 'GENEL',
-                'FINDING': 'BULGU',
-                'REPORT': 'RAPOR',
-                'ETHICS': 'ETİK',
-                'SYSTEM': 'SİSTEM'
-            };
-
-            const actionMap: { [key: string]: string } = {
-                'ETHICS_VIEWED': 'Etik Bildirim İncelendi',
-                'LOGIN_SUCCESS': 'Sisteme Giriş Başarılı',
-                'LOGIN_FAILURE': 'Hatalı Giriş Denemesi',
-                'STAFF_CREATED': 'Yeni Personel Eklendi',
-                'STAFF_UPDATED': 'Personel Güncellendi',
-                'STAFF_DELETED': 'Personel Silindi',
-                'AUDIT_CREATED': 'Yeni Denetim Başlatıldı',
-                'AUDIT_UPDATED': 'Denetim Güncellendi'
-            };
-
-            const items = logs.map(log => ({
-                id: log.id.toString(),
-                title: actionMap[log.action || ''] || log.action || 'Sistem Aksiyonu',
-                description: log.details || `${log.user} tarafından ${categoryMap[log.targetType?.toUpperCase()] || log.targetType} üzerinde işlem yapıldı.`,
-                type: (log.action?.includes('SİL') || log.action?.includes('DELETE') || log.action?.includes('FAILURE')) ? 'warning' : 
-                      (log.action?.includes('GÜNCELLE') || log.action?.includes('UPDATE') || log.action?.includes('VIEWED')) ? 'info' : 'success',
-                time: log.date,
-                date: log.date ? log.date.toISOString().split('T')[0] : '',
-                isRead: false,
-                category: categoryMap[log.targetType?.toUpperCase()] || log.targetType || 'GENEL'
-            }));
-
-            return buildPaginatedResponse(items, total, page, pageSize);
-        } catch (e) {
-            this.logger.error('Bildirimler alınamadı', e);
-            return buildPaginatedResponse([], 0, page, pageSize);
-        }
-    }
-
     /**
      * Immutable Audit Log: Zincirleme SHA-256 hash ile değiştirme tespiti.
      * Hash hesaplama PrismaService WORM middleware tarafından otomatik yapılır.

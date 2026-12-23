@@ -23,7 +23,7 @@ export class QualityController {
     // ==================== METRICS ====================
 
     @Get('metrics')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getMetrics(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -40,25 +40,25 @@ export class QualityController {
     }
 
     @Get('metrics/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getMetric(@Param('id') id: string) {
         return this.qualityService.getMetricById(id);
     }
 
     @Post('metrics')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     createMetric(@Body() data: any, @Request() req: any) {
         return this.qualityService.createMetric(data, req.user);
     }
 
     @Put('metrics/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     updateMetric(@Param('id') id: string, @Body() data: any, @Request() req: any) {
         return this.qualityService.updateMetric(id, data, req.user);
     }
 
     @Delete('metrics/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     deleteMetric(@Param('id') id: string, @Request() req: any) {
         return this.qualityService.deleteMetric(id, req.user);
     }
@@ -66,7 +66,7 @@ export class QualityController {
     // ==================== ASSESSMENTS ====================
 
     @Get('assessments')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getAssessments(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -83,25 +83,25 @@ export class QualityController {
     }
 
     @Get('assessments/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getAssessment(@Param('id') id: string) {
         return this.qualityService.getAssessmentById(id);
     }
 
     @Post('assessments')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     createAssessment(@Body() data: any, @Request() req: any) {
         return this.qualityService.createAssessment(data, req.user);
     }
 
     @Put('assessments/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     updateAssessment(@Param('id') id: string, @Body() data: any, @Request() req: any) {
         return this.qualityService.updateAssessment(id, data, req.user);
     }
 
     @Delete('assessments/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     deleteAssessment(@Param('id') id: string, @Request() req: any) {
         return this.qualityService.deleteAssessment(id, req.user);
     }
@@ -109,7 +109,7 @@ export class QualityController {
     // ==================== ACTIONS ====================
 
     @Get('actions')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getActions(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -127,25 +127,25 @@ export class QualityController {
     }
 
     @Get('actions/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getAction(@Param('id') id: string) {
         return this.qualityService.getActionById(id);
     }
 
     @Post('actions')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     createAction(@Body() data: any, @Request() req: any) {
         return this.qualityService.createAction(data, req.user);
     }
 
     @Put('actions/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     updateAction(@Param('id') id: string, @Body() data: any, @Request() req: any) {
         return this.qualityService.updateAction(id, data, req.user);
     }
 
     @Delete('actions/:id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     deleteAction(@Param('id') id: string, @Request() req: any) {
         return this.qualityService.deleteAction(id, req.user);
     }
@@ -153,13 +153,13 @@ export class QualityController {
     // ==================== STATS ====================
 
     @Get('stats')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getStats() {
         return this.qualityService.getStats();
     }
 
     @Get('auto-metrics')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     calculateAutoMetrics() {
         return this.qualityService.calculateAutoMetrics();
     }
@@ -167,43 +167,43 @@ export class QualityController {
     // ==================== QUALITY REVIEWS ====================
 
     @Get('checklist-templates')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getChecklistTemplates() {
         return this.qualityService.getChecklistTemplates();
     }
 
     @Get('reviews')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getReviewsByAudit(@Query('auditId') auditId?: string) {
         return this.qualityService.getReviewsByAudit(auditId);
     }
 
     @Post('reviews')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     createReview(@Body() body: { auditId: string, tur: string }, @Request() req: any) {
         return this.qualityService.createReview(body, req.user);
     }
 
     @Post('reviews/create-from-checklist')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     createFromChecklist(@Body() body: { auditId: string, tur: string }, @Request() req: any) {
         return this.qualityService.createFromChecklist(body.auditId, body, req.user);
     }
 
     @Post('reviews/:reviewId/items')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     addReviewItem(@Param('reviewId') reviewId: string, @Body() body: any, @Request() req: any) {
         return this.qualityService.addReviewItem(reviewId, body, req.user);
     }
 
     @Put('review-items/:itemId')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     updateReviewItem(@Param('itemId') itemId: string, @Body() body: any, @Request() req: any) {
         return this.qualityService.updateReviewItem(itemId, body, req.user);
     }
 
     @Post('reviews/:reviewId/complete')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     completeReview(@Param('reviewId') reviewId: string, @Body() body: { genelSonuc: string, ozet?: string }, @Request() req: any) {
         return this.qualityService.completeReview(reviewId, body, req.user);
     }
@@ -211,13 +211,13 @@ export class QualityController {
     // ==================== IIA GIAS 2024 ====================
 
     @Post('seed-gias-2024')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' }, { module: 'AUDIT', action: 'MANAGE' })
+    @RequirePermissions('AUDIT:QUALITY_MANAGE')
     seedGias2024(@Request() req: any) {
         return this.qualityService.seedGias2024Checklist(req.user);
     }
 
     @Get('annual-assurance')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getAnnualAssurance(@Query('year') year?: string) {
         return this.qualityService.getAnnualAssuranceSummary(year ? parseInt(year, 10) : undefined);
     }

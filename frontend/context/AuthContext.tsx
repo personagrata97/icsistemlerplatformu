@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { useRouter, usePathname } from 'next/navigation';
 import ConfirmModal from '@/components/ConfirmModal';
 import { authEvents } from '@/lib/auth-events';
+import type { YetkiKodu } from '@/lib/permission-codes';
 
 export interface UserPermission {
     module: string;
@@ -17,6 +18,7 @@ export interface User {
     email: string | null;
     department: string | null;
     roles: string[];
+    roleNames: string[];
     permissions: UserPermission[];
 }
 
@@ -26,10 +28,9 @@ interface AuthContextType {
     logout: () => void;
     isAuthenticated: boolean;
     isLoading: boolean;
-    hasPermission: (module: string, action: string) => boolean;
-    hasRole: (role: string) => boolean;
+    /** Kullanıcı sayılan yetkilerden en az birine sahip mi? */
+    yetkili: (...kodlar: YetkiKodu[]) => boolean;
     refreshAccessToken: () => Promise<boolean>;
-    setRoles?: (roles: string[]) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -51,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (storedUser && storedAccessToken) {
             try {
                 const parsedUser = JSON.parse(storedUser);
-                if (parsedUser && Array.isArray(parsedUser.roles) && parsedUser.username) {
+                if (parsedUser && Array.isArray(parsedUser.permissions) && parsedUser.username) {
                     setUser(parsedUser);
                     fetch(`${API_URL}/auth/me`, {
                         headers: { Authorization: `Bearer ${storedAccessToken}` },
@@ -317,73 +318,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
     }, [refreshAccessToken, router]);
 
-    // Yetki kontrol fonksiyonları
-    const hasPermission = useCallback((module: string, action: string): boolean => {
-        if (!user) return false;
-
-        // GOD MODE: Admins bypass permission checks
-        const normalizedRoles = (user.roles || []).map(r => r.toUpperCase());
-        if (normalizedRoles.includes('ADMIN') || normalizedRoles.includes('SYSTEM_ADMIN')) {
-            return true;
-        }
-
-        if (!user.permissions) return false;
-
-        return user.permissions.some(p =>
-            (p.module === module || p.module === 'ALL') &&
-            (p.action === action || p.action === 'ALL')
-        );
-    }, [user]);
-
-    const hasRole = useCallback((role: string): boolean => {
-        if (!user || !user.roles) return false;
-        
-        const normalizedRoles = user.roles.map(r => r.toUpperCase());
-        const targetRole = role.toUpperCase();
-
-        // Kısıtlayıcı birim/izleyici rollerinde ADMIN'in yanlışlıkla "sadece denetlenen birim" (isUnit=true) sayılmasını engelle
-        const UNIT_RESTRICTED_ROLES = new Set([
-            'AUDIT_UNIT',
-            'AUDIT_VIEWER',
-            'AUDITEE',
-            'BIRIM_KULLANICISI',
-            'DENETLENEN BIRIM',
-            'DENETLENEN BİRİM',
-            'UNIT_USER',
-        ]);
-
-        // GOD MODE: Admins have all privileged/module roles, but are NOT restricted unit-only users
-        if (normalizedRoles.includes('ADMIN') || normalizedRoles.includes('SYSTEM_ADMIN') || normalizedRoles.includes('SUPER_ADMIN')) {
-            if (!UNIT_RESTRICTED_ROLES.has(targetRole)) {
-                return true;
-            }
-        }
-        
-        // DevMode Role Mapping (yalnızca Teftiş rolleri — genel MÜDÜR eşlemesi kaldırıldı)
-        if (normalizedRoles.includes('GOZETMEN') || normalizedRoles.includes('GÖZETMEN')) {
-            normalizedRoles.push('AUDIT_SUPERVISOR');
-        }
-        if (normalizedRoles.includes('MUFETTIS') || normalizedRoles.includes('MÜFETTİŞ')) {
-            normalizedRoles.push('AUDITOR');
-        }
-        if (normalizedRoles.includes('TEFTIS_KURULU_MUDURU') || normalizedRoles.includes('KURUL_BASKANI')) {
-            normalizedRoles.push('AUDIT_MANAGER');
-        }
-        if (normalizedRoles.includes('CAE')) {
-            normalizedRoles.push('AUDIT_MANAGER');
-        }
-
-        return normalizedRoles.includes(targetRole);
-    }, [user]);
-
-    const setRoles = process.env.NODE_ENV === 'development'
-        ? (newRoles: string[]) => {
-            if (!user) return;
-            const updatedUser = { ...user, roles: newRoles };
-            setUser(updatedUser);
-            localStorage.setItem('user', JSON.stringify(updatedUser));
-        }
-        : undefined;
+    const yetkili = useCallback((...kodlar: YetkiKodu[]): boolean =>
+        Boolean(user?.permissions?.some(p => kodlar.includes(`${p.module}:${p.action}` as YetkiKodu))), [user]);
 
     const formatCountdown = (seconds: number) => {
         const m = Math.floor(seconds / 60);
@@ -398,10 +334,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             logout,
             isAuthenticated: !!user,
             isLoading,
-            hasPermission,
-            hasRole,
+            yetkili,
             refreshAccessToken,
-            setRoles
         }}>
             {children}
 
@@ -426,6 +360,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             )}
         </AuthContext.Provider>
     );
+}
+
+const yetkisiz = () => false;
+
+/** Ortak bileşenler için: oturum bilgisi yoksa hiçbir yetki verilmemiş sayılır. */
+export function useYetki(): AuthContextType['yetkili'] {
+    return useContext(AuthContext)?.yetkili ?? yetkisiz;
 }
 
 export function useAuth() {

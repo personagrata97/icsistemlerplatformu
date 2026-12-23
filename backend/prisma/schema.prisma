@@ -1223,6 +1223,7 @@ model Role {
   isDeleted   Boolean          @default(false)
   deletedAt   DateTime?
   deletedBy   String?
+  deleteReason String?
   createdAt   DateTime         @default(now())
   permissions RolePermission[]
   users       UserRole[]

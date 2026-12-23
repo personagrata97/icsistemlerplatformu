@@ -7,6 +7,7 @@ import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { buildContentDisposition } from '../common/file-disposition.util';
 import * as path from 'path';
+import { yetkiliMi } from '../auth/permission.util';
 
 @Controller('audit/workpapers')
 @UseGuards(JwtAuthGuard, PermissionsGuard, IndependenceGuard)
@@ -14,7 +15,7 @@ export class WorkpaperController {
     constructor(private service: WorkpaperService) { }
 
     @Get(':auditId')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async getWorkpapers(
         @Param('auditId') auditId: string,
         @Query('page') page?: string,
@@ -31,7 +32,7 @@ export class WorkpaperController {
     }
 
     @Post(':auditId')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:CREATE')
     @UseInterceptors(FileInterceptor('file', {
         limits: { fileSize: 50 * 1024 * 1024 },
         fileFilter: (req: any, file: any, callback: any) => {
@@ -50,13 +51,13 @@ export class WorkpaperController {
     }
 
     @Get(':id/history')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async getHistory(@Param('id') id: string) {
         return this.service.getWorkpaperHistory(id);
     }
 
     @Put(':id/file')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     @UseInterceptors(FileInterceptor('file', {
         limits: { fileSize: 50 * 1024 * 1024 },
         fileFilter: (req: any, file: any, callback: any) => {
@@ -72,7 +73,7 @@ export class WorkpaperController {
     }
 
     @Post(':auditId/from-template/:templateId')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:CREATE')
     async createFromTemplate(
         @Param('auditId') auditId: string,
         @Param('templateId') templateId: string,
@@ -83,53 +84,49 @@ export class WorkpaperController {
 
     // Çalışma Kağıdı Kilitleme (Check-out)
     @Put(':id/lock')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     async lock(@Param('id') id: string, @Request() req) {
         return this.service.lockWorkpaper(id, req.user.userId);
     }
 
     // Çalışma Kağıdı Kilit Kaldırma (Check-in)
     @Put(':id/unlock')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     async unlock(@Param('id') id: string, @Request() req) {
-        const isAdmin = req.user.roles?.some((r: any) => {
-            const code = typeof r === 'string' ? r : r.code || r.role?.code;
-            return code === 'ADMIN' || code === 'AUDIT_MANAGER';
-        }) || false;
-        return this.service.unlockWorkpaper(id, req.user.userId, isAdmin);
+        return this.service.unlockWorkpaper(id, req.user.userId, yetkiliMi(req.user, 'AUDIT:FINDING_SUPERVISE'));
     }
 
     // Gözden Geçirme Onayı (Sign-off)
     @Put(':id/sign-off')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     async signOff(@Param('id') id: string, @Request() req: any) {
         return this.service.signOffWorkpaper(id, req.user.id || req.user.userId, 'REVIEWER', req.user);
     }
 
     // Süpervizör Onayı (Supervisor Approve)
     @Put(':id/supervisor-approve')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT')
     async supervisorApprove(@Param('id') id: string, @Request() req: any) {
         return this.service.signOffWorkpaper(id, req.user.id || req.user.userId, 'SUPERVISOR', req.user);
     }
 
     // Revizyon Talebi (Geri Gönder)
     @Put(':id/revision')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT')
     async requestRevision(@Param('id') id: string, @Body() body: { revisionNotes: string }, @Request() req: any) {
         return this.service.requestRevision(id, req.user.id || req.user.userId, body.revisionNotes, req.user);
     }
 
     // Silme (Korumalı)
     @Delete(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     async delete(@Param('id') id: string, @Request() req) {
         return this.service.deleteWorkpaper(id, req.user.userId);
     }
 
     // Güvenli İndirme
     @Get(':id/download')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     async download(@Param('id') id: string, @Request() req: any, @Res() res: any) {
         const wp = await this.service.getWorkpaperById(id);
         if (!wp) throw new Error('Çalışma kağıdı bulunamadı');

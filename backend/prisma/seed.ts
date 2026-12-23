@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { ROL } from '../src/auth/permission-catalog';
+import { yetkileriEsitle } from '../src/auth/permission-sync';
 import { demoBirimVerisi } from './demo-birim';
 
 const prisma = new PrismaClient();
@@ -33,159 +35,8 @@ async function main() {
     // ============================================
 
     console.log('🔐 Yetkiler oluşturuluyor...');
-    const modules = ['RISK', 'AUDIT', 'SANCTION', 'COMPLIANCE', 'CONTROL', 'ADMIN'];
-    const actions = ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'APPROVE', 'EXPORT', 'MANAGE'];
-
-    const permissions: { module: string; action: string; description: string }[] = [];
-    for (const module of modules) {
-        for (const action of actions) {
-            permissions.push({
-                module,
-                action,
-                description: `${module} modülünde ${action} yetkisi`,
-            });
-        }
-    }
-    // ALL yetkisi (admin için)
-    permissions.push({ module: 'ALL', action: 'ALL', description: 'Tüm modüllerde tüm yetkiler' });
-
-    await prisma.permission.createMany({ data: permissions });
-    const allPermissions = await prisma.permission.findMany();
-
-    console.log('👤 Roller oluşturuluyor...');
-    const roles = await Promise.all([
-        prisma.role.create({
-            data: {
-                code: 'ADMIN',
-                name: 'Sistem Yöneticisi',
-                description: 'Tüm modüllere tam erişim',
-                isSystem: true,
-            },
-        }),
-        prisma.role.create({
-            data: {
-                code: 'RISK_ADMIN',
-                name: 'Risk Yöneticisi',
-                description: 'Risk modülüne tam erişim',
-                isSystem: true,
-            },
-        }),
-        prisma.role.create({
-            data: {
-                code: 'RISK_VIEWER',
-                name: 'Risk Görüntüleyici',
-                description: 'Risk modülünde sadece görüntüleme',
-                isSystem: true,
-            },
-        }),
-        prisma.role.create({
-            data: {
-                code: 'AUDIT_ADMIN',
-                name: 'Denetim Yöneticisi',
-                description: 'Denetim modülüne tam erişim',
-                isSystem: true,
-            },
-        }),
-        prisma.role.create({
-            data: {
-                code: 'AUDIT_INSPECTOR',
-                name: 'Müfettiş',
-                description: 'Denetim yapabilir, bulgu ekleyebilir',
-                isSystem: true,
-            },
-        }),
-        prisma.role.create({
-            data: {
-                code: 'AUDIT_UNIT',
-                name: 'Birim Kullanıcısı',
-                description: 'Kendi birimine ait denetimleri görüntüleyebilir',
-                isSystem: true,
-            },
-        }),
-        prisma.role.create({
-            data: {
-                code: 'SANCTION_ADMIN',
-                name: 'Yaptırım Tarama Yöneticisi',
-                description: 'Yaptırım tarama modülüne tam erişim',
-                isSystem: true,
-            },
-        }),
-        prisma.role.create({
-            data: {
-                code: 'COMPLIANCE_ADMIN',
-                name: 'Uyum Yöneticisi',
-                description: 'Uyum modülüne tam erişim',
-                isSystem: true,
-            },
-        }),
-    ]);
-
-    // Rol-yetki eşleştirmesi
-    console.log('🔗 Rol-yetki eşleştirmesi yapılıyor...');
-    const rolePermissionData: { roleId: string; permissionId: string; scope?: string }[] = [];
-
-    // ADMIN: ALL:ALL
-    const adminRole = roles.find(r => r.code === 'ADMIN')!;
-    const allAllPerm = allPermissions.find(p => p.module === 'ALL' && p.action === 'ALL')!;
-    rolePermissionData.push({ roleId: adminRole.id, permissionId: allAllPerm.id });
-
-    // RISK_ADMIN: RISK:*
-    const riskAdminRole = roles.find(r => r.code === 'RISK_ADMIN')!;
-    allPermissions.filter(p => p.module === 'RISK').forEach(p => {
-        rolePermissionData.push({ roleId: riskAdminRole.id, permissionId: p.id });
-    });
-
-    // RISK_VIEWER: RISK:VIEW
-    const riskViewerRole = roles.find(r => r.code === 'RISK_VIEWER')!;
-    const riskViewPerm = allPermissions.find(p => p.module === 'RISK' && p.action === 'VIEW')!;
-    rolePermissionData.push({ roleId: riskViewerRole.id, permissionId: riskViewPerm.id });
-
-    // AUDIT_ADMIN: AUDIT:*
-    const auditAdminRole = roles.find(r => r.code === 'AUDIT_ADMIN')!;
-    allPermissions.filter(p => p.module === 'AUDIT').forEach(p => {
-        rolePermissionData.push({ roleId: auditAdminRole.id, permissionId: p.id });
-    });
-
-    // AUDIT_INSPECTOR: AUDIT:VIEW (OWN), CREATE (ALL), EDIT (ALL)
-    const auditInspectorRole = roles.find(r => r.code === 'AUDIT_INSPECTOR')!;
-    const auditViewPermForInspector = allPermissions.find(p => p.module === 'AUDIT' && p.action === 'VIEW')!;
-    rolePermissionData.push({
-        roleId: auditInspectorRole.id,
-        permissionId: auditViewPermForInspector.id,
-        scope: 'OWN' // Sadece kendi bulgularını görebilir
-    });
-
-    ['CREATE', 'EDIT'].forEach(action => {
-        const perm = allPermissions.find(p => p.module === 'AUDIT' && p.action === action)!;
-        rolePermissionData.push({
-            roleId: auditInspectorRole.id,
-            permissionId: perm.id,
-            scope: 'ALL' // Tüm denetimlerde çalışabilir
-        });
-    });
-
-    // AUDIT_UNIT: AUDIT:VIEW (DEPARTMENT)
-    const auditUnitRole = roles.find(r => r.code === 'AUDIT_UNIT')!;
-    const auditViewPerm = allPermissions.find(p => p.module === 'AUDIT' && p.action === 'VIEW')!;
-    rolePermissionData.push({
-        roleId: auditUnitRole.id,
-        permissionId: auditViewPerm.id,
-        scope: 'DEPARTMENT' // Sadece kendi birimine ait kayıtları gör
-    });
-
-    // SANCTION_ADMIN: SANCTION:*
-    const sanctionAdminRole = roles.find(r => r.code === 'SANCTION_ADMIN')!;
-    allPermissions.filter(p => p.module === 'SANCTION').forEach(p => {
-        rolePermissionData.push({ roleId: sanctionAdminRole.id, permissionId: p.id });
-    });
-
-    // COMPLIANCE_ADMIN: COMPLIANCE:* + CONTROL:*
-    const complianceAdminRole = roles.find(r => r.code === 'COMPLIANCE_ADMIN')!;
-    allPermissions.filter(p => p.module === 'COMPLIANCE' || p.module === 'CONTROL').forEach(p => {
-        rolePermissionData.push({ roleId: complianceAdminRole.id, permissionId: p.id });
-    });
-
-    await prisma.rolePermission.createMany({ data: rolePermissionData });
+    await yetkileriEsitle(prisma);
+    const rolId = async (kod: string) => ({ roleId: (await prisma.role.findUniqueOrThrow({ where: { code: kod } })).id });
 
     // Kullanıcılar
     console.log('👥 Kullanıcılar oluşturuluyor...');
@@ -201,12 +52,11 @@ async function main() {
             isActive: true,
             isAdUser: false,
             roles: {
-                create: { roleId: adminRole.id },
+                create: await rolId(ROL.SISTEM_YONETICISI),
             },
             registerNumber: '1000',
-            title: 'Başmüfettiş',
+            title: 'Bilgi Teknolojileri Uzmanı',
             jobStartDate: '2020-01-01',
-            certifications: JSON.stringify(['CISA', 'CRISC']),
             phoneNumber: '05321234567',
         },
     });
@@ -221,7 +71,7 @@ async function main() {
             isActive: true,
             isAdUser: false,
             roles: {
-                create: { roleId: adminRole.id },
+                create: await rolId(ROL.TEFTIS_MUDURU),
             },
             registerNumber: '1001',
             title: 'Teftiş Kurulu Müdürü',
@@ -246,7 +96,7 @@ async function main() {
             certifications: JSON.stringify(['CIA', 'CISA']),
             phoneNumber: '05551234567',
             roles: {
-                create: { roleId: auditInspectorRole.id },
+                create: await rolId(ROL.MUFETTIS),
             },
         },
     });
@@ -266,7 +116,7 @@ async function main() {
             certifications: JSON.stringify(['CRMA', 'CISA']),
             phoneNumber: '05551234568',
             roles: {
-                create: { roleId: auditAdminRole.id },
+                create: await rolId(ROL.GOZETIM),
             },
         },
     });
@@ -281,7 +131,7 @@ async function main() {
             isActive: true,
             isAdUser: false,
             roles: {
-                create: { roleId: riskAdminRole.id },
+                create: await rolId(ROL.RISK_YONETICISI),
             },
         },
     });
@@ -296,7 +146,7 @@ async function main() {
             isActive: true,
             isAdUser: false,
             roles: {
-                create: { roleId: complianceAdminRole.id },
+                create: [await rolId(ROL.IC_KONTROL_YONETICISI), await rolId(ROL.UYUM_GOREVLISI)],
             },
         },
     });

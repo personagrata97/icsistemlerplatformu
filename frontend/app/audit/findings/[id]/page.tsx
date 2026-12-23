@@ -3,7 +3,6 @@ import PageHeader from '@/components/ui/PageHeader';
 import FormTextarea from '@/components/ui/FormTextarea';
 import DatePicker from '@/components/ui/DatePicker';
 import { FileUpload } from '@/components/ui/FileUpload';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import { useState, useEffect } from 'react';
@@ -26,7 +25,6 @@ import { useToast } from '@/components/Toast';
 import { getStatusColor, getRiskColor, getRiskBadgeClass, formatDate, exportMutabakatFormuPDF } from '@/lib/audit-utils';
 import { getAvailableTransitions } from '@/lib/audit-workflow';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatusBadge from '@/components/ui/StatusBadge';
 import StructuredText from '@/components/ui/StructuredText';
@@ -117,7 +115,7 @@ function FindingDetailPageContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { showToast } = useToast();
-    const { user, hasRole } = useAuth();
+    const { user, yetkili } = useAuth();
 
     // Determine back URL
     const backUrl = searchParams.get('from') || '/audit/findings';
@@ -482,18 +480,8 @@ function FindingDetailPageContent() {
     const getTransitions = () => {
         if (!finding) return [];
         
-        // Dynamic workflow role calculation based on AuthContext roles
-        const getUserWorkflowRole = () => {
-            if (checkRole(hasRole, ROLES.ADMIN)) return 'Sistem Yöneticisi';
-            if (checkRole(hasRole, ROLES.FINDING_MANAGER)) return 'Teftiş Kurulu Müdürü';
-            if (checkRole(hasRole, ROLES.FINDING_SUPERVISOR)) return 'Gözetim Sorumlusu';
-            if (checkRole(hasRole, ROLES.UNIT)) return 'Birim Yöneticisi';
-            return 'Müfettiş';
-        };
-        
-        const userRole = getUserWorkflowRole();
-        const hasSupervisor = !!audit?.supervisorId;
-        return getAvailableTransitions(finding.status, userRole as any, hasSupervisor);
+        const kendiBulgusu = [(finding as any).createdById, (finding as any).assignedUserId].includes(user?.id);
+        return getAvailableTransitions(finding.status, yetkili, !!audit?.supervisorId, kendiBulgusu);
     };
 
     if (loading) {
@@ -594,8 +582,8 @@ function FindingDetailPageContent() {
                                     Mevzuat ve Risk Analizi
                                 </Button>
                                 <TableActions items={[
-                                    { label: 'Düzenle', icon: Edit2, onClick: () => setIsEditing(true) },
-                                    { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: handleDelete }
+                                    { yetki: 'AUDIT:EDIT', label: 'Düzenle', icon: Edit2, onClick: () => setIsEditing(true) },
+                                    { yetki: 'AUDIT:DELETE', label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: handleDelete }
                                 ]} />
                             </>
                         )}
@@ -845,7 +833,7 @@ function FindingDetailPageContent() {
                             icon={<Paperclip size={16} />}
                             compact
                             actions={
-                                <Button variant="primary" size="sm" onClick={() => setShowAttachmentModal(true)} leftIcon={<Plus size={16} />}>
+                                <Button yetki="AUDIT:EDIT" variant="primary" size="sm" onClick={() => setShowAttachmentModal(true)} leftIcon={<Plus size={16} />}>
                                     Yeni Dosya
                                 </Button>
                             }
@@ -867,7 +855,7 @@ function FindingDetailPageContent() {
                                                 <TableActions items={
                                                     [
                                                             { label: 'İndir', icon: Download, onClick: () => handleDownloadAttachment(att) },
-                                                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteAttachment(att) }
+                                                            { yetki: 'AUDIT:EDIT', label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteAttachment(att) }
                                                         ]
                                                 } />
                                             </div>
@@ -1111,8 +1099,6 @@ function FindingDetailPageContent() {
 
 export default function FindingDetailPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'BIRIM_KULLANICISI', 'ADMIN', 'SUPER_ADMIN']}>
-            <FindingDetailPageContent />
-        </RequireRole>
+        <FindingDetailPageContent />
     );
 }

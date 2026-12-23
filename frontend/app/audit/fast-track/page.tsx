@@ -1,7 +1,6 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
 import SectionHeader from '@/components/ui/SectionHeader';
-import RequireRole from '@/components/auth/RequireRole';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import DatePicker from '@/components/ui/DatePicker';
@@ -654,10 +653,8 @@ function FastTrackPageContent() {
 
 export default function FastTrackPage() {
   return (
-    <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><LoadingState message="Sayfa Yükleniyor..." /></div>}>
-        <FastTrackPageContent />
-      </Suspense>
-    </RequireRole>
+  <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><LoadingState message="Sayfa Yükleniyor..." /></div>}>
+    <FastTrackPageContent />
+  </Suspense>
   );
 }

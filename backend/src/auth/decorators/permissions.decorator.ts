@@ -1,16 +1,11 @@
 import { SetMetadata } from '@nestjs/common';
+import { YetkiKodu } from '../permission-catalog';
 
 export const PERMISSIONS_KEY = 'permissions';
+export const OTURUM_YETERLI_KEY = 'oturumYeterli';
 
-export interface PermissionRequirement {
-    module: string;
-    action: string;
-}
+/** Ucu kullanabilmek için sayılan yetkilerden biri gerekir. Örnek: @RequirePermissions('AUDIT:VIEW') */
+export const RequirePermissions = (...yetkiler: [YetkiKodu, ...YetkiKodu[]]) => SetMetadata(PERMISSIONS_KEY, yetkiler);
 
-/**
- * Decorator to specify required permissions for a route
- * Usage: @RequirePermissions({ module: 'AUDIT', action: 'CREATE' })
- * Or multiple: @RequirePermissions({ module: 'AUDIT', action: 'CREATE' }, { module: 'AUDIT', action: 'EDIT' })
- */
-export const RequirePermissions = (...permissions: PermissionRequirement[]) =>
-    SetMetadata(PERMISSIONS_KEY, permissions);
+/** Yetki aramadan oturum açmış herkese açık uç (kendi profili, bildirimleri, ortak tanım listeleri). */
+export const OturumYeterli = () => SetMetadata(OTURUM_YETERLI_KEY, true);

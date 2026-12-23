@@ -16,7 +16,6 @@ import { auditApi } from '@/lib/audit-api';
 import { INVESTIGATION_DISCIPLINARY_OPTIONS, getAuditCode, formatDate } from '@/lib/audit-utils';
 import { ORG } from '@/lib/org-config';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import Tooltip from '@/components/ui/Tooltip';
 import SectionHeader from '@/components/ui/SectionHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
@@ -50,9 +49,8 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
     allStaff = []
 }) => {
     const { showToast } = useToast();
-    const { hasRole } = useAuth();
-    const isAuditor = checkRole(hasRole, ROLES.AUDITOR_ALL);
-    const isLocked = !isAuditor || ['Tamamlandı', 'Raporlandı', 'Onaylandı', 'Kapalı', 'Arşivlendi', 'İptal'].includes(status);
+    const { yetkili } = useAuth();
+    const isLocked = !yetkili('AUDIT:EDIT') || ['Tamamlandı', 'Raporlandı', 'Onaylandı', 'Kapalı', 'Arşivlendi', 'İptal'].includes(status);
     const [activeTab, setActiveTab] = useState<'metadata' | 'editor' | 'preview'>('metadata');
     
     // Editor State (Drafts)

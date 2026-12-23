@@ -7,6 +7,10 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { Reflector } from '@nestjs/core';
+import { PERMISSIONS_KEY } from '../auth/decorators/permissions.decorator';
+import { YetkiKodu } from '../auth/permission-catalog';
+import { yetkiliMi } from '../auth/permission.util';
 
 const ALWAYS_STRIP_FIELDS = new Set(['passwordHash', 'password']);
 
@@ -33,40 +37,22 @@ const SENSITIVE_PII_FIELDS = new Set([
 
 @Injectable()
 export class DataMaskingInterceptor implements NestInterceptor {
+    constructor(private reflector: Reflector) { }
+
     intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
         const request = context.switchToHttp().getRequest();
         const user = request.user;
+        const acik = this.maskesizGorebilir(context, user);
 
         return next.handle().pipe(
             map((data) => {
                 if (!data || data instanceof StreamableFile || Buffer.isBuffer(data)) return data;
 
-                // 1. Yetkili veya modül uzman/yönetici rollerinden birine sahipse KVKK maskelemesi yapma (ancak passwordHash her zaman temizlenir)
-                const privilegedRoles = [
-                    'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN',
-                    'AUDIT_ADMIN', 'AUDIT_MANAGER', 'AUDIT_SUPERVISOR', 'AUDIT_INSPECTOR',
-                    'RISK_ADMIN', 'RISK_MANAGER', 'RISK_ANALYST',
-                    'CONTROL_ADMIN', 'CONTROL_MANAGER', 'CONTROL_OFFICER',
-                    'COMPLIANCE_ADMIN', 'SANCTION_ADMIN',
-                    'MANAGER', 'YÖNETİCİ', 'SUPERVISOR', 'DENETİM_MÜDÜRÜ',
-                    'KURUL_BASKANI', 'GOZETIM_SORUMLUSU', 'MUFETTIS',
-                ];
-
-                let hasPrivilege = false;
-                if (user && user.roles && Array.isArray(user.roles)) {
-                    hasPrivilege = user.roles.some((r: any) => {
-                        const code = typeof r === 'string' ? r : r?.code || r?.role?.code || '';
-                        return privilegedRoles.includes(code.toUpperCase()) || privilegedRoles.includes(code.toLocaleUpperCase('tr-TR'));
-                    });
-                } else if (user && user.role) {
-                    hasPrivilege = privilegedRoles.includes(String(user.role).toUpperCase());
-                }
-
-                if (hasPrivilege) {
+                if (acik) {
                     return this.stripForbiddenFieldsOnly(data);
                 }
 
-                // 2. Kullanıcı kendi verisini görüyorsa PII maskeleme YAPMA
+                // Kullanıcı kendi verisini görüyorsa PII maskeleme YAPMA
                 if (user && !Array.isArray(data) && typeof data === 'object' && !(data instanceof Date)) {
                     const dataId = data.id || data.userId || data.staffId;
                     if (dataId && dataId === user.id) {
@@ -74,10 +60,21 @@ export class DataMaskingInterceptor implements NestInterceptor {
                     }
                 }
 
-                // 3. Diğer durumlarda hassas verileri maskele (Date / Decimal / Buffer bozulmadan)
+                // Diğer durumlarda hassas verileri maskele (Date / Decimal / Buffer bozulmadan)
                 return this.maskSensitiveData(data);
             }),
         );
+    }
+
+    /** Ucun ait olduğu modülde "kişisel veriyi maskesiz görme" yetkisi aranır; yetki tanımlı olmayan ortak uçlarda maskeleme yapılmaz. */
+    private maskesizGorebilir(context: ExecutionContext, user: any): boolean {
+        const gereken = this.reflector.getAllAndOverride<YetkiKodu[]>(PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
+        if (!gereken?.length) return Boolean(user);
+        // Etik bildirimlerde kimlik bilgisini servis kendisi yönetir; rol atama ekranı e-postayı göstermek zorundadır.
+        if (gereken.some(k => k.startsWith('ETHICS:') && yetkiliMi(user, k)) || gereken.some(k => k.startsWith('ADMIN:'))) return true;
+        const moduller = gereken.map(k => k.split(':')[0]);
+        return (['AUDIT:PII_VIEW', 'CONTROL:PII_VIEW', 'RISK:PII_VIEW', 'SANCTION:PII_VIEW'] as YetkiKodu[])
+            .some(k => moduller.includes(k.split(':')[0]) && yetkiliMi(user, k));
     }
 
     private isNonPlainObject(val: any): boolean {

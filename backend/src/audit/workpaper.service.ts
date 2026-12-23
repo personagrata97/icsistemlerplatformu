@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { yetkiliMi } from '../auth/permission.util';
 
 const ALLOWED_WP_SORT_FIELDS = new Set(['created_at', 'updated_at', 'title', 'status', 'version', 'category', 'preparedAt']);
 
@@ -39,10 +40,7 @@ export class WorkpaperService {
         if (!user) return false;
         const uid = user.id || user.userId;
         if (auditSupervisorId && uid === auditSupervisorId) return true;
-        const codes: string[] = (user.roles || []).map((r: any) =>
-            typeof r === 'string' ? r : r.code || r.role?.code || '',
-        );
-        return codes.some(c => ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'AUDIT_MANAGER', 'AUDIT_SUPERVISOR', 'AUDIT_EXECUTIVE', 'KURUL_BASKANI', 'GOZETIM_SORUMLUSU'].includes(c));
+        return yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE');
     }
 
     async getWorkpapers(auditId: string, params?: PaginationParams) {

@@ -1,6 +1,5 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -126,6 +125,7 @@ function CustomListPageContent() {
                     />
                 }
                 showAddButton={true}
+                addYetki="SANCTION:LIST_UPDATE"
                 onAddClick={() => setIsAddModalOpen(true)}
                 addButtonText="Yeni Kayıt Ekle"
             />
@@ -250,8 +250,6 @@ function CustomListPageContent() {
 
 export default function CustomListPage() {
     return (
-        <RequireRole allowedRoles={['UYUM_GOREVLISI', 'UYUM_YONETICISI', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN']}>
-            <CustomListPageContent />
-        </RequireRole>
+        <CustomListPageContent />
     );
 }

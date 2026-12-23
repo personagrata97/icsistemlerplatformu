@@ -12,7 +12,6 @@ import SectionHeader from '@/components/ui/SectionHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 
 interface Attachment {
     id: string;
@@ -45,10 +44,8 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
     emptyTitle,
     emptyDescription
 }) => {
-    const { hasRole } = useAuth();
-    const isAuditor = checkRole(hasRole, ROLES.AUDITOR_ALL) || checkRole(hasRole, ROLES.BASIC_MANAGER);
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-    const canEditOrDelete = isAuditor && !isUnit;
+    const { yetkili } = useAuth();
+    const canEditOrDelete = yetkili('AUDIT:EDIT');
 
     const [selectedAttachment, setSelectedAttachment] = useState<Attachment | null>(null);
 

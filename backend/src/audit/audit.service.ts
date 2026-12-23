@@ -1,5 +1,5 @@
-import { yalnizBirimMi } from '../auth/unit-role';
-import { birimeAcikKosulu } from './finding-visibility';
+import { etkinYetkili, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
+import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { Injectable, ForbiddenException, ConflictException, Logger, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
@@ -27,35 +27,6 @@ export class AuditService {
         private trashService: AuditTrashService,
         private notificationService: NotificationService
     ) { }
-
-    private getRoleCodes(user: any): string[] {
-        if (!user || !user.roles) return [];
-        return user.roles.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code).filter(Boolean);
-    }
-
-    private isAdmin(user: any): boolean {
-        this.logger.debug(`Checking admin rights for user: ${user?.username || user?.displayName}, roles: ${JSON.stringify(user?.roles)}`);
-        const roleCodes = this.getRoleCodes(user);
-        const isAdminUser = roleCodes.includes('ADMIN') ||
-            roleCodes.includes('SUPER_ADMIN') ||
-            roleCodes.includes('AUDIT_ADMIN') ||
-            roleCodes.includes('AUDIT_MANAGER') ||
-            roleCodes.includes('KURUL_BASKANI') ||
-            roleCodes.includes('SISTEM_YONETICISI') ||
-            roleCodes.includes('TEFTIS_KURULU_BASKANI');
-        this.logger.debug(`Calculated roleCodes: ${JSON.stringify(roleCodes)}, isAdmin: ${isAdminUser}`);
-        return isAdminUser;
-    }
-
-    private isUnitUser(user: any): boolean {
-        return yalnizBirimMi(user);
-    }
-
-    private isSupervisor(user: any): boolean {
-        if (this.isAdmin(user)) return true;
-        const roleCodes = this.getRoleCodes(user);
-        return roleCodes.includes('AUDIT_SUPERVISOR') || roleCodes.includes('GOZETIM_SORUMLUSU') || roleCodes.includes('AUDIT_LEAD');
-    }
 
     private async isUserAssignedToAudit(audit: any, userId: string): Promise<boolean> {
         if (!audit || !userId) return false;
@@ -152,55 +123,8 @@ export class AuditService {
 
             this.logger.log(`AuditService.getAllAudits: Starting... User: ${user?.id}`);
             const andConditions: any[] = [{ isDeleted: false }];
-            const safeUser = user || { id: 'unknown', permissions: [], roles: [] };
-            const unitUser = this.isUnitUser(safeUser);
-
-            if (!this.isAdmin(safeUser)) {
-                andConditions.push({ isConfidential: false });
-                const perms = safeUser.permissions || [];
-                const auditViewPerm = perms.find((p: any) =>
-                    (p.module === 'AUDIT' || p.module === 'ALL') &&
-                    (p.action === 'VIEW' || p.action === 'ALL')
-                );
-                let scope = auditViewPerm?.scope || 'OWN';
-
-                if (unitUser) {
-                    scope = 'DEPARTMENT';
-                    // Birim kullanıcısı henüz taslak veya iptal olan denetimleri göremez
-                    andConditions.push({ status: { notIn: ['Taslak', 'İptal', 'Silindi'] } });
-                }
-
-                if (scope === 'OWN') {
-                    const safeUserId = String(safeUser.id || 'unknown');
-                    const orConditions: any[] = [
-                        { creatorId: safeUserId },
-                        { findings: { some: { assignedUserId: safeUserId } } },
-                        { supervisorId: safeUserId },
-                        { team: { contains: safeUserId } }
-                    ];
-                    andConditions.push({ OR: orConditions });
-                } else if (scope === 'DEPARTMENT') {
-                    if (!safeUser.department) {
-                        this.logger.warn('AuditService.getAllAudits: User has DEPARTMENT scope but no department defined. Returning empty list.');
-                        return buildPaginatedResponse([], 0, 1, 50);
-                    }
-                    andConditions.push({
-                        OR: [
-                            { department: safeUser.department },
-                            {
-                                findings: {
-                                    some: {
-                                        department: safeUser.department,
-                                        isDeleted: false,
-                                        isConfidential: false,
-                                        ...(unitUser ? birimeAcikKosulu() : {})
-                                    }
-                                }
-                            }
-                        ]
-                    });
-                }
-            }
+            const unitUser = yalnizBirimMi(user);
+            andConditions.push(gorulebilirDenetim(user));
 
             if (options?.status) andConditions.push({ status: options.status });
             if (options?.search) {
@@ -229,14 +153,7 @@ export class AuditService {
                 include: {
                     AuditableUnit: true,
                     findings: {
-                        where: {
-                            isDeleted: false,
-                            ...(unitUser ? {
-                                isConfidential: false,
-                                ...birimeAcikKosulu(),
-                                ...(safeUser.department ? { department: safeUser.department } : {})
-                            } : {})
-                        }
+                        where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] }
                     },
                     supervisorUser: {
                         select: {
@@ -276,22 +193,14 @@ export class AuditService {
     }
 
     async getAudit(id: string, user: any) {
-        const unitUser = this.isUnitUser(user);
         const audit = await this.prisma.audit.findUnique({
             where: { id, isDeleted: false },
             include: {
                 AuditableUnit: true,
                 findings: {
-                    where: {
-                        isDeleted: false,
-                        ...(unitUser ? {
-                            isConfidential: false,
-                            ...birimeAcikKosulu(),
-                            ...(user?.department ? { department: user.department } : {})
-                        } : {})
-                    }
+                    where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] }
                 },
-                workpaperFiles: unitUser ? false : {
+                workpaperFiles: {
                     where: { isDeleted: false }
                 },
                 supervisorUser: {
@@ -302,46 +211,16 @@ export class AuditService {
 
         if (!audit) return null;
 
-        // Permission check
-        if (!this.isAdmin(user)) {
-            if ((audit as any).isConfidential) {
-                throw new ForbiddenException('Bu denetim gizlilik sınıflandırmasına tabidir. Erişim yetkiniz yok.');
-            }
-            const auditViewPerm = user?.permissions?.find((p: any) =>
-                (p.module === 'AUDIT' || p.module === 'ALL') &&
-                (p.action === 'VIEW' || p.action === 'ALL')
-            );
-            let scope = auditViewPerm?.scope || 'OWN';
-            if (unitUser) {
-                scope = 'DEPARTMENT';
-                if (['Taslak', 'İptal', 'Silindi'].includes(audit.status)) {
-                    throw new ForbiddenException('Bu denetim henüz yayınlanmamış veya iptal edilmiştir.');
-                }
-            }
-
-            let hasAccess = false;
-            if (scope === 'ALL') {
-                hasAccess = true;
-            } else if (scope === 'DEPARTMENT') {
-                hasAccess = (Boolean(user?.department) && audit.department === user.department) ||
-                    audit.findings.some(f => Boolean(user?.department) && f.department === user.department);
-            } else if (scope === 'OWN') {
-                const teamStr = audit.team || '';
-                hasAccess = audit.creatorId === user?.id ||
-                    audit.findings.some(f => f.assignedUserId === user?.id) ||
-                    audit.supervisorId === user?.id ||
-                    teamStr.includes(user?.id);
-            }
-
-            if (!hasAccess) throw new ForbiddenException('Bu denetime erişim yetkiniz yok.');
+        if (!(await this.prisma.audit.count({ where: { AND: [{ id }, gorulebilirDenetim(user)] } }))) {
+            throw new ForbiddenException('Bu denetime erişim yetkiniz yok.');
         }
 
         // Parse JSON fields safely
         return {
             ...audit,
             team: this.parseTeamSafe(audit.team),
-            workpapers: unitUser ? [] : ((audit as any).workpaperFiles || []),
-            workpaperFiles: unitUser ? [] : ((audit as any).workpaperFiles || [])
+            workpapers: (audit as any).workpaperFiles || [],
+            workpaperFiles: (audit as any).workpaperFiles || []
         };
     }
 
@@ -690,7 +569,7 @@ export class AuditService {
         if (!audit) throw new NotFoundException('Denetim bulunamadı');
 
         const isAssigned = await this.isUserAssignedToAudit(audit, user.id);
-        if (!this.isAdmin(user) && !this.isSupervisor(user) && !isAssigned) {
+        if (!yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE', 'AUDIT:AUDIT_APPROVE') && !isAssigned) {
             throw new ForbiddenException('Bu denetimi güncelleme yetkiniz yok. Yalnızca atanmış denetim ekibi, gözetmen veya kurul yöneticisi işlem yapabilir.');
         }
 
@@ -734,25 +613,25 @@ export class AuditService {
             if (isBackwardRevision && wfConfig.requireJustificationOnStatusReturn && !justificationText?.trim()) {
                 throw new BadRequestException('Denetimi revizyon amacıyla bir önceki aşamaya iade ederken gerekçe (statusJustification) yazılması zorunludur.');
             }
-            if (!justificationText && !this.isAdmin(user)) {
+            if (!justificationText && !yetkiliMi(user, 'AUDIT:AUDIT_APPROVE')) {
                 throw new BadRequestException('Statü değişikliği yaparken gerekçe belirtilmesi (statusJustification) zorunludur.');
             }
 
             // Aşama Yetki Kapıları (Stage Authority Gates)
             if (['Gözden Geçirme', 'Raporlanıyor'].includes(audit.status) && ['CAE Onayı Bekliyor', 'Raporlandı', 'Tamamlandı', 'Devam Ediyor'].includes(updateData.status)) {
-                const canSupervisorAct = this.isSupervisor(user) || audit.supervisorId === user.id || this.isAdmin(user);
+                const canSupervisorAct = yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE', 'AUDIT:AUDIT_APPROVE') || audit.supervisorId === user.id;
                 if (!canSupervisorAct) {
                     throw new ForbiddenException('Gözden Geçirme aşamasındaki denetimi onaylama veya saha çalışmasına iade etme yetkisi yalnızca Gözetim Sorumlusu (Başmüfettiş) veya Kurul Yöneticisine aittir.');
                 }
             }
             if (audit.status === 'CAE Onayı Bekliyor' && ['Tamamlandı', 'Gözden Geçirme', 'Raporlanıyor', 'Devam Ediyor'].includes(updateData.status)) {
-                if (!this.isAdmin(user)) {
-                    throw new ForbiddenException('CAE / Kurul Başkanı Onayı aşamasındaki denetimi yalnızca Teftiş Kurulu Müdürü onaylayabilir veya revizyona iade edebilir.');
+                if (!yetkiliMi(user, 'AUDIT:AUDIT_APPROVE')) {
+                    throw new ForbiddenException('Müdür onayı aşamasındaki denetimi yalnızca Teftiş Kurulu Müdürü onaylayabilir veya revizyona iade edebilir.');
                 }
             }
 
             const allowedTargets = VALID_TRANSITIONS[audit.status] || [];
-            if (!allowedTargets.includes(updateData.status) && !this.isAdmin(user)) {
+            if (!allowedTargets.includes(updateData.status) && !yetkiliMi(user, 'AUDIT:AUDIT_APPROVE')) {
                 throw new BadRequestException(`Geçersiz durum geçişi: "${audit.status}" → "${updateData.status}" geçişine izin verilmiyor. İzin verilen hedefler: ${allowedTargets.join(', ')}`);
             }
 
@@ -889,7 +768,7 @@ export class AuditService {
         }
 
         // Rule 2: If Audit is "Tamamlandı", it is locked (unless Admin re-opens)
-        if (audit.status === 'Tamamlandı' && !this.isAdmin(user)) {
+        if (audit.status === 'Tamamlandı' && !yetkiliMi(user, 'AUDIT:AUDIT_APPROVE')) {
             throw new ForbiddenException('Tamamlanmış denetim üzerinde değişiklik yapılamaz veya tekrar açılamaz. Değişiklik için yönetici yetkisi gereklidir.');
         }
 
@@ -1013,12 +892,10 @@ export class AuditService {
     }
 
     async deleteAudit(id: string, user: any, reason?: string, comment?: string) {
-        this.logger.debug(`deleteAudit request for ${id} by ${user?.username}. Roles: ${JSON.stringify(user?.roles)}`);
         const audit = await this.prisma.audit.findUnique({ where: { id } });
         if (!audit) throw new Error('Denetim bulunamadı');
 
-        const isManager = this.isAdmin(user);
-        this.logger.debug(`isManager check: ${isManager}`);
+        const isManager = yetkiliMi(user, 'AUDIT:DELETE_APPROVE');
 
         // If not manager, request deletion approval
         if (!isManager) {
@@ -1068,8 +945,6 @@ export class AuditService {
     }
 
     async approveDeleteAudit(id: string, user: any) {
-        if (!this.isAdmin(user)) throw new ForbiddenException('Bu işlem için yetkiniz yok.');
-
         const audit = await this.prisma.audit.findUnique({ where: { id } });
         if (!audit) throw new NotFoundException('Denetim bulunamadı');
 
@@ -1097,8 +972,6 @@ export class AuditService {
     }
 
     async rejectDeleteAudit(id: string, user: any) {
-        if (!this.isAdmin(user)) throw new ForbiddenException('Bu işlem için yetkiniz yok.');
-
         const audit = await this.prisma.audit.findUnique({ where: { id } });
         if (!audit) throw new NotFoundException('Denetim bulunamadı');
 
@@ -1369,13 +1242,35 @@ export class AuditService {
         if (!plan) throw new NotFoundException('Plan bulunamadı');
         return plan;
     }
+    /** Onay alanlarını yalnızca sunucu yazar; ekrandan gelen değerler dikkate alınmaz. */
+    private planIcerigi(data: any) {
+        const { id, approvedBy, approvedAt, signedDocumentPath, created_at, updated_at, ...icerik } = data ?? {};
+        return icerik;
+    }
     async createPlan(data: any) {
-        return this.prisma.auditPlan.create({ data });
+        const icerik = this.planIcerigi(data);
+        if (icerik.status === 'Onaylandı') throw new BadRequestException('Plan, imzalı belgesi yüklendikten sonra onaylanabilir.');
+        return this.prisma.auditPlan.create({ data: icerik });
     }
-    async updatePlan(id: string, data: any) {
-        return this.prisma.auditPlan.update({ where: { id }, data });
+    async updatePlan(id: string, data: any, user: any) {
+        const plan = await this.prisma.auditPlan.findUnique({ where: { id } });
+        if (!plan) throw new NotFoundException('Plan bulunamadı.');
+        const icerik = this.planIcerigi(data);
+        const onayli = plan.status === 'Onaylandı';
+        const onaylaniyor = !onayli && icerik.status === 'Onaylandı';
+        if ((onayli || onaylaniyor) && !yetkiliMi(user, 'AUDIT:PLAN_APPROVE')) {
+            throw new ForbiddenException(onayli ? 'Onaylanmış planı yalnızca plan onay yetkisi olan kişi değiştirebilir.' : 'Plan onaylama yetkiniz bulunmuyor.');
+        }
+        if (onaylaniyor && !plan.signedDocumentPath) throw new BadRequestException('Planı onaylamadan önce imzalı plan belgesini yükleyin.');
+        const onayAlanlari = onaylaniyor
+            ? { approvedBy: user?.displayName || user?.username, approvedAt: new Date() }
+            : onayli && icerik.status && icerik.status !== 'Onaylandı' ? { approvedBy: null, approvedAt: null } : {};
+        return this.prisma.auditPlan.update({ where: { id }, data: { ...icerik, ...onayAlanlari } });
     }
-    async deletePlan(id: string) {
+    async deletePlan(id: string, user: any) {
+        const plan = await this.prisma.auditPlan.findUnique({ where: { id } });
+        if (!plan) throw new NotFoundException('Plan bulunamadı.');
+        if (plan.status === 'Onaylandı' && !yetkiliMi(user, 'AUDIT:PLAN_APPROVE')) throw new ForbiddenException('Onaylanmış planı yalnızca plan onay yetkisi olan kişi silebilir.');
         return this.prisma.auditPlan.delete({ where: { id } });
     }
 
@@ -1385,7 +1280,7 @@ export class AuditService {
         const plan = await this.prisma.auditPlan.findUnique({ where: { id: planId } });
         if (!plan) throw new NotFoundException('Plan bulunamadı');
 
-        // Check permission if needed (Manager role check is done in frontend, but good to add here too)
+        if (plan.status === 'Onaylandı' && !yetkiliMi(user, 'AUDIT:PLAN_APPROVE')) throw new ForbiddenException('Onaylanmış planın belgesini yalnızca plan onay yetkisi olan kişi değiştirebilir.');
 
         const safeName = path.basename(Buffer.from(file.originalname || 'plan.pdf', 'latin1').toString('utf8')).replace(/[\\/:*?"<>|]/g, '_');
         const filename = `PLAN_${path.basename(planId)}_${Date.now()}_${safeName}`;
@@ -1404,10 +1299,6 @@ export class AuditService {
             where: { id: planId },
             data: {
                 signedDocumentPath: filename,
-                // Do not auto-approve here, let the user click "Approve" button separately or auto-approve?
-                // User said: "müdür buraya planı ekleyecek, açıklama vs yazacak isterse sonra planı onaylanmış olacak"
-                // So upload is one step, approval might be implicit or explicit. 
-                // Let's just save the file here.
             }
         });
     }
@@ -1427,16 +1318,7 @@ export class AuditService {
     }
 
     // AUDITABLE UNITS
-    async getUnits(user: any, summaryOnly: boolean = true) {
-        const where: any = {};
-        if (!this.isAdmin(user)) {
-            const roles = user.roles?.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code) || [];
-            if (roles.includes('AUDIT_UNIT')) {
-                if (!user.department) return [];
-                // Heuristic: matching unit name with user department
-                where.name = { contains: user.department };
-            }
-        }
+    async getUnits(summaryOnly: boolean = true) {
         
         const includeObj: any = {};
         if (!summaryOnly) {
@@ -1464,7 +1346,6 @@ export class AuditService {
         }
 
         return this.prisma.auditableUnit.findMany({
-            where,
             orderBy: { name: 'asc' },
             include: Object.keys(includeObj).length > 0 ? includeObj : undefined
         });
@@ -1544,17 +1425,8 @@ export class AuditService {
 
     // FOLLOW UP
     async getFollowUps(user: any) {
-        const where: any = {};
-        if (!this.isAdmin(user)) {
-            const roles = user.roles?.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code) || [];
-            if (roles.includes('AUDIT_UNIT')) {
-                if (!user.department) return [];
-                // Filter follow-ups by findings belonging to user's department
-                where.finding = { department: user.department };
-            }
-        }
         return this.prisma.auditFollowUp.findMany({
-            where,
+            where: { finding: gorulebilirBulgu(user) },
             include: { finding: true },
             orderBy: { deadline: 'asc' }
         });
@@ -1568,17 +1440,8 @@ export class AuditService {
 
     // CONCILIATION
     async getConciliations(user: any) {
-        const where: any = {};
-        if (!this.isAdmin(user)) {
-            const roles = user.roles?.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code) || [];
-            if (roles.includes('AUDIT_UNIT')) {
-                if (!user.department) return [];
-                // Filter conciliations by findings belonging to user's department
-                where.finding = { department: user.department };
-            }
-        }
         return this.prisma.auditConciliation.findMany({
-            where,
+            where: { finding: gorulebilirBulgu(user) },
             include: { finding: true },
             orderBy: { created_at: 'desc' }
         });
@@ -1732,17 +1595,7 @@ export class AuditService {
             const whereAudit: any = { isDeleted: false };
             const whereFinding: any = { isDeleted: false };
             
-            const roles = user.roles?.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code) || [];
-            const isExecutive = this.isAdmin(user) || roles.includes('EXECUTIVE') || roles.includes('AUDIT_EXECUTIVE') || roles.includes('STAFF_MANAGER');
-        
-        // RBAC: Data Isolation for Non-Admins
-        if (!this.isAdmin(user)) {
-            if (roles.includes('AUDIT_UNIT')) {
-                if (user.department) {
-                    whereFinding.department = user.department;
-                }
-            }
-        }
+            const isExecutive = yetkiliMi(user, 'AUDIT:EXECUTIVE_VIEW');
 
         if (year && year !== 'Tümü') {
             const startOfYear = new Date(`${year}-01-01T00:00:00.000Z`);
@@ -2098,9 +1951,9 @@ export class AuditService {
 
         try {
             const currentUserId = user?.id || user?.userId;
-            if (currentUserId && !roles.includes('AUDIT_UNIT')) {
-                const isSup = this.isSupervisor(user);
-                const isMgr = this.isAdmin(user);
+            if (currentUserId) {
+                const isSup = yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE', 'AUDIT:PROGRAM_SUPERVISE');
+                const isMgr = yetkiliMi(user, 'AUDIT:FINDING_APPROVE', 'AUDIT:PROGRAM_APPROVE', 'AUDIT:AUDIT_APPROVE');
 
                 const [
                     assignedAudits,
@@ -2515,7 +2368,7 @@ export class AuditService {
     async getAuditExtensions(user: any, params?: PaginationParams) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
         const where: any = {};
-        if (!this.isAdmin(user)) {
+        if (!yetkiliMi(user, 'AUDIT:PLAN_APPROVE')) {
             where.requestedById = user.id;
         }
 
@@ -2578,10 +2431,6 @@ export class AuditService {
      * Onay durumunda denetimin bitiş tarihi otomatik güncellenir.
      */
     async handleAuditExtension(id: string, data: any, user: any) {
-        if (!this.isAdmin(user)) {
-            throw new ForbiddenException('Süre uzatma talebi sadece yönetici tarafından değerlendirilebilir.');
-        }
-
         const extension = await this.prisma.auditExtensionRequest.findUnique({
             where: { id },
             include: { audit: true }
@@ -2712,9 +2561,7 @@ export class AuditService {
         }
 
         // Ekip üyesi kendi rolünü değiştiremez
-        const roles = currentUser.roles?.map((r: any) => typeof r === 'string' ? r : r.code || r.role?.code) || [];
-        const isAdmin = roles.includes('ADMIN') || roles.includes('SUPER_ADMIN');
-        if (data.rol && data.rol !== member.rol && currentUser.id === member.userId && !isAdmin) {
+        if (data.rol && data.rol !== member.rol && currentUser.id === member.userId) {
             throw new ForbiddenException('Ekip üyesi kendi rolünü değiştiremez.');
         }
 
@@ -2946,7 +2793,7 @@ export class AuditService {
         if (program.onayDurumu !== 'Kontrol Bekliyor') {
             throw new BadRequestException(`Program "Kontrol Bekliyor" aşamasında değil. Mevcut durum: ${program.onayDurumu}`);
         }
-        if (!this.isSupervisor(user) && program.audit?.supervisorId !== user.id) {
+        if (!yetkiliMi(user, 'AUDIT:PROGRAM_SUPERVISE') && program.audit?.supervisorId !== user.id) {
             throw new ForbiddenException('Çalışma programını kontrol etme yetkisi Başmüfettiş / Gözetim Sorumlusu veya Müdüre aittir.');
         }
 
@@ -2968,11 +2815,11 @@ export class AuditService {
             targetId: programId,
         });
 
-        const managers = await this.prisma.userRole.findMany({
-            where: { role: { code: { in: ['AUDIT_MANAGER', 'KURUL_BASKANI', 'ADMIN'] } } },
-            select: { userId: true },
+        const managers = await this.prisma.user.findMany({
+            where: etkinYetkili('AUDIT:PROGRAM_APPROVE'),
+            select: { id: true },
         });
-        await this.notifyUsersInApp(managers.map(m => m.userId), {
+        await this.notifyUsersInApp(managers.map(m => m.id), {
             title: 'Müdür Onayı Bekleyen Çalışma Programı',
             description: `"${program.audit.auditCode || program.audit.title}" → "${program.baslik}" nihai onayınızı bekliyor.`,
             type: 'info',
@@ -2992,10 +2839,6 @@ export class AuditService {
         if (!['Müdür Onayında', 'Kontrol Bekliyor'].includes(program.onayDurumu)) {
             throw new BadRequestException(`Program müdür onayı aşamasında değil. Mevcut durum: ${program.onayDurumu}`);
         }
-        if (!this.isAdmin(user)) {
-            throw new ForbiddenException('Çalışma programı nihai onayı yalnızca Teftiş Kurulu Müdürü tarafından verilebilir.');
-        }
-
         const updated = await this.prisma.auditProgram.update({
             where: { id: programId },
             data: {
@@ -3036,7 +2879,7 @@ export class AuditService {
             include: { audit: true },
         });
         if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
-        if (!this.isSupervisor(user) && !this.isAdmin(user) && program.audit?.supervisorId !== user.id) {
+        if (!yetkiliMi(user, 'AUDIT:PROGRAM_SUPERVISE', 'AUDIT:PROGRAM_APPROVE') && program.audit?.supervisorId !== user.id) {
             throw new ForbiddenException('Programı revizyona iade etme yetkiniz yok.');
         }
 
@@ -3077,11 +2920,6 @@ export class AuditService {
      * - Kişisel veri (TCKN/ad) sızdırılmaz; yalnızca toplu/maskeli uyum özeti döner.
      */
     async getCombinedAssuranceSignals(user: any) {
-        if (!user) throw new ForbiddenException('Oturum doğrulanamadı.');
-        if (this.isUnitUser(user)) {
-            throw new ForbiddenException('Birleşik Güvence sinyalleri yalnızca Teftiş Kurulu tarafından görüntülenebilir.');
-        }
-
         const [controlDeficiencies, riskAlerts, sanctionMatches, masakAlerts, confirmedSanctionCount, openEddCount] = await Promise.all([
             this.prisma.controlDeficiency.findMany({
                 where: {
@@ -3224,9 +3062,6 @@ export class AuditService {
         },
         user: any,
     ) {
-        if (!user || this.isUnitUser(user)) {
-            throw new ForbiddenException('2. Hat sinyallerini bulguya dönüştürme yetkisi yalnızca Teftiş Kuruluna aittir.');
-        }
         const { sourceType, sourceId, targetAuditId } = body || ({} as any);
         if (!sourceType || !sourceId || !targetAuditId) {
             throw new BadRequestException('Kaynak türü, kayıt ID ve hedef denetim zorunludur.');

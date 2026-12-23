@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart2, Calculator, CheckCircle, Database, Eye, Layers, Target, Trash2 } from 'lucide-react';
-import RequireRole from '@/components/auth/RequireRole';
 import ConfirmModal from '@/components/ConfirmModal';
 import SampleDetailModal from '@/components/sampling/SampleDetailModal';
 import SampleSizeCalculator from '@/components/sampling/SampleSizeCalculator';
@@ -28,8 +27,8 @@ const BOS_OZET = { total: 0, selected: 0, completed: 0, convertedToFinding: 0, a
 
 function SamplingPageContent() {
     const { showToast } = useToast();
-    const { hasPermission } = useAuth();
-    const duzenleyebilir = hasPermission('AUDIT', 'EDIT');
+    const { yetkili } = useAuth();
+    const duzenleyebilir = yetkili('AUDIT:EDIT');
     const [liste, setListe] = useState<Orneklem[]>([]);
     const [toplam, setToplam] = useState(0);
     const [ozet, setOzet] = useState(BOS_OZET);
@@ -229,8 +228,6 @@ function SamplingPageContent() {
 
 export default function SamplingPage() {
     return (
-        <RequireRole allowedRoles={['MUFETTIS', 'GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <SamplingPageContent />
-        </RequireRole>
+        <SamplingPageContent />
     );
 }

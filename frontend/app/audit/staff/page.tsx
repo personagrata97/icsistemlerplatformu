@@ -1,5 +1,4 @@
 'use client';
-import RequireRole from '@/components/auth/RequireRole';
 
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -37,7 +36,6 @@ import EmptyState from '@/components/ui/EmptyState';
 import PageTabs from '@/components/shared/PageTabs';
 import Checkbox from '@/components/ui/Checkbox';
 import { useAuth } from '@/context/AuthContext';
-import { checkRole, ROLES } from '@/lib/auth-constants';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import Timeline, { TimelineEvent, TimelineActionType } from '@/components/ui/Timeline';
 import { getRiskScoreColor, getRiskLevelFromScore, getAuditCycleFromScore } from '@/lib/audit-utils';
@@ -54,7 +52,6 @@ import DatePicker from "@/components/ui/DatePicker";
 
 const TITLES = ['Müfettiş Yardımcısı', 'Yetkili Müfettiş Yardımcısı', 'Müfettiş', 'Kıdemli Müfettiş', 'Başmüfettiş', 'Teftiş Kurulu Müdürü'];
 const STAFF_ROLES = ['Sistem Yöneticisi', 'Teftiş Kurulu Müdürü', 'Müfettiş', 'İzleyici'];
-const MANAGER_ROLES = ['ADMIN', 'AUDIT_ADMIN', 'AUDIT_MANAGER', 'MANAGER', 'Teftiş Kurulu Müdürü', 'SYSTEM_ADMIN', 'Admin', 'Yönetici'];
 const REASON_OPTIONS = [
     { value: 'Sehven Oluşturuldu', label: 'Sehven Oluşturuldu' },
     { value: 'Mükerrer Kayıt', label: 'Mükerrer Kayıt' },
@@ -96,20 +93,13 @@ const getNestedDepartmentOptions = () => {
     return options;
 };
 
-import { AccessDenied } from '@/components/audit/AuditLogComponents';
 import ResumeReasonModal from '@/components/shared/ResumeReasonModal';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function AuditStaffPageContent() {
     const router = useRouter();
-    const { hasRole, user } = useAuth();
-    const isManager = checkRole(hasRole, ROLES.STAFF_MANAGER);
-    const isInspector = hasRole('AUDIT_INSPECTOR');
-    const isSupervisor = hasRole('AUDIT_SUPERVISOR');
-    const isAuditor = isManager || isInspector || isSupervisor;
-    const isUnit = checkRole(hasRole, ROLES.UNIT);
-
-    const canManage = hasRole ? checkRole(hasRole, ROLES.STAFF_MANAGER) : false;
+    const { user, yetkili } = useAuth();
+    const canManage = yetkili('AUDIT:STAFF_MANAGE');
     const { showToast } = useToast();
     const [staffList, setStaffList] = useState<AuditStaff[]>([]);
     const [loading, setLoading] = useState(true);
@@ -125,9 +115,8 @@ function AuditStaffPageContent() {
 
     // İlk veri yükleme
     useEffect(() => {
-        if (isUnit && !isAuditor) return;
         loadStaff();
-    }, [isUnit, isAuditor]);
+    }, []);
 
     const loadStaff = async (showOverlay = true) => {
         try {
@@ -1126,10 +1115,6 @@ function AuditStaffPageContent() {
         auditApi.exportToExcel(formatStaffForExport(filteredStaff), 'Teftiş Kurulu Personel Listesi', 'Personel Listesi');
         showToast('Personel listesi dışa aktarıldı.', 'info');
     };
-
-    if (isUnit && !isAuditor) {
-        return <AccessDenied />;
-    }
 
     if (loading && staffList.length === 0) {
         return (
@@ -2301,7 +2286,7 @@ function AuditStaffPageContent() {
                                                         header: 'Aksiyonlar',
                                                         render: (item: any) => {
                                                             const actions = [];
-                                                            if (item.status !== 'Onaylandı' && String(user?.id) !== String(item.userId) && (checkRole(hasRole, ROLES.TRASH_MANAGER) || hasRole('Teftiş Kurulu Müdürü') || hasRole('SYSTEM_ADMIN'))) {
+                                                            if (item.status !== 'Onaylandı' && String(user?.id) !== String(item.userId) && yetkili('AUDIT:INDEPENDENCE_REVIEW')) {
                                                                 actions.push({ label: 'Değerlendir', icon: UserCheck, onClick: () => { setReviewingDeclarationId(item.id); setReviewNotes(item.reviewNotes || ''); } });
                                                             }
                                                             if (item.status !== 'Onaylandı' && user?.id === item.userId) {
@@ -2718,8 +2703,6 @@ function AuditStaffPageContent() {
 
 export default function AuditStaffPage() {
     return (
-        <RequireRole allowedRoles={['GOZETIM_SORUMLUSU', 'KURUL_BASKANI', 'ADMIN', 'SUPER_ADMIN']}>
-            <AuditStaffPageContent />
-        </RequireRole>
+        <AuditStaffPageContent />
     );
 }

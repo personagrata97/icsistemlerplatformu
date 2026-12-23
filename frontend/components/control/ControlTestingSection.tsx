@@ -171,6 +171,7 @@ export default function ControlTestingSection() {
                 onRefresh={loadData}
                 rightActions={
                     <Button
+                        yetki="CONTROL:TEST_EXECUTE"
                         variant="primary"
                         leftIcon={<Plus size={18} />}
                         onClick={() => setIsAddModalOpen(true)}

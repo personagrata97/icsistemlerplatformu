@@ -20,6 +20,7 @@ import { IndependenceService } from './independence.service';
 import { BeyanGuncelleDto, BeyanInceleDto, BeyanOlusturDto } from './dto/independence.dto';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
+import { yetkiliMi } from '../auth/permission.util';
 
 @Controller('audit/independence')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -28,7 +29,7 @@ export class IndependenceController {
 
     // Get all declarations (admin)
     @Get()
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:INDEPENDENCE_REVIEW')
     getAll(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -51,7 +52,7 @@ export class IndependenceController {
 
     // Get current user's declarations
     @Get('my')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getMyDeclarations(
         @Request() req: any,
         @Query('page') page?: string,
@@ -69,14 +70,14 @@ export class IndependenceController {
 
     // Oturum sahibinin yıllık beyan durumu
     @Get('my/status')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     yillikDurum(@Request() req: any) {
         return this.independenceService.yillikDurum(req.user);
     }
 
     // Get pending declarations (admin review queue)
     @Get('pending')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:INDEPENDENCE_REVIEW')
     getPending(
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
@@ -93,42 +94,42 @@ export class IndependenceController {
 
     // Get stats
     @Get('stats')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:INDEPENDENCE_REVIEW')
     getStats() {
         return this.independenceService.getStats();
     }
 
     // Get single declaration
     @Get(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'VIEW' })
+    @RequirePermissions('AUDIT:VIEW')
     getById(@Param('id') id: string) {
         return this.independenceService.getById(id);
     }
 
     // Create new declaration
     @Post()
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     create(@Request() req: any, @Body() data: BeyanOlusturDto) {
         return this.independenceService.create(req.user, data);
     }
 
     // Update declaration
     @Put(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     update(@Request() req: any, @Param('id') id: string, @Body() data: BeyanGuncelleDto) {
         return this.independenceService.update(id, req.user, data);
     }
 
     // Review declaration (admin / supervisor approve)
     @Put(':id/review')
-    @RequirePermissions({ module: 'AUDIT', action: 'APPROVE' }, { module: 'ADMIN', action: 'EDIT' })
+    @RequirePermissions('AUDIT:INDEPENDENCE_REVIEW')
     review(@Request() req: any, @Param('id') id: string, @Body() data: BeyanInceleDto) {
         return this.independenceService.review(id, req.user, data);
     }
 
     // Upload signed document
     @Post(':id/upload-signed')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     @UseInterceptors(
         FileInterceptor('file', {
             storage: diskStorage({
@@ -153,12 +154,8 @@ export class IndependenceController {
 
     // Delete declaration
     @Delete(':id')
-    @RequirePermissions({ module: 'AUDIT', action: 'EDIT' })
+    @RequirePermissions('AUDIT:EDIT')
     delete(@Request() req: any, @Param('id') id: string) {
-        const isAdmin = req.user.roles?.some((r: any) => 
-            (typeof r === 'string' ? r : r.code || r.role?.code) === 'ADMIN' || 
-            (typeof r === 'string' ? r : r.code || r.role?.code) === 'AUDIT_MANAGER'
-        );
-        return this.independenceService.delete(id, req.user, isAdmin);
+        return this.independenceService.delete(id, req.user, yetkiliMi(req.user, 'AUDIT:INDEPENDENCE_REVIEW'));
     }
 }
