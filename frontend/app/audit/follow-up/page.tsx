@@ -5,7 +5,7 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import FormTextarea from '@/components/ui/FormTextarea';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DurationText from '@/components/ui/DurationText';
@@ -28,7 +28,7 @@ function FollowUpPageContent() {
     const router = useRouter();
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
+    const [statusFilter, setStatusFilter] = useState<string[]>(useSearchParams().get('status')?.split(',') ?? []);
     const [selectedAction, setSelectedAction] = useState<any>(null);
     const [rejectionNote, setRejectionNote] = useState('');
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);

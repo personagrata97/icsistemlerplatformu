@@ -1,4 +1,6 @@
 import type { Config } from 'tailwindcss'
+import plugin from 'tailwindcss/plugin'
+import { TEMA_DEGISKENLERI, TEMA_SINIFLARI } from './lib/theme-colors'
 
 const config: Config = {
     darkMode: 'class',
@@ -32,7 +34,14 @@ const config: Config = {
                 warning: '#f59e0b',
                 success: '#10b981',
                 info: '#3b82f6',
+                // Renkli zemin üzerindeki parlaklık; koyu temada da beyaz kalır.
+                parlak: '#ffffff',
             },
+            backgroundColor: TEMA_SINIFLARI.bg,
+            gradientColorStops: TEMA_SINIFLARI.bg,
+            textColor: TEMA_SINIFLARI.text,
+            borderColor: { ...TEMA_SINIFLARI.border, DEFAULT: 'rgb(var(--border-gray-200) / 1)' },
+            divideColor: TEMA_SINIFLARI.border,
             fontFamily: {
                 sans: ['var(--font-poppins)', 'sans-serif'],
                 mono: ['var(--font-poppins)', 'sans-serif'],
@@ -40,6 +49,13 @@ const config: Config = {
             },
         },
     },
-    plugins: [],
+    plugins: [
+        plugin(({ addBase }) => {
+            addBase({
+                ':root, [data-theme="light-lock"]': TEMA_DEGISKENLERI.acik,
+                '@media screen': { 'html.dark': TEMA_DEGISKENLERI.koyu, 'html.dark [data-theme="light-lock"]': TEMA_DEGISKENLERI.acik },
+            })
+        }),
+    ],
 }
 export default config

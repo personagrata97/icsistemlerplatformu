@@ -11,7 +11,8 @@ import DashboardWidget from '@/components/ui/DashboardWidget';
 import DashboardListItem from '@/components/ui/DashboardListItem';
 import EntityIcon from '@/components/ui/EntityIcon';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import ExecutiveActionCards from '@/components/audit/ExecutiveActionCards';
+import ActionCards from '@/components/ui/ActionCards';
+import { AlertTriangle, CheckCircle, ClipboardCheck, Clock, FileText, RotateCcw } from 'lucide-react';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
@@ -147,17 +148,18 @@ function PharosControlDashboardContent() {
 
             {/* 1. SATIR: Acil Aksiyonlar */}
             <DashboardWidget widgetType="actions" variant="transparent">
-                <ExecutiveActionCards
-                    variant="dashboard"
-                    basePath="/control"
-                    pendingApprovals={pendingApprovals}
-                    ongoingAudits={yearTests.length}
-                    pendingNotifications={pendingNotifications}
-                    pendingVerification={pendingVerification}
-                    pendingRevisions={pendingRevisions}
-                    overdueActionsCount={overdueActionsCount}
-                    dueSoonActionsCount={dueSoonActionsCount}
-                />
+                <ActionCards kartlar={[
+                    { ad: 'Kontrol Testleri', aciklama: 'Seçilen dönemde yapılan kontrol testleri', sayi: yearTests.length, yol: '/control/testing', renk: 'gri', Ikon: ClipboardCheck },
+                    { ad: 'Uzlaşılamayan Eksiklikler', aciklama: 'Uyuşmazlıkta ya da üst yönetim değerlendirmesinde', sayi: pendingRevisions, yol: '/control/deficiencies', renk: 'kirmizi', Ikon: RotateCcw },
+                    { ad: 'Bekleyen Öz Değerlendirmeler', aciklama: 'İç kontrol incelemesi bekleyen birim formları', sayi: pendingApprovals, yol: '/control/rcsa', renk: 'mavi', Ikon: Clock },
+                    { ad: 'Aksiyon Bekleyen Eksiklikler', aciklama: 'Birimin aksiyonu başlatması beklenen eksiklikler', sayi: pendingNotifications, yol: '/control/deficiencies', renk: 'mor', Ikon: FileText },
+                    {
+                        ad: 'Aksiyon Takibi', sayi: overdueActionsCount + dueSoonActionsCount, yol: '/control/deficiencies', renk: overdueActionsCount ? 'kirmizi' : 'turuncu', Ikon: AlertTriangle,
+                        vurgu: overdueActionsCount ? `${overdueActionsCount} Geciken` : undefined,
+                        aciklama: dueSoonActionsCount ? `${dueSoonActionsCount} eksikliğin vadesi 15 gün içinde` : overdueActionsCount ? '' : 'Geciken ya da vadesi yaklaşan aksiyon yok',
+                    },
+                    { ad: 'Doğrulama Bekleyenler', aciklama: 'Birimin gönderdiği kanıtı incelenecek eksiklikler', sayi: pendingVerification, yol: '/control/deficiencies', renk: 'yesil', Ikon: CheckCircle },
+                ]} />
             </DashboardWidget>
 
             {/* 2. SATIR: Performans & KPI Metrikleri */}

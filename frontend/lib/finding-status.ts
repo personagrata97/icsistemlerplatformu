@@ -27,6 +27,9 @@ export const TAKIPTEKI: string[] = [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DO
 
 export const acikBulguMu = (b: { status: string }) => !ACIK_SAYILMAYAN.includes(b.status);
 
+/** Bulgu listesini verilen durumlarla açan adres */
+export const bulguListesi = (durumlar: string[]) => `/audit/findings?status=${encodeURIComponent(durumlar.join(','))}`;
+
 /** Süzgeçlerde sunulan durumlar, akış sırasıyla */
 export const BULGU_DURUM_SECENEKLERI = Object.values(BULGU).filter(d => d !== BULGU.SILINDI).map(d => ({ value: d, label: d }));
 

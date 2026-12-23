@@ -4,7 +4,7 @@ import DashboardWidget from '@/components/ui/DashboardWidget';
 import DashboardListItem from '@/components/ui/DashboardListItem';
 import StatCard from '@/components/ui/StatCard';
 import Alert from '@/components/ui/Alert';
-import ExecutiveActionCards from '@/components/audit/ExecutiveActionCards';
+import AuditActionCards from '@/components/audit/AuditActionCards';
 import EmptyState from '@/components/ui/EmptyState';
 import { getAuditCode } from '@/lib/audit-utils';
 
@@ -23,16 +23,7 @@ const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                 variant="transparent"
                 infoTooltip="Sistemde onay bekleyen raporlar, gecikmiş bulgu aksiyonları ve süresi dolan denetim görevlerinin özet listesidir."
             >
-                <ExecutiveActionCards
-                    variant="dashboard"
-                    pendingApprovals={stats?.pendingApprovals || 0}
-                    ongoingAudits={stats?.activeAudits || 0}
-                    pendingNotifications={stats?.pendingNotifications || 0}
-                    pendingVerification={stats?.pendingVerification || 0}
-                    pendingRevisions={stats?.pendingRevisions || 0}
-                    overdueActionsCount={stats?.overdueActionsCount || 0}
-                    dueSoonActionsCount={stats?.dueSoonActionsCount || 0}
-                />
+                <AuditActionCards stats={stats} />
             </DashboardWidget>
 
 

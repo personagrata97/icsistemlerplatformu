@@ -647,7 +647,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
                                                             className="group flex items-center gap-2 bg-white border border-primary/25 text-slate-700 pl-2.5 pr-1 py-1 rounded-full hover:bg-primary hover:text-white hover:border-primary transition-all shadow-xs"
                                                         >
                                                             <span className="text-[11px] font-medium">{rec.name}</span>
-                                                            <span className="text-[10px] font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded-full group-hover:bg-white/20 group-hover:text-white transition-colors">{rec.score}</span>
+                                                            <span className="text-[10px] font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded-full group-hover:bg-parlak/20 group-hover:text-white transition-colors">{rec.score}</span>
                                                         </button>
                                                     ))}
                                                 </div>

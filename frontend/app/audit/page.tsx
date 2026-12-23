@@ -5,7 +5,8 @@ import UnitBadge from '@/components/ui/UnitBadge';
 import React, { useState, useEffect } from 'react';
 import { TrendingUp, FolderOpen, Activity as ActivityIcon } from 'lucide-react';
 import RiskHeatmap from '@/components/audit/RiskHeatmap';
-import ExecutiveActionCards from '@/components/audit/ExecutiveActionCards';
+import AuditActionCards from '@/components/audit/AuditActionCards';
+import { BULGU, bulguListesi, ACIK_SAYILMAYAN } from '@/lib/finding-status';
 import Link from 'next/link';
 import ActionLink from '@/components/ui/ActionLink';
 import LoadingState from '@/components/ui/LoadingState';
@@ -191,16 +192,7 @@ function AuditDashboardContent() {
 
             {/* 1. SATIR: Acil Aksiyonlar (Focus Zone) */}
             <DashboardWidget widgetType="actions" variant="transparent">
-                <ExecutiveActionCards 
-                    variant="dashboard"
-                    pendingApprovals={stats?.pendingApprovals || 0}
-                    ongoingAudits={stats?.activeAudits || 0}
-                    pendingNotifications={stats?.pendingNotifications || 0}
-                    pendingVerification={stats?.pendingVerification || 0}
-                    pendingRevisions={stats?.pendingRevisions || 0}
-                    overdueActionsCount={stats?.overdueActionsCount || 0}
-                    dueSoonActionsCount={stats?.dueSoonActionsCount || 0}
-                />
+                <AuditActionCards stats={stats} />
             </DashboardWidget>
 
             {/* 2. SATIR: Stratejik Risk (Risk Heatmap) */}
@@ -497,8 +489,8 @@ function AuditDashboardContent() {
                                         }
                                         itemStyle={{ color: isDark ? '#e2e8f0' : '#111827' }}
                                     />
-                                    <Bar dataKey="open" name="Açık" stackId="a" fill="#ef4444" radius={[0, 0, 4, 4]} barSize={12} onClick={() => router.push('/audit/findings?status=Açık')} style={{ cursor: 'pointer' }} />
-                                    <Bar dataKey="closed" name="Kapalı" stackId="a" fill="#10b981" radius={[4, 4, 0, 0]} barSize={12} onClick={() => router.push('/audit/findings?status=Kapalı')} style={{ cursor: 'pointer' }} />
+                                    <Bar dataKey="open" name="Açık" stackId="a" fill="#ef4444" radius={[0, 0, 4, 4]} barSize={12} onClick={() => router.push(bulguListesi(Object.values(BULGU).filter(d => !ACIK_SAYILMAYAN.includes(d))))} style={{ cursor: 'pointer' }} />
+                                    <Bar dataKey="closed" name="Kapalı" stackId="a" fill="#10b981" radius={[4, 4, 0, 0]} barSize={12} onClick={() => router.push(bulguListesi(SONUCLANMIS))} style={{ cursor: 'pointer' }} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>

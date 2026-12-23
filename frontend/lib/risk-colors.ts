@@ -19,9 +19,9 @@ export const RISK_PALETTE: Record<RiskLevel, RiskPaletteTokens> = {
         softBadge: 'bg-[#7f1d1d] text-white border-[#7f1d1d]',
         solidBadge: 'bg-[#7f1d1d] text-white border-[#7f1d1d]',
         dot: 'bg-[#7f1d1d]',
-        text: 'text-[#7f1d1d]',
-        border: 'border-[#7f1d1d]',
-        cardLight: 'bg-[#7f1d1d]/5 text-[#7f1d1d] border-[#7f1d1d]/30',
+        text: 'text-kritik',
+        border: 'border-kritik',
+        cardLight: 'bg-red-100 text-kritik border-kritik/30',
     },
     'Yüksek': {
         hex: '#dc2626',
@@ -44,7 +44,7 @@ export const RISK_PALETTE: Record<RiskLevel, RiskPaletteTokens> = {
     'Düşük': {
         hex: '#facc15',
         softBadge: 'bg-yellow-100 text-yellow-800 border-yellow-300',
-        solidBadge: 'bg-[#facc15] text-slate-900 border-[#facc15]',
+        solidBadge: 'bg-[#facc15] text-[#0f172a] border-[#facc15]',
         dot: 'bg-[#facc15]',
         text: 'text-yellow-700',
         border: 'border-yellow-400',
@@ -130,10 +130,10 @@ export const getRiskCardLightClass = (risk?: string | null): string => {
 
 // Skor bazlı renkler
 export const getRiskScoreColor = (score: number): string => {
-    if (score >= 85) return 'text-[#7f1d1d] bg-[#7f1d1d]/10';
-    if (score >= 65) return 'text-[#dc2626] bg-[#dc2626]/10';
-    if (score >= 40) return 'text-[#f97316] bg-[#f97316]/10';
-    return 'text-[#854d0e] bg-[#facc15]/20';
+    if (score >= 85) return 'text-kritik bg-red-100';
+    if (score >= 65) return 'text-red-600 bg-red-50';
+    if (score >= 40) return 'text-orange-600 bg-orange-50';
+    return 'text-yellow-800 bg-yellow-100';
 };
 
 export const getRiskProgressColor = (score: number): string => {

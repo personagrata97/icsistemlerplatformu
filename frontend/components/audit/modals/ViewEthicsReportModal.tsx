@@ -8,6 +8,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import { acikBulguMu } from '@/lib/finding-status';
 import { Edit2, CheckCircle, MessageSquare, AlertTriangle, FileText, Link2, UserPlus, ShieldCheck, X, Paperclip, ExternalLink, Download, Send, History, Briefcase, ChevronDown, ChevronUp, Save, User, Clock, Copy } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
@@ -169,7 +170,7 @@ export default function ViewEthicsReportModal({
         try {
             const data = await auditApi.getFindings();
             const list = Array.isArray(data) ? data : (data?.items || data?.data || []);
-            setFindings(list.filter((f: any) => f.status === 'Açık'));
+            setFindings(list.filter(acikBulguMu));
         } catch (error) {
             console.error('Failed to load findings', error);
             setFindings([]);

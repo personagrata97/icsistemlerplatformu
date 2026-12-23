@@ -58,7 +58,7 @@ export default function ProcessTimeline({ items, emptyMessage = "Süreç kaydı 
             case 'ASSIGN':
             case 'ASSIGNED':
             case 'ATANDI':
-                return { label: 'Görevlendirme Yapıldı', icon: <UserPlus size={16} />, color: 'bg-amber-500 text-white', textColor: 'text-amber-700' };
+                return { label: 'Görevlendirme Yapıldı', icon: <UserPlus size={16} />, color: 'bg-amber-600 text-white', textColor: 'text-amber-700' };
             case 'STATUS_CHANGE':
             case 'UPDATE':
             case 'UPDATED':
@@ -82,7 +82,7 @@ export default function ProcessTimeline({ items, emptyMessage = "Süreç kaydı 
                 return { label: 'Not Eklendi', icon: <Edit2 size={16} />, color: 'bg-sky-400 text-white', textColor: 'text-sky-600' };
             case 'REASSIGNMENT':
             case 'REASSIGNED':
-                return { label: 'Görev Devri', icon: <UserPlus size={16} />, color: 'bg-orange-500 text-white', textColor: 'text-orange-700' };
+                return { label: 'Görev Devri', icon: <UserPlus size={16} />, color: 'bg-orange-600 text-white', textColor: 'text-orange-700' };
             case 'ETHICS_VIEWED':
             case 'VIEWED':
             case 'READ':

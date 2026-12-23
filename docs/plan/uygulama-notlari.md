@@ -74,10 +74,13 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
   - Birim yanıtı, itiraz, aksiyon, süre uzatma ve yazışmalar bulgu sayfasında tek sekmededir.
   - Geçmişte adlandırılmış işlem ile onun veri değişikliği tek satırdır.
 - **Ortak form etiketi:** Etiketler ve zorunlu alan yıldızı `components/ui/FieldLabel.tsx` bileşenindedir.
+- **Koyu tema:** Zemin, yazı ve kenarlık renklerinin açık ve koyu karşılıkları `frontend/lib/theme-colors.ts` tablosundadır; Tailwind sınıfları bu tabloya bağlıdır, sayfada ayrıca koyu renk yazılmaz. Yazdırılan sayfalar ve `data-theme="light-lock"` alanları açık kalır. Bütün menü sayfaları iki temada yazı ve zemin karşıtlığı ölçülerek tarandı. Kurumsal yeşil düğmede beyaz yazının karşıtlığı 3,6'dır; renk kurum rengi olduğu için değiştirilmedi.
+- **Ana panel kartları:** Ortak bileşen `components/ui/ActionCards.tsx`. Kart, saydığı kayıtların listesini açar. İç kontrol kartlarının adları saydıkları kayıtlarla eşlendi.
 
 **Menü kuralı:** Bir sayfaya "menüde yok" demeden önce üst çubuk, sekmeler, sayfa içi bağlantılar ve git geçmişi taranır. Bilerek başka yerden açılan sayfa menüye eklenmez.
 
 **Açık kalanlar**
+- Bulgu aksiyonları iki tabloda (`auditFollowUp`, `findingAction`) tutuluyor; ana panel ile Aksiyon Takibi ekranı farklı sayı gösteriyor. Tek tabloya indirilecek (A-06e).
 - Etik: E-01'den önce yazılmış işlem kayıtlarında IP özeti ve takip kodu durur; ekranda gizlenir. Teslimde boş veritabanıyla başlanmalıdır.
 - Risk: Verisi olmayan gösterge "Düşük" görünüyor; "Veri yok" olmalı.
 - Bulgu, başlığı önceki bir bulguya benziyorsa oluşturulurken kendiliğinden "tekrar eden" işaretleniyor; öneri olarak gösterilip kararı müfettişe bırakılmalı (T-07).

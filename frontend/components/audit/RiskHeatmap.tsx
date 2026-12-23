@@ -2,12 +2,19 @@ import React, { useMemo } from 'react';
 import { AuditableUnit } from '@/lib/audit-api';
 import { Activity, Info } from 'lucide-react';
 import DashboardWidget from '@/components/ui/DashboardWidget';
-import { RISK_PALETTE } from '@/lib/risk-colors';
+import { RISK_PALETTE, type RiskLevel } from '@/lib/risk-colors';
 
 interface RiskHeatmapProps {
     units: AuditableUnit[];
     onCellClick?: (inherentRisk: string, controlEffectiveness: string) => void;
 }
+
+/** Hücrenin rengi ve adı aynı tablodan gelir. */
+const HUCRE_SEVIYESI: Record<string, Record<string, RiskLevel>> = {
+    'Yüksek': { 'Zayıf': 'Kritik', 'Orta': 'Yüksek', 'Güçlü': 'Orta' },
+    'Orta': { 'Zayıf': 'Yüksek', 'Orta': 'Orta', 'Güçlü': 'Düşük' },
+    'Düşük': { 'Zayıf': 'Orta', 'Orta': 'Düşük', 'Güçlü': 'Düşük' },
+};
 
 export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
     // 3x3 Matrix Data Calculation
@@ -29,30 +36,6 @@ export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
 
         return data;
     }, [units]);
-
-    const getCellColor = (inherent: string, control: string) => {
-        if (inherent === 'Yüksek') {
-            if (control === 'Zayıf') return RISK_PALETTE['Kritik'].solidBadge; // Kritik (Bordo)
-            if (control === 'Orta') return RISK_PALETTE['Yüksek'].solidBadge;  // Yüksek (Kırmızı)
-            return RISK_PALETTE['Orta'].solidBadge; // Orta (Turuncu)
-        }
-        if (inherent === 'Orta') {
-            if (control === 'Zayıf') return RISK_PALETTE['Yüksek'].solidBadge; // Yüksek (Kırmızı)
-            if (control === 'Orta') return RISK_PALETTE['Orta'].solidBadge;    // Orta (Turuncu)
-            return RISK_PALETTE['Düşük'].solidBadge; // Düşük-Orta (Sarı)
-        }
-        // Düşük
-        if (control === 'Zayıf') return RISK_PALETTE['Orta'].solidBadge;   // Orta (Turuncu)
-        if (control === 'Orta') return RISK_PALETTE['Düşük'].solidBadge;   // Düşük (Sarı)
-        return 'bg-yellow-200 text-yellow-900'; // En Düşük (Açık Sarı)
-    };
-
-    const getRiskLabel = (inherent: string, control: string) => {
-        if (inherent === 'Yüksek' && control === 'Zayıf') return 'Kritik';
-        if ((inherent === 'Yüksek' && control === 'Orta') || (inherent === 'Orta' && control === 'Zayıf')) return 'Yüksek';
-        if (inherent === 'Düşük' && control === 'Güçlü') return 'Düşük';
-        return 'Orta';
-    };
 
     return (
         <DashboardWidget 
@@ -78,13 +61,13 @@ export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
                                             className={`
                                                 h-24 rounded-lg flex flex-col items-center justify-center cursor-pointer
                                                 transition-all hover:scale-[1.02] hover:shadow-md
-                                                ${getCellColor(inherent, control)}
+                                                ${RISK_PALETTE[HUCRE_SEVIYESI[inherent][control]].solidBadge}
                                             `}
                                             onClick={() => onCellClick && onCellClick(inherent, control)}
                                         >
                                             <span className="text-2xl font-bold">{matrix[inherent] && matrix[inherent][control]}</span>
-                                            <span className="text-[10px] opacity-80 font-semibold mt-1">
-                                                {getRiskLabel(inherent, control)}
+                                            <span className="text-xs font-semibold mt-1">
+                                                {HUCRE_SEVIYESI[inherent][control]}
                                             </span>
                                         </div>
                                     ))}
@@ -110,7 +93,7 @@ export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
                     <Info size={16} className="text-primary shrink-0 mt-0.5" />
                     <p>
                         Bu matris, denetim evrenindeki birimlerin <strong>Doğal Risk</strong> ve <strong>Kontrol Etkinliği</strong> seviyelerine göre dağılımını gösterir.
-                        Kırmızı alanlar (Sol Üst) en yüksek riskli ve öncelikli denetlenmesi gereken alanları temsil eder.
+                        Kırmızı alanlar (sol üst) en yüksek riskli ve öncelikli denetlenmesi gereken alanları temsil eder.
                     </p>
                 </div>
             </div>

@@ -1486,8 +1486,7 @@ export class AuditService {
         const pendingApprovals = await this.prisma.finding.count({ where: { ...whereFinding, status: { in: [BULGU.GOZETIMDE, BULGU.MUDURDE] } } });
         const pendingNotifications = await this.prisma.finding.count({ where: { ...whereFinding, status: { in: ['Tebliğ Edildi', 'Birim Yanıtladı'] } } });
         const pendingVerification = await this.prisma.finding.count({ where: { ...whereFinding, status: 'Doğrulama Bekliyor' } });
-        const pendingRevisions = await this.prisma.finding.count({ where: { ...whereFinding, status: 'Revizyon Gerekli' } }) +
-            await this.prisma.audit.count({ where: { ...whereAudit, status: 'Revizyon Gerekli' } });
+        const pendingRevisions = await this.prisma.finding.count({ where: { ...whereFinding, status: BULGU.REVIZYON } });
 
         // 4. Pending Deletions
         let pendingDeletionsAudits: any[] = [];
