@@ -85,6 +85,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                 case 'Revizyon İstendi':
                 case 'Revize İste':
                 case 'İnceleniyor':
+                case 'Kanıt İncelemede':
                 case 'İnceleme Bekliyor':
                 case 'Kontrol Bekliyor':
                 case 'Gözetim Kontrolünde':

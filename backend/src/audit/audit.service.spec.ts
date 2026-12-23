@@ -162,7 +162,6 @@ describe('AuditService Core Logic & Controls', () => {
                 id: 'f1',
                 conciliation: { evidencePath: 'f1_123_legit.pdf' },
                 evidence: null,
-                followUps: [],
             });
             await expect(service.getFindingEvidencePath('f1', 'f2_999_other_finding.pdf'))
                 .rejects.toThrow(ForbiddenException);

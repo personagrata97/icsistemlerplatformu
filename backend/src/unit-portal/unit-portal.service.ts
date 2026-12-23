@@ -5,6 +5,7 @@ import * as path from 'path';
 import { AlertService } from '../alert-system/alert.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from '../audit/audit-risk.service';
+import { AKSIYON, AKSIYON_BITTI, aksiyonPlaniYaz } from '../audit/finding-action';
 import { BULGU } from '../audit/finding-workflow';
 import { validateFindingDueDate } from '../audit/finding-policy.validator';
 import { FindingService } from '../audit/finding.service';
@@ -124,6 +125,19 @@ export class UnitPortalService {
     async addAction(kaynak: Kaynak, id: string, dto: AksiyonDto, b: Birim): Promise<PortalDetayi> {
         const detay = await this.detail(kaynak, id, b);
         if (!detay.islemler.aksiyonEkle) throw new ConflictException('Bu kayda şu anda aksiyon girilemez.');
+        if (kaynak === 'TEFTIS') {
+            const bulgu = await this.bulgu(id, b);
+            const terminTarihi = this.terminiDenetle(bulgu, dto.termin);
+            if (bulgu.dueDate && terminTarihi > bulgu.dueDate) {
+                throw new BadRequestException(`Aksiyonun termini bulgunun termin tarihinden (${bulgu.dueDate.toLocaleDateString('tr-TR')}) sonra olamaz. Daha geç bir tarih için süre uzatma isteyin.`);
+            }
+            await this.prisma.findingAction.create({
+                data: { findingId: id, aksiyonTanimi: dto.tanim, terminTarihi, sorumlu: dto.sorumlu || null, olusturanId: b.id },
+            });
+            await this.logla(b, 'Birim aksiyon ekledi', `"${dto.tanim}" aksiyonu eklendi.`, id);
+            await this.denetcilereBildir(bulgu, 'Bulguya Aksiyon Eklendi', `${b.birim}, ${bulgu.code ?? bulgu.title} için yeni aksiyon bildirdi.`);
+            return this.detail(kaynak, id, b);
+        }
         const termin = this.gelecekTarih(dto.termin);
         if (kaynak === 'KONTROL') {
             const metin = dto.sorumlu ? `${dto.tanim}\nSorumlu: ${dto.sorumlu}` : dto.tanim;
@@ -138,7 +152,10 @@ export class UnitPortalService {
     async addEvidence(kaynak: Kaynak, id: string, dosya: Express.Multer.File, dto: KanitDto, b: Birim): Promise<PortalDetayi> {
         const detay = await this.detail(kaynak, id, b);
         if (!detay.islemler.kanitYukle) throw new ConflictException('Bu kayda şu anda belge eklenemez.');
-        if (kaynak === 'RISK' && !detay.aksiyonlar.some(a => a.id === dto.aksiyonId)) {
+        // Teftişte takipteki aksiyonun belgesi aksiyona, öteki aşamalarda bulguya bağlanır.
+        const secilebilir = kaynak === 'RISK' ? detay.aksiyonlar
+            : kaynak === 'TEFTIS' && detay.asama === 'AKSIYONDA' ? detay.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum ?? '')) : [];
+        if ((kaynak === 'RISK' || secilebilir.length > 0) && !secilebilir.some(a => a.id === dto.aksiyonId)) {
             throw new BadRequestException('Belgenin ait olduğu aksiyonu seçin.');
         }
         const ad = path.basename(Buffer.from(dosya.originalname, 'latin1').toString('utf8')).replace(/[\\/:*?"<>|]/g, '_');
@@ -150,12 +167,14 @@ export class UnitPortalService {
         const aciklama = dto.aciklama || ad;
         try {
             if (kaynak === 'TEFTIS') {
+                const aksiyonId = secilebilir.length > 0 ? (dto.aksiyonId as string) : null;
                 await this.prisma.evidence.create({
                     data: {
-                        kaynakTuru: 'BULGU', kaynakId: id, dosyaId: saklanan, ad, aciklama, kanitTuru: 'Belge',
+                        kaynakTuru: aksiyonId ? 'AKSIYON' : 'BULGU', kaynakId: aksiyonId ?? id, dosyaId: saklanan, ad, aciklama, kanitTuru: 'Belge',
                         eldeEdilmeYontemi: 'Birim tarafından iletildi', kaynagi: b.birim, yukleyenId: b.id,
                     },
                 });
+                if (aksiyonId) await this.prisma.findingAction.update({ where: { id: aksiyonId }, data: { durum: AKSIYON.KANIT_INCELEMEDE } });
                 await this.logla(b, 'Birim Belge Ekledi', `"${ad}" belgesi eklendi.`, id);
             } else if (kaynak === 'KONTROL') {
                 await this.controlService.uploadEvidence(id, ad, aciklama, b.id, saklanan, b.birim);
@@ -191,6 +210,8 @@ export class UnitPortalService {
         if (!detay.kanitlar.some(k => k.durum !== 'RED')) {
             throw new BadRequestException('Aksiyonun tamamlandığını gösteren en az bir belge ekleyin.');
         }
+        const belgesiz = detay.aksiyonlar.filter(a => a.durum === AKSIYON.ACIK);
+        if (belgesiz.length > 0) throw new BadRequestException(`Belgesi eklenmemiş aksiyon var: ${belgesiz.map(a => a.tanim).join('; ')}`);
         await this.durumDegistir(bulgu, { status: BULGU.DOGRULAMADA });
         await this.yazisma(id, dto.aciklama, b);
         await this.logla(b, 'Birim Doğrulamaya Gönderdi', `${bulgu.code ?? bulgu.title}: ${dto.aciklama}`, id);
@@ -232,12 +253,14 @@ export class UnitPortalService {
     private async bulguDetayi(x: Finding): Promise<PortalDetayi> {
         const [denetim, aksiyonlar, kanitlar, uzatmalar, yazismalar] = await Promise.all([
             this.prisma.audit.findUnique({ where: { id: x.auditId }, select: { title: true, auditCode: true } }),
-            this.prisma.auditFollowUp.findMany({ where: { findingId: x.id }, orderBy: { created_at: 'asc' } }),
+            this.prisma.findingAction.findMany({ where: { findingId: x.id }, orderBy: { created_at: 'asc' } }),
             // Müfettişin topladığı kanıtlar iç belgedir; birim yalnızca kendi ilettiklerini görür.
-            this.prisma.evidence.findMany({ where: { kaynakTuru: 'BULGU', kaynakId: x.id, yukleyen: { department: x.department } }, orderBy: { createdAt: 'desc' } }),
+            this.prisma.evidence.findMany({ where: { kaynakTuru: 'BULGU', kaynakId: x.id, yukleyen: { department: x.department } } }),
             this.prisma.extensionRequest.findMany({ where: { findingId: x.id }, orderBy: { createdAt: 'desc' } }),
             this.prisma.conciliationMessage.findMany({ where: { findingId: x.id }, orderBy: { created_at: 'asc' } }),
         ]);
+        const aksiyonBelgeleri = await this.prisma.evidence.findMany({ where: { kaynakTuru: 'AKSIYON', kaynakId: { in: aksiyonlar.map(a => a.id) } } });
+        const belgeler = [...kanitlar, ...aksiyonBelgeleri].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
         const kayit = this.bulguKaydi(x);
         const { asama } = kayit;
         const acik = asama !== 'KAPANDI';
@@ -250,15 +273,16 @@ export class UnitPortalService {
                 ['Sonuç', acik ? null : x.closingRemarks],
             ]),
             yanit: gorus && x.responseDate ? { gorus: GORUS_ETIKETI[gorus], aciklama: x.departmentResponse ?? '', tarih: x.responseDate } : null,
-            aksiyonlar: aksiyonlar.map(a => ({ id: a.id, tanim: a.action, termin: a.deadline ? new Date(a.deadline) : null, sorumlu: a.assignee, durum: a.status })),
-            kanitlar: kanitlar.map(k => ({
+            aksiyonlar: aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
+            kanitlar: belgeler.map(k => ({
                 id: k.id, ad: k.ad, aciklama: k.aciklama, tarih: k.createdAt, durum: k.gecersizMi ? 'RED' : k.dogrulandiMi ? 'KABUL' : 'BEKLIYOR',
                 redGerekcesi: k.gecersizlikGerekcesi, indirilebilir: Boolean(k.dosyaId),
+                aksiyon: aksiyonlar.find(a => a.id === k.kaynakId)?.aksiyonTanimi ?? null,
             })),
             sureUzatmalar: uzatmalar.map(u => ({ id: u.id, yeniTarih: u.requestedDeadline, gerekce: u.reason, durum: u.status, not: u.notes, tarih: u.createdAt })),
             yazismalar: yazismalar.map(m => ({ id: m.id, gonderen: m.senderName, mesaj: m.message, tarih: m.created_at })),
             islemler: {
-                yanitla: asama === 'YANIT_BEKLIYOR', aksiyonEkle: false, kanitYukle: acik, tamamla: asama === 'AKSIYONDA',
+                yanitla: asama === 'YANIT_BEKLIYOR', aksiyonEkle: asama === 'AKSIYONDA', kanitYukle: acik, tamamla: asama === 'AKSIYONDA',
                 sureUzat: asama === 'AKSIYONDA' && x.dueDate !== null && !uzatmalar.some(u => u.status === 'Beklemede'),
             },
         };
@@ -268,12 +292,7 @@ export class UnitPortalService {
         const katiliyor = dto.gorus !== 'KATILMIYOR';
         const aksiyonlar = katiliyor ? dto.aksiyonlar ?? [] : [];
         if (katiliyor && aksiyonlar.length === 0) throw new BadRequestException('En az bir aksiyon ve termin tarihi girin.');
-        for (const a of aksiyonlar) {
-            validateFindingDueDate({
-                dueDate: this.gelecekTarih(a.termin), notificationDate: bulgu.notificationDate, risk: bulgu.risk, category: bulgu.category,
-                isBranch: (bulgu.department ?? '').toLocaleLowerCase('tr-TR').includes('şube'),
-            });
-        }
+        for (const a of aksiyonlar) this.terminiDenetle(bulgu, a.termin);
         const terminler = aksiyonlar.map(a => new Date(a.termin).getTime());
         const planMetni = aksiyonlar.map((a, i) => `${i + 1}. ${a.tanim}`).join('\n') || null;
         const gerekce = dto.gorus === 'KATILIYOR' ? null : dto.aciklama;
@@ -294,12 +313,7 @@ export class UnitPortalService {
             });
             if (count === 0) throw new ConflictException('Bulgu bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
             await tx.auditConciliation.upsert({ where: { findingId: bulgu.id }, update: mutabakat, create: { findingId: bulgu.id, ...mutabakat } });
-            await tx.auditFollowUp.deleteMany({ where: { findingId: bulgu.id, status: 'Açık' } });
-            await tx.auditFollowUp.createMany({
-                data: aksiyonlar.map(a => ({
-                    findingId: bulgu.id, action: a.tanim, deadline: new Date(a.termin).toISOString(), priority: bulgu.risk, assignee: a.sorumlu || b.birim,
-                })),
-            });
+            await aksiyonPlaniYaz(tx, bulgu.id, aksiyonlar.map(a => ({ tanim: a.tanim, termin: new Date(a.termin), sorumlu: a.sorumlu })), b.id);
             if (dto.gorus === 'KATILMIYOR') {
                 const bekleyen = await tx.findingObjection.findFirst({ where: { findingId: bulgu.id, durum: 'BEKLEMEDE' } });
                 if (bekleyen) await tx.findingObjection.update({ where: { id: bekleyen.id }, data: { itirazGerekce: dto.aciklama } });
@@ -427,6 +441,15 @@ export class UnitPortalService {
 
     private bolumler(liste: [string, string | null][]) {
         return liste.filter((x): x is [string, string] => Boolean(x[1]?.trim())).map(([baslik, metin]) => ({ baslik, metin }));
+    }
+
+    private terminiDenetle(bulgu: Finding, termin: string): Date {
+        const dueDate = this.gelecekTarih(termin);
+        validateFindingDueDate({
+            dueDate, notificationDate: bulgu.notificationDate, risk: bulgu.risk, category: bulgu.category,
+            isBranch: (bulgu.department ?? '').toLocaleLowerCase('tr-TR').includes('şube'),
+        });
+        return dueDate;
     }
 
     private gelecekTarih(deger: string): Date {

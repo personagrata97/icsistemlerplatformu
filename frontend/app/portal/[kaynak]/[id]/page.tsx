@@ -15,6 +15,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import SectionCard from '@/components/ui/SectionCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { AKSIYON_DURUMU } from '@/lib/finding-status';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { ASAMA, Kaynak, KAYNAK_ADI, portalApi, PortalDetayi } from '@/lib/portal-api';
 
@@ -30,7 +31,7 @@ function siradakiAdim(k: PortalDetayi): string {
     if (k.asama === 'YANIT_BEKLIYOR') return 'Tespiti inceleyip aşağıdaki formdan yanıtınızı gönderin.';
     if (k.asama === 'INCELEMEDE') return 'Yanıtınız inceleniyor. Sonucu bildirim olarak alacaksınız.';
     if (k.asama === 'KAPANDI') return 'Bu kayıt kapatıldı. Yapmanız gereken bir işlem yok.';
-    if (k.islemler.tamamla) return 'Aksiyonu tamamladığınızda belgesini ekleyip doğrulamaya gönderin.';
+    if (k.islemler.tamamla) return 'Her aksiyonu tamamladığınızda belgesini ekleyin; belgeler tamamlanınca bulguyu doğrulamaya gönderin.';
     if (k.aksiyonlar.length === 0) return 'Yapacağınız işi ve termin tarihini aksiyon olarak ekleyin.';
     return 'Aksiyonu tamamladığınızda belgesini ekleyin; kayıt inceleme sonrası kapatılır.';
 }
@@ -142,7 +143,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                                     <p className="text-sm text-slate-800 whitespace-pre-line">{a.tanim}</p>
                                     <p className="text-xs text-slate-500 mt-1">{[a.termin && `Termin: ${formatDate(a.termin)}`, a.sorumlu && `Sorumlu: ${a.sorumlu}`].filter(Boolean).join(' · ')}</p>
                                 </div>
-                                {a.durum && <StatusBadge value={a.durum} />}
+                                {a.durum && <StatusBadge value={AKSIYON_DURUMU[a.durum] ?? a.durum} />}
                             </li>
                         ))}
                     </ul>
@@ -162,6 +163,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                                 <div className="min-w-0">
                                     <p className="text-sm font-semibold text-slate-800 break-all">{k.ad}</p>
                                     <p className="text-xs text-slate-500 mt-0.5">{formatDateTime(k.tarih)}{k.aciklama && k.aciklama !== k.ad && ` · ${k.aciklama}`}</p>
+                                    {k.aksiyon && <p className="text-xs text-slate-600 mt-0.5">Aksiyon: {k.aksiyon}</p>}
                                     {k.durum === 'RED' && k.redGerekcesi && <p className="text-xs text-rose-700 mt-1">Ret gerekçesi: {k.redGerekcesi}</p>}
                                 </div>
                                 <div className="flex items-center gap-2">

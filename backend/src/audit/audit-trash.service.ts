@@ -3,6 +3,7 @@ import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { bulguKanitlariniSil, kanitDosyalariniSil } from './finding-cleanup';
 
 @Injectable()
 export class AuditTrashService {
@@ -137,13 +138,16 @@ export class AuditTrashService {
             changeData: JSON.stringify({ code: finding.code, title: finding.title, risk: finding.risk, department: finding.department })
         });
 
-        return this.prisma.$transaction(async (tx) => {
-            await tx.auditFollowUp.deleteMany({ where: { findingId: id } });
+        let dosyalar: string[] = [];
+        const silinen = await this.prisma.$transaction(async (tx) => {
+            dosyalar = await bulguKanitlariniSil(tx, [id]);
             await tx.extensionRequest.deleteMany({ where: { findingId: id } });
             await tx.auditConciliation.deleteMany({ where: { findingId: id } });
             await tx.conciliationMessage.deleteMany({ where: { findingId: id } });
             return tx.finding.delete({ where: { id } });
         });
+        await kanitDosyalariniSil(dosyalar);
+        return silinen;
     }
 
     async emptyTrash(user: any) {
@@ -173,9 +177,10 @@ export class AuditTrashService {
             });
         }
 
+        let dosyalar: string[] = [];
         await this.prisma.$transaction(async (tx) => {
             if (findingIds.length > 0) {
-                await tx.auditFollowUp.deleteMany({ where: { findingId: { in: findingIds } } });
+                dosyalar = await bulguKanitlariniSil(tx, findingIds);
                 await tx.extensionRequest.deleteMany({ where: { findingId: { in: findingIds } } });
                 await tx.auditConciliation.deleteMany({ where: { findingId: { in: findingIds } } });
                 await tx.conciliationMessage.deleteMany({ where: { findingId: { in: findingIds } } });
@@ -188,6 +193,7 @@ export class AuditTrashService {
                 await tx.audit.deleteMany({ where: { id: { in: auditIds } } });
             }
         });
+        await kanitDosyalariniSil(dosyalar);
 
         return { success: true, deletedAudits: auditIds.length, deletedFindings: findingIds.length };
     }

@@ -97,7 +97,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/findings/:id/workflow | AUDIT:VIEW |  |
 | GET /audit/findings/check-repeat | AUDIT:VIEW |  |
 | GET /audit/follow-up | AUDIT:VIEW |  |
-| GET /audit/follow-up/finding/:findingId | AUDIT:VIEW |  |
 | GET /audit/independence | AUDIT:INDEPENDENCE_REVIEW |  |
 | GET /audit/independence/:id | AUDIT:VIEW |  |
 | GET /audit/independence/my | AUDIT:VIEW |  |
@@ -287,8 +286,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/findings/:id/notify | AUDIT:EDIT |  |
 | POST /audit/findings/:id/workflow | AUDIT:VIEW |  |
 | POST /audit/findings/check-recurring | AUDIT:VIEW |  |
-| POST /audit/follow-up | AUDIT:EDIT |  |
-| POST /audit/follow-up/:actionId/evidence | AUDIT:EDIT |  |
 | POST /audit/independence | AUDIT:EDIT |  |
 | POST /audit/independence/:id/upload-signed | AUDIT:EDIT |  |
 | POST /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
@@ -429,8 +426,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/educations/:id | AUDIT:STAFF_MANAGE |  |
 | PUT /audit/extension-requests/:id/status | AUDIT:FINDING_APPROVE |  |
 | PUT /audit/findings/:id | AUDIT:EDIT |  |
-| PUT /audit/follow-up/:actionId/status | AUDIT:EDIT |  |
-| PUT /audit/follow-up/evidence/:evidenceId/approve | AUDIT:FINDING_SUPERVISE |  |
+| PUT /audit/follow-up/:id/status | AUDIT:FINDING_SUPERVISE |  |
 | PUT /audit/independence/:id | AUDIT:EDIT |  |
 | PUT /audit/independence/:id/review | AUDIT:INDEPENDENCE_REVIEW |  |
 | PUT /audit/meetings/:meetingId | AUDIT:EDIT |  |

@@ -1,123 +1,25 @@
-import {
-    Controller,
-    Get,
-    Post,
-    Put,
-    Body,
-    Param,
-    Query,
-    UseGuards,
-    Request,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Put, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { AksiyonDurumuDto, AksiyonListesiDto } from './dto/follow-up.dto';
 import { FollowUpService } from './follow-up.service';
 
+/** Bulgu aksiyonlarının takibi. Aksiyonu ve belgesini birim, portaldan bildirir. */
 @Controller('audit/follow-up')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class FollowUpController {
     constructor(private readonly followUpService: FollowUpService) {}
 
-    // Tüm aksiyonlar (dashboard)
     @Get()
     @RequirePermissions('AUDIT:VIEW')
-    getAllActions(
-        @Request() req: any,
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-        @Query('durum') durum?: string,
-        @Query('sorumluId') sorumluId?: string,
-        @Query('findingId') findingId?: string,
-    ) {
-        return this.followUpService.getAllActions({
-            page: page ? parseInt(page, 10) : undefined,
-            pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
-            sortBy,
-            sortDir,
-            durum,
-            sorumluId,
-            findingId,
-        }, req.user);
+    list(@Query() filtre: AksiyonListesiDto, @Request() req: any) {
+        return this.followUpService.list(filtre, req.user);
     }
 
-    // Bir bulguya ait aksiyonlar
-    @Get('finding/:findingId')
-    @RequirePermissions('AUDIT:VIEW')
-    getActionsByFinding(
-        @Param('findingId') findingId: string,
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-    ) {
-        return this.followUpService.getActionsByFinding(findingId, {
-            page: page ? parseInt(page, 10) : undefined,
-            pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
-            sortBy,
-            sortDir,
-        });
-    }
-
-    // Yeni aksiyon oluştur
-    @Post()
-    @RequirePermissions('AUDIT:EDIT')
-    createAction(@Body() body: any, @Request() req: any) {
-        return this.followUpService.createAction({
-            findingId: body.findingId,
-            aksiyonTanimi: body.aksiyonTanimi,
-            sorumluId: body.sorumluId,
-            terminTarihi: body.terminTarihi,
-            olusturanId: req.user?.id || req.user?.sub || body.olusturanId,
-            notlar: body.notlar,
-        });
-    }
-
-    // Aksiyon durumu güncelle
-    @Put(':actionId/status')
-    @RequirePermissions('AUDIT:EDIT')
-    updateActionStatus(
-        @Param('actionId') actionId: string,
-        @Body('durum') durum: string,
-        @Request() req: any,
-    ) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.followUpService.updateActionStatus(actionId, durum, userId);
-    }
-
-    // Kanıt yükle
-    @Post(':actionId/evidence')
-    @RequirePermissions('AUDIT:EDIT') // Birim kullanıcısı da yükleyebilir
-    uploadEvidence(
-        @Param('actionId') actionId: string,
-        @Body() body: any,
-        @Request() req: any,
-    ) {
-        return this.followUpService.uploadEvidence({
-            aksiyonId: actionId,
-            dosyaAdi: body.dosyaAdi,
-            dosyaYolu: body.dosyaYolu,
-            aciklama: body.aciklama,
-            yukleyenId: req.user?.id || req.user?.sub || body.yukleyenId,
-        });
-    }
-
-    // Kanıt onayla/reddet (yalnızca gözetim sorumlusu)
-    @Put('evidence/:evidenceId/approve')
+    @Put(':id/status')
     @RequirePermissions('AUDIT:FINDING_SUPERVISE')
-    approveEvidence(
-        @Param('evidenceId') evidenceId: string,
-        @Body() body: any,
-        @Request() req: any,
-    ) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.followUpService.approveEvidence(
-            evidenceId,
-            userId,
-            body.onayDurumu,
-            body.redGerekce,
-        );
+    durumDegistir(@Param('id') id: string, @Body() dto: AksiyonDurumuDto, @Request() req: any) {
+        return this.followUpService.durumDegistir(id, dto, req.user);
     }
 }

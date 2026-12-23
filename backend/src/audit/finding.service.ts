@@ -16,6 +16,7 @@ import { isYearEndBlackout, validateExtensionRequest, validateFindingDueDate } f
 import { etkinYetkili } from '../auth/permission.util';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
+import { aksiyonPlaniYaz, bitmemis } from './finding-action';
 import { birimeAcikMi } from './finding-visibility';
 import { BULGU, icerikDuzenlenebilir } from './finding-workflow';
 import { FindingWorkflowService } from './finding-workflow.service';
@@ -57,81 +58,6 @@ export class FindingService {
         private workflow: FindingWorkflowService,
     ) { }
 
-    private async syncActions(
-        findingId: string,
-        actions: any[] | undefined,
-        user: any,
-        defaultDepartment?: string,
-        defaultPriority?: string
-    ) {
-        try {
-            let fallbackUserId: string | undefined;
-            if (user?.id) {
-                const existingUser = await this.prisma.user.findUnique({ where: { id: String(user.id) }, select: { id: true } });
-                fallbackUserId = existingUser?.id;
-            }
-            if (!fallbackUserId) return;
-
-            if (actions && Array.isArray(actions)) {
-                const existingActionRecords = await this.prisma.findingAction.findMany({ where: { findingId } });
-                if (actions.length === 0) {
-                    await this.prisma.findingAction.deleteMany({ where: { findingId } });
-                } else {
-                    for (let idx = 0; idx < actions.length; idx++) {
-                        const act = actions[idx];
-                        const actionTitle = act.action || act.aksiyonTanimi;
-                        if (!actionTitle) continue;
-
-                        let sorumluId = act.sorumluId || fallbackUserId;
-                        if (!act.sorumluId && act.responsible) {
-                            const matchedUser = await this.prisma.user.findFirst({
-                                where: {
-                                    OR: [
-                                        { displayName: { contains: act.responsible } },
-                                        { username: { contains: act.responsible } },
-                                        { department: { contains: act.responsible } },
-                                    ]
-                                },
-                                select: { id: true }
-                            });
-                            if (matchedUser) sorumluId = matchedUser.id;
-                        }
-
-                        const terminTarihi = act.dueDate || act.terminTarihi
-                            ? new Date(act.dueDate || act.terminTarihi)
-                            : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-
-                        const existingMatch = existingActionRecords[idx];
-                        if (existingMatch) {
-                            await this.prisma.findingAction.update({
-                                where: { id: existingMatch.id },
-                                data: {
-                                    aksiyonTanimi: actionTitle,
-                                    sorumluId,
-                                    terminTarihi,
-                                }
-                            });
-                        } else {
-                            await this.prisma.findingAction.create({
-                                data: {
-                                    findingId,
-                                    aksiyonTanimi: actionTitle,
-                                    sorumluId,
-                                    terminTarihi,
-                                    olusturanId: fallbackUserId,
-                                    durum: 'ACIK',
-                                    notlar: defaultDepartment ? `Sorumlu Birim: ${defaultDepartment}` : null,
-                                }
-                            });
-                        }
-                    }
-                }
-            }
-        } catch (syncErr) {
-            this.logger.warn(`syncActions uyarısı (bulgu ${findingId}):`, syncErr);
-        }
-    }
-
     async getAllFindings(user: any, options?: PaginationParams & { search?: string; status?: string; risk?: string }) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(options);
         const andConditions: any[] = [{ isDeleted: false }];
@@ -160,8 +86,6 @@ export class FindingService {
             include: {
                 audit: { include: { AuditableUnit: true } },
                 auditTest: true,
-                followUps: true,
-                findingActions: { include: { evidences: true } },
                 findingObjections: true,
                 extensionRequests: true,
                 assignedUser: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } },
@@ -190,8 +114,7 @@ export class FindingService {
             include: {
                 audit: { include: { AuditableUnit: true } },
                 auditTest: true,
-                followUps: true,
-                findingActions: { include: { evidences: true, sorumlu: { select: { id: true, displayName: true, department: true } } } },
+                findingActions: { orderBy: { created_at: 'asc' } },
                 findingObjections: { orderBy: { created_at: 'desc' } },
                 extensionRequests: true,
                 assignedUser: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } },
@@ -210,29 +133,15 @@ export class FindingService {
 
         const history = (await this.auditLogService.getHistoryOf('Finding', [finding.id])).get(finding.id) || [];
 
-        const mappedFollowUps = finding.followUps?.map(f => ({
-            id: f.id,
-            action: f.action,
-            dueDate: f.deadline ? (typeof f.deadline === 'string' ? f.deadline.split('T')[0] : new Date(f.deadline).toISOString().split('T')[0]) : '',
-            responsible: f.assignee,
-            status: f.status
-        })) || [];
-
-        const mappedFindingActions = finding.findingActions?.map(fa => ({
-            id: fa.id,
-            action: fa.aksiyonTanimi,
-            dueDate: fa.terminTarihi ? new Date(fa.terminTarihi).toISOString().split('T')[0] : '',
-            responsible: fa.sorumlu?.displayName || finding.department || '',
-            status: fa.durum
-        })) || [];
-
         return {
             ...finding,
             notes: finding.notes,
             riskLevel: finding.risk,
             tags: finding.tags?.split(', ') ?? [],
             history,
-            actions: mappedFollowUps.length > 0 ? mappedFollowUps : mappedFindingActions
+            actions: finding.findingActions.map(a => ({
+                id: a.id, action: a.aksiyonTanimi, dueDate: a.terminTarihi, responsible: a.sorumlu || finding.department, status: a.durum,
+            })),
         };
     }
 
@@ -340,29 +249,6 @@ export class FindingService {
 
             const finding = await this.siradakiKodlaOlustur(findingData, kodOneki, sonSira + 1);
 
-            if (data.actions && Array.isArray(data.actions) && data.actions.length > 0) {
-                for (const act of data.actions) {
-                    if (!act.action) continue;
-                    await this.prisma.auditFollowUp.create({
-                        data: {
-                            findingId: finding.id,
-                            action: act.action,
-                            deadline: act.dueDate ? new Date(act.dueDate).toISOString() : new Date().toISOString(),
-                            priority: data.risk || 'Orta',
-                            assignee: act.responsible || user.displayName || user.username,
-                            status: 'Açık'
-                        }
-                    });
-                }
-                await this.syncActions(
-                    finding.id,
-                    data.actions,
-                    user,
-                    finding.department || undefined,
-                    finding.risk
-                );
-            }
-
             await this.auditLogService.createLog({ 
                 user: user.displayName || user.username,
                 action: 'Bulgu Oluşturuldu',
@@ -424,45 +310,6 @@ export class FindingService {
         updateData.lastEditedAt = new Date();
         if (duzenlenebilir) updateData.lastEditedById = user.id;
         const updatedFinding = await this.prisma.finding.update({ where: { id }, data: updateData });
-
-        // Aksiyon planı iki tabloda birlikte tutulur (auditFollowUp ve findingAction)
-        // Aksiyonları tebliğden sonra birim bildirir; içerikle birlikte onlar da sabitlenir.
-        if (duzenlenebilir && Array.isArray(data.actions)) {
-            const currentFollowUps = await this.prisma.auditFollowUp.findMany({ where: { findingId: id } });
-            const incomingIds = data.actions.map((a: any) => a.id).filter(Boolean);
-            const toDelete = currentFollowUps.filter(f => !incomingIds.includes(f.id)).map(f => f.id);
-            if (toDelete.length > 0) await this.prisma.auditFollowUp.deleteMany({ where: { id: { in: toDelete } } });
-
-            for (const action of data.actions) {
-                const existing = currentFollowUps.find(f => f.id === action.id);
-                if (existing) {
-                    await this.prisma.auditFollowUp.update({
-                        where: { id: existing.id },
-                        data: {
-                            action: action.action,
-                            deadline: action.dueDate ? new Date(action.dueDate).toISOString() : new Date().toISOString(),
-                            assignee: action.responsible || data.department || finding.department || 'Bilinmiyor',
-                            priority: data.risk || finding.risk || 'Orta'
-                        }
-                    });
-                } else if (action.action) {
-                    await this.prisma.auditFollowUp.create({
-                        data: {
-                            findingId: id,
-                            action: action.action,
-                            deadline: action.dueDate ? new Date(action.dueDate).toISOString() : new Date().toISOString(),
-                            assignee: action.responsible || data.department || finding.department || 'Bilinmiyor',
-                            priority: data.risk || finding.risk || 'Orta',
-                            status: 'Açık'
-                        }
-                    });
-                }
-            }
-        }
-
-        if (duzenlenebilir) {
-            await this.syncActions(id, data.actions, user, updatedFinding.department || undefined, updatedFinding.risk);
-        }
 
         return updatedFinding;
     }
@@ -809,12 +656,8 @@ export class FindingService {
             const yeni = new Date(request.requestedDeadline);
             await this.prisma.finding.update({ where: { id: request.findingId }, data: { dueDate: yeni, escalationLevel: 0 } });
             // Bulgunun aksiyonları da yeni tarihe taşınır; daha geç terminli olanlara dokunulmaz.
-            const takipler = await this.prisma.auditFollowUp.findMany({ where: { findingId: request.findingId, status: { notIn: ['Kapalı', 'Tamamlandı'] } } });
-            for (const t of takipler.filter(x => new Date(x.deadline) < yeni)) {
-                await this.prisma.auditFollowUp.update({ where: { id: t.id }, data: { deadline: yeni.toISOString() } });
-            }
             await this.prisma.findingAction.updateMany({
-                where: { findingId: request.findingId, durum: { notIn: ['TAMAMLANDI', 'KAPATILDI'] }, terminTarihi: { lt: yeni } }, data: { terminTarihi: yeni },
+                where: { findingId: request.findingId, ...bitmemis(), terminTarihi: { lt: yeni } }, data: { terminTarihi: yeni, escalationLevel: 0 },
             });
             await this.workflow.kendiliginden(request.findingId, [BULGU.TARIHI_GECMIS], BULGU.TAKIPTE, `Termin tarihi ${tarih(yeni)} gününe uzatıldığı için takibe alındı.`);
         }
@@ -876,7 +719,7 @@ export class FindingService {
                 audit: {
                     include: { AuditableUnit: true }
                 },
-                followUps: true,
+                findingActions: { orderBy: { created_at: 'asc' } },
                 conciliation: true
             }
         });
@@ -902,12 +745,7 @@ export class FindingService {
             status: conciliation.status,
             rootCause: conciliation.rootCause,
             actionPlan: conciliation.actionPlan,
-            followUps: finding.followUps.map(f => ({
-                id: f.id,
-                action: f.action,
-                responsible: f.assignee,
-                dueDate: f.deadline
-            })),
+            actions: finding.findingActions.map(a => ({ id: a.id, action: a.aksiyonTanimi, responsible: a.sorumlu, dueDate: a.terminTarihi })),
             auditCode: finding.audit?.auditCode || 'DEN-001',
             auditTitle: finding.audit?.title || 'Genel Denetim',
             unitName: finding.audit?.AuditableUnit?.name || 'Genel Birim'
@@ -1022,51 +860,11 @@ export class FindingService {
         const responseStatus = isAgreed ? 'Mutabık' : 'Red';
         const newFindingStatus = isAgreed ? 'Takip Ediliyor' : 'Birim Yanıtladı';
 
-        // 4. Sync actions to AuditFollowUp and FindingAction if manager agreed and actions exist
-        if (isAgreed && actions && Array.isArray(actions) && actions.length > 0) {
-            const incomingActionIds = actions.map(a => a.id).filter(id => id);
-
-            await this.prisma.auditFollowUp.deleteMany({
-                where: {
-                    findingId,
-                    id: { notIn: incomingActionIds.length > 0 ? incomingActionIds : ['dummy'] }
-                }
-            });
-
-            for (const action of actions) {
-                if (action.id) {
-                    await this.prisma.auditFollowUp.update({
-                        where: { id: action.id },
-                        data: {
-                            action: action.action || 'Aksiyon',
-                            deadline: action.dueDate ? new Date(action.dueDate).toISOString() : new Date().toISOString(),
-                            assignee: action.responsible || finding.department || 'Bilinmiyor',
-                        }
-                    });
-                } else {
-                    await this.prisma.auditFollowUp.create({
-                        data: {
-                            findingId,
-                            action: action.action || 'Aksiyon',
-                            deadline: action.dueDate ? new Date(action.dueDate).toISOString() : new Date().toISOString(),
-                            assignee: action.responsible || finding.department || 'Bilinmiyor',
-                            priority: finding.risk || 'Orta',
-                            status: 'Açık'
-                        }
-                    });
-                }
-            }
-        } else if (isAgreed) {
-            await this.prisma.auditFollowUp.deleteMany({ where: { findingId } });
-        }
-
-        await this.syncActions(
-            findingId,
-            isAgreed ? actions : undefined,
-            { id: authContext.id, displayName: managerName, username },
-            finding.department || undefined,
-            finding.risk
-        );
+        // 4. Birimin bildirdiği aksiyon planı
+        const plan = (isAgreed && Array.isArray(actions) ? actions : []).filter(a => a?.action?.trim())
+            .map(a => ({ tanim: a.action.trim(), termin: new Date(a.dueDate), sorumlu: a.responsible }));
+        if (plan.some(a => isNaN(a.termin.getTime()))) throw new BadRequestException('Her aksiyon için termin tarihi girin.');
+        await this.prisma.$transaction(tx => aksiyonPlaniYaz(tx, findingId, plan, authContext.id));
         if (!isAgreed && !(await this.prisma.findingObjection.count({ where: { findingId, durum: 'BEKLEMEDE' } }))) {
             await this.prisma.findingObjection.create({ data: { findingId, itirazEdenId: authContext.id, itirazGerekce: response } });
         }

@@ -36,13 +36,6 @@ describe('FindingService', () => {
         auditLog: {
             findMany: jest.fn(),
         },
-        auditFollowUp: {
-            create: jest.fn(),
-            count: jest.fn(),
-            findMany: jest.fn(),
-            update: jest.fn(),
-            deleteMany: jest.fn(),
-        },
         findingAction: {
             count: jest.fn().mockResolvedValue(0),
             findMany: jest.fn().mockResolvedValue([]),
@@ -129,24 +122,6 @@ describe('FindingService', () => {
             await expect(service.createFinding({ auditId: 'a1', title: 'T' }, mockUser)).rejects.toThrow('görevli değilsiniz');
             expect(mockPrisma.finding.create).not.toHaveBeenCalled();
         });
-
-        it('should create finding and actions successfully', async () => {
-            mockPrisma.audit.findFirst.mockResolvedValue({ id: 'a1', status: 'Devam Ediyor', AuditableUnit: { code: 'BNK' } });
-            mockPrisma.finding.findMany.mockResolvedValue([]);
-            mockPrisma.finding.create.mockResolvedValue({ id: 'f1', code: 'BNK-2024-001', title: 'T' });
-
-            const data = {
-                auditId: 'a1',
-                title: 'T',
-                actions: [{ action: 'Act 1', dueDate: '2024-12-31' }]
-            };
-
-            const result = await service.createFinding(data, mockUser);
-            
-            expect(result.id).toBe('f1');
-            expect(mockPrisma.auditFollowUp.create).toHaveBeenCalled();
-            expect(mockAuditLog.createLog).toHaveBeenCalled();
-        });
     });
 
     describe('updateFinding', () => {
@@ -231,7 +206,6 @@ describe('FindingService', () => {
         it('onaylanınca termin değişir, tarihi geçmiş bulgu takibe döner', async () => {
             mockPrisma.extensionRequest.findUnique.mockResolvedValue(talep);
             mockPrisma.extensionRequest.updateMany.mockResolvedValue({ count: 1 });
-            mockPrisma.auditFollowUp.findMany.mockResolvedValue([]);
             await service.handleExtensionRequest('t1', 'Onaylandı', '', mudur);
             expect(mockPrisma.finding.update.mock.calls[0][0].data.dueDate).toEqual(new Date(talep.requestedDeadline));
             expect(mockWorkflow.kendiliginden).toHaveBeenCalledWith('f1', ['Tarihi Geçmiş'], 'Takip Ediliyor', expect.any(String));

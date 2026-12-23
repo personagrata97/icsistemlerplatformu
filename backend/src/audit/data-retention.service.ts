@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ZamanlanmisGorev } from '../common/request-context';
 import { CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
+import { bulguKanitlariniSil, kanitDosyalariniSil } from './finding-cleanup';
 
 @Injectable()
 export class DataRetentionService {
@@ -34,7 +35,7 @@ export class DataRetentionService {
 
                 // Alt Tabloları Manuel Sil (Orphan Data Prevention)
                 // NOT: AuditLog kayıtları WORM hash zincirini korumak için silinmez.
-                await this.prisma.auditFollowUp.deleteMany({ where: { findingId: { in: findingIds } } });
+                const kanitDosyalari = await bulguKanitlariniSil(this.prisma, findingIds);
                 await this.prisma.conciliationMessage.deleteMany({ where: { findingId: { in: findingIds } } });
                 await this.prisma.auditConciliation.deleteMany({ where: { findingId: { in: findingIds } } });
                 await this.prisma.extensionRequest.deleteMany({ where: { findingId: { in: findingIds } } });
@@ -43,6 +44,7 @@ export class DataRetentionService {
                 const deletedFindings = await this.prisma.finding.deleteMany({
                     where: { id: { in: findingIds } }
                 });
+                await kanitDosyalariniSil(kanitDosyalari);
                 this.logger.log(`[Retention] Fiziksel silinen bulgu sayısı (ve alt kayıtları): ${deletedFindings.count}`);
             }
 

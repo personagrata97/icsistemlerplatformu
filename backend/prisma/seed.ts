@@ -19,7 +19,7 @@ async function main() {
         await prisma.notification.deleteMany();
         await prisma.extensionRequest.deleteMany();
         await prisma.auditConciliation.deleteMany();
-        await prisma.auditFollowUp.deleteMany();
+        await prisma.findingAction.deleteMany();
         await prisma.finding.deleteMany();
         await prisma.auditTest.deleteMany();
         await prisma.audit.deleteMany();

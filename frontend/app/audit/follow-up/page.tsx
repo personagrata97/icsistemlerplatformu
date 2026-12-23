@@ -1,385 +1,219 @@
 'use client';
-import RefreshButton from '@/components/ui/RefreshButton';
-import PageHeader from '@/components/ui/PageHeader';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import FormTextarea from '@/components/ui/FormTextarea';
 
-import React, { useState, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import StatCard from '@/components/ui/StatCard';
-import PageToolbar from '@/components/ui/PageToolbar';
-import DurationText from '@/components/ui/DurationText';
-import EmptyState from '@/components/ui/EmptyState';
-import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import StatusBadge from '@/components/ui/StatusBadge';
-import CodeBadge from '@/components/ui/CodeBadge';
-import Button from '@/components/ui/Button';
-import Modal from '@/components/ui/Modal';
-import ConfirmModal from '@/components/ConfirmModal';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileCheck } from 'lucide-react';
+import KanitListesi from '@/components/audit/finding/KanitListesi';
 import PageTabs from '@/components/shared/PageTabs';
-import LoadingState from '@/components/ui/LoadingState';
-import { CheckCircle2, Clock, AlertTriangle, FileCheck, ShieldCheck, Download, List, FileSignature, RefreshCw, ExternalLink } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import { formatDate } from '@/lib/audit-utils';
-import { auditApi } from '@/lib/audit-api';
+import Button from '@/components/ui/Button';
+import CodeBadge from '@/components/ui/CodeBadge';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import DataTable from '@/components/ui/DataTable';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
+import DurationText from '@/components/ui/DurationText';
+import FormTextarea from '@/components/ui/FormTextarea';
+import LoadingState from '@/components/ui/LoadingState';
+import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import PageHeader from '@/components/ui/PageHeader';
+import PageToolbar from '@/components/ui/PageToolbar';
+import RefreshButton from '@/components/ui/RefreshButton';
+import StatCard from '@/components/ui/StatCard';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { useAuth } from '@/context/AuthContext';
+import { auditApi, type AksiyonListesi, type BulguAksiyonu } from '@/lib/audit-api';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { AKSIYON_BITTI, AKSIYON_DURUMU, SONUCLANMIS } from '@/lib/finding-status';
+import { formatDate } from '@/lib/format-utils';
 
-function FollowUpPageContent() {
-    const router = useRouter();
-    const { showToast } = useToast();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>(useSearchParams().get('status')?.split(',') ?? []);
-    const [selectedAction, setSelectedAction] = useState<any>(null);
-    const [rejectionNote, setRejectionNote] = useState('');
-    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
-    const [loading, setLoading] = useState(true);
-    const [actions, setActions] = useState<any[]>([]);
-    const [page, setPage] = useState(1);
-    const [totalItems, setTotalItems] = useState(0);
+const SAYFA = 20;
+const BITMEMIS = ['ACIK', 'KANIT_BEKLENIYOR'];
+const SUZGECLER = [
+    ...Object.entries(AKSIYON_DURUMU).map(([value, label]) => ({ value, label })),
+    { value: 'GECIKMIS', label: 'Termini geçenler' },
+    { value: 'YAKLASAN', label: 'Termini 15 gün içinde olanlar' },
+];
+const ayni = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
 
-    const fetchActions = async () => {
-        setLoading(true);
-        try {
-            const data = await auditApi.getFollowUpActions({ page, pageSize: 20 });
-            const items = data?.items || (Array.isArray(data) ? data : []);
-            setActions(items);
-            setTotalItems(data?.total ?? items.length);
-        } catch (error) {
-            console.error('Aksiyonlar çekilemedi:', error);
-            showToast(getUserErrorMessage(error, 'Aksiyon takibi verileri yüklenemedi.'), 'error');
-            setActions([]);
-            setTotalItems(0);
-        } finally {
-            setLoading(false);
-        }
-    };
+function kalanGun(termin: string): number {
+    const gun = new Date(termin);
+    gun.setHours(0, 0, 0, 0);
+    return Math.round((gun.getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000);
+}
 
-    useEffect(() => {
-        fetchActions();
-    }, [page]);
-
-    const handleApproveClosing = async () => {
-        if (!selectedAction) return;
-        setSubmitting(true);
-        try {
-            const evidence = selectedAction.evidences && selectedAction.evidences[0];
-            if (evidence && evidence.id) {
-                await auditApi.approveFollowUpEvidence(evidence.id, { onayDurumu: 'ONAYLANDI' });
-            } else {
-                await auditApi.updateFollowUpStatus(selectedAction.id, 'TAMAMLANDI');
-            }
-            showToast('Kanıt onaylandı.', 'success');
-            setIsConfirmOpen(false);
-            setSelectedAction(null);
-            setRejectionNote('');
-            await fetchActions();
-        } catch (error) {
-            console.error('Onaylama hatası:', error);
-            showToast(getUserErrorMessage(error, 'Aksiyon kanıtı onaylanırken hata oluştu.'), 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleRejectEvidence = async () => {
-        if (!selectedAction) return;
-        const evidence = selectedAction.evidences && selectedAction.evidences[0];
-        if (!evidence || !evidence.id) {
-            showToast('Reddedilecek kanıt belgesi bulunamadı.', 'warning');
-            return;
-        }
-        if (!rejectionNote.trim()) {
-            showToast('Lütfen revizyon veya red gerekçesini giriniz.', 'warning');
-            return;
-        }
-        setSubmitting(true);
-        try {
-            await auditApi.approveFollowUpEvidence(evidence.id, { onayDurumu: 'REDDEDILDI', redGerekce: rejectionNote.trim() });
-            showToast('Kanıt reddedildi ve revizyon talebi birime iletildi.', 'info');
-            setSelectedAction(null);
-            setRejectionNote('');
-            await fetchActions();
-        } catch (error) {
-            console.error('Red hatası:', error);
-            showToast(getUserErrorMessage(error, 'İşlem sırasında hata oluştu.'), 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const filteredFollowUps = actions.filter((item: any) => {
-        if (statusFilter.length > 0) {
-            const isOverdue = new Date(item.terminTarihi) < new Date() && item.durum !== 'TAMAMLANDI' && item.durum !== 'KAPATILDI';
-            const matches = statusFilter.some((f) => (f === 'GECIKMIS' ? isOverdue : item.durum === f));
-            if (!matches) return false;
-        }
-
-        const konu = item.aksiyonTanimi || item.finding?.title || '';
-        const id = item.id || '';
-        const birim = item.sorumlu?.department || item.finding?.department || '';
-        const sorumlu = item.sorumlu?.displayName || '';
-        const query = searchTerm.toLocaleLowerCase('tr-TR');
-
-        return !query ||
-            konu.toLocaleLowerCase('tr-TR').includes(query) ||
-            id.toLocaleLowerCase('tr-TR').includes(query) ||
-            birim.toLocaleLowerCase('tr-TR').includes(query) ||
-            sorumlu.toLocaleLowerCase('tr-TR').includes(query);
-    });
-
-    const pendingEvidences = actions.filter((a: any) => a.durum === 'KANIT_BEKLENIYOR' || (a.evidences && a.evidences.some((e: any) => e.onayDurumu === 'BEKLEMEDE'))).length;
-    const completedActions = actions.filter((a: any) => a.durum === 'TAMAMLANDI' || a.durum === 'KAPATILDI').length;
-    const overdueActions = actions.filter((a: any) => new Date(a.terminTarihi) < new Date() && a.durum !== 'TAMAMLANDI' && a.durum !== 'KAPATILDI').length;
-
+function Termin({ aksiyon: a }: { aksiyon: BulguAksiyonu }) {
     return (
-        <div className="space-y-6">
-            <PageHeader title="Aksiyon Takibi" subtitle="Kesinleşmiş bulguların aksiyon vadeleri, kanıt incelemeleri ve kapanış doğrulamaları." />
-            <PageTabs sekmeler="bulgular" />
-
-            {/* StatCards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard
-                    title="Takip Edilen Aksiyonlar"
-                    value={actions.length}
-                    icon={Clock}
-                    color="blue"
-                    infoTooltip="Saha çalışması tamamlanıp aksiyon takibine alınan toplam bulgu aksiyonu sayısı."
-                    active={statusFilter.length === 0}
-                    onClick={() => setStatusFilter([])}
-                />
-                <StatCard
-                    title="Onay Bekleyen Kanıtlar"
-                    value={pendingEvidences}
-                    icon={FileCheck}
-                    color="amber"
-                    infoTooltip="Birim tarafından tamamlanıp müfettiş doğrulamasına sunulan kanıtlar."
-                    active={statusFilter.length === 1 && statusFilter[0] === 'KANIT_BEKLENIYOR'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'KANIT_BEKLENIYOR' ? [] : ['KANIT_BEKLENIYOR'])}
-                />
-                <StatCard
-                    title="Gecikmiş Aksiyonlar"
-                    value={overdueActions}
-                    icon={AlertTriangle}
-                    color="red"
-                    infoTooltip="Termin süresi aşıldığı halde kapanışı tamamlanmayan aksiyonlar."
-                    active={statusFilter.length === 1 && statusFilter[0] === 'GECIKMIS'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'GECIKMIS' ? [] : ['GECIKMIS'])}
-                />
-                <StatCard
-                    title="Kapanan Aksiyonlar"
-                    value={completedActions}
-                    icon={CheckCircle2}
-                    color="emerald"
-                    infoTooltip="Müfettiş doğrulamasıyla kapatılan toplam aksiyon sayısı."
-                    active={statusFilter.length === 1 && statusFilter[0] === 'TAMAMLANDI'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'TAMAMLANDI' ? [] : ['TAMAMLANDI'])}
-                />
-            </div>
-
-            <PageToolbar
-                searchPlaceholder="Aksiyon kodu, birim veya konu ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                filters={
-                    <DataFilterPanel
-                        data={actions}
-                        onClear={() => { setStatusFilter([]); setSearchTerm(''); }}
-                        fields={[
-                            {
-                                id: 'durum',
-                                label: 'Durum',
-                                accessor: 'durum',
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                                baseOptions: [
-                                    { value: 'ACIK', label: 'Açık' },
-                                    { value: 'KANIT_BEKLENIYOR', label: 'Kanıt Bekleniyor' },
-                                    { value: 'GECIKMIS', label: 'Gecikmiş Aksiyonlar' },
-                                    { value: 'TAMAMLANDI', label: 'Tamamlandı' },
-                                ],
-                                labelMap: {
-                                    ACIK: 'Açık',
-                                    KANIT_BEKLENIYOR: 'Kanıt Bekleniyor',
-                                    GECIKMIS: 'Gecikmiş Aksiyonlar',
-                                    TAMAMLANDI: 'Tamamlandı',
-                                },
-                            },
-                        ]}
-                    />
-                }
-                rightActions={
-                    <RefreshButton onClick={fetchActions} />
-                }
-            />
-
-            {loading ? (
-                <LoadingState message="Aksiyon takip verileri yükleniyor..." />
-            ) : (
-                <DataTable
-                    columns={[
-                        {
-                            key: 'id',
-                            header: 'Aksiyon Kodu',
-                            width: '160px',
-                            render: (item: any) => <CodeBadge code={item.id} />
-                        },
-                        {
-                            key: 'konu',
-                            header: 'Aksiyon Adı ve Birim',
-                            sortable: true,
-                            render: (item: any) => (
-                                <div>
-                                    <div className="font-bold text-gray-900 text-sm">{item.aksiyonTanimi || item.finding?.title}</div>
-                                    <div className="text-xs text-gray-500 mt-1">
-                                        Bulgu: {item.finding?.code || item.findingId} • Sorumlu: {item.sorumlu?.displayName || 'Belirtilmemiş'}
-                                    </div>
-                                </div>
-                            )
-                        },
-                        {
-                            key: 'terminTarihi',
-                            header: 'Termin Tarihi',
-                            width: '160px',
-                            render: (item: any) => {
-                                const termin = new Date(item.terminTarihi);
-                                const diffDays = Math.ceil((termin.getTime() - new Date().getTime()) / (1000 * 3600 * 24));
-                                const isDone = item.durum === 'TAMAMLANDI' || item.durum === 'KAPATILDI';
-                                return (
-                                    <div className="text-xs text-gray-700 tabular-nums">
-                                        <div>{formatDate(item.terminTarihi)}</div>
-                                        <div className="mt-0.5">
-                                            {isDone ? (
-                                                <span className="text-[10px] font-bold text-emerald-700">Tamamlandı</span>
-                                            ) : (
-                                                <DurationText days={diffDays} mode="remaining" />
-                                            )}
-                                        </div>
-                                    </div>
-                                );
-                            }
-                        },
-                        {
-                            key: 'durum',
-                            header: 'Durum',
-                            width: '180px',
-                            render: (item: any) => <StatusBadge value={item.durum} type="status" />
-                        },
-                        {
-                            key: 'actions',
-                            header: 'Kanıt İncele',
-                            width: '150px',
-                            align: 'center',
-                            render: (item: any) => (
-                                <Button size="sm" variant="secondary" onClick={() => { setSelectedAction(item); setRejectionNote(''); }}>
-                                    Kanıtı İncele
-                                </Button>
-                            )
-                        }
-                    ]}
-                    data={filteredFollowUps}
-                    searchTerm={searchTerm}
-                    onClearFilters={() => { setSearchTerm(''); setStatusFilter([]); }}
-                    rowKey="id"
-                    paginated={true}
-                    manualPagination={true}
-                    currentPage={page}
-                    totalItems={totalItems}
-                    onPageChange={setPage}
-                    itemsPerPage={20}
-                />
-            )}
-
-            {selectedAction && (
-                <Modal
-                    isOpen={!!selectedAction}
-                    onClose={() => { setSelectedAction(null); setRejectionNote(''); }}
-                    title={`Aksiyon Kanıt İnceleme ve Kapanış - ${selectedAction.id}`}
-                    size="md"
-                    footer={
-                        <div className="flex justify-between w-full">
-                            <Button yetki="AUDIT:FINDING_SUPERVISE" variant="secondary" onClick={handleRejectEvidence} isLoading={submitting}>
-                                Revizyon İste
-                            </Button>
-                            <Button yetki="AUDIT:FINDING_SUPERVISE" variant="primary" leftIcon={<ShieldCheck size={16} />} onClick={() => setIsConfirmOpen(true)}>
-                                Kanıtı Onayla
-                            </Button>
-                        </div>
-                    }
-                >
-                    <div className="space-y-4 text-xs text-gray-700">
-                        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start justify-between gap-3">
-                            <div className="space-y-1">
-                                <div className="font-bold text-gray-900 text-sm">{selectedAction.aksiyonTanimi || selectedAction.finding?.title}</div>
-                                <div><strong>Sorumlu:</strong> {selectedAction.sorumlu?.displayName || 'Belirtilmemiş'}</div>
-                                <div><strong>Termin Tarihi:</strong> {formatDate(selectedAction.terminTarihi)}</div>
-                            </div>
-                            {selectedAction.findingId && (
-                                <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    leftIcon={<ExternalLink size={13} />}
-                                    onClick={() => router.push(`/audit/findings/${selectedAction.findingId}`)}
-                                >
-                                    Bulguya Git
-                                </Button>
-                            )}
-                        </div>
-
-                        {selectedAction.evidences && selectedAction.evidences.length > 0 ? (
-                            <div className="space-y-2">
-                                <div className="font-bold text-gray-800">Yüklenen Kanıtlar ({selectedAction.evidences.length}):</div>
-                                {selectedAction.evidences.map((ev: any) => (
-                                    <div key={ev.id} className="p-3 bg-gray-50 border border-gray-200 rounded-xl flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <FileCheck size={18} className="text-emerald-700" />
-                                            <div>
-                                                <span className="tabular-nums text-gray-800 font-bold block">{ev.dosyaAdi}</span>
-                                                {ev.aciklama && <span className="text-[10px] text-gray-500">{ev.aciklama}</span>}
-                                            </div>
-                                        </div>
-                                        <StatusBadge value={ev.onayDurumu} type="status" />
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl">
-                                Henüz kanıt belgesi yüklenmemiştir. Aksiyon takibi devam etmektedir.
-                            </div>
-                        )}
-
-                        <div className="space-y-1">
-                            <FormTextarea label="Revizyon / Değerlendirme Notu:"
-                                rows={3}
-                                placeholder="Revizyon talep edilecekse eksik görülen hususları belirtiniz..."
-                                value={rejectionNote}
-                                onChange={(e) => setRejectionNote(e.target.value)}
-                            />
-                        </div>
-                    </div>
-                </Modal>
-            )}
-
-            <ConfirmModal
-                isOpen={isConfirmOpen}
-                onClose={() => setIsConfirmOpen(false)}
-                onConfirm={handleApproveClosing}
-                title="Kanıtı Onayla"
-                message="Onay bekleyen başka kanıt kalmadıysa aksiyon tamamlanır; bulgunun bütün aksiyonları tamamlanınca bulgu doğrulamaya alınır."
-                confirmText="Onayla"
-                variant="primary"
-                isLoading={submitting}
-            />
+        <div className="text-xs text-slate-700 tabular-nums space-y-0.5">
+            <div>{formatDate(a.terminTarihi)}</div>
+            {!AKSIYON_BITTI.includes(a.durum) && <DurationText days={kalanGun(a.terminTarihi)} mode="remaining" />}
         </div>
     );
 }
 
-import { getUserErrorMessage } from '@/lib/error-utils';
+/** Aksiyonun belgeleri ve teftişin kararı */
+function AksiyonPenceresi({ aksiyon: a, onClose, onDegisti }: { aksiyon: BulguAksiyonu; onClose: () => void; onDegisti: () => void }) {
+    const { showToast } = useToast();
+    const { yetkili } = useAuth();
+    const [aciklama, setAciklama] = useState('');
+    const [bekliyor, setBekliyor] = useState(false);
+    const tamamlandi = a.durum === 'TAMAMLANDI';
+    const sonuclandi = SONUCLANMIS.includes(a.finding.status);
+    const belgeBekliyor = a.evidences.some(k => !k.dogrulandiMi && !k.gecersizMi);
+    // Belge varsa karar belge üzerinden verilir; bu bölüm yerinde görülen ya da yeniden açılması gereken aksiyon içindir.
+    const kararVerilebilir = yetkili('AUDIT:FINDING_SUPERVISE') && !sonuclandi && a.durum !== 'KAPATILDI' && !belgeBekliyor;
+
+    const kaydet = async () => {
+        setBekliyor(true);
+        try {
+            await auditApi.updateFollowUpStatus(a.id, tamamlandi ? 'ACIK' : 'TAMAMLANDI', aciklama.trim());
+            showToast(tamamlandi ? 'Aksiyon yeniden açıldı.' : 'Aksiyon tamamlandı.', 'success');
+            setAciklama('');
+            onDegisti();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Aksiyon güncellenemedi.'), 'error');
+        } finally {
+            setBekliyor(false);
+        }
+    };
+
+    return (
+        <Modal
+            isOpen size="lg" isBusy={bekliyor} onClose={onClose} title="Aksiyon"
+            footer={
+                <ModalFooter
+                    onCancel={onClose} cancelText="Kapat" loading={bekliyor}
+                    extraLeft={<Link href={`/audit/findings/${a.findingId}`}><Button variant="secondary" leftIcon={<ExternalLink size={14} />}>Bulguya Git</Button></Link>}
+                    {...(kararVerilebilir && { submitText: tamamlandi ? 'Yeniden Aç' : 'Tamamlandı', onSubmit: kaydet, disabled: aciklama.trim().length < 10 })}
+                />
+            }
+        >
+            <div className="space-y-5">
+                <p className="text-sm font-semibold text-slate-900 whitespace-pre-line">{a.aksiyonTanimi}</p>
+                <DetailMetaGrid
+                    columns={2}
+                    items={[
+                        { label: 'Bulgu', value: [a.finding.code, a.finding.title].filter(Boolean).join(' - ') },
+                        { label: 'Birim', value: a.finding.department || '-' },
+                        { label: 'Sorumlu', value: a.sorumlu || '-' },
+                        { label: 'Termin', value: <Termin aksiyon={a} /> },
+                        { label: 'Durum', value: <StatusBadge value={AKSIYON_DURUMU[a.durum] ?? a.durum} /> },
+                        ...(a.tamamlanmaTarihi ? [{ label: 'Kapanış', value: formatDate(a.tamamlanmaTarihi) }] : []),
+                    ]}
+                />
+                <div className="space-y-2">
+                    <h4 className="text-sm font-bold text-slate-800">Belgeler</h4>
+                    <KanitListesi kanitlar={a.evidences} bosMetin="Birim bu aksiyon için henüz belge eklemedi." onDegisti={onDegisti} kararVerilebilir={!sonuclandi} />
+                </div>
+                {kararVerilebilir && (
+                    <FormTextarea
+                        label={tamamlandi ? 'Yeniden açma nedeni' : 'Belge dışında doğrulama'} rows={3} maxLength={2000} value={aciklama} onChange={e => setAciklama(e.target.value)}
+                        helperText={tamamlandi ? 'Aksiyon yeniden açılır, doğrulamadaki bulgu takibe döner. En az 10 karakter.' : 'Aksiyonun yapıldığını belge olmadan, örneğin yerinde gördüyseniz açıklayın. En az 10 karakter.'}
+                    />
+                )}
+            </div>
+        </Modal>
+    );
+}
+
+function AksiyonTakibi() {
+    const { showToast } = useToast();
+    const baslangic = useSearchParams().get('status');
+    const [durum, setDurum] = useState<string[]>(baslangic?.split(',').filter(Boolean) ?? []);
+    const [arama, setArama] = useState('');
+    const [aranan, setAranan] = useState('');
+    const [sira, setSira] = useState<{ sutun: string; yon: 'asc' | 'desc' }>({ sutun: 'terminTarihi', yon: 'asc' });
+    const [sayfa, setSayfa] = useState(1);
+    const [veri, setVeri] = useState<AksiyonListesi | null>(null);
+    const [yukleniyor, setYukleniyor] = useState(true);
+    const [seciliId, setSeciliId] = useState<string | null>(null);
+    const istekNo = useRef(0);
+
+    useEffect(() => {
+        const t = setTimeout(() => { setAranan(arama.trim()); setSayfa(1); }, 300);
+        return () => clearTimeout(t);
+    }, [arama]);
+
+    const oku = useCallback(async () => {
+        const no = ++istekNo.current;
+        setYukleniyor(true);
+        try {
+            const sonuc = await auditApi.getFollowUpActions({ page: sayfa, pageSize: SAYFA, durum: durum.join(','), ara: aranan, sortBy: sira.sutun, sortDir: sira.yon });
+            if (no === istekNo.current) setVeri(sonuc);
+        } catch (e) {
+            if (no === istekNo.current) showToast(getUserErrorMessage(e, 'Aksiyonlar okunamadı.'), 'error');
+        } finally {
+            if (no === istekNo.current) setYukleniyor(false);
+        }
+    }, [sayfa, durum, aranan, sira, showToast]);
+    useEffect(() => { oku(); }, [oku]);
+
+    const suz = (yeni: string[]) => { setDurum(yeni); setSayfa(1); };
+    const kart = (secim: string[]) => ({ active: ayni(durum, secim), onClick: () => suz(ayni(durum, secim) ? [] : secim) });
+    const temizle = () => { setArama(''); setAranan(''); suz([]); };
+    const ozet = veri?.ozet;
+    const secili = veri?.items.find(a => a.id === seciliId);
+
+    return (
+        <div className="space-y-6">
+            <PageHeader title="Aksiyon Takibi" subtitle="Birimlerin bulgular için bildirdiği aksiyonlar, terminleri ve belgeleri" />
+            <PageTabs sekmeler="bulgular" />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="Takipteki Aksiyonlar" value={ozet?.acik ?? '-'} icon={Clock} color="blue" infoTooltip="Henüz tamamlanmamış aksiyonlar" {...kart(BITMEMIS)} />
+                <StatCard title="Belgesi İncelenecekler" value={ozet?.incelemede ?? '-'} icon={FileCheck} color="amber" infoTooltip="Birimin belge eklediği, karar bekleyen aksiyonlar" {...kart(['KANIT_BEKLENIYOR'])} />
+                <StatCard title="Termini Geçenler" value={ozet?.geciken ?? '-'} icon={AlertTriangle} color="red" infoTooltip="Termin günü geçtiği halde tamamlanmamış aksiyonlar" {...kart(['GECIKMIS'])} />
+                <StatCard title="Tamamlananlar" value={ozet?.tamamlanan ?? '-'} icon={CheckCircle2} color="emerald" infoTooltip="Belgesi kabul edilmiş ya da yerinde doğrulanmış aksiyonlar" {...kart(['TAMAMLANDI'])} />
+            </div>
+
+            <PageToolbar
+                searchPlaceholder="Aksiyon, bulgu, birim ya da sorumlu ara..."
+                searchValue={arama}
+                onSearchChange={setArama}
+                filters={<DataFilterPanel data={[]} onClear={temizle} fields={[{ id: 'durum', label: 'Durum', accessor: () => null, value: durum, onChange: suz, staticOptions: SUZGECLER }]} />}
+                rightActions={<RefreshButton onClick={oku} />}
+            />
+
+            <DataTable<BulguAksiyonu>
+                loading={yukleniyor && !veri}
+                data={veri?.items ?? []}
+                rowKey="id"
+                onRowClick={a => setSeciliId(a.id)}
+                columns={[
+                    { key: 'bulgu', header: 'Bulgu', width: '150px', sortable: false, render: a => (a.finding.code ? <CodeBadge code={a.finding.code} /> : '-') },
+                    {
+                        key: 'aksiyonTanimi', header: 'Aksiyon', grow: true, align: 'left', sortable: true, render: a => (
+                            <div>
+                                <div className="text-sm font-semibold text-slate-900 line-clamp-2">{a.aksiyonTanimi}</div>
+                                <div className="text-xs text-slate-500 mt-0.5">{[a.finding.department, a.sorumlu !== a.finding.department && a.sorumlu].filter(Boolean).join(' · ')}</div>
+                            </div>
+                        ),
+                    },
+                    { key: 'terminTarihi', header: 'Termin', width: '140px', sortable: true, render: a => <Termin aksiyon={a} /> },
+                    { key: 'durum', header: 'Durum', width: '160px', sortable: true, render: a => <StatusBadge value={AKSIYON_DURUMU[a.durum] ?? a.durum} /> },
+                    { key: 'islem', header: 'İşlem', width: '100px', align: 'center', render: a => <Button size="sm" variant="secondary" onClick={e => { e.stopPropagation(); setSeciliId(a.id); }}>İncele</Button> },
+                ]}
+                sortColumn={sira.sutun}
+                sortDirection={sira.yon}
+                onSort={sutun => { setSira(s => ({ sutun, yon: s.sutun === sutun && s.yon === 'asc' ? 'desc' : 'asc' })); setSayfa(1); }}
+                emptyIcon={CheckCircle2}
+                emptyTitle="Aksiyon bulunamadı"
+                emptyDescription={durum.length || aranan ? 'Seçtiğiniz süzgece uyan aksiyon yok.' : 'Birimler bulgulara yanıt verdikçe aksiyonlar burada listelenir.'}
+                hasActiveFilters={durum.length > 0 || Boolean(aranan)}
+                onClearFilters={temizle}
+                paginated manualPagination currentPage={sayfa} totalItems={veri?.total ?? 0} onPageChange={setSayfa} itemsPerPage={SAYFA} itemUnit="aksiyon"
+            />
+
+            {secili && <AksiyonPenceresi key={secili.id} aksiyon={secili} onClose={() => setSeciliId(null)} onDegisti={oku} />}
+        </div>
+    );
+}
 
 export default function FollowUpPage() {
     return (
-        <Suspense fallback={<LoadingState message="Aksiyon Takip Yükleniyor..." />}>
-            <FollowUpPageContent />
+        <Suspense fallback={<LoadingState message="Aksiyonlar yükleniyor..." />}>
+            <AksiyonTakibi />
         </Suspense>
     );
 }

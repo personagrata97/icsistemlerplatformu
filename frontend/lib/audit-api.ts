@@ -162,7 +162,6 @@ export interface Finding {
     audit?: Audit;
     linkedEthicsReportId?: string;
     createdAt?: string;
-    followUps?: any[];
     extensionRequests?: ExtensionRequest[];
     isRiskAccepted?: boolean;
     riskAcceptanceJustification?: string;
@@ -296,6 +295,44 @@ export interface BirimMesaji {
     senderRole: string;
     message: string;
     created_at: string;
+}
+
+export interface Kanit {
+    id: string;
+    ad: string;
+    aciklama: string | null;
+    kanitTuru: string;
+    kaynagi: string | null;
+    eldeEdilmeYontemi: string | null;
+    dosyaId: string | null;
+    yukleyenId: string;
+    yukleyen?: { displayName: string };
+    dogrulandiMi: boolean;
+    dogrulayan?: { displayName: string } | null;
+    dogrulamaTarihi: string | null;
+    gecersizMi: boolean;
+    gecersizlikGerekcesi: string | null;
+    createdAt: string;
+    /** Aksiyon belgesiyse bağlı olduğu aksiyon */
+    aksiyon?: string;
+}
+
+export interface BulguAksiyonu {
+    id: string;
+    findingId: string;
+    aksiyonTanimi: string;
+    sorumlu: string | null;
+    terminTarihi: string;
+    durum: string;
+    tamamlanmaTarihi: string | null;
+    finding: { id: string; code: string | null; title: string; risk: string; status: string; department: string | null };
+    evidences: Kanit[];
+}
+
+export interface AksiyonListesi {
+    items: BulguAksiyonu[];
+    total: number;
+    ozet: { acik: number; incelemede: number; geciken: number; tamamlanan: number };
 }
 
 export interface ExtensionRequest {
@@ -2473,32 +2510,16 @@ export const auditApi = {
     },
 
     // FOLLOW-UP & CONCILIATION (ADIM 1)
-    getFollowUpActions: async (filters?: { durum?: string; sorumluId?: string; findingId?: string; page?: number; pageSize?: number }) => {
-        const params = new URLSearchParams(filters as any);
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up?${params.toString()}`, { headers: getHeaders() });
+    getFollowUpActions: async (filtre: { page: number; pageSize: number; durum?: string; ara?: string; sortBy?: string; sortDir?: string }): Promise<AksiyonListesi> => {
+        const dolu = Object.entries(filtre).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]);
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up?${new URLSearchParams(dolu)}`, { headers: getHeaders() });
         return handleResponse(res);
     },
-    updateFollowUpStatus: async (actionId: string, durum: string) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up/${actionId}/status`, {
+    updateFollowUpStatus: async (id: string, durum: 'TAMAMLANDI' | 'ACIK', aciklama: string) => {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up/${id}/status`, {
             method: 'PUT',
             headers: getHeaders(),
-            body: JSON.stringify({ durum })
-        });
-        return handleResponse(res);
-    },
-    uploadFollowUpEvidence: async (actionId: string, data: any) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up/${actionId}/evidence`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    approveFollowUpEvidence: async (evidenceId: string, data: { onayDurumu: 'ONAYLANDI' | 'REDDEDILDI'; redGerekce?: string }) => {
-        const res = await fetchWithTimeout(`${API_BASE_URL}/audit/follow-up/evidence/${evidenceId}/approve`, {
-            method: 'PUT',
-            headers: getHeaders(),
-            body: JSON.stringify(data)
+            body: JSON.stringify({ durum, aciklama })
         });
         return handleResponse(res);
     },

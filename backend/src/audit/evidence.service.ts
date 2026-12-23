@@ -1,13 +1,20 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { Evidence, Prisma } from '@prisma/client';
+import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
+import { FollowUpService } from './follow-up.service';
 
 @Injectable()
 export class EvidenceService {
-    constructor(private prisma: PrismaService) {}
+    constructor(
+        private prisma: PrismaService,
+        private auditLogService: AuditLogService,
+        private followUpService: FollowUpService,
+    ) {}
 
     /** Kanıt, bağlı olduğu bulguyu ya da denetimi görebilen kişiye açıktır. */
     private async gorulebilirKanit(id: string, user: any) {
@@ -36,48 +43,49 @@ export class EvidenceService {
     }
 
     async verifyEvidence(id: string, user: any) {
-        const evidence = await this.gorulebilirKanit(id, user);
-
-        farkliKisiOlmali([evidence.yukleyenId], user.id, 'Kendi yüklediğiniz kanıtı doğrulayamazsınız.');
-
-        if (evidence.gecersizMi) {
-            throw new BadRequestException('Geçersiz kılınmış bir kanıt doğrulanamaz.');
-        }
-
-        return this.prisma.evidence.update({
-            where: { id },
-            data: {
-                dogrulandiMi: true,
-                dogrulayanId: user.id,
-                dogrulamaTarihi: new Date()
-            },
-            include: {
-                yukleyen: { select: { id: true, displayName: true, email: true, title: true } },
-                dogrulayan: { select: { id: true, displayName: true, email: true, title: true } }
-            }
-        });
+        const kanit = await this.gorulebilirKanit(id, user);
+        farkliKisiOlmali([kanit.yukleyenId], user.id, 'Kendi yüklediğiniz kanıtı doğrulayamazsınız.');
+        if (kanit.gecersizMi) throw new BadRequestException('Geçersiz kılınmış bir kanıt doğrulanamaz.');
+        return this.karar(kanit, { dogrulandiMi: true, dogrulayanId: user.id, dogrulamaTarihi: new Date() }, { dogrulandiMi: false, gecersizMi: false }, null);
     }
 
     async invalidateEvidence(id: string, gerekce: string, user: any) {
-        const evidence = await this.gorulebilirKanit(id, user);
+        const kanit = await this.gorulebilirKanit(id, user);
+        const metin = gerekce?.trim();
+        if (!metin) throw new BadRequestException('Kanıtı geçersiz kılmak için bir gerekçe belirtilmelidir.');
+        farkliKisiOlmali([kanit.yukleyenId], user.id, 'Kendi yüklediğiniz kanıtı geçersiz kılamazsınız.');
+        return this.karar(kanit, { gecersizMi: true, gecersizlikGerekcesi: metin, dogrulandiMi: false }, { gecersizMi: false }, metin);
+    }
 
-        if (!gerekce || gerekce.trim().length === 0) {
-            throw new BadRequestException('Kanıtı geçersiz kılmak için bir gerekçe belirtilmelidir.');
-        }
-        farkliKisiOlmali([evidence.yukleyenId], user.id, 'Kendi yüklediğiniz kanıtı geçersiz kılamazsınız.');
+    /** Kararı bir kez yazar, bulgunun geçmişine işler, aksiyona yansıtır; kabul edilmeyen belgeyi yükleyene bildirir. */
+    private async karar(kanit: Evidence, data: Prisma.EvidenceUncheckedUpdateManyInput, beklenen: Prisma.EvidenceWhereInput, gerekce: string | null) {
+        const { count } = await this.prisma.evidence.updateMany({ where: { id: kanit.id, ...beklenen }, data });
+        if (count === 0) throw new ConflictException('Bu kanıt hakkında daha önce karar verilmiş. Sayfayı yenileyin.');
 
-        return this.prisma.evidence.update({
-            where: { id },
-            data: {
-                gecersizMi: true,
-                gecersizlikGerekcesi: gerekce.trim(),
-                dogrulandiMi: false
-            },
-            include: {
-                yukleyen: { select: { id: true, displayName: true, email: true, title: true } },
-                dogrulayan: { select: { id: true, displayName: true, email: true, title: true } }
-            }
+        const bulgu = await this.bulgusu(kanit);
+        await this.auditLogService.createLog({
+            action: gerekce ? 'Kanıt geçersiz kılındı' : 'Kanıt doğrulandı',
+            details: `"${kanit.ad}" kanıtı ${gerekce ? `geçersiz kılındı. Gerekçe: ${gerekce}` : 'doğrulandı.'}`,
+            targetType: bulgu ? 'Finding' : 'Evidence', targetId: bulgu?.id ?? kanit.id,
         });
+        if (kanit.kaynakTuru === 'AKSIYON') await this.followUpService.kanitKarari(kanit.kaynakId, !gerekce, kanit.ad);
+        if (gerekce && bulgu) {
+            const yukleyen = await this.prisma.user.findUnique({ where: { id: kanit.yukleyenId }, select: { department: true } });
+            const birimden = kanit.kaynakTuru === 'AKSIYON' || (bulgu.notificationDate !== null && yukleyen?.department === bulgu.department);
+            await this.prisma.notification.create({
+                data: {
+                    userId: kanit.yukleyenId, title: 'Belgeniz Kabul Edilmedi', description: `${bulgu.code || bulgu.title}: "${kanit.ad}". Gerekçe: ${gerekce}`,
+                    type: 'warning', category: 'Bulgu', module: 'audit', link: birimden ? `/portal/TEFTIS/${bulgu.id}` : `/audit/findings/${bulgu.id}`,
+                },
+            });
+        }
+        return { success: true };
+    }
+
+    private async bulgusu(kanit: Evidence) {
+        const id = kanit.kaynakTuru === 'BULGU' ? kanit.kaynakId
+            : kanit.kaynakTuru === 'AKSIYON' ? (await this.prisma.findingAction.findUnique({ where: { id: kanit.kaynakId } }))?.findingId : null;
+        return id ? this.prisma.finding.findUnique({ where: { id } }) : null;
     }
 
     async getEvidenceChain(bulguId: string, user: any) {
@@ -137,7 +145,7 @@ export class EvidenceService {
             findingTitle: finding.title,
             findingCode: finding.code || finding.id,
             directEvidences,
-            actionEvidences,
+            actionEvidences: actionEvidences.map(k => ({ ...k, aksiyon: finding.findingActions.find(a => a.id === k.kaynakId)?.aksiyonTanimi })),
             programStepEvidences,
             totalCount: directEvidences.length + actionEvidences.length + programStepEvidences.length
         };

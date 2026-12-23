@@ -3,6 +3,8 @@ import { ZamanlanmisGorev } from '../common/request-context';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../email/email.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { gecikmis } from './finding-action';
+import { SONUCLANMIS } from './finding-workflow';
 import { etkinYetkili } from '../auth/permission.util';
 
 @Injectable()
@@ -20,23 +22,8 @@ export class EscalationService {
     async checkOverdueActionPlans() {
         this.logger.log('Eylem planı eskalasyon kontrolü başlatıldı.');
         try {
-            const todayStr = new Date().toISOString().split('T')[0];
-
-            // Vadesi geçmiş (Açık durumda, deadline < today) eylem planlarını bul
-            const overdueActions = await this.prisma.auditFollowUp.findMany({
-                where: {
-                    status: 'Açık',
-                    deadline: {
-                        lt: todayStr
-                    }
-                },
-                include: {
-                    finding: {
-                        include: {
-                            audit: true
-                        }
-                    }
-                }
+            const overdueActions = await this.prisma.findingAction.findMany({
+                where: { ...gecikmis(), finding: { isDeleted: false, status: { notIn: SONUCLANMIS } } }, include: { finding: true },
             });
 
             let escalatedCount = 0;
@@ -45,7 +32,7 @@ export class EscalationService {
                 const currentLevel = action.escalationLevel || 0;
                 let newEscalationLevel = currentLevel;
 
-                const deadlineDate = new Date(action.deadline);
+                const deadlineDate = action.terminTarihi;
                 const today = new Date();
                 const diffTime = Math.abs(today.getTime() - deadlineDate.getTime());
                 const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -64,7 +51,7 @@ export class EscalationService {
 
                 if (newEscalationLevel > currentLevel) {
                     // Veritabanı güncelle
-                    await this.prisma.auditFollowUp.update({
+                    await this.prisma.findingAction.update({
                         where: { id: action.id },
                         data: {
                             escalationLevel: newEscalationLevel,
@@ -73,8 +60,8 @@ export class EscalationService {
                     });
 
                     // Denetim izine kaydet
-                    const bulguKodu = action.finding?.code || `BUL-${action.findingId}`;
-                    const bulguBaslik = action.finding?.title || 'Bilinmeyen Bulgu';
+                    const bulguKodu = action.finding.code || action.finding.title;
+                    const bulguBaslik = action.finding.title;
                     const seviyeAciklama = newEscalationLevel === 1
                         ? 'Birim yöneticisi bilgilendirildi'
                         : newEscalationLevel === 2
@@ -92,7 +79,7 @@ export class EscalationService {
                             yeniSeviye: newEscalationLevel,
                             aciklama: `${bulguKodu} kodlu bulgunun eylem planı termin süresi ${diffDays} gün aşıldı. Eskalasyon seviyesi ${newEscalationLevel} olarak güncellendi. ${seviyeAciklama}.`
                         }),
-                        targetType: 'AuditFollowUp',
+                        targetType: 'FindingAction',
                         targetId: action.id
                     });
 
@@ -101,9 +88,9 @@ export class EscalationService {
                         newEscalationLevel,
                         bulguKodu,
                         bulguBaslik,
-                        action.deadline,
+                        action.terminTarihi.toLocaleDateString('tr-TR'),
                         diffDays,
-                        action.finding?.audit?.department
+                        action.finding.department ?? undefined
                     );
 
                     escalatedCount++;

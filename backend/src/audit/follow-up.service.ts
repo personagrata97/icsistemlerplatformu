@@ -1,287 +1,114 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { FindingWorkflowService } from './finding-workflow.service';
-import { BULGU, SONUCLANMIS } from './finding-workflow';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
-
-import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { buildPaginatedResponse, parsePaginationParams } from '../common/pagination.util';
 import { gorulebilirBulgu } from './audit-access.util';
+import { AKSIYON, AKSIYON_BITTI, bitmemis, gecikmis, yaklasan } from './finding-action';
+import { BULGU, SONUCLANMIS } from './finding-workflow';
+import { FindingWorkflowService } from './finding-workflow.service';
+import { AksiyonDurumuDto, AksiyonListesiDto } from './dto/follow-up.dto';
 
-const AKSIYON_BITTI = ['TAMAMLANDI', 'KAPATILDI'];
-const AKSIYON_DURUMLARI = ['ACIK', 'DEVAM_EDIYOR', 'KANIT_BEKLENIYOR', ...AKSIYON_BITTI];
+const KANIT_ALANLARI = {
+    yukleyen: { select: { id: true, displayName: true, title: true } },
+    dogrulayan: { select: { id: true, displayName: true, title: true } },
+} satisfies Prisma.EvidenceInclude;
 
+/** Bulgu aksiyonlarının takibi: liste, teftişin aksiyon kararı ve aksiyon sonuçlarının bulguya yansıması. */
 @Injectable()
 export class FollowUpService {
-    private readonly logger = new Logger(FollowUpService.name);
-
     constructor(
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
         private workflow: FindingWorkflowService,
     ) {}
 
-    // ─── Aksiyon Listeleme ───────────────────────────────────────────────
-    async getActionsByFinding(findingId: string, params?: PaginationParams) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        const where = { findingId };
-        const [items, total] = await Promise.all([
+    async list(filtre: AksiyonListesiDto, user: any) {
+        const { page, pageSize, skip, take } = parsePaginationParams(filtre);
+        const gorunur: Prisma.FindingActionWhereInput = { finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } };
+        const durumlar = (filtre.durum ?? '').split(',').filter(Boolean);
+        const kosullar = durumlar.map((d): Prisma.FindingActionWhereInput => (d === 'GECIKMIS' ? gecikmis() : d === 'YAKLASAN' ? yaklasan() : { durum: d }));
+        const ara = filtre.ara?.trim();
+        const where: Prisma.FindingActionWhereInput = {
+            AND: [
+                gorunur,
+                ...(kosullar.length ? [{ OR: kosullar }] : []),
+                ...(ara ? [{
+                    OR: [
+                        { aksiyonTanimi: { contains: ara } }, { sorumlu: { contains: ara } },
+                        { finding: { OR: [{ code: { contains: ara } }, { title: { contains: ara } }, { department: { contains: ara } }] } },
+                    ],
+                }] : []),
+            ],
+        };
+        const say = (ek: Prisma.FindingActionWhereInput) => this.prisma.findingAction.count({ where: { AND: [gorunur, ek] } });
+        const [kayitlar, total, acik, incelemede, geciken, tamamlanan] = await Promise.all([
             this.prisma.findingAction.findMany({
-                where,
-                skip,
-                take,
-                include: {
-                    sorumlu: { select: { id: true, displayName: true, title: true, department: true } },
-                    olusturan: { select: { id: true, displayName: true } },
-                    evidences: {
-                        include: {
-                            yukleyen: { select: { id: true, displayName: true } },
-                            onaylayan: { select: { id: true, displayName: true } },
-                        },
-                        orderBy: { yuklemeTarihi: 'desc' },
-                    },
-                },
-                orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'desc' },
+                where, skip, take,
+                include: { finding: { select: { id: true, code: true, title: true, risk: true, status: true, department: true } } },
+                orderBy: [{ [filtre.sortBy ?? 'terminTarihi']: filtre.sortDir ?? 'asc' }, { id: 'asc' }],
             }),
-            this.prisma.findingAction.count({ where })
+            this.prisma.findingAction.count({ where }),
+            say(bitmemis()), say({ durum: AKSIYON.KANIT_INCELEMEDE }), say(gecikmis()), say({ durum: AKSIYON.TAMAMLANDI }),
         ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
+        const kanitlar = await this.prisma.evidence.findMany({
+            where: { kaynakTuru: 'AKSIYON', kaynakId: { in: kayitlar.map(k => k.id) } }, include: KANIT_ALANLARI, orderBy: { createdAt: 'desc' },
+        });
+        const items = kayitlar.map(k => ({ ...k, evidences: kanitlar.filter(e => e.kaynakId === k.id) }));
+        return { ...buildPaginatedResponse(items, total, page, pageSize), ozet: { acik, incelemede, geciken, tamamlanan } };
     }
 
-    // Tüm aksiyonları listele (follow-up dashboard için)
-    async getAllActions(filters?: PaginationParams & { durum?: string; sorumluId?: string; findingId?: string }, user?: any) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(filters);
-        const where: any = {};
-        if (filters?.durum) where.durum = filters.durum;
-        if (filters?.sorumluId) where.sorumluId = filters.sorumluId;
-        if (filters?.findingId) where.findingId = filters.findingId;
-
-        // Birim kullanıcısı yalnızca kendi birimine tebliğ edilmiş bulguların aksiyonlarını görebilir
-        if (user) where.finding = gorulebilirBulgu(user);
-
-        const [items, total] = await Promise.all([
-            this.prisma.findingAction.findMany({
-                where,
-                skip,
-                take,
-                include: {
-                    finding: {
-                        select: { id: true, code: true, title: true, risk: true, status: true, auditId: true, department: true },
-                    },
-                    sorumlu: { select: { id: true, displayName: true, title: true, department: true } },
-                    olusturan: { select: { id: true, displayName: true } },
-                    evidences: {
-                        select: { id: true, onayDurumu: true, dosyaAdi: true, aciklama: true, dosyaYolu: true, yuklemeTarihi: true },
-                    },
-                },
-                orderBy: sortBy ? { [sortBy]: sortDir } : { terminTarihi: 'asc' },
-            }),
-            this.prisma.findingAction.count({ where })
-        ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
-    }
-
-    // ─── Aksiyon Oluşturma ──────────────────────────────────────────────
-    async createAction(data: {
-        findingId: string;
-        aksiyonTanimi: string;
-        sorumluId: string;
-        terminTarihi: string;
-        olusturanId: string;
-        notlar?: string;
-    }) {
-        const finding = await this.prisma.finding.findUnique({ where: { id: data.findingId } });
-        if (!finding || finding.isDeleted) throw new NotFoundException('Bulgu bulunamadı.');
-        if (SONUCLANMIS.includes(finding.status)) throw new BadRequestException('Sonuçlanan bulguya aksiyon eklenemez.');
-
-        const action = await this.prisma.findingAction.create({
-            data: {
-                findingId: data.findingId,
-                aksiyonTanimi: data.aksiyonTanimi,
-                sorumluId: data.sorumluId,
-                terminTarihi: new Date(data.terminTarihi),
-                olusturanId: data.olusturanId,
-                notlar: data.notlar,
-                durum: 'ACIK',
-            },
-            include: {
-                sorumlu: { select: { id: true, displayName: true } },
-            },
+    /** Belge beklenmeden verilen karar: yerinde görülen aksiyon tamamlanır, yetersiz bulunan yeniden açılır. */
+    async durumDegistir(id: string, { durum, aciklama }: AksiyonDurumuDto, user: any) {
+        const aksiyon = await this.prisma.findingAction.findFirst({
+            where: { id, finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } }, include: { finding: { select: { code: true, status: true } } },
         });
-
-        // AuditFollowUp tablosunu da senkronize tut
-        await this.prisma.auditFollowUp.create({
-            data: {
-                id: action.id,
-                findingId: data.findingId,
-                action: data.aksiyonTanimi,
-                deadline: new Date(data.terminTarihi).toISOString(),
-                priority: finding.risk || 'Orta',
-                assignee: action.sorumlu?.displayName || data.sorumluId,
-                status: 'Açık',
-                notes: data.notlar || null,
-            }
-        }).catch(() => null);
-
-        // Denetim izi
-        await this.auditLogService.createLog({
-            user: data.olusturanId,
-            action: 'Aksiyon Planı Oluşturuldu',
-            details: `Bulgu ${finding.code || finding.id} için aksiyon planı tanımlandı: "${data.aksiyonTanimi}" — Sorumlu: ${action.sorumlu.displayName} — Termin: ${data.terminTarihi}`,
-            targetType: 'Finding',
-            targetId: data.findingId,
-        });
-
-        return action;
-    }
-
-    // ─── Aksiyon Durum Güncelleme ───────────────────────────────────────
-    async updateActionStatus(actionId: string, durum: string, userId: string) {
-        const action = await this.prisma.findingAction.findUnique({ where: { id: actionId } });
-        if (!action) throw new NotFoundException('Aksiyon bulunamadı.');
-        if (!AKSIYON_DURUMLARI.includes(durum)) throw new BadRequestException('Geçersiz aksiyon durumu.');
-        const bitti = AKSIYON_BITTI.includes(durum);
-        if (bitti) farkliKisiOlmali([action.sorumluId], userId, 'Sorumlusu olduğunuz aksiyonu kendiniz tamamlandı olarak işaretleyemezsiniz.');
-
-        const updateData = { durum, tamamlanmaTarihi: bitti ? new Date() : null };
-
-        const updated = await this.prisma.findingAction.update({
-            where: { id: actionId },
-            data: updateData,
-        });
-
-        // AuditFollowUp senkronizasyonu
-        const mappedLegacyStatus = bitti ? 'Kapalı' : 'Açık';
-        await this.prisma.auditFollowUp.updateMany({
-            where: { OR: [{ id: actionId }, { findingId: action.findingId, action: action.aksiyonTanimi }] },
-            data: { status: mappedLegacyStatus }
-        }).catch(() => null);
-
-        if (bitti) await this.dogrulamayaGecir(action.findingId);
-
-        await this.auditLogService.createLog({
-            user: userId,
-            action: 'Aksiyon Durumu Güncellendi',
-            details: `Aksiyon ${actionId} durumu "${action.durum}" → "${durum}" olarak güncellendi`,
-            targetType: 'Finding',
-            targetId: action.findingId,
-            changeData: { oldStatus: action.durum, newStatus: durum },
-        });
-
-        return updated;
-    }
-
-    // ─── Kanıt Yükleme ─────────────────────────────────────────────────
-    async uploadEvidence(data: {
-        aksiyonId: string;
-        dosyaAdi: string;
-        dosyaYolu?: string;
-        aciklama?: string;
-        yukleyenId: string;
-    }) {
-        const action = await this.prisma.findingAction.findUnique({ where: { id: data.aksiyonId } });
-        if (!action) throw new NotFoundException('Aksiyon bulunamadı');
-
-        const evidence = await this.prisma.actionEvidence.create({
-            data: {
-                aksiyonId: data.aksiyonId,
-                dosyaAdi: data.dosyaAdi,
-                dosyaYolu: data.dosyaYolu,
-                aciklama: data.aciklama,
-                yukleyenId: data.yukleyenId,
-                onayDurumu: 'BEKLEMEDE',
-            },
-        });
-
-        // Aksiyonu kanıt bekleniyor durumuna çek
-        await this.prisma.findingAction.update({
-            where: { id: data.aksiyonId },
-            data: { durum: 'KANIT_BEKLENIYOR' },
-        });
-
-        // Bağlı bulguyu "Doğrulama Bekliyor" durumuna çek
-        await this.workflow.kendiliginden(
-            action.findingId, [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], BULGU.DOGRULAMADA, `"${data.dosyaAdi}" kanıtı yüklendiği için bulgu doğrulamaya alındı.`,
-        );
-
-        await this.auditLogService.createLog({
-            user: data.yukleyenId,
-            action: 'Aksiyon Kanıtı Yüklendi',
-            details: `Aksiyon ${data.aksiyonId} için kanıt yüklendi: "${data.dosyaAdi}"`,
-            targetType: 'Finding',
-            targetId: action.findingId,
-        });
-
-        return evidence;
-    }
-
-    // ─── Kanıt Onaylama (Müfettiş / Gözetim Sorumlusu) ────────────────────
-    async approveEvidence(evidenceId: string, onaylayanId: string, onayDurumu: 'ONAYLANDI' | 'REDDEDILDI', redGerekce?: string) {
-        const evidence = await this.prisma.actionEvidence.findUnique({
-            where: { id: evidenceId },
-            include: { aksiyon: true },
-        });
-        if (!evidence) throw new NotFoundException('Kanıt kaydı bulunamadı.');
-        if (!['ONAYLANDI', 'REDDEDILDI'].includes(onayDurumu)) throw new BadRequestException('Geçersiz kanıt kararı.');
-        const gerekce = redGerekce?.trim();
-        if (onayDurumu === 'REDDEDILDI' && !gerekce) throw new BadRequestException('Ret gerekçesi zorunludur.');
-        farkliKisiOlmali([evidence.yukleyenId], onaylayanId, 'Kendi yüklediğiniz kanıt hakkında karar veremezsiniz.');
-
-        const { count } = await this.prisma.actionEvidence.updateMany({
-            where: { id: evidenceId, onayDurumu: 'BEKLEMEDE' },
-            data: {
-                onayDurumu,
-                onaylayanId,
-                onayTarihi: new Date(),
-                redGerekce: onayDurumu === 'REDDEDILDI' ? gerekce : null,
-            },
-        });
-        if (count === 0) throw new ConflictException('Bu kanıt daha önce karara bağlanmış.');
-        const updated = await this.prisma.actionEvidence.findUnique({ where: { id: evidenceId } });
-
-        // Karar bekleyen başka kanıt kalmadıysa aksiyon tamamlanır; önceden reddedilen kanıtlar buna engel olmaz.
-        if (onayDurumu === 'ONAYLANDI') {
-            const bekleyen = await this.prisma.actionEvidence.count({ where: { aksiyonId: evidence.aksiyonId, onayDurumu: 'BEKLEMEDE' } });
-
-            if (bekleyen === 0) {
-                await this.prisma.findingAction.update({
-                    where: { id: evidence.aksiyonId },
-                    data: { durum: 'TAMAMLANDI', tamamlanmaTarihi: new Date() },
-                });
-
-                await this.prisma.auditFollowUp.updateMany({
-                    where: { OR: [{ id: evidence.aksiyonId }, { findingId: evidence.aksiyon.findingId, action: evidence.aksiyon.aksiyonTanimi }] },
-                    data: { status: 'Kapalı' }
-                }).catch(() => null);
-
-                await this.dogrulamayaGecir(evidence.aksiyon.findingId);
-            }
-        } else {
-            // Reddedildiyse aksiyonu tekrar açık yap ve bulguyu Takip Ediliyor durumuna döndür
-            await this.prisma.findingAction.update({
-                where: { id: evidence.aksiyonId },
-                data: { durum: 'ACIK' },
-            });
-            await this.workflow.kendiliginden(
-                evidence.aksiyon.findingId, [BULGU.DOGRULAMADA], BULGU.TAKIPTE, `"${evidence.dosyaAdi}" kanıtı kabul edilmediği için bulgu takibe geri alındı.`,
-            );
+        if (!aksiyon) throw new NotFoundException('Aksiyon bulunamadı.');
+        if (SONUCLANMIS.includes(aksiyon.finding.status)) throw new BadRequestException('Sonuçlanan bulgunun aksiyonu değiştirilemez.');
+        const tamam = durum === AKSIYON.TAMAMLANDI;
+        if (tamam) {
+            farkliKisiOlmali([aksiyon.olusturanId], user.id, 'Kendi bildirdiğiniz aksiyonu tamamlandı olarak işaretleyemezsiniz.');
+            if (await this.bekleyenKanit(id)) throw new BadRequestException('Aksiyonun incelenmeyi bekleyen belgesi var. Önce belge hakkında karar verin.');
         }
-
-        await this.auditLogService.createLog({
-            user: onaylayanId,
-            action: onayDurumu === 'ONAYLANDI' ? 'Kanıt Onaylandı' : 'Kanıt Reddedildi',
-            details: `"${evidence.dosyaAdi}" kanıtı ${onayDurumu === 'ONAYLANDI' ? 'onaylandı' : 'reddedildi'}${gerekce ? ` Gerekçe: ${gerekce}` : ''}`,
-            targetType: 'Finding',
-            targetId: evidence.aksiyon.findingId,
+        const { count } = await this.prisma.findingAction.updateMany({
+            where: { id, durum: tamam ? { notIn: AKSIYON_BITTI } : AKSIYON.TAMAMLANDI }, data: { durum, tamamlanmaTarihi: tamam ? new Date() : null },
         });
+        if (count === 0) throw new ConflictException('Aksiyon bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
+        await this.auditLogService.createLog({
+            action: tamam ? 'Aksiyon tamamlandı' : 'Aksiyon yeniden açıldı',
+            details: `"${aksiyon.aksiyonTanimi}" aksiyonu ${tamam ? 'tamamlandı' : 'yeniden açıldı'}. Açıklama: ${aciklama}`,
+            targetType: 'Finding', targetId: aksiyon.findingId,
+        });
+        await (tamam ? this.dogrulamayaGecir(aksiyon.findingId) : this.takibeAl(aksiyon.findingId, `"${aksiyon.aksiyonTanimi}" aksiyonu yeniden açıldığı için bulgu takibe geri alındı.`));
+        return { success: true };
+    }
 
-        return updated;
+    /** Aksiyon belgesi hakkındaki kararı aksiyona ve bulguya yansıtır. */
+    async kanitKarari(aksiyonId: string, kabul: boolean, kanitAdi: string) {
+        const aksiyon = await this.prisma.findingAction.findUnique({ where: { id: aksiyonId }, include: { finding: { select: { status: true } } } });
+        if (!aksiyon || SONUCLANMIS.includes(aksiyon.finding.status) || aksiyon.durum === AKSIYON.KAPATILDI) return;
+        if (!kabul) {
+            await this.prisma.findingAction.update({ where: { id: aksiyonId }, data: { durum: AKSIYON.ACIK, tamamlanmaTarihi: null } });
+            await this.takibeAl(aksiyon.findingId, `"${kanitAdi}" belgesi kabul edilmediği için bulgu takibe geri alındı.`);
+        } else if (!(await this.bekleyenKanit(aksiyonId))) {
+            // Karar bekleyen belge kalmadıysa aksiyon tamamlanır; önceden reddedilenler buna engel olmaz.
+            await this.prisma.findingAction.update({ where: { id: aksiyonId }, data: { durum: AKSIYON.TAMAMLANDI, tamamlanmaTarihi: new Date() } });
+            await this.dogrulamayaGecir(aksiyon.findingId);
+        }
+    }
+
+    private bekleyenKanit(aksiyonId: string) {
+        return this.prisma.evidence.count({ where: { kaynakTuru: 'AKSIYON', kaynakId: aksiyonId, dogrulandiMi: false, gecersizMi: false } });
+    }
+
+    private takibeAl(findingId: string, neden: string) {
+        return this.workflow.kendiliginden(findingId, [BULGU.DOGRULAMADA], BULGU.TAKIPTE, neden);
     }
 
     /** Bütün aksiyonlar tamamlanınca bulgu doğrulamaya geçer; kapatma kararı bulgu ekranında ayrıca verilir. */
     private async dogrulamayaGecir(findingId: string) {
-        const acik = await this.prisma.findingAction.count({ where: { findingId, durum: { notIn: AKSIYON_BITTI } } });
-        if (acik > 0) return;
+        if (await this.prisma.findingAction.count({ where: { findingId, ...bitmemis() } })) return;
         await this.workflow.kendiliginden(
             findingId, [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS], BULGU.DOGRULAMADA, 'Bütün aksiyonlar tamamlandığı için bulgu doğrulamaya alındı.',
         );

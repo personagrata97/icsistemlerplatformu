@@ -76,11 +76,16 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - **Ortak form etiketi:** Etiketler ve zorunlu alan yıldızı `components/ui/FieldLabel.tsx` bileşenindedir.
 - **Koyu tema:** Zemin, yazı ve kenarlık renklerinin açık ve koyu karşılıkları `frontend/lib/theme-colors.ts` tablosundadır; Tailwind sınıfları bu tabloya bağlıdır, sayfada ayrıca koyu renk yazılmaz. Yazdırılan sayfalar ve `data-theme="light-lock"` alanları açık kalır. Bütün menü sayfaları iki temada yazı ve zemin karşıtlığı ölçülerek tarandı. Kurumsal yeşil düğmede beyaz yazının karşıtlığı 3,6'dır; renk kurum rengi olduğu için değiştirilmedi.
 - **Ana panel kartları:** Ortak bileşen `components/ui/ActionCards.tsx`. Kart, saydığı kayıtların listesini açar. İç kontrol kartlarının adları saydıkları kayıtlarla eşlendi.
+- **Bulgu aksiyonları (A-06e):** Aksiyonlar yalnızca `finding_action`, belgeleri yalnızca `evidence` tablosundadır (`kaynakTuru` `AKSIYON`); `audit_follow_up` ve `action_evidence` kaldırıldı, kayıtlar göçle taşındı. Durumlar, gecikme ve "vadesi yaklaşan" tanımı `audit/finding-action.ts` içindedir; ana panel, Aksiyon Takibi ve termin bildirimi aynı tanımı kullanır.
+  - Aksiyonu ve belgesini birim portaldan bildirir. Takip aşamasındaki belge bir aksiyona bağlanır; belgesi olmayan aksiyon varken bulgu doğrulamaya gönderilemez. Takipteki bulguya birim yeni aksiyon ekleyebilir, termini bulgunun terminini geçemez.
+  - Belge kararını gözetim yetkilisi verir. Kabulde aksiyon, son aksiyonla birlikte bulgu ilerler; rette aksiyon açılır, bulgu takibe döner ve belgeyi yükleyen bilgilendirilir.
+  - Risk kabulüyle sonuçlanan bulgunun aksiyonları "Yapılmadan Kapandı" olur; önceden açık kalıp gecikmiş sayılıyorlardı.
+  - Kalıcı silinen bulgunun kanıt kayıtları ve dosyaları da silinir; önceden sahipsiz kalıyorlardı.
 
 **Menü kuralı:** Bir sayfaya "menüde yok" demeden önce üst çubuk, sekmeler, sayfa içi bağlantılar ve git geçmişi taranır. Bilerek başka yerden açılan sayfa menüye eklenmez.
 
 **Açık kalanlar**
-- Bulgu aksiyonları iki tabloda (`auditFollowUp`, `findingAction`) tutuluyor; ana panel ile Aksiyon Takibi ekranı farklı sayı gösteriyor. Tek tabloya indirilecek (A-06e).
+- Sunucuda yapılan aramalar SQLite'ta Türkçe büyük ve küçük harfi eşlemez (`ö` ile `Ö`); MS SQL'de Türkçe karşılaştırma düzeniyle çözülür, geçişte denenecek.
 - Etik: E-01'den önce yazılmış işlem kayıtlarında IP özeti ve takip kodu durur; ekranda gizlenir. Teslimde boş veritabanıyla başlanmalıdır.
 - Risk: Verisi olmayan gösterge "Düşük" görünüyor; "Veri yok" olmalı.
 - Bulgu, başlığı önceki bir bulguya benziyorsa oluşturulurken kendiliğinden "tekrar eden" işaretleniyor; öneri olarak gösterilip kararı müfettişe bırakılmalı (T-07).

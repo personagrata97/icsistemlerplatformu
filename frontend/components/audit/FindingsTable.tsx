@@ -110,7 +110,7 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
 
     const enhancedFindings = findings.map(item => ({
         ...item,
-        computedDueDate: item.dueDate || item.followUps?.[0]?.deadline || null,
+        computedDueDate: item.dueDate || null,
     }));
 
     return (

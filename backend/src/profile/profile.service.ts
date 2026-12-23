@@ -1,3 +1,4 @@
+import { bitmemis } from '../audit/finding-action';
 import { BULGU, SONUCLANMIS } from '../audit/finding-workflow';
 import { birimeAcikKosulu } from '../audit/finding-visibility';
 import {
@@ -402,7 +403,7 @@ export class ProfileService {
                     take: 50,
                 }),
                 this.prisma.findingAction.findMany({
-                    where: { OR: [{ olusturanId: userId }, { sorumluId: userId }] },
+                    where: { ...bitmemis(), finding: { isDeleted: false, OR: [{ assignedUserId: userId }, { submittedById: userId }, { createdById: userId }] } },
                     include: { finding: { select: { id: true, code: true, title: true, risk: true } } },
                     orderBy: { terminTarihi: 'asc' },
                     take: 50,

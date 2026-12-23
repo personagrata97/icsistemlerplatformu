@@ -13,7 +13,7 @@ export default function AuditActionCards({ stats }: { stats: any }) {
             { ad: 'Onay Bekleyenler', aciklama: 'Gözetim ya da müdür onayındaki bulgular', sayi: stats?.pendingApprovals || 0, yol: bulguListesi(ONAY_BEKLEYEN), renk: 'mavi', Ikon: Clock },
             { ad: 'Mutabakat Bekleyenler', aciklama: 'Birim yanıtı beklenen ya da yanıtı değerlendirilecek bulgular', sayi: stats?.pendingNotifications || 0, yol: bulguListesi([BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI]), renk: 'mor', Ikon: FileText },
             {
-                ad: 'Aksiyon Takibi', sayi: geciken + yaklasan, yol: `/audit/follow-up${geciken ? '?status=GECIKMIS' : ''}`, renk: geciken ? 'kirmizi' : 'turuncu', Ikon: AlertTriangle,
+                ad: 'Aksiyon Takibi', sayi: geciken + yaklasan, yol: '/audit/follow-up?status=GECIKMIS,YAKLASAN', renk: geciken ? 'kirmizi' : 'turuncu', Ikon: AlertTriangle,
                 vurgu: geciken ? `${geciken} Geciken` : undefined, aciklama: yaklasan ? `${yaklasan} aksiyonun vadesi 15 gün içinde` : geciken ? '' : 'Geciken ya da vadesi yaklaşan aksiyon yok',
             },
             { ad: 'Doğrulama Bekleyenler', aciklama: 'Birimin tamamladığını bildirdiği, doğrulanacak bulgular', sayi: stats?.pendingVerification || 0, yol: bulguListesi([BULGU.DOGRULAMADA]), renk: 'yesil', Ikon: CheckCircle },

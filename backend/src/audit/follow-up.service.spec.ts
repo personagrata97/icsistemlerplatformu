@@ -1,0 +1,78 @@
+import { rolKullanicisi } from '../../test/rol-kullanicisi';
+import { ROL } from '../auth/permission-catalog';
+import { aksiyonPlaniYaz, gecikmis, yaklasan } from './finding-action';
+import { FollowUpService } from './follow-up.service';
+
+const GOZETIM = rolKullanicisi(ROL.GOZETIM, { id: 'gozetim' });
+
+describe('bulgu aksiyonlarının takibi', () => {
+    let prisma: any; let servis: FollowUpService;
+    const akis = { kendiliginden: jest.fn() };
+    const aksiyon = (ek = {}, durum = 'Takip Ediliyor') => ({ id: 'x1', findingId: 'f1', aksiyonTanimi: 'Form güncellenecek', durum: 'KANIT_BEKLENIYOR', olusturanId: 'birim', finding: { status: durum }, ...ek });
+    beforeEach(() => {
+        jest.clearAllMocks();
+        prisma = {
+            findingAction: {
+                findUnique: jest.fn().mockResolvedValue(aksiyon()), findFirst: jest.fn().mockResolvedValue(aksiyon()), findMany: jest.fn().mockResolvedValue([]),
+                update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), count: jest.fn().mockResolvedValue(0), deleteMany: jest.fn(), createMany: jest.fn(),
+            },
+            evidence: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
+        };
+        servis = new FollowUpService(prisma, { createLog: jest.fn() } as any, akis as any);
+    });
+
+    it('son aksiyon da tamamlanınca bulgu kapanmaz, doğrulamaya geçer', async () => {
+        await servis.kanitKarari('x1', true, 'form.pdf');
+        expect(prisma.findingAction.update.mock.calls[0][0].data.durum).toBe('TAMAMLANDI');
+        expect(akis.kendiliginden).toHaveBeenCalledWith('f1', ['Takip Ediliyor', 'Tarihi Geçmiş'], 'Doğrulama Bekliyor', expect.any(String));
+    });
+
+    it('karar bekleyen başka belge varken aksiyon, açık aksiyon varken bulgu ilerlemez', async () => {
+        prisma.evidence.count.mockResolvedValue(1);
+        await servis.kanitKarari('x1', true, 'form.pdf');
+        expect(prisma.findingAction.update).not.toHaveBeenCalled();
+        prisma.evidence.count.mockResolvedValue(0);
+        prisma.findingAction.count.mockResolvedValue(1);
+        await servis.kanitKarari('x1', true, 'form.pdf');
+        expect(akis.kendiliginden).not.toHaveBeenCalled();
+    });
+
+    it('belge reddedilince aksiyon açılır, doğrulamadaki bulgu takibe döner; sonuçlanmış bulguya dokunulmaz', async () => {
+        await servis.kanitKarari('x1', false, 'form.pdf');
+        expect(prisma.findingAction.update.mock.calls[0][0].data).toEqual({ durum: 'ACIK', tamamlanmaTarihi: null });
+        expect(akis.kendiliginden).toHaveBeenCalledWith('f1', ['Doğrulama Bekliyor'], 'Takip Ediliyor', expect.any(String));
+        jest.clearAllMocks();
+        prisma.findingAction.findUnique.mockResolvedValue(aksiyon({}, 'Tamamlandı'));
+        await servis.kanitKarari('x1', false, 'form.pdf');
+        expect(prisma.findingAction.update).not.toHaveBeenCalled();
+    });
+
+    it('belge dışı karar: bekleyen belge, kendi aksiyonu ve sonuçlanmış bulgu engeldir', async () => {
+        const tamam = { durum: 'TAMAMLANDI', aciklama: 'Yerinde görüldü.' };
+        prisma.evidence.count.mockResolvedValue(1);
+        await expect(servis.durumDegistir('x1', tamam, GOZETIM)).rejects.toThrow('incelenmeyi bekleyen');
+        prisma.evidence.count.mockResolvedValue(0);
+        prisma.findingAction.findFirst.mockResolvedValue(aksiyon({ olusturanId: 'gozetim' }));
+        await expect(servis.durumDegistir('x1', tamam, GOZETIM)).rejects.toThrow('Kendi bildirdiğiniz');
+        prisma.findingAction.findFirst.mockResolvedValue(aksiyon({}, 'Risk Kabul Edildi'));
+        await expect(servis.durumDegistir('x1', tamam, GOZETIM)).rejects.toThrow('Sonuçlanan');
+        prisma.findingAction.findFirst.mockResolvedValue(null);
+        await expect(servis.durumDegistir('x1', tamam, GOZETIM)).rejects.toMatchObject({ status: 404 });
+        expect(prisma.findingAction.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('termin günü dolmadan gecikme sayılmaz; geciken ile yaklaşan çakışmaz', () => {
+        const bugun = new Date(); bugun.setHours(0, 0, 0, 0);
+        expect((gecikmis().terminTarihi as any).lt).toEqual(bugun);
+        expect((yaklasan().terminTarihi as any).gte).toEqual(bugun);
+    });
+
+    it('yeni plan, işlem görmemiş aksiyonların yerini alır; belgesi olan aksiyon silinmez, kapanır', async () => {
+        prisma.findingAction.findMany.mockResolvedValue([{ id: 'eski' }, { id: 'belgeli' }]);
+        prisma.evidence.findMany.mockResolvedValue([{ kaynakId: 'belgeli' }]);
+        await aksiyonPlaniYaz(prisma, 'f1', [{ tanim: 'Yeni', termin: new Date('2027-01-20'), sorumlu: ' ' }], 'birim');
+        expect(prisma.findingAction.deleteMany.mock.calls[0][0].where.id.in).toEqual(['eski']);
+        expect(prisma.findingAction.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: { in: ['belgeli'] } }, data: { durum: 'KAPATILDI' } });
+        expect(prisma.findingAction.createMany.mock.calls[0][0].data[0]).toMatchObject({ aksiyonTanimi: 'Yeni', sorumlu: null, olusturanId: 'birim' });
+    });
+});

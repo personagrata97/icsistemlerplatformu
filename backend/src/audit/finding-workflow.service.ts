@@ -6,14 +6,13 @@ import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { etkinYetkili } from '../auth/permission.util';
 import { AuditRiskService } from './audit-risk.service';
 import { gorulebilirBulgu } from './audit-access.util';
+import { AKSIYON, bitmemis } from './finding-action';
 import {
     BULGU, BULGU_ISLEMLERI, BulguBaglami, BulguIslemi, icerikDuzenlenebilir, islemEngeli, islemGecerli, sunulanIslemler,
 } from './finding-workflow';
 
 type BulguKaydi = Finding & { audit: { supervisorId: string | null } | null };
 
-const AKSIYON_BITTI = ['TAMAMLANDI', 'KAPATILDI'];
-const TAKIP_BITTI = ['Kapalı', 'Tamamlandı'];
 /** Kendi penceresi ve ucu olan işlemler; genel uçtan çağrılamaz. */
 const KENDI_UCU_OLAN: BulguIslemi[] = ['TEBLIG_ET', 'RISK_KABUL', 'SURE_UZAT'];
 
@@ -50,7 +49,8 @@ export class FindingWorkflowService {
         const { hedef, veri } = this.sonuc(bulgu, islem, metin, user);
 
         await this.durumYaz(bulgu, hedef, { ...veri, ...ek });
-        if (islem === 'KAPAT') await this.aksiyonlariKapat(id);
+        if (islem === 'KAPAT') await this.aksiyonlariKapat(id, true, user.id);
+        if (islem === 'RISK_KABUL') await this.aksiyonlariKapat(id, false);
         if (islem.endsWith('_IADE') || islem === 'REVIZYONA_AL') {
             await this.prisma.reviewNote.create({
                 data: { text: metin!, authorId: user.id, authorName: user.displayName || user.username, type: 'BULGU', findingId: id },
@@ -95,6 +95,7 @@ export class FindingWorkflowService {
             where: { id, isDeleted: false, status: { in: kaynaklar } }, data: { ...ek, status: hedef },
         });
         if (count === 0) return false;
+        if (hedef === BULGU.RISK_KABUL) await this.aksiyonlariKapat(id, false);
         const bulgu = await this.prisma.finding.findUniqueOrThrow({ where: { id } });
         await this.auditLogService.createLog({ action: 'Durum Güncellendi', details: neden, targetType: 'Finding', targetId: id });
         await this.auditRiskService.updateOpenFindingsCount(bulgu.auditId);
@@ -109,12 +110,11 @@ export class FindingWorkflowService {
         if (!bulgu) throw new NotFoundException('Bulgu bulunamadı.');
 
         const kimlikler = (where: Prisma.UserWhereInput) => this.prisma.user.findMany({ where, select: { id: true } }).then(k => k.map(x => x.id));
-        const [ekipGozetimi, onaylayanlar, silmeOnaylayanlar, acikTakip, acikAksiyon, itiraz, sureTalebi] = await Promise.all([
+        const [ekipGozetimi, onaylayanlar, silmeOnaylayanlar, acikAksiyon, itiraz, sureTalebi] = await Promise.all([
             this.prisma.auditTeamMember.findMany({ where: { auditId: bulgu.auditId, aktif: true, rol: 'GOZETIM' }, select: { userId: true } }),
             kimlikler(etkinYetkili('AUDIT:FINDING_APPROVE')),
             kimlikler(etkinYetkili('AUDIT:DELETE_APPROVE')),
-            this.prisma.auditFollowUp.count({ where: { findingId: id, status: { notIn: TAKIP_BITTI } } }),
-            this.prisma.findingAction.count({ where: { findingId: id, durum: { notIn: AKSIYON_BITTI } } }),
+            this.prisma.findingAction.count({ where: { findingId: id, ...bitmemis() } }),
             this.prisma.findingObjection.count({ where: { findingId: id, durum: { in: ['BEKLEMEDE', 'INCELEMEDE'] } } }),
             this.prisma.extensionRequest.count({ where: { findingId: id, status: 'Beklemede' } }),
         ]);
@@ -137,8 +137,7 @@ export class FindingWorkflowService {
                 silmeOnaylayanlar,
                 silmeTalepEdenId: bulgu.deletionRequestedById,
                 eksikAlanlar: zorunlu.filter(([, deger]) => !deger || (typeof deger === 'string' && !deger.trim())).map(([ad]) => ad),
-                // Aksiyonlar iki tabloda eşleniktir; büyük olan esas alınır.
-                acikAksiyon: Math.max(acikTakip, acikAksiyon),
+                acikAksiyon,
                 bekleyenItiraz: itiraz > 0,
                 bekleyenSureTalebi: sureTalebi > 0,
                 birimVar: Boolean(bulgu.department?.trim()),
@@ -200,10 +199,21 @@ export class FindingWorkflowService {
         if (count === 0) throw new ConflictException('Bulgu bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
     }
 
-    private async aksiyonlariKapat(findingId: string) {
-        await this.prisma.auditFollowUp.updateMany({ where: { findingId, status: { notIn: TAKIP_BITTI } }, data: { status: 'Kapalı' } });
+    /**
+     * Bulgu sonuçlanınca takip edilecek aksiyon kalmaz. Doğrulayarak kapatmak bekleyen belgelerin de kabulüdür;
+     * risk kabulünde aksiyonlar yapılmadan kapanır.
+     */
+    private async aksiyonlariKapat(findingId: string, yapildi: boolean, kapatanId?: string) {
+        const simdi = new Date();
+        if (yapildi) {
+            const aksiyonlar = await this.prisma.findingAction.findMany({ where: { findingId }, select: { id: true } });
+            await this.prisma.evidence.updateMany({
+                where: { kaynakTuru: 'AKSIYON', kaynakId: { in: aksiyonlar.map(a => a.id) }, dogrulandiMi: false, gecersizMi: false },
+                data: { dogrulandiMi: true, dogrulayanId: kapatanId, dogrulamaTarihi: simdi },
+            });
+        }
         await this.prisma.findingAction.updateMany({
-            where: { findingId, durum: { notIn: AKSIYON_BITTI } }, data: { durum: 'TAMAMLANDI', tamamlanmaTarihi: new Date() },
+            where: { findingId, ...bitmemis() }, data: { durum: yapildi ? AKSIYON.TAMAMLANDI : AKSIYON.KAPATILDI, tamamlanmaTarihi: simdi },
         });
     }
 

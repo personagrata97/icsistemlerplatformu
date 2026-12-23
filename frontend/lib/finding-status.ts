@@ -50,11 +50,12 @@ export function bulguAdimlari(b: { status: string; previousStatus?: string | nul
 /** Aksiyon kayıtlarının kodları ve ekrandaki adları */
 export const AKSIYON_DURUMU: Record<string, string> = {
     ACIK: 'Açık',
-    DEVAM_EDIYOR: 'Devam Ediyor',
-    KANIT_BEKLENIYOR: 'Kanıt Bekleniyor',
+    KANIT_BEKLENIYOR: 'Kanıt İncelemede',
     TAMAMLANDI: 'Tamamlandı',
-    KAPATILDI: 'Kapalı',
+    KAPATILDI: 'Yapılmadan Kapandı',
 };
+
+export const AKSIYON_BITTI = ['TAMAMLANDI', 'KAPATILDI'];
 
 export const ITIRAZ_DURUMU: Record<string, string> = {
     BEKLEMEDE: 'Beklemede',

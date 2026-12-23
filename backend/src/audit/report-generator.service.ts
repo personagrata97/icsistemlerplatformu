@@ -427,7 +427,7 @@ export class ReportGeneratorService {
                         where: { isDeleted: false },
                         include: {
                             conciliation: true,
-                            followUps: true
+                            findingActions: { select: { id: true } }
                         }
                     }
                 }
@@ -471,7 +471,7 @@ export class ReportGeneratorService {
                     birim_aksiyon_plani: conciliation ? conciliation.actionPlan || 'Aksiyon planı eklenmemiş.' : 'Aksiyon planı henüz oluşturulmadı.',
                     is_mutabik: conciliation ? (conciliation.isAgreed ? 'Mutabık Kalındı' : 'Birim Cevabı Yeterli Bulunmadı (Mutabık Kalınamadı)') : 'Mutabakatsız',
                     mutabik_kalinamama_nedeni: conciliation && !conciliation.isAgreed ? conciliation.disagreementReason : '',
-                    aksiyon_sayisi: f.followUps?.length || 0,
+                    aksiyon_sayisi: f.findingActions.length,
                     durum: f.status || '-'
                 };
             });

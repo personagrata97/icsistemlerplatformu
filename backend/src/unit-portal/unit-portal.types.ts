@@ -24,7 +24,7 @@ export interface PortalDetayi extends PortalKaydi {
     bolumler: { baslik: string; metin: string }[];
     yanit: { gorus: string; aciklama: string; tarih: Date | null } | null;
     aksiyonlar: { id: string | null; tanim: string; termin: Date | null; sorumlu: string | null; durum: string | null }[];
-    kanitlar: { id: string; ad: string; aciklama: string | null; tarih: Date; durum: 'BEKLIYOR' | 'KABUL' | 'RED'; redGerekcesi: string | null; indirilebilir: boolean }[];
+    kanitlar: { id: string; ad: string; aciklama: string | null; tarih: Date; durum: 'BEKLIYOR' | 'KABUL' | 'RED'; redGerekcesi: string | null; indirilebilir: boolean; aksiyon?: string | null }[];
     sureUzatmalar: { id: string; yeniTarih: string; gerekce: string; durum: string; not: string | null; tarih: Date }[];
     yazismalar: { id: string; gonderen: string; mesaj: string; tarih: Date }[];
     islemler: { yanitla: boolean; aksiyonEkle: boolean; kanitYukle: boolean; tamamla: boolean; sureUzat: boolean };

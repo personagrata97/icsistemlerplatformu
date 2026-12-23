@@ -107,8 +107,8 @@ function FastTrackPageContent() {
                 setRootCause(data.rootCause || '');
                 setResponse(data.descriptionResponse || data.response || '');
                 
-                if (data.followUps && data.followUps.length > 0) {
-                    setActions(data.followUps.map((f: any) => ({
+                if (data.actions?.length > 0) {
+                    setActions(data.actions.map((f: any) => ({
                         id: f.id,
                         action: f.action,
                         responsible: f.responsible,

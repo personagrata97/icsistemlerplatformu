@@ -133,9 +133,6 @@ export class CreateFindingDto {
     @IsString({ each: true })
     tags?: string[];
 
-    @IsOptional()
-    @IsArray()
-    actions?: any[];
 }
 
 /**
@@ -270,9 +267,6 @@ export class UpdateFindingDto {
     @IsString({ each: true })
     tags?: string[];
 
-    @IsOptional()
-    @IsArray()
-    actions?: any[];
 }
 
 export class BulguIslemDto {

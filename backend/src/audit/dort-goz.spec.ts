@@ -3,7 +3,6 @@ import { ROL } from '../auth/permission-catalog';
 import { AuditService } from './audit.service';
 import { ConciliationService } from './conciliation-new.service';
 import { FindingWorkflowService } from './finding-workflow.service';
-import { FollowUpService } from './follow-up.service';
 
 const MUDUR = rolKullanicisi(ROL.TEFTIS_MUDURU, { id: 'mudur', displayName: 'Müdür' });
 const MUFETTIS = rolKullanicisi(ROL.MUFETTIS, { id: 'mufettis', displayName: 'Müfettiş' });
@@ -23,7 +22,7 @@ describe('bulgu iş akışı servisi', () => {
             finding: { findFirst: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
             auditTeamMember: { findMany: jest.fn().mockResolvedValue([]) },
             user: { findMany: jest.fn().mockResolvedValue([{ id: 'mudur' }]) },
-            auditFollowUp: sifir(), findingAction: sifir(), findingObjection: sifir(), extensionRequest: sifir(),
+            findingAction: { ...sifir(), findMany: jest.fn().mockResolvedValue([]) }, evidence: { updateMany: jest.fn() }, findingObjection: sifir(), extensionRequest: sifir(),
             notification: { createMany: jest.fn() }, reviewNote: { create: jest.fn() },
         };
         servis = new FindingWorkflowService(prisma, gunluk as any, { updateOpenFindingsCount: jest.fn() } as any);
@@ -61,6 +60,15 @@ describe('bulgu iş akışı servisi', () => {
         }
     });
 
+    it('kapatınca açık aksiyonlar tamamlanır ve bekleyen belgeler kabul edilir; risk kabulünde yapılmadan kapanır', async () => {
+        prisma.finding.findFirst.mockResolvedValue(bulgu({ status: 'Doğrulama Bekliyor', notificationDate: new Date() }));
+        await servis.uygula('f1', 'KAPAT', 'Belgeler incelendi, bulgu giderildi.', MUDUR);
+        expect(prisma.evidence.updateMany.mock.calls[0][0].data).toMatchObject({ dogrulandiMi: true, dogrulayanId: 'mudur' });
+        expect(prisma.findingAction.updateMany.mock.calls[0][0].data.durum).toBe('TAMAMLANDI');
+        await servis.yurut('f1', 'RISK_KABUL', 'Komite kararı', MUDUR);
+        expect(prisma.findingAction.updateMany.mock.calls[1][0].data.durum).toBe('KAPATILDI');
+    });
+
     it('silme reddedilince önceki duruma döner', async () => {
         prisma.finding.findFirst.mockResolvedValue(bulgu({ status: 'Silinme Onayı Bekliyor', previousStatus: 'Tebliğe Hazır', deletionRequestedById: 'mufettis' }));
         await expect(servis.uygula('f1', 'SILME_RED', undefined, MUDUR)).resolves.toMatchObject({ durum: 'Tebliğe Hazır' });
@@ -72,7 +80,7 @@ describe('bulgu iş akışı servisi', () => {
     });
 });
 
-describe('itiraz ve kanıt kararları', () => {
+describe('itiraz kararları', () => {
     const akis = { kendiliginden: jest.fn() };
     beforeEach(() => jest.clearAllMocks());
 
@@ -88,18 +96,6 @@ describe('itiraz ve kanıt kararları', () => {
         prisma.findingObjection.findUnique.mockResolvedValue(itiraz());
         await expect(servis.decideObjection('i1', karar)).rejects.toThrow('daha önce karara bağlanmış');
         expect(akis.kendiliginden).not.toHaveBeenCalled();
-    });
-
-    it('kanıtı yükleyen karar veremez; bütün aksiyonlar bitince bulgu kapanmaz, doğrulamaya geçer', async () => {
-        const kanit = { id: 'k1', aksiyonId: 'x1', dosyaAdi: 'd', yukleyenId: 'mufettis', aksiyon: { findingId: 'f1', aksiyonTanimi: 't' } };
-        const prisma: any = {
-            actionEvidence: { findUnique: jest.fn().mockResolvedValue(kanit), updateMany: jest.fn().mockResolvedValue({ count: 1 }), count: jest.fn().mockResolvedValue(0) },
-            findingAction: { update: jest.fn(), count: jest.fn().mockResolvedValue(0) }, auditFollowUp: { updateMany: jest.fn().mockResolvedValue({}) },
-        };
-        const servis = new FollowUpService(prisma, gunluk as any, akis as any);
-        await expect(servis.approveEvidence('k1', 'mufettis', 'ONAYLANDI')).rejects.toThrow('Kendi yüklediğiniz kanıt');
-        await servis.approveEvidence('k1', 'gozetim', 'ONAYLANDI');
-        expect(akis.kendiliginden).toHaveBeenCalledWith('f1', ['Takip Ediliyor', 'Tarihi Geçmiş'], 'Doğrulama Bekliyor', expect.any(String));
     });
 });
 

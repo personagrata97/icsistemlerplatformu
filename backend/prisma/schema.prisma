@@ -473,7 +473,6 @@ model Finding {
   deletionReason              String?
   conciliation                AuditConciliation?
   conciliationMessages        ConciliationMessage[]
-  followUps                   AuditFollowUp[]
   extensionRequests           ExtensionRequest[]
   findingActions              FindingAction[]
   findingObjections           FindingObjection[]
@@ -951,23 +950,6 @@ model AuditEducation {
   @@map("audit_education")
 }
 
-model AuditFollowUp {
-  id              String    @id @default(cuid())
-  findingId       String?
-  action          String
-  deadline        String
-  priority        String
-  assignee        String
-  status          String    @default("Açık")
-  escalationLevel Int       @default(0) // Eskalasyon seviyesi (0 = Yok, 1 = 1. Seviye, 2 = 2. Seviye...)
-  lastEscalatedAt DateTime? // Son eskalasyon tarihi
-  notes           String?
-  created_at      DateTime  @default(now())
-  updated_at      DateTime  @updatedAt
-  finding         Finding?  @relation(fields: [findingId], references: [id])
-
-  @@map("audit_follow_up")
-}
 
 model AuditConciliation {
   id                 String   @id @default(cuid())
@@ -1013,7 +995,6 @@ model ConciliationMessage {
 model ExtensionRequest {
   id                String   @id @default(cuid())
   findingId         String
-  followUpId        String?
   currentDeadline   String
   requestedDeadline String
   reason            String
@@ -1171,9 +1152,6 @@ model User {
   proxyLeaves         UserLeave[]               @relation("ProxyLeaves")
 
   createdFindingActions   FindingAction[]        @relation("ActionCreator")
-  assignedFindingActions  FindingAction[]        @relation("ActionAssignee")
-  uploadedEvidences       ActionEvidence[]       @relation("EvidenceUploader")
-  approvedEvidences       ActionEvidence[]       @relation("EvidenceApprover")
   submittedObjections     FindingObjection[]     @relation("ObjectionSubmitter")
   decidedObjections       FindingObjection[]     @relation("ObjectionDecider")
 
@@ -2122,53 +2100,30 @@ model SanctionParameter {
 // ADIM 1 — İzleme ve Uzlaşma Tabloları (PHAROS AUDIT Son Denetim A1)
 // ============================================================================
 
+/// Bulgu için birimin bildirdiği aksiyon. Durumlar: audit/finding-action.ts. Belgeleri evidence tablosundadır (kaynakTuru AKSIYON).
 model FindingAction {
-  id                String            @id @default(cuid())
-  findingId         String
-  aksiyonTanimi     String
-  sorumluId         String
-  terminTarihi      DateTime
-  durum             String            @default("ACIK") // ACIK, DEVAM_EDIYOR, KANIT_BEKLENIYOR, TAMAMLANDI, KAPATILDI
-  tamamlanmaTarihi  DateTime?
-  olusturanId       String
-  notlar            String?
-  created_at        DateTime          @default(now())
-  updated_at        DateTime          @updatedAt
+  id               String    @id @default(cuid())
+  findingId        String
+  aksiyonTanimi    String
+  sorumlu          String?   // Birimin bildirdiği kişi ya da görev
+  terminTarihi     DateTime
+  durum            String    @default("ACIK")
+  tamamlanmaTarihi DateTime?
+  olusturanId      String
+  notlar           String?
+  escalationLevel  Int       @default(0)
+  lastEscalatedAt  DateTime?
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
 
-  finding           Finding           @relation(fields: [findingId], references: [id], onDelete: Cascade)
-  sorumlu           User              @relation("ActionAssignee", fields: [sorumluId], references: [id])
-  olusturan         User              @relation("ActionCreator", fields: [olusturanId], references: [id])
-  evidences         ActionEvidence[]
+  finding          Finding   @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  olusturan        User      @relation("ActionCreator", fields: [olusturanId], references: [id])
 
   @@index([findingId])
-  @@index([sorumluId])
-  @@index([durum])
-  @@index([terminTarihi])
+  @@index([durum, terminTarihi])
   @@map("finding_action")
 }
 
-model ActionEvidence {
-  id            String         @id @default(cuid())
-  aksiyonId     String
-  dosyaAdi      String
-  dosyaYolu     String?        // Dosya sistemi yolu veya S3 key
-  aciklama      String?
-  yukleyenId    String
-  yuklemeTarihi DateTime       @default(now())
-  onayDurumu    String         @default("BEKLEMEDE") // BEKLEMEDE, ONAYLANDI, REDDEDILDI
-  onaylayanId   String?
-  onayTarihi    DateTime?
-  redGerekce    String?
-  created_at    DateTime       @default(now())
-
-  aksiyon       FindingAction  @relation(fields: [aksiyonId], references: [id], onDelete: Cascade)
-  yukleyen      User           @relation("EvidenceUploader", fields: [yukleyenId], references: [id])
-  onaylayan     User?          @relation("EvidenceApprover", fields: [onaylayanId], references: [id])
-
-  @@index([aksiyonId])
-  @@index([onayDurumu])
-  @@map("action_evidence")
-}
 
 model FindingObjection {
   id              String    @id @default(cuid())

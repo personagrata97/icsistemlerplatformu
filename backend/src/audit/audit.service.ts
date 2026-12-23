@@ -4,6 +4,7 @@ import { ayniKisiMi, farkliKisiOlmali } from '../common/four-eyes.util';
 import { islemAdi, kayitTuruAdi, moduldekiTurler } from '../common/logs/log-catalog';
 import { etkinYetkili, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
 import { ZamanlanmisGorev } from '../common/request-context';
+import { gecikmis, yaklasan } from './finding-action';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { Injectable, ForbiddenException, ConflictException, Logger, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
@@ -1501,22 +1502,9 @@ export class AuditService {
         const recentFindings = await this.prisma.finding.findMany({ where: whereFinding, take: 5, orderBy: { created_at: 'desc' }, include: { audit: { select: { type: true } } } });
 
         // 6. Action Stats
-        const followUps = await this.prisma.auditFollowUp.findMany({ where: { finding: whereFinding } });
-        let overdueActionsCount = 0;
-        let dueSoonActionsCount = 0;
-        const now = new Date();
-        const fifteenDaysFromNow = new Date();
-        fifteenDaysFromNow.setDate(now.getDate() + 15);
-        
-        followUps.forEach(a => {
-            if (a.status !== 'Kapalı' && a.status !== 'Tamamlandı' && a.status !== 'İptal') {
-                if (a.deadline) {
-                    const dl = new Date(a.deadline);
-                    if (dl < now) overdueActionsCount++;
-                    else if (dl <= fifteenDaysFromNow) dueSoonActionsCount++;
-                }
-            }
-        });
+        const [overdueActionsCount, dueSoonActionsCount] = await Promise.all(
+            [gecikmis(), yaklasan()].map(kosul => this.prisma.findingAction.count({ where: { AND: [{ finding: whereFinding }, kosul] } })),
+        );
 
         // 7. Staff for Skill Gaps & Workload
         let staffsData: any[] = [];
@@ -1931,7 +1919,7 @@ export class AuditService {
         // Verify ownership: filename must belong to this finding (prefix match or linked evidence/conciliation)
         const finding = await this.prisma.finding.findUnique({
             where: { id: sanitizedFindingId },
-            include: { conciliation: true, followUps: true }
+            include: { conciliation: true }
         });
         if (!finding) {
             throw new NotFoundException('Bulgu bulunamadı.');
@@ -1939,8 +1927,7 @@ export class AuditService {
         const belongsToFinding =
             sanitizedFilename.startsWith(`${sanitizedFindingId}_`) ||
             (finding.conciliation?.evidencePath || '').includes(sanitizedFilename) ||
-            (finding.evidence || '').includes(sanitizedFilename) ||
-            (finding.followUps || []).some((fu: any) => String(fu.evidence || '').includes(sanitizedFilename));
+            (finding.evidence || '').includes(sanitizedFilename);
 
         if (!belongsToFinding) {
             throw new ForbiddenException('İstenen dosya bu bulguya ait değil.');

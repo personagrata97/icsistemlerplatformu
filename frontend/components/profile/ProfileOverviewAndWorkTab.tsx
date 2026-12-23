@@ -1,5 +1,6 @@
 'use client';
 
+import { AKSIYON_DURUMU } from '@/lib/finding-status';
 import { SONUCLANMIS } from '@/lib/finding-status';
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -557,8 +558,8 @@ export function ProfileTrackingTab({ workspace }: { workspace: ProfileWorkspaceD
 
             {workspace.module === 'audit' && (workspace.moduleData.actions?.length || 0) > 0 && (
                 <DataTable
-                    title="Aksiyon Planı Takiplerim"
-                    description="Oluşturduğunuz veya takip sorumlusu olduğunuz bulgu aksiyonları"
+                    title="Takip Ettiğim Aksiyonlar"
+                    description="Bulgularınız için birimlerin bildirdiği, henüz tamamlanmamış aksiyonlar"
                     icon={CheckCircle2}
                     data={workspace.moduleData.actions || []}
                     rowKey={(r: any) => r.id}
@@ -568,7 +569,7 @@ export function ProfileTrackingTab({ workspace }: { workspace: ProfileWorkspaceD
                         { key: 'parentCode', header: 'Bulgu', width: '120px', sortable: true, type: 'code' },
                         { key: 'title', header: 'Aksiyon Tanımı', sortable: true, align: 'left', render: (r: any) => <span className="text-xs font-medium text-slate-800">{r.title}</span> },
                         { key: 'risk', header: 'Risk', sortable: true, render: (r: any) => <StatusBadge value={r.risk} type="risk" size="sm" /> },
-                        { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
+                        { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={AKSIYON_DURUMU[r.status] ?? r.status} size="sm" /> },
                         { key: 'dueDate', header: 'Termin', sortable: true, render: (r: any) => r.dueDate ? <DateDisplay date={r.dueDate} /> : <span className="text-slate-400">-</span> },
                     ]}
                 />

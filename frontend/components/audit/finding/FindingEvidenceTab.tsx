@@ -1,23 +1,18 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import {
-    FileCheck, Plus, CheckCircle, AlertTriangle, ShieldCheck, FileText,
-    Camera, Image as ImageIcon, Video, FileSpreadsheet, MessageSquare,
-    Link, Eye, Info, X, Ban, RefreshCw, Download
-} from 'lucide-react';
+import { FileCheck, Link, ListChecks, Plus, ShieldCheck } from 'lucide-react';
+import KanitListesi from '@/components/audit/finding/KanitListesi';
 import Button from '@/components/ui/Button';
-import Badge from '@/components/ui/Badge';
 import FormInput from '@/components/ui/FormInput';
 import { FileUpload } from '@/components/ui/FileUpload';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
-import PersonCell from '@/components/ui/PersonCell';
 import Modal from '@/components/ui/Modal';
+import SectionCard from '@/components/ui/SectionCard';
 import SectionHeader from '@/components/ui/SectionHeader';
 import LoadingState from '@/components/ui/LoadingState';
 import { auditApi } from '@/lib/audit-api';
-import { formatDate } from '@/lib/audit-utils';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -27,9 +22,8 @@ interface FindingEvidenceTabProps {
 }
 
 export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProps) {
-    const { user, yetkili } = useAuth();
+    const { yetkili } = useAuth();
     const { showToast } = useToast();
-    const degerlendirebilir = yetkili('AUDIT:FINDING_SUPERVISE');
     const ekleyebilir = yetkili('AUDIT:EDIT');
 
     const [loading, setLoading] = useState(true);
@@ -39,9 +33,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
 
     // Modals
     const [showAddModal, setShowAddModal] = useState(false);
-    const [showInvalidateModal, setShowInvalidateModal] = useState(false);
     const [showLinkDocModal, setShowLinkDocModal] = useState(false);
-    const [targetEvidenceId, setTargetEvidenceId] = useState<string | null>(null);
 
     // Form States
     const [dosya, setDosya] = useState<File | null>(null);
@@ -51,9 +43,6 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
     const [eldeEdilmeYontemi, setEldeEdilmeYontemi] = useState('');
     const [kaynagi, setKaynagi] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // Invalidate Form
-    const [gerekce, setGerekce] = useState('');
 
     // Link Doc Form
     const [selectedDocId, setSelectedDocId] = useState('');
@@ -108,50 +97,6 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
         }
     };
 
-    const indir = async (ev: { id: string; ad: string }) => {
-        try {
-            await auditApi.downloadEvidence(ev.id, ev.ad);
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Dosya indirilemedi.'), 'error');
-        }
-    };
-
-    const handleVerify = async (evidenceId: string, yukleyenId: string) => {
-        if (user?.id === yukleyenId) {
-            showToast('Kendi yüklediğiniz kanıtı doğrulayamazsınız.', 'warning');
-            return;
-        }
-
-        try {
-            await auditApi.verifyEvidence(evidenceId);
-            showToast('Kanıt başarıyla doğrulandı.', 'success');
-            loadEvidences();
-        } catch (error: any) {
-            showToast(getUserErrorMessage(error, 'Doğrulama başarısız oldu.'), 'error');
-        }
-    };
-
-    const handleInvalidate = async () => {
-        if (!targetEvidenceId || !gerekce.trim()) {
-            showToast('Lütfen geçersiz kılma gerekçesini yazınız.', 'warning');
-            return;
-        }
-
-        setIsSubmitting(true);
-        try {
-            await auditApi.invalidateEvidence(targetEvidenceId, gerekce.trim());
-            showToast('Kanıt geçersiz kılındı.', 'info');
-            setShowInvalidateModal(false);
-            setTargetEvidenceId(null);
-            setGerekce('');
-            loadEvidences();
-        } catch (error: any) {
-            showToast(getUserErrorMessage(error, 'İşlem başarısız.'), 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
     const handleLinkDoc = async () => {
         if (!selectedDocId) {
             showToast('Lütfen bir şirket dokümanı seçiniz.', 'warning');
@@ -187,17 +132,6 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
         setKaynagi('');
     };
 
-    const getKanitTuruIcon = (turu: string) => {
-        switch (turu) {
-            case 'Ekran Görüntüsü': return <ImageIcon size={14} className="text-blue-500" />;
-            case 'Sistem Çıktısı': return <FileSpreadsheet size={14} className="text-emerald-500" />;
-            case 'Mülakat Notu': return <MessageSquare size={14} className="text-purple-500" />;
-            case 'Fotoğraf': return <Camera size={14} className="text-amber-500" />;
-            case 'Video': return <Video size={14} className="text-rose-500" />;
-            default: return <FileText size={14} className="text-slate-500" />;
-        }
-    };
-
     if (loading) {
         return (
             <LoadingState message="Kanıtlar yükleniyor..." />
@@ -220,7 +154,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                         <div className="flex items-center gap-2">
                             {ekleyebilir && (
                                 <Button variant="secondary" size="sm" onClick={() => setShowLinkDocModal(true)} leftIcon={<Link size={14} />}>
-                                    Doküman Atıfı Ekle
+                                    Doküman Atfı Ekle
                                 </Button>
                             )}
                             {ekleyebilir && (
@@ -265,180 +199,18 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                 </div>
             )}
 
-            {/* Direct Finding Evidences */}
-            <div className="space-y-4">
-                <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                    <ShieldCheck size={16} className="text-teal-600" />
-                    Bulgu Kanıtları ({directEvidences.length})
-                </h4>
-
-                {directEvidences.length === 0 ? (
-                    <div className="p-6 bg-white rounded-xl border border-dashed border-slate-300 text-center text-slate-500 text-xs">
-                        Bu bulguya henüz kanıt eklenmedi.
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-1 gap-3">
-                        {directEvidences.map((ev: any) => {
-                            const isUploader = user?.id === ev.yukleyenId;
-                            return (
-                                <div
-                                    key={ev.id}
-                                    className={`p-4 rounded-xl border transition-all bg-white shadow-xs ${
-                                        ev.gecersizMi ? 'border-red-200 bg-red-50/20' : ev.dogrulandiMi ? 'border-emerald-200' : 'border-slate-200'
-                                    }`}
-                                >
-                                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                                        <div className="space-y-1.5 flex-1">
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                                                    {getKanitTuruIcon(ev.kanitTuru)}
-                                                    {ev.kanitTuru}
-                                                </span>
-                                                <h5 className={`font-bold text-sm ${ev.gecersizMi ? 'line-through text-slate-400' : 'text-slate-800'}`}>
-                                                    {ev.ad}
-                                                </h5>
-                                                {ev.gecersizMi ? (
-                                                    <Badge variant="danger" size="sm" className="gap-1">
-                                                        <Ban size={12} />
-                                                        Geçersiz Kılındı
-                                                    </Badge>
-                                                ) : ev.dogrulandiMi ? (
-                                                    <Badge variant="success" size="sm" className="gap-1">
-                                                        <CheckCircle size={12} />
-                                                        Doğrulandı
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge variant="warning" size="sm" className="gap-1">
-                                                        <AlertTriangle size={12} />
-                                                        Doğrulama Bekliyor
-                                                    </Badge>
-                                                )}
-                                            </div>
-
-                                            {ev.aciklama && (
-                                                <p className="text-xs text-slate-600">{ev.aciklama}</p>
-                                            )}
-
-                                            <div className="flex items-center gap-4 text-xs text-slate-500 pt-1 flex-wrap">
-                                                {ev.kaynagi && (
-                                                    <span><strong>Kaynak:</strong> {ev.kaynagi}</span>
-                                                )}
-                                                {ev.eldeEdilmeYontemi && (
-                                                    <span><strong>Yöntem:</strong> {ev.eldeEdilmeYontemi}</span>
-                                                )}
-                                                <span><strong>Tarih:</strong> {formatDate(ev.eldeEdilmeTarihi || ev.createdAt)}</span>
-                                            </div>
-
-                                            {ev.gecersizMi && (
-                                                <p className="text-xs bg-red-100 p-2 rounded text-red-800 font-medium">
-                                                    <strong>Geçersizlik Gerekçesi:</strong> {ev.gecersizlikGerekcesi}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        {/* Actions & Meta */}
-                                        <div className="flex flex-col items-end gap-2 shrink-0 border-t md:border-t-0 pt-2 md:pt-0">
-                                            <div className="text-right">
-                                                <span className="text-[10px] text-slate-400 block mb-0.5">Yükleyen</span>
-                                                <PersonCell name={ev.yukleyen?.displayName || 'Müfettiş'} title={ev.yukleyen?.title} size="sm" />
-                                            </div>
-                                            {ev.dosyaId && <Button size="sm" variant="secondary" leftIcon={<Download size={12} />} onClick={() => indir(ev)}>İndir</Button>}
-
-                                            {degerlendirebilir && !ev.gecersizMi && (
-                                                <div className="flex items-center gap-2 mt-1">
-                                                    {!ev.dogrulandiMi && (
-                                                        <Button
-                                                            size="sm"
-                                                            variant="secondary"
-                                                            disabled={isUploader}
-                                                            title={isUploader ? 'Yükleyen kendi kanıtını doğrulayamaz.' : undefined}
-                                                            onClick={() => handleVerify(ev.id, ev.yukleyenId)}
-                                                            leftIcon={<CheckCircle size={12} />}
-                                                        >
-                                                            {isUploader ? 'Kendi Kaydınız' : 'Doğrula'}
-                                                        </Button>
-                                                    )}
-
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        disabled={isUploader}
-                                                        title={isUploader ? 'Yükleyen kendi kanıtını geçersiz kılamaz.' : undefined}
-                                                        className="text-red-600 hover:bg-red-50"
-                                                        onClick={() => {
-                                                            setTargetEvidenceId(ev.id);
-                                                            setShowInvalidateModal(true);
-                                                        }}
-                                                    >
-                                                        Geçersiz Kıl
-                                                    </Button>
-                                                </div>
-                                            )}
-
-                                            {ev.dogrulandiMi && ev.dogrulayan && (
-                                                <div className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-100 text-right">
-                                                    Doğrulayan: {ev.dogrulayan.displayName} ({formatDate(ev.dogrulamaTarihi)})
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-            </div>
-
-            {/* Evidence Chain (Program Step & Action Evidences) */}
-            {(programStepEvidences.length > 0 || actionEvidences.length > 0) && (
-                <div className="space-y-4 pt-4 border-t border-slate-200">
-                    <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                        <Info size={16} className="text-indigo-600" />
-                        İlişkili Kanıtlar ({programStepEvidences.length + actionEvidences.length})
-                    </h4>
-
-                    {/* Program Step Evidences */}
-                    {programStepEvidences.length > 0 && (
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                            <h5 className="text-xs font-bold text-slate-700">
-                                Denetim Programı Kanıtları ({programStepEvidences.length})
-                            </h5>
-                            <div className="space-y-2">
-                                {programStepEvidences.map((ev: any) => (
-                                    <div key={ev.id} className="p-2.5 bg-white rounded border border-slate-200 flex items-center justify-between text-xs">
-                                        <div className="flex items-center gap-2">
-                                            {getKanitTuruIcon(ev.kanitTuru)}
-                                            <span className="font-semibold text-slate-800">{ev.ad}</span>
-                                            <span className="text-slate-500">({ev.kanitTuru})</span>
-                                        </div>
-                                        <span className="text-slate-400">Yükleyen: {ev.yukleyen?.displayName}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Action Evidences */}
-                    {actionEvidences.length > 0 && (
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                            <h5 className="text-xs font-bold text-slate-700">
-                                Aksiyon Kapatma Kanıtları ({actionEvidences.length})
-                            </h5>
-                            <div className="space-y-2">
-                                {actionEvidences.map((ev: any) => (
-                                    <div key={ev.id} className="p-2.5 bg-white rounded border border-slate-200 flex items-center justify-between text-xs">
-                                        <div className="flex items-center gap-2">
-                                            {getKanitTuruIcon(ev.kanitTuru)}
-                                            <span className="font-semibold text-slate-800">{ev.ad}</span>
-                                            <span className="text-slate-500">({ev.kanitTuru})</span>
-                                        </div>
-                                        <span className="text-slate-400">Yükleyen: {ev.yukleyen?.displayName}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </div>
+            <SectionCard title={`Bulgu Kanıtları (${directEvidences.length})`} icon={<ShieldCheck />}>
+                <KanitListesi kanitlar={directEvidences} bosMetin="Bu bulguya henüz kanıt eklenmedi." onDegisti={loadEvidences} />
+            </SectionCard>
+            {actionEvidences.length > 0 && (
+                <SectionCard title={`Aksiyon Belgeleri (${actionEvidences.length})`} subtitle="Birimin aksiyonları için eklediği belgeler" icon={<ListChecks />}>
+                    <KanitListesi kanitlar={actionEvidences} bosMetin="" onDegisti={loadEvidences} />
+                </SectionCard>
+            )}
+            {programStepEvidences.length > 0 && (
+                <SectionCard title={`Denetim Programı Kanıtları (${programStepEvidences.length})`} subtitle="Aynı denetimin program adımlarına eklenen kanıtlar" icon={<FileCheck />}>
+                    <KanitListesi kanitlar={programStepEvidences} bosMetin="" onDegisti={loadEvidences} />
+                </SectionCard>
             )}
 
             {/* Add Evidence Modal */}
@@ -520,43 +292,11 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                 </div>
             </Modal>
 
-            {/* Invalidate Evidence Modal */}
-            <Modal
-                isOpen={showInvalidateModal}
-                onClose={() => setShowInvalidateModal(false)}
-                title="Kanıtı Geçersiz Kıl"
-                size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowInvalidateModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="danger" onClick={handleInvalidate} disabled={isSubmitting}>
-                            {isSubmitting ? 'İşleniyor...' : 'Geçersiz Kıl'}
-                        </Button>
-                    </div>
-                }
-            >
-                <div className="space-y-4">
-                    <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800">
-                        İç denetim metodolojisi ve veri bütünlüğü ilkeleri gereğince kanıtlar silinemez; yalnızca gerekçe belirtilerek <strong>Geçersiz</strong> olarak işaretlenebilir.
-                    </div>
-                    <div>
-                        <FormTextarea label="Geçersiz Kılma Gerekçesi" required
-                            rows={3}
-                            value={gerekce}
-                            onChange={e => setGerekce(e.target.value)}
-                            placeholder="Örn: Hatalı tarihe ait tahsisat listesi yüklenmiş, güncel liste ile değiştirilecektir..."
-                        />
-                    </div>
-                </div>
-            </Modal>
-
             {/* Link Company Document Modal */}
             <Modal
                 isOpen={showLinkDocModal}
                 onClose={() => setShowLinkDocModal(false)}
-                title="Şirket Dokümanı ve Mevzuat Atıfı Ekle"
+                title="Şirket Dokümanı ve Mevzuat Atfı Ekle"
                 size="md"
                 footer={
                     <div className="flex justify-end gap-3 w-full">
