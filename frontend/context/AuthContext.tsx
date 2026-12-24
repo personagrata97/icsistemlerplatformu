@@ -18,6 +18,7 @@ export interface User {
     displayName: string;
     email: string | null;
     department: string | null;
+    photoUrl?: string | null;
     roles: string[];
     roleNames: string[];
     permissions: UserPermission[];

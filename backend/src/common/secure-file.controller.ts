@@ -1,17 +1,18 @@
 import { takipKoduOzeti } from '../audit/ethics-code.util';
 import { Controller, Get, Headers, Param, Res, Request, NotFoundException, ForbiddenException, StreamableFile } from '@nestjs/common';
 import { yetkiliMi } from '../auth/permission.util';
-import { gorulebilirBulgu, gorulebilirDenetim } from '../audit/audit-access.util';
+import { gorulebilirDenetim } from '../audit/audit-access.util';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { createReadStream, existsSync } from 'fs';
 import { join, basename, resolve, sep } from 'path';
 import { Response } from 'express';
 import { PrismaService } from '../common/prisma.service';
+import { AuditLogService } from './logs/audit-log.service';
 import { Public } from '../auth/decorators/public.decorator';
 
 @Controller('secure-files')
 export class SecureFileController {
-    constructor(private prisma: PrismaService) { }
+    constructor(private prisma: PrismaService, private readonly kayit: AuditLogService) { }
 
     private async assertAuditFileAccess(auditId: string, user: any): Promise<void> {
         if (!(await this.prisma.audit.count({ where: { AND: [{ id: auditId, isDeleted: false }, gorulebilirDenetim(user)] } }))) {
@@ -35,6 +36,8 @@ export class SecureFileController {
         @Request() req: any
     ): Promise<StreamableFile> {
         await this.assertEthicsFileAccess(filename, req.user);
+        const ek = await this.prisma.ethicsEvidence.findFirst({ where: { fileUrl: { endsWith: basename(filename) } }, select: { reportId: true } });
+        await this.kayit.createLog({ action: 'BELGE_GÖRÜNTÜLENDİ', details: 'Bildirimin eki açıldı.', targetType: 'ETHICS', targetId: ek?.reportId });
         return this.serveFile('ethics', filename, res);
     }
 
@@ -130,33 +133,9 @@ export class SecureFileController {
         @Request() req: any
     ): Promise<StreamableFile> {
         await this.assertAuditFileAccess(auditId, req.user);
-
+        const kagit = await this.prisma.auditWorkpaper.findFirst({ where: { auditId, fileUrl: { endsWith: `/${basename(filename)}` } }, select: { id: true, title: true } });
+        await this.kayit.createLog({ action: 'BELGE_GÖRÜNTÜLENDİ', details: kagit ? `Çalışma kâğıdı açıldı: ${kagit.title}.` : 'Çalışma kâğıdının önceki sürümü açıldı.', targetType: 'AuditWorkpaper', targetId: kagit?.id, auditId });
         return this.serveFile('workpapers', filename, res, auditId);
-    }
-
-    @Get('control-evidence/:filename')
-    @RequirePermissions('CONTROL:VIEW')
-    getControlEvidenceFile(@Param('filename') filename: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
-        return this.serveFile('control-evidence', filename, res);
-    }
-
-    @Get('risk-evidence/:filename')
-    @RequirePermissions('RISK:VIEW')
-    getRiskEvidenceFile(@Param('filename') filename: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
-        return this.serveFile('risk-evidence', filename, res);
-    }
-
-    @Get('audits/:auditId/:filename')
-    @RequirePermissions('AUDIT:VIEW')
-    async getAuditReportFile(
-        @Param('auditId') auditId: string,
-        @Param('filename') filename: string,
-        @Res({ passthrough: true }) res: Response,
-        @Request() req: any
-    ): Promise<StreamableFile> {
-        await this.assertAuditFileAccess(auditId, req.user);
-
-        return this.serveFile('audits', filename, res, auditId);
     }
 
     // --- Personel Fotoğrafları (Staff Photos) ---
@@ -168,25 +147,4 @@ export class SecureFileController {
     ): Promise<StreamableFile> {
         return this.serveFile('photos', filename, res);
     }
-
-    // --- Üretilen Raporlar (Generated Reports) ---
-    @Get('reports/:filename')
-    @RequirePermissions('AUDIT:VIEW')
-    async getReportFile(
-        @Param('filename') filename: string,
-        @Res({ passthrough: true }) res: Response
-    ): Promise<StreamableFile> {
-        return this.serveFile('reports', filename, res);
-    }
-
-    // --- Statik Varlıklar (Logo, Fontlar vb.) ---
-    @Get('assets/:filename')
-    @OturumYeterli()
-    async getAssetFile(
-        @Param('filename') filename: string,
-        @Res({ passthrough: true }) res: Response
-    ): Promise<StreamableFile> {
-        return this.serveFile('assets', filename, res);
-    }
-    // -------------------------------------------------------------
 }

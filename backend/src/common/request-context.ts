@@ -6,6 +6,8 @@ export interface IstekBaglami {
     userId?: string;
     userName?: string;
     ip?: string;
+    istekId?: string;
+    cihaz?: string | null;
 }
 
 const depo = new AsyncLocalStorage<IstekBaglami>();

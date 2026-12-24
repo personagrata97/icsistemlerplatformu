@@ -1,4 +1,5 @@
 import { dosyaAdi } from '@/lib/dosya-indir';
+import { kitabiIndir } from '@/lib/export-utils';
 import { formatDateTime } from '@/lib/audit-utils';
 import { adet, kanaatAdi, Orneklem, sapmaBelli, secilenKayitlar, yontemBul, yuzde } from '@/lib/sampling';
 
@@ -49,5 +50,5 @@ export async function orneklemExcel(o: Orneklem) {
         sayfa['!cols'] = Object.keys(kayitlar[0]).map(k => ({ wch: Math.min(60, Math.max(k.length, ...kayitlar.slice(0, 200).map(s => String(s[k] ?? '').length)) + 2) }));
         XLSX.utils.book_append_sheet(kitap, sayfa, 'Seçilen Kayıtlar');
     }
-    XLSX.writeFile(kitap, `Örneklem - ${dosyaAdi(o.title)}.xlsx`);
+    kitabiIndir(kitap, `Örneklem - ${dosyaAdi(o.title)}`, kayitlar.length);
 }

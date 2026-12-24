@@ -19,10 +19,9 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ConfirmModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
-import * as XLSX from 'xlsx';
 import '@/app/platform-shell.css';
 import { formatDate } from '@/lib/audit-utils';
-import { autoSizeWorksheetColumns } from '@/lib/export-utils';
+import { exportRecordsToExcel } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
 import TableActions from '@/components/ui/TableActions';
@@ -346,11 +345,7 @@ function SettingsPageContent() {
                 });
                 return row;
             });
-            const ws = XLSX.utils.json_to_sheet(data);
-            autoSizeWorksheetColumns(ws, data);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Yetki Matrisi');
-            XLSX.writeFile(wb, `Yetki Matrisi - ${new Date().toISOString().split('T')[0]}.xlsx`);
+            exportRecordsToExcel(data, 'Yetki Matrisi');
             showToast('Yetki matrisi Excel olarak indirildi', 'success');
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Dışa aktarma başarısız oldu'), 'error');
@@ -365,11 +360,7 @@ function SettingsPageContent() {
  'Birim': u.department || '',
  'Roller': u.roles?.map(r => r.role?.name).filter(Boolean).join(', ') || 'Atanmamış'
             }));
-            const ws = XLSX.utils.json_to_sheet(data);
-            autoSizeWorksheetColumns(ws, data);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Kullanıcı Rolleri');
-            XLSX.writeFile(wb, `Kullanıcı Rolleri - ${new Date().toISOString().split('T')[0]}.xlsx`);
+            exportRecordsToExcel(data, 'Kullanıcı Rolleri');
             showToast('Kullanıcı rol listesi Excel olarak indirildi', 'success');
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Dışa aktarma başarısız oldu'), 'error');

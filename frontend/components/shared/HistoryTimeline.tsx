@@ -3,7 +3,7 @@ import { formatDateTime, renderSmartText } from '@/lib/audit-utils';
 import type { IslemKaydi, IslemTuru } from '@/lib/logs-api';
 
 const ZAMAN_CIZELGESI_TURU: Record<IslemTuru, TimelineActionType> = {
-    create: 'create', update: 'update', delete: 'delete', status: 'status_change', view: 'default', login: 'default',
+    create: 'create', update: 'update', delete: 'delete', status: 'status_change', view: 'default', login: 'default', security: 'default',
 };
 const GOSTERILEN_DEGISIKLIK = 8;
 const kisalt = (metin: string) => (metin.length > 200 ? `${metin.slice(0, 200)}…` : metin);

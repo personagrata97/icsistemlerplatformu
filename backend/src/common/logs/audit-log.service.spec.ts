@@ -107,7 +107,7 @@ describe('AuditLogService', () => {
 
 describe('GET /logs', () => {
     const servis: any = { getLogs: jest.fn().mockReturnValue('kayıtlar') };
-    const uc = new LogsController(servis);
+    const uc = new LogsController(servis, {} as any);
     const kullanici = (...kodlar: string[]) => ({ user: { id: 'u', permissions: kodlar.map(k => ({ module: k.split(':')[0], action: k.split(':')[1], scope: 'ALL' })) } });
 
     it('her modül kendi yetkisini ister', () => {

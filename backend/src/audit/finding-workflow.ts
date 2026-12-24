@@ -92,7 +92,7 @@ function kapatmaEngeli(b: BulguBaglami, kullanici: any, ayar: BulguAyarlari): st
     if (['Kritik', 'Yüksek'].includes(b.risk)) {
         const yalnizMudur = ayar.criticalHighCloseMinRole === 'AUDIT_MANAGER';
         const yetkiler: YetkiKodu[] = yalnizMudur ? ['AUDIT:FINDING_APPROVE'] : ['AUDIT:FINDING_SUPERVISE', 'AUDIT:FINDING_APPROVE'];
-        if (!yetkiliMi(kullanici, ...yetkiler)) {
+        if (!yetkiliMi(kullanici, ...yetkiler) && (yalnizMudur || !gozetimSorumlusu(b, kullanici))) {
             return `Kritik ve yüksek riskli bulguları yalnızca ${yalnizMudur ? 'müdür' : 'gözetim sorumlusu ya da müdür'} kapatabilir.`;
         }
         if (ayniKisiMi(b.hazirlayanlar, kullanici.id)) return 'Kendi hazırladığınız kritik ya da yüksek riskli bulguyu kapatamazsınız.';

@@ -1,8 +1,10 @@
-import { Controller, Get, Param, Request } from '@nestjs/common';
+import { Controller, Get, Param, Request, UseGuards } from '@nestjs/common';
+import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { EvidenceService } from './evidence.service';
 
 @Controller('audit/evidence')
+@UseGuards(IndependenceGuard)
 export class EvidenceController {
     constructor(private readonly evidenceService: EvidenceService) {}
 

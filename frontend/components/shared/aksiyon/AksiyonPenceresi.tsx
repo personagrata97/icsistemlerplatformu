@@ -46,7 +46,7 @@ export default function AksiyonPenceresi({ aksiyon: a, kayit, kurallar, onClose,
     const belgeBekliyor = a.evidences.some(k => !k.dogrulandiMi && !k.gecersizMi);
     const kendiEkledi = 'olusturanId' in a && a.olusturanId === user?.id;
     // Belge varsa karar belge üzerinden verilir; bu bölüm yerinde görülen ya da yeniden açılması gereken aksiyon içindir.
-    const kararVerilebilir = yetkili(kurallar.kararYetkisi) && !kayit.sonuclandi && a.durum !== 'KAPATILDI' && !belgeBekliyor && (tamamlandi || !kendiEkledi);
+    const kararVerilebilir = (yetkili(kurallar.kararYetkisi) || !!a.kararVerebilir) && !kayit.sonuclandi && a.durum !== 'KAPATILDI' && !belgeBekliyor && (tamamlandi || !kendiEkledi);
     const belgeEklenebilir = kurallar.kanit && yetkili(kurallar.kanit.yetki) && !kayit.sonuclandi && !AKSIYON_BITTI.includes(a.durum);
 
     const kaydet = async () => {

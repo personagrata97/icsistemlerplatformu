@@ -2,13 +2,12 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { buildPaginatedResponse, PaginationParams, parsePaginationParams } from '../pagination.util';
-import { ISLEM_ADLARI, islemAdi, ISLEM_TURLERI, KAYIT_TURLERI, kayitTuruAdi, KayitModulu, moduldekiTurler } from './log-catalog';
+import { kayitAdi } from './change-diff';
+import { icerigiGizli, ISLEM_ADLARI, islemAdi, ISLEM_TURLERI, KAYIT_TURLERI, kayitTuruAdi, KayitModulu, moduldekiTurler } from './log-catalog';
 import { DegisiklikSatiri, degisiklikSatirlari, kimlikleriTopla } from './log-view';
-import { eskiKayitOzeti, kayitOzeti, ZINCIR_BASI } from './log-chain';
 import { aramaKosulu } from '../arama';
 
 const SIRALANABILIR = new Set(['date', 'action', 'user', 'targetType', 'kind']);
-const DOGRULAMA_PAKETI = 1000;
 const YETKI_KAYITLARI = ['Role', 'RolePermission', 'UserRole'];
 
 export interface KayitSorgusu extends PaginationParams {
@@ -18,6 +17,8 @@ export interface KayitSorgusu extends PaginationParams {
     from?: string;
     to?: string;
     critical?: string;
+    /** Aynı istekte yazılan kayıtlar */
+    requestId?: string;
 }
 
 export interface YeniKayit {
@@ -33,6 +34,9 @@ export interface YeniKayit {
 /** Kurum saatine göre verilen günün başlangıcı. */
 const gunBasi = (gun: string) => new Date(`${gun}T00:00:00+03:00`);
 const bugun = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+
+/** Eski kayıtlarda adresin içinde kalan "%C3%BC" biçimindeki harfler okunur yazılır. */
+const adresiCoz = (metin: string) => (/%[0-9A-F]{2}/i.test(metin) ? metin.replace(/(?:%[0-9A-F]{2})+/gi, p => { try { return decodeURIComponent(p); } catch { return p; } }) : metin);
 
 @Injectable()
 export class AuditLogService {
@@ -54,6 +58,7 @@ export class AuditLogService {
         const secilen = (deger?: string) => (deger ? deger.split(',').filter(Boolean) : []);
         if (secilen(sorgu.kind).length) kosullar.push({ kind: { in: secilen(sorgu.kind) } });
         if (secilen(sorgu.targetType).length) kosullar.push({ targetType: { in: secilen(sorgu.targetType) } });
+        if (sorgu.requestId) kosullar.push({ requestId: String(sorgu.requestId) });
         if (sorgu.critical === 'true') kosullar.push(kritik);
         for (const gun of [sorgu.from, sorgu.to]) {
             if (gun && (!/^\d{4}-\d{2}-\d{2}$/.test(gun) || isNaN(gunBasi(gun).getTime()))) throw new BadRequestException('Tarihi GG.AA.YYYY biçiminde yazın.');
@@ -164,49 +169,35 @@ export class AuditLogService {
         }
     }
 
-    /**
-     * Zinciri baştan sona doğrular: sıra numarası atlamamalı, her kayıt öncekinin özetini taşımalı, içerik özetle uyuşmalı.
-     * İmzalı düzenden önceki kayıtlar yalnızca zincirin başında kabul edilir.
-     */
-    async verifyLogIntegrity() {
-        let onceki = ZINCIR_BASI;
-        let sira = 0;
-        let imzaliBasladi = false;
-        let totalChecked = 0;
-        let brokenCount = 0;
-        let ilkKopuk: { sequence: number; date: Date } | null = null;
-
-        for (;;) {
-            const paket = await this.prisma.auditLog.findMany({ where: { sequence: { gt: sira } }, orderBy: { sequence: 'asc' }, take: DOGRULAMA_PAKETI });
-            for (const k of paket) {
-                const imzali = kayitOzeti(k.previousHash || ZINCIR_BASI, k) === k.hash;
-                const eski = !imzaliBasladi && !imzali && eskiKayitOzeti(k.previousHash || ZINCIR_BASI, k) === k.hash;
-                if (imzali) imzaliBasladi = true;
-                if ((!imzali && !eski) || k.previousHash !== onceki || k.sequence !== sira + 1) {
-                    brokenCount++;
-                    ilkKopuk ??= { sequence: k.sequence, date: k.date };
-                }
-                onceki = k.hash || ZINCIR_BASI;
-                sira = k.sequence;
-                totalChecked++;
-            }
-            if (paket.length < DOGRULAMA_PAKETI) break;
-        }
-        if (ilkKopuk) this.logger.error(`İşlem kayıtlarının zinciri ${ilkKopuk.sequence}. kayıtta bozuk (${brokenCount} kopukluk).`);
-        return { valid: brokenCount === 0, brokenAt: ilkKopuk, brokenCount, totalChecked };
-    }
-
     /** Özet değerleri ve ham veriyi dışarıda bırakır; kimlikler yerine adları, alan kodları yerine ekrandaki adları koyar. */
     private async sun(kayitlar: any[]) {
         // Eski kayıtların bir bölümünde ad yerine kullanıcı kimliği yazılıdır.
         const adlar = await this.adlariBul([...kayitlar.filter(k => !k.userId).map(k => k.user), ...kimlikleriTopla(kayitlar)]);
+        const kayitAdlari = await this.kayitAdlari(kayitlar);
         return kayitlar.map(({ hash: _h, previousHash: _p, changeData, ...k }) => ({
             ...k,
+            details: adresiCoz(k.details),
             user: adlar.get(k.user) || k.user,
             actionLabel: islemAdi(k.action),
             targetLabel: kayitTuruAdi(k.targetType),
+            targetName: kayitAdlari.get(k.targetId) || '',
             changes: degisiklikSatirlari(changeData, adlar),
         }));
+    }
+
+    /** İşlem yapılan kayıtların kodu ve adı. Etik bildirimlerinin adı hiçbir zaman verilmez. */
+    private async kayitAdlari(kayitlar: any[]) {
+        const turler = new Map<string, Set<string>>();
+        for (const { targetType, targetId } of kayitlar) {
+            const model = targetType === 'Staff' ? 'User' : targetType;
+            if (targetId && Prisma.ModelName[model as Prisma.ModelName] && !icerigiGizli(model)) turler.set(model, (turler.get(model) ?? new Set()).add(targetId));
+        }
+        const adlar = new Map<string, string>();
+        await Promise.all([...turler].map(async ([tur, kimlikler]) => {
+            const satirlar: any[] = await (this.prisma as any)[tur.charAt(0).toLowerCase() + tur.slice(1)]?.findMany?.({ where: { id: { in: [...kimlikler] } } }).catch(() => []) ?? [];
+            for (const s of satirlar) adlar.set(s.id, kayitAdi(tur, s));
+        }));
+        return adlar;
     }
 
     private async adlariBul(kimlikler: string[]) {

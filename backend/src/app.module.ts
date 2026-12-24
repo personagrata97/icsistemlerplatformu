@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+import { cihazAdi } from './common/istemci';
 import { KontrolBelgeleriModule } from './control/kontrol-belgeleri';
 import { Module, MiddlewareConsumer, RequestMethod, Logger } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -85,7 +87,7 @@ export class AppModule {
                 // Takip kodu ve adresteki sorgu değerleri günlüğe yazılmaz.
                 const yol = req.originalUrl.split('?')[0].replace(/(\/ethics\/query\/)[^/]+/, '$1***');
                 this.logger.log(`${req.method} ${yol}`);
-                baglamla({ ip: req.ip }, next);
+                baglamla({ ip: req.ip, istekId: randomUUID(), cihaz: cihazAdi(req.headers['user-agent']) }, next);
             })
             .forRoutes({ path: '*', method: RequestMethod.ALL });
     }

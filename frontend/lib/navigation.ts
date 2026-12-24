@@ -320,6 +320,19 @@ export function sayfaYetkisi(modul: ModulKodu, pathname: string): YetkiKodu[] {
     return tanimlar.filter(([yol]) => eslesir(yol, pathname)).sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? yetki;
 }
 
+/** Kayıt sayfasının ve menüde yeri olmayan sayfanın bağlı olduğu sayfa. Menüden ya da sekmeden açılan sayfada geri düğmesi yoktur. */
+export function ustSayfa(pathname: string): string | null {
+    const ogeler = MODULLER[modulBul(pathname)].menu.flatMap(g => g.ogeler);
+    if (!sayfaBul(pathname) || ogeler.some(o => o.href === pathname) || Object.values(SAYFA_SEKMELERI).some(s => s.some(({ id }) => id === pathname))) return null;
+    const sahibi = ogeler.find(o => o.altYollar?.includes(pathname));
+    if (sahibi) return sahibi.href;
+    for (let yol = pathname; yol.lastIndexOf('/') > 0;) {
+        yol = yol.slice(0, yol.lastIndexOf('/'));
+        if (sayfaBul(yol)) return yol;
+    }
+    return ogeler[0]?.href ?? null;
+}
+
 /** Seçili öğe: açık sayfanın yoluyla en uzun eşleşen menü bağlantısı. Modül kökü yalnızca birebir eşleşir. */
 export function seciliOge(menu: MenuGrubu[], pathname: string): string | null {
     let secili: string | null = null;

@@ -19,13 +19,13 @@ export class KanitController {
     }
 
     @Post(':id/verify')
-    @RequirePermissions('AUDIT:FINDING_SUPERVISE', 'CONTROL:DEFICIENCY_DECIDE', 'RISK:ALERT_CLOSE')
+    @RequirePermissions('AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT', 'CONTROL:DEFICIENCY_DECIDE', 'RISK:ALERT_CLOSE')
     verify(@Param('id') id: string, @Request() req: any) {
         return this.kanitlar.dogrula(id, req.user);
     }
 
     @Post(':id/invalidate')
-    @RequirePermissions('AUDIT:FINDING_SUPERVISE', 'CONTROL:DEFICIENCY_DECIDE', 'RISK:ALERT_CLOSE')
+    @RequirePermissions('AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT', 'CONTROL:DEFICIENCY_DECIDE', 'RISK:ALERT_CLOSE')
     invalidate(@Param('id') id: string, @Body() dto: KanitGecersizDto, @Request() req: any) {
         return this.kanitlar.gecersizKil(id, dto.gerekce, req.user);
     }

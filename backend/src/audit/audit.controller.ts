@@ -11,10 +11,9 @@ import { AuditTeamService } from './audit-team.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import { IndependenceGuard } from '../auth/guards/independence.guard';
-import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Throttle } from '@nestjs/throttler';
 import { CreateAuditDto, DenetimIslemDto, DenetimListesiDto, DenetimSureUzatDto, EkipUyesiEkleDto, EkipUyesiGuncelleDto, UpdateAuditDto, UygunlukSorgusu } from './dto/audit.dto';
@@ -283,41 +282,6 @@ export class AuditController {
     @Delete('units/:id')
     @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
     async deleteUnit(@Param('id') id: string) { return this.auditService.deleteUnit(id); }
-
-    // WORKPAPERS (File Upload)
-    @Post('audits/:id/workpapers')
-    @RequirePermissions('AUDIT:EDIT')
-    @UseInterceptors(FileInterceptor('file', {
-        limits: { fileSize: 25 * 1024 * 1024 },
-        fileFilter: (req: any, file: any, callback: any) => {
-            const allowed = /\.(pdf|docx|doc|xlsx|xls|png|jpg|jpeg|txt|csv|zip)$/i;
-            if (!file.originalname.match(allowed)) return callback(new Error('İzin verilmeyen dosya biçimi!'), false);
-            callback(null, true);
-        }
-    }))
-    async uploadWorkpaper(
-        @Param('id') id: string,
-        @UploadedFile(new ParseFilePipeBuilder().addMaxSizeValidator({ maxSize: 10 * 1024 * 1024 }).build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY })) file: any,
-        @Body() body: any,
-        @Request() req: any
-    ) {
-        const category = body?.category || 'Genel';
-        return this.auditService.uploadWorkpaper(id, file, category, req.user);
-    }
-
-    @Delete('workpapers/:id')
-    @RequirePermissions('AUDIT:EDIT')
-    async deleteWorkpaper(@Param('id') id: string, @Request() req: any) {
-        return this.auditService.deleteWorkpaper(id, req.user);
-    }
-
-    @Get('audits/:id/workpapers/:filename')
-    @RequirePermissions('AUDIT:VIEW')
-    async getWorkpaper(@Param('id') id: string, @Param('filename') filename: string, @Res() res: Response) {
-        const filePath = await this.auditService.getWorkpaperPath(id, filename);
-        res.setHeader('Content-Disposition', buildContentDisposition(path.basename(filePath), 'attachment'));
-        res.sendFile(filePath);
-    }
 
     // FINDING EVIDENCE (File Upload)
     @Post('findings/:id/evidence')

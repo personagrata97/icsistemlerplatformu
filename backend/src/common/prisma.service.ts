@@ -5,6 +5,7 @@ import { istekBaglami } from './request-context';
 import { degisenAlanlar, degisiklikMetni, kayitAdi, kayitIcerigi, verilenDegisiklik } from './logs/change-diff';
 import { islemTuru, KAYDI_TUTULMAYANLAR, kayitTuruAdi } from './logs/log-catalog';
 import { kayitOzeti, ZINCIR_BASI } from './logs/log-chain';
+import { dosyayaYaz } from './logs/log-file';
 
 type KayitVerisi = Prisma.AuditLogUncheckedCreateInput;
 
@@ -97,7 +98,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             : BILDIRIM_SAHIBI.has(verilen) ? 'Bildirim sahibi'
             : SISTEM_ADLARI.has(verilen.toLowerCase()) ? baglam?.userName
             : verilen;
-        const targetType = ham.targetType || 'System';
+        const targetType = ham.targetType || 'System', kimlikli = !!baglam?.userId || targetType === 'Auth';
         return {
             date: ham.date ? new Date(ham.date) : new Date(),
             user: user || 'Sistem',
@@ -110,7 +111,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             auditId: ham.auditId ?? null,
             changeData: ham.changeData ? degisiklikMetni(verilenDegisiklik(targetType, ham.changeData) ?? {}) : null,
             // Etik bildirimi yapan kişinin adresi yazılmasın diye IP yalnızca oturumu olan kullanıcı ve oturum denemeleri için tutulur.
-            ipAddress: baglam?.userId || targetType === 'Auth' ? baglam?.ip ?? null : null,
+            ipAddress: kimlikli ? baglam?.ip ?? null : null,
+            requestId: baglam?.istekId ?? null,
+            device: kimlikli ? baglam?.cihaz ?? null : null,
         };
     }
 
@@ -122,9 +125,14 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             const sirali = { ...data, sequence: (son?.sequence ?? 0) + 1 };
             const hash = kayitOzeti(previousHash, sirali as any);
             try {
-                return await next({ ...params, args: { ...params.args, data: { ...sirali, previousHash, hash } } });
+                const sonuc = await next({ ...params, args: { ...params.args, data: { ...sirali, previousHash, hash } } });
+                void dosyayaYaz({ ...sirali, previousHash, hash });
+                return sonuc;
             } catch (e: any) {
-                if (e?.code !== 'P2002' || deneme >= 10) throw e;
+                if (e?.code === 'P2002' && deneme < 10) continue;
+                // Veritabanına yazılamayan kayıt da kaybolmaz; dosya kopyası açıksa oraya düşer.
+                void dosyayaYaz({ ...data, veritabaninaYazilamadi: true });
+                throw e;
             }
         }
     }

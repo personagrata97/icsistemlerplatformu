@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { yetkiliMi } from '../auth/permission.util';
 import { KanitKaydi, KanitKaynagi, KanitService } from '../common/kanit/kanit.service';
 import { PrismaService } from '../common/prisma.service';
-import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
+import { gorulebilirBulgu, gorulebilirDenetim, gozetimindeki } from './audit-access.util';
 import { FollowUpService } from './follow-up.service';
 import { SAHA_DONEMI, SONUCA_ACIK } from './program/program-akisi';
 
@@ -21,10 +21,12 @@ export class EvidenceService implements OnModuleInit {
         });
         tanimla('BULGU', {
             gorur: async (id, user) => (await this.prisma.finding.count({ where: { AND: [{ id, isDeleted: false }, gorulebilirBulgu(user)] } })) > 0,
+            gorevliKararVerir: async (id, user) => (await this.prisma.finding.count({ where: { id, audit: gozetimindeki(user) } })) > 0,
             kayit: id => this.bulgu(id, false),
         });
         tanimla('AKSIYON', {
             gorur: async (id, user) => (await this.prisma.findingAction.count({ where: { id, finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } } })) > 0,
+            gorevliKararVerir: async (id, user) => (await this.prisma.findingAction.count({ where: { id, finding: { audit: gozetimindeki(user) } } })) > 0,
             kayit: async id => {
                 const aksiyon = await this.prisma.findingAction.findUnique({ where: { id }, select: { findingId: true } });
                 return aksiyon && this.bulgu(aksiyon.findingId, true);
@@ -33,6 +35,7 @@ export class EvidenceService implements OnModuleInit {
         });
         tanimla('PROGRAM_ADIMI', {
             gorur: async (id, user) => (await this.prisma.auditTest.count({ where: { id, program: { audit: gorulebilirDenetim(user) } } })) > 0,
+            gorevliKararVerir: async (id, user) => (await this.prisma.auditTest.count({ where: { id, program: { audit: gozetimindeki(user) } } })) > 0,
             kayit: async id => {
                 const adim = await this.adim(id);
                 return adim && { tur: 'Audit', id: adim.program.audit.id, ad: adim.title, module: 'audit', adres: () => `/audit/audits/${adim.program.audit.id}?tab=program&adim=${id}` };
@@ -67,9 +70,9 @@ export class EvidenceService implements OnModuleInit {
         });
         if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
         const [directEvidences, aksiyon, programStepEvidences] = await Promise.all([
-            this.kanitlar.kaynaginKanitlari('BULGU', [bulguId]),
-            this.kanitlar.kaynaginKanitlari('AKSIYON', finding.findingActions.map(a => a.id)),
-            finding.auditTestId ? this.kanitlar.kaynaginKanitlari('PROGRAM_ADIMI', [finding.auditTestId]) : [],
+            this.kanitlar.kaynaginKanitlari('BULGU', [bulguId], user),
+            this.kanitlar.kaynaginKanitlari('AKSIYON', finding.findingActions.map(a => a.id), user),
+            finding.auditTestId ? this.kanitlar.kaynaginKanitlari('PROGRAM_ADIMI', [finding.auditTestId], user) : [],
         ]);
         const actionEvidences = aksiyon.map(k => ({ ...k, aksiyon: finding.findingActions.find(a => a.id === k.kaynakId)?.aksiyonTanimi }));
         return {

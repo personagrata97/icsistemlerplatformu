@@ -11,7 +11,9 @@ describe('IndependenceGuard', () => {
     let aranmaz: boolean;
     const guard = () => new IndependenceGuard({
         independenceDeclaration: { findFirst: async () => beyan, findMany: async () => engeller },
-        finding: { findUnique: async () => bulgu },
+        finding: { findUnique: async () => bulgu, findMany: async () => [], count: async () => 0 },
+        auditWorkpaper: { findMany: async ({ where }: any) => (where.id.in.includes('k-gizli') ? [{ auditId: 'gizli' }] : []) },
+        audit: { findMany: async ({ where }: any) => where.id.in.filter((i: string) => i === 'gizli' || i === 'acik').map((id: string) => ({ id })), count: async ({ where }: any) => where.AND[0].id.in.filter((i: string) => i !== 'gizli').length },
     } as any, { getAllAndOverride: (k: string) => k === 'beyanAranmaz' && aranmaz } as any);
     const istek = (rol: string, params = {}) => ({
         getHandler: () => null, getClass: () => null,
@@ -49,5 +51,11 @@ describe('IndependenceGuard', () => {
         wf.requireIndependenceDeclaration = false;
         await expect(guard().canActivate(istek(ROL.MUFETTIS))).resolves.toBe(true);
         wf.requireIndependenceDeclaration = eski;
+    });
+    it('göremediği denetimi ve o denetimin çalışma kâğıdını hangi uçtan istenirse istensin bulunamadı sayar', async () => {
+        beyan = { status: 'Onaylandı' };
+        await expect(guard().canActivate(istek(ROL.MUFETTIS, { id: 'gizli' }))).rejects.toThrow('Kayıt bulunamadı.');
+        await expect(guard().canActivate(istek(ROL.MUFETTIS, { id: 'k-gizli' }))).rejects.toThrow('Kayıt bulunamadı.');
+        await expect(guard().canActivate(istek(ROL.MUFETTIS, { auditId: 'acik' }))).resolves.toBe(true);
     });
 });

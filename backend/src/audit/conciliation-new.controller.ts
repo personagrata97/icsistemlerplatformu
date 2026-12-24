@@ -3,14 +3,27 @@ import {
     Get,
     Put,
     Body,
+    UseGuards,
     Param,
     Query,
     Request,
 } from '@nestjs/common';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { IndependenceGuard } from '../auth/guards/independence.guard';
+import { Metin, Secenek, UZUN_METIN } from '../common/alanlar';
 import { ConciliationService } from './conciliation-new.service';
 
+export class ItirazGorusuDto {
+    @Metin('Görüş', { zorunlu: true, enFazla: UZUN_METIN }) mufettisGorusu: string;
+}
+
+export class ItirazKarariDto {
+    @Secenek('Karar', ['KABUL_EDILDI', 'REDDEDILDI'], { zorunlu: true }) durum: 'KABUL_EDILDI' | 'REDDEDILDI';
+    @Metin('Karar gerekçesi', { zorunlu: true, enFazla: UZUN_METIN }) kararGerekce: string;
+}
+
 @Controller('audit/conciliation')
+@UseGuards(IndependenceGuard)
 export class ConciliationNewController {
     constructor(private readonly conciliationService: ConciliationService) {}
 
@@ -37,11 +50,10 @@ export class ConciliationNewController {
     @RequirePermissions('AUDIT:EDIT')
     addAuditorOpinion(
         @Param('objectionId') objectionId: string,
-        @Body('mufettisGorusu') mufettisGorusu: string,
+        @Body() { mufettisGorusu }: ItirazGorusuDto,
         @Request() req: any,
     ) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.conciliationService.addAuditorOpinion(objectionId, mufettisGorusu, userId);
+        return this.conciliationService.addAuditorOpinion(objectionId, mufettisGorusu, req.user);
     }
 
     // İtiraz kararı (yalnızca gözetim sorumlusu / kurul yönetimi)
@@ -49,7 +61,7 @@ export class ConciliationNewController {
     @RequirePermissions('AUDIT:FINDING_APPROVE')
     decideObjection(
         @Param('objectionId') objectionId: string,
-        @Body() body: any,
+        @Body() body: ItirazKarariDto,
         @Request() req: any,
     ) {
         return this.conciliationService.decideObjection(objectionId, {

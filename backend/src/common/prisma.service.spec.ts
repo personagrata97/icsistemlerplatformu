@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { AuditLogService } from './logs/audit-log.service';
+import { LogCheckService } from './logs/log-check.service';
 import { PrismaService } from './prisma.service';
 import { baglamla, ZamanlanmisGorev } from './request-context';
 
@@ -63,13 +63,14 @@ describe('PrismaService', () => {
     let db: PrismaService;
     const ayse = { userId: 'u1', userName: 'Ayşe Yılmaz', ip: '10.0.0.5' };
     const son = () => db.auditLog.findFirstOrThrow({ orderBy: { sequence: 'desc' } });
-    const dogrula = () => new AuditLogService(db).verifyLogIntegrity();
+    const dogrula = () => new LogCheckService(db, {} as any).kontrolEt();
 
     beforeAll(async () => {
       fs.rmSync(dosya, { force: true });
       db = await ac();
       await db.$executeRawUnsafe(`CREATE TABLE audit_log (id TEXT PRIMARY KEY, sequence INTEGER UNIQUE, date DATETIME, user TEXT, userId TEXT, action TEXT, kind TEXT, details TEXT,
-        targetType TEXT, targetId TEXT, auditId TEXT, changeData TEXT, ipAddress TEXT, previousHash TEXT, hash TEXT)`);
+        targetType TEXT, targetId TEXT, auditId TEXT, changeData TEXT, ipAddress TEXT, requestId TEXT, device TEXT, previousHash TEXT, hash TEXT)`);
+      await db.$executeRawUnsafe(`CREATE TABLE log_check (id TEXT PRIMARY KEY, date DATETIME, startedBy TEXT, totalChecked INTEGER, brokenCount INTEGER, brokenSequence INTEGER, brokenDate DATETIME, missingTail BOOLEAN, lastSequence INTEGER, lastHash TEXT, seal TEXT)`);
       await db.$executeRawUnsafe(`CREATE TABLE job_title (id TEXT PRIMARY KEY, name TEXT, module TEXT, cadre INTEGER, unitId TEXT, isActive BOOLEAN, createdAt DATETIME, updatedAt DATETIME)`);
     });
     afterAll(async () => {

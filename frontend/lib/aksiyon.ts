@@ -18,6 +18,7 @@ export interface Aksiyon {
     durum: string;
     tamamlanmaTarihi: string | null;
     evidences: Kanit[];
+    kararVerebilir?: boolean;
 }
 
 export interface AksiyonSuzgeci { page: number; pageSize: number; durum: string; ara: string; sortBy: string; sortDir: 'asc' | 'desc' }

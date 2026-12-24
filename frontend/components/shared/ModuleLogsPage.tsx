@@ -21,10 +21,33 @@ import useSunucuListesi, { type ListeIstegi } from '@/hooks/useSunucuListesi';
 import { gunu, secenekler, TARIHSIZ } from '@/lib/alanlar';
 
 const TUR_RENGI: Record<IslemTuru, BadgeVariant> = {
-    create: 'success', update: 'info', delete: 'danger', status: 'warning', view: 'gray', login: 'gray',
+    create: 'success', update: 'info', delete: 'danger', status: 'warning', view: 'gray', login: 'gray', security: 'danger',
 };
 const AZAMI_AKTARIM = 20_000;
 const BOS: KayitSayfasi = { items: [], total: 0, summary: { total: 0, today: 0, critical: 0 }, kinds: [], targetTypes: [] };
+
+/** Kullanıcının aynı tıklamasıyla yazılan öteki kayıtlar */
+function AyniIslem({ modul, kayit, onSec }: { modul: KayitModulu; kayit: IslemKaydi; onSec: (k: IslemKaydi) => void }) {
+    const [kayitlar, setKayitlar] = useState<IslemKaydi[]>([]);
+    useEffect(() => {
+        setKayitlar([]);
+        if (!kayit.requestId) return;
+        let gecerli = true;
+        logsApi.getLogs(modul, { requestId: kayit.requestId, pageSize: 100, sortDir: 'asc' }).then(s => gecerli && setKayitlar(s.items.filter(k => k.id !== kayit.id))).catch(() => undefined);
+        return () => { gecerli = false; };
+    }, [modul, kayit]);
+    if (!kayitlar.length) return null;
+    return (
+        <DataTable<IslemKaydi>
+            title="Aynı İşlemdeki Öteki Kayıtlar" rowKey="id" data={kayitlar} onRowClick={onSec} paginated={kayitlar.length > 5} itemsPerPage={5}
+            columns={[
+                { key: 'actionLabel', header: 'İşlem', width: '30%', align: 'left', sortable: false },
+                { key: 'targetLabel', header: 'Kayıt Türü', width: '25%', align: 'left', sortable: false },
+                { key: 'targetName', header: 'Kayıt', align: 'left', sortable: false, render: k => k.targetName || k.details || '-' },
+            ]}
+        />
+    );
+}
 
 export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModulu; modulAdi: string }) {
     const { showToast } = useToast();
@@ -53,13 +76,16 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
     const bugun = gunu(Date.now());
     const bugunSecili = bas === bugun && son === bugun;
 
+    useEffect(() => { logsApi.sonKontrol().then(setButunluk).catch(() => undefined); }, []);
+
     const dogrula = async () => {
         if (dogrulaniyor) return;
         setDogrulaniyor(true);
         try {
-            const sonuc = await logsApi.verify();
+            const sonuc = await logsApi.kontrolEt();
             setButunluk(sonuc);
             if (sonuc.valid) showToast(`${sonuc.totalChecked.toLocaleString('tr-TR')} kayıt kontrol edildi, değiştirilmiş ya da silinmiş kayıt yok.`, 'success');
+            else if (!sonuc.brokenAt) showToast('Son kayıtlardan bir bölümü veritabanında yok. Bilgi teknolojileri birimine bildirin.', 'error');
             else showToast(`${sonuc.brokenAt?.sequence}. kayıtta (${formatDateTime(sonuc.brokenAt?.date)}) tutarsızlık bulundu. Kayıt sonradan değiştirilmiş ya da silinmiş olabilir; bilgi teknolojileri birimine bildirin.`, 'error');
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Kayıt bütünlüğü doğrulanamadı.'), 'error');
@@ -82,9 +108,11 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
                 'İşlem': k.actionLabel,
                 'İşlem Türü': turAdi.get(k.kind) || '-',
                 'Kayıt Türü': k.targetLabel,
+                'Kayıt': k.targetName || '-',
                 'Açıklama': k.details || '-',
                 'Değişiklikler': k.changes.map((d) => (d.once !== undefined ? `${d.alan}: ${d.once} → ${d.sonra}` : `${d.alan}: ${d.sonra}`)).join('\n') || '-',
                 'IP Adresi': k.ipAddress || '-',
+                'Cihaz': k.device || '-',
             })), `${modulAdi} İşlem Kayıtları`, 'İşlem Kayıtları');
             showToast(veri.total > AZAMI_AKTARIM
                 ? `İlk ${AZAMI_AKTARIM.toLocaleString('tr-TR')} kayıt aktarıldı. Tamamı için tarih aralığını daraltın.`
@@ -105,10 +133,10 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
                 <StatCard title="Silme ve Yetki İşlemleri" value={ozet.critical.toLocaleString('tr-TR')} icon={AlertCircle} tone="warning" {...liste.kart('islemGrubu', ['Silme ve Yetki'])} />
                 <StatCard
                     title="Kayıt Bütünlüğü"
-                    value={dogrulaniyor ? 'Kontrol ediliyor…' : !butunluk ? 'Kontrol et' : butunluk.valid ? 'Sağlam' : `${butunluk.brokenAt?.sequence}. kayıt tutarsız`}
+                    value={dogrulaniyor ? 'Kontrol ediliyor…' : !butunluk ? 'Kontrol et' : butunluk.valid ? 'Sağlam' : butunluk.brokenAt ? `${butunluk.brokenAt.sequence}. kayıt tutarsız` : 'Eksik kayıt var'}
                     icon={!butunluk ? ShieldCheck : butunluk.valid ? CheckCircle : ShieldAlert}
                     tone={!butunluk ? 'neutral' : butunluk.valid ? 'success' : 'danger'}
-                    infoTooltip="Bütün modüllerin kayıtlarını baştan sona kontrol eder; sonradan değiştirilen ya da silinen kayıt varsa gösterir."
+                    infoTooltip={`Değiştirilen ya da silinen kayıt olup olmadığına her gece bakılır, varsa sistem yöneticisine bildirim gider.${butunluk ? ` Son kontrol: ${formatDateTime(butunluk.date)}.` : ''}`}
                     onClick={dogrula}
                 />
             </div>
@@ -128,9 +156,17 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
                 columns={[
                     { key: 'date', header: 'Tarih', type: 'datetime', width: '160px', align: 'center', sortable: true },
                     { key: 'user', header: 'Kullanıcı', type: 'user', width: '190px', align: 'left', sortable: true },
-                    { key: 'action', header: 'İşlem', width: '180px', align: 'left', sortable: true, render: (k) => <Badge variant={TUR_RENGI[k.kind]} className="!whitespace-normal text-left">{k.actionLabel}</Badge> },
-                    { key: 'targetType', header: 'Kayıt Türü', width: '140px', align: 'left', sortable: true, render: (k) => <span className="text-sm text-slate-700">{k.targetLabel}</span> },
-                    { key: 'details', header: 'Açıklama', width: '34%', align: 'left', render: (k) => <div className="min-w-[280px]"><OverflowTooltip content={k.details} className="line-clamp-2 text-left text-sm text-slate-600">{k.details || '-'}</OverflowTooltip></div> },
+                    { key: 'action', header: 'İşlem', width: '230px', align: 'left', sortable: true, render: (k) => <Badge variant={TUR_RENGI[k.kind]} className="!whitespace-normal text-left">{k.actionLabel}</Badge> },
+                    {
+                        key: 'targetType', header: 'Kayıt', width: '240px', align: 'left', sortable: true,
+                        render: (k) => (
+                            <div className="text-left">
+                                {k.targetName && <OverflowTooltip content={k.targetName} className="line-clamp-1 text-sm font-medium text-slate-900">{k.targetName}</OverflowTooltip>}
+                                <span className={k.targetName ? 'text-xs text-slate-500' : 'text-sm text-slate-700'}>{k.targetLabel}</span>
+                            </div>
+                        ),
+                    },
+                    { key: 'details', header: 'Açıklama', width: '28%', align: 'left', render: (k) => <div className="min-w-[220px]"><OverflowTooltip content={k.details} className="line-clamp-2 text-left text-sm text-slate-600">{k.details || '-'}</OverflowTooltip></div> },
                     { key: 'actions', render: (k) => <TableActions items={[{ islem: 'incele', onClick: () => setSecilen(k) }]} /> },
                 ]}
                 {...liste.tablo}
@@ -147,11 +183,14 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
                                 { label: 'IP adresi', value: secilen.ipAddress || '-' },
                                 { label: 'Kayıt türü', value: secilen.targetLabel },
                                 { label: 'İşlem türü', value: veri.kinds.find((t) => t.value === secilen.kind)?.label },
+                                { label: 'Kayıt', value: secilen.targetName || '-' },
+                                { label: 'Cihaz', value: secilen.device || '-' },
                                 { label: 'Sıra no', value: secilen.sequence },
                             ]}
                         />
                         {secilen.details && <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words">{secilen.details}</p>}
                         <ChangeTable changes={secilen.changes} />
+                        <AyniIslem modul={module} kayit={secilen} onSec={setSecilen} />
                     </div>
                 )}
             </Modal>

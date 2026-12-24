@@ -1,9 +1,9 @@
 import { API_BASE_URL } from './config';
-import { istek } from './http';
+import { istek, UZUN_ISLEM } from './http';
 import { parseApiError } from './error-utils';
 
 export type KayitModulu = 'audit' | 'control' | 'risk' | 'sanction' | 'settings';
-export type IslemTuru = 'create' | 'update' | 'delete' | 'status' | 'view' | 'login';
+export type IslemTuru = 'create' | 'update' | 'delete' | 'status' | 'view' | 'login' | 'security';
 
 /** Sunucunun ekran için hazırladığı işlem kaydı. Adlar ve değişen alanlar Türkçe gelir. */
 export interface IslemKaydi {
@@ -13,6 +13,10 @@ export interface IslemKaydi {
     user: string;
     actionLabel: string;
     targetLabel: string;
+    /** İşlem yapılan kaydın kodu ve adı */
+    targetName: string;
+    requestId?: string | null;
+    device?: string | null;
     kind: IslemTuru;
     details: string;
     ipAddress?: string | null;
@@ -30,6 +34,7 @@ export interface KayitSorgusu {
     from?: string;
     to?: string;
     critical?: boolean;
+    requestId?: string;
 }
 
 type Secenek = { value: string; label: string };
@@ -43,13 +48,17 @@ export interface KayitSayfasi {
 
 export interface ButunlukSonucu {
     valid: boolean;
+    /** Son kontrolde görülen kayıtlardan bir bölümü artık yok */
+    missingTail: boolean;
+    date: string;
+    startedBy: string;
     brokenAt: { sequence: number; date: string } | null;
     brokenCount: number;
     totalChecked: number;
 }
 
-async function oku<T>(yol: string, hata: string): Promise<T> {
-    const res = await istek(`${API_BASE_URL}/logs${yol}`);
+async function oku<T>(yol: string, hata: string, method = 'GET'): Promise<T> {
+    const res = await istek(`${API_BASE_URL}/logs${yol}`, { method, timeout: UZUN_ISLEM });
     if (!res.ok) throw await parseApiError(res, hata);
     return res.json();
 }
@@ -73,5 +82,7 @@ export const logsApi = {
         return kayitlar;
     },
 
-    verify: (): Promise<ButunlukSonucu> => oku('/verify', 'Kayıt bütünlüğü doğrulanamadı.'),
+    /** Son kontrolün sonucu; kontrol her gece kendiliğinden yapılır */
+    sonKontrol: (): Promise<ButunlukSonucu | null> => oku('/verify', 'Kayıt kontrolü okunamadı.'),
+    kontrolEt: (): Promise<ButunlukSonucu> => oku('/verify', 'Kayıtlar kontrol edilemedi.', 'POST'),
 };

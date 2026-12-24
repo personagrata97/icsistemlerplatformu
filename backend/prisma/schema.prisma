@@ -782,14 +782,35 @@ model AuditLog {
   auditId      String?
   changeData   String?
   ipAddress    String?
+  requestId    String? // Aynı istekte yazılan kayıtları birbirine bağlar
+  device       String? // Tarayıcı ve işletim sistemi
   previousHash String?
   hash         String?
 
+  @@index([requestId])
   @@index([targetType, targetId])
   @@index([targetType, sequence])
   @@index([auditId])
   @@index([date])
   @@map("audit_log")
+}
+
+// İşlem kayıtlarının bütünlük kontrolleri; ulaşılan son kayıt imzalı saklanır
+model LogCheck {
+  id             String    @id @default(cuid())
+  date           DateTime  @default(now())
+  startedBy      String
+  totalChecked   Int
+  brokenCount    Int
+  brokenSequence Int?
+  brokenDate     DateTime?
+  missingTail    Boolean   @default(false)
+  lastSequence   Int
+  lastHash       String
+  seal           String
+
+  @@index([date])
+  @@map("log_check")
 }
 
 // Yıllık ve çok yıllık denetim planı; her satır planın bir sürümüdür

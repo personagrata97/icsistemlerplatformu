@@ -274,3 +274,13 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - Rapor hazırlanırken PDF ve Word birlikte saklanır; sonradan indirilen dosya değişmez.
 - Dönem raporları bütün denetimleri kapsadığı için `AUDIT:PERIOD_REPORT` yetkisi ister (Müdür, Gözetim Sorumlusu). Müfettiş yalnızca kendi bilgi notlarını görür.
 - Kalite Güvence Raporu başka bir raporun içeriğini basıyordu; T-15 yazılana kadar listeden çıkarıldı.
+
+## İşlem kayıtları, gezinti ve gözetim yetkisi (24.12.2026)
+
+- Reddedilen istekler (403), istek sınırı aşımı (429) ve başarısız girişler `Güvenlik` türüyle kaydedilir. Aynı kişinin aynı uçtaki denemesi beş dakikada bir yazılır; Etik Hat'ta adres ve takip kodu tutulmaz.
+- Kayıt bütünlüğü her gece 03.15'te denetlenir, sonuç `log_check` tablosunda durur. Son kontrolde görülen son kaydın özeti mühürlü saklandığı için kayıtların sondan silinmesi de yakalanır.
+- Aynı istekte yazılan kayıtlar `request_id` ile bağlanır. `LOG_FILE_DIR` verilirse kayıtlar ayrıca günlük `.jsonl` dosyasına yazılır; veritabanına yazılamayan kayıt da kaybolmaz.
+- Excel çıktıları `kitabiIndir` üzerinden iner ve hangi listenin kaç kaydının alındığı işlem kayıtlarına düşer.
+- `IndependenceGuard`, adreste ya da gövdede geçen denetim, bulgu ve çalışma kâğıdını kullanıcının görüp göremediğine bakar; göremiyorsa 404 döner.
+- Geri düğmesi yalnızca üst çubuktadır (`ustSayfa`, `lib/gezinti.ts`). Listeye dönüldüğünde arama, süzgeç, sıra ve sayfa korunur.
+- Gözetim sorumluluğu denetim bazındadır (`gozetimindeki`). Rolü Müfettiş olan kişi gözetim sorumlusu olarak atandığı denetimin kanıt, aksiyon ve kapatma kararlarını verir.

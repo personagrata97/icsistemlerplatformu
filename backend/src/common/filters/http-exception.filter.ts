@@ -1,9 +1,31 @@
 import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { AuditLogService } from '../logs/audit-log.service';
+import { istekBaglami } from '../request-context';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
     private readonly logger = new Logger(HttpExceptionFilter.name);
+    /** Aynı kişinin aynı uçtaki yinelenen denemeleri kayıtları doldurmasın diye beş dakikada bir yazılır. */
+    private readonly sonYazilan = new Map<string, number>();
+
+    constructor(private readonly kayit?: AuditLogService) { }
+
+    /** Reddedilen istekler işlem kayıtlarına düşer; ekranın kendiliğinden yaptığı istekler dışarıda kalır. */
+    private reddedileniYaz(request: Request, status: number, message: string) {
+        if (!this.kayit || ![403, 429].includes(status) || request.headers?.['x-arka-plan'] === '1') return;
+        const yol = String(request.originalUrl || request.url || '').split('?')[0].replace(/(\/ethics\/query\/)[^/]+/, '$1***');
+        const etik = yol.includes('/ethics');
+        // Etik hattı kullananın adresi hiçbir yerde tutulmaz.
+        const kim = istekBaglami()?.userId ?? (etik ? 'etik' : request.ip), anahtar = `${kim}|${status}|${request.method}|${yol}`, simdi = Date.now();
+        if (simdi - (this.sonYazilan.get(anahtar) ?? 0) < 300_000) return;
+        if (this.sonYazilan.size >= 5_000) this.sonYazilan.clear();
+        this.sonYazilan.set(anahtar, simdi);
+        void this.kayit.createLog({
+            action: status === 429 ? 'ISTEK_SINIRI_ASILDI' : 'YETKISIZ_ERISIM', targetType: yol.endsWith('/auth/login') ? 'Auth' : 'System',
+            details: `${message} (${request.method} ${yol.replace('/api/v1', '').slice(0, 300)})`,
+        });
+    }
 
     catch(exception: unknown, host: ArgumentsHost) {
         const ctx = host.switchToHttp();
@@ -73,6 +95,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
                 this.logger.error(`[500] ${request.method} ${request.url} — ${exception.message}`, exception.stack);
             }
         }
+
+        this.reddedileniYaz(request, status, message);
 
         response
             .status(status)

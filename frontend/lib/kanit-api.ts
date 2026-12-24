@@ -13,6 +13,8 @@ export interface Kanit {
     eldeEdilmeYontemi: string | null;
     dosyaId: string | null;
     yukleyenId: string;
+    /** Rolü yetmese de kayıttaki görevi (denetimin gözetim sorumlusu) nedeniyle karar verebilir */
+    kararVerebilir?: boolean;
     yukleyen?: { displayName: string };
     dogrulandiMi: boolean;
     dogrulayan?: { displayName: string } | null;

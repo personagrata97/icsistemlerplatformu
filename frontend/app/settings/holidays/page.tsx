@@ -16,6 +16,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import PageToolbar from '@/components/ui/PageToolbar';
 import TableActions from '@/components/ui/TableActions';
+import YilSecici from '@/components/ui/YilSecici';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { takvimApi, type Tatil, type TatilGirdisi } from '@/lib/takvim-api';
 import useListe from '@/hooks/useListe';
@@ -62,7 +63,6 @@ export default function ResmiTatillerSayfasi() {
         }
     };
 
-    const yillar = Array.from({ length: 21 }, (_, i) => String(buYil - 5 + i));
     const liste = useListe(tatiller, { ara: { tatil: t => t.ad }, yenile: yukle });
 
     return (
@@ -78,7 +78,7 @@ export default function ResmiTatillerSayfasi() {
             )}
             <PageToolbar
                 cubuk={liste.cubuk}
-                filters={<div className="w-[160px]"><CustomSelect value={String(yil)} onChange={v => setYil(Number(v))} options={yillar.map(y => ({ value: y, label: `${y} yılı` }))} /></div>}
+                filters={<YilSecici yil={yil} onChange={setYil} />}
                 showAddButton
                 addButtonText="Yeni Tatil"
                 onAddClick={() => setForm(BOS)}

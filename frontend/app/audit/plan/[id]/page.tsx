@@ -12,7 +12,6 @@ import PlanPenceresi from '@/components/audit/plan/PlanPenceresi';
 import PlanSatiriPenceresi from '@/components/audit/plan/PlanSatiriPenceresi';
 import ConfirmModal from '@/components/ConfirmModal';
 import Alert from '@/components/ui/Alert';
-import { BackButton } from '@/components/ui/BackButton';
 import Button from '@/components/ui/Button';
 import DataTable from '@/components/ui/DataTable';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
@@ -79,7 +78,7 @@ export default function PlanSayfasi() {
     useKayitBasligi(plan?.title, plan && `Sürüm ${plan.versionNo}`);
 
     if (!plan) return hata
-        ? <div className="space-y-6"><BackButton href="/audit/plan" /><EmptyState icon={AlertCircle} title="Plan açılamadı" description={hata} /></div>
+        ? <div className="space-y-6"><EmptyState icon={AlertCircle} title="Plan açılamadı" description={hata} /></div>
         : <LoadingState message="Yükleniyor..." />;
 
     const yap = async (is: () => Promise<unknown>, basarili: string, olmadi: string) => {
@@ -124,7 +123,6 @@ export default function PlanSayfasi() {
         <div className="space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3 min-h-[40px]">
-                    <BackButton href="/audit/plan" />
                     <StatusBadge value={plan.status} size="sm" />
                 </div>
                 <PlanIslemleri plan={plan} onDegisti={yukle} onDuzenle={() => setDuzenleAcik(true)} />

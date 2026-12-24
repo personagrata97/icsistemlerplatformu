@@ -12,7 +12,7 @@ import {
     setActiveGovernanceConfig,
     deepMergeConfig,
 } from './governance-config.types';
-import { AuditLogService } from './logs/audit-log.service';
+import { LogCheckService } from './logs/log-check.service';
 import { ORG, syncOrgFromGovernance } from './org-config';
 import { syncReportTypesFromGovernance } from './report-types';
 
@@ -32,7 +32,7 @@ const eskiRaporAdlari = (c: any) => { for (const r of c?.reportTypes ?? []) if (
 export class GovernanceConfigService implements OnModuleInit {
     private readonly logger = new Logger(GovernanceConfigService.name);
 
-    constructor(private readonly prisma: PrismaService, private readonly auditLogService: AuditLogService) {}
+    constructor(private readonly prisma: PrismaService, private readonly kayitKontrolu: LogCheckService) {}
 
     async onModuleInit() {
         await this.reloadActiveConfig();
@@ -606,7 +606,7 @@ export class GovernanceConfigService implements OnModuleInit {
         const actorName = user?.displayName || user?.username || 'Oto-Onarım Motoru';
 
         // 1. İşlem kayıtları: yalnızca doğrulanır, hiçbir koşulda onarılmaz
-        const zincir = await this.auditLogService.verifyLogIntegrity();
+        const zincir = await this.kayitKontrolu.kontrolEt();
         findings.push({
             code: 'LOG_CHAIN_INTEGRITY',
             severity: zincir.valid ? 'INFO' : 'CRITICAL',
@@ -615,7 +615,7 @@ export class GovernanceConfigService implements OnModuleInit {
             repairedCount: 0,
             details: zincir.valid
                 ? `${zincir.totalChecked} kayıt doğrulandı.`
-                : `Kayıtlar ${zincir.brokenAt.sequence}. sıradan başlayarak değiştirilmiş görünüyor (${zincir.brokenCount} kopukluk). Kayıtlara dokunmadan bilgi güvenliği birimine haber verin.`,
+                : `${zincir.brokenAt ? `Kayıtlar ${zincir.brokenAt.sequence}. sıradan başlayarak değiştirilmiş görünüyor (${zincir.brokenCount} kopukluk).` : 'Son kayıtlardan bir bölümü veritabanında yok.'} Kayıtlara dokunmadan bilgi güvenliği birimine haber verin.`,
         });
 
         // 2. Gözden Geçirme Süresi Geçen Şirket Mevzuat Dokümanlarını Revizyonda Olarak İşaretle

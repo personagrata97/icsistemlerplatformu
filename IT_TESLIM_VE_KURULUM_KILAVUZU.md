@@ -183,7 +183,7 @@ server {
 - **KVKK Maskeleme, AES-256 Şifreleme ve WORM Denetim İzi:**
   - `DataMaskingInterceptor` ile yetkisiz rollerde hassas PII alanları (`tckn`, `vkn`, `iban`, `telefon`, `eposta`, `adres`) maskelenir; `passwordHash` tüm rollerden koşulsuz temizlenir.
   - Etik Hat hassas alanları **AES-256-GCM** (`ENCRYPTION_KEY`, `ENCRYPTION_SALT`) ile şifrelenir.
-  - `AuditLog` tablosu **SHA-256 hash zinciri** ve `delete`/`deleteMany` engeli ile gerçek WORM bütünlüğü sağlar; log kayıtlarında PII/token alanları otomatik sansürlenir.
+- **İşlem kayıtları:** Kayıtlar birbirine SHA-256 özetiyle bağlıdır; değiştirilen, aradan ya da sondan silinen kayıt gece kontrolünde ortaya çıkar. Uygulamanın veritabanı kullanıcısına `audit_log` tablosunda UPDATE ve DELETE yetkisi vermeyin. Kayıtları güvenlik izleme sistemine (SIEM) almak için `LOG_FILE_DIR` ayarına bir klasör yazın.
 - **6361 Sayılı TFŞ 3 Dönemli Tahsisat Kural Motoru:** `savings-allocation.calculator.ts` sözleşme tarihine ve noter çekiliş durumuna göre 150/180 gün bekleme ve %40/%45 asgari tasarruf oranlarını denetler.
 - **Oturum:** Giriş yapılınca tarayıcıya sayfadaki betiklerin okuyamadığı tek bir çerez verilir; oturumun kendisi sunucudadır, 30 dakika işlem yapılmazsa ya da 12 saat sonunda kapanır, bir kullanıcının en çok iki oturumu açık kalır. Rol, yetki ya da hesap durumu değişince bir sonraki istekte geçerli olur. Canlı ortamda platform yalnızca `https` ile açılır; `http` ile açılırsa tarayıcı oturum çerezini saklamaz.
 - **HTTP Güvenlik Başlıkları:** İçerik güvenliği ilkesi, HSTS ve Referrer-Policy başlıkları aktiftir, başka adreslerden gelen tarayıcı isteklerine izin verilmez; Dockerfile'larda TLS doğrulaması (`strict-ssl`) açıktır.

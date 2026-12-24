@@ -84,7 +84,7 @@ export class ProgramService {
 
     async kanitlar(adimId: string, user: any) {
         await this.adim(adimId, user);
-        return this.kanitServisi.kaynaginKanitlari('PROGRAM_ADIMI', [adimId]);
+        return this.kanitServisi.kaynaginKanitlari('PROGRAM_ADIMI', [adimId], user);
     }
 
     // ---- Program ----

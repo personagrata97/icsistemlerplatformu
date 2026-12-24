@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { AlertCircle, FileCheck, FileText, History, MessageSquare, Sparkles } from 'lucide-react';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
 import { useKayitBasligi } from '@/context/PageTitleContext';
@@ -11,7 +11,6 @@ import BulguIcerigi, { BulguOnayNotlari } from '@/components/audit/finding/Bulgu
 import BulguIslemleri from '@/components/audit/finding/BulguIslemleri';
 import FindingEvidenceTab from '@/components/audit/finding/FindingEvidenceTab';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
-import { BackButton } from '@/components/ui/BackButton';
 import Button from '@/components/ui/Button';
 import CodeBadge from '@/components/ui/CodeBadge';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
@@ -30,7 +29,6 @@ import { bulguAdimlari, bulguDuzenlenebilir } from '@/lib/finding-status';
 
 export default function FindingDetailPage() {
     const { id } = useParams<{ id: string }>();
-    const donus = useSearchParams().get('from') || '/audit/findings';
     const { showToast } = useToast();
     const [bulgu, setBulgu] = useState<any>(null);
     const [yukleniyor, setYukleniyor] = useState(true);
@@ -58,7 +56,6 @@ export default function FindingDetailPage() {
         return (
             <div className="space-y-6">
                 <EmptyState icon={AlertCircle} title="Bulgu bulunamadı" description="Kayıt silinmiş olabilir ya da görüntüleme yetkiniz yoktur." />
-                <BackButton href={donus} />
             </div>
         );
     }
@@ -74,7 +71,6 @@ export default function FindingDetailPage() {
                 <div className="flex flex-wrap justify-between items-start gap-4 pt-5 border-t border-slate-100">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            <BackButton href={donus} />
                             {bulgu.code && <CodeBadge code={bulgu.code} />}
                             <StatusBadge value={bulgu.risk} type="risk" />
                             <StatusBadge value={bulgu.status} />

@@ -13,6 +13,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { AuditLogService } from './common/logs/audit-log.service';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { anahtarlariDogrula } from './common/secret-keys';
 import { dogrulamaHatasi } from './common/alanlar';
@@ -48,7 +49,7 @@ async function bootstrap() {
         transform: true,
         exceptionFactory: dogrulamaHatasi,
     }));
-    app.useGlobalFilters(new HttpExceptionFilter());
+    app.useGlobalFilters(new HttpExceptionFilter(app.get(AuditLogService)));
     app.useGlobalInterceptors(new TransformInterceptor());
 
     // --- API VERSIONING ---

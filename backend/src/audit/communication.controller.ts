@@ -1,9 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Request } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Request, UseGuards } from '@nestjs/common';
+import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { CommunicationService } from './communication.service';
 import { ToplantiDto, ToplantiGuncelleDto, YaziDto, YaziGuncelleDto } from './dto/iletisim.dto';
 
 @Controller('audit/:auditId')
+@UseGuards(IndependenceGuard)
 export class CommunicationController {
     constructor(private readonly servis: CommunicationService) { }
 

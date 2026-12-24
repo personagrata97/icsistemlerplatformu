@@ -3,6 +3,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { PrismaService } from './prisma.service';
 import { SecureFileController } from './secure-file.controller';
 import { AccessLogInterceptor } from './interceptors/access-log.interceptor';
+import { LogCheckService } from './logs/log-check.service';
 import { AuditLogService } from './logs/audit-log.service';
 import { LogsController } from './logs/logs.controller';
 import { GovernanceConfigService } from './governance-config.service';
@@ -20,6 +21,7 @@ import { TakvimService } from './takvim/takvim.service';
     providers: [
         PrismaService,
         AuditLogService,
+        LogCheckService,
         GovernanceConfigService,
         JobProgressService,
         KanitService,

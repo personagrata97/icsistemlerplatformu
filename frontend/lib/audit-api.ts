@@ -345,10 +345,6 @@ type BeyanSahibi = { id: string; displayName: string; title: string | null; phot
 export interface EkipBeyani extends BekleyenBeyan { user: BeyanSahibi }
 export interface YilinBeyanlari { yil: number; beyanlar: EkipBeyani[]; vermeyenler: BeyanSahibi[] }
 
-export const getWorkpaperUrl = (auditId: string, filename: string) => {
-    return `${API_BASE_URL}/audit/audits/${auditId}/workpapers/${encodeURIComponent(filename)}`;
-};
-
 export interface SavingsFinanceRule {
     id: string;
     code: string;

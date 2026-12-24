@@ -1,10 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { yetkiliMi } from '../auth/permission.util';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { buildPaginatedResponse, parsePaginationParams } from '../common/pagination.util';
-import { gorulebilirBulgu } from './audit-access.util';
+import { gorulebilirBulgu, gozetimindeki } from './audit-access.util';
 import { AKSIYON, AKSIYON_BITTI, bitmemis, durumKosullari, gecikmis } from '../common/aksiyon';
 import { BULGU, SONUCLANMIS } from './finding-workflow';
 import { FindingWorkflowService } from './finding-workflow.service';
@@ -49,7 +50,10 @@ export class FollowUpService {
         const kanitlar = await this.prisma.evidence.findMany({
             where: { kaynakTuru: 'AKSIYON', kaynakId: { in: kayitlar.map(k => k.id) } }, include: KANIT_ALANLARI, orderBy: { createdAt: 'desc' },
         });
-        const items = kayitlar.map(k => ({ ...k, evidences: kanitlar.filter(e => e.kaynakId === k.id) }));
+        const gozetimde = await this.gozettikleri(kayitlar.map(k => k.id), user);
+        const items = kayitlar.map(k => ({
+            ...k, kararVerebilir: gozetimde.has(k.id), evidences: kanitlar.filter(e => e.kaynakId === k.id).map(e => ({ ...e, kararVerebilir: gozetimde.has(k.id) })),
+        }));
         return { ...buildPaginatedResponse(items, total, page, pageSize), ozet: { acik, incelemede, geciken, tamamlanan } };
     }
 
@@ -59,6 +63,7 @@ export class FollowUpService {
             where: { id, finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } }, include: { finding: { select: { code: true, status: true } } },
         });
         if (!aksiyon) throw new NotFoundException('Aksiyon bulunamadı.');
+        if (!yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE') && !(await this.gozettikleri([id], user)).has(id)) throw new ForbiddenException('Aksiyon hakkında denetimin gözetim sorumlusu ya da müdür karar verebilir.');
         if (SONUCLANMIS.includes(aksiyon.finding.status)) throw new BadRequestException('Sonuçlanan bulgunun aksiyonu değiştirilemez.');
         const tamam = durum === AKSIYON.TAMAMLANDI;
         if (tamam) {
@@ -90,6 +95,12 @@ export class FollowUpService {
             await this.prisma.findingAction.update({ where: { id: aksiyonId }, data: { durum: AKSIYON.TAMAMLANDI, tamamlanmaTarihi: new Date() } });
             await this.dogrulamayaGecir(aksiyon.findingId);
         }
+    }
+
+    /** Kullanıcının gözetim sorumlusu olduğu denetimlerin aksiyonları */
+    private async gozettikleri(idler: string[], user: any) {
+        const satirlar = await this.prisma.findingAction.findMany({ where: { id: { in: idler }, finding: { audit: gozetimindeki(user) } }, select: { id: true } });
+        return new Set(satirlar.map(s => s.id));
     }
 
     private bekleyenKanit(aksiyonId: string) {

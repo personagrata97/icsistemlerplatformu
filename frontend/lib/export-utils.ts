@@ -1,6 +1,10 @@
 'use client';
 
 import * as XLSX from 'xlsx';
+import { API_BASE_URL } from './config';
+import { istek } from './http';
+
+const MODULLU = new Set(['audit', 'control', 'risk', 'sanction', 'settings', 'portal']);
 
 /**
  * Türkçe karakterleri (ç, ğ, ı, İ, ö, ş, ü) koruyarak dosya adı güvenliğini sağlar.
@@ -229,6 +233,14 @@ export function autoSizeWorksheetColumns(ws: XLSX.WorkSheet, rows: Record<string
     });
 }
 
+/** Kitabı indirir ve hangi listenin kaç kaydının alındığını işlem kayıtlarına yazdırır. Bütün Excel çıktıları buradan geçer. */
+export function kitabiIndir(kitap: XLSX.WorkBook, ad: string, kayitSayisi: number) {
+    const liste = sanitizeTurkishFileName(ad, 'Liste').replace(/\.xlsx$/i, '');
+    XLSX.writeFile(kitap, `${liste}.xlsx`);
+    const modul = window.location.pathname.split('/')[1];
+    istek(`${API_BASE_URL}/logs/aktarim`, { method: 'POST', body: JSON.stringify({ liste: liste.slice(0, 200), kayitSayisi, ...(MODULLU.has(modul) && { modul }) }) }).catch(() => undefined);
+}
+
 function sanitizeExportRow(row: Record<string, any>): Record<string, string | number> {
     const clean: Record<string, string | number> = {};
     for (const [key, rawValue] of Object.entries(row || {})) {
@@ -259,6 +271,5 @@ export function exportRecordsToExcel(
     const safeSheet = sanitizeExcelSheetName(sheetName || fileName, 'Veri');
     XLSX.utils.book_append_sheet(workbook, worksheet, safeSheet);
 
-    const cleanFile = sanitizeTurkishFileName(fileName, 'Rapor').replace(/\.xlsx$/i, '');
-    XLSX.writeFile(workbook, `${cleanFile}.xlsx`);
+    kitabiIndir(workbook, fileName, data?.length ?? 0);
 }

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { yalnizBirimMi, yetkiKapsami, yetkiliMi } from '../auth/permission.util';
+import { EKIP_ROLU } from './denetim-ekibi';
 import { birimeAcikKosulu } from './finding-visibility';
 
 const HICBIRI = { id: { in: [] as string[] } };
@@ -20,6 +21,12 @@ function gorevliOldugu(user: any): Prisma.AuditWhereInput[] {
         { supervisorId: id },
         { teamMembers: { some: { userId: id, aktif: true } } },
     ];
+}
+
+/** Kullanıcının gözetim sorumlusu olarak atandığı denetimler. Gözetim denetim bazında verilir; Müfettiş rolündeki kişi de atanabilir. */
+export function gozetimindeki(user: any): Prisma.AuditWhereInput {
+    const id = String(user?.id || user?.userId || '');
+    return id ? { OR: [{ supervisorId: id }, { teamMembers: { some: { userId: id, aktif: true, rol: EKIP_ROLU.GOZETIM } } }] } : HICBIRI;
 }
 
 /** Kullanıcının görebileceği denetimler; liste, tek kayıt, dosya ve arama aynı koşulu kullanır. */

@@ -10,6 +10,16 @@ export interface PersonCellProps {
     className?: string;
 }
 
+/** Fotoğraf, yoksa adın baş harfleri */
+export function Avatar({ ad, foto, size = 'md' }: { ad: string; foto?: string; size?: 'sm' | 'md' }) {
+    const harfler = ad.split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toLocaleUpperCase('tr-TR');
+    return (
+        <div className={`${size === 'sm' ? 'w-7 h-7 text-xs' : 'w-9 h-9 text-sm'} rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 font-bold tracking-tight shadow-xs overflow-hidden shrink-0`}>
+            {foto ? <img src={foto} alt={ad} className="w-full h-full object-cover" /> : harfler}
+        </div>
+    );
+}
+
 export const PersonCell: React.FC<PersonCellProps> = ({
     name,
     title,
@@ -22,22 +32,13 @@ export const PersonCell: React.FC<PersonCellProps> = ({
         return <span className={`text-slate-400 tabular-nums ${className}`}>-</span>;
     }
 
-    const initials = name.split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toLocaleUpperCase('tr-TR');
-
-    const avatarSizeClass = size === 'sm' ? 'w-7 h-7 text-xs' : 'w-9 h-9 text-sm';
     const titleTextSizeClass = size === 'sm' ? 'text-2xs' : 'text-xs';
 
     const subtitleText = [title, sicilNo ? `Sicil: ${sicilNo}` : null].filter(Boolean).join(' • ');
 
     return (
         <div className={`flex items-center gap-2.5 py-0.5 ${className}`}>
-            <div className={`${avatarSizeClass} rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 font-bold tracking-tight shadow-xs overflow-hidden shrink-0`}>
-                {avatarUrl ? (
-                    <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
-                ) : (
-                    initials
-                )}
-            </div>
+            <Avatar ad={name} foto={avatarUrl} size={size} />
             <div className="flex flex-col items-start min-w-0">
                 <OverflowTooltip content={name} className="font-semibold text-slate-900 truncate max-w-[220px]">
                     {name}

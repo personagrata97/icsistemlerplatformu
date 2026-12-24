@@ -55,7 +55,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/audits/:id | AUDIT:VIEW |  |
 | GET /audit/audits/:id/history | AUDIT:VIEW |  |
 | GET /audit/audits/:id/workflow | AUDIT:VIEW |  |
-| GET /audit/audits/:id/workpapers/:filename | AUDIT:VIEW |  |
 | GET /audit/belgeler/bulgu/:id/mutabakat | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
 | GET /audit/belgeler/denetim/:id | AUDIT:EXPORT |  |
 | GET /audit/belgeler/denetim/:id/birimler | AUDIT:EXPORT |  |
@@ -206,14 +205,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /sanction/matches | SANCTION:VIEW |  |
 | GET /sanction/parameters | SANCTION:VIEW |  |
 | GET /sanction/reputation/signals | SANCTION:VIEW |  |
-| GET /secure-files/assets/:filename | Oturum yeterli |  |
-| GET /secure-files/audits/:auditId/:filename | AUDIT:VIEW |  |
-| GET /secure-files/control-evidence/:filename | CONTROL:VIEW |  |
 | GET /secure-files/ethics/:filename | Herkese açık |  |
 | GET /secure-files/ethics/staff/:filename | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /secure-files/photos/:filename | Oturum yeterli |  |
-| GET /secure-files/reports/:filename | AUDIT:VIEW |  |
-| GET /secure-files/risk-evidence/:filename | RISK:VIEW |  |
 | GET /secure-files/workpapers/:auditId/:filename | AUDIT:VIEW |  |
 | GET /takvim/is-gunu | Oturum yeterli |  |
 | GET /takvim/tatiller | ADMIN:PARAM_EDIT |  |
@@ -240,7 +234,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/audits/:auditId/team | AUDIT:EDIT |  |
 | POST /audit/audits/:id/extension | AUDIT:EDIT |  |
 | POST /audit/audits/:id/workflow | AUDIT:VIEW |  |
-| POST /audit/audits/:id/workpapers | AUDIT:EDIT |  |
 | POST /audit/belgeler/denetim/:id/imza | AUDIT:AUDIT_APPROVE |  |
 | POST /audit/belgeler/denetim/:id/yazi | AUDIT:EDIT |  |
 | POST /audit/belgeler/orneklem/:id | AUDIT:EXPORT |  |
@@ -336,10 +329,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /governance/versions/:id/rollback | AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /imza/:id | AUDIT:VIEW veya CONTROL:VIEW |  |
 | POST /imza/:id/imzacilar/:imzaId/cikar | AUDIT:AUDIT_APPROVE veya CONTROL:STAFF_MANAGE |  |
-| POST /kanit/:id/invalidate | AUDIT:FINDING_SUPERVISE veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
-| POST /kanit/:id/verify | AUDIT:FINDING_SUPERVISE veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
+| POST /kanit/:id/invalidate | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
+| POST /kanit/:id/verify | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
 | POST /leaves | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /leaves/team/:userId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
+| POST /logs/aktarim | Oturum yeterli | Evet |
+| POST /logs/verify | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | POST /organization | ADMIN:ORG_MANAGE |  |
 | POST /organization/titles | ADMIN:ORG_MANAGE |  |
 | POST /ozluk/:kisi/deneyimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
@@ -399,7 +394,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/controls/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/extension-requests/:id/status | AUDIT:FINDING_APPROVE |  |
 | PUT /audit/findings/:id | AUDIT:EDIT |  |
-| PUT /audit/follow-up/:id/status | AUDIT:FINDING_SUPERVISE |  |
+| PUT /audit/follow-up/:id/status | AUDIT:FINDING_SUPERVISE veya AUDIT:EDIT |  |
 | PUT /audit/independence/:id | AUDIT:EDIT |  |
 | PUT /audit/independence/:id/review | AUDIT:INDEPENDENCE_REVIEW |  |
 | PUT /audit/plans/:id | AUDIT:PLAN_MANAGE |  |

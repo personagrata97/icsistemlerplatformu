@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useToast } from '@/components/Toast';
 import { TARIHSIZ, type Alan, type ListeCubugu, type TarihAraligi } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { FilterOption } from '@/lib/filter-utils';
+import { listeDurumu } from '@/lib/gezinti';
 
 export interface ListeIstegi { page: number; pageSize: number; ara: string; sortBy: string; sortDir: 'asc' | 'desc'; suzgec: Record<string, string[]>; tarih: TarihAraligi }
 
@@ -24,27 +26,35 @@ export default function useSunucuListesi<T, K extends Alan>(oku: (istek: ListeIs
     const { showToast } = useToast();
     const [veri, setVeri] = useState<T | null>(null);
     const [yukleniyor, setYukleniyor] = useState(true);
-    const [arama, setArama] = useState('');
-    const [aranan, setAranan] = useState('');
-    const [suzgec, setSuzgec] = useState(() => Object.fromEntries((Object.keys(tanimlar) as K[]).map(k => [k, tanimlar[k].acilis ?? []])) as unknown as Record<K, string[]>);
-    const [aralik, setAralik] = useState(TARIHSIZ);
-    const [sira, setSira] = useState(ilkSira);
-    const [sayfa, setSayfa] = useState(1);
+    const anahtar = `${usePathname()}|${ara}|${Object.keys(tanimlar)}`;
+    const [onceki] = useState(() => listeDurumu.oku<{ aranan: string; suzgec: Record<K, string[]>; aralik: TarihAraligi; sira: typeof ilkSira; sayfa: number }>(anahtar));
+    const [arama, setArama] = useState(onceki?.aranan ?? '');
+    const [aranan, setAranan] = useState(onceki?.aranan ?? '');
+    const [suzgec, setSuzgec] = useState(() => onceki?.suzgec ?? Object.fromEntries((Object.keys(tanimlar) as K[]).map(k => [k, tanimlar[k].acilis ?? []])) as unknown as Record<K, string[]>);
+    const [aralik, setAralik] = useState(onceki?.aralik ?? TARIHSIZ);
+    const [sira, setSira] = useState(onceki?.sira ?? ilkSira);
+    const [sayfa, setSayfa] = useState(onceki?.sayfa ?? 1);
+    useEffect(() => { listeDurumu.yaz(anahtar, { aranan, suzgec, aralik, sira, sayfa }); }, [anahtar, aranan, suzgec, aralik, sira, sayfa]);
     const istekNo = useRef(0);
     const guncelOku = useRef(oku);
     guncelOku.current = oku;
 
     useEffect(() => {
+        if (arama.trim() === aranan) return;
         const t = setTimeout(() => { setAranan(arama.trim()); setSayfa(1); }, 300);
         return () => clearTimeout(t);
-    }, [arama]);
+    }, [arama, aranan]);
 
     const yenile = useCallback(async () => {
         const no = ++istekNo.current;
         setYukleniyor(true);
         try {
             const sonuc = await guncelOku.current({ page: sayfa, pageSize: sayfaBoyu, ara: aranan, sortBy: sira.sutun, sortDir: sira.yon, suzgec, tarih: aralik });
-            if (no === istekNo.current) setVeri(sonuc);
+            if (no !== istekNo.current) return;
+            // Son sayfadaki kayıtlar silindiyse ya da süzgeç dışında kaldıysa boş sayfada kalınmaz.
+            const { items, total } = sonuc as { items?: unknown[]; total?: number };
+            if (sayfa > 1 && items?.length === 0 && total) setSayfa(Math.max(1, Math.ceil(total / sayfaBoyu)));
+            setVeri(sonuc);
         } catch (e) {
             if (no === istekNo.current) showToast(getUserErrorMessage(e, hata), 'error');
         } finally {

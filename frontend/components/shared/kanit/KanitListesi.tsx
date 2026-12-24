@@ -33,7 +33,7 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararYetki
     const [reddedilen, setReddedilen] = useState<Kanit | null>(null);
     const [silinen, setSilinen] = useState<Kanit | null>(null);
     const [gerekce, setGerekce] = useState('');
-    const degerlendirebilir = kararVerilebilir && yetkili(kararYetkisi);
+    const degerlendirebilir = (k: Kanit) => kararVerilebilir && (yetkili(kararYetkisi) || !!k.kararVerebilir);
     const kapat = () => { setReddedilen(null); setSilinen(null); setGerekce(''); };
 
     const yap = async (islem: () => Promise<unknown>, mesaj: string) => {
@@ -85,7 +85,7 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararYetki
                             </div>
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
                                 {k.dosyaId && <Button size="sm" variant="secondary" leftIcon={<Download size={14} />} onClick={() => indir(k)}>İndir</Button>}
-                                {degerlendirebilir && !k.gecersizMi && !kendi && (
+                                {degerlendirebilir(k) && !k.gecersizMi && !kendi && (
                                     <>
                                         {!k.dogrulandiMi && (
                                             <Button size="sm" leftIcon={<CheckCircle size={14} />} disabled={bekliyor} onClick={() => yap(() => kanitApi.dogrula(k.id), 'Kanıt doğrulandı.')}>Doğrula</Button>
@@ -96,7 +96,7 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararYetki
                                 {silinebilir && kendi && !k.dogrulandiMi && !k.gecersizMi && (
                                     <Button size="sm" variant="danger-outline" disabled={bekliyor} onClick={() => setSilinen(k)}>Sil</Button>
                                 )}
-                                {degerlendirebilir && kendi && !k.dogrulandiMi && !k.gecersizMi && <span className="text-xs text-slate-500">Kendi kaydınız, başka bir yetkili doğrular.</span>}
+                                {degerlendirebilir(k) && kendi && !k.dogrulandiMi && !k.gecersizMi && <span className="text-xs text-slate-500">Kendi kaydınız, başka bir yetkili doğrular.</span>}
                             </div>
                         </li>
                     );

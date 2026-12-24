@@ -14,9 +14,9 @@ export default function ModuleSidebar({ modul, menu }: { modul: ModulKodu; menu:
             <div className="h-[64px] flex items-center justify-center bg-slate-50 border-b border-slate-200 shrink-0">
                 <Logo />
             </div>
-            <div className="flex h-10 items-center justify-center gap-2 border-b border-slate-200 text-primary shrink-0">
-                <ModulSimgesi size={15} className="shrink-0" />
-                <span className="text-sm font-bold tracking-tight">{modulAdi}</span>
+            <div className="flex h-12 items-center gap-2.5 border-b border-slate-200 px-4 shrink-0">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600"><ModulSimgesi size={16} /></span>
+                <span className="truncate text-sm font-bold text-slate-900">{modulAdi}</span>
             </div>
             <nav aria-label="Modül menüsü" className="sidebar-content flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent hover:scrollbar-thumb-slate-300">
                 <ul className="nav-links space-y-2 px-2 py-2">

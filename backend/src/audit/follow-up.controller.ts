@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Param, Put, Query, Request } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put, Query, Request, UseGuards } from '@nestjs/common';
+import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { AksiyonDurumuDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 import { FollowUpService } from './follow-up.service';
 
 /** Bulgu aksiyonlarının takibi. Aksiyonu ve belgesini birim, portaldan bildirir. */
 @Controller('audit/follow-up')
+@UseGuards(IndependenceGuard)
 export class FollowUpController {
     constructor(private readonly followUpService: FollowUpService) {}
 
@@ -15,7 +17,7 @@ export class FollowUpController {
     }
 
     @Put(':id/status')
-    @RequirePermissions('AUDIT:FINDING_SUPERVISE')
+    @RequirePermissions('AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT')
     durumDegistir(@Param('id') id: string, @Body() dto: AksiyonDurumuDto, @Request() req: any) {
         return this.followUpService.durumDegistir(id, dto, req.user);
     }

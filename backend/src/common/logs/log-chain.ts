@@ -21,12 +21,16 @@ export interface ZincirKaydi {
     auditId?: string | null;
     changeData?: string | null;
     ipAddress?: string | null;
+    requestId?: string | null;
+    device?: string | null;
 }
 
 export function kayitOzeti(oncekiOzet: string, k: ZincirKaydi): string {
     const icerik = JSON.stringify([
         oncekiOzet, k.sequence, new Date(k.date).toISOString(), k.user ?? null, k.userId ?? null, k.action ?? null, k.kind ?? null,
         k.details ?? null, k.targetType ?? null, k.targetId ?? null, k.auditId ?? null, k.changeData ?? null, k.ipAddress ?? null,
+        // Bu alanlar eklenmeden önce yazılan kayıtların özeti değişmesin diye yalnızca doluysa katılır.
+        ...(k.requestId || k.device ? [k.requestId ?? null, k.device ?? null] : []),
     ]);
     return crypto.createHmac('sha256', gizliAnahtar('LOG_SIGNING_KEY')).update(icerik).digest('hex');
 }

@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { autoSizeWorksheetColumns, sanitizeExcelSheetName } from './export-utils';
+import { autoSizeWorksheetColumns, kitabiIndir, sanitizeExcelSheetName } from './export-utils';
 import { formatDate } from './format-utils';
 import type { Dagilim, GostergeDetayi, HaftalikLyo, LikiditeVerisi, Pozisyon } from './risk-gosterge';
 
@@ -19,7 +19,7 @@ function yaz(ad: string, sayfalar: [string, Record<string, unknown>[]][]) {
         autoSizeWorksheetColumns(sayfa, satirlar);
         XLSX.utils.book_append_sheet(kitap, sayfa, sanitizeExcelSheetName(baslik));
     }
-    XLSX.writeFile(kitap, `${ad}.xlsx`);
+    kitabiIndir(kitap, ad, sayfalar.reduce((n, [, s]) => n + s.length, 0));
 }
 const bilgi = (satirlar: [string, unknown][]) => satirlar.map(([Bilgi, Değer]) => ({ Bilgi, Değer: Değer ?? '' }));
 

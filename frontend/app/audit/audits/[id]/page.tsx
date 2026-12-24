@@ -4,7 +4,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 
 import { useCallback, useEffect, useState } from 'react';
 import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, History as HistoryIcon, Paperclip, Activity } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
 import { getAuditCode } from '@/lib/audit-utils';
 import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
@@ -23,7 +23,6 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import LoadingState from '@/components/ui/LoadingState';
 import ConfirmModal from '@/components/ConfirmModal';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import { BackButton } from '@/components/ui/BackButton';
 import IndependenceQuickPanel from '@/components/audit/IndependenceQuickPanel';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { belgeIndir } from '@/lib/belgeler';
@@ -82,14 +81,12 @@ const SEKMELER = [
 
 function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const router = useRouter();
-    const searchParams = useSearchParams();
     const { showToast } = useToast();
     const { user, yetkili } = useAuth();
     const id = params.id as string;
 
     const gozetimYetkisi = yetkili('AUDIT:FINDING_SUPERVISE');
     // Determine back URL
-    const backUrl = searchParams.get('from') || '/audit/audits';
 
     const [duration, setDuration] = useState(0);
     const [actualDuration, setActualDuration] = useState(0);
@@ -373,7 +370,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     if (loading) return <LoadingState />;
     if (!auditData) return (
         <div className="space-y-6">
-            <BackButton href={backUrl} />
             <EmptyState icon={AlertCircle} title="Denetim açılamadı" description={okunamadi || 'Denetim bulunamadı ya da silindi.'} />
         </div>
     );
@@ -399,12 +395,12 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
     return (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <AuditDetailHeader denetim={auditData} backUrl={backUrl} onExport={belgeyiIndir} />
+            <AuditDetailHeader denetim={auditData} onExport={belgeyiIndir} />
 
             <AuditWorkflowStepper denetim={auditData} sureTalebi={akis?.sureTalebi}>
                 <DenetimIslemleri
                     denetim={auditData} surum={akisSurumu} onOkundu={setAkis} onDuzenle={() => setShowEditAuditModal(true)}
-                    onDegisti={() => { if (akis?.durum === DENETIM.SILME_ONAYINDA) router.push(backUrl); else loadData(false); }}
+                    onDegisti={() => { if (akis?.durum === DENETIM.SILME_ONAYINDA) router.push('/audit/audits'); else loadData(false); }}
                 />
             </AuditWorkflowStepper>
 

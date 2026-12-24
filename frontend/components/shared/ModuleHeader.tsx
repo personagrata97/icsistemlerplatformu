@@ -1,16 +1,14 @@
 'use client';
 
-import { useState, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { LucideIcon, Menu, ShieldCheck, History, Settings, LogOut, BookOpen, Trash2, Home } from 'lucide-react';
+import { ArrowLeft, LucideIcon, Menu, ShieldCheck, BookOpen, Home } from 'lucide-react';
 import Link from 'next/link';
 import Tooltip from '@/components/ui/Tooltip';
 import { useAuth } from '@/context/AuthContext';
 import NotificationDropdown from '@/components/NotificationDropdown';
-import useOnClickOutside from '@/hooks/useOnClickOutside';
-import DropdownHeader from '@/components/ui/DropdownHeader';
-import ThemeToggle from '@/components/ui/ThemeToggle';
-import { modulBul, MODULLER, sayfaYetkisi } from '@/lib/navigation';
+import KullaniciMenusu from './KullaniciMenusu';
+import { useOncekiAdres } from '@/lib/gezinti';
+import { modulBul, MODULLER, sayfaBul, sayfaYetkisi, ustSayfa } from '@/lib/navigation';
 
 export interface ModuleHeaderProps {
     title: string;
@@ -21,7 +19,6 @@ export interface ModuleHeaderProps {
     /** Geniş ekranda menü kapalıyken modül adı üst çubukta görünür; dar ekranda hep görünür */
     menuKapali?: boolean;
     hideSidebarToggle?: boolean;
-    hideLogout?: boolean;
 }
 
 export default function ModuleHeader({
@@ -31,14 +28,9 @@ export default function ModuleHeader({
     onToggleSidebar,
     menuKapali = false,
     hideSidebarToggle = false,
-    hideLogout = false,
 }: ModuleHeaderProps) {
     const pathname = usePathname();
-    const { user, logout, yetkili } = useAuth();
-
-    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-    const settingsRef = useRef<HTMLDivElement>(null);
-    useOnClickOutside(settingsRef, () => setIsSettingsOpen(false));
+    const { yetkili } = useAuth();
 
     const modul = modulBul(pathname || '');
     const baglanti = (sayfa: string) => {
@@ -46,10 +38,11 @@ export default function ModuleHeader({
         return yol in MODULLER[modul].digerSayfalar && yetkili(...sayfaYetkisi(modul, yol)) ? { yol, ad: MODULLER[modul].digerSayfalar[yol].ad } : null;
     };
     const bilgiBankasi = baglanti('knowledge-base');
-    const kayitlar = baglanti('logs');
-    const geriDonusum = baglanti('trash');
 
-    const roleLabel = user?.roleNames?.join(', ') || 'Rol verilmemiş';
+    // Kayıt sayfasında kullanıcı geldiği ekrana döner; bağlantıyla doğrudan açtıysa kaydın listesine gider.
+    const onceki = useOncekiAdres();
+    const ust = ustSayfa(pathname || '');
+    const geri = ust && (onceki && onceki.split('/').length > 1 && onceki !== '/' && sayfaBul(onceki) ? onceki : ust);
 
     return (
         <header className="header bg-white border-b border-slate-200 gap-2">
@@ -65,9 +58,17 @@ export default function ModuleHeader({
                     </Tooltip>
                 )}
                 <div className="flex items-center gap-3 min-w-0">
-                    <div className="hidden sm:flex w-10 h-10 shrink-0 bg-primary/10 rounded-lg items-center justify-center text-primary">
-                        <Simge size={22} />
-                    </div>
+                    {geri ? (
+                        <Tooltip content={`${sayfaBul(geri)?.ad} sayfasına dön`} position="bottom">
+                            <Link href={geri} aria-label="Geri" className="flex w-10 h-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary">
+                                <ArrowLeft size={20} />
+                            </Link>
+                        </Tooltip>
+                    ) : (
+                        <div className="hidden sm:flex w-10 h-10 shrink-0 bg-primary/10 rounded-lg items-center justify-center text-primary">
+                            <Simge size={22} />
+                        </div>
+                    )}
                     <div className="min-w-0">
                         <p className={`text-2xs font-semibold leading-none text-primary mb-0.5 ${menuKapali ? '' : 'lg:hidden'}`}>{MODULLER[modul].ad}</p>
                         <h1 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight leading-tight truncate" id="page-title">
@@ -94,86 +95,18 @@ export default function ModuleHeader({
                     <Tooltip content={bilgiBankasi.ad} position="bottom">
                         <Link
                             href={bilgiBankasi.yol}
-                            className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
+                            className="hidden p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors sm:block"
                         >
                             <BookOpen size={20} />
                         </Link>
                     </Tooltip>
                 )}
 
-                <div className="w-px h-6 bg-slate-200 mx-2 hidden md:block"></div>
-
-                <ThemeToggle />
-
                 <NotificationDropdown textColor="text-slate-400" badgeRingColor="ring-white" />
 
-                {user && (
-                    <div className="flex items-center gap-0.5 sm:gap-3 sm:pl-4 sm:border-l border-slate-200">
-                        <div className="text-right hidden md:block">
-                            <p className="text-sm font-semibold text-slate-800 leading-none">
-                                {String(user.displayName || '')}
-                            </p>
-                            <p className="text-xs text-slate-500 mt-1">{roleLabel}</p>
-                        </div>
+                <div className="mx-1 hidden h-6 w-px bg-slate-200 md:block" />
 
-                        {(kayitlar || geriDonusum) && (
-                            <div className="relative" ref={settingsRef}>
-                                <Tooltip content="Kayıtlar ve Geri Dönüşüm" position="bottom">
-                                    <button
-                                        onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-                                        className={`p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors ${isSettingsOpen ? 'bg-primary/5 text-primary' : 'bg-slate-50'}`}
-                                    >
-                                        <Settings size={18} />
-                                    </button>
-                                </Tooltip>
-
-                                {isSettingsOpen && (
-                                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                                        <DropdownHeader title="Kayıtlar" />
-                                        <div className="p-2 space-y-1">
-                                            {kayitlar && (
-                                                <Link
-                                                    href={kayitlar.yol}
-                                                    onClick={() => setIsSettingsOpen(false)}
-                                                    className="flex items-center gap-3 px-3 py-2 text-sm text-slate-700 hover:bg-primary/5 hover:text-primary rounded-lg transition-colors group"
-                                                >
-                                                    <div className="flex items-center gap-3 w-full">
-                                                        <History size={16} className="text-slate-400 group-hover:text-primary transition-colors" />
-                                                        <span>{kayitlar.ad}</span>
-                                                    </div>
-                                                </Link>
-                                            )}
-                                            {kayitlar && geriDonusum && <div className="h-px bg-slate-100 my-1"></div>}
-                                            {geriDonusum && (
-                                                <Link
-                                                    href={geriDonusum.yol}
-                                                    onClick={() => setIsSettingsOpen(false)}
-                                                    className="flex items-center gap-3 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors group"
-                                                >
-                                                    <div className="flex items-center gap-3 w-full">
-                                                        <Trash2 size={16} className="text-red-400 group-hover:text-red-600 transition-colors" />
-                                                        <span>{geriDonusum.ad}</span>
-                                                    </div>
-                                                </Link>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {!hideLogout && (
-                            <Tooltip content="Çıkış Yap" position="bottom">
-                                <button
-                                    onClick={logout}
-                                    className="p-2 text-red-500 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors"
-                                >
-                                    <LogOut size={20} />
-                                </button>
-                            </Tooltip>
-                        )}
-                    </div>
-                )}
+                <KullaniciMenusu />
             </div>
         </header>
     );

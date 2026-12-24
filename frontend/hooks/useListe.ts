@@ -1,5 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { aramaBicimi, gunu, TARIHSIZ, type Alan, type ListeCubugu } from '@/lib/alanlar';
+import { listeDurumu } from '@/lib/gezinti';
 import { buildFilterOptions, type FilterOption } from '@/lib/filter-utils';
 
 type Deger<T> = (kayit: T) => unknown;
@@ -29,9 +31,12 @@ const ayni = (a: string[], b: string[]) => a.length === b.length && a.every(x =>
 /** Kayıtları ekranda duran listenin araması ve süzgeçleri. Sunucuda sayfalanan listeler için useSunucuListesi kullanılır. */
 export default function useListe<T, K extends Alan = never>(kayitlar: readonly T[], { ara = {}, suzgec: tanimlar = {} as Record<K, Suzgec<T>>, tarih, yenile }: Tanim<T, K>) {
     const alanlar = Object.keys(tanimlar) as K[];
-    const [arama, setArama] = useState('');
-    const [suzgec, setSuzgec] = useState(() => Object.fromEntries(alanlar.map(a => [a, tanimlar[a].acilis ?? []])) as unknown as Record<K, string[]>);
-    const [aralik, setAralik] = useState(TARIHSIZ);
+    const anahtar = `${usePathname()}|${Object.keys(ara)}|${alanlar}`;
+    const [onceki] = useState(() => listeDurumu.oku<{ arama: string; suzgec: Record<K, string[]>; aralik: typeof TARIHSIZ }>(anahtar));
+    const [arama, setArama] = useState(onceki?.arama ?? '');
+    const [suzgec, setSuzgec] = useState(() => onceki?.suzgec ?? Object.fromEntries(alanlar.map(a => [a, tanimlar[a].acilis ?? []])) as unknown as Record<K, string[]>);
+    const [aralik, setAralik] = useState(onceki?.aralik ?? TARIHSIZ);
+    useEffect(() => { listeDurumu.yaz(anahtar, { arama, suzgec, aralik }); }, [anahtar, arama, suzgec, aralik]);
     const tanim = useRef({ ara, tanimlar, tarih });
     tanim.current = { ara, tanimlar, tarih };
 

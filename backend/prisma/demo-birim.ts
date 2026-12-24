@@ -17,7 +17,7 @@ export async function demoBirimVerisi(prisma: PrismaClient) {
     const birim = await prisma.user.upsert({
         where: { username: 'birim' },
         update: { department: BIRIM, isActive: true },
-        create: { username: 'birim', email: 'birim@emlakkatilimtfs.com.tr', passwordHash: sifre, displayName: 'Operasyon Birim Yetkilisi', department: BIRIM, isAdUser: false, title: 'Birim Yöneticisi' },
+        create: { username: 'birim', email: 'birim@emlakkatilimtfs.com.tr', passwordHash: sifre, displayName: 'Burak Şahin', department: BIRIM, isAdUser: false, title: 'Birim Yöneticisi' },
     });
     const rol = await prisma.role.findUniqueOrThrow({ where: { code: ROL.BIRIM } });
     await prisma.userRole.deleteMany({ where: { userId: birim.id } });

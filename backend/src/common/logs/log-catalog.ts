@@ -114,6 +114,11 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     Permission: h('Yetki', 'settings'),
     RolePermission: h('Rol yetkisi', 'settings'),
     Auth: h('Oturum', 'settings'),
+    Aktarim: h('Excel aktarımı', 'settings'),
+    AktarimAudit: h('Excel aktarımı', 'audit'),
+    AktarimControl: h('Excel aktarımı', 'control'),
+    AktarimRisk: h('Excel aktarımı', 'risk'),
+    AktarimSanction: h('Excel aktarımı', 'sanction'),
     OrgUnit: h('Organizasyon birimi', 'settings'),
     JobTitle: h('Ünvan', 'settings'),
     Holiday: h('Resmî tatil', 'settings'),
@@ -129,7 +134,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
  * Kanıt her modülde ortaktır; ekleme, karar ve silme işlemleri bağlı olduğu kaydın geçmişine yazılır (KanitService).
  */
 export const KAYDI_TUTULMAYANLAR = new Set([
-    'AuditLog', 'Notification', 'UserSession', 'EthicsIpLog',
+    'AuditLog', 'LogCheck', 'Notification', 'UserSession', 'EthicsIpLog',
     'DocumentHistory', 'AuditWorkpaperHistory',
     'DocumentChunk', 'GunlukRiskOzet',
     'SignedDocument', 'DocumentSignature', // imza işlemleri belgenin ait olduğu kaydın geçmişine yazılır (ImzaService)
@@ -157,6 +162,7 @@ export const ISLEM_TURLERI = {
     status: 'Onay ve durum',
     view: 'Görüntüleme',
     login: 'Oturum',
+    security: 'Güvenlik',
 } as const;
 export type IslemTuru = keyof typeof ISLEM_TURLERI;
 
@@ -169,6 +175,9 @@ export const ISLEM_ADLARI: Record<string, string> = {
     'TOPLU SİLME': 'Toplu silindi',
     'KAYIT/GÜNCELLEME': 'Kaydedildi',
     VIEW: 'Görüntülendi',
+    YETKISIZ_ERISIM: 'Yetkisiz erişim denemesi',
+    ISTEK_SINIRI_ASILDI: 'İstek sınırı aşıldı',
+    EXCEL_AKTARILDI: 'Excel\'e aktarıldı',
     HESAP_KİLİTLENDİ: 'Hesap kilitlendi',
     GIRIS_BASARISIZ: 'Başarısız giriş',
     // Yetki
@@ -269,14 +278,25 @@ export const ISLEM_ADLARI: Record<string, string> = {
     EDD_UST_ONAY_REDDEDILDI: 'Müşteri incelemesi üst yönetimce reddedildi',
 };
 
-export const islemAdi = (islem?: string | null) => ISLEM_ADLARI[islem || ''] || islem || '-';
+/** Sözlükte olmayan adlar da aynı biçimde yazılır: alt çizgi yok, yalnız ilk harf ve kısaltmalar büyük. */
+export const islemAdi = (islem?: string | null) => {
+    if (!islem) return '-';
+    if (ISLEM_ADLARI[islem]) return ISLEM_ADLARI[islem];
+    const kod = /_/.test(islem) || islem === islem.toLocaleUpperCase('tr-TR');
+    const ad = islem.replace(/_/g, ' ').split(' ').map(k => (!kod && k.length > 1 && k === k.toLocaleUpperCase('tr-TR') ? k : k.toLocaleLowerCase('tr-TR'))).join(' ');
+    return ad.charAt(0).toLocaleUpperCase('tr-TR') + ad.slice(1);
+};
 
 const sade = (s: string) => s.toLocaleUpperCase('tr-TR')
     .replace(/İ/g, 'I').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/Ö/g, 'O').replace(/Ç/g, 'C').replace(/Â/g, 'A')
     .replace(/_/g, ' ');
 
+/** Kötüye kullanım işareti olabilecek olaylar; ekranda ayrıca süzülür. */
+const GUVENLIK = new Set(['GIRIS_BASARISIZ', 'HESAP_KİLİTLENDİ', 'YETKISIZ_ERISIM', 'ISTEK_SINIRI_ASILDI']);
+
 /** İşlemin türü adından bulunur; ekranda süzme ve sayım bu türe göre yapılır. */
 export function islemTuru(islem?: string | null, kayitTuru?: string | null): IslemTuru {
+    if (GUVENLIK.has(islem || '')) return 'security';
     if (kayitTuru === 'Auth') return 'login';
     const ad = sade(`${islem || ''} ${ISLEM_ADLARI[islem || ''] || ''}`);
     if (/GERI YUKLEN|GERI ALIN/.test(ad)) return 'update';

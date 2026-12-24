@@ -76,4 +76,13 @@ describe('bulgu aksiyonlarının takibi', () => {
         expect(prisma.findingAction.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: { in: ['belgeli'] } }, data: { durum: 'KAPATILDI' } });
         expect(prisma.findingAction.createMany.mock.calls[0][0].data[0]).toMatchObject({ aksiyonTanimi: 'Yeni', sorumlu: null, olusturanId: 'birim' });
     });
+
+    it('aksiyon kararını rolü Müfettiş olsa da denetimin gözetim sorumlusu verir, gözetimde olmayan müfettiş veremez', async () => {
+        const mufettis = rolKullanicisi(ROL.MUFETTIS, { id: 'm1' });
+        const karar = { durum: 'TAMAMLANDI', aciklama: 'Yerinde görüldü' } as any;
+        await expect(servis.durumDegistir('x1', karar, mufettis)).rejects.toThrow('gözetim sorumlusu');
+        prisma.findingAction.findMany.mockResolvedValue([{ id: 'x1' }]);
+        await expect(servis.durumDegistir('x1', karar, mufettis)).resolves.toEqual({ success: true });
+        expect(JSON.stringify(prisma.findingAction.findMany.mock.calls[0][0].where)).toContain('"rol":"GOZETIM"');
+    });
 });

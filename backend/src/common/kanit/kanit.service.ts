@@ -30,6 +30,8 @@ export interface KanitKaynagi {
     /** Kullanıcı kaydı, dolayısıyla kanıtını görebilir mi? */
     gorur: (kaynakId: string, kullanici: any) => Promise<boolean>;
     kararYetkisi: YetkiKodu;
+    /** Yetkisi olmasa da kayıttaki görevi nedeniyle karar verebilen kişi */
+    gorevliKararVerir?: (kaynakId: string, kullanici: any) => Promise<boolean>;
     kayit: (kaynakId: string) => Promise<KanitKaydi | null>;
     /** Karar verilemiyorsa nedeni */
     kararEngeli?: (kaynakId: string) => Promise<string | null>;
@@ -96,7 +98,7 @@ export class KanitService {
     private async kararaUygun(id: string, user: any, kendiIletisi: string) {
         const kanit = await this.gorulebilir(id, user);
         const kaynak = this.kaynak(kanit.kaynakTuru);
-        if (!yetkiliMi(user, kaynak.kararYetkisi)) throw new ForbiddenException('Bu kanıt hakkında karar verme yetkiniz yok.');
+        if (!yetkiliMi(user, kaynak.kararYetkisi) && !(await kaynak.gorevliKararVerir?.(kanit.kaynakId, user))) throw new ForbiddenException('Bu kanıt hakkında karar verme yetkiniz yok.');
         farkliKisiOlmali([kanit.yukleyenId], user.id, kendiIletisi);
         const engel = await kaynak.kararEngeli?.(kanit.kaynakId);
         if (engel) throw new BadRequestException(engel);
@@ -127,11 +129,15 @@ export class KanitService {
     }
 
     /** Kaydın kanıtları; görünürlüğü çağıran denetler. */
-    kaynaginKanitlari(kaynakTuru: string, kaynakIdler: string[]) {
+    async kaynaginKanitlari(kaynakTuru: string, kaynakIdler: string[], user?: any) {
         const kisi = { select: { id: true, displayName: true, title: true } };
-        return this.prisma.evidence.findMany({
+        const kanitlar = await this.prisma.evidence.findMany({
             where: { kaynakTuru, kaynakId: { in: kaynakIdler } }, include: { yukleyen: kisi, dogrulayan: kisi }, orderBy: { createdAt: 'desc' },
         });
+        const { gorevliKararVerir } = this.kaynak(kaynakTuru);
+        if (!user || !gorevliKararVerir || !kanitlar.length) return kanitlar;
+        const gorevli = new Map(await Promise.all([...new Set(kanitlar.map(k => k.kaynakId))].map(async id => [id, await gorevliKararVerir(id, user)] as const)));
+        return kanitlar.map(k => ({ ...k, kararVerebilir: gorevli.get(k.kaynakId) }));
     }
 
     kararBekleyen(kaynakTuru: string, kaynakId: string): Promise<number> {

@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { AuditLogService } from '../logs/audit-log.service';
 import { HttpExceptionFilter } from './http-exception.filter';
 import * as fs from 'fs';
 
@@ -7,10 +8,11 @@ jest.mock('fs');
 
 describe('HttpExceptionFilter', () => {
   let filter: HttpExceptionFilter;
+  const createLog = jest.fn();
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [HttpExceptionFilter],
+      providers: [HttpExceptionFilter, { provide: AuditLogService, useValue: { createLog } }],
     }).compile();
 
     filter = module.get<HttpExceptionFilter>(HttpExceptionFilter);
@@ -123,5 +125,18 @@ describe('HttpExceptionFilter', () => {
         message: 'error 1, error 2',
       })
     );
+  });
+
+  it('reddedilen isteği bir kez kaydeder, takip kodunu ve ekranın kendi isteklerini yazmaz', () => {
+    const dene = (url: string, headers = {}) => filter.catch(new HttpException('Forbidden', HttpStatus.FORBIDDEN), {
+      switchToHttp: () => ({ getResponse: () => mockResponse, getRequest: () => ({ url, method: 'GET', headers }) }),
+    } as any);
+    dene('/api/v1/risk/alerts');
+    dene('/api/v1/risk/alerts');
+    dene('/api/v1/logs', { 'x-arka-plan': '1' });
+    dene('/api/v1/audit/ethics/query/GIZLI-KOD/message');
+    expect(createLog).toHaveBeenCalledTimes(2);
+    expect(createLog.mock.calls[0][0]).toMatchObject({ action: 'YETKISIZ_ERISIM', details: expect.stringContaining('/risk/alerts') });
+    expect(JSON.stringify(createLog.mock.calls)).not.toContain('GIZLI-KOD');
   });
 });

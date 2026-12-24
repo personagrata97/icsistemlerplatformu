@@ -6,7 +6,6 @@ import { useKayitBasligi } from '@/context/PageTitleContext';
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Plus, ChevronRight, ChevronDown, Shield, AlertTriangle, Activity, RefreshCw, BookOpen, Database, Copy } from 'lucide-react';
-import { BackButton } from '@/components/ui/BackButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -503,9 +502,6 @@ function UnitRcmPageContent() {
                     title="Birim Bulunamadı"
                     description="Bu birim bulunamadı veya silinmiş olabilir."
                 />
-                <div className="flex justify-center mt-4">
-                    <BackButton href="/audit/universe" />
-                </div>
             </>
         );
     }
@@ -514,7 +510,6 @@ function UnitRcmPageContent() {
         <div className="space-y-6">
             {/* HEADER */}
             <div className="flex items-center gap-4">
-                <BackButton href="/audit/universe" />
                 <div className="flex-1">
                     <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                         <Activity className="text-primary" size={24} />

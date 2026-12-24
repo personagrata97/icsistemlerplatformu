@@ -67,8 +67,8 @@ export class ConciliationService {
     }
 
     // ─── Müfettiş Görüşü Ekleme ────────────────────────────────────────
-    async addAuditorOpinion(objectionId: string, mufettisGorusu: string, userId: string) {
-        const objection = await this.prisma.findingObjection.findUnique({ where: { id: objectionId } });
+    async addAuditorOpinion(objectionId: string, mufettisGorusu: string, user: any) {
+        const objection = await this.prisma.findingObjection.findFirst({ where: { id: objectionId, finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } } });
         if (!objection) throw new NotFoundException('İtiraz kaydı bulunamadı');
 
         const updated = await this.prisma.findingObjection.update({
@@ -77,9 +77,8 @@ export class ConciliationService {
         });
 
         await this.auditLogService.createLog({
-            user: userId,
             action: 'İtiraz Müfettiş Görüşü Eklendi',
-            details: `İtiraz ${objectionId} için müfettiş görüşü eklendi: "${mufettisGorusu}"`,
+            details: `Birimin itirazına müfettiş görüşü yazıldı: ${mufettisGorusu}`,
             targetType: 'Finding',
             targetId: objection.findingId,
         });

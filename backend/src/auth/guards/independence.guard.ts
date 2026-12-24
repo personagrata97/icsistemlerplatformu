@@ -1,11 +1,11 @@
-import { Injectable, CanActivate, ExecutionContext, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../common/prisma.service';
 import { getActiveGovernanceConfig } from '../../common/governance-config.types';
 import { BEYAN_ARANMAZ_KEY } from '../decorators/independence-exempt.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { yetkiliMi } from '../permission.util';
-import { ENGELLI_BEYAN_DURUMLARI } from '../../audit/audit-access.util';
+import { yalnizBirimMi, yetkiliMi } from '../permission.util';
+import { ENGELLI_BEYAN_DURUMLARI, gorulebilirBulgu, gorulebilirDenetim } from '../../audit/audit-access.util';
 
 /** Yıllık beyan denetim dosyalarında çalışanlardan aranır; beyanları inceleyen yöneticiden aranmaz. */
 export function yillikBeyanGerekliMi(user: any): boolean {
@@ -31,10 +31,11 @@ export class IndependenceGuard implements CanActivate {
         const user = request.user;
         if (!user) return true;
 
-        if (!yetkiliMi(user, 'AUDIT:EDIT', 'AUDIT:INDEPENDENCE_REVIEW')) return true;
-
         const userId = user.userId || user.id;
-        await this.denetimEngeliniKontrolEt(request, userId);
+        const denetimci = yetkiliMi(user, 'AUDIT:EDIT', 'AUDIT:INDEPENDENCE_REVIEW');
+        if (denetimci) await this.denetimEngeliniKontrolEt(request, userId);
+        await this.gorunurlukKontrolu(request, user);
+        if (!denetimci) return true;
 
         if (this.reflector.getAllAndOverride<boolean>(BEYAN_ARANMAZ_KEY, hedefler) || !yillikBeyanGerekliMi(user)) return true;
 
@@ -51,6 +52,29 @@ export class IndependenceGuard implements CanActivate {
             throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınız hakkında yönetici kısıt kararı verdi. Kısıt kalkmadan denetim verilerine erişemezsiniz.`);
         }
         throw new ForbiddenException(`${yil} yılı bağımsızlık beyanınız yönetici incelemesinde. İnceleme tamamlanınca denetim verilerine erişebilirsiniz.`);
+    }
+
+    /**
+     * Adreste ya da gövdede numarası geçen denetim, bulgu ve çalışma kâğıdı kullanıcının göremediği bir kayda aitse istek burada durur.
+     * Kaydın varlığı ele verilmesin diye yetki hatası değil "bulunamadı" döner.
+     */
+    private async gorunurlukKontrolu(request: any, user: any): Promise<void> {
+        // Birim ve denetim yetkisi olmayan kullanıcıların açabildiği uçlar kendi kapsamını uygular.
+        if (!yetkiliMi(user, 'AUDIT:VIEW') || yalnizBirimMi(user)) return;
+        const { params = {}, query = {}, body } = request;
+        const kimlikler = [params.auditId, params.id, params.findingId, query.auditId, query.findingId, body?.auditId, body?.findingId].filter((d): d is string => typeof d === 'string' && !!d);
+        if (!kimlikler.length) return;
+        const id = { in: [...new Set(kimlikler)] };
+        const [bulgular, kagitlar] = await Promise.all([
+            this.prisma.finding.findMany({ where: { id }, select: { id: true } }),
+            this.prisma.auditWorkpaper.findMany({ where: { id }, select: { auditId: true } }),
+        ]);
+        const denetimler = await this.prisma.audit.findMany({ where: { id: { in: [...id.in, ...kagitlar.map(k => k.auditId)] } }, select: { id: true } });
+        const [gorulenDenetim, gorulenBulgu] = await Promise.all([
+            denetimler.length ? this.prisma.audit.count({ where: { AND: [{ id: { in: denetimler.map(d => d.id) } }, gorulebilirDenetim(user)] } }) : 0,
+            bulgular.length ? this.prisma.finding.count({ where: { AND: [{ id: { in: bulgular.map(b => b.id) } }, gorulebilirBulgu(user)] } }) : 0,
+        ]);
+        if (gorulenDenetim < denetimler.length || gorulenBulgu < bulgular.length) throw new NotFoundException('Kayıt bulunamadı.');
     }
 
     private async denetimEngeliniKontrolEt(request: any, userId: string): Promise<void> {

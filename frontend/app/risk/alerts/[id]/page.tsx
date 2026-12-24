@@ -9,7 +9,6 @@ import AksiyonPenceresi from '@/components/shared/aksiyon/AksiyonPenceresi';
 import AksiyonTermini from '@/components/shared/aksiyon/AksiyonTermini';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
 import Alert from '@/components/ui/Alert';
-import { BackButton } from '@/components/ui/BackButton';
 import DataTable from '@/components/ui/DataTable';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import EmptyState from '@/components/ui/EmptyState';
@@ -50,9 +49,8 @@ export default function RiskAlertDetailPage() {
 
     useKayitBasligi(uyari && `${uyari.kpi.aciklama} limit aşımı`);
 
-    const geri = <BackButton href="/risk/alerts" />;
     if (yukleniyor) return <div className="space-y-6"><LoadingState message="Uyarı yükleniyor..." /></div>;
-    if (!uyari) return <div className="space-y-6"><EmptyState icon={AlertCircle} title="Uyarı bulunamadı" description="Kayıt kaldırılmış olabilir." />{geri}</div>;
+    if (!uyari) return <div className="space-y-6"><EmptyState icon={AlertCircle} title="Uyarı bulunamadı" description="Kayıt kaldırılmış olabilir." /></div>;
 
     const secili = uyari.aksiyonlar.find(a => a.id === aksiyonId);
     const deger = (d: string) => gostergeDegeri(d, uyari.kpi.birim);
@@ -66,7 +64,6 @@ export default function RiskAlertDetailPage() {
                 <div className="flex flex-wrap justify-between items-start gap-4 pt-5 border-t border-slate-100">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            {geri}
                             <StatusBadge value={uyari.risk_seviyesi} type="risk" />
                             <StatusBadge value={UYARI_DURUMU[uyari.durum] ?? uyari.durum} />
                         </div>

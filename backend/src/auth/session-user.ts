@@ -26,6 +26,7 @@ export function oturumKullanicisi(user: RolleriyleKullanici) {
         displayName: user.displayName,
         email: user.email,
         department: user.department,
+        photoUrl: user.photoUrl,
         roles: user.roles.map(r => r.role.code),
         roleNames: user.roles.map(r => r.role.name),
         permissions: [...yetkiler.values()],
