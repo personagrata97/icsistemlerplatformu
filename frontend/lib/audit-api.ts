@@ -950,7 +950,7 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    updateTeamMemberRole: async (auditId: string, memberId: string, data: { rol?: string, planlananGun?: number, gerceklesenGun?: number }) => {
+    updateTeamMemberRole: async (auditId: string, memberId: string, data: { rol?: string, planlananGun?: number }) => {
         const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/team/${memberId}`, {
             method: 'PUT',
             body: JSON.stringify(data)
@@ -1107,51 +1107,6 @@ export const auditApi = {
 
 
 
-    // --- TIMESHEETS ---
-    async getTimesheets(week?: string) {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets${week ? `?week=${week}` : ''}`);
-        return handleResponse(res);
-    },
-
-    async getTimesheetStats() {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets/stats`);
-        return handleResponse(res);
-    },
-
-    async getStaffTimesheetSummary() {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets/staff-summary`);
-        return handleResponse(res);
-    },
-
-    async logTime(data: any) {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    async updateTimeEntry(id: string, data: any) {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    async deleteTimeEntry(id: string) {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    // IIA Std 2030: Denetim bazlı efor özeti
-    async getAuditTimesheetSummary(auditId: string) {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets/audit/${auditId}/summary`);
-        return handleResponse(res);
-    },
-
     // FOLLOW UP
     // ETHICS
     getEthicsStats: async () => {
@@ -1247,32 +1202,6 @@ export const auditApi = {
     },
     deleteControl: async (id: string) => {
         const res = await istek(`${API_BASE_URL}/audit/controls/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    // Timesheets
-    getTimesheetsByAudit: async (auditId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets/audit/${auditId}`);
-        return handleResponse(res);
-    },
-    createTimesheet: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateTimesheet: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteTimesheet: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/timesheets/${id}`, {
             method: 'DELETE',
         });
         return handleResponse(res);
@@ -1648,6 +1577,7 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
+    elleEtikBildirim: async (data: any) => handleResponse(await istek(`${API_BASE_URL}/audit/ethics/manual`, { method: 'POST', body: JSON.stringify(data) })),
     updateEthicsReport: async (id: string, status: string) => {
         const res = await istek(`${API_BASE_URL}/audit/ethics/${id}/status`, {
             method: 'POST',

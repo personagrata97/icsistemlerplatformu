@@ -1,11 +1,8 @@
 'use client';
 
 import { ONAY_BEKLEYEN, SONUCLANMIS } from '@/lib/finding-status';
-import React, { useState, useEffect } from 'react';
-import { FileText, AlertCircle, Clock, Users } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { auditApi } from '@/lib/audit-api';
-import ActionLink from '@/components/ui/ActionLink';
+import React from 'react';
+import { FileText, AlertCircle } from 'lucide-react';
 import SectionHeader from '@/components/ui/SectionHeader';
 import AuditGanttChart from '../AuditGanttChart';
 import { RISK_PALETTE } from '@/lib/risk-colors';
@@ -20,18 +17,6 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
     auditData,
     findings,
 }) => {
-    const router = useRouter();
-    // Timesheet Özeti
-    const [timesheetSummary, setTimesheetSummary] = useState<any>(null);
-
-    useEffect(() => {
-        if (auditData?.id) {
-            auditApi.getAuditTimesheetSummary(auditData.id)
-                .then(data => setTimesheetSummary(data))
-                .catch(() => setTimesheetSummary(null));
-        }
-    }, [auditData?.id]);
-
     return (
         <div className="space-y-5">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -75,58 +60,6 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
                     </div>
                 </div>
             </div>
-
-            {/* Zaman Bütçesi / Efor Özeti */}
-            {timesheetSummary && timesheetSummary.totalHours > 0 && (
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                    <SectionHeader
-                        title="Efor Takibi"
-                        icon={Clock}
-                        rightContent={
-                            <ActionLink onClick={() => router.push('/audit/staff')} className="text-xs">
-                                Tümünü Gör
-                            </ActionLink>
-                        }
-                    />
-                    <div className="p-5">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                            <div className="bg-primary/5 border border-primary/20 p-3 rounded-lg text-center">
-                                <div className="text-xl font-bold text-primary tabular-nums">{timesheetSummary.totalHours}</div>
-                                <div className="text-xs text-slate-500 mt-0.5">Toplam Saat</div>
-                            </div>
-                            <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
-                                <div className="text-xl font-bold text-slate-700 tabular-nums">{timesheetSummary.entryCount}</div>
-                                <div className="text-xs text-slate-500 mt-0.5">Kayıt Sayısı</div>
-                            </div>
-                            <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg text-center">
-                                <div className="text-xl font-bold text-blue-600 tabular-nums">{timesheetSummary.byPerson?.length || 0}</div>
-                                <div className="text-xs text-slate-500 mt-0.5">Kişi</div>
-                            </div>
-                            <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-center">
-                                <div className="text-xl font-bold text-emerald-600 tabular-nums">{timesheetSummary.byActivity?.length || 0}</div>
-                                <div className="text-xs text-slate-500 mt-0.5">Aktivite Türü</div>
-                            </div>
-                        </div>
-
-                        {/* Kişi Bazlı Dağılım */}
-                        {timesheetSummary.byPerson?.length > 0 && (
-                            <div className="space-y-2">
-                                <h4 className="text-xs font-semibold text-slate-600 flex items-center gap-1">
-                                    <Users size={14} /> Kişi Bazlı Dağılım
-                                </h4>
-                                <div className="flex flex-wrap gap-2">
-                                    {timesheetSummary.byPerson.map((p: any, idx: number) => (
-                                        <span key={idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs text-slate-700">
-                                            <span className="font-medium">{p.name}</span>
-                                            <span className="text-primary font-bold tabular-nums">{p.hours}s</span>
-                                        </span>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
 
             <AuditGanttChart auditData={auditData} />
         </div>

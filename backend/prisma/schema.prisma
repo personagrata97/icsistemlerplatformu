@@ -567,7 +567,6 @@ model AuditTeamMember {
   rol            String   // EKIP_BASKANI, EKIP_UYESI, GOZETIM
   atanmaTarihi   DateTime @default(now())
   planlananGun   Int      @default(0)
-  gerceklesenGun Int      @default(0)
   aktif          Boolean  @default(true)
 
   @@unique([auditId, userId])
@@ -1248,7 +1247,9 @@ model AuditTimesheet {
   hours        Decimal
   activityType String
   description  String?
-  status       String    @default("Taslak") // Taslak, Onay Bekliyor, Onaylandı
+  modul        String    @default("AUDIT") // AUDIT, CONTROL
+  status       String    @default("Taslak") // Taslak, Onay Bekliyor, Onaylandı, Revizyon Gerekli
+  managerNote  String?
   approvedById String?
   approvedAt   DateTime?
   created_at   DateTime  @default(now())
@@ -1258,7 +1259,7 @@ model AuditTimesheet {
   approvedBy   User?     @relation("TimesheetApprover", fields: [approvedById], references: [id])
 
   @@index([userId, date])
-  @@index([status])
+  @@index([modul, status])
   @@map("audit_timesheet")
 }
 
@@ -1621,7 +1622,7 @@ model EthicsReport {
   description  String
   priority     String
   status       String  @default("Beklemede")
-  source       String? @default("Web Form")
+  source       String? @default("Etik Hat")
   /// Takip kodunun kendisi değil özeti; kodu yalnızca bildirim sahibi bilir.
   trackingCode String  @unique
   /// Kurum içinde kullanılan numara: ETK-2026-0001

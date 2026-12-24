@@ -88,6 +88,14 @@ describe('EthicsService Security & Encryption', () => {
         expect(mockEmail.sendReceiptConfirmation).not.toHaveBeenCalled();
     });
 
+    it('formdan gelen bildirim kaynağını seçemez; elle kayıtta geliş yolu ve kaydeden kişi tutulur', async () => {
+        await service.createReport({ ...bildirim, source: 'Yüz Yüze' } as any);
+        expect(mockPrisma.ethicsReport.create.mock.calls[0][0].data.source).toBe('Etik Hat');
+        await service.elleKaydet({ ...bildirim, name: '', source: 'Dilekçe' } as any, { displayName: 'Müdür' });
+        expect(mockPrisma.ethicsReport.create.mock.calls[1][0].data).toMatchObject({ source: 'Dilekçe', anonymous: true, email: null });
+        expect(mockPrisma.auditLog.create.mock.calls.at(-1)[0].data).toMatchObject({ user: 'Müdür', details: expect.stringContaining('Dilekçe') });
+    });
+
     it('kayıt numarası çakışırsa yeniden dener', async () => {
         mockPrisma.ethicsReport.create.mockRejectedValueOnce({ code: 'P2002' });
         await expect(service.createReport(bildirim as any)).resolves.toHaveProperty('id', 'e1');

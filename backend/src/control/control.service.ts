@@ -756,55 +756,6 @@ export class ControlService {
         return training;
     }
 
-    async getControlTimesheets() {
-        const staff = await this.getControlStaff();
-        const userIds = staff.map((s) => s.id);
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-        const startStr = thirtyDaysAgo.toISOString().split('T')[0];
-
-        const [timesheets, tests] = await Promise.all([
-            userIds.length > 0
-                ? this.prisma.auditTimesheet.findMany({
-                    where: { userId: { in: userIds }, date: { gte: startStr } },
-                    orderBy: { date: 'desc' }
-                })
-                : [],
-            this.prisma.controlTest.findMany({
-                where: { isDeleted: false, testDate: { gte: thirtyDaysAgo } },
-                select: { testerId: true, testDate: true, controlId: true }
-            }),
-        ]);
-
-        return staff.map((s) => {
-            const userEntries = timesheets.filter((t) => t.userId === s.id);
-            const totalHours = userEntries.reduce((acc, e) => acc + Number(e.hours || 0), 0);
-            const adminHours = userEntries
-                .filter((e) => e.activityType === 'İdari / İzin' || e.activityType === 'Eğitim')
-                .reduce((acc, e) => acc + Number(e.hours || 0), 0);
-            const controlHours = Math.max(0, totalHours - adminHours);
-            const testCount = tests.filter((t) => t.testerId === s.id).length;
-            const pendingCount = userEntries.filter((e) => e.status === 'Onay Bekliyor').length;
-            const approvedCount = userEntries.filter((e) => e.status === 'Onaylandı').length;
-            let status = 'Kayıt Yok';
-            if (pendingCount > 0) status = 'Onay Bekliyor';
-            else if (approvedCount > 0) status = 'Onaylandı';
-            else if (totalHours > 0) status = 'Gönderildi';
-
-            return {
-                id: s.id,
-                name: s.name,
-                title: s.title,
-                department: s.department,
-                totalHours: Math.round(totalHours * 10) / 10,
-                controlHours: Math.round(controlHours * 10) / 10,
-                adminHours: Math.round(adminHours * 10) / 10,
-                testCount,
-                status,
-            };
-        });
-    }
-
     // ─── İÇ KONTROL ÇÖP KUTUSU (GERÇEK SOFT-DELETE VERİTABANI) ────────
     async getControlTrash() {
         const [controls, tests, deficiencies, assessments] = await Promise.all([

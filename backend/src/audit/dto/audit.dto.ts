@@ -191,7 +191,4 @@ export class EkipUyesiGuncelleDto {
 
     @IsNumber() @IsOptional() @Min(0, GUN)
     planlananGun?: number;
-
-    @IsNumber() @IsOptional() @Min(0, GUN)
-    gerceklesenGun?: number;
 }

@@ -3,8 +3,6 @@ import { Module } from '@nestjs/common';
 import { AuditController } from './audit.controller';
 import { AuditService } from './audit.service';
 import { PrismaService } from '../common/prisma.service';
-import { TimesheetController } from './timesheet.controller';
-import { TimesheetService } from './timesheet.service';
 import { WorkpaperController } from './workpaper.controller';
 import { WorkpaperService } from './workpaper.service';
 import { QualityController } from './quality.controller';
@@ -66,7 +64,6 @@ import { CompanyDocumentService } from './company-document.service';
         RaporlarController,
         PanelController,
         AuditController,
-        TimesheetController,
         WorkpaperController,
         QualityController,
         IndependenceController,
@@ -85,7 +82,6 @@ import { CompanyDocumentService } from './company-document.service';
     ],
     providers: [
         AuditService,
-        TimesheetService,
         WorkpaperService,
         QualityService,
         IndependenceService,

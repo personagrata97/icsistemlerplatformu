@@ -84,24 +84,6 @@ export class ProfileController {
         return this.profileService.deleteMyEducation(req.user, id);
     }
 
-    @Post('timesheets')
-    @OturumYeterli()
-    createMyTimesheet(@Request() req: any, @Body() body: any) {
-        return this.profileService.createMyTimesheet(req.user, body);
-    }
-
-    @Post('timesheets/:id/submit')
-    @OturumYeterli()
-    submitMyTimesheet(@Request() req: any, @Param('id') id: string) {
-        return this.profileService.submitMyTimesheet(req.user, id);
-    }
-
-    @Delete('timesheets/:id')
-    @OturumYeterli()
-    deleteMyTimesheet(@Request() req: any, @Param('id') id: string) {
-        return this.profileService.deleteMyTimesheet(req.user, id);
-    }
-
     @Post('independence')
     @OturumYeterli()
     createMyIndependence(@Request() req: any, @Body() body: BeyanOlusturDto) {

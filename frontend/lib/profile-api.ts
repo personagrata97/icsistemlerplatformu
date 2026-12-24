@@ -57,10 +57,6 @@ export interface ProfileWorkspaceData {
         promotions: any[];
         certificates: any[];
     };
-    timesheets: {
-        yearlyHours: number;
-        entries: any[];
-    };
     declarations: any[];
     colleagues: Array<{ id: string; displayName: string; title?: string | null; department?: string | null }>;
     moduleData: {
@@ -188,34 +184,6 @@ export const profileApi = {
             method: 'DELETE',
         });
         return handleJson(res, 'Öğrenim bilgisi silinemedi.');
-    },
-
-    async createTimesheet(data: {
-        auditId?: string;
-        date: string;
-        hours: number;
-        activityType: string;
-        description?: string;
-    }) {
-        const res = await istek(`${API_BASE_URL}/profile/me/timesheets`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleJson(res, 'Efor kaydı eklenemedi.');
-    },
-
-    async deleteTimesheet(id: string) {
-        const res = await istek(`${API_BASE_URL}/profile/me/timesheets/${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-        });
-        return handleJson(res, 'Efor kaydı silinemedi.');
-    },
-
-    async submitTimesheet(id: string) {
-        const res = await istek(`${API_BASE_URL}/profile/me/timesheets/${encodeURIComponent(id)}/submit`, {
-            method: 'POST',
-        });
-        return handleJson(res, 'Efor kaydı onaya gönderilemedi.');
     },
 
     async createIndependence(data: {

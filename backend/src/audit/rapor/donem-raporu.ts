@@ -52,7 +52,7 @@ const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: Rapor
     async FAALIYET(b, p, i) {
         const { denetimler, bulgular } = await veriler(p, i);
         const efor = await p.auditTimesheet.findMany({
-            where: { date: { gte: i.bas.toISOString().slice(0, 10), lte: i.son.toISOString().slice(0, 10) } }, include: { user: { select: { displayName: true } } },
+            where: { modul: 'AUDIT', status: 'Onaylandı', date: { gte: i.bas.toISOString().slice(0, 10), lte: i.son.toISOString().slice(0, 10) } }, include: { user: { select: { displayName: true } } },
         });
         const saat = new Map<string, number>();
         for (const e of efor) saat.set(e.user?.displayName ?? 'Belirtilmedi', (saat.get(e.user?.displayName ?? 'Belirtilmedi') ?? 0) + Number(e.hours || 0));
@@ -73,6 +73,7 @@ const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: Rapor
         bulguTablosu(b, bulgular);
         if (saat.size) {
             b.baslik('Ekibin Çalışma Süresi');
+            b.paragraf('Yönetici tarafından onaylanan efor kayıtları.');
             b.tablo({
                 kolonlar: [{ ad: 'Personel', hiza: 'left' }, 'Saat', 'Pay'],
                 satirlar: [...saat].sort((x, y) => y[1] - x[1]).map(([ad, s]) => [ad, s.toLocaleString('tr-TR', { maximumFractionDigits: 1 }), yuzde(s, toplamSaat)]),

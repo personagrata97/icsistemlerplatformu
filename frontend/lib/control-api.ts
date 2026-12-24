@@ -166,11 +166,6 @@ export const controlApi = {
         return handleResponse(res);
     },
 
-    getTimesheets: async () => {
-        const res = await istek(`${API_BASE_URL}/control/timesheets`);
-        return handleResponse(res);
-    },
-
     getTrash: async () => {
         const res = await istek(`${API_BASE_URL}/control/trash`);
         return handleResponse(res);

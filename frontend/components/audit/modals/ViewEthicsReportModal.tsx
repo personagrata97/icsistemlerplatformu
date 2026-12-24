@@ -290,16 +290,6 @@ export default function ViewEthicsReportModal({
         }
     };
 
-    // Source translation map
-    const sourceMap: Record<string, string> = {
- 'Public Web': 'Açık Web',
- 'Internal Portal': 'İç Portal',
- 'E-posta': 'E-posta',
- 'Yüz Yüze': 'Yüz Yüze',
- 'Web Form': 'Web Formu',
- 'Manuel Giriş': 'Manuel Giriş',
-    };
-
     if (!isOpen || !report) return null;
 
     // Calculate SLA status
@@ -421,7 +411,7 @@ export default function ViewEthicsReportModal({
                             </div>
                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-2">
                                 <span className="text-2xs font-bold text-slate-400 block mb-1">Kaynak</span>
-                                <span className="font-bold text-slate-700 text-sm">{sourceMap[r.source] || r.source}</span>
+                                <span className="font-bold text-slate-700 text-sm">{r.source}</span>
                             </div>
                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-3">
                                 <span className="text-2xs font-bold text-slate-400 block mb-1">Tarih</span>

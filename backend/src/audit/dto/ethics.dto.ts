@@ -10,5 +10,10 @@ export class EtikBildirimDto {
     @IsOptional() @IsString({ message: 'Metin alanı geçerli değil.' }) @MaxLength(200, { message: 'Metin çok uzun.' }) name?: string;
     @ValidateIf(o => Boolean(o.email)) @IsEmail({}, { message: 'E-posta adresi geçerli değil.' }) @MaxLength(200) email?: string;
     @IsOptional() @IsString({ message: 'Metin alanı geçerli değil.' }) @MaxLength(50, { message: 'Metin çok uzun.' }) phone?: string;
-    @IsOptional() @IsString({ message: 'Metin alanı geçerli değil.' }) @MaxLength(50, { message: 'Metin çok uzun.' }) source?: string;
+}
+
+/** Etik Hat dışından gelip kurumun elle kaydettiği bildirimlerin geliş yolu */
+export const ELLE_KAYIT_KAYNAKLARI = ['Telefon', 'E-posta', 'Yüz Yüze', 'Dilekçe'];
+export class ElleEtikBildirimDto extends EtikBildirimDto {
+    @IsIn(ELLE_KAYIT_KAYNAKLARI, { message: 'Bildirimin nasıl geldiğini seçin.' }) source: string;
 }

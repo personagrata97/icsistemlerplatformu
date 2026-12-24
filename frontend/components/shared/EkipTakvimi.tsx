@@ -20,9 +20,9 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { exportRecordsToExcel } from '@/lib/export-utils';
 import type { SAYFA_SEKMELERI } from '@/lib/navigation';
 import useListe from '@/hooks/useListe';
+import { ayAdi } from '@/lib/alanlar';
 
 const TUR: Record<TakvimTuru, { ad: string; ton: CizelgeTonu }> = { GOREV: { ad: 'Görev', ton: 'gorev' }, IZIN: { ad: 'İzin', ton: 'izin' }, EGITIM: { ad: 'Eğitim', ton: 'egitim' } };
-const ayAdi = (t: string) => new Date(t).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const ayKaydir = ([yil, ay]: [number, number], fark: number): [number, number] => { const d = new Date(Date.UTC(yil, ay - 1 + fark, 1)); return [d.getUTCFullYear(), d.getUTCMonth() + 1]; };
 const buAy = (): [number, number] => [new Date().getFullYear(), new Date().getMonth() + 1];
 

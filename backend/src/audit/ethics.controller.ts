@@ -2,7 +2,7 @@ import { Controller, Get, Post, Body, Param, Headers, Request, Query, UseInterce
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
-import { EtikBildirimDto } from './dto/ethics.dto';
+import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
 import { EthicsService } from './ethics.service';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
@@ -17,6 +17,14 @@ export class EthicsController {
     @Post()
     async createReport(@Body() body: EtikBildirimDto) {
         const { trackingCode, status } = await this.ethicsService.createReport(body);
+        return { trackingCode, status };
+    }
+
+    /** Telefonla, dilekçeyle ya da yüz yüze gelen bildirimin kaydı; kaynağı yalnızca buradan seçilebilir. */
+    @Post('manual')
+    @RequirePermissions('ETHICS:VIEW_ALL', 'ETHICS:INVESTIGATE')
+    async elleKaydet(@Body() body: ElleEtikBildirimDto, @Request() req: any) {
+        const { trackingCode, status } = await this.ethicsService.elleKaydet(body, req.user);
         return { trackingCode, status };
     }
 

@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { EFOR, GUNLUK_SAAT } from '../ekip/efor.dto';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { etkinYetkili } from '../auth/permission.util';
 import { ENGELLI_BEYAN_DURUMLARI, gorulebilirDenetim } from './audit-access.util';
@@ -26,16 +27,19 @@ const KISI = { id: true, displayName: true, title: true, department: true, email
 export class AuditTeamService {
     constructor(private prisma: PrismaService, private auditLogService: AuditLogService) { }
 
+    /** Gerçekleşen gün elle yazılmaz; kişinin bu denetime yazdığı ve onaylanan efordan hesaplanır. */
     async ekip(auditId: string, user: any) {
         await this.gorulebilir(auditId, user);
-        const members = await this.prisma.auditTeamMember.findMany({
-            where: { auditId, aktif: true }, include: { user: { select: KISI } }, orderBy: { atanmaTarihi: 'asc' },
-        });
+        const [uyeler, eforlar] = await Promise.all([
+            this.prisma.auditTeamMember.findMany({ where: { auditId, aktif: true }, include: { user: { select: KISI } }, orderBy: { atanmaTarihi: 'asc' } }),
+            this.prisma.auditTimesheet.groupBy({ by: ['userId'], where: { auditId, status: EFOR.ONAYLI }, _sum: { hours: true } }),
+        ]);
+        const members = uyeler.map(u => ({ ...u, gerceklesenGun: Math.round(Number(eforlar.find(e => e.userId === u.userId)?._sum.hours ?? 0) / GUNLUK_SAAT * 10) / 10 }));
         return {
             members,
             totalMembers: members.length,
             totalPlannedDays: members.reduce((t, m) => t + m.planlananGun, 0),
-            totalActualDays: members.reduce((t, m) => t + m.gerceklesenGun, 0),
+            totalActualDays: Math.round(members.reduce((t, m) => t + m.gerceklesenGun, 0) * 10) / 10,
         };
     }
 
@@ -60,7 +64,7 @@ export class AuditTeamService {
         return uye;
     }
 
-    async guncelle(auditId: string, memberId: string, data: { rol?: EkipRolu; planlananGun?: number; gerceklesenGun?: number }, user: any) {
+    async guncelle(auditId: string, memberId: string, data: { rol?: EkipRolu; planlananGun?: number }, user: any) {
         const denetim = await this.degistirilebilir(auditId, user);
         const uye = await this.uye(auditId, memberId);
         const rol = data.rol ?? (uye.rol as EkipRolu);
@@ -72,7 +76,7 @@ export class AuditTeamService {
         const sonuc = await this.prisma.$transaction(async tx => {
             if (rol === EKIP_ROLU.GOZETIM && rol !== uye.rol) await tx.audit.update({ where: { id: auditId }, data: { supervisorId: uye.userId, supervisor: null } });
             return tx.auditTeamMember.update({
-                where: { id: memberId }, data: { rol, planlananGun: data.planlananGun, gerceklesenGun: data.gerceklesenGun }, include: { user: { select: KISI } },
+                where: { id: memberId }, data: { rol, planlananGun: data.planlananGun }, include: { user: { select: KISI } },
             });
         });
         await this.kaydet(denetim, 'Denetim ekibi güncellendi', `${uye.user.displayName} (${EKIP_ROLU_ADI[rol]})`);

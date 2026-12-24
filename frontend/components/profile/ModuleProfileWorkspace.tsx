@@ -29,7 +29,7 @@ import {
     ProfileTrackingTab,
 } from './ProfileOverviewAndWorkTab';
 import { ProfileLeavesTab, ProfileTrainingTab } from './ProfileLeavesAndTrainingTab';
-import { ProfileTimesheetTab } from './ProfileTimesheetTab';
+import EforSekmesi from './EforSekmesi';
 import { ProfileCvSecurityTab } from './ProfileCvSecurityTab';
 import useUrlTab from '@/hooks/useUrlTab';
 
@@ -102,7 +102,7 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
         { id: 'overview', label: 'Genel Bakış', icon: LayoutDashboard },
         { id: 'tasks', label: 'Görevlerim', icon: Briefcase, badge: workspace.moduleData.tasks.length || undefined },
         { id: 'tracking', label: MODULE_TRACKING_LABELS[module], icon: AlertTriangle, badge: workspace.moduleData.findings.length || undefined },
-        { id: 'timesheet', label: module === 'audit' || module === 'control' ? 'Efor ve Takvimim' : 'Takvimim', icon: Clock },
+        ...(module === 'audit' || module === 'control' ? [{ id: 'timesheet', label: 'Efor', icon: Clock }] : []),
         ...(module === 'portal' ? [] : [{ id: 'leaves', label: 'İzinler', icon: Calendar }]),
         { id: 'training', label: 'Eğitimlerim', icon: GraduationCap },
         { id: 'cv', label: module === 'audit' || module === 'control' ? 'Özgeçmiş ve Bağımsızlık' : 'Özgeçmişim', icon: FileText },
@@ -186,7 +186,7 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
             {activeTab === 'overview' && <ProfileOverviewTab workspace={workspace} />}
             {activeTab === 'tasks' && <ProfileTasksTab workspace={workspace} />}
             {activeTab === 'tracking' && <ProfileTrackingTab workspace={workspace} />}
-            {activeTab === 'timesheet' && <ProfileTimesheetTab workspace={workspace} onRefresh={() => loadWorkspace(false)} />}
+            {activeTab === 'timesheet' && (module === 'audit' || module === 'control') && <EforSekmesi modul={module} />}
             {activeTab === 'leaves' && module !== 'portal' && (
                 <ProfileLeavesTab
                     workspace={workspace}

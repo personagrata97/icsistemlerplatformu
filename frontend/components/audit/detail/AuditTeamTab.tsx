@@ -42,7 +42,7 @@ const ROLLER = [
     { value: 'GOZETIM', label: 'Gözetim Sorumlusu', renk: 'success' },
 ] as const;
 const rolu = (rol: string) => ROLLER.find(r => r.value === rol) ?? ROLLER[1];
-const BOS = { userId: '', rol: 'EKIP_UYESI', planlananGun: '', gerceklesenGun: '' };
+const BOS = { userId: '', rol: 'EKIP_UYESI', planlananGun: '' };
 
 export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebilir }: AuditTeamTabProps) {
     const { showToast } = useToast();
@@ -56,10 +56,10 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
     const duzenlenen = acik && acik !== 'yeni' ? acik : null;
     const dolu = (rol: string) => uyeler.some(u => u.rol === rol && u.id !== duzenlenen?.id);
     const planlanan = uyeler.reduce((t, u) => t + u.planlananGun, 0);
-    const gerceklesen = uyeler.reduce((t, u) => t + u.gerceklesenGun, 0);
+    const gerceklesen = Math.round(uyeler.reduce((t, u) => t + u.gerceklesenGun, 0) * 10) / 10;
 
     const ac = (uye?: EkipUyesi) => {
-        setForm(uye ? { userId: uye.userId, rol: uye.rol, planlananGun: String(uye.planlananGun), gerceklesenGun: String(uye.gerceklesenGun) } : BOS);
+        setForm(uye ? { userId: uye.userId, rol: uye.rol, planlananGun: String(uye.planlananGun) } : BOS);
         setAcik(uye ?? 'yeni');
     };
 
@@ -80,7 +80,7 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
 
     const kaydet = () => (duzenlenen
         ? yap(() => auditApi.updateTeamMemberRole(auditId, duzenlenen.id, {
-            rol: form.rol, planlananGun: Number(form.planlananGun) || 0, gerceklesenGun: Number(form.gerceklesenGun) || 0,
+            rol: form.rol, planlananGun: Number(form.planlananGun) || 0,
         }), 'Ekip üyesi güncellendi.')
         : yap(() => cakisma.calistir(kabul => auditApi.assignTeamMember(auditId, {
             userId: form.userId, rol: form.rol, planlananGun: Number(form.planlananGun) || 0, allowCapacityOverlap: kabul.allowCapacityOverlap,
@@ -90,7 +90,7 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
         { key: 'user', header: 'Ad Soyad', align: 'left', render: u => <PersonCell name={u.user.displayName || 'Kullanıcı'} title={u.user.title || undefined} className="!w-auto" /> },
         { key: 'rol', header: 'Ekip Rolü', sortable: true, render: u => <Badge variant={rolu(u.rol).renk} size="sm">{rolu(u.rol).label}</Badge> },
         { key: 'planlananGun', header: 'Planlanan Gün', type: 'number', align: 'center', sortable: true },
-        { key: 'gerceklesenGun', header: 'Gerçekleşen Gün', type: 'number', align: 'center', sortable: true },
+        { key: 'gerceklesenGun', header: 'Gerçekleşen Gün', infoTooltip: 'Onaylanan efordan hesaplanır; 8 saat bir gün sayılır.', sortable: true, render: u => u.gerceklesenGun.toLocaleString('tr-TR') },
         { key: 'atanmaTarihi', header: 'Görevlendirme', type: 'date', sortable: true },
         ...(duzenlenebilir ? [{
             key: 'actions', render: (u: EkipUyesi) => (
@@ -108,7 +108,7 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
         <>
             <DataTable
                 title="Denetim Ekibi"
-                description={uyeler.length ? `${uyeler.length} kişi, ${planlanan} gün planlandı, ${gerceklesen} gün gerçekleşti` : 'Denetimde görevli kişiler ve gün sayıları'}
+                description={uyeler.length ? `${uyeler.length} kişi, ${planlanan} gün planlandı, ${gerceklesen.toLocaleString('tr-TR')} gün gerçekleşti` : 'Denetimde görevli kişiler ve gün sayıları'}
                 icon={Users}
                 rightElement={duzenlenebilir ? <Button size="sm" onClick={() => ac()} leftIcon={<Plus size={16} />}>Ekip Üyesi Ekle</Button> : undefined}
                 rowKey="id"
@@ -137,10 +137,7 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
                         disabled={duzenlenen?.rol === 'GOZETIM' || (!!duzenlenen && duzenlenen.userId === user?.id)}
                         options={ROLLER.map(r => ({ value: r.value, label: r.label, ...(r.value !== 'EKIP_UYESI' && dolu(r.value) ? { disabled: true, subtitle: 'Bu görevde başka biri var' } : {}) }))}
                     />
-                    <div className="grid grid-cols-2 gap-4">
-                        <FormInput label="Planlanan Gün" type="number" min={0} value={form.planlananGun} onChange={e => setForm(f => ({ ...f, planlananGun: e.target.value }))} />
-                        {duzenlenen && <FormInput label="Gerçekleşen Gün" type="number" min={0} value={form.gerceklesenGun} onChange={e => setForm(f => ({ ...f, gerceklesenGun: e.target.value }))} />}
-                    </div>
+                    <FormInput label="Planlanan Gün" type="number" min={0} value={form.planlananGun} onChange={e => setForm(f => ({ ...f, planlananGun: e.target.value }))} />
                     {!duzenlenen && <p className="text-xs text-slate-500">Eklenen kişiye bildirim gider ve bu denetim için bağımsızlık beyanı istenir.</p>}
                 </div>
             </Modal>

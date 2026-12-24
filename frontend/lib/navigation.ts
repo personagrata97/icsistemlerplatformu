@@ -58,7 +58,7 @@ const geriDonusum = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'Geri Dönüşüm 
 const bildirimler = (yetki?: YetkiKodu[]): SayfaTanimi => ({ ad: 'Bildirimler', simge: Bell, aciklama: 'Size gelen bildirimler', yetki });
 const ekipSayfalari = (kok: string, yetkinlik: string, egitim: string, yetkiler: { sure?: YetkiKodu[]; beyan?: YetkiKodu[] } = {}): Record<string, SayfaTanimi> => ({
     [`${kok}/calendar`]: { ad: 'Ekip Takvimi', simge: Calendar, aciklama: 'İzinler, eğitimler ve görevler' },
-    [`${kok}/timesheet`]: { ad: 'Efor ve Zaman İzleme', simge: Clock, aciklama: 'Kişilerin çalıştığı süreler ve izinleri', yetki: yetkiler.sure },
+    [`${kok}/timesheet`]: { ad: 'Ekip Eforu', simge: Clock, aciklama: 'Kişilerin çalışma süreleri ve onayları', yetki: yetkiler.sure },
     [yetkinlik]: { ad: 'Yetkinlik Matrisi', simge: Shield, aciklama: 'Kişilerin yetkinlik düzeyleri' },
     [egitim]: { ad: 'Mesleki Eğitim', simge: Award, aciklama: 'Eğitimler, sertifikalar ve eğitim saatleri' },
     [`${kok}/independence`]: { ad: 'Bağımsızlık Beyanları', simge: ShieldCheck, aciklama: 'Bağımsızlık ve çıkar çatışması beyanları', yetki: yetkiler.beyan },
@@ -114,11 +114,9 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ],
             },
             {
-                ad: 'Etik ve İhbar',
+                ad: 'Etik',
                 ogeler: [
-                    { href: '/audit/ethics', ad: 'Gelen Bildirimler', simge: Inbox, aciklama: 'Etik bildirimler ve inceleme durumları', yetki: ETIK },
-                    { href: '/audit/ethics/reports', ad: 'Etik Raporları', simge: FileBarChart, aciklama: 'Bildirimlerin durumu, önceliği ve konusu', yetki: ['ETHICS:VIEW_ALL'] },
-                    { href: '/ethics', ad: 'Bildirim Yap', simge: Send, aciklama: 'Etik ihlal bildirim formu' },
+                    { href: '/audit/ethics', ad: 'Etik Bildirimler', simge: Inbox, aciklama: 'Gelen ihbarlar ve inceleme durumları', yetki: ETIK },
                 ],
             },
         ],
@@ -132,7 +130,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/control/logs': islemKayitlari('CONTROL:LOG_VIEW'),
             '/control/trash': geriDonusum('CONTROL:DELETE'),
             '/control/notifications': bildirimler(),
-            ...ekipSayfalari('/control/staff', '/control/skills', '/control/training'),
+            ...ekipSayfalari('/control/staff', '/control/skills', '/control/training', { sure: ['CONTROL:STAFF_MANAGE'] }),
         },
         menu: [
             ortak('control', 'Kontroller, testler ve açık eksiklikler', 'Görevleriniz, testleriniz, izinleriniz ve özgeçmişiniz', [

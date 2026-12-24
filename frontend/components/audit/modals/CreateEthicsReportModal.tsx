@@ -24,23 +24,23 @@ export default function CreateEthicsReportModal({
     const [successData, setSuccessData] = useState<{ trackingCode?: string } | null>(null);
     const [formData, setFormData] = useState({
         type: ETHICS_CATEGORIES[0].value,
-        source: 'E-posta',
+        source: '',
         priority: 'Orta' as const,
         description: '',
         name: '',
         email: '',
-        anonymous: false
+        phone: '',
     });
 
     const handleClose = () => {
         setFormData({
             type: ETHICS_CATEGORIES[0].value,
-            source: 'E-posta',
+            source: '',
             priority: 'Orta' as const,
             description: '',
             name: '',
             email: '',
-            anonymous: false
+            phone: '',
         });
         setSelectedFiles([]);
         setSuccessData(null);
@@ -74,7 +74,7 @@ export default function CreateEthicsReportModal({
             size="lg"
             footer={successData
                 ? <ModalFooter onCancel={handleClose} />
-                : <ModalFooter onCancel={handleClose} submitText="Kaydet" onSubmit={handleSave} loading={loading} disabled={!formData.description} />
+                : <ModalFooter onCancel={handleClose} submitText="Kaydet" onSubmit={handleSave} loading={loading} disabled={!formData.description.trim() || !formData.source} />
             }
         >
             {successData ? (
@@ -101,21 +101,21 @@ export default function CreateEthicsReportModal({
                 <div className="space-y-5">
                     <div className="grid grid-cols-2 gap-4">
                         <CustomSelect
-                            label="Kategori *"
+                            label="Konu" required
                             value={formData.type}
                             onChange={(v) => setFormData({ ...formData, type: v as string })}
                             options={ETHICS_CATEGORIES}
                         />
                         <div className="grid grid-cols-2 gap-3">
                             <CustomSelect
-                                label="Kaynak"
+                                label="Geliş Yolu" required placeholder="Seçin"
                                 value={formData.source}
                                 onChange={(val) => setFormData({ ...formData, source: val as string })}
                                 options={[
                                     { value: 'E-posta', label: 'E-posta' },
                                     { value: 'Telefon', label: 'Telefon' },
                                     { value: 'Yüz Yüze', label: 'Yüz Yüze' },
-                                    { value: 'Dilekce', label: 'Dilekçe / Mektup' }
+                                    { value: 'Dilekçe', label: 'Dilekçe' }
                                 ]}
                             />
                             <CustomSelect
@@ -132,38 +132,27 @@ export default function CreateEthicsReportModal({
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <FormInput
-                            label="Bildiren Ad-Soyad"
-                            value={formData.name}
-                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                            placeholder="Belirtilmedi (Anonim)"
-                        />
-                        <FormInput
-                            label="İrtibat Bilgisi"
-                            value={formData.email}
-                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                            placeholder="E-posta veya Telefon"
-                        />
-                    </div>
+                    <FormInput label="Bildiren Kişi" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="Boş bırakılırsa isimsiz kaydedilir" />
+                    {formData.name.trim() && (
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <FormInput label="E-posta" type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+                            <FormInput label="Telefon" type="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
+                        </div>
+                    )}
 
                     <FormTextarea
-                        label="Bildirim Detayı"
+                        label="Bildirimin İçeriği"
                         required
                         rows={4}
                         value={formData.description}
                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                        placeholder="Bildirim detaylarını buraya girin..."
                     />
 
-                    <div className="space-y-1">
-                        <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Kanıt / Ek Dosyalar</label>
-                        <FileUpload
+                    <FileUpload label="Ekler"
                             onFileSelect={(files) => setSelectedFiles(Array.from(files || []))}
-                            maxSizeMB={20}
+                            maxSizeMB={5}
                             accept=".pdf,.doc,.docx,.jpg,.png,.jpeg,.xlsx"
                         />
-                    </div>
                 </div>
             )}
         </Modal>

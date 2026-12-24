@@ -8,8 +8,6 @@ import { ETHICS_CATEGORIES, formatDateTime } from '@/lib/audit-utils';
 import { getRiskDotColor, normalizeRiskLevel } from '@/lib/risk-colors';
 import { Send, AlertTriangle, Shield, CheckCircle, Search, MessageSquare, History, Lock, UserCheck, Copy, Check, Info, X, Paperclip } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import { usePathname } from 'next/navigation';
-import { BackButton } from '@/components/ui/BackButton';
 
 import { auditApi } from '@/lib/audit-api';
 import ProcessTimeline from '@/components/ui/ProcessTimeline';
@@ -50,8 +48,6 @@ const AnonymousModal = ({ isOpen, onConfirm, onCancel }: { isOpen: boolean, onCo
 
 export default function PublicEthicsPortalPage() {
     const { showToast } = useToast();
-    const pathname = usePathname();
-    const showBackButton = pathname?.includes('/audit');
 
     const [mode, setMode] = useState<PortalMode>('landing');
     const [trackingResult, setTrackingResult] = useState<string | null>(null);
@@ -127,7 +123,6 @@ export default function PublicEthicsPortalPage() {
                 name: data.anonymous ? undefined : data.name,
                 email: data.anonymous ? undefined : data.email,
                 phone: data.anonymous ? undefined : data.phone,
-                source: showBackButton ? 'Internal Portal' : 'Public Web'
             };
 
             const res = await auditApi.createEthicsReport(payload);
@@ -223,11 +218,6 @@ export default function PublicEthicsPortalPage() {
     if (mode === 'landing') {
         return (
             <div className="max-w-4xl mx-auto py-10 px-6 font-poppins relative">
-                {showBackButton && (
-                    <div className="absolute top-6 left-6 z-10">
-                        <BackButton href="/audit/ethics" />
-                    </div>
-                )}
                 <div className="text-center mb-10 space-y-3">
                     <div className="inline-flex p-3.5 bg-primary/10 text-primary rounded-2xl shadow-sm mb-1 mt-2">
                         <Shield size={32} strokeWidth={1.75} />
@@ -452,11 +442,6 @@ export default function PublicEthicsPortalPage() {
     if (mode === 'query') {
         return (
             <div className="min-h-screen bg-slate-50 font-poppins pb-20 text-center relative">
-                {showBackButton && (
-                    <div className="absolute top-6 left-6 z-10">
-                        <BackButton href="/audit/ethics" />
-                    </div>
-                )}
                 <div className="max-w-4xl mx-auto px-6 pt-8">
                     <EthicsPageHeader
                         title="DURUM SORGULA"

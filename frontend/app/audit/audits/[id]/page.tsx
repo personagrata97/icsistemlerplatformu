@@ -40,7 +40,7 @@ import AuditAttachmentsTab from '@/components/audit/detail/AuditAttachmentsTab';
 import AuditTeamTab, { type EkipUyesi } from '@/components/audit/detail/AuditTeamTab';
 import type { IslemKaydi } from '@/lib/logs-api';
 import AuditHistoryTab from '@/components/audit/detail/AuditHistoryTab';
-import AuditTimesheetTab from '@/components/audit/detail/AuditTimesheetTab';
+import DenetimEforu from '@/components/audit/detail/DenetimEforu';
 import AuditIletisimTab from '@/components/audit/detail/AuditIletisimTab';
 import AuditPlanningTab from '@/components/audit/detail/AuditPlanningTab';
 import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
@@ -443,9 +443,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     {effectiveTab === 'team' && (
                         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <AuditTeamTab auditId={id} uyeler={ekip} duzenlenebilir={!!akis?.ekipDuzenlenebilir} onDegisti={() => loadData(false)} />
-                            <div className="border-t border-slate-200 mt-2 pt-6">
-                                <AuditTimesheetTab auditId={id as string} />
-                            </div>
+                            <DenetimEforu denetim={{ id: auditData.id, auditCode: auditData.auditCode, title: auditData.title }} />
                         </div>
                     )}
 

@@ -9,7 +9,7 @@ import { NotificationService } from '../common/notification/notification.service
 import { Prisma } from '@prisma/client';
 import { sifrele, sifreCoz, sifreliMi, SIFRE_COZULEMEDI } from '../common/field-crypto';
 import { kayitNo, TAKIP_KODU_BICIMI, takipKoduOzeti, takipKoduUret } from './ethics-code.util';
-import { EtikBildirimDto } from './dto/ethics.dto';
+import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { yetkiliMi } from '../auth/permission.util';
 import { aramaKosulu } from '../common/arama';
@@ -118,8 +118,13 @@ export class EthicsService implements OnModuleInit {
         }
     }
 
-    async createReport(data: EtikBildirimDto) {
-        const anonymous = data.anonymous ?? true;
+    /** Etik Hat formundan gelen bildirim; form girişsiz olduğu için kaynağını gönderen belirleyemez. */
+    createReport = (data: EtikBildirimDto) => this.bildirimAc(data, data.anonymous ?? true, 'Etik Hat', 'ANONYMOUS');
+
+    /** Adı yazılmayan bildirim isimsiz sayılır. */
+    elleKaydet = ({ source, ...data }: ElleEtikBildirimDto, user: any) => this.bildirimAc(data, !data.name?.trim(), source, user.displayName || user.username);
+
+    private async bildirimAc(data: EtikBildirimDto, anonymous: boolean, source: string, kaydeden: string) {
         let bildirim: { id: string; recordNo: string | null; status: string; trackingCode: string };
         try {
             bildirim = await this.bildirimYaz({
@@ -131,7 +136,7 @@ export class EthicsService implements OnModuleInit {
                 phone: anonymous ? null : data.phone,
                 description: data.description,
                 priority: data.priority || 'Orta',
-                source: data.source || 'Web Form',
+                source,
             });
         } catch (error: any) {
             // Bildirimin içeriği sunucu günlüğüne yazılmaz.
@@ -140,7 +145,7 @@ export class EthicsService implements OnModuleInit {
         }
 
         await this.prisma.auditLog.create({
-            data: { action: 'ETHICS_SUBMITTED', details: 'Etik bildirim sisteme kaydedildi.', user: 'ANONYMOUS', targetType: 'ETHICS', targetId: bildirim.id },
+            data: { action: 'ETHICS_SUBMITTED', details: `Etik bildirim kaydedildi. Geliş yolu: ${source}.`, user: kaydeden, targetType: 'ETHICS', targetId: bildirim.id },
         });
         try {
             await this.emailService.notifyEthicsCommittee();
@@ -276,7 +281,7 @@ export class EthicsService implements OnModuleInit {
                 date: r.created_at.toLocaleDateString('tr-TR'),
                 status: r.status,
                 priority: r.priority,
-                source: r.source || 'Web Form',
+                source: r.source || 'Etik Hat',
                 slaDeadline: r.slaDeadline,
                 assignee: r.assignee?.displayName || 'Atanmadı'
             }))

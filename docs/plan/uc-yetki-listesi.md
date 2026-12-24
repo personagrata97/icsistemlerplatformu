@@ -25,7 +25,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/staff/experience/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | DELETE /audit/staff/promotion/:id | AUDIT:STAFF_MANAGE |  |
 | DELETE /audit/staff/training/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
-| DELETE /audit/timesheets/:id | AUDIT:EDIT |  |
 | DELETE /audit/trash/audits/:id/permanent | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/trash/empty | AUDIT:DELETE_APPROVE |  |
 | DELETE /audit/trash/findings/:id/permanent | AUDIT:DELETE_APPROVE |  |
@@ -42,12 +41,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /profile/me/certificates/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/education/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/experiences/:id | Oturum yeterli | Evet |
-| DELETE /profile/me/timesheets/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/trainings/:id | Oturum yeterli | Evet |
 | DELETE /risk/balance-sheets/:id | RISK:DELETE |  |
 | DELETE /risk/liquidity/:id | RISK:DELETE |  |
 | DELETE /risk/scenarios/:kod | RISK:LIMIT_EDIT |  |
 | DELETE /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |
+| DELETE /timesheets/:id | AUDIT:VIEW veya CONTROL:VIEW |  |
 | GET /admin/permissions | ADMIN:ROLE_MANAGE |  |
 | GET /admin/roles | ADMIN:ROLE_MANAGE veya ADMIN:USER_MANAGE |  |
 | GET /admin/roles/deleted | ADMIN:ROLE_MANAGE |  |
@@ -140,12 +139,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/team/:id/skills | AUDIT:VIEW |  |
 | GET /audit/team/calendar | AUDIT:VIEW |  |
 | GET /audit/team/skills | AUDIT:VIEW |  |
-| GET /audit/timesheets | AUDIT:VIEW |  |
-| GET /audit/timesheets/audit/:auditId | AUDIT:VIEW |  |
-| GET /audit/timesheets/audit/:auditId/summary | AUDIT:VIEW |  |
-| GET /audit/timesheets/pending-approvals | AUDIT:STAFF_MANAGE |  |
-| GET /audit/timesheets/staff-summary | AUDIT:STAFF_MANAGE |  |
-| GET /audit/timesheets/stats | AUDIT:VIEW |  |
 | GET /audit/trash/audits | AUDIT:DELETE_APPROVE |  |
 | GET /audit/trash/findings | AUDIT:DELETE_APPROVE |  |
 | GET /audit/units | AUDIT:VIEW |  |
@@ -169,7 +162,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /control/team/calendar | CONTROL:VIEW |  |
 | GET /control/team/skills | CONTROL:VIEW |  |
 | GET /control/tests | CONTROL:VIEW |  |
-| GET /control/timesheets | CONTROL:VIEW |  |
 | GET /control/trash | CONTROL:DELETE |  |
 | GET /documents | DOCUMENT:VIEW |  |
 | GET /documents/:id | DOCUMENT:VIEW |  |
@@ -239,6 +231,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /secure-files/workpapers/:auditId/:filename | AUDIT:VIEW |  |
 | GET /takvim/is-gunu | Oturum yeterli |  |
 | GET /takvim/tatiller | ADMIN:PARAM_EDIT |  |
+| GET /timesheets | AUDIT:VIEW veya CONTROL:VIEW |  |
+| GET /timesheets/audit/:auditId | AUDIT:VIEW |  |
+| GET /timesheets/team | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE |  |
 | PATCH /admin/roles/:id/permissions | ADMIN:ROLE_MANAGE |  |
 | PATCH /admin/users/:id/roles | ADMIN:USER_MANAGE |  |
 | PATCH /audit/kvkk/data-subject-requests/:id | ADMIN:PARAM_EDIT |  |
@@ -276,6 +271,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/ethics/:id/message | ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/:id/notes | ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/:id/status | ETHICS:INVESTIGATE |  |
+| POST /audit/ethics/manual | ETHICS:VIEW_ALL veya ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/query/evidence | Herkese açık |  |
 | POST /audit/ethics/query/message | Herkese açık |  |
 | POST /audit/extension-requests | AUDIT:EDIT |  |
@@ -328,10 +324,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/staff/trainings/batch/:batchId/cancel | AUDIT:STAFF_MANAGE |  |
 | POST /audit/staff/trainings/bulk | AUDIT:STAFF_MANAGE |  |
 | POST /audit/staff/upload-photo | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
-| POST /audit/timesheets | AUDIT:EDIT |  |
-| POST /audit/timesheets/approve | AUDIT:STAFF_MANAGE |  |
-| POST /audit/timesheets/reject/:id | AUDIT:STAFF_MANAGE |  |
-| POST /audit/timesheets/submit-for-approval | AUDIT:EDIT |  |
 | POST /audit/trash/audits/:id/restore | AUDIT:DELETE_APPROVE |  |
 | POST /audit/trash/findings/:id/restore | AUDIT:DELETE_APPROVE |  |
 | POST /audit/units | AUDIT:UNIVERSE_MANAGE |  |
@@ -387,8 +379,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /profile/me/education | Oturum yeterli | Evet |
 | POST /profile/me/experiences | Oturum yeterli | Evet |
 | POST /profile/me/independence | Oturum yeterli | Evet |
-| POST /profile/me/timesheets | Oturum yeterli | Evet |
-| POST /profile/me/timesheets/:id/submit | Oturum yeterli | Evet |
 | POST /profile/me/trainings | Oturum yeterli | Evet |
 | POST /risk/balance-sheets | RISK:DATA_UPLOAD |  |
 | POST /risk/import | RISK:DATA_UPLOAD |  |
@@ -416,6 +406,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /sanction/screening/portfolio | SANCTION:SCREEN |  |
 | POST /takvim/tatiller | ADMIN:PARAM_EDIT |  |
 | POST /takvim/tatiller/onay/:yil | ADMIN:PARAM_EDIT |  |
+| POST /timesheets | AUDIT:VIEW veya CONTROL:VIEW |  |
+| POST /timesheets/submit | AUDIT:VIEW veya CONTROL:VIEW |  |
 | PUT /alerts/actions/:id/status | RISK:ALERT_CLOSE |  |
 | PUT /audit/:auditId/communications/:id | AUDIT:EDIT |  |
 | PUT /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
@@ -448,7 +440,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/staff/promotion/:id | AUDIT:STAFF_MANAGE |  |
 | PUT /audit/staff/training/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | PUT /audit/team/:id/skills | AUDIT:STAFF_MANAGE |  |
-| PUT /audit/timesheets/:id | AUDIT:EDIT |  |
 | PUT /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/workpaper-templates/:id | AUDIT:QUALITY_MANAGE |  |
 | PUT /audit/workpapers/:id/file | AUDIT:EDIT |  |
@@ -474,3 +465,5 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /risk/team/:id | RISK:STAFF_MANAGE |  |
 | PUT /risk/team/:id/status | RISK:STAFF_MANAGE |  |
 | PUT /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |
+| PUT /timesheets/:id | AUDIT:VIEW veya CONTROL:VIEW |  |
+| PUT /timesheets/team/decision | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE |  |

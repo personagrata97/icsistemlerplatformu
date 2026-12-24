@@ -413,7 +413,7 @@ export default function DataTable<T>({
             default:
                 const textVal = String(val);
                 return (
-                    <OverflowTooltip content={textVal} className={`${col.key === baslikSutunu ? 'cell-title' : ''} max-w-[200px] text-left inline-block`}>
+                    <OverflowTooltip content={textVal} className={`${col.key === baslikSutunu ? 'cell-title' : ''} max-w-[200px] text-left inline-block align-middle`}>
                         {highlightText(textVal)}
                     </OverflowTooltip>
                 );

@@ -18,6 +18,7 @@ import StatCard from '@/components/ui/StatCard';
 import LoadingState from '@/components/ui/LoadingState';
 import TableActions from '@/components/ui/TableActions';
 import PageToolbar from '@/components/ui/PageToolbar';
+import CodeBadge from '@/components/ui/CodeBadge';
 import PersonCell from '@/components/ui/PersonCell';
 import useUrlTab from '@/hooks/useUrlTab';
 
@@ -56,15 +57,6 @@ const TYPE_MAP: Record<string, string> = {
  'Yolsuzluk': 'Yolsuzluk',
  'Mevzuat': 'Mevzuat İhlali',
  'Genel Sikayet': 'Genel Şikayet'
-};
-
-const SOURCE_MAP: Record<string, string> = {
- 'Public Web': 'Açık Web',
- 'Internal Portal': 'İç Portal',
- 'E-posta': 'E-posta',
- 'Yüz Yüze': 'Yüz Yüze',
- 'Web Form': 'Web Formu',
- 'Manuel Giriş': 'Manuel Giriş',
 };
 
 function EthicsPageContent() {
@@ -125,10 +117,7 @@ function EthicsPageContent() {
 
     const handleAddReport = async (data: any, files: File[]) => {
         try {
-            const report = await auditApi.createEthicsReport({
-                ...data,
-                source: data.source || 'Manuel Giriş'
-            });
+            const report = await auditApi.elleEtikBildirim(data);
 
             if (files && files.length > 0 && report.trackingCode) {
                 // Upload files one by one
@@ -255,7 +244,7 @@ function EthicsPageContent() {
                                 'Kayıt No': item.recordNo || '-',
                                 'Başlık': item.title || '-',
                                 'Tür': TYPE_MAP[item.type] || item.type || '-',
-                                'Kaynak': SOURCE_MAP[item.source] || item.source || '-',
+                                'Geliş Yolu': item.source || '-',
                                 'Öncelik': item.priority || '-',
                                 'Durum': item.status || '-',
                                 'Sorumlu Müfettiş': item.assignee?.displayName || 'Atanmadı',
@@ -272,29 +261,22 @@ function EthicsPageContent() {
                         columns={[
                             {
                                 key: 'type',
-                                header: 'Bildirim Konusu',
+                                header: 'Konu',
+                                align: 'left',
                                 sortable: true,
                                 render: (item: any) => (
-                                    <div className="flex items-center gap-3">
-                                        <div className="p-2 bg-primary/5 text-primary rounded-lg shrink-0">
-                                            <MessageSquare size={16} />
-                                        </div>
-                                        <div className="flex flex-col">
-                                            <span className="text-slate-900 font-semibold line-clamp-1">{TYPE_MAP[item.type] || item.type}</span>
-                                            <span className="text-2xs text-slate-400 tabular-nums tracking-tighter uppercase">{item.recordNo || '-'}</span>
-                                        </div>
+                                    <div className="flex flex-col items-start gap-1">
+                                        <span className="font-semibold text-slate-900">{TYPE_MAP[item.type] || item.type}</span>
+                                        <CodeBadge code={item.recordNo} size="sm" />
                                     </div>
                                 )
                             },
                             {
                                 key: 'source',
-                                header: 'Kaynak',
+                                header: 'Geliş Yolu',
                                 sortable: true,
                                 width: '150px',
-                                render: (item: any) => {
-                                    const srcName = item.source || 'Web Form';
-                                    return <span className="text-slate-600 font-medium">{SOURCE_MAP[srcName] || srcName}</span>;
-                                }
+                                render: (item: any) => item.source || '-'
                             },
                             {
                                 key: 'date',
@@ -329,7 +311,7 @@ function EthicsPageContent() {
                                 sortable: true,
                                 width: '180px',
                                 render: (item: any) => (
-                                    <PersonCell name={item.assignee?.displayName || 'Atama Bekliyor'} className="!w-auto text-xs" />
+                                    item.assignee ? <PersonCell name={item.assignee.displayName} size="sm" /> : <span className="text-slate-400">Atanmadı</span>
                                 )
                             },
                             {

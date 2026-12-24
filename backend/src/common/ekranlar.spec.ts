@@ -46,7 +46,6 @@ describe('Ekran adları', () => {
         const yetki = (y: string) => sayfaYetkisi(modulBul(y), y);
         expect(yetki('/audit/staff/skills')).toEqual(['AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE']);
         expect(yetki('/audit/staff/timesheet')).toEqual(['AUDIT:STAFF_MANAGE']);
-        expect(yetki('/audit/ethics/reports')).toEqual(['ETHICS:VIEW_ALL']);
         expect(yetki('/audit/logs')).toEqual(['AUDIT:LOG_VIEW']);
         expect(yetki('/audit/findings/abc')).toEqual(['AUDIT:VIEW']);
         expect(yetki('/audit/trash')).toEqual(['AUDIT:DELETE_APPROVE']);

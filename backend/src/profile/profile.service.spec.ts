@@ -60,11 +60,6 @@ describe('ProfileService', () => {
                 findFirst: jest.fn(),
                 update: jest.fn(),
             },
-            auditTimesheet: {
-                create: jest.fn(),
-                findFirst: jest.fn(),
-                delete: jest.fn(),
-            },
         };
         auditLogService = { createLog: jest.fn().mockResolvedValue(undefined) };
         notificationService = { create: jest.fn().mockResolvedValue(undefined) };
@@ -96,10 +91,5 @@ describe('ProfileService', () => {
 
     it('oturum kimliği olmadan workspace erişimini reddeder', async () => {
         await expect(service.getWorkspace({}, 'audit')).rejects.toThrow(ForbiddenException);
-    });
-
-    it('onaylanmış efor kaydının silinmesini engeller', async () => {
-        prisma.auditTimesheet.findFirst.mockResolvedValue({ id: 'ts-1', userId: 'user-1', status: 'Onaylandı' });
-        await expect(service.deleteMyTimesheet({ id: 'user-1' }, 'ts-1')).rejects.toThrow(BadRequestException);
     });
 });

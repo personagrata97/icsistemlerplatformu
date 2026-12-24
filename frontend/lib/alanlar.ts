@@ -16,6 +16,7 @@ export const ALANLAR = {
     birimTuru: 'Birim Türü',
     bulgu: 'Bulgu',
     bulguNo: 'Bulgu No',
+    calismaTuru: 'Çalışma Türü',
     denetim: 'Denetim',
     denetimNo: 'Denetim No',
     denetimTuru: 'Denetim Türü',
@@ -110,6 +111,8 @@ export interface TarihAraligi { bas: string; son: string }
 export const TARIHSIZ: TarihAraligi = { bas: '', son: '' };
 /** Kurumun saatine göre gün: 2026-12-24 */
 export const gunu = (tarih: string | number | Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date(tarih));
+/** "2026-12" ya da "2026-12-24" için "Aralık 2026" */
+export const ayAdi = (tarih: string) => new Date(`${tarih.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export interface CubukSuzgeci { alan: Alan; secenekler: FilterOption[]; secili: string[]; sec: (secim: string[]) => void; tek?: boolean }
 
