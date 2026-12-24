@@ -8,6 +8,7 @@ export type YetkiKodu =
     | 'AUDIT:DELETE'
     | 'AUDIT:DELETE_APPROVE'
     | 'AUDIT:EXPORT'
+    | 'AUDIT:PERIOD_REPORT'
     | 'AUDIT:UNIVERSE_MANAGE'
     | 'AUDIT:PLAN_MANAGE'
     | 'AUDIT:PLAN_APPROVE'

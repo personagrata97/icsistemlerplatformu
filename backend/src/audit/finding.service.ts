@@ -928,7 +928,7 @@ export class FindingService {
         b.belgeBasligi(finding.title, 'Mutabakat Zaptı');
         b.bilgi([['Bulgu No', finding.code], ['Birim', finding.department], ['Risk', finding.risk, riskRengi(finding.risk || '')], ['Tebliğ Tarihi', (finding.notificationDate ? new Date(finding.notificationDate) : signedAt).toLocaleDateString('tr-TR')]]);
         b.baslik('Birimin Yanıtı');
-        b.bilgi([['Birimin Görüşü', isAgreed ? 'Mutabık' : 'Mutabık Değil', isAgreed ? 'yesil' : 'kirmizi'], ['Yanıt', response], ['Kök Neden', rootCause]], { sutun: 1 });
+        b.alanlar([['Birimin Görüşü', isAgreed ? 'Mutabık' : 'Mutabık Değil', isAgreed ? 'yesil' : 'kirmizi'], ['Yanıt', response], ['Kök Neden', rootCause]]);
         if (isAgreed && actions?.length) {
             b.baslik('Aksiyon Planı');
             b.tablo({ kolonlar: [{ ad: 'Aksiyon', hiza: 'left' }, { ad: 'Sorumlu', hiza: 'left' }, 'Termin'], satirlar: actions.map((a: any) => [a.action, a.responsible || finding.department, a.dueDate ? new Date(a.dueDate).toLocaleDateString('tr-TR') : null]) });

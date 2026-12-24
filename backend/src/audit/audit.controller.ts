@@ -5,7 +5,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AuditService } from './audit.service';
 import { AuditStaffService } from './audit-staff.service';
-import { ReportGeneratorService } from './report-generator.service';
 import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
 import { FindingService } from './finding.service';
 import { FindingWorkflowService } from './finding-workflow.service';
@@ -30,7 +29,6 @@ import * as path from 'path';
 export class AuditController {
     constructor(private readonly auditStaffService: AuditStaffService, 
         private readonly auditService: AuditService,
-        private readonly reportService: ReportGeneratorService,
         private readonly findingService: FindingService,
         private readonly trashService: AuditTrashService,
         private readonly auditLogService: AuditLogService,
@@ -53,50 +51,6 @@ export class AuditController {
     async getExecutiveStats(@Request() req: any, @Query('year') year?: string) {
         return this.auditService.getExecutiveStats(req.user, year);
     }
-
-    @Post('reports/generate')
-    @RequirePermissions('AUDIT:EXPORT')
-    async generateReport(@Body() data: { type: string, period: string, templateId?: string, includeWatermark?: boolean }, @Request() req: any) {
-        return this.reportService.generateReport(data.type, data.period, data.templateId, req.user, data.includeWatermark ?? true);
-    }
-
-    @Get('reports/history')
-    @RequirePermissions('AUDIT:VIEW')
-    async getReportHistory(@Query('includeDeleted') includeDeleted?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-        return this.reportService.getGeneratedReports({
-            includeDeleted: includeDeleted === 'true',
-            page: page ? Number(page) : undefined,
-            pageSize: pageSize ? Number(pageSize) : undefined,
-        });
-    }
-
-    @Get('reports/download/:id')
-    @RequirePermissions('AUDIT:EXPORT')
-    async downloadReport(@Param('id') id: string, @Request() req: any, @Res() res: Response) {
-        const { filePath, downloadFileName } = await this.reportService.downloadReport(id, req.user);
-        const isDocx = filePath.toLowerCase().endsWith('.docx');
-        res.setHeader(
-            'Content-Type',
-            isDocx
-                ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-                : 'application/pdf',
-        );
-        res.setHeader('Content-Disposition', buildContentDisposition(downloadFileName, 'attachment'));
-        res.sendFile(filePath);
-    }
-
-    @Delete('reports/:id')
-    @RequirePermissions('AUDIT:DELETE_APPROVE')
-    async deleteReport(@Param('id') id: string, @Request() req: any) {
-        return this.reportService.deleteGeneratedReport(id, req.user);
-    }
-
-    @Post('reports/:id/restore')
-    @RequirePermissions('AUDIT:DELETE_APPROVE')
-    async restoreReport(@Param('id') id: string, @Request() req: any) {
-        return this.reportService.restoreGeneratedReport(id, req.user);
-    }
-
 
     @Get('audits/:id')
     @GoruntulemeKaydi('Audit')

@@ -13,7 +13,8 @@ export const YETKI_KATALOGU = {
             EDIT: 'Teftiş kayıtlarını düzenleme',
             DELETE: 'Silme talebi oluşturma',
             DELETE_APPROVE: 'Silme taleplerini onaylama ve silinen kayıtları yönetme',
-            EXPORT: 'Teftiş raporu üretme ve indirme',
+            EXPORT: 'Denetim raporu ve belgelerini indirme',
+            PERIOD_REPORT: 'Bütün denetimleri kapsayan dönem raporlarını hazırlama ve indirme',
             UNIVERSE_MANAGE: 'Denetim evrenini yönetme',
             PLAN_MANAGE: 'Denetim planını hazırlama',
             PLAN_APPROVE: 'Denetim planını ve süre uzatmalarını onaylama',
@@ -167,7 +168,7 @@ export const HAZIR_ROLLER: RolTanimi[] = [
         kod: ROL.GOZETIM, ad: 'Gözetim Sorumlusu', kapsam: 'ALL', eskiKodlar: ['AUDIT_SUPERVISOR'],
         aciklama: 'Denetim planını hazırlar, denetimleri yürütür; bulgu, çalışma programı ve çalışma kâğıtlarını gözetim onayından geçirir.',
         yetkiler: [
-            'AUDIT:VIEW', 'AUDIT:CREATE', 'AUDIT:EDIT', 'AUDIT:DELETE', 'AUDIT:EXPORT', 'AUDIT:PLAN_MANAGE', 'AUDIT:PROGRAM_SUPERVISE', 'AUDIT:FINDING_SUPERVISE', 'AUDIT:PII_VIEW',
+            'AUDIT:VIEW', 'AUDIT:CREATE', 'AUDIT:EDIT', 'AUDIT:DELETE', 'AUDIT:EXPORT', 'AUDIT:PERIOD_REPORT', 'AUDIT:PLAN_MANAGE', 'AUDIT:PROGRAM_SUPERVISE', 'AUDIT:FINDING_SUPERVISE', 'AUDIT:PII_VIEW',
             'ETHICS:VIEW_ASSIGNED', 'ETHICS:INVESTIGATE', 'DOCUMENT:VIEW', 'DOCUMENT:MANAGE',
         ],
     },

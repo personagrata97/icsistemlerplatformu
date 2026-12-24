@@ -24,8 +24,8 @@ export const REPORT_TYPES: Record<string, { prefix: string | null; label: string
     YONETIM_KURULU: { prefix: null, label: 'Yönetim Kurulu Raporu', shortLabel: 'YK Raporu' },
     BULGU_OZETI: { prefix: null, label: 'Bulgu Özeti Raporu', shortLabel: 'Bulgu Özeti' },
     BULGU_YASLANDIRMA: { prefix: null, label: 'Bulgu Yaşlandırma Raporu', shortLabel: 'Yaşlandırma' },
-    RISK_DEGERLENDIRME: { prefix: null, label: 'Risk Değerlendirme / Matris', shortLabel: 'Risk Matrisi' },
-    PLAN_ILERLEME: { prefix: null, label: 'Yıllık Plan İlerleme', shortLabel: 'Plan İlerleme' },
+    RISK_DEGERLENDIRME: { prefix: null, label: 'Risk Değerlendirme Raporu', shortLabel: 'Risk Değerlendirme' },
+    PLAN_ILERLEME: { prefix: null, label: 'Denetim Planı Gerçekleşme Raporu', shortLabel: 'Plan Gerçekleşme' },
 };
 
 export function syncReportTypesFromGovernance(rules?: Array<{ key: string; prefix: string | null; label: string; shortLabel: string }>) {

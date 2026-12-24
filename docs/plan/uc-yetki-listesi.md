@@ -17,7 +17,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/quality/actions/:id | AUDIT:QUALITY_MANAGE |  |
 | DELETE /audit/quality/assessments/:id | AUDIT:QUALITY_MANAGE |  |
 | DELETE /audit/quality/metrics/:id | AUDIT:QUALITY_MANAGE |  |
-| DELETE /audit/reports/:id | AUDIT:DELETE_APPROVE |  |
+| DELETE /audit/raporlar/:id | AUDIT:EXPORT |  |
 | DELETE /audit/risks/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/sampling/:id | AUDIT:EDIT |  |
 | DELETE /audit/staff/:id | AUDIT:STAFF_MANAGE |  |
@@ -126,8 +126,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/quality/metrics/:id | AUDIT:VIEW |  |
 | GET /audit/quality/reviews | AUDIT:VIEW |  |
 | GET /audit/quality/stats | AUDIT:VIEW |  |
-| GET /audit/reports/download/:id | AUDIT:EXPORT |  |
-| GET /audit/reports/history | AUDIT:VIEW |  |
+| GET /audit/raporlar | AUDIT:EXPORT |  |
+| GET /audit/raporlar/:id/dosya | AUDIT:EXPORT |  |
+| GET /audit/raporlar/secenekler | AUDIT:PERIOD_REPORT |  |
 | GET /audit/risks/:riskId/controls | AUDIT:VIEW |  |
 | GET /audit/sampling | AUDIT:VIEW |  |
 | GET /audit/sampling/:id | AUDIT:VIEW |  |
@@ -260,7 +261,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/audits/:id/workpapers | AUDIT:EDIT |  |
 | POST /audit/belgeler/denetim/:id/yazi | AUDIT:EDIT |  |
 | POST /audit/belgeler/orneklem/:id | AUDIT:EXPORT |  |
-| POST /audit/bilgi-notu | AUDIT:EXPORT |  |
 | POST /audit/company-documents | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/:id/upload-version | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/:id/version | DOCUMENT:MANAGE |  |
@@ -310,8 +310,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/quality/reviews/:reviewId/items | AUDIT:QUALITY_MANAGE |  |
 | POST /audit/quality/reviews/create-from-checklist | AUDIT:QUALITY_MANAGE |  |
 | POST /audit/quality/seed-gias-2024 | AUDIT:QUALITY_MANAGE |  |
-| POST /audit/reports/:id/restore | AUDIT:DELETE_APPROVE |  |
-| POST /audit/reports/generate | AUDIT:EXPORT |  |
+| POST /audit/raporlar | AUDIT:PERIOD_REPORT |  |
+| POST /audit/raporlar/:id/geri-yukle | AUDIT:DELETE_APPROVE |  |
+| POST /audit/raporlar/bilgi-notu | AUDIT:EXPORT |  |
 | POST /audit/risks | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/sampling/:id/convert-to-finding | AUDIT:EDIT |  |
 | POST /audit/sampling/:id/verify | AUDIT:VIEW |  |

@@ -1,6 +1,6 @@
 import {
     Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Bell, BookOpen, Briefcase, Building2,
-    Calendar, CalendarDays, CheckSquare, ClipboardCheck, ClipboardList, Clock, FileBarChart, FileCheck, FileSearch,
+    Calendar, CalendarDays, CheckSquare, ClipboardCheck, Clock, FileBarChart, FileCheck, FileSearch,
     FileSignature, FileText, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
     ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
     Trash2, UserCircle, Users, LucideIcon,
@@ -109,8 +109,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             {
                 ad: 'Raporlama ve Kalite',
                 ogeler: [
-                    { href: '/audit/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'Hazırlanan denetim raporları' },
-                    { href: '/audit/official-reporting', ad: 'Resmî Raporlama', simge: ClipboardList, aciklama: 'Kurumlara ve üst yönetime sunulan raporlar' },
+                    { href: '/audit/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'Dönem raporları, bilgi notları ve birim nüshaları', yetki: ['AUDIT:EXPORT'] },
                     { href: '/audit/quality', ad: 'Kalite Güvence', simge: ShieldCheck, aciklama: 'Dosya gözden geçirmeleri ve kalite değerlendirmeleri', yetki: ['AUDIT:QUALITY_MANAGE', 'AUDIT:FINDING_SUPERVISE'] },
                 ],
             },

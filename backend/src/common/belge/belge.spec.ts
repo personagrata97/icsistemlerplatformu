@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join, relative } from 'path';
+import { belgeKur } from './belge';
 import { ornekBelge } from './ornek-belge';
 import { YAZI_TIPLERI, type YaziTipi } from './yazi-tipleri';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -23,6 +24,29 @@ describe('Belge motoru', () => {
         expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
         // Gömülü olmayan yazı tipi Türkçe harfleri bozar.
         expect(pdf.includes('Helvetica')).toBe(false);
+    });
+    it('otuz bulguluk rapor yirmi sayfayı geçmez', async () => {
+        const uzun = 'Döneminde kullandırılan işlemlerden örnekleme yoluyla seçilen dosyalar incelendi; belgelerin bir bölümü eksik bulundu ve sonradan tamamlandı. '.repeat(3);
+        const b = belgeKur({ ad: 'Rapor' });
+        for (let i = 0; i < 30; i++) b.bulgu({ baslik: `KAD-2026-${i} · Belge eksikliği`, etiketler: [['Yüksek', 'yuksek']], kunye: [['Termin', '31.03.2027']], alanlar: [['Tespit', uzun], ['Kriter', uzun], ['Kök Neden', 'Kısa metin'], ['Etki', 'Kısa metin'], ['Öneri', uzun], ['Birim Yanıtı', 'Kısa metin']] });
+        expect((await b.bitir()).toString('latin1').match(/\/Type \/Page\b/g)!.length).toBeLessThanOrEqual(20);
+    });
+    it('içindekiler yalnızca uzun ve kapaklı raporda çıkar, kapağın arkasındadır', async () => {
+        const sayfaSayisi = async (uzunluk: number) => {
+            const b = belgeKur({ ad: 'Rapor', kapak: { baslik: 'Rapor' } });
+            for (const s of ['Bir', 'İki', 'Üç', 'Dört', 'Beş', 'Altı']) { b.baslik(s); b.paragraf('uzun metin '.repeat(uzunluk)); }
+            const onceki = b.sayfaSayisi;
+            return (await b.bitir()).toString('latin1').match(/\/Type \/Page\b/g)!.length - onceki;
+        };
+        expect(await sayfaSayisi(5)).toBe(0);
+        expect(await sayfaSayisi(700)).toBe(1);
+    });
+    it('uzun metin sayfalara bölünür, kısa alan tek satır tutar', async () => {
+        const b = belgeKur({ ad: 'Rapor' }), once = b.y;
+        b.alanlar([['Tespit', 'Kısa']]);
+        expect(b.y - once).toBeLessThan(30);
+        b.alanlar([['Tespit', 'uzun metin '.repeat(1500)]]);
+        expect((await b.bitir()).toString('latin1').match(/\/Type \/Page\b/g)!.length).toBeGreaterThan(3);
     });
     it('ekrandaki yazı tipi listesi sunucudakiyle aynıdır', () => {
         const liste = readFileSync(join(KOK, '..', 'frontend', 'lib', 'belge-bicimi.ts'), 'utf8').match(/BELGE_YAZI_TIPLERI = \[([^\]]+)\]/)![1];

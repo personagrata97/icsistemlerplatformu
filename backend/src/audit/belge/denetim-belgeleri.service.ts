@@ -110,14 +110,18 @@ export class DenetimBelgeleriService {
             for (const [a, m] of metinler) { b.altBaslik(a!); b.paragraf(m); }
         }
         if (bulgular.length) {
+            // Bütün bulgular aynı birimdeyse birim kapakta yazar, her satırda yinelenmez.
+            const cokBirimli = new Set(bulgular.map(f => f.department).filter(Boolean)).size > 1;
             b.baslik('Bulgular');
-            b.tablo({ kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'], satirlar: bulgular.map(f => [f.code, [f.title, birim ? null : f.department], f.risk, f.status, tarih(f.dueDate)]) });
+            b.tablo({ kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'], satirlar: bulgular.map(f => [f.code, [f.title, cokBirimli ? f.department : null], f.risk, f.status, tarih(f.dueDate)]) });
             b.baslik('Bulguların Ayrıntısı');
             for (const f of bulgular) {
-                b.altBaslik([f.code, f.title].filter(Boolean).join(' · '), 150);
-                b.bilgi([['Risk', f.risk, riskRengi(f.risk)], ['Durum', f.status, durumRengi(f.status)], ['Birim', f.department], ['Termin', tarih(f.dueDate)], ['Finansal Etki', tutar(f.financialImpact)]], { sutun: [0.7, 1.5, 1.3, 0.8] });
-                b.bilgi([['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation], ['Birim Yanıtı', f.conciliation?.response || f.departmentResponse]], { sutun: 1 });
-                if (f.findingActions.length) b.tablo({ kolonlar: [{ ad: 'Aksiyon', hiza: 'left' }, { ad: 'Sorumlu', hiza: 'left' }, 'Termin'], satirlar: f.findingActions.map(a => [a.aksiyonTanimi, a.sorumlu, tarih(a.terminTarihi)]) });
+                b.bulgu({
+                    baslik: [f.code, f.title].filter(Boolean).join(' · '), etiketler: [[f.risk, riskRengi(f.risk)], [f.status, durumRengi(f.status)]],
+                    kunye: [['Birim', cokBirimli ? f.department : null], ['Termin', tarih(f.dueDate)], ['Finansal Etki', f.financialImpact ? tutar(f.financialImpact) : null]],
+                    alanlar: [['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation], ['Birim Yanıtı', f.conciliation?.response || f.departmentResponse],
+                        ['Aksiyon Planı', f.findingActions.map(a => `${a.aksiyonTanimi} (${[a.sorumlu, tarih(a.terminTarihi)].filter(Boolean).join(', ')})`).join('\n')]],
+                });
             }
         } else if (raporMu) { b.baslik('Bulgular'); b.paragraf('Denetim sonucunda bulgu yazılmadı.'); }
         // Bildirimi birim yöneticisi, raporu denetimi yapan bütün müfettişler imzalar. Yöneticinin rapora imzası kurum ayarıdır;
@@ -153,7 +157,7 @@ export class DenetimBelgeleriService {
         b.belgeBasligi(f.title, ad);
         b.bilgi([['Bulgu No', f.code], ['Birim', f.department], ['Termin', tarih(f.dueDate)], ['Risk', f.risk, riskRengi(f.risk)], ['Durum', f.status, durumRengi(f.status)], ['Denetim', [f.audit?.auditCode, f.audit?.title].filter(Boolean).join(' · ')]], { sutun: 3 });
         b.baslik('Bulgu');
-        b.bilgi([['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Öneri', f.recommendation]], { sutun: 1 });
+        b.alanlar([['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Öneri', f.recommendation]]);
         b.baslik('Birim Yanıtı');
         const katildi = c?.isAgreed ?? f.isAgreed;
         b.bilgi([['Birimin Görüşü', katildi === null || katildi === undefined ? null : katildi ? 'Mutabık' : 'Mutabık Değil', katildi ? 'yesil' : 'kirmizi'], ['Yanıt Tarihi', tarih(f.responseDate)]]);

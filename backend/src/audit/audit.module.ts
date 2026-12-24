@@ -21,7 +21,8 @@ import { PlanController } from './plan/plan.controller';
 import { PlanService } from './plan/plan.service';
 import { ProgramController } from './program/program.controller';
 import { ProgramService } from './program/program.service';
-import { ReportGeneratorService } from './report-generator.service';
+import { RaporlarController } from './rapor/raporlar.controller';
+import { RaporlarService } from './rapor/raporlar.service';
 import { DenetimBelgeleriController } from './belge/belge.controller';
 import { DenetimBelgeleriService } from './belge/denetim-belgeleri.service';
 import { WorkpaperTemplateService } from './workpaper-template.service';
@@ -46,8 +47,6 @@ import { CommunicationService } from './communication.service';
 import { NotificationModule } from '../common/notification/notification.module';
 import { KvkkController } from './kvkk.controller';
 import { KvkkService } from './kvkk.service';
-import { BilgiNotuService } from './bilgi-notu.service';
-import { BilgiNotuController } from './bilgi-notu.controller';
 import { FollowUpService } from './follow-up.service';
 import { FollowUpController } from './follow-up.controller';
 import { ConciliationService } from './conciliation-new.service';
@@ -60,7 +59,9 @@ import { CompanyDocumentService } from './company-document.service';
 
 @Module({
     imports: [EmailModule, PharosModule, NotificationModule, ControlModule, EkipModule],
-    controllers: [DenetimBelgeleriController, 
+    controllers: [
+        DenetimBelgeleriController,
+        RaporlarController,
         AuditController,
         TimesheetController,
         WorkpaperController,
@@ -74,7 +75,6 @@ import { CompanyDocumentService } from './company-document.service';
         EthicsController,
         CommunicationController,
         KvkkController,
-        BilgiNotuController,
         FollowUpController,
         ConciliationNewController,
         EvidenceController,
@@ -91,7 +91,7 @@ import { CompanyDocumentService } from './company-document.service';
         PlanService,
         BulguAdayiService,
         ProgramService,
-        ReportGeneratorService,
+        RaporlarService,
         DenetimBelgeleriService,
         WorkpaperTemplateService,
         EthicsService,
@@ -107,7 +107,6 @@ import { CompanyDocumentService } from './company-document.service';
         CommunicationService,
         AuditStaffService,
         KvkkService,
-        BilgiNotuService,
         FollowUpService,
         ConciliationService,
         EvidenceService,

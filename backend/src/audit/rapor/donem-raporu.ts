@@ -1,13 +1,13 @@
-import type { PrismaService } from '../common/prisma.service';
-import { belgeKur, durumRengi, riskRengi, type Belge, type Kolon, type Renk } from '../common/belge/belge';
-import { ORG } from '../common/org-config';
-import { DENETIM } from './denetim-durumu';
-import { PLAN, PLAN_TURU } from './plan/plan-akisi';
-import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS } from './finding-workflow';
+import type { PrismaService } from '../../common/prisma.service';
+import { durumRengi, riskRengi, type Kolon, type Renk } from '../../common/belge/belge';
+import type { BelgeYazici } from '../../common/belge/word';
+import { DENETIM } from '../denetim-durumu';
+import { PLAN, PLAN_TURU } from '../plan/plan-akisi';
+import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS } from '../finding-workflow';
 
 /** Dönem raporlarının içeriği. Çizim belge motorundadır; burada yalnızca hangi verinin hangi sırayla yazılacağı vardır. */
-export type DonemRaporu = 'FAALIYET' | 'KURUL' | 'BULGU' | 'YASLANDIRMA' | 'RISK' | 'PLAN' | 'DENETIM';
-export interface DonemRaporuIstegi { tur: DonemRaporu; baslik: string; donem: string; bas: Date; son: Date; no?: string | null; hazirlayan: string; filigran?: boolean; bilgiSistemleri?: boolean }
+export type RaporIcerigi = 'FAALIYET' | 'KURUL' | 'BULGU' | 'YASLANDIRMA' | 'RISK' | 'PLAN' | 'DENETIM';
+export interface RaporAraligi { bas: Date; son: Date; bilgiSistemleri?: boolean }
 
 const GUN = 86_400_000;
 const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
@@ -17,7 +17,7 @@ const tarih = (d?: Date | string | null) => { const t = d ? new Date(d) : null; 
 const yuzde = (pay: number, payda: number) => (payda ? `%${Math.round((pay / payda) * 100)}` : '-');
 const say = <T>(l: T[], anahtar: (x: T) => string | null | undefined) => { const m = new Map<string, number>(); for (const x of l) { const k = anahtar(x) || 'Belirtilmedi'; m.set(k, (m.get(k) ?? 0) + 1); } return m; };
 
-async function veriler(prisma: PrismaService, { bas, son, bilgiSistemleri }: DonemRaporuIstegi) {
+async function veriler(prisma: PrismaService, { bas, son, bilgiSistemleri }: RaporAraligi) {
     const aralik = { gte: bas, lte: son };
     const denetimler = await prisma.audit.findMany({
         where: {
@@ -42,18 +42,18 @@ const acik = (f: { status: string }) => !ACIK_SAYILMAYAN.includes(f.status);
 const geciken = (f: { status: string; dueDate: Date | null }) => acik(f) && !!f.dueDate && f.dueDate.getTime() < Date.now() - GUN;
 const riskSirasi = (r: string) => { const i = RISKLER.indexOf(r); return i < 0 ? RISKLER.length : i; };
 
-const riskDagilimi = (b: Belge, bulgular: { risk: string }[]) => b.dagilim(RISKLER.map(ad => ({ ad, sayi: bulgular.filter(f => f.risk === ad).length, renk: riskRengi(ad) })));
-const denetimTablosu = (b: Belge, l: Denetim[]) => b.tablo({
+const riskDagilimi = (b: BelgeYazici, bulgular: { risk: string }[]) => b.dagilim(RISKLER.map(ad => ({ ad, sayi: bulgular.filter(f => f.risk === ad).length, renk: riskRengi(ad) })));
+const denetimTablosu = (b: BelgeYazici, l: Denetim[]) => b.tablo({
     kolonlar: ['Denetim No', { ad: 'Denetim', hiza: 'left' }, 'Başlangıç', 'Bitiş', DURUM, 'Bulgu'],
     satirlar: l.map(d => [d.auditCode, [d.title, d.AuditableUnit?.name ?? d.type], tarih(d.actualStartDate ?? d.plannedStartDate), tarih(d.actualEndDate ?? d.plannedEndDate), d.status, d.findings.length]),
     bos: 'Bu dönemde yürütülen denetim yok.',
 });
-const bulguTablosu = (b: Belge, l: Bulgu[], bos = 'Bu dönemde yazılan bulgu yok.') => b.tablo({
+const bulguTablosu = (b: BelgeYazici, l: Bulgu[], bos = 'Bu dönemde yazılan bulgu yok.') => b.tablo({
     kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'],
     satirlar: [...l].sort((x, y) => riskSirasi(x.risk) - riskSirasi(y.risk)).map(f => [f.code, [f.title, f.birim], f.risk, f.status, tarih(f.dueDate)]), bos,
 });
 
-const YAZANLAR: Record<DonemRaporu, (b: Belge, p: PrismaService, i: DonemRaporuIstegi) => Promise<void>> = {
+const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: RaporAraligi) => Promise<void>> = {
     async FAALIYET(b, p, i) {
         const { denetimler, bulgular } = await veriler(p, i);
         const efor = await p.auditTimesheet.findMany({
@@ -148,7 +148,7 @@ const YAZANLAR: Record<DonemRaporu, (b: Belge, p: PrismaService, i: DonemRaporuI
         });
     },
     async PLAN(b, p, i) {
-        const yil = i.bas.getFullYear();
+        const yil = i.bas.getUTCFullYear();
         const plan = await p.auditPlan.findFirst({
             where: { kind: PLAN_TURU.YILLIK, startYear: yil, status: PLAN.ONAYLANDI }, orderBy: { versionNo: 'desc' },
             include: { items: { include: { audit: { select: { auditCode: true, status: true, actualStartDate: true, actualEndDate: true } } }, orderBy: { startDate: 'asc' } } },
@@ -168,7 +168,7 @@ const YAZANLAR: Record<DonemRaporu, (b: Belge, p: PrismaService, i: DonemRaporuI
     },
     async DENETIM(b, p, i) {
         const { denetimler, bulgular } = await veriler(p, i);
-        b.baslik('Yönetici Özeti');
+        b.baslik('Dönemin Özeti');
         b.sayilar([
             { ad: 'Yürütülen denetim', deger: denetimler.length, renk: 'mavi' }, { ad: 'Yazılan bulgu', deger: bulgular.length, renk: 'mavi' },
             { ad: 'Açık bulgu', deger: bulgular.filter(acik).length, renk: 'turuncu' }, { ad: 'Termini geçen bulgu', deger: bulgular.filter(geciken).length, renk: 'kirmizi' },
@@ -178,20 +178,13 @@ const YAZANLAR: Record<DonemRaporu, (b: Belge, p: PrismaService, i: DonemRaporuI
         denetimTablosu(b, denetimler);
         b.baslik('Bulgular');
         for (const f of [...bulgular].sort((x, y) => riskSirasi(x.risk) - riskSirasi(y.risk))) {
-            b.altBaslik([f.code, f.title].filter(Boolean).join(' · '), 150);
-            b.bilgi([['Risk', f.risk, riskRengi(f.risk)], ['Durum', f.status, durumRengi(f.status)], ['Birim', f.birim], ['Termin', tarih(f.dueDate)], ['Tespit', f.description], ['Öneri', f.recommendation]]);
+            b.bulgu({
+                baslik: [f.code, f.title].filter(Boolean).join(' · '), etiketler: [[f.risk, riskRengi(f.risk)], [f.status, durumRengi(f.status)]],
+                kunye: [['Birim', f.birim], ['Termin', tarih(f.dueDate)]], alanlar: [['Tespit', f.description], ['Öneri', f.recommendation]],
+            });
         }
-        if (!bulgular.length) b.paragraf('Bu dönemde yazılan bulgu yok.');
+        if (!bulgular.length) bulguTablosu(b, []);
     },
 };
 
-export async function donemRaporu(prisma: PrismaService, istek: DonemRaporuIstegi): Promise<Buffer> {
-    const b = belgeKur({
-        ad: istek.baslik, kayit: istek.no ? `${istek.no} · ${istek.donem}` : istek.donem, filigran: istek.filigran && ORG.confidentiality, hazirlayan: istek.hazirlayan,
-        kapak: { konu: istek.donem, baslik: istek.baslik.replace(/^Yıllık /, ''), no: istek.no, bilgiler: [['Hazırlayan', istek.hazirlayan], ['Rapor Tarihi', tarih(new Date())]] },
-    });
-    if (istek.tur === 'DENETIM') b.icindekiler();
-    await YAZANLAR[istek.tur](b, prisma, istek);
-    b.imza([{ unvan: 'Hazırlayan', ad: istek.hazirlayan }, { unvan: ORG.headTitle }]);
-    return b.bitir();
-}
+export const donemRaporu = (prisma: PrismaService, icerik: RaporIcerigi, b: BelgeYazici, aralik: RaporAraligi) => YAZANLAR[icerik](b, prisma, aralik);

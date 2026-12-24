@@ -39,7 +39,7 @@ describe('Ekran adları', () => {
 
     it('sayfalar kendi adını yazmaz', () => {
         const hatalar = ['app', 'components'].flatMap(d => dosyalar(join(FE, d))).filter(d => !d.endsWith('ModuleShell.tsx') && /PageHeader\b(?<!EthicsPageHeader)|document\.title|<h1/.test(readFileSync(d, 'utf8'))).map(d => relative(FE, d));
-        expect(hatalar.filter(h => !/ModuleHeader|control\/reports|InvestigationReportSection|app\/(page|login|ethics|error|global-error|not-found)|ozgecmis|EthicsPageHeader/.test(h))).toEqual([]);
+        expect(hatalar.filter(h => !/ModuleHeader|InvestigationReportSection|app\/(page|login|ethics|error|global-error|not-found)|ozgecmis|EthicsPageHeader/.test(h))).toEqual([]);
     });
 
     it('alt sayfa üst sayfanın yetkisini kaybetmez', () => {

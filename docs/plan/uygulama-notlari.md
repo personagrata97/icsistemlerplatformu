@@ -266,3 +266,11 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - Tarayıcı ipucu kalmadı, yenisi de eklenemez (`merkezilik.spec.ts`). İpucu kuralı `Tooltip.tsx` başında yazılı.
 - Pencerenin üst kenarı sabittir, açıkken küçülmez. Sekmeli ve adımlı pencerede `sabitYukseklik` verilir.
 - Modül adı logonun altında; menü kapalıyken ve telefonda sayfa başlığının üstünde. Sekme adı "Sayfa | Modül | Pharos".
+
+## A-08 Belge motoru: bulgu düzeni ve rapor merkezi
+- Bütün PDF ve Word belgeleri sunucuda `backend/src/common/belge` ile çizilir. Bulgu tek biçimde `bulgu()` ile yazılır: başlık şeridinde numara, ad, risk ve durum; altında etiketi solda, metni sağda satırlar. Otuz uzun bulguluk rapor 21 sayfadır; `belge.spec.ts` sayfa sayısını denetler.
+- İçindekiler sayfasını motor kendisi ekler: yalnızca kapaklı ve altı sayfadan uzun raporda, bulguların sayfa numarasıyla.
+- Raporlar ve Resmî Raporlama ekranları `/audit/reports` altında birleşti. Rapor türlerinin tek listesi `backend/src/audit/rapor/rapor-turleri.ts`; adları Kurum Parametreleri'nden gelir.
+- Rapor hazırlanırken PDF ve Word birlikte saklanır; sonradan indirilen dosya değişmez.
+- Dönem raporları bütün denetimleri kapsadığı için `AUDIT:PERIOD_REPORT` yetkisi ister (Müdür, Gözetim Sorumlusu). Müfettiş yalnızca kendi bilgi notlarını görür.
+- Kalite Güvence Raporu başka bir raporun içeriğini basıyordu; T-15 yazılana kadar listeden çıkarıldı.

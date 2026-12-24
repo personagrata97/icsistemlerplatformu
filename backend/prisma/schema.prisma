@@ -1734,80 +1734,25 @@ model EthicsIpLog {
   @@map("ethics_ip_log")
 }
 
-model ReportTemplate {
-  id           String            @id @default(cuid())
-  name         String
-  type         String
-  format       String            @default("PDF")
-  templatePath String?
-  sections     String?
-  isActive     Boolean           @default(true)
-  created_at   DateTime          @default(now())
-  updated_at   DateTime          @updatedAt
-  reports      GeneratedReport[]
-
-  @@map("report_template")
-}
-
+/// Hazırlanmış dönem raporu ya da bilgi notu; dosyası hazırlandığı günkü haliyle saklanır
 model GeneratedReport {
-  id          String          @id @default(cuid())
-  templateId  String?
-  title       String
-  type        String
-  period      String
-  filePath    String
-  generatedBy String
-  generatedAt DateTime        @default(now())
-  parameters  String?
-  template    ReportTemplate? @relation(fields: [templateId], references: [id])
-
-  @@map("generated_report")
-}
-
-model ReportSection {
-  id                  String   @id @default(cuid())
-  reportId            String
-  sira                Int
-  numara              String   // örn: '3.2'
-  baslik              String
-  icerik              String
-  hedefBirimIds       String?  // JSON / comma separated birim id list
-  gizlilikDerecesi    String   @default("HASSAS")
-  kismiCiktidaYerAlir Boolean  @default(true)
-  created_at          DateTime @default(now())
-  updated_at          DateTime @updatedAt
-
-  @@map("report_section")
-}
-
-model ReportFinding {
   id            String    @id @default(cuid())
-  reportId      String
-  sectionId     String?
-  bulguNo       String
-  hedefBirimId  String?
-  onemDuzeyi    String    // Kritik, Yüksek, Orta, Düşük
-  tespit        String
-  birimCevabi   String?
-  oneri         String?
-  kapatmaTarihi DateTime?
-  created_at    DateTime  @default(now())
+  type          String // Tür kodu: src/audit/rapor/rapor-turleri.ts
+  reportNo      String?
+  title         String
+  period        String? // 2026 ya da 2026-Q3; belirli bir günü gösteren raporda boş
+  summary       String? // Yönetici özeti
+  filePath      String
+  wordFilePath  String?
+  generatedById String?
+  generatedBy   String
+  generatedAt   DateTime  @default(now())
+  isDeleted     Boolean   @default(false)
+  deletedAt     DateTime?
+  deletedBy     String?
 
-  @@map("report_finding")
-}
-
-model ReportIssue {
-  id              String   @id @default(cuid())
-  reportId        String
-  tur             String   // TOPLU, BOLUM, BIRIM
-  hedefBirimId    String?
-  sectionIds      String?  // JSON array
-  turevNo         String   // örn: İS.1.2026/BT
-  olusturanId     String
-  olusturmaTarihi DateTime @default(now())
-  dosyaId         String?
-
-  @@map("report_issue")
+  @@index([generatedById])
+  @@map("generated_report")
 }
 
 model WorkpaperTemplate {

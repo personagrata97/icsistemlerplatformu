@@ -108,8 +108,8 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         { key: 'YONETIM_KURULU', prefix: null, label: 'Yönetim Kurulu Raporu', shortLabel: 'YK Raporu', numberFormat: '' },
         { key: 'BULGU_OZETI', prefix: null, label: 'Bulgu Özeti Raporu', shortLabel: 'Bulgu Özeti', numberFormat: '' },
         { key: 'BULGU_YASLANDIRMA', prefix: null, label: 'Bulgu Yaşlandırma Raporu', shortLabel: 'Yaşlandırma', numberFormat: '' },
-        { key: 'RISK_DEGERLENDIRME', prefix: null, label: 'Risk Değerlendirme / Matris', shortLabel: 'Risk Matrisi', numberFormat: '' },
-        { key: 'PLAN_ILERLEME', prefix: null, label: 'Yıllık Plan İlerleme', shortLabel: 'Plan İlerleme', numberFormat: '' },
+        { key: 'RISK_DEGERLENDIRME', prefix: null, label: 'Risk Değerlendirme Raporu', shortLabel: 'Risk Değerlendirme', numberFormat: '' },
+        { key: 'PLAN_ILERLEME', prefix: null, label: 'Denetim Planı Gerçekleşme Raporu', shortLabel: 'Plan Gerçekleşme', numberFormat: '' },
     ],
     workflow: {
         coolingOffAssignmentYears: 2,

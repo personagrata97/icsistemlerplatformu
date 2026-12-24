@@ -115,6 +115,8 @@ export const logoYolu = (): string => {
     return fs.existsSync(ozel) ? ozel : path.join(VARLIKLAR, 'logo.png');
 };
 
+export interface BulguYazimi { baslik: string; etiketler: [string, Renk][]; kunye: [string, string | null | undefined][]; alanlar: [string, Hucre][] }
+
 export type Belge = ReturnType<typeof belgeKur>;
 
 export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, filigran, hazirlayan, bicim = kurumBicimi() }: BelgeAyari) {
@@ -141,8 +143,7 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
     const logo = logoYolu();
     let y = UST;
     let bolum = 0;
-    const icindekiler: { baslik: string; sayfa: number }[] = [];
-    let icindekilerSayfasi: number | null = null;
+    const icindekiler: { baslik: string; sayfa: number; alt?: boolean }[] = [];
 
     const yaz = (s: string, x: number, yy: number, g: number, { yazi = 'N' as Yazi, punto = 9.5, renk = R.metin, hiza = 'left' as Hiza, tek = false, aralik = 2.5 } = {}) => {
         doc.font(yazi).fontSize(P(punto)).fillColor(renk);
@@ -156,7 +157,12 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
     /** Yazı tipinin satır yüksekliği oranı; tek satırlık yazıyı dikeyde ortalamak için */
     const dikeyOran = doc.font('O').fontSize(100).currentLineHeight(true) / 100;
     const cizgi = (x1: number, yy: number, x2: number, renk = R.cizgi, kalin = 0.7) => doc.moveTo(x1, yy).lineTo(x2, yy).lineWidth(kalin).strokeColor(renk).stroke();
-    const sayfa = () => { doc.addPage(); y = UST; };
+    /** Sayfa ortasında bölünen kaydın adı; yeni sayfanın başına yazılır. */
+    let devam = '';
+    const sayfa = () => {
+        doc.addPage(); y = UST;
+        if (devam) { yaz(`${devam} (devam)`, KENAR + 10, y, alan - 20, { punto: 8.5, renk: R.soluk, tek: true, aralik: 0 }); y += 20; }
+    };
     const yer = (gerekli: number) => { if (y + gerekli > dip) sayfa(); };
     const etiketCiz = (s: string, x: number, yy: number, g: number, renk: Renk, punto: number, hiza: Hiza = 'center') => {
         const eg = Math.min(g, en(s, 'O', punto) + 12), eh = P(punto) + 6;
@@ -164,6 +170,38 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
         doc.roundedRect(ex, yy, eg, eh, eh / 2).fill(ETIKET[renk].zemin);
         yaz(s, ex + 3, yy + (eh - P(punto) * dikeyOran) / 2, eg - 6, { yazi: 'O', punto, renk: ETIKET[renk].yazi, hiza: 'center', tek: true, aralik: 0 });
         return eh;
+    };
+
+    const satirBoyu = (punto: number) => P(punto) * (punto < 10 ? 1.45 : 1.62);
+    /** Ölçü pahalı olduğundan her kelime bir kez ölçülür. */
+    const kelimeler = new Map<string, number>();
+    const kelimeEni = (k: string, yazi: Yazi, punto: number) => {
+        const anahtar = `${yazi}${punto}${k}`;
+        let e = kelimeler.get(anahtar);
+        if (e === undefined) kelimeler.set(anahtar, e = en(k, yazi, punto));
+        return e;
+    };
+    /** Metni verilen genişlikte satırlara böler ve sayfa bitince sonrakinden sürdürür. */
+    const akit = (s: string, x: number, g: number, { punto = 10, renk = R.metin, yazi = 'N' as Yazi, hiza = 'left' as Hiza } = {}) => {
+        const satirlar: { s: string; son: boolean }[] = [], bosluk = kelimeEni(' ', yazi, punto);
+        for (const ham of s.split('\n')) {
+            let satir = '', dolu = 0;
+            for (const k of ham.split(' ')) {
+                const ke = kelimeEni(k, yazi, punto);
+                if (satir && dolu + bosluk + ke > g) { satirlar.push({ s: satir, son: false }); satir = k; dolu = ke; } else { dolu += satir ? bosluk + ke : ke; satir = satir ? `${satir} ${k}` : k; }
+            }
+            satirlar.push({ s: satir, son: true });
+        }
+        const h = satirBoyu(punto);
+        if (satirlar.length > 1) yer(h * 2);
+        for (const { s, son } of satirlar) {
+            yer(h);
+            // İki yana yaslı metinde satırdaki boşluk kelime aralarına dağıtılır; paragrafın son satırı olduğu gibi kalır.
+            const aralik = s.split(' ').length - 1;
+            const pay = bicim.ikiYana && hiza === 'left' && !son && aralik > 0 ? (g - en(s, yazi, punto)) / aralik : 0;
+            if (s) { doc.font(yazi).fontSize(P(punto)).fillColor(renk); if (pay > 0) doc.text(s, x, y, { lineBreak: false, wordSpacing: pay }); else yaz(s, x, y, g + 2, { punto, renk, yazi, hiza }); }
+            y += h;
+        }
     };
 
     if (kapak) {
@@ -209,7 +247,6 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
     const belge = {
         doc,
         /** Uzun raporlarda kapaktan sonra; içeriği belge bitince yazılır. */
-        icindekiler() { icindekilerSayfasi = doc.bufferedPageRange().count - 1; sayfa(); },
         /** Belge başlığı; kapağı olmayan tek sayfalık belgelerde */
         belgeBasligi(baslik: string, alt?: string) {
             const h = boy(temizle(baslik), alan, 'K', 17, 0);
@@ -237,30 +274,43 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
             y += h + 6;
         },
         paragraf(ham: Hucre, { punto = 10, renk = R.metin, yazi = 'N' as Yazi, hiza = 'left' as Hiza } = {}) {
-            for (const parca of metin(ham).split(/\n{2,}/)) {
-                // Uzun paragraf sayfa sonunda satır satır bölünür.
-                const satirlar: { s: string; son: boolean }[] = [];
-                for (const ham of parca.split('\n')) {
-                    let satir = '';
-                    for (const k of ham.split(' ')) {
-                        const aday = satir ? `${satir} ${k}` : k;
-                        if (satir && en(aday, yazi, punto) > alan) { satirlar.push({ s: satir, son: false }); satir = k; } else satir = aday;
-                    }
-                    satirlar.push({ s: satir, son: true });
-                }
-                const h = P(punto) * 1.62;
-                if (satirlar.length > 1) yer(h * 2);
-                for (const { s, son } of satirlar) {
-                    yer(h);
-                    // İki yana yaslı metinde satırdaki boşluk kelime aralarına dağıtılır; paragrafın son satırı olduğu gibi kalır.
-                    const aralik = s.split(' ').length - 1;
-                    const pay = bicim.ikiYana && hiza === 'left' && !son && aralik > 0 ? (alan - en(s, yazi, punto)) / aralik : 0;
-                    if (s) { doc.font(yazi).fontSize(P(punto)).fillColor(renk); if (pay > 0) doc.text(s, KENAR, y, { lineBreak: false, wordSpacing: pay }); else yaz(s, KENAR, y, alan + 2, { punto, renk, yazi, hiza }); }
-                    y += h;
-                }
-                y += 5;
-            }
+            for (const parca of metin(ham).split(/\n{2,}/)) { akit(parca, KENAR, alan, { punto, renk, yazi, hiza }); y += 5; }
             y += 5;
+        },
+        /** Alan adı solda, metni aynı satırda sağında; kısa metin tek satır tutar, uzun metin sayfa sonunda satır satır bölünür. */
+        alanlar(ham: [string, Hucre, Renk?][]) {
+            const dolu = ham.filter(([, d]) => d !== null && d !== undefined && d !== '');
+            if (!dolu.length) return;
+            const adEni = Math.min(140, Math.max(66, ...dolu.map(([a]) => en(temizle(a), 'Y', 9))) + 28);
+            for (const [i, [a, d, renk]] of dolu.entries()) {
+                yer(satirBoyu(9.5) * Math.min(2, boy(metin(d), alan - adEni, 'N', 9.5) > satirBoyu(9.5) * 1.5 ? 2 : 1) + 14);
+                if (i && y > UST) { cizgi(KENAR + 10, y, KENAR + alan - 10); y += 7; }
+                yaz(temizle(a), KENAR + 10, y + (P(9.5) - P(9)) * 0.9, adEni - 18, { yazi: 'Y', punto: 9, renk: R.soluk, tek: true, aralik: 0 });
+                if (renk) { etiketCiz(metin(d), KENAR + adEni, y - 2, alan - adEni, renk, 8, 'left'); y += satirBoyu(9.5); }
+                else akit(metin(d).replace(/\n{2,}/g, '\n'), KENAR + adEni, alan - adEni - 10, { punto: 9.5 });
+                y += 6;
+            }
+            y += 8;
+        },
+        /** Raporda tek bulgu: başlığın yanında riski ve durumu, altında künyesi ve metinleri. Kısa bulgu sayfanın dörtte birini geçmez. */
+        bulgu({ baslik, etiketler, kunye, alanlar }: BulguYazimi) {
+            const pay = etiketler.reduce((t, [s]) => t + en(s, 'O', 8) + 18, 0), g = alan - pay - 24;
+            const h = boy(temizle(baslik), g, 'Y', 10.5, 0);
+            const k = kunye.filter(([, d]) => d).map(([a, d]) => `${a}: ${d}`).join('   ·   ');
+            const kh = k ? boy(temizle(k), alan - 20, 'N', 8.5, 0) + 4 : 0, serit = h + kh + 18;
+            if (y > UST) y += 8;
+            yer(serit + 60);
+            icindekiler.push({ baslik: temizle(baslik), sayfa: doc.bufferedPageRange().count, alt: true });
+            doc.roundedRect(KENAR, y, alan, serit, 6).fillAndStroke(R.zemin, R.cizgi);
+            const alt = y + serit + 9;
+            y += 9;
+            yaz(temizle(baslik), KENAR + 10, y, g, { yazi: 'Y', punto: 10.5, aralik: 0 });
+            let x = KENAR + alan - pay - 4;
+            for (const [s, renk] of etiketler) { etiketCiz(s, x, y - 1, 400, renk, 8, 'left'); x += en(s, 'O', 8) + 18; }
+            if (k) yaz(temizle(k), KENAR + 10, y + h + 4, alan - 20, { punto: 8.5, renk: R.soluk, aralik: 0 });
+            y = alt; devam = temizle(baslik);
+            belge.alanlar(alanlar);
+            devam = '';
         },
         maddeler(liste: Hucre[]) {
             for (const m of liste) {
@@ -332,6 +382,7 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
         /** Yatay çubuklarla dağılım: ad, çubuk, sayı ve pay */
         dagilim(satirlar: { ad: string; sayi: number; renk?: Renk }[]) {
             const toplam = satirlar.reduce((t, s) => t + s.sayi, 0);
+            if (!toplam) return;
             const enBuyuk = Math.max(1, ...satirlar.map(s => s.sayi));
             const adG = Math.min(170, Math.max(...satirlar.map(s => en(temizle(s.ad), 'O', 9))) + 12), sagG = 78, cx = KENAR + adG, cg = alan - adG - sagG;
             for (const s of satirlar) {
@@ -400,7 +451,7 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
                 const xler = g.map((_, s) => KENAR + g.slice(0, s).reduce((t, x) => t + x, 0));
 
                 const basBoyu = Math.max(...sutunlar.map((i, s) => boy(basliklar[i], g[s] - 2 * PAY, 'Y', punto, 0))) + 14;
-                const dikey = punto < 8 ? 5 : 7;
+                const dikey = punto < 8 ? 4 : 5.5;
                 const kalin = (st: string[], i: number): Yazi => (i === 0 || altYazi(st, i) ? 'O' : 'N');
                 const hucreBoyu = (st: string[], i: number, gg: number) => boy(st[i], gg, kalin(st, i), punto, 1.5) + (altYazi(st, i) ? boy(altYazi(st, i), gg, 'N', altPunto, 1) : 0);
                 const satirBoyu = (st: string[]) => Math.max(satirYuksekligi ?? 0, ...sutunlar.map((i, s) => (tanim[i].etiket ? P(punto) + 6 : hucreBoyu(st, i, g[s] - 2 * PAY))).map(h => h + 2 * dikey));
@@ -458,20 +509,30 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
         },
         bosluk(n: number) { y += n; },
         sayfa,
+        get sayfaSayisi() { return doc.bufferedPageRange().count; },
         get y() { return y; },
 
         async bitir(): Promise<Buffer> {
-            const { count } = doc.bufferedPageRange();
+            let { count } = doc.bufferedPageRange();
             const ilk = kapak ? 1 : 0;
-            if (icindekilerSayfasi !== null) {
-                doc.switchToPage(icindekilerSayfasi);
+            // Kapaklı ve uzun raporda kapağın arkasına içindekiler girer; kısa raporda sayfa israfıdır.
+            if (kapak && count - ilk >= 6 && icindekiler.length > 5) {
+                doc.addPage();
+                const { _pageBuffer: sayfalar, _root } = doc as any;
+                for (const dizi of [sayfalar, _root.data.Pages.data.Kids]) dizi.splice(ilk, 0, dizi.pop());
+                count++;
                 yaz('İçindekiler', KENAR, UST, alan, { yazi: 'K', punto: 17, aralik: 0 });
+                // Bulgular da sayfasıyla yazılır; tek sayfaya sığmayacak kadar çoksa yalnızca bölümler kalır.
+                const boyu = (l: typeof icindekiler) => l.reduce((t, b) => t + (b.alt ? 16 : 30), 40);
+                const liste = boyu(icindekiler) < dip - UST ? icindekiler : icindekiler.filter(b => !b.alt);
                 let iy = UST + 40;
-                for (const b of icindekiler) {
-                    yaz(b.baslik, KENAR, iy, alan - 50, { yazi: 'O', punto: 10, tek: true, aralik: 0 });
-                    yaz(String(b.sayfa), G - KENAR - 40, iy, 40, { yazi: 'O', punto: 10, renk: R.soluk, hiza: 'right', aralik: 0 });
-                    cizgi(KENAR, iy + 21, G - KENAR);
-                    iy += 30;
+                for (const [n, b] of liste.entries()) {
+                    const [girinti, punto, renk, yazi] = b.alt ? [14, 9, R.ikincil, 'N' as Yazi] : [0, 10, R.metin, 'O' as Yazi];
+                    yaz(b.baslik, KENAR + girinti, iy, alan - 60 - girinti, { yazi, punto, renk, tek: true, aralik: 0 });
+                    yaz(String(b.sayfa + 1), G - KENAR - 40, iy, 40, { yazi, punto, renk: R.soluk, hiza: 'right', aralik: 0 });
+                    iy += b.alt ? 16 : 21;
+                    if (!b.alt && !liste[n + 1]?.alt) { cizgi(KENAR, iy, G - KENAR); iy += 9; }
+                    if (b.alt && !liste[n + 1]?.alt) iy += 9;
                 }
             }
             for (let i = 0; i < count; i++) {

@@ -24,6 +24,10 @@ const MONTHS_TR: Record<string, number> = {
 
 import { YAZI_TIPLERI, yaziTipi } from './belge/yazi-tipleri';
 
+/** Eski sürümde kaydedilmiş iki rapor adı düzgün Türkçe karşılığıyla okunur. */
+const ESKI_RAPOR_ADLARI: Record<string, string> = { 'Risk Değerlendirme / Matris': 'Risk Değerlendirme Raporu', 'Yıllık Plan İlerleme': 'Denetim Planı Gerçekleşme Raporu' };
+const eskiRaporAdlari = (c: any) => { for (const r of c?.reportTypes ?? []) if (ESKI_RAPOR_ADLARI[r.label]) r.label = ESKI_RAPOR_ADLARI[r.label]; };
+
 @Injectable()
 export class GovernanceConfigService implements OnModuleInit {
     private readonly logger = new Logger(GovernanceConfigService.name);
@@ -40,7 +44,7 @@ export class GovernanceConfigService implements OnModuleInit {
 
     private validateConfig(config: GovernanceConfig): void {
         if (!config.identity?.companyFullName?.trim()) {
-            throw new BadRequestException('Kurum kısa adı ve tam ünvanı boş olamaz.');
+            throw new BadRequestException('Kurum ünvanını girin.');
         }
         if (config.identity.bodyFontSizePt < 8 || config.identity.bodyFontSizePt > 14) {
             throw new BadRequestException('Gövde yazı puntosu 8 ile 14 arasında olabilir.');
@@ -87,6 +91,7 @@ export class GovernanceConfigService implements OnModuleInit {
 
             if (activeRow) {
                 const parsed = JSON.parse(activeRow.configJson);
+                eskiRaporAdlari(parsed);
                 const merged = deepMergeConfig(DEFAULT_GOVERNANCE_CONFIG, parsed);
                 this.applyConfigToRuntime(merged);
                 return merged;

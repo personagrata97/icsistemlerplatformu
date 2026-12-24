@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import FormInput from '@/components/ui/FormInput';
+import CodeBadge from '@/components/ui/CodeBadge';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Switch from '@/components/ui/Switch';
 import Alert from '@/components/ui/Alert';
@@ -253,6 +254,7 @@ function KurumParametreleri() {
     const findingPolicy = config.findingPolicy || {};
     const samplingAndRisk = config.samplingAndRisk || {};
     const reportTypes = Array.isArray(config.reportTypes) ? config.reportTypes : [];
+    const raporTuruYaz = (key: string, degisen: Record<string, unknown>) => setConfig({ ...config, reportTypes: reportTypes.map((r: any) => (r.key === key ? { ...r, ...degisen } : r)) });
     const solutionCategories: string[] = Array.isArray(findingPolicy.solutionCategories) ? findingPolicy.solutionCategories : [];
 
     const navItems: { id: SubSection; label: string; icon: any }[] = [
@@ -407,60 +409,16 @@ function KurumParametreleri() {
                         itemsPerPage={10}
                         columns={[
                             {
-                                key: 'key',
-                                header: 'Anahtar',
-                                align: 'left',
-                                sortable: true,
-                                render: (rt: any) => <span className="tabular-nums text-xs text-slate-500">{rt.key}</span>,
+                                key: 'label', header: 'Rapor Adı', align: 'left', sortable: true, grow: true,
+                                render: (rt: any) => <FormInput type="text" maxLength={100} value={rt.label || ''} onChange={e => raporTuruYaz(rt.key, { label: e.target.value })} />,
                             },
                             {
-                                key: 'prefix',
-                                header: 'Önek (3 Harf / Kodsuz)',
-                                width: '160px',
-                                align: 'left',
-                                sortable: true,
-                                render: (rt: any, idx: number) => (
-                                    <div className="w-24">
-                                        <FormInput
-                                            type="text"
-                                            maxLength={3}
-                                            inputClassName="h-[34px] px-2 py-1 tabular-nums uppercase text-xs"
-                                            value={rt.prefix ?? ''}
-                                            placeholder="Kod Yok"
-                                            onChange={(e) => {
-                                                const next = [...reportTypes];
-                                                const val = e.target.value.trim().toLocaleUpperCase('tr-TR');
-                                                next[idx] = { ...rt, prefix: val || null };
-                                                setConfig({ ...config, reportTypes: next });
-                                            }}
-                                        />
-                                    </div>
-                                ),
+                                key: 'prefix', header: 'Kod', width: '120px', sortable: true,
+                                render: (rt: any) => <div className="mx-auto w-20"><FormInput type="text" maxLength={3} inputClassName="text-center" value={rt.prefix ?? ''} placeholder="Yok" onChange={e => raporTuruYaz(rt.key, { prefix: e.target.value.trim().toLocaleUpperCase('tr-TR') || null })} /></div>,
                             },
                             {
-                                key: 'label',
-                                header: 'Rapor Adı',
-                                align: 'left',
-                                sortable: true,
-                                render: (rt: any, idx: number) => (
-                                    <FormInput
-                                        type="text"
-                                        inputClassName="h-[34px] px-2.5 py-1 text-xs"
-                                        value={rt.label || ''}
-                                        onChange={(e) => {
-                                            const next = [...reportTypes];
-                                            next[idx] = { ...rt, label: e.target.value };
-                                            setConfig({ ...config, reportTypes: next });
-                                        }}
-                                    />
-                                ),
-                            },
-                            {
-                                key: 'numberFormat',
-                                header: 'Numara Biçimi',
-                                align: 'left',
-                                sortable: true,
-                                render: (rt: any) => <span className="tabular-nums text-xs text-slate-500">{rt.numberFormat || '-'}</span>,
+                                key: 'ornek', header: 'Örnek Numara', width: '160px',
+                                render: (rt: any) => (rt.prefix ? <CodeBadge code={`${rt.prefix}-${new Date().getFullYear()}-01`} /> : <span className="text-sm text-slate-400">Numarasız</span>),
                             },
                         ]}
                     />}

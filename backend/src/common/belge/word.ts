@@ -8,7 +8,7 @@ import { ORG } from '../org-config';
 import { ETIKET, kurumBicimi, logoYolu, sutunHizasi, type Belge, type BelgeAyari, type Hucre, type Kolon, type Renk, type Tablo } from './belge';
 
 /** Belgeyi hazırlayan servis yalnızca bunları kullanır; aynı içerik PDF ya da Word olarak yazılır. */
-export type BelgeYazici = Pick<Belge, 'icindekiler' | 'belgeBasligi' | 'baslik' | 'altBaslik' | 'paragraf' | 'maddeler' | 'bilgi' | 'sayilar' | 'dagilim' | 'kutu' | 'tablo' | 'imza' | 'bitir'>;
+export type BelgeYazici = Pick<Belge, 'belgeBasligi' | 'baslik' | 'altBaslik' | 'paragraf' | 'alanlar' | 'bulgu' | 'maddeler' | 'bilgi' | 'sayilar' | 'dagilim' | 'kutu' | 'tablo' | 'imza' | 'bitir'>;
 
 const YOK = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' } as const;
 const INCE = { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' } as const;
@@ -35,8 +35,8 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
         metin(s).split('\n').map((p, i) => new TextRun({ text: p, break: i ? 1 : 0, size: boy(punto), bold: kalin, color: renk, font: bicim.yazi, ...(zemin && { shading: { type: ShadingType.CLEAR, color: 'auto', fill: zemin } }) }));
     const p = (icerik: TextRun[], { hiza = 'left' as keyof typeof HIZA, once = 0, sonra = 0, bagli = false, stil = undefined as string | undefined } = {}) =>
         new Paragraph({ children: icerik, alignment: HIZA[hiza], spacing: { before: once, after: sonra }, keepNext: bagli, style: stil });
-    const hucre = (children: Paragraph[], { zemin = '', kenar = KENARSIZ as object, dikey = 80 } = {}) => new TableCell({
-        children, verticalAlign: VerticalAlign.CENTER, borders: kenar, margins: { top: dikey, bottom: dikey, left: 110, right: 110 },
+    const hucre = (children: Paragraph[], { zemin = '', kenar = KENARSIZ as object, dikey = 80, ustte = false, sutun = 1 } = {}) => new TableCell({
+        children, columnSpan: sutun, verticalAlign: ustte ? VerticalAlign.TOP : VerticalAlign.CENTER, borders: kenar, margins: { top: dikey, bottom: dikey, left: 110, right: 110 },
         ...(zemin && { shading: { type: ShadingType.CLEAR, color: 'auto', fill: zemin } }),
     });
     const genislik = (yatay ? 16838 : 11906) - 2 * 960;
@@ -49,6 +49,14 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
     const logoVerisi = fs.readFileSync(logoYolu());
     const logo = (en: number) => new ImageRun({ type: logoVerisi[0] === 0x89 ? 'png' : 'jpg', data: logoVerisi, transformation: { width: en, height: Math.round(en / logoOrani(logoVerisi)) } });
 
+    const alanSatirlari = (ham: Parameters<Belge['alanlar']>[0]) => {
+        const dolu = ham.filter(([, d]) => d !== null && d !== undefined && d !== '');
+        const kenar = (i: number) => (i ? { ...KENARSIZ, top: INCE } : KENARSIZ);
+        return dolu.map(([a, d, renk], i) => new TableRow({ cantSplit: metin(d).length < 600, children: [
+            hucre([p(yazi(a, { punto: 9, kalin: true, renk: '64748B' }), { bagli: i < 2 && dolu.length > 2 })], { kenar: kenar(i), ustte: true }),
+            hucre([p(renk ? etiket(d, renk) : yazi(d, { punto: 9.5 }))], { kenar: kenar(i), ustte: true }),
+        ] }));
+    };
     const govde: (Paragraph | Table)[] = [];
     let bolum = 0;
     if (kapak) {
@@ -64,7 +72,6 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
 
     return {
         /** Word kendi içindekiler tablosunu başlıklardan üretir; ayrıca sayfa açılmaz. */
-        icindekiler() { /* PDF'e özgü */ },
         belgeBasligi(baslik, alt) {
             govde.push(p(yazi(baslik, { punto: 17, kalin: true }), { sonra: 40 }));
             if (alt) govde.push(p(yazi(alt, { renk: '64748B' }), { sonra: 200 }));
@@ -78,6 +85,16 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
         altBaslik(s) { govde.push(p(yazi(s, { punto: 10.5, kalin: true }), { once: 160, sonra: 80, bagli: true })); },
         paragraf(s) {
             for (const parca of metin(s).split(/\n{2,}/)) govde.push(new Paragraph({ children: yazi(parca), spacing: { after: 160, line: 300 }, alignment: bicim.ikiYana ? AlignmentType.JUSTIFIED : AlignmentType.LEFT }));
+        },
+        alanlar(ham) { const satirlar = alanSatirlari(ham); if (satirlar.length) govde.push(tamEn(satirlar, [19, 81]), p([], { sonra: 60 })); },
+        bulgu({ baslik, etiketler, kunye, alanlar }) {
+            const k = kunye.filter(([, d]) => d).map(([a, d]) => `${a}: ${d}`).join('   ·   ');
+            // Başlık tablonun başlık satırıdır: metninden ayrılmaz, bulgu bölünürse yeni sayfada yinelenir.
+            const serit = new TableRow({ cantSplit: true, tableHeader: true, children: [hucre([
+                p([...yazi(baslik, { punto: 10.5, kalin: true }), ...etiketler.flatMap(([s, r]) => [...yazi('   '), ...etiket(s, r, 8)])], { bagli: true }),
+                ...(k ? [p(yazi(k, { punto: 8.5, renk: '64748B' }), { bagli: true })] : []),
+            ], { zemin: 'F8FAFC', dikey: 110, sutun: 2 })] });
+            govde.push(tamEn([serit, ...alanSatirlari(alanlar)], [19, 81]), p([], { sonra: 60 }));
         },
         maddeler(liste) { for (const m of liste) govde.push(new Paragraph({ children: yazi(m), bullet: { level: 0 }, spacing: { after: 60, line: 290 } })); },
         bilgi(ham, { bosYaz = false } = {}) {
@@ -95,7 +112,7 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
         },
         dagilim(satirlar) {
             const toplam = satirlar.reduce((t, s) => t + s.sayi, 0);
-            this.tablo({ kolonlar: [{ ad: 'Dağılım', hiza: 'left' }, 'Sayı', 'Pay'], satirlar: satirlar.map(s => [s.ad, s.sayi, `%${toplam ? ((s.sayi / toplam) * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : 0}`]) });
+            if (toplam) this.tablo({ kolonlar: [{ ad: 'Dağılım', hiza: 'left' }, 'Sayı', 'Pay'], satirlar: satirlar.map(s => [s.ad, s.sayi, `%${toplam ? ((s.sayi / toplam) * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : 0}`]) });
         },
         kutu(baslik, s, renk = 'mavi') {
             govde.push(tamEn([new TableRow({ children: [hucre([...(baslik ? [p(yazi(baslik, { kalin: true }), { sonra: 40 })] : []), p(yazi(s))], {
@@ -111,7 +128,8 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
             const enUzun = (s: string) => Math.max(...s.split('\n').map(x => x.length));
             const hucreler = tanim.map((k, i) => [k.ad, ...satirlar.map(s => metin(ana(s[i])) + (k.etiket ? '  ' : ''))]);
             // Hiçbir sözcük (tarih, kayıt no, etiket) bölünmez; kalan yer içeriğin uzunluğuna göre dağıtılır.
-            const enAz = hucreler.map((h, i) => 280 + punto * 13 * Math.max(...h.map(x => (tanim[i].etiket ? x.length : Math.max(...x.split(/\s+/).map(k => k.length))))));
+            const harfPayi = (n: number) => 13 * Math.min(n, 10) + 10 * Math.max(0, n - 10);
+            const enAz = hucreler.map((h, i) => 280 + punto * harfPayi(Math.max(...h.map(x => (tanim[i].etiket ? x.length : Math.max(...x.split(/\s+/).map(k => k.length)))))));
             const ister = hucreler.map((h, i) => Math.max(0, 280 + punto * 12 * Math.min(60, Math.max(...h.map(enUzun))) - enAz[i]));
             const kalan = Math.max(0, genislik - enAz.reduce((t, n) => t + n, 0)), istek = ister.reduce((t, n) => t + n, 0);
             const paylar = enAz.map((n, i) => n + (istek ? (kalan * ister[i]) / istek : kalan / enAz.length));

@@ -879,35 +879,6 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    generateReport: async (type: string, period: string, templateId?: string, includeWatermark: boolean = true) => {
-        const res = await istek(`${API_BASE_URL}/audit/reports/generate`, {
-            method: 'POST',
-            body: JSON.stringify({ type, period, templateId, includeWatermark }),
-        });
-        return handleResponse(res);
-    },
-    getGeneratedReports: async (params?: any) => {
-        const queryString = buildQueryString(params);
-        const res = await istek(`${API_BASE_URL}/audit/reports/history${queryString}`);
-        return handleResponse(res);
-    },
-    downloadReport: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/reports/download/${id}`);
-        if (!res.ok) throw await parseApiError(res, 'Rapor indirilemedi.');
-        return res.blob();
-    },
-    deleteReport: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/reports/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-    restoreReport: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/reports/${id}/restore`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
 
     // ALL CONTROLS (for controls library page)
     getAllControls: async (params?: any) => {

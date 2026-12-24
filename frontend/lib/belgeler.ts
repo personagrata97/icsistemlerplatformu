@@ -25,6 +25,7 @@ export const belgeIndir = {
     mutabakat: (bulguId: string) => indir(`audit/belgeler/bulgu/${bulguId}/mutabakat`),
     plan: (id: string) => indir(`audit/belgeler/plan/${id}`),
     orneklem: (id: string, kolonlar: string[]) => indir(`audit/belgeler/orneklem/${id}`, { kolonlar }),
+    rapor: (id: string, bicim?: BelgeBicimi) => indir(`audit/raporlar/${id}/dosya${sorgu({ bicim })}`),
     orneklemListesi: (suzgec: Record<string, unknown>) => indir(`audit/belgeler/orneklem${sorgu(suzgec)}`),
     kontrolRaporu: (id: string, bicim?: BelgeBicimi) => indir(`control/belgeler/rapor/${id}${sorgu({ bicim })}`),
     yaptirimTaramasi: (id: string) => indir(`sanction/belgeler/tarama/${id}`),
