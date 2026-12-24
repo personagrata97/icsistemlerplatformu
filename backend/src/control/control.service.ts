@@ -14,6 +14,7 @@ import {
 } from './control-coso.util';
 import { yetkisiOlan } from '../auth/permission.util';
 import { ROL } from '../auth/permission-catalog';
+import { aramaKosulu } from '../common/arama';
 
 @Injectable()
 export class ControlService {
@@ -32,14 +33,7 @@ export class ControlService {
         const where: any = { isDeleted: false };
         if (options?.status && options.status !== 'ALL') where.status = options.status;
         if (options?.department && options.department !== 'ALL') where.department = options.department;
-        if (options?.search) {
-            where.OR = [
-                { title: { contains: options.search } },
-                { code: { contains: options.search } },
-                { processName: { contains: options.search } },
-                { department: { contains: options.search } }
-            ];
-        }
+        Object.assign(where, aramaKosulu(options?.search, ['code', 'title', 'processName', 'department']));
 
         let total = await this.prisma.controlItem.count({ where });
 

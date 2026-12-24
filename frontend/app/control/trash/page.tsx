@@ -15,10 +15,10 @@ import CodeBadge from '@/components/ui/CodeBadge';
 import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 interface TrashItem {
     id: string;
@@ -41,8 +41,6 @@ const ENTITY_LABELS: Record<string, string> = {
 function ControlTrashPageContent() {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [filterType, setFilterType] = useState<string[]>([]);
     const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
     const [selectedItem, setSelectedItem] = useState<TrashItem | null>(null);
     const [confirmRestore, setConfirmRestore] = useState<{ isOpen: boolean; item: TrashItem | null }>({ isOpen: false, item: null });
@@ -99,13 +97,12 @@ function ControlTrashPageContent() {
         }
     };
 
-    const typeOptions = Object.entries(ENTITY_LABELS).map(([value, label]) => ({ value, label }));
 
-    const filteredItems = trashItems.filter(item => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        if (q && !item.title.toLocaleLowerCase('tr-TR').includes(q) && !item.code.toLocaleLowerCase('tr-TR').includes(q)) return false;
-        if (filterType.length > 0 && !filterType.includes(item.entityType)) return false;
-        return true;
+    const liste = useListe(trashItems, {
+        ara: { kayitNo: k => k.code, baslik: k => k.title, silen: k => k.deletedBy },
+        suzgec: { kayitTuru: { deger: k => k.entityType, secenekler: secenekler(ENTITY_LABELS) } },
+        tarih: { alan: 'silinmeTarihi', deger: k => k.deletedAt },
+        yenile: () => loadTrash(),
     });
 
     return (
@@ -116,57 +113,33 @@ function ControlTrashPageContent() {
                     value={trashItems.length}
                     icon={Trash2}
                     tone="neutral"
-                    active={filterType.length === 0}
-                    onClick={() => setFilterType([])}
+                    {...liste.kart('kayitTuru', [])}
                 />
                 <StatCard
                     title="Kontrol Noktaları"
                     value={trashItems.filter(t => t.entityType === 'control').length}
                     icon={ShieldX}
                     tone="neutral"
-                    active={filterType.length === 1 && filterType[0] === 'control'}
-                    onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'control' ? [] : ['control'])}
+                    {...liste.kart('kayitTuru', ['control'])}
                 />
                 <StatCard
                     title="Test Kayıtları"
                     value={trashItems.filter(t => t.entityType === 'test').length}
                     icon={Trash2}
                     tone="neutral"
-                    active={filterType.length === 1 && filterType[0] === 'test'}
-                    onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'test' ? [] : ['test'])}
+                    {...liste.kart('kayitTuru', ['test'])}
                 />
                 <StatCard
                     title="Eksiklik Kayıtları"
                     value={trashItems.filter(t => t.entityType === 'deficiency').length}
                     icon={AlertTriangle}
                     tone="neutral"
-                    active={filterType.length === 1 && filterType[0] === 'deficiency'}
-                    onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'deficiency' ? [] : ['deficiency'])}
+                    {...liste.kart('kayitTuru', ['deficiency'])}
                 />
             </div>
 
             <PageToolbar
-                searchPlaceholder="Kayıt adı veya kodu ile ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadTrash}
-                filters={
-                    <DataFilterPanel
-                        data={trashItems}
-                        onClear={() => setFilterType([])}
-                        fields={[
-                            {
-                                id: 'entityType',
-                                label: 'Kayıt Türü',
-                                accessor: 'entityType',
-                                value: filterType,
-                                onChange: setFilterType,
-                                baseOptions: typeOptions,
-                                labelMap: ENTITY_LABELS,
-                            },
-                        ]}
-                    />
-                }
+                cubuk={liste.cubuk}
                 rightActions={
                                             <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={() => setShowEmptyConfirm(true)} disabled={trashItems.length === 0}>
                             Geri Dönüşüm Kutusunu Boşalt
@@ -174,42 +147,38 @@ function ControlTrashPageContent() {
                 }
             />
 
-            {loading ? (
-                <LoadingState message="Silinmiş kontrol kayıtları yükleniyor..." />
-            ) : (
-                <DataTable
-                    columns={[
-                        { key: 'code', header: 'Kayıt Kodu', width: '150px', render: (item: any) => <CodeBadge code={item.code}/> },
-                        { key: 'type', header: 'Tür', width: '180px', render: (item: any) => (
-                            <Badge variant="gray" size="sm">
-                                {ENTITY_LABELS[item.entityType] || item.type}
-                            </Badge>
-                        ) },
-                        { key: 'title', header: 'Kayıt Başlığı & Silme Nedeni', sortable: true, render: (item: any) => (
-                            <div>
-                                <div className="font-bold text-slate-900 text-xs">{item.title}</div>
-                                <div className="text-2xs text-slate-500 font-medium mt-0.5">Neden: {item.reason} • Silen: {item.deletedBy}</div>
-                            </div>
-                        ) },
-                        { key: 'deletedAt', header: 'Silinme Tarihi', type: 'date' as any, width: '160px' },
-                        { key: 'actions', header: 'İşlemler', width: '130px', render: (item: any) => (
-                            <TableActions
-                                items={[
-                                    { islem: 'incele', onClick: () => setSelectedItem(item) },
-                                    { islem: 'geriYukle', onClick: () => setConfirmRestore({ isOpen: true, item }) },
-                                    { islem: 'kaliciSil', onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), },
-                                ]}
-                            />
-                        ) }
-                    ]}
-                    data={filteredItems}
-                    searchTerm={searchTerm}
-                    onClearFilters={() => { setSearchTerm(''); setFilterType([]); }}
-                    rowKey="id"
-                    paginated
-                    itemsPerPage={10}
-                />
-            )}
+            <DataTable
+                loading={loading}
+                data={liste.satirlar}
+                columns={[
+                    { key: 'code', header: 'Kayıt No', width: '150px', render: (item: any) => <CodeBadge code={item.code}/> },
+                    { key: 'type', header: 'Tür', width: '180px', render: (item: any) => (
+                        <Badge variant="gray" size="sm">
+                            {ENTITY_LABELS[item.entityType] || item.type}
+                        </Badge>
+                    ) },
+                    { key: 'title', header: 'Kayıt Başlığı & Silme Nedeni', sortable: true, render: (item: any) => (
+                        <div>
+                            <div className="font-bold text-slate-900 text-xs">{item.title}</div>
+                            <div className="text-2xs text-slate-500 font-medium mt-0.5">Neden: {item.reason} • Silen: {item.deletedBy}</div>
+                        </div>
+                    ) },
+                    { key: 'deletedAt', header: 'Silinme Tarihi', type: 'date' as any, width: '160px' },
+                    { key: 'actions', header: 'İşlemler', width: '130px', render: (item: any) => (
+                        <TableActions
+                            items={[
+                                { islem: 'incele', onClick: () => setSelectedItem(item) },
+                                { islem: 'geriYukle', onClick: () => setConfirmRestore({ isOpen: true, item }) },
+                                { islem: 'kaliciSil', onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), },
+                            ]}
+                        />
+                    ) }
+                ]}
+                rowKey="id"
+                paginated
+                itemsPerPage={10}
+                {...liste.tablo}
+            />
 
             {selectedItem && (
                 <Modal

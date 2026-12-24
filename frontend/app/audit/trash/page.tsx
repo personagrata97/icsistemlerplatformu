@@ -1,13 +1,11 @@
 'use client';
-import DatePicker from '@/components/ui/DatePicker';
 
 
-import { useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Trash2, AlertTriangle, FileText, AlertCircle, Calendar, RefreshCw, ChevronDown } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import PageToolbar from '@/components/ui/PageToolbar';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import StructuredText from '@/components/ui/StructuredText';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
@@ -22,6 +20,8 @@ import TableActions from '@/components/ui/TableActions';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatCard from '@/components/ui/StatCard';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 interface DeletedItems {
     audits: any[];
@@ -48,21 +48,13 @@ function TrashPageContent() {
     });
 
     // UI States
-    const [selectedRecordTypes, setSelectedRecordTypes] = useState<string[]>([]);
     const [showEmptyConfirm, setShowEmptyConfirm] = useState(false);
 
     // Filters
-    const [searchTerm, setSearchTerm] = useState('');
-    const [typeFilter, setTypeFilter] = useState<string[]>([]);
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
-    const [startDate, setStartDate] = useState('');
-    const [endDate, setEndDate] = useState('');
     const [showViewModal, setShowViewModal] = useState(false);
     const [selectedItem, setSelectedItem] = useState<any>(null);
     const [confirmDelete, setConfirmDelete] = useState<{ isOpen: boolean; id: string; type: TabType }>({ isOpen: false, id: '', type: 'all' });
     const [confirmRestore, setConfirmRestore] = useState<{ isOpen: boolean; id: string; type: TabType }>({ isOpen: false, id: '', type: 'all' });
-    const [trashSortCol, setTrashSortCol] = useState('');
-    const [trashSortDir, setTrashSortDir] = useState<'asc' | 'desc'>('desc');
 
     const [isClient, setIsClient] = useState(false);
 
@@ -70,14 +62,6 @@ function TrashPageContent() {
         setIsClient(true);
         loadData();
     }, []);
-
-    // Reset secondary filters when record types change
-    useEffect(() => {
-        // Opsiyonel: Diğer filtreleri sıfırla veya koru? Korumak daha iyi kullanıcı deneyimi.
-        // Ama önceki davranışla tutarlılık için:
-        // setTypeFilter([]);
-        // setStatusFilter([]);
-    }, [selectedRecordTypes]);
 
     const loadData = async () => {
         setLoading(true);
@@ -184,97 +168,21 @@ function TrashPageContent() {
         }
     };
 
-    const getUniqueTypes = () => {
-        // Collect types from currently visible items
-        const currentList = getFilteredList();
-        // Note: getFilteredList calls this, infinite loop risk if not careful.
-        // Better: aggregate based on selectedRecordTypes
-        let types = new Set<string>();
+    const silinenler = useMemo(() => [
+        ...deletedItems.audits.map(i => ({ ...i, sourceType: 'audits', typeLabel: 'Denetim' })),
+        ...deletedItems.findings.map(i => ({ ...i, sourceType: 'findings', typeLabel: 'Bulgu' })),
+        ...deletedItems.documents.map(i => ({ ...i, sourceType: 'documents', typeLabel: 'Doküman' })),
+        ...deletedItems.ethics.map(i => ({ ...i, sourceType: 'ethics', typeLabel: 'Etik' })),
+        ...deletedItems.plans.map(i => ({ ...i, sourceType: 'plans', typeLabel: 'Plan' })),
+    ], [deletedItems]);
+    const liste = useListe(silinenler as any[], {
+        ara: { kayitNo: k => k.code || k.auditCode, baslik: k => k.title, aciklama: k => k.description },
+        suzgec: { kayitTuru: { deger: k => k.sourceType, secenekler: secenekler({ audits: 'Denetim', findings: 'Bulgu', documents: 'Doküman', ethics: 'Etik Bildirimi', plans: 'Plan' }) }, durum: { deger: k => k.status } },
+        tarih: { alan: 'silinmeTarihi', deger: k => k.deletedAt },
+        yenile: () => loadData(),
+    });
 
-        if (selectedRecordTypes.length === 0 || selectedRecordTypes.includes('documents')) {
-            deletedItems.documents.forEach(i => i.category && types.add(i.category));
-        }
-        if (selectedRecordTypes.length === 0 || selectedRecordTypes.includes('audits')) {
-            deletedItems.audits.forEach(i => i.type && types.add(i.type));
-        }
-        return Array.from(types);
-    };
-
-    const getUniqueStatuses = () => {
-        let statuses = new Set<string>();
-        // Durum bilgisi genellikle denetim, bulgu ve etik kayıtlarında bulunur
-        if (selectedRecordTypes.length === 0 || selectedRecordTypes.includes('audits')) {
-            deletedItems.audits.forEach(i => i.status && statuses.add(i.status));
-        }
-        if (selectedRecordTypes.length === 0 || selectedRecordTypes.includes('findings')) {
-            deletedItems.findings.forEach(i => i.status && statuses.add(i.status));
-        }
-        if (selectedRecordTypes.length === 0 || selectedRecordTypes.includes('ethics')) {
-            deletedItems.ethics.forEach(i => i.status && statuses.add(i.status));
-        }
-        return Array.from(statuses);
-    };
-
-    const getFilteredList = () => {
-        // Always combine all first, then filter by selected types
-        const allItems = [
-            ...deletedItems.audits.map(i => ({ ...i, sourceType: 'audits', typeLabel: 'Denetim' })),
-            ...deletedItems.findings.map(i => ({ ...i, sourceType: 'findings', typeLabel: 'Bulgu' })),
-            ...deletedItems.documents.map(i => ({ ...i, sourceType: 'documents', typeLabel: 'Doküman' })),
-            ...deletedItems.ethics.map(i => ({ ...i, sourceType: 'ethics', typeLabel: 'Etik' })),
-            ...deletedItems.plans.map(i => ({ ...i, sourceType: 'plans', typeLabel: 'Plan' }))
-        ];
-
-        return allItems.filter(item => {
-            // 1. Filter by Record Type (Source Type)
-            if (selectedRecordTypes.length > 0 && !selectedRecordTypes.includes(item.sourceType)) {
-                return false;
-            }
-
-            // 2. Search
-            const searchBase = `${item.title || ''} ${item.code || ''} ${item.auditCode || ''} ${item.description || ''}`.toLocaleLowerCase('tr-TR');
-            const matchesSearch = searchBase.includes(searchTerm.toLocaleLowerCase('tr-TR'));
-
-            if (!matchesSearch) return false;
-
-            // 3. Sub-Type Filter (e.g. Audit Type, Document Category)
-            // typeFilter applies if item has 'type' (audit) or 'category' (document) matching one of the selected types
-            const itemSubType = item.type || item.category;
-            const matchesType = typeFilter.length === 0 || (itemSubType && typeFilter.includes(itemSubType));
-
-            if (!matchesType) return false;
-
-            // 4. Status Filter
-            const matchesStatus = statusFilter.length === 0 || (item.status && statusFilter.includes(item.status));
-
-            if (!matchesStatus) return false;
-
-            // 5. Date Filter
-            const deletedDate = item.deletedAt ? new Date(item.deletedAt) : null;
-            let matchesDate = true;
-            if (deletedDate) {
-                if (startDate && new Date(startDate) > deletedDate) matchesDate = false;
-                if (endDate) {
-                    const end = new Date(endDate);
-                    end.setHours(23, 59, 59);
-                    if (end < deletedDate) matchesDate = false;
-                }
-            }
-
-            return matchesDate;
-        });
-    };
-
-    const currentItems = getFilteredList();
-    const totalItems = currentItems.length;
-
-    const toggleRecordTypeFilter = (type: string) => {
-        if (selectedRecordTypes.includes(type)) {
-            setSelectedRecordTypes(selectedRecordTypes.filter(t => t !== type));
-        } else {
-            setSelectedRecordTypes([type]);
-        }
-    };
+    const tekTur = liste.suzgec.kayitTuru.length === 1 ? liste.suzgec.kayitTuru[0] : null;
 
     if (loading) {
         return (
@@ -292,135 +200,63 @@ function TrashPageContent() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-2">
                 <StatCard
                     title="Toplam Silinen"
-                    value={deletedItems.audits.length + deletedItems.findings.length + deletedItems.ethics.length + deletedItems.plans.length}
+                    value={silinenler.length}
                     tone="neutral"
                     icon={<Trash2 size={20} />}
-                    active={selectedRecordTypes.length === 0}
-                    onClick={() => setSelectedRecordTypes([])}
+                    {...liste.kart('kayitTuru', [])}
                 />
                 <StatCard
                     title="Silinen Denetim"
                     value={deletedItems.audits.length}
                     tone="neutral"
                     icon={<FileText size={20} />}
-                    active={selectedRecordTypes.includes('audits')}
-                    onClick={() => toggleRecordTypeFilter('audits')}
+                    {...liste.kart('kayitTuru', ['audits'])}
                 />
                 <StatCard
                     title="Silinen Bulgu"
                     value={deletedItems.findings.length}
                     tone="neutral"
                     icon={<AlertTriangle size={20} />}
-                    active={selectedRecordTypes.includes('findings')}
-                    onClick={() => toggleRecordTypeFilter('findings')}
+                    {...liste.kart('kayitTuru', ['findings'])}
                 />
                 <StatCard
                     title="Silinen Etik"
                     value={deletedItems.ethics.length}
                     tone="neutral"
                     icon={<AlertCircle size={20} />}
-                    active={selectedRecordTypes.includes('ethics')}
-                    onClick={() => toggleRecordTypeFilter('ethics')}
+                    {...liste.kart('kayitTuru', ['ethics'])}
                 />
                 <StatCard
                     title="Silinen Plan"
                     value={deletedItems.plans.length}
                     tone="neutral"
                     icon={<Calendar size={20} />}
-                    active={selectedRecordTypes.includes('plans')}
-                    onClick={() => toggleRecordTypeFilter('plans')}
+                    {...liste.kart('kayitTuru', ['plans'])}
                 />
             </div>
 
             {/* Standardized Toolbar */}
             <PageToolbar
-                searchPlaceholder="Öğe veya sildiği kişi ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
+                cubuk={liste.cubuk}
                 rightActions={
                     <div className="flex items-center gap-3">
                         <Button
                             variant="secondary"
                             onClick={() => setShowEmptyConfirm(true)}
                             className="text-red-600 hover:bg-red-50 border-red-200 gap-2 shadow-sm"
-                            disabled={loading || currentItems.length === 0}
+                            disabled={loading || silinenler.length === 0}
                             leftIcon={<Trash2 size={18} />}
                         >
                             Tümünü Temizle
                         </Button>
                     </div>
                 }
-                filters={
-                    <DataFilterPanel
-                        data={[
-                            ...deletedItems.audits.map(i => ({ ...i, sourceType: 'audits' })),
-                            ...deletedItems.findings.map(i => ({ ...i, sourceType: 'findings' })),
-                            ...deletedItems.documents.map(i => ({ ...i, sourceType: 'documents' })),
-                            ...deletedItems.ethics.map(i => ({ ...i, sourceType: 'ethics' })),
-                            ...deletedItems.plans.map(i => ({ ...i, sourceType: 'plans' })),
-                        ]}
-                        extraActiveCount={(startDate ? 1 : 0) + (endDate ? 1 : 0)}
-                        onClear={() => { setSearchTerm(''); setStartDate(''); setEndDate(''); setStatusFilter([]); setTypeFilter([]); setSelectedRecordTypes([]); }}
-                        fields={[
-                            {
-                                id: 'sourceType',
-                                label: 'Kayıt Türü',
-                                accessor: 'sourceType',
-                                value: selectedRecordTypes,
-                                onChange: setSelectedRecordTypes,
-                                baseOptions: [
-                                    { value: 'audits', label: 'Denetim' },
-                                    { value: 'findings', label: 'Bulgular' },
-                                    { value: 'documents', label: 'Dokümanlar' },
-                                    { value: 'ethics', label: 'Etik Bildirimleri' },
-                                    { value: 'plans', label: 'Planlar' },
-                                ],
-                                labelMap: {
-                                    audits: 'Denetim',
-                                    findings: 'Bulgular',
-                                    documents: 'Dokümanlar',
-                                    ethics: 'Etik Bildirimleri',
-                                    plans: 'Planlar',
-                                },
-                            },
-                            {
-                                id: 'subType',
-                                label: 'Alt Tür',
-                                accessor: (item: any) => item.type || item.category,
-                                value: typeFilter,
-                                onChange: setTypeFilter,
-                            },
-                            {
-                                id: 'status',
-                                label: 'Durum',
-                                accessor: 'status',
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                            },
-                        ]}
-                        extraContent={
-                            <div className="grid grid-cols-2 gap-3 pt-1">
-                                <DatePicker
-                                    label="Başlangıç"
-                                    value={startDate}
-                                    onChange={(date) => setStartDate(date)}
-                                />
-                                <DatePicker
-                                    label="Bitiş"
-                                    value={endDate}
-                                    onChange={(date) => setEndDate(date)}
-                                />
-                            </div>
-                        }
-                    />
-                }
             />
 
             <DataTable
-                data={currentItems}
-                sortColumn={trashSortCol || 'deletedAt'}
-                sortDirection={trashSortDir || 'desc'}
+                data={liste.satirlar}
+                sortColumn="deletedAt"
+                sortDirection="desc"
                 rowKey={(item) => item.id + '-' + item.sourceType}
                 columns={([
                     {
@@ -431,7 +267,7 @@ function TrashPageContent() {
                         width: '400px',
                         render: (item: any) => (
                             <div className="flex items-center justify-start gap-3">
-                                {(selectedRecordTypes.length !== 1 || (selectedRecordTypes.length === 1 && selectedRecordTypes[0] !== 'findings')) && (item.code || item.auditCode) && (
+                                {tekTur !== 'findings' && (item.code || item.auditCode) && (
                                     <div className="shrink-0">
                                         <CodeBadge code={item.code || item.auditCode} size="sm"/>
                                     </div>
@@ -444,18 +280,18 @@ function TrashPageContent() {
                             </div>
                         )
                     },
-                    ...(selectedRecordTypes.length !== 1 ? [{
+                    ...(!tekTur ? [{
                         key: 'typeLabel',
                         header: 'Kayıt Türü',
                         align: 'center' as const,
                         width: '120px',
                         type: 'status'
                     } as Column<any>] : []),
-                    ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'audits' ? [
+                    ...(tekTur === 'audits' ? [
                         { key: 'type', header: 'Tür', align: 'center' as const, type: 'status' },
                         { key: 'status', header: 'Durum', align: 'center' as const, type: 'status' }
                     ] as Column<any>[] : []),
-                    ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'findings' ? [
+                    ...(tekTur === 'findings' ? [
                         { key: 'code', header: 'Kod', align: 'center' as const, type: 'code' },
                         { key: 'auditTitle', header: 'İlgili Denetim', align: 'left' as const, render: (item: any) => <div className="cell-subtitle line-clamp-1">{item.audit?.title || '-'}</div> },
                         {
@@ -466,14 +302,14 @@ function TrashPageContent() {
                         },
                         { key: 'status', header: 'Durum', align: 'center' as const, type: 'status' }
                     ] : []),
-                    ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'documents' ? [
+                    ...(tekTur === 'documents' ? [
                         { key: 'category', header: 'Kategori', align: 'left' as const, render: (item: any) => <div className="cell-title">{item.category}</div> }
                     ] : []),
-                    ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'ethics' ? [
+                    ...(tekTur === 'ethics' ? [
                         { key: 'category', header: 'Kategori', align: 'left' as const },
                         { key: 'status', header: 'Durum', align: 'center' as const, type: 'status' }
                     ] : []),
-                    ...(selectedRecordTypes.length === 1 && selectedRecordTypes[0] === 'plans' ? [
+                    ...(tekTur === 'plans' ? [
                         { key: 'year', header: 'Yıl', align: 'center' as const, render: (item: any) => <div className="cell-title">{item.year}</div> },
                         { key: 'status', header: 'Durum', align: 'center' as const, type: 'status' }
                     ] : []),
@@ -511,17 +347,9 @@ function TrashPageContent() {
                     }
                 ] as Column<any>[])}
                 className="shadow-none border-none"
-                searchTerm={searchTerm}
-                onClearFilters={() => {
-                    setSearchTerm('');
-                    setStartDate('');
-                    setEndDate('');
-                    setStatusFilter([]);
-                    setTypeFilter([]);
-                    setSelectedRecordTypes([]);
-                }}
                 paginated
                 itemsPerPage={10}
+                {...liste.tablo}
             />
 
             {/* View Modal */}

@@ -13,20 +13,19 @@ import StatCard from '@/components/ui/StatCard';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
-import LoadingState from '@/components/ui/LoadingState';
 import { ShieldCheck, CheckCircle2, Clock, Plus } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { controlApi } from '@/lib/control-api';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 export default function ControlTestingSection() {
     const { showToast } = useToast();
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [resultFilter, setResultFilter] = useState<'ALL' | 'ETKIN' | 'KISMEN' | 'ETKIN_DEGIL'>('ALL');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [selectedTest, setSelectedTest] = useState<any>(null);
 
@@ -109,24 +108,11 @@ export default function ControlTestingSection() {
         return 'Etkin Değil';
     };
 
-    const filteredTests = testsList.filter((t) => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        const matchesSearch = !q || (
-            String(t.control?.title || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(t.control?.code || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(t.period || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(t.testerName || '').toLocaleLowerCase('tr-TR').includes(q)
-        );
-        if (!matchesSearch) return false;
-        if (resultFilter === 'ETKIN') return t.result === 'ETKIN' || t.result === 'Etkin';
-        if (resultFilter === 'KISMEN') return t.result === 'KISMEN_ETKIN' || t.result === 'Kısmen Etkin';
-        if (resultFilter === 'ETKIN_DEGIL') return t.result === 'ETKIN_DEGIL' || t.result === 'Etkin Değil';
-        return true;
+    const liste = useListe(testsList, {
+        ara: { kontrolKodu: t => t.control?.code, kontrol: t => t.control?.title, kontrolor: t => t.testerName },
+        suzgec: { testSonucu: { deger: t => resultLabel(t.result), secenekler: secenekler(['Etkin', 'Kısmen Etkin', 'Etkin Değil']) }, donem: { deger: t => t.period } },
+        yenile: () => loadData(),
     });
-
-    const effectiveCount = testsList.filter((t) => t.result === 'ETKIN' || t.result === 'Etkin').length;
-    const partialCount = testsList.filter((t) => t.result === 'KISMEN_ETKIN' || t.result === 'Kısmen Etkin').length;
-    const ineffectiveCount = testsList.filter((t) => t.result === 'ETKIN_DEGIL' || t.result === 'Etkin Değil').length;
 
     return (
         <div className="space-y-6">
@@ -135,40 +121,33 @@ export default function ControlTestingSection() {
                     title="Toplam Saha Testi"
                     value={testsList.length}
                     icon={ShieldCheck}
-                    active={resultFilter === 'ALL'}
-                    onClick={() => setResultFilter('ALL')}
+                    {...liste.kart('testSonucu', [])}
                 />
                 <StatCard
-                    title="Etkin Test Sonuçları"
-                    value={effectiveCount}
+                    title="Etkin"
+                    value={liste.say('testSonucu', ['Etkin'])}
                     icon={CheckCircle2}
                     tone="success"
-                    active={resultFilter === 'ETKIN'}
-                    onClick={() => setResultFilter(resultFilter === 'ETKIN' ? 'ALL' : 'ETKIN')}
+                    {...liste.kart('testSonucu', ['Etkin'])}
                 />
                 <StatCard
                     title="Kısmen Etkin"
-                    value={partialCount}
+                    value={liste.say('testSonucu', ['Kısmen Etkin'])}
                     icon={Clock}
                     tone="warning"
-                    active={resultFilter === 'KISMEN'}
-                    onClick={() => setResultFilter(resultFilter === 'KISMEN' ? 'ALL' : 'KISMEN')}
+                    {...liste.kart('testSonucu', ['Kısmen Etkin'])}
                 />
                 <StatCard
-                    title="Etkin Değil (Eksiklik Üreten)"
-                    value={ineffectiveCount}
+                    title="Etkin Değil"
+                    value={liste.say('testSonucu', ['Etkin Değil'])}
                     icon={ShieldCheck}
                     tone="danger"
-                    active={resultFilter === 'ETKIN_DEGIL'}
-                    onClick={() => setResultFilter(resultFilter === 'ETKIN_DEGIL' ? 'ALL' : 'ETKIN_DEGIL')}
+                    {...liste.kart('testSonucu', ['Etkin Değil'])}
                 />
             </div>
 
             <PageToolbar
-                searchPlaceholder="Kontrol adı, kodu, dönem veya kontrolör ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
+                cubuk={liste.cubuk}
                 rightActions={
                     <Button
                         yetki="CONTROL:TEST_EXECUTE"
@@ -181,46 +160,41 @@ export default function ControlTestingSection() {
                 }
             />
 
-            {loading ? (
-                <LoadingState message="Kontrol testleri veritabanından yükleniyor..." />
-            ) : (
-                <DataTable
-                    columns={[
-                        { key: 'code', header: 'Kontrol Kodu', width: '140px', render: (item: any) => <CodeBadge code={item.control?.code || item.id.slice(0, 8)} /> },
-                        { key: 'control', header: 'Kontrol Tanımı & Birim', sortable: true, render: (item: any) => (
-                            <div>
-                                <div className="font-bold text-slate-900 text-xs">{item.control?.title || 'Kontrol Testi'}</div>
-                                <div className="text-2xs text-slate-500 font-medium">Birim: {item.control?.department || '-'} • Dönem: {item.period} • Yöntem: {item.testMethod}</div>
-                            </div>
-                        ) },
-                        { key: 'testerName', header: 'Yürüten Kontrolör', width: '160px', render: (item: any) => <span className="text-xs font-semibold text-slate-700">{item.testerName || '-'}</span> },
-                        {
-                            key: 'testType',
-                            header: 'Test Kapsamı',
-                            width: '130px',
-                            render: (item: any) => (
-                                <Badge variant={item.testType === 'ToD' ? 'info' : 'info'} size="sm">
-                                    {item.testType === 'ToD' ? 'ToD (Tasarım)' : 'ToE (İşleyiş)'}
-                                </Badge>
-                            )
-                        },
-                        { key: 'result', header: 'Test Sonucu', width: '140px', render: (item: any) => <StatusBadge value={resultLabel(item.result)} type="status" /> },
-                        { key: 'testDate', header: 'Test Tarihi', type: 'date', width: '130px' },
-                        { key: 'actions', header: 'İşlemler', width: '100px', render: (item: any) => (
-                                <TableActions items={[
-                                    { islem: 'incele', onClick: () => setSelectedTest(item) },
-                                ]} />
-                            ) }
-                    ]}
-                    data={filteredTests}
-                    paginated
-                    itemsPerPage={10}
-                    searchTerm={searchTerm}
-                    hasActiveFilters={resultFilter !== 'ALL'}
-                    onClearFilters={() => { setSearchTerm(''); setResultFilter('ALL'); }}
-                    rowKey="id"
-                />
-            )}
+            <DataTable
+                loading={loading}
+                data={liste.satirlar}
+                columns={[
+                    { key: 'code', header: 'Kontrol Kodu', width: '140px', render: (item: any) => <CodeBadge code={item.control?.code || item.id.slice(0, 8)} /> },
+                    { key: 'control', header: 'Kontrol Tanımı & Birim', sortable: true, render: (item: any) => (
+                        <div>
+                            <div className="font-bold text-slate-900 text-xs">{item.control?.title || 'Kontrol Testi'}</div>
+                            <div className="text-2xs text-slate-500 font-medium">Birim: {item.control?.department || '-'} • Dönem: {item.period} • Yöntem: {item.testMethod}</div>
+                        </div>
+                    ) },
+                    { key: 'testerName', header: 'Yürüten Kontrolör', width: '160px', render: (item: any) => <span className="text-xs font-semibold text-slate-700">{item.testerName || '-'}</span> },
+                    {
+                        key: 'testType',
+                        header: 'Test Kapsamı',
+                        width: '130px',
+                        render: (item: any) => (
+                            <Badge variant={item.testType === 'ToD' ? 'info' : 'info'} size="sm">
+                                {item.testType === 'ToD' ? 'ToD (Tasarım)' : 'ToE (İşleyiş)'}
+                            </Badge>
+                        )
+                    },
+                    { key: 'result', header: 'Test Sonucu', width: '140px', render: (item: any) => <StatusBadge value={resultLabel(item.result)} type="status" /> },
+                    { key: 'testDate', header: 'Test Tarihi', type: 'date', width: '130px' },
+                    { key: 'actions', header: 'İşlemler', width: '100px', render: (item: any) => (
+                            <TableActions items={[
+                                { islem: 'incele', onClick: () => setSelectedTest(item) },
+                            ]} />
+                        ) }
+                ]}
+                paginated
+                itemsPerPage={10}
+                rowKey="id"
+                {...liste.tablo}
+            />
 
             <Modal
                 isOpen={isAddModalOpen}

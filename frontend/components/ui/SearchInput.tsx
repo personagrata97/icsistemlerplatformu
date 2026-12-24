@@ -2,6 +2,7 @@ import React from 'react';
 import { Search, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import Tooltip from './Tooltip';
+import { aramaMetni, type ListeCubugu } from '@/lib/alanlar';
 
 interface SearchInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
     className?: string;
@@ -61,3 +62,8 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
 );
 
 SearchInput.displayName = 'SearchInput';
+
+/** Pencere içindeki listelerin arama kutusu; yazısı aranan alanlardan çıkar */
+export const ListeAramasi = ({ cubuk }: { cubuk: ListeCubugu }) => (
+    <SearchInput placeholder={aramaMetni(cubuk.aranan)} value={cubuk.arama} onChange={(e: React.ChangeEvent<HTMLInputElement>) => cubuk.setArama(e.target.value)} />
+);

@@ -2,12 +2,17 @@
 
 import React from 'react';
 import { SearchInput } from './SearchInput';
+import DataFilterPanel from './DataFilterPanel';
+import DatePicker from './DatePicker';
 import RefreshButton from './RefreshButton';
 import { Filter, Download, Plus } from 'lucide-react';
 import Button from './Button';
+import { ALANLAR, aramaMetni, type ListeCubugu } from '@/lib/alanlar';
 import type { YetkiKodu } from '@/lib/permission-codes';
 
 interface PageToolbarProps {
+    /** useListe ya da useSunucuListesi'nin verdiği arama ve süzgeçler */
+    cubuk?: ListeCubugu;
     searchPlaceholder?: string;
     searchValue?: string;
     onSearchChange?: (val: string) => void;
@@ -25,11 +30,19 @@ interface PageToolbarProps {
     noSearch?: boolean;
 }
 
+const TarihSuzgeci = ({ tarih: { alan, bas, son, sec } }: { tarih: NonNullable<ListeCubugu['tarih']> }) => (
+    <div className="grid grid-cols-2 gap-3">
+        <DatePicker label={ALANLAR[alan]} value={bas} onChange={v => sec({ bas: v, son })} placeholder="Başlangıç" />
+        <DatePicker label="&nbsp;" value={son} onChange={v => sec({ bas, son: v })} placeholder="Bitiş" />
+    </div>
+);
+
 const PageToolbar: React.FC<PageToolbarProps> = ({
-    searchPlaceholder = 'Ara...',
-    searchValue,
-    onSearchChange,
-    onRefresh,
+    cubuk,
+    searchPlaceholder = cubuk?.aranan.length ? aramaMetni(cubuk.aranan) : 'Ara',
+    searchValue = cubuk?.arama,
+    onSearchChange = cubuk?.setArama,
+    onRefresh = cubuk?.yenile,
     leftActions,
     rightActions,
     showAddButton = false,
@@ -39,7 +52,7 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
     showExportButton = false,
     onExportClick,
     filters,
-    noSearch = false
+    noSearch = !!cubuk && !cubuk.aranan.length
 }) => {
     return (
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6 bg-white/60 backdrop-blur-sm p-4 rounded-xl border border-slate-100 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300 relative z-20">
@@ -59,6 +72,14 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
 
             {/* Right Side: Actions & Global Tools */}
             <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+                {!!(cubuk?.suzgecler.length || cubuk?.tarih) && (
+                    <DataFilterPanel
+                        data={[]} onClear={cubuk.temizle}
+                        fields={cubuk.suzgecler.map(s => ({ id: s.alan, label: ALANLAR[s.alan], accessor: () => null, value: s.secili, onChange: s.sec, staticOptions: s.secenekler, isMulti: !s.tek }))}
+                        extraActiveCount={cubuk.tarih ? Number(!!cubuk.tarih.bas) + Number(!!cubuk.tarih.son) : 0}
+                        extraContent={cubuk.tarih && <TarihSuzgeci tarih={cubuk.tarih} />}
+                    />
+                )}
                 {filters}
 
                 {showExportButton && (

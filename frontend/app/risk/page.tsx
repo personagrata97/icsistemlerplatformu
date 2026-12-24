@@ -10,12 +10,12 @@ import { useToast } from '@/components/Toast';
 import Alert from '@/components/ui/Alert';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { riskApi } from '@/lib/risk-api';
@@ -52,9 +52,6 @@ export default function RiskPanosu() {
     const [gostergeler, setGostergeler] = useState<Gosterge[]>([]);
     const [acikUyari, setAcikUyari] = useState<number | null>(null);
     const [durum, setDurum] = useState<VeriDurumu | null>(null);
-    const [arama, setArama] = useState('');
-    const [seviye, setSeviye] = useState<string[]>([]);
-    const [alan, setAlan] = useState<string[]>([]);
     const [hesaplaniyor, setHesaplaniyor] = useState(false);
     const [yuklemeAcik, setYuklemeAcik] = useState(false);
     const [limiti, setLimiti] = useState<Gosterge | null>(null);
@@ -89,18 +86,10 @@ export default function RiskPanosu() {
 
     const ac = (kod: string | null) => router.replace(kod ? `/risk?gosterge=${kod}` : '/risk', { scroll: false });
     const kapat = useCallback(() => router.replace('/risk', { scroll: false }), [router]);
-    const say = (s: string) => (yukleniyor ? '-' : gostergeler.filter(g => seviyesi(g) === s).length);
-    const kart = (s: string) => {
-        const acik = seviye.length === 1 && seviye[0] === s;
-        return { active: acik, onClick: () => setSeviye(acik ? [] : [s]) };
-    };
-    const gorunen = useMemo(() => {
-        const aranan = arama.trim().toLocaleLowerCase('tr-TR');
-        return gostergeler
-            .filter(g => (!seviye.length || seviye.includes(seviyesi(g))) && (!alan.length || alan.includes(g.alan)) && g.ad.toLocaleLowerCase('tr-TR').includes(aranan))
-            .sort((a, b) => AGIRLIK[seviyesi(a)] - AGIRLIK[seviyesi(b)]);
-    }, [gostergeler, seviye, alan, arama]);
-    const temizle = () => { setArama(''); setSeviye([]); setAlan([]); };
+    const sirali = useMemo(() => [...gostergeler].sort((a, b) => AGIRLIK[seviyesi(a)] - AGIRLIK[seviyesi(b)]), [gostergeler]);
+    const liste = useListe(sirali, { ara: { gosterge: g => g.ad }, suzgec: { limitDurumu: { deger: seviyesi, secenekler: SEVIYELER }, alan: { deger: g => g.alan } }, yenile: oku });
+    const say = (s: string) => (yukleniyor ? '-' : liste.say('limitDurumu', [s]));
+    const kart = (s: string) => liste.kart('limitDurumu', [s]);
     const eksikler = durum ? veriEksikleri(durum) : [];
 
     return (
@@ -119,17 +108,8 @@ export default function RiskPanosu() {
                 <StatCard title="Açık Uyarılar" value={acikUyari ?? '-'} icon={Bell} tone="warning" onClick={() => router.push('/risk/alerts')} />
             </div>
 
-            <PageToolbar onRefresh={oku}
-                searchPlaceholder="Gösterge ara..." searchValue={arama} onSearchChange={setArama}
-                filters={
-                    <DataFilterPanel
-                        data={gostergeler} onClear={temizle}
-                        fields={[
-                            { id: 'seviye', label: 'Limit Durumu', accessor: seviyesi, value: seviye, onChange: setSeviye, staticOptions: SEVIYELER },
-                            { id: 'alan', label: 'Alan', accessor: 'alan', value: alan, onChange: setAlan },
-                        ]}
-                    />
-                }
+            <PageToolbar
+                cubuk={liste.cubuk}
                 rightActions={
                     <>
                         <Button variant="secondary" yetki="RISK:CALCULATE" leftIcon={<Calculator size={16} />} isLoading={hesaplaniyor} onClick={hesapla}>Yeniden Hesapla</Button>
@@ -140,7 +120,7 @@ export default function RiskPanosu() {
 
             <DataTable<Gosterge>
                 title="Risk Göstergeleri" description={tarih ? `Son hesaplama: ${formatDate(tarih)}` : undefined}
-                data={gorunen} rowKey="kod" loading={yukleniyor} onRowClick={g => ac(g.kod)}
+                data={liste.satirlar} rowKey="kod" loading={yukleniyor} onRowClick={g => ac(g.kod)}
                 columns={[
                     {
                         key: 'ad', header: 'Gösterge', grow: true, align: 'left', sortable: true, render: g => (
@@ -161,8 +141,8 @@ export default function RiskPanosu() {
                         ),
                     },
                 ]}
-                hasActiveFilters={!!arama || !!seviye.length || !!alan.length} onClearFilters={temizle}
-                emptyIcon={Gauge} emptyTitle="Gösterge bulunamadı" emptyDescription="Seçtiğiniz süzgece uyan gösterge yok."
+                {...liste.tablo}
+                emptyIcon={Gauge} emptyTitle="Gösterge yok"
             />
 
             {secili && <GostergeDetayi key={secili} kod={secili} onClose={kapat} onDegisti={oku} />}

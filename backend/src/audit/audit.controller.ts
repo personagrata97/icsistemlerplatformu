@@ -202,6 +202,10 @@ export class AuditController {
         @Query('search') search?: string,
         @Query('status') status?: string,
         @Query('risk') risk?: string,
+        @Query('denetim') denetim?: string,
+        @Query('mufettis') mufettis?: string,
+        @Query('yil') yil?: string,
+        @Query('ozet') ozet?: string,
     ) {
         const effectiveSize = pageSize || limit;
         return this.findingService.getAllFindings(req.user, {
@@ -212,6 +216,10 @@ export class AuditController {
             search,
             status,
             risk,
+            denetim,
+            mufettis,
+            yil,
+            ozet,
         });
     }
 
@@ -536,7 +544,7 @@ export class AuditController {
 
     @Get('controls')
     @RequirePermissions('AUDIT:VIEW')
-    async getAllControls(@Query('unitId') unitId?: string) { return this.auditService.getAllControls(unitId); }
+    async getAllControls(@Query() sorgu: Record<string, string>) { return sorgu.page ? this.auditService.kontrolleriListele(sorgu) : this.auditService.getAllControls(sorgu.unitId); }
 
     @Get('risks/:riskId/controls')
     @RequirePermissions('AUDIT:VIEW')

@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Award, Clock, ShieldCheck, Users } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/Toast';
 import Alert from '@/components/ui/Alert';
 import Badge from '@/components/ui/Badge';
 import CustomSelect from '@/components/ui/CustomSelect';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import DatePicker from '@/components/ui/DatePicker';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
@@ -25,6 +24,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate, formatPhone } from '@/lib/format-utils';
 import { organizationApi } from '@/lib/organization-api';
 import type { YetkiKodu } from '@/lib/permission-codes';
+import useListe from '@/hooks/useListe';
 
 const durumu = (u: EkipUyesi) => (u.isActive ? 'Aktif' : 'Pasif');
 
@@ -34,9 +34,6 @@ export default function EkipListesi({ modul, yonetimYetkisi }: { modul: EkipModu
     const { user } = useAuth();
     const [ekip, setEkip] = useState<EkipUyesi[]>([]);
     const [yukleniyor, setYukleniyor] = useState(true);
-    const [arama, setArama] = useState('');
-    const [durum, setDurum] = useState<string[]>([]);
-    const [unvan, setUnvan] = useState<string[]>([]);
     const [incelenen, setIncelenen] = useState<EkipUyesi | null>(null);
     const [duzenlenen, setDuzenlenen] = useState<EkipUyesi | 'yeni' | null>(null);
     const [durumuDegisen, setDurumuDegisen] = useState<EkipUyesi | null>(null);
@@ -64,37 +61,28 @@ export default function EkipListesi({ modul, yonetimYetkisi }: { modul: EkipModu
         }
     };
 
-    const gorunen = useMemo(() => {
-        const aranan = arama.trim().toLocaleLowerCase('tr-TR');
-        return ekip.filter(u => (!durum.length || durum.includes(durumu(u))) && (!unvan.length || unvan.includes(u.title ?? ''))
-            && [u.displayName, u.title, u.registerNumber, u.email].some(m => m?.toLocaleLowerCase('tr-TR').includes(aranan) || !aranan));
-    }, [ekip, durum, unvan, arama]);
-    const temizle = () => { setArama(''); setDurum([]); setUnvan([]); };
-    const yalnizAktif = durum.length === 1 && durum[0] === 'Aktif';
+    const liste = useListe(ekip, {
+        ara: { adSoyad: u => u.displayName, unvan: u => u.title, sicilNo: u => u.registerNumber, ePosta: u => u.email },
+        suzgec: { durum: { deger: durumu }, unvan: { deger: u => u.title } },
+        yenile: oku,
+    });
     const aktifler = ekip.filter(u => u.isActive);
 
     return (
         <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="Toplam Personel" value={ekip.length} icon={Users} />
-                <StatCard title="Aktif Personel" value={aktifler.length} icon={ShieldCheck} tone="success" active={yalnizAktif} onClick={() => setDurum(yalnizAktif ? [] : ['Aktif'])} />
+                <StatCard title="Aktif Personel" value={aktifler.length} icon={ShieldCheck} tone="success" {...liste.kart('durum', ['Aktif'])} />
                 <StatCard title="Mesleki Sertifika" value={aktifler.reduce((t, u) => t + u.certifications.length, 0)} icon={Award} infoTooltip="Aktif personelin sertifika sayısı" />
                 <StatCard title="Tamamlanan Eğitim" value={`${aktifler.reduce((t, u) => t + u.egitimSaati, 0).toLocaleString('tr-TR')} saat`} icon={Clock} infoTooltip="Aktif personelin tamamladığı eğitimlerin toplam süresi" />
             </div>
 
-            <PageToolbar onRefresh={oku}
-                searchPlaceholder="Ad, ünvan, sicil no ya da e-posta ara..." searchValue={arama} onSearchChange={setArama}
-                filters={
-                    <DataFilterPanel
-                        data={ekip} onClear={temizle}
-                        fields={[{ id: 'durum', label: 'Durum', accessor: durumu, value: durum, onChange: setDurum }, { id: 'unvan', label: 'Ünvan', accessor: 'title', value: unvan, onChange: setUnvan }]}
-                    />
-                }
+            <PageToolbar
+                cubuk={liste.cubuk}
                 showAddButton addButtonText="Yeni Personel" addYetki={yonetimYetkisi} onAddClick={() => setDuzenlenen('yeni')}
             />
 
-            <DataTable<EkipUyesi>
-                data={gorunen} rowKey="id" loading={yukleniyor} paginated itemsPerPage={20} itemUnit="kişi" onRowClick={setIncelenen}
+            <DataTable<EkipUyesi> data={liste.satirlar} rowKey="id" loading={yukleniyor} paginated itemsPerPage={20} itemUnit="kişi" onRowClick={setIncelenen}
                 columns={[
                     { key: 'displayName', header: 'Personel', grow: true, align: 'left', sortable: true, render: u => <PersonCell name={u.displayName} title={u.title ?? undefined} /> },
                     { key: 'registerNumber', header: 'Sicil No', width: '120px', align: 'left', sortable: true, render: u => <span className="text-sm tabular-nums text-slate-700">{u.registerNumber || '-'}</span> },
@@ -112,8 +100,7 @@ export default function EkipListesi({ modul, yonetimYetkisi }: { modul: EkipModu
                         ),
                     },
                 ]}
-                hasActiveFilters={!!arama || !!durum.length || !!unvan.length} onClearFilters={temizle}
-                emptyIcon={Users} emptyTitle="Personel bulunamadı" emptyDescription="Seçtiğiniz süzgece uyan kişi yok."
+                emptyIcon={Users} emptyTitle="Personel yok" {...liste.tablo}
             />
 
             {incelenen && (

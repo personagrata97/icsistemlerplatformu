@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { LucideIcon, FileText } from 'lucide-react';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -19,6 +18,8 @@ import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
 import useUrlTab from '@/hooks/useUrlTab';
 import { dosyaBoyutu } from '@/lib/format-utils';
+import useListe from '@/hooks/useListe';
+import { gunu } from '@/lib/alanlar';
 
 export interface KnowledgeBaseTab {
     id: string;
@@ -41,17 +42,12 @@ export default function ModuleKnowledgeBase({
     const [documents, setDocuments] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useUrlTab(tabs.map(t => t.id), defaultTab || tabs[0]?.id || 'MEVZUAT');
-    const [searchTerm, setSearchTerm] = useState('');
-    const [filterUploader, setFilterUploader] = useState<string[]>([]);
-    const [filterYear, setFilterYear] = useState<string[]>([]);
     const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<any | null>(null);
 
     const [previewDoc, setPreviewDoc] = useState<any | null>(null);
     const [previewLoading, setPreviewLoading] = useState(false);
     const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
 
-    const [page, setPage] = useState(1);
-    const [totalItems, setTotalItems] = useState(0);
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [pendingDocFile, setPendingDocFile] = useState<File | null>(null);
     const [pendingDocTitle, setPendingDocTitle] = useState('');
@@ -60,7 +56,7 @@ export default function ModuleKnowledgeBase({
 
     useEffect(() => {
         loadDocuments();
-    }, [activeTab, page]);
+    }, [activeTab]);
 
     useEffect(() => {
         return () => {
@@ -73,15 +69,13 @@ export default function ModuleKnowledgeBase({
     const loadDocuments = async (showOverlay = true) => {
         try {
             if (showOverlay) setLoading(true);
-            const data = await auditApi.getDocuments(activeTab, { page, pageSize: 10 });
+            const data = await auditApi.getDocuments(activeTab, { page: 1, pageSize: 1000 });
             const items = data?.items || (Array.isArray(data) ? data : []);
             setDocuments(items);
-            setTotalItems(data?.total ?? items.length);
         } catch (error: any) {
             console.error('Doküman yükleme hatası:', error);
             showToast('Dokümanlar yüklenirken hata oluştu: ' + (error?.message || 'Bilinmeyen hata'), 'error');
             setDocuments([]);
-            setTotalItems(0);
         } finally {
             setLoading(false);
         }
@@ -168,38 +162,11 @@ export default function ModuleKnowledgeBase({
         }
     };
 
-    const filteredDocs = documents.filter((doc) => {
-        const docCategory = doc.category || activeTab;
-        const matchesTab = docCategory === activeTab;
-        const docTitle = doc.name || doc.title || '';
-        const matchesTerm = docTitle.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'));
-
-        const uploadedBy = doc.uploadedBy || 'Sistem';
-        const matchesUploader = filterUploader.length === 0 || filterUploader.includes(uploadedBy);
-
-        const uploadDate = doc.uploadedAt || doc.createdAt || doc.uploadDate || new Date().toISOString();
-        const docYear = new Date(uploadDate).getFullYear().toString();
-        const matchesYear = filterYear.length === 0 || filterYear.includes(docYear);
-
-        return matchesTab && matchesTerm && matchesUploader && matchesYear;
+    const liste = useListe(documents, {
+        ara: { dokuman: d => d.name || d.title, yukleyen: d => d.uploadedBy },
+        suzgec: { yukleyen: { deger: d => d.uploadedBy || 'Sistem' }, yil: { deger: d => { const t = d.uploadedAt || d.createdAt || d.uploadDate; return t ? gunu(t).slice(0, 4) : null; } } },
+        yenile: () => loadDocuments(false),
     });
-
-    const uploaders = Array.from(
-        new Set(documents.map((d) => d.uploadedBy || 'Sistem'))
-    )
-        .sort()
-        .map((name) => ({ value: name, label: name }));
-
-    const years = Array.from(
-        new Set(
-            documents.map((d) =>
-                new Date(d.uploadedAt || d.createdAt || d.uploadDate || Date.now()).getFullYear().toString()
-            )
-        )
-    )
-        .sort()
-        .reverse()
-        .map((y) => ({ value: y, label: y }));
 
     return (
         <div className="space-y-6">
@@ -207,71 +174,25 @@ export default function ModuleKnowledgeBase({
                 <SegmentedTabs
                     tabs={tabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon }))}
                     activeTab={activeTab}
-                    onChange={(id) => {
-                        setActiveTab(id);
-                        setPage(1);
-                    }}
+                    onChange={setActiveTab}
                 />
             </div>
 
             <PageToolbar
-                searchPlaceholder="Belge ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={() => loadDocuments(false)}
+                cubuk={liste.cubuk}
                 showAddButton={canManageDocs}
                 onAddClick={handleUploadClick}
                 addButtonText="Yeni Doküman"
-                filters={
-                    <DataFilterPanel
-                        data={documents}
-                        onClear={() => {
-                            setFilterUploader([]);
-                            setFilterYear([]);
-                            setSearchTerm('');
-                        }}
-                        fields={[
-                            {
-                                id: 'uploader',
-                                label: 'Yükleyen',
-                                accessor: (d: any) => d.uploadedBy || 'Sistem',
-                                value: filterUploader,
-                                onChange: setFilterUploader,
-                                staticOptions: uploaders
-                            },
-                            {
-                                id: 'year',
-                                label: 'Yıl',
-                                accessor: (d: any) => new Date(d.uploadedAt || d.createdAt || d.uploadDate || Date.now()).getFullYear().toString(),
-                                value: filterYear,
-                                onChange: setFilterYear,
-                                staticOptions: years
-                            }
-                        ]}
-                    />
-                }
             />
 
             <DataTable
+                data={liste.satirlar}
                 rowKey="id"
-                data={filteredDocs}
                 loading={loading}
                 onRowClick={(doc: any) => handleView(doc)}
                 emptyIcon={FileText}
-                emptyTitle="Doküman Bulunamadı"
-                emptyDescription="Seçili kategoride veya sistemde kayıtlı bir doküman bulunmuyor."
-                searchTerm={searchTerm}
-                hasActiveFilters={Boolean(searchTerm.trim() !== '' || filterUploader.length > 0 || filterYear.length > 0)}
-                onClearFilters={() => {
-                    setSearchTerm('');
-                    setFilterUploader([]);
-                    setFilterYear([]);
-                }}
+                emptyTitle="Doküman yok"
                 paginated={true}
-                manualPagination={true}
-                currentPage={page}
-                totalItems={totalItems}
-                onPageChange={setPage}
                 itemsPerPage={10}
                 columns={[
                     {
@@ -340,6 +261,7 @@ export default function ModuleKnowledgeBase({
                         ),
                     },
                 ]}
+                {...liste.tablo}
             />
 
             {/* Doküman Önizleme Modalı */}

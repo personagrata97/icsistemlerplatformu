@@ -5,22 +5,19 @@ import FindingActionButtons from './FindingActionButtons';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import { Finding } from '@/lib/audit-api';
 
-interface FindingsTableProps {
+type Tablo = Omit<React.ComponentProps<typeof DataTable<Finding>>, 'columns' | 'data' | 'rowKey'>;
+
+interface FindingsTableProps extends Tablo {
     findings: Finding[];
-    loading: boolean;
     onView: (finding: Finding) => void;
     onEdit?: (finding: Finding) => void;
-    onClearFilters?: () => void;
-    searchTerm?: string;
 }
 
 const FindingsTable: React.FC<FindingsTableProps> = ({
     findings,
-    loading,
     onView,
     onEdit,
-    onClearFilters,
-    searchTerm
+    ...tablo
 }) => {
     // Column definitions for DataTable
     const columns: Column<Finding>[] = [
@@ -68,7 +65,7 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
         {
             key: 'riskLevel',
             header: 'Risk',
-            sortable: true,
+            sortable: false,
             width: '90px',
             align: 'center',
             type: 'risk'
@@ -92,7 +89,7 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
         {
             key: 'assignedUser',
             header: 'Müfettiş',
-            sortable: true,
+            sortable: false,
             width: '130px',
             align: 'center',
             type: 'user'
@@ -117,15 +114,12 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
         <DataTable
             columns={columns}
             data={enhancedFindings}
-            loading={loading}
             rowKey="id"
-            paginated={false}
+            onRowClick={onView}
             emptyIcon={FolderOpen}
-            emptyTitle="Kayıt Bulunamadı"
-            emptyDescription="Kriterlere uygun herhangi bir denetim bulgusu kaydı mevcut değil."
-            className="border-none shadow-none rounded-none"
-            onClearFilters={onClearFilters}
-            searchTerm={searchTerm}
+            emptyTitle="Bulgu yok"
+            itemUnit="bulgu"
+            {...tablo}
         />
     );
 };

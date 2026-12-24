@@ -5,17 +5,17 @@ import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Clock, FileCheck } from 'lucide-react';
 import AksiyonPenceresi, { type AksiyonKaydi, type AksiyonKurallari } from '@/components/shared/aksiyon/AksiyonPenceresi';
 import AksiyonTermini from '@/components/shared/aksiyon/AksiyonTermini';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { secenekler, type Alan } from '@/lib/alanlar';
 import { AKSIYON_DURUMU, type Aksiyon, type AksiyonListesi, type AksiyonSuzgeci } from '@/lib/aksiyon';
 
 const SUZGECLER = [
-    ...Object.entries(AKSIYON_DURUMU).map(([value, label]) => ({ value, label })),
+    ...secenekler(AKSIYON_DURUMU),
     { value: 'GECIKMIS', label: 'Termini geçenler' },
     { value: 'YAKLASAN', label: 'Termini 15 gün içinde olanlar' },
 ];
@@ -25,17 +25,17 @@ interface AksiyonTakibiProps<T extends Aksiyon> {
     kurallar: AksiyonKurallari;
     kayit: (a: T) => AksiyonKaydi;
     kayitSutunu: { header: string; width: string; align?: 'left' | 'center'; render: (a: T) => React.ReactNode };
-    aramaMetni: string;
+    aranan: readonly Alan[];
     bosMetin: string;
 }
 
 /** Birimlerin aksiyonları: sayılar, süzgeçler, liste ve aksiyon penceresi. Her modülün Aksiyon Takibi ekranı bunu kullanır. */
-export default function AksiyonTakibi<T extends Aksiyon>({ oku, kurallar, kayit, kayitSutunu, aramaMetni, bosMetin }: AksiyonTakibiProps<T>) {
+export default function AksiyonTakibi<T extends Aksiyon>({ oku, kurallar, kayit, kayitSutunu, aranan, bosMetin }: AksiyonTakibiProps<T>) {
     const baslangic = useSearchParams().get('status');
     const [seciliId, setSeciliId] = useState<string | null>(null);
     const liste = useSunucuListesi(
         ({ suzgec, ...i }) => oku({ ...i, durum: suzgec.durum.join(',') }),
-        { sira: { sutun: 'terminTarihi', yon: 'asc' }, suzgec: { durum: baslangic?.split(',').filter(Boolean) ?? [] }, hata: 'Aksiyonlar okunamadı.' },
+        { ara: aranan, sira: { sutun: 'terminTarihi', yon: 'asc' }, suzgec: { durum: { secenekler: SUZGECLER, acilis: baslangic?.split(',').filter(Boolean) } }, hata: 'Aksiyonlar okunamadı.' },
     );
     const { veri } = liste;
     const ozet = veri?.ozet;
@@ -50,11 +50,8 @@ export default function AksiyonTakibi<T extends Aksiyon>({ oku, kurallar, kayit,
                 <StatCard title="Tamamlananlar" value={ozet?.tamamlanan ?? '-'} icon={CheckCircle2} tone="success" infoTooltip="Belgesi kabul edilmiş ya da yerinde doğrulanmış aksiyonlar" {...liste.kart('durum', ['TAMAMLANDI'])} />
             </div>
 
-            <PageToolbar onRefresh={liste.yenile}
-                searchPlaceholder={aramaMetni}
-                searchValue={liste.arama}
-                onSearchChange={liste.setArama}
-                filters={<DataFilterPanel data={[]} onClear={liste.temizle} fields={[{ id: 'durum', label: 'Durum', accessor: () => null, value: liste.suzgec.durum, onChange: v => liste.suz('durum', v), staticOptions: SUZGECLER }]} />}
+            <PageToolbar
+            cubuk={liste.cubuk}
             />
 
             <DataTable<T>
@@ -77,7 +74,7 @@ export default function AksiyonTakibi<T extends Aksiyon>({ oku, kurallar, kayit,
                 ]}
                 emptyIcon={CheckCircle2}
                 emptyTitle="Aksiyon bulunamadı"
-                emptyDescription={liste.suzulu ? 'Seçtiğiniz süzgece uyan aksiyon yok.' : bosMetin}
+                emptyDescription={bosMetin}
                 {...liste.tablo} totalItems={veri?.total ?? 0} itemUnit="aksiyon"
             />
 

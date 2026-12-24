@@ -1,24 +1,24 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Activity, CalendarRange, CheckCircle, FileText } from 'lucide-react';
 import PlanPenceresi from '@/components/audit/plan/PlanPenceresi';
 import Alert from '@/components/ui/Alert';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import ProgressBar from '@/components/ui/ProgressBar';
 import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
 import { useToast } from '@/components/Toast';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 import { auditApi } from '@/lib/audit-api';
 import { PLAN, PLAN_TURU, planApi, type PlanListesi } from '@/lib/denetim-plani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 
 type Plan = PlanListesi[number];
-const secenek = (deger: string) => ({ value: deger, label: deger });
 const buYil = new Date().getFullYear();
 const oran = (p: Plan) => (p.status === PLAN.ONAYLANDI && p.kind === PLAN_TURU.YILLIK ? p.oran : null);
 
@@ -27,9 +27,6 @@ export default function PlanlarPage() {
     const { showToast } = useToast();
     const [planlar, setPlanlar] = useState<Plan[]>([]);
     const [yukleniyor, setYukleniyor] = useState(true);
-    const [arama, setArama] = useState('');
-    const [turler, setTurler] = useState<string[]>([]);
-    const [durumlar, setDurumlar] = useState<string[]>([]);
     const [yeniAcik, setYeniAcik] = useState(false);
 
     const yukle = useCallback(async () => {
@@ -44,15 +41,13 @@ export default function PlanlarPage() {
     }, [showToast]);
     useEffect(() => { yukle(); }, [yukle]);
 
-    const gorunen = useMemo(() => {
-        const ara = arama.trim().toLocaleLowerCase('tr-TR');
-        return planlar.filter(p => (!ara || `${p.title} ${p.hazirlayan ?? ''} ${p.decisionNo ?? ''}`.toLocaleLowerCase('tr-TR').includes(ara))
-            && (!turler.length || turler.includes(p.kind)) && (!durumlar.length || durumlar.includes(p.status)));
-    }, [planlar, arama, turler, durumlar]);
+    const liste = useListe(planlar, {
+        ara: { plan: p => p.title, hazirlayan: p => p.hazirlayan, kararNo: p => p.decisionNo },
+        suzgec: { planTuru: { deger: p => p.kind, secenekler: secenekler(Object.values(PLAN_TURU)) }, durum: { deger: p => p.status, secenekler: secenekler(Object.values(PLAN)) } }, yenile: yukle,
+    });
 
     const yillik = planlar.find(p => p.kind === PLAN_TURU.YILLIK && p.startYear === buYil && p.status === PLAN.ONAYLANDI);
     const sonYil = Math.max(buYil, ...planlar.filter(p => p.kind === PLAN_TURU.YILLIK).map(p => p.startYear));
-    const temizle = () => { setArama(''); setTurler([]); setDurumlar([]); };
 
     return (
         <>
@@ -69,28 +64,16 @@ export default function PlanlarPage() {
             )}
 
             <PageToolbar
-                searchPlaceholder="Plan adı, hazırlayan ya da karar no ara..."
-                searchValue={arama}
-                onSearchChange={setArama}
-                onRefresh={yukle}
+                cubuk={liste.cubuk}
                 showAddButton
                 addYetki="AUDIT:PLAN_MANAGE"
                 onAddClick={() => setYeniAcik(true)}
                 addButtonText="Yeni Plan"
                 showExportButton
-                onExportClick={() => auditApi.exportToExcel(gorunen.map(p => ({
+                onExportClick={() => auditApi.exportToExcel(liste.satirlar.map(p => ({
                     Plan: p.title, Tür: p.kind, Sürüm: p.versionNo, Durum: p.status, 'Denetim Sayısı': p.planlanan, 'Planlanan Gün': p.toplamGun, Tamamlanan: p.tamamlanan,
                     Gerçekleşme: oran(p) === null ? '-' : `%${oran(p)}`, Hazırlayan: p.hazirlayan ?? '-', 'Karar No': p.decisionNo ?? '-', 'Karar Tarihi': formatDate(p.decisionDate),
                 })), 'Denetim Planları')}
-                filters={
-                    <DataFilterPanel
-                        data={planlar} onClear={temizle}
-                        fields={[
-                            { id: 'kind', label: 'Plan Türü', accessor: 'kind', value: turler, onChange: setTurler, staticOptions: Object.values(PLAN_TURU).map(secenek) },
-                            { id: 'status', label: 'Durum', accessor: 'status', value: durumlar, onChange: setDurumlar, staticOptions: Object.values(PLAN).map(secenek) },
-                        ]}
-                    />
-                }
             />
 
             <DataTable<Plan>
@@ -111,9 +94,8 @@ export default function PlanlarPage() {
                     { key: 'status', header: 'Durum', type: 'status', width: '180px' },
                     { key: 'actions', header: 'İşlemler', width: '120px', render: p => <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/plan/${p.id}`) }]} /> },
                 ]}
-                data={gorunen} loading={yukleniyor} rowKey="id" onRowClick={p => router.push(`/audit/plan/${p.id}`)}
-                paginated itemsPerPage={10} itemUnit="plan" searchTerm={arama} onClearFilters={temizle}
-                hasActiveFilters={!!arama || turler.length > 0 || durumlar.length > 0}
+                data={liste.satirlar} loading={yukleniyor} rowKey="id" onRowClick={p => router.push(`/audit/plan/${p.id}`)}
+                paginated itemsPerPage={10} itemUnit="plan" {...liste.tablo}
                 emptyIcon={CalendarRange} emptyTitle="Denetim planı yok" emptyDescription="Yeni Plan ile yıllık ya da çok yıllık plan taslağı açabilirsiniz."
             />
 

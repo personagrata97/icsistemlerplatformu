@@ -8,20 +8,18 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PersonCell from '@/components/ui/PersonCell';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import LoadingState from '@/components/ui/LoadingState';
 import { Clock, Users, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 function ControlStaffTimesheetPageContent() {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [selectedStaff, setSelectedStaff] = useState<any>(null);
     const [timesheetData, setTimesheetData] = useState<any[]>([]);
 
@@ -41,11 +39,10 @@ function ControlStaffTimesheetPageContent() {
         loadData();
     }, [loadData]);
 
-    const filteredData = timesheetData.filter(s => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        if (q && !String(s.name || '').toLocaleLowerCase('tr-TR').includes(q) && !String(s.department || '').toLocaleLowerCase('tr-TR').includes(q)) return false;
-        if (statusFilter.length > 0 && !statusFilter.includes(s.status)) return false;
-        return true;
+    const liste = useListe(timesheetData, {
+        ara: { adSoyad: k => k.name, birim: k => k.department },
+        suzgec: { durum: { deger: k => k.status, secenekler: secenekler(['Onaylandı', 'Onay Bekliyor', 'Gönderildi', 'Kayıt Yok']) } },
+        yenile: () => loadData(),
     });
 
     const totalHours = Math.round(timesheetData.reduce((acc, s) => acc + Number(s.totalHours || 0), 0) * 10) / 10;
@@ -62,8 +59,7 @@ function ControlStaffTimesheetPageContent() {
                     title="Toplam Girilen Efor"
                     value={`${totalHours.toLocaleString('tr-TR')} Saat`}
                     icon={Clock}
-                    active={statusFilter.length === 0}
-                    onClick={() => setStatusFilter([])}
+                    {...liste.kart('durum', [])}
                 />
                 <StatCard title="Kontrol & Saha Eforu" value={`${controlHours.toLocaleString('tr-TR')} Saat`} icon={CheckCircle2} />
                 <StatCard title="İdari / Eğitim Eforu" value={`${adminHours.toLocaleString('tr-TR')} Saat`} icon={Users} />
@@ -72,73 +68,42 @@ function ControlStaffTimesheetPageContent() {
                     value={pendingCount}
                     icon={AlertTriangle}
                     tone="warning"
-                    active={statusFilter.length === 1 && statusFilter[0] === 'Onay Bekliyor'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Onay Bekliyor' ? [] : ['Onay Bekliyor'])}
+                    {...liste.kart('durum', ['Onay Bekliyor'])}
                 />
             </div>
 
-            <PageToolbar
-                searchPlaceholder="Personel veya birim ile ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
-                filters={
-                    <DataFilterPanel
-                        data={timesheetData}
-                        onClear={() => setStatusFilter([])}
-                        fields={[
-                            {
-                                id: 'status',
-                                label: 'Onay Durumu',
-                                accessor: 'status',
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                                baseOptions: [
-                                    { value: 'Onaylandı', label: 'Onaylandı' },
-                                    { value: 'Onay Bekliyor', label: 'Onay Bekliyor' },
-                                    { value: 'Gönderildi', label: 'Gönderildi' },
-                                    { value: 'Kayıt Yok', label: 'Kayıt Yok' },
-                                ],
-                            },
-                        ]}
-                    />
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
-            {loading ? (
-                <LoadingState message="Zaman çizelgesi verileri yükleniyor..." />
-            ) : (
-                <DataTable
-                    columns={[
-                        { key: 'name', header: 'Personel', sortable: true, render: (row: any) => (
-                            <div className="flex items-center gap-3">
-                                <PersonCell name={row.name} size="md"/>
-                                <div>
-                                    <div className="font-bold text-slate-900 text-xs">{row.name}</div>
-                                    <div className="text-2xs text-slate-500">{row.title}</div>
-                                </div>
+            <DataTable
+                loading={loading}
+                data={liste.satirlar}
+                columns={[
+                    { key: 'name', header: 'Personel', sortable: true, render: (row: any) => (
+                        <div className="flex items-center gap-3">
+                            <PersonCell name={row.name} size="md"/>
+                            <div>
+                                <div className="font-bold text-slate-900 text-xs">{row.name}</div>
+                                <div className="text-2xs text-slate-500">{row.title}</div>
                             </div>
-                        ) },
-                        { key: 'department', header: 'Birim', render: (row: any) => <span className="text-xs font-semibold text-slate-700"><UnitBadge name={row.department} /></span> },
-                        { key: 'totalHours', header: 'Toplam Efor', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded">{row.totalHours} Saat</span> },
-                        { key: 'controlHours', header: 'Kontrol & Saha', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">{row.controlHours} Saat</span> },
-                        { key: 'adminHours', header: 'İdari / Eğitim', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">{row.adminHours} Saat</span> },
-                        { key: 'testCount', header: 'Aylık Test', width: '100px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-slate-700">{row.testCount || 0} Test</span> },
-                        { key: 'status', header: 'Durum', width: '120px', render: (row: any) => <StatusBadge value={row.status} type="status" /> },
-                        { key: 'actions', header: 'İşlemler', width: '90px', render: (row: any) => (
-                                <TableActions items={[
-                                    { islem: 'incele', onClick: () => setSelectedStaff(row) },
-                                ]} />
-                            ) }
-                    ]}
-                    data={filteredData}
-                    searchTerm={searchTerm}
-                    onClearFilters={() => { setSearchTerm(''); setStatusFilter([]); }}
-                    rowKey="id"
-                    paginated
-                    itemsPerPage={10}
-                />
-            )}
+                        </div>
+                    ) },
+                    { key: 'department', header: 'Birim', render: (row: any) => <span className="text-xs font-semibold text-slate-700"><UnitBadge name={row.department} /></span> },
+                    { key: 'totalHours', header: 'Toplam Efor', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded">{row.totalHours} Saat</span> },
+                    { key: 'controlHours', header: 'Kontrol & Saha', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">{row.controlHours} Saat</span> },
+                    { key: 'adminHours', header: 'İdari / Eğitim', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">{row.adminHours} Saat</span> },
+                    { key: 'testCount', header: 'Aylık Test', width: '100px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-slate-700">{row.testCount || 0} Test</span> },
+                    { key: 'status', header: 'Durum', width: '120px', render: (row: any) => <StatusBadge value={row.status} type="status" /> },
+                    { key: 'actions', header: 'İşlemler', width: '90px', render: (row: any) => (
+                            <TableActions items={[
+                                { islem: 'incele', onClick: () => setSelectedStaff(row) },
+                            ]} />
+                        ) }
+                ]}
+                rowKey="id"
+                paginated
+                itemsPerPage={10}
+                {...liste.tablo}
+            />
 
             {selectedStaff && (
                 <Modal

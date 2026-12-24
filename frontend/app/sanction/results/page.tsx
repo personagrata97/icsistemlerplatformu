@@ -13,7 +13,6 @@ import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import CustomSelect from '@/components/ui/CustomSelect';
 import MoneyText from '@/components/ui/MoneyText';
 import Alert from '@/components/ui/Alert';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { ShieldAlert, AlertOctagon, Calendar, ShieldCheck, Activity } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
@@ -21,10 +20,11 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import EslesmeListesi from '@/components/sanction/EslesmeListesi';
 import { sanctionApi } from '@/lib/sanction-api';
 import { formatDate } from '@/lib/audit-utils';
-import Pagination from '@/components/ui/Pagination';
 import { useAuth } from '@/context/AuthContext';
 import useUrlTab from '@/hooks/useUrlTab';
 import TableActions from '@/components/ui/TableActions';
+import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { secenekler } from '@/lib/alanlar';
 
 function SanctionResultsPageContent() {
     const { showToast } = useToast();
@@ -32,40 +32,21 @@ function SanctionResultsPageContent() {
 
     const [activeTab, setActiveTab] = useUrlTab(['matches', 'masak'] as const, 'matches');
     // MASAK ŞİB Kuyruğu state
-    const [masakLoading, setMasakLoading] = useState(false);
     const [masakScanning, setMasakScanning] = useState(false);
-    const [masakCases, setMasakCases] = useState<any[]>([]);
-    const [masakTotal, setMasakTotal] = useState(0);
-    const [masakPage, setMasakPage] = useState(1);
-    const [masakSearch, setMasakSearch] = useState('');
-    const [masakStatusFilter, setMasakStatusFilter] = useState<string[]>([]);
     const [selectedMasakCase, setSelectedMasakCase] = useState<any>(null);
     const [masakDecisionStatus, setMasakDecisionStatus] = useState<'MASAK_Bildirildi' | 'Kapatildi_Suphesiz' | 'İncelemede'>('MASAK_Bildirildi');
     const [masakReason, setMasakReason] = useState('');
 
-    const loadMasakCases = async () => {
-        setMasakLoading(true);
-        try {
-            const apiStatus = masakStatusFilter.length === 1 ? masakStatusFilter[0] : 'ALL';
-            const res = await sanctionApi.getMasakCases({ status: apiStatus, search: masakSearch, page: masakPage, pageSize: 10 });
-            const items = res?.items || (Array.isArray(res) ? res : []);
-            const filtered = masakStatusFilter.length > 1
-                ? items.filter((item: any) => masakStatusFilter.includes(item.status))
-                : items;
-            setMasakCases(filtered);
-            setMasakTotal(masakStatusFilter.length > 1 ? filtered.length : (res?.total ?? filtered.length ?? 0));
-        } catch (e: any) {
-            showToast(e?.message || 'MASAK ŞİB kuyruğu yüklenemedi.', 'error');
-            setMasakCases([]);
-            setMasakTotal(0);
-        } finally {
-            setMasakLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        if (activeTab === 'masak') loadMasakCases();
-    }, [activeTab, masakPage, masakSearch, masakStatusFilter]);
+    const vakalar = useSunucuListesi(
+        async ({ suzgec, ara, ...i }): Promise<{ items: any[]; total: number }> => (activeTab === 'masak' ? sanctionApi.getMasakCases({ ...i, search: ara, status: suzgec.durum.join(',') }) : { items: [], total: 0 }),
+        {
+            ara: ['musteri', 'takipKodu', 'senaryo', 'aciklama'], sira: { sutun: 'created_at', yon: 'desc' }, sayfaBoyu: 10, hata: 'Kayıtlar okunamadı.',
+            suzgec: { durum: { secenekler: secenekler({ 'İncelemede': 'İncelemede', MASAK_Bildirildi: 'MASAK’a Bildirildi', Kapatildi_Suphesiz: 'Şüphesiz Kapatıldı' }) } },
+        },
+    );
+    const { yenile: loadMasakCases } = vakalar;
+    const masakCases = vakalar.veri?.items ?? [];
+    useEffect(() => { if (activeTab === 'masak') loadMasakCases(); }, [activeTab, loadMasakCases]);
 
     const handleRunMasakScan = async () => {
         setMasakScanning(true);
@@ -110,7 +91,7 @@ function SanctionResultsPageContent() {
                 onChange={(id) => setActiveTab(id as 'matches' | 'masak')}
                 tabs={[
                     { id: 'matches', label: 'Yaptırım Eşleşmeleri', icon: ShieldAlert },
-                    { id: 'masak', label: 'Şüpheli İşlem Bildirimleri', icon: Activity, count: masakTotal || undefined },
+                    { id: 'masak', label: 'Şüpheli İşlem Bildirimleri', icon: Activity, count: vakalar.veri?.total || undefined },
                 ]}
             />
 
@@ -127,45 +108,16 @@ function SanctionResultsPageContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <StatCard
                             title="Toplam MASAK ŞİB Vakası"
-                            value={masakTotal}
+                            value={vakalar.veri?.total ?? 0}
                             icon={Activity}
-                            active={masakStatusFilter.length === 0}
-                            onClick={() => { setMasakStatusFilter([]); setMasakPage(1); }}
+                            {...vakalar.kart('durum', [])}
                         />
                         <StatCard title="SLA Kritik (<= 2 İş Günü)" value={criticalMasakCount} tone="danger" icon={AlertOctagon} />
                         <StatCard title="SLA Gecikmiş" value={overdueMasakCount} tone="danger" icon={ShieldAlert} />
                     </div>
 
                     <PageToolbar
-                        searchPlaceholder="Müşteri, takip kodu veya senaryo ara..."
-                        searchValue={masakSearch}
-                        onSearchChange={(val) => { setMasakSearch(val); setMasakPage(1); }}
-                        onRefresh={loadMasakCases}
-                        filters={
-                            <DataFilterPanel
-                                data={masakCases}
-                                onClear={() => { setMasakSearch(''); setMasakStatusFilter([]); setMasakPage(1); }}
-                                fields={[
-                                    {
-                                        id: 'status',
-                                        label: 'Vaka Durumu',
-                                        accessor: 'status',
-                                        value: masakStatusFilter,
-                                        onChange: (val) => { setMasakStatusFilter(val); setMasakPage(1); },
-                                        baseOptions: [
-                                            { value: 'İncelemede', label: 'İncelemede' },
-                                            { value: 'MASAK_Bildirildi', label: 'MASAK Bildirildi' },
-                                            { value: 'Kapatildi_Suphesiz', label: 'Şüphesiz Kapatıldı' },
-                                        ],
-                                        labelMap: {
-                                            'İncelemede': 'İncelemede',
-                                            'MASAK_Bildirildi': 'MASAK Bildirildi',
-                                            'Kapatildi_Suphesiz': 'Şüphesiz Kapatıldı',
-                                        },
-                                    },
-                                ]}
-                            />
-                        }
+                        cubuk={vakalar.cubuk}
                         rightActions={
                             <Button variant="primary" isLoading={masakScanning} leftIcon={<Activity size={16} />} onClick={handleRunMasakScan}>
                                 5 Senaryolu MASAK Taraması Çalıştır
@@ -174,12 +126,8 @@ function SanctionResultsPageContent() {
                     />
 
                     <DataTable
-                        loading={masakLoading}
-                        paginated={false}
                         data={masakCases}
                         rowKey="id"
-                        searchTerm={masakSearch}
-                        onClearFilters={() => { setMasakSearch(''); setMasakStatusFilter([]); setMasakPage(1); }}
                         columns={[
                             { key: 'trackingCode', header: 'Takip Kodu', width: '140px' },
                             { key: 'customerName', header: 'Müşteri', sortable: true },
@@ -229,12 +177,7 @@ function SanctionResultsPageContent() {
                             )
                             }
                         ]}
-                    />
-                    <Pagination
-                        currentPage={masakPage}
-                        totalItems={masakTotal}
-                        itemsPerPage={10}
-                        onPageChange={setMasakPage}
+                        {...vakalar.tablo} totalItems={vakalar.veri?.total ?? 0}
                     />
                 </div>
             )}

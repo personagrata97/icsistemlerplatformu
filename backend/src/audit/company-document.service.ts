@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaService } from '../common/prisma.service';
 import { GovernanceConfigService } from '../common/governance-config.service';
+import { aramaKosulu } from '../common/arama';
 
 @Injectable()
 export class CompanyDocumentService {
@@ -297,12 +298,7 @@ export class CompanyDocumentService {
         const where: any = {};
         if (params?.tur) where.tur = params.tur;
         if (params?.durum) where.durum = params.durum;
-        if (params?.search) {
-            where.OR = [
-                { ad: { contains: params.search } },
-                { kod: { contains: params.search } }
-            ];
-        }
+        Object.assign(where, aramaKosulu(params?.search, ['ad', 'kod']));
 
         return this.prisma.companyDocument.findMany({
             where,

@@ -28,7 +28,7 @@ export default function FollowUpPage() {
                         sonuclandi: SONUCLANMIS.includes(a.finding.status), adres: `/audit/findings/${a.findingId}`,
                     })}
                     kayitSutunu={{ header: 'Bulgu', width: '150px', render: a => (a.finding.code ? <CodeBadge code={a.finding.code} /> : '-') }}
-                    aramaMetni="Aksiyon, bulgu, birim ya da sorumlu ara..."
+                    aranan={['aksiyon', 'bulgu', 'birim', 'sorumlu']}
                     bosMetin="Birimler bulgulara yanıt verdikçe aksiyonlar burada listelenir."
                 />
             </Suspense>

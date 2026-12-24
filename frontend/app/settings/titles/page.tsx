@@ -13,10 +13,11 @@ import TableActions from '@/components/ui/TableActions';
 import ConfirmModal from '@/components/ConfirmModal';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { organizationApi } from '@/lib/organization-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 interface JobTitleItem {
     id: string;
@@ -41,8 +42,6 @@ function JobTitlesPageContent() {
     const [titles, setTitles] = useState<JobTitleItem[]>([]);
     const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
     const [selectedModule, setSelectedModule] = useState<string>('all');
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -160,15 +159,10 @@ function JobTitlesPageContent() {
         }
     };
 
-    const filteredTitles = titles.filter((t) => {
-        if (selectedModule !== 'all' && t.module !== selectedModule) return false;
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        const matchesSearch = !q ||
-            t.name.toLocaleLowerCase('tr-TR').includes(q) ||
-            (t.unit?.name && t.unit.name.toLocaleLowerCase('tr-TR').includes(q));
-        const statusLabel = t.isActive ? 'Aktif' : 'Pasif';
-        const matchesStatus = statusFilter.length === 0 || statusFilter.includes(statusLabel);
-        return matchesSearch && matchesStatus;
+    const liste = useListe(titles, {
+        ara: { unvan: t => t.name, birim: t => t.unit?.name },
+        suzgec: { durum: { deger: t => (t.isActive ? 'Aktif' : 'Pasif'), secenekler: secenekler(['Aktif', 'Pasif']) } },
+        yenile: () => loadData(),
     });
 
     return (
@@ -189,32 +183,15 @@ function JobTitlesPageContent() {
                 </Button>
             </div>
 
-            <PageToolbar
-                searchPlaceholder="Ünvan veya ilgili birim ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                filters={
-                    <DataFilterPanel
-                        data={titles}
-                        onClear={() => { setStatusFilter([]); setSearchTerm(''); }}
-                        fields={[
-                            { id: 'status', label: 'Kadro Durumu', accessor: (t) => (t.isActive ? 'Aktif' : 'Pasif'), value: statusFilter, onChange: setStatusFilter },
-                        ]}
-                    />
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
             {/* Content Table - Centralized DataTable */}
             <DataTable
+                data={liste.satirlar}
                 rowKey="id"
-                data={filteredTitles}
                 loading={isLoading}
-                searchTerm={searchTerm}
-                hasActiveFilters={statusFilter.length > 0 || selectedModule !== 'all'}
-                onClearFilters={() => { setStatusFilter([]); setSelectedModule('all'); setSearchTerm(''); }}
                 emptyIcon={Briefcase}
-                emptyTitle="Tanımlı Ünvan Bulunamadı"
-                emptyDescription="Bu süzgece uyan ünvan yok."
+                emptyTitle="Ünvan yok"
                 columns={[
                     {
                         key: 'cadre',
@@ -289,6 +266,7 @@ function JobTitlesPageContent() {
                 ]}
                 paginated
                 itemsPerPage={10}
+                {...liste.tablo}
             />
 
             {/* Modal for Add / Edit */}

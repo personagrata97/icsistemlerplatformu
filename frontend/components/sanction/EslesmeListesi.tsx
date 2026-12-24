@@ -3,16 +3,16 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { sanctionApi } from '@/lib/sanction-api';
-import { ESLESME_DURUMU, ESLESME_TURU, secenekler, type Eslesme } from '@/lib/yaptirim';
+import { ESLESME_DURUMU, ESLESME_TURU, type Eslesme } from '@/lib/yaptirim';
 import EslesmeKarariPenceresi from './EslesmeKarariPenceresi';
 
 /** Müşterilerin yaptırım listeleriyle eşleşmeleri; ana panel ve tarama sonuçları aynı tabloyu kullanır. */
@@ -20,9 +20,9 @@ export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[];
     const { showToast } = useToast();
     const [secili, setSecili] = useState<Eslesme | null>(null);
     const [listeler, setListeler] = useState<{ value: string; label: string }[]>([]);
-    const liste = useSunucuListesi<{ items: Eslesme[]; total: number }>(
+    const liste = useSunucuListesi(
         ({ page, pageSize, ara, sortBy, sortDir, suzgec }) => sanctionApi.getMatches({ page, pageSize, sortBy, sortDir, ara: ara || undefined, durum: suzgec.durum.join(',') || undefined, liste: suzgec.liste.join(',') || undefined }),
-        { sira: { sutun: 'skor', yon: 'desc' }, suzgec: { durum: durum ?? ['ACIK', 'INCELEMEDE'], liste: [] as string[] }, hata: 'Eşleşmeler okunamadı.' },
+        { ara: ['musteri', 'listedekiAd'], sira: { sutun: 'skor', yon: 'desc' }, suzgec: { durum: { secenekler: secenekler(ESLESME_DURUMU), acilis: durum ?? ['ACIK', 'INCELEMEDE'] }, liste: { secenekler: listeler } }, hata: 'Eşleşmeler okunamadı.' },
     );
     useEffect(() => { sanctionApi.getLists().then(l => setListeler(l.map(x => ({ value: x.kod, label: x.ad })))).catch(() => undefined); }, []);
     const secim = durum?.join(',');
@@ -43,13 +43,7 @@ export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[];
     return (
         <div className="space-y-4">
             <PageToolbar
-                searchPlaceholder="Müşteri ya da listedeki ad ara..." searchValue={liste.arama} onSearchChange={liste.setArama} onRefresh={liste.yenile}
-                filters={
-                    <DataFilterPanel data={[]} onClear={liste.temizle} fields={[
-                        { id: 'durum', label: 'Durum', accessor: () => null, value: liste.suzgec.durum, onChange: v => liste.suz('durum', v), staticOptions: secenekler(ESLESME_DURUMU) },
-                        { id: 'liste', label: 'Liste', accessor: () => null, value: liste.suzgec.liste, onChange: v => liste.suz('liste', v), staticOptions: listeler },
-                    ]} />
-                }
+            cubuk={liste.cubuk}
             />
             <DataTable<Eslesme>
                 data={liste.veri?.items ?? []} rowKey="id" onRowClick={setSecili}

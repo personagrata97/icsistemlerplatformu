@@ -29,7 +29,6 @@ import StatCard from '@/components/ui/StatCard';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Checkbox from '@/components/ui/Checkbox';
 import { AuditStaff } from '@/lib/audit-api';
 import UnitScorecardModal from '@/components/audit/UnitScorecardModal';
@@ -350,6 +349,8 @@ const OrganizationTree = ({ hierarchy, units, canManage, onEdit, onDelete, onVie
 const getRiskCardClass = (riskLevel: string) => getRiskCardLightClass(riskLevel);
 
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
+import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 
 function AuditUniversePageContent() {
     const router = useRouter();
@@ -359,16 +360,6 @@ function AuditUniversePageContent() {
 
     const [loading, setLoading] = useState(true);
     const [units, setUnits] = useState<AuditableUnit[]>([]);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [filterType, setFilterType] = useState<string[]>([]);
-    const [filterRisk, setFilterRisk] = useState<string[]>([]);
-    const [filterStatus, setFilterStatus] = useState<string>('');
-    const [filterMandatory, setFilterMandatory] = useState<string>('');
-    const [filterOpenFindings, setFilterOpenFindings] = useState(false);
-    const [filterPendingAudits, setFilterPendingAudits] = useState(false);
-    const [showFilterDropdown, setShowFilterDropdown] = useState(false);
-    const filterRef = useRef(null);
-    useOnClickOutside(filterRef, () => setShowFilterDropdown(false));
     const [expandedCategories, setExpandedCategories] = useState<string[]>(['Şube', 'Birim', 'Süreç', 'Departman']);
     const [showAddModal, setShowAddModal] = useState(false);
     const [isCreateAuditModalOpen, setIsCreateAuditModalOpen] = useState(false);
@@ -508,20 +499,20 @@ function AuditUniversePageContent() {
 
 
 
+    const liste = useListe(units, {
+        ara: { birimKodu: u => u.code, birim: u => u.name, sorumlu: u => u.manager },
+        suzgec: {
+            birimTuru: { deger: u => u.type, secenekler: secenekler(['Şube', 'Birim', 'Süreç', 'Departman']) },
+            riskSeviyesi: { deger: u => u.riskLevel, secenekler: secenekler(RISK_DUZEYLERI) },
+            durum: { deger: u => u.status || 'Aktif', secenekler: secenekler(['Aktif', 'Pasif']) },
+            zorunluDenetim: { deger: u => (u.mandatoryAudit ? 'Evet' : 'Hayır'), secenekler: secenekler(['Evet', 'Hayır']) },
+            bulgu: { deger: u => ((u.openFindingsCount || 0) > 0 ? 'Açık Bulgusu Olan' : 'Açık Bulgusu Olmayan'), secenekler: secenekler(['Açık Bulgusu Olan', 'Açık Bulgusu Olmayan']) },
+            takvim: { deger: u => (u.nextAuditDate && new Date(u.nextAuditDate).getTime() <= Date.now() + 90 * 86_400_000 ? '90 Gün İçinde' : null), secenekler: secenekler(['90 Gün İçinde']) },
+        },
+        yenile: () => loadData(false),
+    });
     const filteredUnits = useMemo(() => {
-        const list = units.filter(u => {
-            const q = searchTerm.toLocaleLowerCase('tr-TR');
-            const matchesSearch = u.name.toLocaleLowerCase('tr-TR').includes(q) ||
-                (u.code && u.code.toLocaleLowerCase('tr-TR').includes(q)) ||
-                (u.manager && u.manager.toLocaleLowerCase('tr-TR').includes(q));
-            const matchesType = filterType.length === 0 || filterType.includes(u.type);
-            const matchesRisk = filterRisk.length === 0 || filterRisk.includes(u.riskLevel);
-            const matchesStatus = !filterStatus || (u.status || 'Aktif') === filterStatus;
-            const matchesMandatory = !filterMandatory || (filterMandatory === 'Evet' ? u.mandatoryAudit : !u.mandatoryAudit);
-            const matchesOpenFindings = !filterOpenFindings || (u.openFindingsCount || 0) > 0;
-            const matchesPendingAudits = !filterPendingAudits || (!!u.nextAuditDate && new Date(u.nextAuditDate) <= new Date(Date.now() + 90 * 24 * 60 * 60 * 1000));
-            return matchesSearch && matchesType && matchesRisk && matchesStatus && matchesMandatory && matchesOpenFindings && matchesPendingAudits;
-        });
+        const list = [...liste.satirlar];
         // Sıralama
         list.sort((a: any, b: any) => {
             let va = a[sortColumn], vb = b[sortColumn];
@@ -531,12 +522,12 @@ function AuditUniversePageContent() {
             return sortDir === 'asc' ? String(va).localeCompare(String(vb), 'tr') : String(vb).localeCompare(String(va), 'tr');
         });
         return list;
-    }, [units, searchTerm, filterType, filterRisk, filterStatus, filterMandatory, filterOpenFindings, filterPendingAudits, sortColumn, sortDir]);
+    }, [liste.satirlar, sortColumn, sortDir]);
 
     // Filtre değiştiğinde sayfalamayı sıfırla
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm, filterType, filterRisk, filterStatus, filterMandatory, filterOpenFindings, filterPendingAudits]);
+    }, [liste.arama, liste.suzgec]);
 
     const displayedUnits = filteredUnits.slice(
         (currentPage - 1) * itemsPerPage,
@@ -724,28 +715,13 @@ function AuditUniversePageContent() {
         showToast('Denetim evreni dışa aktarıldı', 'info');
     };
 
-    const statsTotal = useMemo(() => {
-        return units.filter(u => {
-            const q = searchTerm.toLocaleLowerCase('tr-TR');
-            const matchesSearch = u.name.toLocaleLowerCase('tr-TR').includes(q) ||
-                (u.code && u.code.toLocaleLowerCase('tr-TR').includes(q)) ||
-                (u.manager && u.manager.toLocaleLowerCase('tr-TR').includes(q));
-            const matchesType = filterType.length === 0 || filterType.includes(u.type);
-            const matchesStatus = !filterStatus || (u.status || 'Aktif') === filterStatus;
-            return matchesSearch && matchesType && matchesStatus;
-        });
-    }, [units, searchTerm, filterType, filterStatus]);
-
-    const statsCounts = useMemo(() => ({
-        total: statsTotal.length,
-        kritik: statsTotal.filter(u => u.riskLevel === 'Kritik').length,
-        yuksek: statsTotal.filter(u => u.riskLevel === 'Yüksek').length,
-        orta: statsTotal.filter(u => u.riskLevel === 'Orta').length,
-        dusuk: statsTotal.filter(u => u.riskLevel === 'Düşük').length,
-        openFindings: statsTotal.reduce((sum, u) => sum + (u.openFindingsCount || 0), 0),
-        pendingAudits: statsTotal.filter(u => u.nextAuditDate && new Date(u.nextAuditDate) <= new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)).length,
-        mandatoryCount: statsTotal.filter(u => u.mandatoryAudit).length
-    }), [statsTotal]);
+    const statsCounts = {
+        total: liste.satirlar.length,
+        kritik: liste.say('riskSeviyesi', ['Kritik']), yuksek: liste.say('riskSeviyesi', ['Yüksek']), orta: liste.say('riskSeviyesi', ['Orta']), dusuk: liste.say('riskSeviyesi', ['Düşük']),
+        openFindings: liste.satirlar.reduce((t, u) => t + (u.openFindingsCount || 0), 0),
+        pendingAudits: liste.say('takvim', ['90 Gün İçinde']),
+        mandatoryCount: liste.say('zorunluDenetim', ['Evet']),
+    };
 
     const coverageSortedUnits = useMemo(() => {
         return [...filteredUnits].sort((a, b) => {
@@ -793,17 +769,6 @@ function AuditUniversePageContent() {
         { name: 'Kontrol Matrisi', icon: Shield }
     ];
 
-    const toggleRiskFilter = (risk: string) => {
-        if (filterRisk.includes(risk)) {
-            setFilterRisk(filterRisk.filter(r => r !== risk));
-        } else {
-            setFilterRisk([risk]);
-        }
-    };
-
-    const toggleMandatoryFilter = () => {
-        setFilterMandatory(prev => prev === 'Evet' ? '' : 'Evet');
-    };
 
     return (
         <div className="space-y-6">
@@ -832,8 +797,7 @@ function AuditUniversePageContent() {
                     value={statsCounts.total}
                     icon={<Building size={20} />}
                     subtext="Toplam Envanter"
-                    active={filterRisk.length === 0 && !filterMandatory && !filterOpenFindings && !filterPendingAudits}
-                    onClick={() => { setFilterRisk([]); setFilterMandatory(''); setFilterOpenFindings(false); setFilterPendingAudits(false); }}
+                    active={!liste.suzulu} onClick={liste.temizle}
                 />
                 <StatCard
                     title="Kritik Risk"
@@ -841,8 +805,7 @@ function AuditUniversePageContent() {
                     risk="Kritik"
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.kritik / statsCounts.total) * 100)}` : "Evren Payı: %0"}
-                    active={filterRisk.includes('Kritik')}
-                    onClick={() => toggleRiskFilter('Kritik')}
+                    {...liste.kart('riskSeviyesi', ['Kritik'])}
                 />
                 <StatCard
                     title="Yüksek Risk"
@@ -850,8 +813,7 @@ function AuditUniversePageContent() {
                     risk="Yüksek"
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.yuksek / statsCounts.total) * 100)}` : "Evren Payı: %0"}
-                    active={filterRisk.includes('Yüksek')}
-                    onClick={() => toggleRiskFilter('Yüksek')}
+                    {...liste.kart('riskSeviyesi', ['Yüksek'])}
                 />
                 <StatCard
                     title="Orta Risk"
@@ -859,8 +821,7 @@ function AuditUniversePageContent() {
                     risk="Orta"
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.orta / statsCounts.total) * 100)}` : "Evren Payı: %0"}
-                    active={filterRisk.includes('Orta')}
-                    onClick={() => toggleRiskFilter('Orta')}
+                    {...liste.kart('riskSeviyesi', ['Orta'])}
                 />
                 <StatCard
                     title="Düşük Risk"
@@ -868,8 +829,7 @@ function AuditUniversePageContent() {
                     risk="Düşük"
                     icon={<CheckCircle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.dusuk / statsCounts.total) * 100)}` : "Evren Payı: %0"}
-                    active={filterRisk.includes('Düşük')}
-                    onClick={() => toggleRiskFilter('Düşük')}
+                    {...liste.kart('riskSeviyesi', ['Düşük'])}
                 />
                 <StatCard
                     title="Açık Bulgu"
@@ -877,8 +837,7 @@ function AuditUniversePageContent() {
                     tone="warning"
                     icon={<FileText size={20} />}
                     subtext="Çözüm Bekleyen"
-                    active={filterOpenFindings}
-                    onClick={() => setFilterOpenFindings(prev => !prev)}
+                    {...liste.kart('bulgu', ['Açık Bulgusu Olan'])}
                 />
                 <StatCard
                     title="Yaklaşan Denetim"
@@ -886,25 +845,20 @@ function AuditUniversePageContent() {
                     tone="warning"
                     icon={<Calendar size={20} />}
                     subtext="90 Gün İçinde"
-                    active={filterPendingAudits}
-                    onClick={() => setFilterPendingAudits(prev => !prev)}
+                    {...liste.kart('takvim', ['90 Gün İçinde'])}
                 />
                 <StatCard
                     title="Zorunlu Denetim"
                     value={statsCounts.mandatoryCount}
                     icon={<Shield size={20} />}
                     subtext="Yasal Zorunluluk"
-                    active={filterMandatory === 'Evet'}
-                    onClick={toggleMandatoryFilter}
+                    {...liste.kart('zorunluDenetim', ['Evet'])}
                 />
             </div>
 
             {/* Standart Araç Çubuğu */}
             <PageToolbar
-                searchPlaceholder="Birim, kod veya sorumlu ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={() => loadData(false)}
+                cubuk={liste.cubuk}
                 showExportButton={true}
                 onExportClick={handleExport}
                 showAddButton={canManage}
@@ -919,65 +873,6 @@ function AuditUniversePageContent() {
                         Kontrol Listesi
                     </Button>
                 }
-                filters={
-                    <DataFilterPanel
-                        data={units}
-                        extraActiveCount={(filterOpenFindings ? 1 : 0) + (filterPendingAudits ? 1 : 0)}
-                        onClear={() => { setFilterType([]); setFilterRisk([]); setFilterStatus(''); setFilterMandatory(''); setFilterOpenFindings(false); setFilterPendingAudits(false); }}
-                        fields={[
-                            {
-                                id: 'type',
-                                label: 'Birim Türü',
-                                accessor: 'type',
-                                value: filterType,
-                                onChange: setFilterType,
-                                baseOptions: [
-                                    { value: 'Şube', label: 'Şube' },
-                                    { value: 'Birim', label: 'Birim' },
-                                    { value: 'Süreç', label: 'Süreç' },
-                                    { value: 'Departman', label: 'Departman' },
-                                ],
-                            },
-                            {
-                                id: 'riskLevel',
-                                label: 'Risk Seviyesi',
-                                accessor: 'riskLevel',
-                                value: filterRisk,
-                                onChange: setFilterRisk,
-                                baseOptions: [
-                                    { value: 'Kritik', label: 'Kritik' },
-                                    { value: 'Yüksek', label: 'Yüksek' },
-                                    { value: 'Orta', label: 'Orta' },
-                                    { value: 'Düşük', label: 'Düşük' },
-                                ],
-                            },
-                            {
-                                id: 'status',
-                                label: 'Durum',
-                                accessor: (u: any) => u.status || 'Aktif',
-                                value: filterStatus ? [filterStatus] : [],
-                                onChange: (vals) => setFilterStatus(vals[vals.length - 1] || ''),
-                                isMulti: false,
-                                baseOptions: [
-                                    { value: 'Aktif', label: 'Aktif' },
-                                    { value: 'Pasif', label: 'Pasif' },
-                                ],
-                            },
-                            {
-                                id: 'mandatoryAudit',
-                                label: 'Zorunlu Denetim',
-                                accessor: (u: any) => (u.mandatoryAudit ? 'Evet' : 'Hayır'),
-                                value: filterMandatory ? [filterMandatory] : [],
-                                onChange: (vals) => setFilterMandatory(vals[vals.length - 1] || ''),
-                                isMulti: false,
-                                baseOptions: [
-                                    { value: 'Evet', label: 'Evet' },
-                                    { value: 'Hayır', label: 'Hayır' },
-                                ],
-                            },
-                        ]}
-                    />
-                }
             />
 
             {/* Sonuç Görüntüleme */}
@@ -989,16 +884,7 @@ function AuditUniversePageContent() {
             ) : filteredUnits.length === 0 ? (
                 <div className="card !p-0 overflow-hidden">
                     <NoResultsState
-                        searchTerm={searchTerm}
-                        onClear={() => {
-                            setSearchTerm('');
-                            setFilterType([]);
-                            setFilterRisk([]);
-                            setFilterStatus('');
-                            setFilterMandatory('');
-                            setFilterOpenFindings(false);
-                            setFilterPendingAudits(false);
-                        }}
+                        searchTerm={liste.arama} onClear={liste.temizle}
                     />
                 </div>
             ) : viewMode === 'matrix' ? (
@@ -1862,8 +1748,8 @@ function AuditUniversePageContent() {
                                                     </Button>
                                                 </>
                                             }
-                                            searchTerm={searchTerm}
-                                            onClearFilters={() => setSearchTerm('')}
+                                            searchTerm={liste.arama}
+                                            onClearFilters={liste.temizle}
                                             columns={[
                                                 {
                                                     key: 'process',

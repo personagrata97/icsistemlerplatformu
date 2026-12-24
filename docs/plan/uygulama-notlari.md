@@ -253,3 +253,5 @@ Maddeler: `10-faz9-ayarlar-yonetisim-akis.md`. Birim ve ünvan listesi artık he
 | Tarayıcı ipucu | 8 | 8 |
 
 Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `backend/src/common/merkezilik.spec.ts` ile sınırlanır; test yalnızca azalmaya izin verir.
+
+**1. adım, arama ve filtreler (24.12.2026):** Aranan alanlar ekranda bir kez tanımlanır; kutudaki yazı, arama, filtre adları ve seçenekleri bu tanımdan çıkar (`frontend/lib/alanlar.ts`, `hooks/useListe.ts`, `hooks/useSunucuListesi.ts`). Sunucuda arama `backend/src/common/arama.ts` ile Türkçe büyük ve küçük harfe duyarsızdır. Elle arama metni 57'den 1'e, filtre alanı 93'ten 6'ya indi; kalanlar baştan yazılacak kalite ekranındadır.

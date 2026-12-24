@@ -9,7 +9,6 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import EmptyState from '@/components/ui/EmptyState';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { FileUpload } from '@/components/ui/FileUpload';
 import Alert from '@/components/ui/Alert';
 import Modal from '@/components/ui/Modal';
@@ -22,6 +21,8 @@ import { useRouter } from 'next/navigation';
 import { FileText, Plus, Link, Layers } from 'lucide-react';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 export default function RegulationsPage() {
     return (
@@ -38,9 +39,6 @@ function CompanyDocumentManagementPage() {
     const [loading, setLoading] = useState(true);
 
     // Filters
-    const [searchTerm, setSearchTerm] = useState('');
-    const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
-    const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
 
     // Modals
     const [showCreateModal, setShowCreateModal] = useState(false);
@@ -288,20 +286,10 @@ function CompanyDocumentManagementPage() {
         setDocFile(null);
     };
 
-    const clearFilters = () => {
-        setSearchTerm('');
-        setSelectedTypes([]);
-        setSelectedStatuses([]);
-    };
-
-    // Filtering logic
-    const filteredDocuments = documents.filter(doc => {
-        const matchesSearch = !searchTerm ||
-            doc.ad.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            doc.kod.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesType = selectedTypes.length === 0 || selectedTypes.includes(doc.tur);
-        const matchesStatus = selectedStatuses.length === 0 || selectedStatuses.includes(doc.durum);
-        return matchesSearch && matchesType && matchesStatus;
+    const liste = useListe(documents, {
+        ara: { dokumanKodu: d => d.kod, dokuman: d => d.ad },
+        suzgec: { dokumanTuru: { deger: d => d.tur, secenekler: secenekler(['Yönetmelik', 'Prosedür', 'Talimat', 'Politika', 'Form']) }, durum: { deger: d => d.durum, secenekler: secenekler(['Yürürlükte', 'Revizyonda', 'Yürürlükten Kalktı']) } },
+        yenile: () => loadData(),
     });
 
     const columns = [
@@ -405,7 +393,6 @@ function CompanyDocumentManagementPage() {
         }
     ];
 
-    const isFiltered = searchTerm !== '' || selectedTypes.length > 0 || selectedStatuses.length > 0;
 
     return (
         <div className="space-y-6 pb-12">
@@ -449,53 +436,15 @@ function CompanyDocumentManagementPage() {
 
             {/* Filters Toolbar */}
             <PageToolbar
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                searchPlaceholder="Doküman adı veya kod arayın..."
-                onRefresh={loadData}
+                cubuk={liste.cubuk}
                 showAddButton
                 addButtonText="Yeni Doküman"
                 addYetki="DOCUMENT:MANAGE"
                 onAddClick={() => setShowCreateModal(true)}
-                filters={
-                    <DataFilterPanel
-                        data={documents}
-                        label="Filtrele"
-                        onClear={clearFilters}
-                        fields={[
-                            {
-                                id: 'tur',
-                                label: 'Doküman Türü',
-                                accessor: (d: any) => d.tur || d.type || '',
-                                value: selectedTypes,
-                                onChange: setSelectedTypes,
-                                baseOptions: [
-                                    { value: 'Yönetmelik', label: 'Yönetmelik' },
-                                    { value: 'Prosedür', label: 'Prosedür' },
-                                    { value: 'Talimat', label: 'Talimat' },
-                                    { value: 'Politika', label: 'Politika' },
-                                    { value: 'Form', label: 'Form' },
-                                ],
-                            },
-                            {
-                                id: 'durum',
-                                label: 'Doküman Durumu',
-                                accessor: (d: any) => d.durum || d.status || '',
-                                value: selectedStatuses,
-                                onChange: setSelectedStatuses,
-                                baseOptions: [
-                                    { value: 'Yürürlükte', label: 'Yürürlükte' },
-                                    { value: 'Revizyonda', label: 'Revizyonda' },
-                                    { value: 'Yürürlükten Kalktı', label: 'Yürürlükten Kalktı' },
-                                ],
-                            },
-                        ]}
-                    />
-                }
             />
 
             {/* Table or EmptyState */}
-            {filteredDocuments.length === 0 && !loading && !isFiltered ? (
+            {documents.length === 0 && !loading ? (
                 <EmptyState
                     icon={FileText}
                     title="Doküman yok"
@@ -506,15 +455,13 @@ function CompanyDocumentManagementPage() {
                 />
             ) : (
                 <DataTable
-                    data={filteredDocuments}
+                    data={liste.satirlar}
                     columns={columns}
                     loading={loading}
                     rowKey="id"
                     paginated
                     itemsPerPage={10}
-                    searchTerm={searchTerm}
-                    hasActiveFilters={isFiltered}
-                    onClearFilters={clearFilters}
+                    {...liste.tablo}
                 />
             )}
 

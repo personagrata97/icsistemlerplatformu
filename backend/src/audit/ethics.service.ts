@@ -12,6 +12,7 @@ import { kayitNo, TAKIP_KODU_BICIMI, takipKoduOzeti, takipKoduUret } from './eth
 import { EtikBildirimDto } from './dto/ethics.dto';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { yetkiliMi } from '../auth/permission.util';
+import { aramaKosulu } from '../common/arama';
 
 /** Veritabanında şifreli duran bildirim alanları. */
 const SIFRELI_ALANLAR = ['name', 'email', 'phone', 'description', 'closingSummary', 'disciplinaryActionDetails', 'internalNotes'] as const;
@@ -171,9 +172,7 @@ export class EthicsService implements OnModuleInit {
         const where: any = yetkiliMi(user, 'ETHICS:VIEW_ALL') ? {} : { assigneeId: user.id };
         if (filters?.status) where.status = filters.status;
         if (filters?.priority) where.priority = filters.priority;
-        if (filters?.search) {
-            where.OR = [{ recordNo: { contains: filters.search } }, { type: { contains: filters.search } }];
-        }
+        Object.assign(where, aramaKosulu(filters?.search, ['recordNo', 'type']));
 
         const [reports, total] = await Promise.all([
             this.prisma.ethicsReport.findMany({

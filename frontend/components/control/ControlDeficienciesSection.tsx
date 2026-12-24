@@ -11,38 +11,32 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import LoadingState from '@/components/ui/LoadingState';
 import StructuredText from '@/components/ui/StructuredText';
 import { AlertOctagon, CheckCircle2, Clock, Sliders, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
+import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 
 export default function ControlDeficienciesSection() {
     const { showToast } = useToast();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [quickFilter, setQuickFilter] = useState<'ALL' | 'ACTIVE' | 'CLOSED' | 'HIGH'>('ALL');
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [deficienciesList, setDeficienciesList] = useState<any[]>([]);
     const [selectedDeficiency, setSelectedDeficiency] = useState<any>(null);
     const [actionPlanInput, setActionPlanInput] = useState('');
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
-    const [total, setTotal] = useState(0);
 
     const loadDeficiencies = async () => {
         setLoading(true);
         try {
-            const data = await controlApi.getDeficiencies({ page: 1, pageSize: 500 });
+            const data = await controlApi.getDeficiencies({ page: 1, pageSize: 1000 });
             setDeficienciesList(data.items || (Array.isArray(data) ? data : []));
-            setTotal(data.total || 0);
         } catch (error) {
             console.error('Kontrol eksiklikleri yükleme hatası:', error);
             showToast(getUserErrorMessage(error, 'Kontrol eksiklikleri yüklenirken hata oluştu'), 'error');
             setDeficienciesList([]);
-            setTotal(0);
         } finally {
             setLoading(false);
         }
@@ -69,25 +63,11 @@ export default function ControlDeficienciesSection() {
         }
     };
 
-    const filteredDeficiencies = deficienciesList.filter((d: any) => {
-        const title = d.title || d.description || '';
-        const code = d.code || d.id || '';
-        const unit = d.responsibleUnit || d.control?.department || '';
-        const query = searchTerm.toLowerCase();
-
-        const matchesSearch = title.toLowerCase().includes(query) ||
-            code.toLowerCase().includes(query) ||
-            unit.toLowerCase().includes(query);
-
-        if (!matchesSearch) return false;
-        if (quickFilter === 'ACTIVE') return d.status !== 'Kapalı';
-        if (quickFilter === 'CLOSED') return d.status === 'Kapalı';
-        if (quickFilter === 'HIGH') return d.severity === 'Yüksek' || d.severity === 'Kritik';
-        return true;
+    const liste = useListe(deficienciesList, {
+        ara: { eksiklikNo: e => e.code, eksiklik: e => e.title || e.description, birim: e => e.responsibleUnit || e.control?.department },
+        suzgec: { durum: { deger: e => (e.status === 'Kapalı' ? 'Kapalı' : 'Süren'), secenekler: secenekler(['Süren', 'Kapalı']) }, riskSeviyesi: { deger: e => e.severity, secenekler: secenekler(RISK_DUZEYLERI) } },
+        yenile: () => loadDeficiencies(),
     });
-
-    const activeDeficiencies = deficienciesList.filter((d: any) => d.status !== 'Kapalı');
-    const closedDeficiencies = deficienciesList.filter((d: any) => d.status === 'Kapalı');
 
     return (
         <div className="space-y-6">
@@ -96,83 +76,65 @@ export default function ControlDeficienciesSection() {
                     title="Toplam Kontrol Eksikliği"
                     value={deficienciesList.length}
                     icon={AlertOctagon}
-                    active={quickFilter === 'ALL'}
-                    onClick={() => setQuickFilter('ALL')}
+                    {...liste.kart('durum', [])}
                 />
                 <StatCard
-                    title="Aksiyondaki Eksiklikler"
-                    value={activeDeficiencies.length}
+                    title="Süren Eksiklikler"
+                    value={liste.say('durum', ['Süren'])}
                     icon={Clock}
-                    active={quickFilter === 'ACTIVE'}
-                    onClick={() => setQuickFilter(quickFilter === 'ACTIVE' ? 'ALL' : 'ACTIVE')}
+                    {...liste.kart('durum', ['Süren'])}
                 />
                 <StatCard
                     title="Kapatılan Eksiklikler"
-                    value={closedDeficiencies.length}
+                    value={liste.say('durum', ['Kapalı'])}
                     icon={CheckCircle2}
                     tone="success"
-                    active={quickFilter === 'CLOSED'}
-                    onClick={() => setQuickFilter(quickFilter === 'CLOSED' ? 'ALL' : 'CLOSED')}
+                    {...liste.kart('durum', ['Kapalı'])}
                 />
                 <StatCard
-                    title="Kritik/Yüksek Eksiklikler"
-                    value={deficienciesList.filter((d: any) => d.severity === 'Yüksek' || d.severity === 'Kritik').length}
+                    title="Kritik ve Yüksek"
+                    value={liste.say('riskSeviyesi', ['Kritik', 'Yüksek'])}
                     icon={Sliders}
                     tone="danger"
-                    active={quickFilter === 'HIGH'}
-                    onClick={() => setQuickFilter(quickFilter === 'HIGH' ? 'ALL' : 'HIGH')}
+                    {...liste.kart('riskSeviyesi', ['Kritik', 'Yüksek'])}
                 />
             </div>
 
-            <PageToolbar
-                searchPlaceholder="Eksiklik tanımı veya kodu ile ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                rightActions={
-                    <Button variant="secondary" leftIcon={<RefreshCw size={14} />} onClick={loadDeficiencies} isLoading={loading}>
-                        Yenile
-                    </Button>
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
-            {loading ? (
-                <LoadingState message="Gerçek kontrol eksiklikleri veritabanından çekiliyor..." />
-            ) : (
-                <DataTable
-                    columns={[
-                        { key: 'code', header: 'Eksiklik Kodu', width: '150px', render: (item: any) => <CodeBadge code={item.code || item.id} /> },
-                        {
-                            key: 'title', header: 'Eksiklik Tanımı & Kontrol', sortable: true, render: (item: any) => (
-                                <div>
-                                    <div className="font-bold text-slate-900">{item.title}</div>
-                                    <div className="text-xs text-slate-500 font-medium">Birim: {item.responsibleUnit || item.control?.department} • Kontrol: {item.control?.code || 'N/A'}</div>
-                                </div>
-                            )
-                        },
-                        {
-                            key: 'severity', header: 'Önem Seviyesi', width: '130px', render: (item: any) => (
-                                <StatusBadge value={item.severity || 'Orta'} type="risk" size="sm" />
-                            )
-                        },
-                        { key: 'status', header: 'Durum', width: '140px', render: (item: any) => <StatusBadge value={item.status} type="status" /> },
-                        { key: 'dueDate', header: 'Hedef Termin', width: '150px', render: (item: any) => <DateDisplay date={item.dueDate} className="text-xs text-slate-700" /> },
-                        {
-                            key: 'actions', header: 'İşlemler', width: '100px', render: (item: any) => (
-                                <TableActions items={[
-                                    { islem: 'incele', onClick: () => { setSelectedDeficiency(item); setActionPlanInput(item.actionPlan || ''); } },
-                                ]} />
-                            )
-                        }
-                    ]}
-                    data={filteredDeficiencies}
-                    searchTerm={searchTerm}
-                    hasActiveFilters={quickFilter !== 'ALL'}
-                    onClearFilters={() => { setSearchTerm(''); setQuickFilter('ALL'); }}
-                    rowKey="id"
-                    paginated={true}
-                    itemsPerPage={10}
-                />
-            )}
+            <DataTable
+                loading={loading}
+                data={liste.satirlar}
+                columns={[
+                    { key: 'code', header: 'Eksiklik No', width: '150px', render: (item: any) => <CodeBadge code={item.code || item.id} /> },
+                    {
+                        key: 'title', header: 'Eksiklik', sortable: true, render: (item: any) => (
+                            <div>
+                                <div className="font-bold text-slate-900">{item.title}</div>
+                                <div className="text-xs text-slate-500 font-medium">Birim: {item.responsibleUnit || item.control?.department} • Kontrol: {item.control?.code || 'N/A'}</div>
+                            </div>
+                        )
+                    },
+                    {
+                        key: 'severity', header: 'Risk Seviyesi', width: '130px', render: (item: any) => (
+                            <StatusBadge value={item.severity || 'Orta'} type="risk" size="sm" />
+                        )
+                    },
+                    { key: 'status', header: 'Durum', width: '140px', render: (item: any) => <StatusBadge value={item.status} type="status" /> },
+                    { key: 'dueDate', header: 'Hedef Termin', width: '150px', render: (item: any) => <DateDisplay date={item.dueDate} className="text-xs text-slate-700" /> },
+                    {
+                        key: 'actions', header: 'İşlemler', width: '100px', render: (item: any) => (
+                            <TableActions items={[
+                                { islem: 'incele', onClick: () => { setSelectedDeficiency(item); setActionPlanInput(item.actionPlan || ''); } },
+                            ]} />
+                        )
+                    }
+                ]}
+                rowKey="id"
+                paginated={true}
+                itemsPerPage={10}
+                {...liste.tablo}
+            />
 
             {selectedDeficiency && (
                 <Modal
@@ -191,7 +153,7 @@ export default function ControlDeficienciesSection() {
                         <div className="p-3 bg-red-50 border border-red-200 rounded-xl space-y-1">
                             <div className="font-bold text-slate-900 text-sm">{selectedDeficiency.title}</div>
                             <div><strong>Sorumlu Birim:</strong> {selectedDeficiency.responsibleUnit || selectedDeficiency.control?.department}</div>
-                            <div><strong>Önem Seviyesi:</strong> {selectedDeficiency.severity}</div>
+                            <div><strong>Risk Seviyesi:</strong> {selectedDeficiency.severity}</div>
                         </div>
 
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">

@@ -11,18 +11,16 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import PersonCell from '@/components/ui/PersonCell';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import LoadingState from '@/components/ui/LoadingState';
 import { ShieldCheck, CheckCircle2, AlertTriangle, Shield } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 function ControlStaffIndependencePageContent() {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [selectedStaff, setSelectedStaff] = useState<any>(null);
     const [declarations, setDeclarations] = useState<any[]>([]);
 
@@ -64,11 +62,10 @@ function ControlStaffIndependencePageContent() {
         loadData();
     }, [loadData]);
 
-    const filteredData = declarations.filter(s => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        if (q && !(s.name || '').toLocaleLowerCase('tr-TR').includes(q) && !(s.department || '').toLocaleLowerCase('tr-TR').includes(q)) return false;
-        if (statusFilter.length > 0 && !statusFilter.includes(s.status)) return false;
-        return true;
+    const liste = useListe(declarations, {
+        ara: { adSoyad: k => k.name, birim: k => k.department },
+        suzgec: { durum: { deger: k => k.status, secenekler: secenekler(['Uyumlu', 'İstisna Mevcut', 'Bekliyor']) } },
+        yenile: () => loadData(),
     });
 
     const completedCount = declarations.filter(d => d.status !== 'Bekliyor').length;
@@ -83,93 +80,60 @@ function ControlStaffIndependencePageContent() {
                     title="Toplam Kadro"
                     value={declarations.length}
                     icon={ShieldCheck}
-                    active={statusFilter.length === 0}
-                    onClick={() => setStatusFilter([])}
+                    {...liste.kart('durum', [])}
                 />
                 <StatCard
                     title="Uyumlu Personel"
                     value={declarations.filter(d => d.status === 'Uyumlu').length}
                     icon={CheckCircle2}
                     tone="success"
-                    active={statusFilter.length === 1 && statusFilter[0] === 'Uyumlu'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Uyumlu' ? [] : ['Uyumlu'])}
+                    {...liste.kart('durum', ['Uyumlu'])}
                 />
                 <StatCard
                     title="İstisna Bildirimi"
                     value={declarations.filter(d => d.status === 'İstisna Mevcut').length}
                     icon={AlertTriangle}
                     tone="warning"
-                    active={statusFilter.length === 1 && statusFilter[0] === 'İstisna Mevcut'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'İstisna Mevcut' ? [] : ['İstisna Mevcut'])}
+                    {...liste.kart('durum', ['İstisna Mevcut'])}
                 />
                 <StatCard
                     title="Beyan Tamamlama Oranı"
                     value={`%${completionPct}`}
                     icon={Shield}
-                    active={statusFilter.length === 1 && statusFilter[0] === 'Bekliyor'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Bekliyor' ? [] : ['Bekliyor'])}
+                    {...liste.kart('durum', ['Bekliyor'])}
                 />
             </div>
 
-            <PageToolbar
-                searchPlaceholder="Personel adı veya birim ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
-                filters={
-                    <DataFilterPanel
-                        data={declarations}
-                        onClear={() => setStatusFilter([])}
-                        fields={[
-                            {
-                                id: 'status',
-                                label: 'Uyum Durumu',
-                                accessor: 'status',
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                                baseOptions: [
-                                    { value: 'Uyumlu', label: 'Uyumlu' },
-                                    { value: 'İstisna Mevcut', label: 'İstisna Mevcut' },
-                                    { value: 'Bekliyor', label: 'Bekliyor' },
-                                ],
-                            },
-                        ]}
-                    />
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
-            {loading ? (
-                <LoadingState message="Bağımsızlık beyanları yükleniyor..." />
-            ) : (
-                <DataTable
-                    columns={[
-                        { key: 'name', header: 'Personel', sortable: true, render: (row: any) => (
-                            <div className="flex items-center gap-3">
-                                <PersonCell name={row.name} size="md"/>
-                                <div>
-                                    <div className="font-bold text-slate-900 text-xs">{row.name}</div>
-                                    <div className="text-2xs text-slate-500">{row.title}</div>
-                                </div>
+            <DataTable
+                loading={loading}
+                data={liste.satirlar}
+                columns={[
+                    { key: 'name', header: 'Personel', sortable: true, render: (row: any) => (
+                        <div className="flex items-center gap-3">
+                            <PersonCell name={row.name} size="md"/>
+                            <div>
+                                <div className="font-bold text-slate-900 text-xs">{row.name}</div>
+                                <div className="text-2xs text-slate-500">{row.title}</div>
                             </div>
-                        ) },
-                        { key: 'department', header: 'Birim', render: (row: any) => <span className="text-xs font-semibold text-slate-700"><UnitBadge name={row.department} /></span> },
-                        { key: 'period', header: 'Beyan Dönemi', width: '130px', render: (row: any) => <span className="tabular-nums text-xs font-bold text-slate-800">{row.period}</span> },
-                        { key: 'status', header: 'Uyum Durumu', width: '140px', render: (row: any) => <StatusBadge value={row.status} type="status" /> },
-                        { key: 'declaredAt', header: 'Beyan Tarihi', width: '130px', render: (row: any) => <span className="text-xs text-slate-600 tabular-nums">{formatDate(row.declaredAt)}</span> },
-                        { key: 'actions', header: 'İşlemler', width: '90px', render: (row: any) => (
-                                <TableActions items={[
-                                    { islem: 'incele', onClick: () => setSelectedStaff(row) },
-                                ]} />
-                            ) }
-                    ]}
-                    data={filteredData}
-                    searchTerm={searchTerm}
-                    onClearFilters={() => { setSearchTerm(''); setStatusFilter([]); }}
-                    rowKey="id"
-                    paginated
-                    itemsPerPage={10}
-                />
-            )}
+                        </div>
+                    ) },
+                    { key: 'department', header: 'Birim', render: (row: any) => <span className="text-xs font-semibold text-slate-700"><UnitBadge name={row.department} /></span> },
+                    { key: 'period', header: 'Beyan Dönemi', width: '130px', render: (row: any) => <span className="tabular-nums text-xs font-bold text-slate-800">{row.period}</span> },
+                    { key: 'status', header: 'Uyum Durumu', width: '140px', render: (row: any) => <StatusBadge value={row.status} type="status" /> },
+                    { key: 'declaredAt', header: 'Beyan Tarihi', width: '130px', render: (row: any) => <span className="text-xs text-slate-600 tabular-nums">{formatDate(row.declaredAt)}</span> },
+                    { key: 'actions', header: 'İşlemler', width: '90px', render: (row: any) => (
+                            <TableActions items={[
+                                { islem: 'incele', onClick: () => setSelectedStaff(row) },
+                            ]} />
+                        ) }
+                ]}
+                rowKey="id"
+                paginated
+                itemsPerPage={10}
+                {...liste.tablo}
+            />
 
             {selectedStaff && (
                 <Modal

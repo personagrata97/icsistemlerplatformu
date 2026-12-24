@@ -13,6 +13,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import PercentInput from '@/components/ui/PercentInput';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { riskApi } from '@/lib/risk-api';
@@ -20,6 +21,7 @@ import { hesapIletisi, type Senaryo, type SenaryoKarsilastirmasi, type Varsayim 
 import { gostergeDegeri } from '@/lib/risk-uyari';
 
 type Satir = SenaryoKarsilastirmasi['gostergeler'][number];
+const BOS: Satir[] = [];
 const VARSAYIMLAR: { alan: keyof Varsayim; ad: string; sutun: string; aciklama: string }[] = [
     { alan: 'iptalArtisi', ad: 'İptal artışı', sutun: 'İptal', aciklama: 'İptal edilen sözleşme tutarındaki artış' },
     { alan: 'gecikmeArtisi', ad: 'Gecikme artışı', sutun: 'Gecikme', aciklama: 'Her gecikme grubundan bir sonrakine geçen pay' },
@@ -32,7 +34,6 @@ export default function SenaryoSayfasi() {
     const { showToast } = useToast();
     const [veri, setVeri] = useState<SenaryoKarsilastirmasi | null>(null);
     const [yukleniyor, setYukleniyor] = useState(true);
-    const [arama, setArama] = useState('');
     const [duzenlenen, setDuzenlenen] = useState<Senaryo | 'yeni' | null>(null);
     const [silinen, setSilinen] = useState<Senaryo | null>(null);
 
@@ -60,7 +61,7 @@ export default function SenaryoSayfasi() {
     };
 
     const senaryolar = veri?.senaryolar ?? [];
-    const aranan = arama.trim().toLocaleLowerCase('tr-TR');
+    const liste = useListe(veri?.gostergeler ?? BOS, { ara: { gosterge: g => g.ad }, yenile: oku });
     const sutunlar: Column<Satir>[] = [
         {
             key: 'ad', header: 'Gösterge', grow: true, align: 'left', sortable: true, render: g => (
@@ -86,15 +87,15 @@ export default function SenaryoSayfasi() {
 
     return (
         <div className="space-y-6">
-            <PageToolbar onRefresh={oku}
-                searchPlaceholder="Gösterge ara..." searchValue={arama} onSearchChange={setArama}
+            <PageToolbar
+                cubuk={liste.cubuk}
                 showAddButton addButtonText="Yeni Senaryo" addYetki="RISK:LIMIT_EDIT" onAddClick={() => setDuzenlenen('yeni')}
             />
 
             <DataTable<Satir>
                 title="Karşılaştırma" description={veri?.tarih ? `Son hesaplama: ${formatDate(veri.tarih)}` : undefined} icon={Activity}
-                data={(veri?.gostergeler ?? []).filter(g => g.ad.toLocaleLowerCase('tr-TR').includes(aranan))} rowKey="kod" loading={yukleniyor} columns={sutunlar}
-                hasActiveFilters={!!aranan} onClearFilters={() => setArama('')} emptyIcon={Activity} emptyTitle="Gösterge bulunamadı"
+                data={liste.satirlar} rowKey="kod" loading={yukleniyor} columns={sutunlar}
+                {...liste.tablo} emptyIcon={Activity} emptyTitle="Gösterge yok"
             />
 
             <DataTable<Senaryo>

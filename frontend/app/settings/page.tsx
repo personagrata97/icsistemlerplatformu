@@ -12,7 +12,6 @@ import { adminApi } from '@/lib/admin-api';
 import { useToast } from '@/components/Toast';
 import LoadingState from '@/components/ui/LoadingState';
 import { useAuth } from '@/context/AuthContext';
-import { organizationApi } from '@/lib/organization-api';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
@@ -20,7 +19,6 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ConfirmModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import * as XLSX from 'xlsx';
 import '@/app/platform-shell.css';
 import { formatDate } from '@/lib/audit-utils';
@@ -28,6 +26,7 @@ import { autoSizeWorksheetColumns } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
 
 // --- Prisma-aligned interfaces ---
 
@@ -118,10 +117,6 @@ function SettingsPageContent() {
     const [restoring, setRestoring] = useState(false);
 
     // Filter states
-    const [searchTerm, setSearchTerm] = useState('');
-    const [selectedModules, setSelectedModules] = useState<string[]>([]);
-    const [selectedDepartments, setSelectedDepartments] = useState<string[]>([]);
-    const [organizationUnits, setOrganizationUnits] = useState<string[]>([]);
 
     useEffect(() => {
         fetchData();
@@ -130,11 +125,10 @@ function SettingsPageContent() {
     const fetchData = async () => {
         try {
             setLoading(true);
-            const [rolesData, permsData, usersData, unitsData, deletedData] = await Promise.all([
+            const [rolesData, permsData, usersData, deletedData] = await Promise.all([
                 adminApi.getRoles(),
                 rolYonetir ? adminApi.getPermissions() : [],
                 kullaniciYonetir ? adminApi.getUsers() : [],
-                organizationApi.getUnits(),
                 rolYonetir ? adminApi.getDeletedRoles() : []
             ]);
 
@@ -148,7 +142,6 @@ function SettingsPageContent() {
                 ...u,
                 roles: Array.isArray(u?.roles) ? u.roles : [],
             })));
-            setOrganizationUnits(Array.isArray(unitsData) ? unitsData.map((u: any) => u.name) : []);
 
             setDeletedRoles(Array.isArray(deletedData) ? deletedData : []);
 
@@ -162,38 +155,21 @@ function SettingsPageContent() {
         }
     };
 
-    // --- Filter Logic ---
-    const q = searchTerm.toLocaleLowerCase('tr-TR');
-    const filteredRoles = roles.filter(role => {
-        const matchesSearch = !searchTerm ||
-            String(role.name || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(role.code || '').toLocaleLowerCase('tr-TR').includes(q);
-        return matchesSearch;
+    const modules = Array.from(new Map(allPermissions.map(p => [p.module, p.moduleName])), ([value, label]) => ({ value, label }));
+    // Rol sekmesinde seçili rolün yetkileri, öteki sekmelerde kayıtlar aranır
+    const yetkiler = useListe(allPermissions, {
+        ara: { yetki: y => y.description, modul: y => y.moduleName },
+        suzgec: { modul: { deger: y => y.module, secenekler: modules } },
+        yenile: () => fetchData(),
     });
+    const kullanicilar = useListe(users, {
+        ara: { adSoyad: k => k.displayName, kullaniciAdi: k => k.username, ePosta: k => k.email },
+        suzgec: { birim: { deger: k => k.department }, rol: { deger: k => k.roles?.map(r => r.role?.name) } },
+        yenile: () => fetchData(),
+    });
+    const silinenler = useListe(deletedRoles, { ara: { rol: r => r.name, gerekce: r => r.deleteReason }, yenile: () => fetchData() });
+    const filteredPermissions = yetkiler.satirlar;
 
-    const filteredPermissions = allPermissions.filter(perm => {
-        const matchesModule = selectedModules.length === 0 || selectedModules.includes(perm.module);
-        const matchesSearch = !searchTerm ||
-            String(perm.moduleName || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(perm.description || '').toLocaleLowerCase('tr-TR').includes(q);
-        return matchesModule && matchesSearch;
-    });
-
-    const filteredUsers = users.filter(u => {
-        const matchesSearch = !searchTerm ||
-            String(u.displayName || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(u.username || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(u.email || '').toLocaleLowerCase('tr-TR').includes(q);
-        const matchesDept = selectedDepartments.length === 0 || (u.department && selectedDepartments.includes(u.department));
-        return matchesSearch && matchesDept;
-    });
-
-    const filteredDeletedRoles = deletedRoles.filter(r => {
-        return !searchTerm ||
-            String(r.name || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(r.code || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(r.deleteReason || '').toLocaleLowerCase('tr-TR').includes(q);
-    });
 
     // --- Permission Matrix Handlers ---
     const togglePermission = (roleId: string, permissionId: string) => {
@@ -403,10 +379,7 @@ function SettingsPageContent() {
     if (loading && roles.length === 0) return <LoadingState message="Ayarlar yükleniyor..." />;
 
     const selectedRole = roles.find(r => r.id === selectedRoleId);
-    const modules = Array.from(new Map(allPermissions.map(p => [p.module, p.moduleName])), ([value, label]) => ({ value, label }));
 
-    const userDepartments = users.map(u => u.department).filter(Boolean) as string[];
-    const departments = Array.from(new Set([...organizationUnits, ...userDepartments])).sort();
 
     return (
         <div className="space-y-6 max-w-[1600px] mx-auto pb-10">
@@ -421,50 +394,12 @@ function SettingsPageContent() {
             />
 
             <PageToolbar
-                searchPlaceholder={activeTab === 'roles' ? "Rol veya yetki ara..." : activeTab === 'trash' ? "Silinen rol veya silme gerekçesi ara..." : "Kullanıcı ara..."}
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={() => fetchData()}
+                cubuk={(activeTab === 'roles' ? yetkiler : activeTab === 'users' ? kullanicilar : silinenler).cubuk}
                 showAddButton={activeTab === 'roles'}
                 addButtonText="Yeni Rol"
                 onAddClick={() => setShowNewRoleModal(true)}
                 showExportButton={activeTab !== 'trash'}
                 onExportClick={activeTab === 'roles' ? handleExport : handleExportUsers}
-                filters={
-                    activeTab === 'roles' ? (
-                        <DataFilterPanel
-                            data={allPermissions}
-                            onClear={() => setSelectedModules([])}
-                            fields={[
-                                {
-                                    id: 'module',
-                                    label: 'Modül',
-                                    accessor: 'module',
-                                    value: selectedModules,
-                                    onChange: setSelectedModules,
-                                    baseOptions: modules,
-                                    placeholder: 'Modül seçin...',
-                                },
-                            ]}
-                        />
-                    ) : activeTab === 'users' ? (
-                        <DataFilterPanel
-                            data={users}
-                            onClear={() => setSelectedDepartments([])}
-                            fields={[
-                                {
-                                    id: 'department',
-                                    label: 'Birim',
-                                    accessor: 'department',
-                                    value: selectedDepartments,
-                                    onChange: setSelectedDepartments,
-                                    baseOptions: departments.map(d => ({ value: d, label: d })),
-                                    placeholder: 'Birim seçin...',
-                                },
-                            ]}
-                        />
-                    ) : undefined
-                }
                 rightActions={activeTab === 'roles' ? (
                     <Button
                         variant="primary"
@@ -484,9 +419,9 @@ function SettingsPageContent() {
                     <div className="grid grid-cols-12 min-h-[500px]">
                         <div className="col-span-12 lg:col-span-3 border-r border-slate-100 p-4 space-y-1.5">
                             <div className="px-3 pb-2 text-xs font-semibold text-slate-600">
-                                Sistem Rolleri ({filteredRoles.length})
+                                Sistem Rolleri ({roles.length})
                             </div>
-                            {filteredRoles.map((role) => (
+                            {roles.map((role) => (
                                 <button
                                     key={role.id}
                                     onClick={() => setSelectedRoleId(role.id)}
@@ -592,6 +527,7 @@ function SettingsPageContent() {
                     </div>
                 ) : activeTab === 'users' ? (
                     <DataTable<UserRecord>
+                        data={kullanicilar.satirlar}
                         columns={[
                             {
                                 key: 'displayName',
@@ -635,25 +571,20 @@ function SettingsPageContent() {
                                 )
                             }
                         ] as Column<UserRecord>[]}
-                        data={filteredUsers}
                         rowKey="id"
                         loading={loading}
-                        emptyTitle={searchTerm ? 'Kullanıcı bulunamadı' : 'Henüz kullanıcı bulunmuyor'}
-                        emptyDescription={searchTerm ? 'Arama kriterlerinizi değiştirin.' : ''}
+                        emptyTitle="Kullanıcı yok"
                         emptyIcon={Users}
                         hoverable
                         paginated
                         itemsPerPage={15}
                         itemUnit="kullanıcı"
-                        searchTerm={searchTerm}
-                        onClearFilters={() => {
-                            setSearchTerm('');
-                            setSelectedDepartments([]);
-                        }}
+                        {...kullanicilar.tablo}
                     />
                 ) : (
                     /* === TRASH TAB - Silinen Roller (Geri Dönüşüm Kutusu) === */
                     <DataTable<DeletedRole>
+                        data={silinenler.satirlar}
                         columns={[
                             {
                                 key: 'name',
@@ -712,18 +643,15 @@ function SettingsPageContent() {
                             )
                             }
                         ] as Column<DeletedRole>[]}
-                        data={filteredDeletedRoles}
                         rowKey="id"
                         loading={loading}
-                        emptyTitle="Geri Dönüşüm Kutusu Boş"
-                        emptyDescription="Silinmiş rol yok."
+                        emptyTitle="Silinen rol yok"
                         emptyIcon={Trash2}
                         hoverable
                         paginated
                         itemsPerPage={10}
                         itemUnit="silinen rol"
-                        searchTerm={searchTerm}
-                        onClearFilters={() => setSearchTerm('')}
+                        {...silinenler.tablo}
                     />
                 )}
             </div>

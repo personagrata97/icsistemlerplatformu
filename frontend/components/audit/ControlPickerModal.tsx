@@ -10,7 +10,8 @@ import { auditApi } from '@/lib/audit-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { Shield, Plus } from 'lucide-react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { SearchInput } from '@/components/ui/SearchInput';
+import { ListeAramasi } from '@/components/ui/SearchInput';
+import useListe from '@/hooks/useListe';
 
 interface ControlPickerModalProps {
     isOpen: boolean;
@@ -27,7 +28,8 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls, uni
     const [controls, setControls] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
-    const [searchTerm, setSearchTerm] = useState('');
+    const liste = useListe(controls, { ara: { kontrolKodu: k => k.code, kontrol: k => k.name, surec: k => k.risk?.process?.name, risk: k => k.risk?.name } });
+    const { temizle } = liste;
     const router = useRouter();
     const { showToast } = useToast();
 
@@ -35,8 +37,9 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls, uni
         if (isOpen) {
             loadControls();
             setSelectedKeys(new Set());
-            setSearchTerm('');
+            temizle();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 
     const loadControls = async () => {
@@ -57,9 +60,6 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls, uni
         onAddControls(selectedControls);
         onClose();
     };
-
-    const aranan = searchTerm.trim().toLocaleLowerCase('tr-TR');
-    const gorunen = controls.filter(k => [k.code, k.name, k.risk?.name, k.risk?.process?.name].some(x => String(x ?? '').toLocaleLowerCase('tr-TR').includes(aranan)));
 
     return (
         <Modal
@@ -83,17 +83,15 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls, uni
             }
         >
             <div className="space-y-4">
-                <SearchInput value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Kod, kontrol, süreç ya da risk ara" />
+                <ListeAramasi cubuk={liste.cubuk} />
                 
                 <DataTable
-                    data={gorunen}
+                    data={liste.satirlar}
                     loading={loading}
                     rowKey="id"
                     selectable={true}
                     selectedKeys={selectedKeys}
                     onSelectionChange={setSelectedKeys}
-                    searchTerm={searchTerm}
-                    onClearFilters={() => setSearchTerm('')}
                     paginated={true}
                     itemsPerPage={10}
                     columns={[
@@ -108,6 +106,7 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls, uni
                     emptyTitle="Eklenecek kontrol yok"
                     emptyDescription={unitId ? 'Denetlenen birimin risk ve kontrol matrisinde eklenmemiş kontrol bulunmuyor.' : 'Henüz kontrol tanımlanmadı.'}
                     className="border border-slate-200 rounded-lg shadow-sm"
+                    {...liste.tablo}
                 />
             </div>
         </Modal>

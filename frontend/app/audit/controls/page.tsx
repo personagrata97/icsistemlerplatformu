@@ -1,168 +1,62 @@
 'use client';
 
-
-import React, { useState, useEffect } from 'react';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
+import React, { useState } from 'react';
+import { Shield, ShieldCheck, Target, Wrench } from 'lucide-react';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
-import { auditApi, Control } from '@/lib/audit-api';
-import { Shield, Target, AlertTriangle, ShieldCheck } from 'lucide-react';
-import { useToast } from '@/components/Toast';
-import { getUserErrorMessage } from '@/lib/error-utils';
+import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { secenekler } from '@/lib/alanlar';
+import { auditApi } from '@/lib/audit-api';
 
-function ControlsPageContent() {
-    const [controls, setControls] = useState<Control[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [typeFilter, setTypeFilter] = useState<string[]>([]);
-    const [frequencyFilter, setFrequencyFilter] = useState<string[]>([]);
-    const [page, setPage] = useState(1);
-    const [totalItems, setTotalItems] = useState(0);
-    const { showToast } = useToast();
+const TURLER = ['Önleyici', 'Tespit Edici', 'Düzeltici'];
 
-    useEffect(() => {
-        loadData();
-    }, [page]);
-
-    const loadData = async () => {
-        setLoading(true);
-        try {
-            const data = await auditApi.getAllControls({ page, pageSize: 20 });
-            const items = data?.items || (Array.isArray(data) ? data : []);
-            setControls(items);
-            setTotalItems(data?.total ?? items.length);
-        } catch (error) {
-            console.error('Kontroller yüklenirken hata oluştu:', error);
-            showToast(getUserErrorMessage(error, 'Kontroller yüklenirken bir hata oluştu.'), 'error');
-            setControls([]);
-            setTotalItems(0);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const filteredControls = controls.filter(c => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        const matchesSearch = !q ||
-            (c.name?.toLocaleLowerCase('tr-TR').includes(q)) ||
-            (c.code?.toLocaleLowerCase('tr-TR').includes(q)) ||
-            (c.description?.toLocaleLowerCase('tr-TR').includes(q));
-        const matchesType = typeFilter.length === 0 || (c.type && typeFilter.includes(c.type));
-        const matchesFreq = frequencyFilter.length === 0 || (c.frequency && frequencyFilter.includes(c.frequency));
-        return matchesSearch && matchesType && matchesFreq;
-    });
-
-    const stats = {
-        total: totalItems || controls.length,
-        preventive: controls.filter(c => c.type === 'Önleyici').length,
-        detective: controls.filter(c => c.type === 'Tespit Edici').length,
-        corrective: controls.filter(c => c.type === 'Düzeltici').length,
-    };
+export default function ControlsPage() {
+    const [secim, setSecim] = useState<{ turSayilari: Record<string, number>; toplam: number; sikliklar: string[] }>({ turSayilari: {}, toplam: 0, sikliklar: [] });
+    const liste = useSunucuListesi(
+        async ({ suzgec, ara, ...i }): Promise<{ items: any[]; total: number }> => {
+            const sonuc = await auditApi.getAllControls({ ...i, search: ara, tur: suzgec.kontrolTuru.join(','), siklik: suzgec.siklik.join(',') });
+            setSecim(sonuc);
+            return sonuc;
+        },
+        {
+            ara: ['kontrolKodu', 'kontrol', 'surec', 'risk', 'aciklama'], sira: { sutun: 'code', yon: 'asc' }, hata: 'Kontroller okunamadı.',
+            suzgec: { kontrolTuru: { secenekler: secenekler(TURLER) }, siklik: { secenekler: secenekler(secim.sikliklar) } },
+        },
+    );
+    const turKarti = (tur: string, simge: React.ReactNode) => <StatCard title={tur} value={secim.turSayilari[tur] ?? 0} icon={simge} {...liste.kart('kontrolTuru', [tur])} />;
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard
-                    title="Toplam Kontrol"
-                    value={stats.total}
-                    icon={<Shield size={20} />}
-                    active={typeFilter.length === 0}
-                    onClick={() => setTypeFilter([])}
-                />
-                <StatCard
-                    title="Önleyici Kontroller"
-                    value={stats.preventive}
-                    icon={<ShieldCheck size={20} />}
-                    active={typeFilter.length === 1 && typeFilter[0] === 'Önleyici'}
-                    onClick={() => setTypeFilter(typeFilter.length === 1 && typeFilter[0] === 'Önleyici' ? [] : ['Önleyici'])}
-                />
-                <StatCard
-                    title="Tespit Edici Kontroller"
-                    value={stats.detective}
-                    icon={<Target size={20} />}
-                    active={typeFilter.length === 1 && typeFilter[0] === 'Tespit Edici'}
-                    onClick={() => setTypeFilter(typeFilter.length === 1 && typeFilter[0] === 'Tespit Edici' ? [] : ['Tespit Edici'])}
-                />
-                <StatCard
-                    title="Düzeltici Kontroller"
-                    value={stats.corrective}
-                    icon={<AlertTriangle size={20} />}
-                    active={typeFilter.length === 1 && typeFilter[0] === 'Düzeltici'}
-                    onClick={() => setTypeFilter(typeFilter.length === 1 && typeFilter[0] === 'Düzeltici' ? [] : ['Düzeltici'])}
-                />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="Toplam Kontrol" value={secim.toplam} icon={<Shield size={20} />} {...liste.kart('kontrolTuru', [])} />
+                {turKarti('Önleyici', <ShieldCheck size={20} />)}
+                {turKarti('Tespit Edici', <Target size={20} />)}
+                {turKarti('Düzeltici', <Wrench size={20} />)}
             </div>
 
             <PageToolbar
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                searchPlaceholder="Kontrol adı, kodu veya açıklamasında ara..."
-                onRefresh={loadData}
-                showAddButton={false}
-                filters={
-                    <DataFilterPanel
-                        data={controls}
-                        onClear={() => { setTypeFilter([]); setFrequencyFilter([]); setSearchTerm(''); }}
-                        fields={[
-                            {
-                                id: 'type',
-                                label: 'Tür',
-                                accessor: 'type',
-                                value: typeFilter,
-                                onChange: setTypeFilter,
-                                baseOptions: [
-                                    { value: 'Önleyici', label: 'Önleyici' },
-                                    { value: 'Tespit Edici', label: 'Tespit Edici' },
-                                    { value: 'Düzeltici', label: 'Düzeltici' },
-                                ],
-                            },
-                            {
-                                id: 'frequency',
-                                label: 'Frekans',
-                                accessor: 'frequency',
-                                value: frequencyFilter,
-                                onChange: setFrequencyFilter,
-                            },
-                        ]}
-                    />
-                }
+            cubuk={liste.cubuk}
             />
 
-            <DataTable
-                data={filteredControls}
-                loading={loading}
-                rowKey="id"
-                searchTerm={searchTerm}
-                hasActiveFilters={typeFilter.length > 0 || frequencyFilter.length > 0}
-                onClearFilters={() => { setTypeFilter([]); setFrequencyFilter([]); setSearchTerm(''); }}
-                paginated={true}
-                manualPagination={true}
-                currentPage={page}
-                totalItems={totalItems}
-                onPageChange={setPage}
-                itemsPerPage={20}
+            <DataTable<any>
+                data={liste.veri?.items ?? []} rowKey="id"
                 columns={[
-                    { key: 'code', header: 'Kontrol Kodu',
-            sortable: true, render: (row: any) => <span className="tabular-nums text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-1 rounded">{row.code || '-'}</span> },
-                    { key: 'name', header: 'Kontrol Adı',
-            sortable: true, render: (row: any) => <span className="font-medium text-slate-800">{row.name}</span> },
-                    { key: 'type', header: 'Tür',
-            sortable: true, render: (row: any) => row.type || '-' },
-                    { key: 'frequency', header: 'Frekans',
-            sortable: true, render: (row: any) => row.frequency || '-' },
-                    { key: 'description', header: 'Açıklama',
-            sortable: true, render: (row: any) => <span className="text-slate-500 text-sm">{row.description || '-'}</span> }
+                    { key: 'code', header: 'Kontrol Kodu', type: 'code', width: '140px', align: 'left', sortable: true },
+                    {
+                        key: 'name', header: 'Kontrol', grow: true, align: 'left', sortable: true, render: k => (
+                            <div>
+                                <div className="cell-title">{k.name}</div>
+                                {k.description && <div className="cell-subtitle line-clamp-2">{k.description}</div>}
+                            </div>
+                        ),
+                    },
+                    { key: 'surec', header: 'Süreç', width: '220px', align: 'left', sortable: false, render: k => <span className="text-sm text-slate-600">{k.risk?.process?.name ?? '-'}</span> },
+                    { key: 'type', header: 'Kontrol Türü', width: '140px', align: 'left', sortable: true, render: k => <span className="text-sm text-slate-600">{k.type || '-'}</span> },
+                    { key: 'frequency', header: 'Sıklık', width: '130px', align: 'left', sortable: true, render: k => <span className="text-sm text-slate-600">{k.frequency || '-'}</span> },
                 ]}
+                emptyIcon={Shield} emptyTitle="Kontrol yok" {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="kontrol"
             />
         </div>
-    );
-}
-
-
-export default function ControlsPage() {
-    return (
-        <ControlsPageContent />
     );
 }

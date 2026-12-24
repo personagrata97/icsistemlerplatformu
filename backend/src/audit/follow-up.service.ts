@@ -9,6 +9,7 @@ import { AKSIYON, AKSIYON_BITTI, bitmemis, durumKosullari, gecikmis } from '../c
 import { BULGU, SONUCLANMIS } from './finding-workflow';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { AksiyonDurumuDto, AksiyonListesiDto } from '../common/aksiyon.dto';
+import { aramaKosulu } from '../common/arama';
 
 const KANIT_ALANLARI = {
     yukleyen: { select: { id: true, displayName: true, title: true } },
@@ -28,17 +29,11 @@ export class FollowUpService {
         const { page, pageSize, skip, take } = parsePaginationParams(filtre);
         const gorunur: Prisma.FindingActionWhereInput = { finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } };
         const kosullar = durumKosullari(filtre.durum);
-        const ara = filtre.ara?.trim();
         const where: Prisma.FindingActionWhereInput = {
             AND: [
                 gorunur,
                 ...(kosullar.length ? [{ OR: kosullar }] : []),
-                ...(ara ? [{
-                    OR: [
-                        { aksiyonTanimi: { contains: ara } }, { sorumlu: { contains: ara } },
-                        { finding: { OR: [{ code: { contains: ara } }, { title: { contains: ara } }, { department: { contains: ara } }] } },
-                    ],
-                }] : []),
+                aramaKosulu(filtre.ara, ['aksiyonTanimi', 'sorumlu', 'finding.code', 'finding.title', 'finding.department']),
             ],
         };
         const say = (ek: Prisma.FindingActionWhereInput) => this.prisma.findingAction.count({ where: { AND: [gorunur, ek] } });

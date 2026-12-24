@@ -3,7 +3,6 @@
 
 import React, { useState } from 'react';
 import StatCard from '@/components/ui/StatCard';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Checkbox from '@/components/ui/Checkbox';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -26,17 +25,18 @@ import { useToast } from '@/components/Toast';
 import { useEffect } from 'react';
 import { sanctionApi } from '@/lib/sanction-api';
 import { useAuth } from '@/context/AuthContext';
-import Pagination from '@/components/ui/Pagination';
 import useUrlTab from '@/hooks/useUrlTab';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
+import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
+
+const PUAN_DUZEYI: Record<string, string> = { YUKSEK: 'Yüksek', ORTA: 'Orta', DUSUK: 'Düşük' };
 
 function EnhancedDueDiligencePageContent() {
     const { showToast } = useToast();
     const { user, yetkili } = useAuth();
     const onaylayabilir = yetkili('SANCTION:MATCH_APPROVE');
     const [activeTab, setActiveTab] = useUrlTab(['edd', 'kyc'] as const, 'edd');
-    const [searchTerm, setSearchTerm] = useState('');
-    const [riskFilter, setRiskFilter] = useState<string[]>([]);
     const [selectedSignal, setSelectedSignal] = useState<any>(null);
     const [selectedEddForApproval, setSelectedEddForApproval] = useState<any>(null);
     const [approvalNote, setApprovalNote] = useState('');
@@ -47,9 +47,6 @@ function EnhancedDueDiligencePageContent() {
     const [signals, setSignals] = useState<any[]>([]);
     const [eddRecords, setEddRecords] = useState<any[]>([]);
     const [eddTotal, setEddTotal] = useState(0);
-    const [page, setPage] = useState(1);
-    const [pageSize] = useState(10);
-    const [total, setTotal] = useState(0);
 
     // KYC Risk Skorlama state
     const [kycLoading, setKycLoading] = useState(false);
@@ -62,7 +59,6 @@ function EnhancedDueDiligencePageContent() {
         autoEddCreated: 0,
     });
     const [kycItems, setKycItems] = useState<any[]>([]);
-    const [kycSearch, setKycSearch] = useState('');
 
     // Form States
     const [iddiaTuru, setIddiaTuru] = useState('KARAPARA');
@@ -88,20 +84,18 @@ function EnhancedDueDiligencePageContent() {
         setLoading(true);
         try {
             const [sigData, eddData] = await Promise.all([
-                sanctionApi.getSignals(undefined, { page, pageSize }),
-                sanctionApi.getEDDRecords({ page: 1, pageSize: 100 })
+                sanctionApi.getSignals(undefined, { page: 1, pageSize: 1000 }),
+                sanctionApi.getEDDRecords({ page: 1, pageSize: 1000 })
             ]);
             const sigItems = sigData?.items || (Array.isArray(sigData) ? sigData : []);
             const eddItems = eddData?.items || (Array.isArray(eddData) ? eddData : []);
             setSignals(sigItems);
-            setTotal(sigData?.total ?? sigItems.length ?? 0);
             setEddRecords(eddItems);
             setEddTotal(eddData?.total ?? eddItems.length ?? 0);
         } catch (e: any) {
             showToast(e?.message || 'İncelemeler okunamadı.', 'error');
             setSignals([]);
             setEddRecords([]);
-            setTotal(0);
             setEddTotal(0);
         } finally {
             setLoading(false);
@@ -126,7 +120,7 @@ function EnhancedDueDiligencePageContent() {
 
     useEffect(() => {
         loadData();
-    }, [page]);
+    }, []);
 
     const loadKycScores = async () => {
         setKycLoading(true);
@@ -223,18 +217,12 @@ function EnhancedDueDiligencePageContent() {
     };
 
     const getRiskLevel = (s: any) => (s.riskPuani >= 85 ? 'Yüksek' : 'Orta');
-    const filteredSignals = signals.filter((s: any) => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        const sebep = s.tetiklenmeSebebi || s.sebeb || '';
-        const matchesSearch = !q ||
-            (s.id && String(s.id).toLocaleLowerCase('tr-TR').includes(q)) ||
-            (s.musteriAd && String(s.musteriAd).toLocaleLowerCase('tr-TR').includes(q)) ||
-            (s.tcknVkn && String(s.tcknVkn).toLocaleLowerCase('tr-TR').includes(q)) ||
-            (s.kuralAd && String(s.kuralAd).toLocaleLowerCase('tr-TR').includes(q)) ||
-            String(sebep).toLocaleLowerCase('tr-TR').includes(q);
-        const matchesRisk = riskFilter.length === 0 || riskFilter.includes(getRiskLevel(s));
-        return matchesSearch && matchesRisk;
+    const liste = useListe(signals, {
+        ara: { musteri: s => s.musteriAd, kimlikNo: s => s.tcknVkn, kural: s => s.kuralAd, gerekce: s => s.tetiklenmeSebebi || s.sebeb },
+        suzgec: { riskSeviyesi: { deger: getRiskLevel, secenekler: secenekler(['Yüksek', 'Orta']) }, durum: { deger: s => (s.durum === 'ACIK' ? 'İnceleme Bekliyor' : s.durum === 'UST_ONAY_BEKLIYOR' ? 'Onay Bekliyor' : 'Tamamlandı'), secenekler: secenekler(['İnceleme Bekliyor', 'Onay Bekliyor', 'Tamamlandı']) } },
+        yenile: () => loadData(),
     });
+    const puanlar = useListe(kycItems, { ara: { musteri: k => k.musteriAd, uyruk: k => k.uyruk, gerekce: k => k.factors }, suzgec: { riskSeviyesi: { deger: k => PUAN_DUZEYI[k.riskTier], secenekler: secenekler(['Yüksek', 'Orta', 'Düşük']) } }, yenile: () => loadKycScores() });
 
     const openSignalsCount = signals.filter((s) => s.durum === 'ACIK').length;
     const pendingUpperApprovalCount = eddRecords.filter((e) => e.ustOnayDurumu === 'BEKLIYOR').length;
@@ -261,15 +249,13 @@ function EnhancedDueDiligencePageContent() {
                     value={openSignalsCount}
                     icon={ShieldAlert}
                     tone="danger"
-                    active={riskFilter.length === 1 && riskFilter[0] === 'Yüksek'}
-                    onClick={() => setRiskFilter(riskFilter.length === 1 && riskFilter[0] === 'Yüksek' ? [] : ['Yüksek'])}
+                    {...liste.kart('durum', ['İnceleme Bekliyor'])}
                 />
                 <StatCard
                     title="Toplam İnceleme"
                     value={eddTotal}
                     icon={ShieldCheck}
-                    active={riskFilter.length === 0}
-                    onClick={() => setRiskFilter([])}
+                    {...liste.kart('durum', [])}
                 />
                 <StatCard
                     title="Onay Bekleyen"
@@ -287,32 +273,10 @@ function EnhancedDueDiligencePageContent() {
             </div>
 
             <div className="space-y-4">
-                <PageToolbar
-                    searchPlaceholder="Müşteri veya kural ara..."
-                    searchValue={searchTerm}
-                    onSearchChange={setSearchTerm}
-                    filters={
-                        <DataFilterPanel
-                            data={signals}
-                            onClear={() => { setRiskFilter([]); setSearchTerm(''); }}
-                            fields={[
-                                {
-                                    id: 'riskPuani',
-                                    label: 'Risk Skoru',
-                                    accessor: getRiskLevel,
-                                    baseOptions: [
-                                        { value: 'Yüksek', label: 'Yüksek' },
-                                        { value: 'Orta', label: 'Orta' },
-                                    ],
-                                    value: riskFilter,
-                                    onChange: setRiskFilter,
-                                },
-                            ]}
-                        />
-                    }
-                />
+                <PageToolbar cubuk={liste.cubuk} />
 
                 <DataTable
+                    data={liste.satirlar}
                     columns={[
                         {
                             key: 'id',
@@ -365,19 +329,11 @@ function EnhancedDueDiligencePageContent() {
                             )
                         }
                     ]}
-                    data={filteredSignals}
                     loading={loading}
-                    paginated={false}
-                    searchTerm={searchTerm}
-                    hasActiveFilters={riskFilter.length > 0}
-                    onClearFilters={() => { setRiskFilter([]); setSearchTerm(''); }}
+                    paginated
+                    itemsPerPage={10}
                     rowKey="id"
-                />
-                <Pagination
-                    currentPage={page}
-                    totalItems={total}
-                    itemsPerPage={pageSize}
-                    onPageChange={setPage}
+                    {...liste.tablo}
                 />
             </div>
 
@@ -471,16 +427,13 @@ function EnhancedDueDiligencePageContent() {
 
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <StatCard title="Skorlanan Müşteri" value={kycSummary.total} icon={UserCheck} />
-                        <StatCard title="Yüksek Risk" value={kycSummary.yuksek} icon={ShieldAlert} risk="Yüksek" />
-                        <StatCard title="Orta Risk" value={kycSummary.orta} icon={AlertOctagon} risk="Orta" />
-                        <StatCard title="Düşük Risk" value={kycSummary.dusuk} icon={ShieldCheck} risk="Düşük" />
+                        <StatCard title="Yüksek Risk" value={kycSummary.yuksek} icon={ShieldAlert} risk="Yüksek" {...puanlar.kart('riskSeviyesi', ['Yüksek'])} />
+                        <StatCard title="Orta Risk" value={kycSummary.orta} icon={AlertOctagon} risk="Orta" {...puanlar.kart('riskSeviyesi', ['Orta'])} />
+                        <StatCard title="Düşük Risk" value={kycSummary.dusuk} icon={ShieldCheck} risk="Düşük" {...puanlar.kart('riskSeviyesi', ['Düşük'])} />
                     </div>
 
                     <PageToolbar
-                        searchPlaceholder="Müşteri adı, uyruk veya risk faktörü ara..."
-                        searchValue={kycSearch}
-                        onSearchChange={setKycSearch}
-                        onRefresh={loadKycScores}
+                        cubuk={puanlar.cubuk}
                         rightActions={
                             <Button
                                 variant="primary"
@@ -494,19 +447,9 @@ function EnhancedDueDiligencePageContent() {
                     />
 
                     <DataTable
+                        data={puanlar.satirlar}
                         loading={kycLoading}
-                        data={kycItems.filter((item) => {
-                            const q = kycSearch.trim().toLocaleLowerCase('tr-TR');
-                            if (!q) return true;
-                            return (
-                                String(item.musteriAd || '').toLocaleLowerCase('tr-TR').includes(q) ||
-                                String(item.uyruk || '').toLocaleLowerCase('tr-TR').includes(q) ||
-                                (item.factors || []).some((f: string) => f.toLocaleLowerCase('tr-TR').includes(q))
-                            );
-                        })}
                         rowKey="musteriId"
-                        searchTerm={kycSearch}
-                        onClearFilters={() => setKycSearch('')}
                         columns={[
                             {
                                 key: 'musteriAd',
@@ -546,7 +489,7 @@ function EnhancedDueDiligencePageContent() {
                                 width: '130px',
                                 render: (item: any) => (
                                     <StatusBadge
-                                        value={item.riskTier === 'YUKSEK' ? 'Yüksek' : item.riskTier === 'ORTA' ? 'Orta' : 'Düşük'}
+                                        value={PUAN_DUZEYI[item.riskTier]}
                                         type="risk"
                                     />
                                 )
@@ -572,6 +515,7 @@ function EnhancedDueDiligencePageContent() {
                                 )
                             }
                         ]}
+                        {...puanlar.tablo}
                     />
                 </div>
             )}

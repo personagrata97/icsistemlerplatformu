@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FileText, Calendar, CheckCircle, Activity } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -12,66 +11,42 @@ import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import { useToast } from '@/components/Toast';
+import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { secenekler } from '@/lib/alanlar';
 import { auditApi, type AuditStaff } from '@/lib/audit-api';
 import { formatDate, getAuditCode } from '@/lib/audit-utils';
 import { DENETIM, DENETIM_ETKIN } from '@/lib/denetim-durumu';
 import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
-const SAYFA = 10;
 const SUZULEN_DURUMLAR = [DENETIM.TASLAK, ...DENETIM_ETKIN, DENETIM.TAMAMLANDI, DENETIM.IPTAL, DENETIM.SILME_ONAYINDA];
 const tarihAraligi = (d: any) => [d.plannedStartDate, d.plannedEndDate].filter(Boolean).map(t => formatDate(t)).join(' - ') || '-';
-const secenek = (deger: string) => ({ value: deger, label: deger });
 
 export default function AuditsPage() {
     const router = useRouter();
     const { showToast } = useToast();
     const baglantidanDurum = useSearchParams().get('status');
-    const [liste, setListe] = useState<{ items: any[]; total: number; durumSayilari: Record<string, number> }>({ items: [], total: 0, durumSayilari: {} });
-    const [yukleniyor, setYukleniyor] = useState(true);
     const [personel, setPersonel] = useState<AuditStaff[]>([]);
     const [yeniAcik, setYeniAcik] = useState(false);
-    const [arama, setArama] = useState('');
-    const [aranan, setAranan] = useState('');
-    const [turler, setTurler] = useState<string[]>([]);
-    const [durumlar, setDurumlar] = useState<string[]>(baglantidanDurum?.split(',') ?? []);
-    const [kisiler, setKisiler] = useState<string[]>([]);
-    const [siralama, setSiralama] = useState<{ alan: string; yon: 'asc' | 'desc' } | null>(null);
-    const [sayfa, setSayfa] = useState(1);
-
-    useEffect(() => { if (baglantidanDurum) setDurumlar(baglantidanDurum.split(',')); }, [baglantidanDurum]);
-    useEffect(() => {
-        const bekle = setTimeout(() => setAranan(arama.trim()), 300);
-        return () => clearTimeout(bekle);
-    }, [arama]);
-    useEffect(() => { setSayfa(1); }, [aranan, turler, durumlar, kisiler]);
+    const liste = useSunucuListesi(
+        ({ suzgec, ara, ...i }): Promise<{ items: any[]; total: number; durumSayilari: Record<string, number> }> => auditApi.getAudits({ ...i, search: ara, type: suzgec.denetimTuru.join(','), status: suzgec.durum.join(','), kisi: suzgec.gorevli.join(',') }),
+        {
+            ara: ['denetimNo', 'baslik', 'birim'], sira: { sutun: 'created_at', yon: 'desc' }, sayfaBoyu: 10, hata: 'Denetimler okunamadı.',
+            suzgec: { denetimTuru: { secenekler: secenekler(DENETIM_TURLERI) }, durum: { secenekler: secenekler(SUZULEN_DURUMLAR), acilis: baglantidanDurum?.split(',') }, gorevli: { secenekler: personel.map(s => ({ value: s.id, label: s.name })) } },
+        },
+    );
+    const { suz } = liste;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(() => { if (baglantidanDurum) suz('durum', baglantidanDurum.split(',')); }, [baglantidanDurum]);
     useEffect(() => {
         auditApi.getStaff({ pageSize: 500 })
             .then((d: any) => setPersonel(d?.items ?? (Array.isArray(d) ? d : [])))
             .catch(e => showToast(getUserErrorMessage(e, 'Personel listesi okunamadı.'), 'error'));
     }, [showToast]);
 
-    const oku = useCallback((ek: Record<string, unknown>) => auditApi.getAudits({
-        search: aranan, type: turler.join(','), status: durumlar.join(','), kisi: kisiler.join(','), sortBy: siralama?.alan, sortDir: siralama?.yon, ...ek,
-    }), [aranan, turler, durumlar, kisiler, siralama]);
-
-    const yukle = useCallback(async () => {
-        setYukleniyor(true);
-        try {
-            setListe(await oku({ page: sayfa, pageSize: SAYFA }));
-        } catch (e) {
-            showToast(getUserErrorMessage(e, 'Denetimler okunamadı.'), 'error');
-        } finally {
-            setYukleniyor(false);
-        }
-    }, [oku, sayfa, showToast]);
-    useEffect(() => { yukle(); }, [yukle]);
-
-    const temizle = () => { setArama(''); setTurler([]); setDurumlar([]); setKisiler([]); };
-
     const disaAktar = async () => {
         try {
-            const { items } = await oku({ page: 1, pageSize: 1000 });
+            const { items } = await liste.tumunuOku();
             auditApi.exportToExcel(items.map((d: any) => ({
                 'Denetim No': getAuditCode(d), Başlık: d.title, Tür: d.type, Birim: d.department || '-', 'Planlanan Tarih': tarihAraligi(d),
                 'Gözetim Sorumlusu': d.supervisor || '-', 'Denetim Ekibi': d.team.map((u: any) => u.name).join(', ') || '-', İlerleme: `%${d.progress ?? 0}`, Durum: d.status,
@@ -81,9 +56,10 @@ export default function AuditsPage() {
         }
     };
 
-    const sayi = (...d: string[]) => d.reduce((t, x) => t + (liste.durumSayilari[x] ?? 0), 0);
+    const sayilar = liste.veri?.durumSayilari ?? {};
+    const sayi = (...d: string[]) => d.reduce((t, x) => t + (sayilar[x] ?? 0), 0);
     const kartlar = [
-        { ad: 'Toplam Denetim', deger: sayi(...Object.keys(liste.durumSayilari)), simge: <FileText size={20} />, ton: 'info', durum: null },
+        { ad: 'Toplam Denetim', deger: sayi(...Object.keys(sayilar)), simge: <FileText size={20} />, ton: 'info', durum: null },
         { ad: 'Planlandı', deger: sayi(DENETIM.PLANLANDI), simge: <Calendar size={20} />, ton: 'neutral', durum: DENETIM.PLANLANDI },
         { ad: 'Devam Ediyor', deger: sayi(DENETIM.SAHADA), simge: <Activity size={20} />, ton: 'info', durum: DENETIM.SAHADA },
         { ad: 'Tamamlandı', deger: sayi(DENETIM.TAMAMLANDI), simge: <CheckCircle size={20} />, ton: 'success', durum: DENETIM.TAMAMLANDI },
@@ -92,39 +68,17 @@ export default function AuditsPage() {
     return (
         <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                {kartlar.map(k => {
-                    const secili = k.durum ? durumlar.length === 1 && durumlar[0] === k.durum : durumlar.length === 0;
-                    return (
-                        <StatCard
-                            key={k.ad} title={k.ad} value={k.deger} icon={k.simge} tone={k.ton} active={secili}
-                            onClick={() => setDurumlar(k.durum && !secili ? [k.durum] : [])}
-                        />
-                    );
-                })}
+                {kartlar.map(k => <StatCard key={k.ad} title={k.ad} value={k.deger} icon={k.simge} tone={k.ton} {...liste.kart('durum', k.durum ? [k.durum] : [])} />)}
             </div>
 
             <PageToolbar
-                searchPlaceholder="Denetim no, başlık ya da birim ara..."
-                searchValue={arama}
-                onSearchChange={setArama}
-                onRefresh={yukle}
+                cubuk={liste.cubuk}
                 showAddButton
                 addYetki="AUDIT:CREATE"
                 onAddClick={() => setYeniAcik(true)}
                 addButtonText="Yeni Denetim"
                 showExportButton
                 onExportClick={disaAktar}
-                filters={
-                    <DataFilterPanel
-                        data={liste.items}
-                        onClear={temizle}
-                        fields={[
-                            { id: 'type', label: 'Denetim Türü', accessor: 'type', value: turler, onChange: setTurler, staticOptions: DENETIM_TURLERI.map(secenek) },
-                            { id: 'status', label: 'Durum', accessor: 'status', value: durumlar, onChange: setDurumlar, staticOptions: SUZULEN_DURUMLAR.map(secenek) },
-                            { id: 'kisi', label: 'Görevli', accessor: 'supervisorId', value: kisiler, onChange: setKisiler, showSearch: true, staticOptions: personel.map(s => ({ value: s.id, label: s.name })) },
-                        ]}
-                    />
-                }
             />
 
             <DataTable
@@ -150,25 +104,13 @@ export default function AuditsPage() {
                         render: (d: any) => <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/audits/${d.id}`) }]} />,
                     },
                 ]}
-                data={liste.items}
-                loading={yukleniyor}
+                data={liste.veri?.items ?? []}
                 rowKey="id"
                 onRowClick={(d: any) => router.push(`/audit/audits/${d.id}`)}
-                paginated
-                manualPagination
-                currentPage={sayfa}
-                totalItems={liste.total}
-                onPageChange={setSayfa}
-                itemsPerPage={SAYFA}
-                itemUnit="denetim"
-                searchTerm={arama}
-                onClearFilters={temizle}
-                sortColumn={siralama?.alan}
-                sortDirection={siralama?.yon}
-                onSort={alan => setSiralama(s => ({ alan, yon: s?.alan === alan && s.yon === 'asc' ? 'desc' : 'asc' }))}
+                {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="denetim"
             />
 
-            <CreateAuditModal isOpen={yeniAcik} onClose={() => setYeniAcik(false)} onSuccess={yukle} />
+            <CreateAuditModal isOpen={yeniAcik} onClose={() => setYeniAcik(false)} onSuccess={liste.yenile} />
         </>
     );
 }

@@ -3,24 +3,20 @@ import { formatDate } from '@/lib/format-utils';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { Download, FileText, Calendar, User } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/Toast';
 import { sanctionApi } from '@/lib/sanction-api';
 import { exportCorporateSummaryReportToPdf } from '@/lib/pdf-export';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
 
 function SanctionReportsPageContent() {
     const { showToast } = useToast();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [typeFilter, setTypeFilter] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [reports, setReports] = useState<any[]>([]);
 
@@ -41,54 +37,19 @@ function SanctionReportsPageContent() {
         loadData();
     }, []);
 
-    const filteredReports = reports.filter(r => {
-        const ad = String(r.ad || r.title || '');
-        const tur = String(r.tur || r.kategori || r.type || '');
-        if (typeFilter.length > 0 && !typeFilter.some(f => tur.toLocaleLowerCase('tr-TR').includes(f.toLocaleLowerCase('tr-TR')))) return false;
-        if (searchTerm && !ad.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'))) return false;
-        return true;
+    const liste = useListe(reports, {
+        ara: { rapor: r => r.ad || r.title },
+        suzgec: { raporTuru: { deger: r => r.tur || r.kategori || r.type } },
+        yenile: () => loadData(),
     });
 
-    const handleRefresh = async () => {
-        await loadData();
-        showToast('Rapor listesi tazelendi.', 'success');
-    };
 
     return (
         <div className="space-y-6">
-            <PageToolbar
-                searchPlaceholder="Rapor adı ile ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={handleRefresh}
-                filters={
-                    <DataFilterPanel
-                        data={reports}
-                        label="Filtrele"
-                        onClear={() => {
-                            setTypeFilter([]);
-                            setSearchTerm('');
-                        }}
-                        fields={[
-                            {
-                                id: 'tur',
-                                label: 'Rapor Türü',
-                                placeholder: 'Tüm Rapor Türleri',
-                                accessor: (r: any) => r.tur || r.kategori || r.type || '',
-                                value: typeFilter,
-                                onChange: setTypeFilter,
-                                baseOptions: [
-                                    { value: 'MASAK UYUM', label: 'MASAK Uyum Raporları' },
-                                    { value: 'İSTATİSTİK', label: 'İstatistik Raporları' },
-                                    { value: 'YAPTIRIM', label: 'Yaptırım Özeti' },
-                                ]
-                            }
-                        ]}
-                    />
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
             <DataTable
+                data={liste.satirlar}
                 loading={loading}
                 columns={[
                     {
@@ -165,13 +126,10 @@ function SanctionReportsPageContent() {
                         }
                     }
                 ]}
-                data={filteredReports}
                 rowKey="id"
-                searchTerm={searchTerm}
-                hasActiveFilters={Boolean(searchTerm.trim() || typeFilter.length > 0)}
-                onClearFilters={() => { setTypeFilter([]); setSearchTerm(''); }}
                 paginated
                 itemsPerPage={10}
+                {...liste.tablo}
             />
         </div>
     );

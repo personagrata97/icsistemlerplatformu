@@ -14,6 +14,8 @@ import { formatDateTime } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 export interface ModuleNotificationItem {
     id: string;
@@ -37,8 +39,6 @@ export default function ModuleNotificationsPage({
 }: ModuleNotificationsPageProps) {
     const router = useRouter();
     const { showToast } = useToast();
-    const [filter, setFilter] = useState<'all' | 'unread'>('all');
-    const [searchQuery, setSearchQuery] = useState('');
     const [notifications, setNotifications] = useState<ModuleNotificationItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
@@ -96,15 +96,12 @@ export default function ModuleNotificationsPage({
     const warningCount = notifications.filter((n) => n.type === 'warning' || n.type === 'error').length;
     const successCount = notifications.filter((n) => n.type === 'success').length;
 
-    const filteredNotifications = notifications.filter((n) => {
-        const matchesFilter = filter === 'all' || (filter === 'unread' && !n.isRead);
-        const q = searchQuery.toLocaleLowerCase('tr-TR');
-        const matchesSearch =
-            !q ||
-            String(n.title || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(n.description || '').toLocaleLowerCase('tr-TR').includes(q);
-        return matchesFilter && matchesSearch;
+    const liste = useListe(notifications, {
+        ara: { baslik: b => b.title, aciklama: b => b.description },
+        suzgec: { durum: { deger: b => (b.isRead ? 'Okundu' : 'Okunmadı'), secenekler: secenekler(['Okunmadı', 'Okundu']) } },
+        yenile: () => loadData(false),
     });
+    const filteredNotifications = liste.satirlar;
 
     const paginatedNotifications = filteredNotifications.slice(
         (currentPage - 1) * ITEMS_PER_PAGE,
@@ -113,7 +110,7 @@ export default function ModuleNotificationsPage({
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [filter, searchQuery]);
+    }, [liste.arama, liste.suzgec]);
 
     const getIcon = (type: string) => {
         switch (type) {
@@ -145,16 +142,13 @@ export default function ModuleNotificationsPage({
                         { id: 'all', label: 'Tüm Bildirimler', icon: Bell },
                         { id: 'unread', label: `Okunmamış (${unreadCount})`, icon: AlertTriangle },
                     ]}
-                    activeTab={filter}
-                    onChange={(id) => setFilter(id as 'all' | 'unread')}
+                    activeTab={liste.suzgec.durum[0] === 'Okunmadı' ? 'unread' : 'all'}
+                    onChange={(id) => liste.suz('durum', id === 'unread' ? ['Okunmadı'] : [])}
                 />
             </div>
 
             <PageToolbar
-                searchPlaceholder="Bildirimlerde ara..."
-                searchValue={searchQuery}
-                onSearchChange={setSearchQuery}
-                onRefresh={() => loadData(false)}
+                cubuk={liste.cubuk}
                 rightActions={
                     <Button
                         onClick={markAllAsRead}
@@ -232,11 +226,7 @@ export default function ModuleNotificationsPage({
                 ) : (
                     <div className="flex-1 flex items-center justify-center py-12">
                         <NoResultsState
-                            searchTerm={searchQuery}
-                            onClear={() => {
-                                setFilter('all');
-                                setSearchQuery('');
-                            }}
+                            searchTerm={liste.arama} onClear={liste.temizle}
                         />
                     </div>
                 )}

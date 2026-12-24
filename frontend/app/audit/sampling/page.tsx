@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BarChart2, Calculator, CheckCircle, Database, Layers, Target } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import SampleDetailModal from '@/components/sampling/SampleDetailModal';
@@ -9,18 +9,17 @@ import SamplingDatabaseModal from '@/components/sampling/SamplingDatabaseModal';
 import SamplingFileModal from '@/components/sampling/SamplingFileModal';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
+import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { adet, kanaatAdi, KANAATLER, Orneklem, ORNEKLEME_ACIK_DURUMLAR, ORNEKLEME_YONTEMLERI, sapmaBelli, yontemBul, yuzde } from '@/lib/sampling';
 import { orneklemListesiPdf } from '@/lib/sampling-exports';
 
-const SAYFA_BOYU = 10;
 const DURUMLAR = ['Seçildi', 'Tamamlandı', 'Bulguya Dönüştürüldü'].map(d => ({ value: d, label: d }));
 const BOS_OZET = { total: 0, selected: 0, completed: 0, convertedToFinding: 0, accepted: 0 };
 
@@ -28,47 +27,27 @@ function SamplingPageContent() {
     const { showToast } = useToast();
     const { yetkili } = useAuth();
     const duzenleyebilir = yetkili('AUDIT:EDIT');
-    const [liste, setListe] = useState<Orneklem[]>([]);
-    const [toplam, setToplam] = useState(0);
     const [ozet, setOzet] = useState(BOS_OZET);
-    const [yukleniyor, setYukleniyor] = useState(true);
     const [denetimler, setDenetimler] = useState<{ value: string; label: string }[]>([]);
-    const [arama, setArama] = useState('');
-    const [aranan, setAranan] = useState('');
-    const [yontem, setYontem] = useState<string[]>([]);
-    const [durum, setDurum] = useState<string[]>([]);
-    const [kanaat, setKanaat] = useState<string[]>([]);
-    const [sayfa, setSayfa] = useState(1);
-    const [siralama, setSiralama] = useState<{ sortBy: string; sortDir: 'asc' | 'desc' }>({ sortBy: 'created_at', sortDir: 'desc' });
     const [acikModal, setAcikModal] = useState<'dosya' | 'veritabani' | 'hesap' | null>(null);
     const [secili, setSecili] = useState<string | null>(null);
     const [silinecek, setSilinecek] = useState<Orneklem | null>(null);
 
-    useEffect(() => {
-        const t = setTimeout(() => { setAranan(arama.trim()); setSayfa(1); }, 300);
-        return () => clearTimeout(t);
-    }, [arama]);
-
-    const filtre = useCallback((ek: { page: number; pageSize: number }) => ({
-        ...ek, ...siralama, search: aranan, method: yontem.join(','), status: durum.join(','), conclusions: kanaat[0],
-    }), [siralama, aranan, yontem, durum, kanaat]);
-
-    const yukle = useCallback(async () => {
-        setYukleniyor(true);
-        try {
-            const [sonuc, sayilar] = await Promise.all([auditApi.getSamples(filtre({ page: sayfa, pageSize: SAYFA_BOYU })), auditApi.getSamplingStats()]);
-            setListe(sonuc.items);
-            setToplam(sonuc.total);
+    const liste = useSunucuListesi(
+        async ({ suzgec, ara, ...i }) => {
+            const [sonuc, sayilar] = await Promise.all([
+                auditApi.getSamples({ ...i, search: ara, method: suzgec.yontem.join(','), status: suzgec.durum.join(','), conclusions: suzgec.kanaat.join(',') }), auditApi.getSamplingStats(),
+            ]);
             setOzet(sayilar);
-            if (sonuc.items.length === 0 && sayfa > 1) setSayfa(Math.max(1, sonuc.totalPages));
-        } catch (e) {
-            showToast(getUserErrorMessage(e, 'Örneklemler yüklenemedi.'), 'error');
-        } finally {
-            setYukleniyor(false);
-        }
-    }, [filtre, sayfa, showToast]);
-
-    useEffect(() => { yukle(); }, [yukle]);
+            return sonuc as { items: Orneklem[]; total: number };
+        },
+        {
+            ara: ['denetimNo', 'denetim', 'evren'], sira: { sutun: 'created_at', yon: 'desc' }, sayfaBoyu: 10, hata: 'Örneklemler okunamadı.',
+            suzgec: { yontem: { secenekler: ORNEKLEME_YONTEMLERI.map(({ value, label }) => ({ value, label })) }, durum: { secenekler: DURUMLAR }, kanaat: { secenekler: KANAATLER } },
+        },
+    );
+    const { yenile: yukle } = liste;
+    const sec = (durum: string[], kanaat: string[]) => { liste.suz('durum', durum); liste.suz('kanaat', kanaat); };
 
     useEffect(() => {
         if (!duzenleyebilir) return;
@@ -77,14 +56,6 @@ function SamplingPageContent() {
             setDenetimler(kayitlar.filter(d => ORNEKLEME_ACIK_DURUMLAR.includes(d.status)).map(d => ({ value: d.id, label: [d.auditCode, d.title].filter(Boolean).join(' - ') })));
         }).catch(e => showToast(getUserErrorMessage(e, 'Denetimler yüklenemedi.'), 'error'));
     }, [duzenleyebilir, showToast]);
-
-    const filtrele = (yeni: { yontem?: string[]; durum?: string[]; kanaat?: string[] }) => {
-        if (yeni.yontem) setYontem(yeni.yontem);
-        if (yeni.durum) setDurum(yeni.durum);
-        if (yeni.kanaat) setKanaat(yeni.kanaat.slice(-1));
-        setSayfa(1);
-    };
-    const temizle = () => { setArama(''); filtrele({ yontem: [], durum: [], kanaat: [] }); };
 
     const olusturuldu = (o: { id: string; sampleSize: number }) => {
         setAcikModal(null);
@@ -108,7 +79,7 @@ function SamplingPageContent() {
 
     const disaAktar = async () => {
         try {
-            await orneklemListesiPdf((await auditApi.getSamples(filtre({ page: 1, pageSize: 1000 }))).items);
+            await orneklemListesiPdf((await liste.tumunuOku()).items);
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Liste dışa aktarılamadı.'), 'error');
         }
@@ -147,33 +118,19 @@ function SamplingPageContent() {
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Toplam Örneklem" value={ozet.total} icon={<Layers size={20} />} active={!durum.length && !kanaat.length} onClick={() => filtrele({ durum: [], kanaat: [] })} />
-                <StatCard title="Sonuç Bekleyen" value={ozet.selected} tone="warning" icon={<Target size={20} />} active={durum.includes('Seçildi')} onClick={() => filtrele({ durum: ['Seçildi'], kanaat: [] })} />
-                <StatCard title="Tamamlanan" value={ozet.completed} tone="success" icon={<CheckCircle size={20} />} active={durum.includes('Tamamlandı')} onClick={() => filtrele({ durum: ['Tamamlandı'], kanaat: [] })} />
-                <StatCard title="Kontrole Güvenilebilir" value={ozet.accepted} tone="success" icon={<BarChart2 size={20} />} active={kanaat.includes('Kabul')} onClick={() => filtrele({ durum: [], kanaat: ['Kabul'] })} />
+                <StatCard title="Toplam Örneklem" value={ozet.total} icon={<Layers size={20} />} active={!liste.suzgec.durum.length && !liste.suzgec.kanaat.length} onClick={() => sec([], [])} />
+                <StatCard title="Sonuç Bekleyen" value={ozet.selected} tone="warning" icon={<Target size={20} />} active={liste.suzgec.durum.includes('Seçildi')} onClick={() => sec(['Seçildi'], [])} />
+                <StatCard title="Tamamlanan" value={ozet.completed} tone="success" icon={<CheckCircle size={20} />} active={liste.suzgec.durum.includes('Tamamlandı')} onClick={() => sec(['Tamamlandı'], [])} />
+                <StatCard title="Kontrole Güvenilebilir" value={ozet.accepted} tone="success" icon={<BarChart2 size={20} />} active={liste.suzgec.kanaat.includes('Kabul')} onClick={() => sec([], ['Kabul'])} />
             </div>
 
             <PageToolbar
-                searchPlaceholder="Denetim veya evren ara..."
-                searchValue={arama}
-                onSearchChange={setArama}
-                onRefresh={yukle}
+                cubuk={liste.cubuk}
                 showExportButton
                 onExportClick={disaAktar}
                 showAddButton={duzenleyebilir}
                 onAddClick={() => setAcikModal('dosya')}
                 addButtonText="Dosyadan Örneklem"
-                filters={
-                    <DataFilterPanel
-                        data={liste}
-                        onClear={temizle}
-                        fields={[
-                            { id: 'method', label: 'Yöntem', accessor: 'method', value: yontem, onChange: v => filtrele({ yontem: v }), staticOptions: ORNEKLEME_YONTEMLERI.map(({ value, label }) => ({ value, label })) },
-                            { id: 'status', label: 'Durum', accessor: 'status', value: durum, onChange: v => filtrele({ durum: v }), staticOptions: DURUMLAR },
-                            { id: 'conclusions', label: 'Kanaat', accessor: 'conclusions', value: kanaat, onChange: v => filtrele({ kanaat: v }), staticOptions: KANAATLER },
-                        ]}
-                    />
-                }
                 rightActions={
                     <div className="flex flex-wrap items-center gap-2">
                         <Button variant="secondary" onClick={() => setAcikModal('hesap')} leftIcon={<Calculator size={16} />}>Hesaplayıcı</Button>
@@ -184,25 +141,12 @@ function SamplingPageContent() {
 
             <DataTable
                 columns={kolonlar}
-                data={liste}
-                loading={yukleniyor}
+                data={liste.veri?.items ?? []}
                 rowKey="id"
-                paginated
-                manualPagination
-                totalItems={toplam}
-                currentPage={sayfa}
-                itemsPerPage={SAYFA_BOYU}
-                itemUnit="örneklem"
-                onPageChange={setSayfa}
-                sortColumn={siralama.sortBy}
-                sortDirection={siralama.sortDir}
-                onSort={k => { setSiralama(s => ({ sortBy: k, sortDir: s.sortBy === k && s.sortDir === 'asc' ? 'desc' : 'asc' })); setSayfa(1); }}
                 onRowClick={o => setSecili(o.id)}
-                searchTerm={aranan}
-                hasActiveFilters={Boolean(aranan || yontem.length || durum.length || kanaat.length)}
-                onClearFilters={temizle}
-                emptyTitle="Örneklem bulunamadı"
+                emptyTitle="Örneklem yok"
                 emptyDescription="Dosyadan ya da veritabanından yeni örneklem oluşturabilirsiniz."
+                {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="örneklem"
             />
 
             <SamplingFileModal isOpen={acikModal === 'dosya'} onClose={() => setAcikModal(null)} onCreated={olusturuldu} denetimler={denetimler} />
@@ -216,7 +160,6 @@ function SamplingPageContent() {
                 title="Örneklemi Sil"
                 message={`"${silinecek?.title}" örneklemi silinecek. Onaylıyor musunuz?`}
                 confirmText="Sil"
-                cancelText="İptal"
                 type="danger"
             />
         </div>

@@ -26,6 +26,7 @@ import { KanitService } from '../common/kanit/kanit.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { SureUzatmaTalebiDto } from './dto/finding.dto';
 import { denetimKapali } from './denetim-durumu';
+import { aramaKosulu } from '../common/arama';
 
 /** Yalnızca taslak ve revizyon aşamasında değişebilen alanlar */
 const ICERIK_ALANLARI = [
@@ -49,6 +50,8 @@ function ayniDeger(eski: any, yeni: any): boolean {
     return (eski ?? '') === (yeni ?? '') || (!eski && !yeni);
 }
 
+const BULGU_SIRALAMA: Record<string, string> = { code: 'code', title: 'title', status: 'status', computedDueDate: 'dueDate', created_at: 'created_at' };
+
 @Injectable()
 export class FindingService {
     private readonly logger = new Logger(FindingService.name);
@@ -64,29 +67,27 @@ export class FindingService {
         private kanitServisi: KanitService,
     ) { }
 
-    async getAllFindings(user: any, options?: PaginationParams & { search?: string; status?: string; risk?: string }) {
+    /** Virgülle ayrılmış süzgeçler; `ozet` istenirse sayı kartları ve süzgeç seçenekleri de döner. */
+    async getAllFindings(user: any, options?: PaginationParams & { search?: string; status?: string; risk?: string; denetim?: string; mufettis?: string; yil?: string; ozet?: string }) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(options);
-        const andConditions: any[] = [{ isDeleted: false }];
-        andConditions.push(gorulebilirBulgu(user));
-
-        if (options?.status) andConditions.push({ status: options.status });
-        if (options?.risk) andConditions.push({ risk: options.risk });
-        if (options?.search) {
-            andConditions.push({
-                OR: [
-                    { title: { contains: options.search } },
-                    { code: { contains: options.search } },
-                    { description: { contains: options.search } }
-                ]
-            });
-        }
-
-        const fullWhere = { AND: andConditions };
+        const bol = (deger?: string) => (deger ?? '').split(',').filter(Boolean);
+        const [durumlar, riskler, denetimler, mufettisler, yillar] = [options?.status, options?.risk, options?.denetim, options?.mufettis, options?.yil].map(bol);
+        const gorulen = { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] };
+        const taban = {
+            AND: [
+                gorulen, aramaKosulu(options?.search, ['code', 'title', 'description', 'department']),
+                ...(denetimler.length ? [{ auditId: { in: denetimler } }] : []),
+                ...(mufettisler.length ? [{ assignedUserId: { in: mufettisler } }] : []),
+                ...(yillar.length ? [{ OR: yillar.filter(y => /^\d{4}$/.test(y)).map(y => ({ created_at: { gte: new Date(`${y}-01-01T00:00:00+03:00`), lt: new Date(`${Number(y) + 1}-01-01T00:00:00+03:00`) } })) }] : []),
+            ],
+        };
+        const fullWhere = { AND: [taban, ...(durumlar.length ? [{ status: { in: durumlar } }] : []), ...(riskler.length ? [{ risk: { in: riskler } }] : [])] };
         const total = await this.prisma.finding.count({ where: fullWhere });
+        const siralama = BULGU_SIRALAMA[sortBy ?? ''] ?? 'created_at';
 
         const findings = await this.prisma.finding.findMany({
             where: fullWhere,
-            orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'desc' },
+            orderBy: [{ [siralama]: sortDir }, { id: 'asc' }],
             take,
             skip,
             include: {
@@ -111,7 +112,26 @@ export class FindingService {
             };
         });
 
-        return buildPaginatedResponse(items, total, page, pageSize);
+        return { ...buildPaginatedResponse(items, total, page, pageSize), ...(options?.ozet && { ozet: await this.listeOzeti(gorulen, taban) }) };
+    }
+
+    private async listeOzeti(gorulen: any, taban: any) {
+        const [durum, risk, denetimler, mufettisler, ilk, son] = await Promise.all([
+            this.prisma.finding.groupBy({ by: ['status'], where: taban, _count: true }),
+            this.prisma.finding.groupBy({ by: ['risk'], where: taban, _count: true }),
+            this.prisma.audit.findMany({ where: { findings: { some: gorulen } }, select: { id: true, auditCode: true, title: true }, orderBy: { auditCode: 'desc' } }),
+            this.prisma.user.findMany({ where: { assignedFindings: { some: gorulen } }, select: { id: true, displayName: true }, orderBy: { displayName: 'asc' } }),
+            this.prisma.finding.findFirst({ where: gorulen, select: { created_at: true }, orderBy: { created_at: 'asc' } }),
+            this.prisma.finding.findFirst({ where: gorulen, select: { created_at: true }, orderBy: { created_at: 'desc' } }),
+        ]);
+        const yil = (kayit: { created_at: Date } | null) => new Date((kayit?.created_at ?? new Date()).getTime() + 3 * 3600_000).getUTCFullYear();
+        return {
+            durum: Object.fromEntries(durum.map(d => [d.status, d._count])),
+            risk: Object.fromEntries(risk.map(r => [r.risk, r._count])),
+            denetimler: denetimler.map(d => ({ value: d.id, label: [d.auditCode, d.title].filter(Boolean).join(' - ') })),
+            mufettisler: mufettisler.map(m => ({ value: m.id, label: m.displayName })),
+            yillar: Array.from({ length: yil(son) - yil(ilk) + 1 }, (_, i) => String(yil(son) - i)),
+        };
     }
 
     async getFinding(id: string, user: any) {

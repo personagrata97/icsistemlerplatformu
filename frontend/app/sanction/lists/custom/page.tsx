@@ -5,7 +5,6 @@ import { Shield } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import PageTabs from '@/components/shared/PageTabs';
 import CustomSelect from '@/components/ui/CustomSelect';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import DatePicker from '@/components/ui/DatePicker';
@@ -16,18 +15,19 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import PageToolbar from '@/components/ui/PageToolbar';
 import TableActions from '@/components/ui/TableActions';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { sanctionApi } from '@/lib/sanction-api';
-import { KAYIT_TURU, KURUM_ICI_LISTE, secenekler, type ListeKaydi } from '@/lib/yaptirim';
+import { KAYIT_TURU, KURUM_ICI_LISTE, type ListeKaydi } from '@/lib/yaptirim';
 
 const TURLER = secenekler(KAYIT_TURU).filter(t => t.value !== 'DIGER');
 const BOS = { tur: 'GERCEK', adSoyad: '', kimlikNo: '', dogumTarihi: '', gerekce: '' };
 
 export default function KurumIciListe() {
     const { showToast } = useToast();
-    const liste = useSunucuListesi<{ items: ListeKaydi[]; total: number }>(
+    const liste = useSunucuListesi(
         ({ page, pageSize, ara, sortBy, sortDir, suzgec }) => sanctionApi.getListEntities(KURUM_ICI_LISTE, { page, pageSize, sortBy, sortDir, search: ara || undefined, tur: suzgec.tur.length === 1 ? suzgec.tur[0] : undefined }),
-        { sira: { sutun: 'created_at', yon: 'desc' }, suzgec: { tur: [] as string[] }, hata: 'Liste kayıtları okunamadı.' },
+        { ara: ['ad', 'gerekce'], sira: { sutun: 'created_at', yon: 'desc' }, suzgec: { tur: { secenekler: TURLER } }, hata: 'Liste kayıtları okunamadı.' },
     );
     const [form, setForm] = useState<typeof BOS | null>(null);
     const [cikarilan, setCikarilan] = useState<ListeKaydi | null>(null);
@@ -58,8 +58,7 @@ export default function KurumIciListe() {
         <div className="space-y-6">
             <PageTabs sekmeler="yaptirimListeleri" />
             <PageToolbar
-                searchPlaceholder="Ad ya da gerekçe ara..." searchValue={liste.arama} onSearchChange={liste.setArama} onRefresh={liste.yenile}
-                filters={<DataFilterPanel data={[]} onClear={liste.temizle} fields={[{ id: 'tur', label: 'Tür', accessor: () => null, value: liste.suzgec.tur, onChange: v => liste.suz('tur', v), staticOptions: TURLER }]} />}
+                cubuk={liste.cubuk}
                 showAddButton addYetki="SANCTION:LIST_UPDATE" addButtonText="Yeni Kayıt" onAddClick={() => setForm(BOS)}
             />
             <DataTable<ListeKaydi>
@@ -73,7 +72,7 @@ export default function KurumIciListe() {
                     { key: 'created_at', header: 'Tarih', sortable: true, width: '120px', render: k => <DateDisplay date={k.created_at} className="text-sm text-slate-600" /> },
                     { key: 'actions', header: 'İşlemler', width: '90px', render: k => <TableActions items={[{ islem: 'cikar', yetki: 'SANCTION:LIST_UPDATE', onClick: () => { setGerekce(''); setCikarilan(k); } }]} /> },
                 ]}
-                emptyIcon={Shield} emptyTitle={liste.suzulu ? 'Kayıt bulunamadı' : 'Listede kayıt yok'} {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="kayıt"
+                emptyIcon={Shield} emptyTitle="Listede kayıt yok" {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="kayıt"
             />
             {form && (
                 <Modal isOpen onClose={() => setForm(null)} title="Yeni Liste Kaydı" size="md" isBusy={kaydediliyor} footer={<ModalFooter onCancel={() => setForm(null)} onSubmit={ekle} submitYetki="SANCTION:LIST_UPDATE" loading={kaydediliyor} disabled={form.adSoyad.trim().length < 3 || form.gerekce.trim().length < 10} />}>

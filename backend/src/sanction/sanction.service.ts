@@ -5,6 +5,7 @@ import { PrismaService } from '../common/prisma.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { maskele } from './yaptirim-tarama.service';
+import { aramaKosulu } from '../common/arama';
 
 /** Tarama ayarlarının adı, sınırları ve ilk değeri. Birimi EVET_HAYIR olan ayar 1 ya da 0 tutar. */
 const TARAMA_AYARLARI = [
@@ -229,11 +230,10 @@ export class SanctionService {
     /** Müşteri ile listedeki kaydın karşılaştırılacak bilgileri birlikte döner. */
     async getMatches(sorgu: PaginationParams & { ara?: string; durum?: string; liste?: string }) {
         const { page, pageSize, skip, take } = parsePaginationParams(sorgu);
-        const ara = sorgu.ara?.trim();
         const where: Prisma.SanctionMatchWhereInput = {
             ...(sorgu.durum ? { durum: { in: String(sorgu.durum).split(',') } } : {}),
             ...(sorgu.liste ? { entity: { list: { kod: { in: String(sorgu.liste).split(',') } } } } : {}),
-            ...(ara ? { OR: [{ musteri: { ad_soyad: { contains: ara } } }, { eslesenAd: { contains: ara } }] } : {}),
+            ...aramaKosulu(sorgu.ara, ['musteri.ad_soyad', 'eslesenAd']),
         };
         const alan = ALLOWED_MATCH_SORT_FIELDS.includes(sorgu.sortBy ?? '') ? sorgu.sortBy! : 'skor';
         const [toplam, satirlar] = await Promise.all([
@@ -356,7 +356,7 @@ export class SanctionService {
         const { page, pageSize, skip, take } = parsePaginationParams(sorgu);
         const where: Prisma.SanctionScreeningWhereInput = {
             ...(sorgu.neden ? { tetikleyici: { in: String(sorgu.neden).split(',') } } : {}),
-            ...(sorgu.ara?.trim() ? { calistiran: { contains: sorgu.ara.trim() } } : {}),
+            ...aramaKosulu(sorgu.ara, ['calistiran']),
         };
         const alan = ALLOWED_HISTORY_SORT_FIELDS.includes(sorgu.sortBy ?? '') ? sorgu.sortBy! : 'baslangic';
         const [toplam, satirlar] = await Promise.all([

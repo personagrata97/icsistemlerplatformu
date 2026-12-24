@@ -15,6 +15,7 @@ import { adiSadelestir, kimligiSadelestir, tcknGecerli } from './ad-eslestirme';
 import { KurumIciKayitDto } from './sanction.dto';
 import { kayitOzeti, KaynakKaydi, kaynagiBul, listeyiOku, MASAK_YAPTIRIMLARI, OkunanListe, YAPTIRIM_KAYNAKLARI, YaptirimKaynagi } from './yaptirim-dosyalari';
 import { acik, maskele, TaramaSonucu, YaptirimTaramaService } from './yaptirim-tarama.service';
+import { aramaKosulu } from '../common/arama';
 
 export const KURUM_ICI = 'INTERNAL_BLACK_LIST';
 export const LISTE_UZANTILARI = ['.xml', '.json', '.xlsx', '.xls', '.csv'];
@@ -84,7 +85,7 @@ export class YaptirimListesiService {
         const sade = ara ? adiSadelestir(ara) : '';
         const where: Prisma.SanctionEntityWhereInput = {
             list: { kod }, cikarilmaTarihi: null, ...(sorgu.tur ? { tur: sorgu.tur } : {}),
-            ...(ara ? { OR: [...(sade ? [{ normalizedAd: { contains: sade } }] : []), { kararNo: { contains: ara } }, { aciklama: { contains: ara } }, ...(/\d{5}/.test(ara) && kod !== KURUM_ICI ? [{ kimlikler: { contains: kimligiSadelestir(ara) } }] : [])] } : {}),
+            ...(ara ? { OR: [...(sade ? [{ normalizedAd: { contains: sade } }] : []), ...aramaKosulu(ara, ['takmaAdlar', 'kararNo', 'aciklama']).OR, ...(/\d{5}/.test(ara) && kod !== KURUM_ICI ? [{ kimlikler: { contains: kimligiSadelestir(ara) } }] : [])] } : {}),
         };
         const alan = SIRALAMA.includes(sorgu.sortBy ?? '') ? sorgu.sortBy! : 'adSoyad';
         const [toplam, satirlar] = await Promise.all([

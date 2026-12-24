@@ -1,5 +1,4 @@
 'use client';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import React, { useState, useEffect, useCallback } from 'react';
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -21,6 +20,7 @@ import { useToast } from '@/components/Toast';
 import PageTabs from '@/components/shared/PageTabs';
 import { controlApi } from '@/lib/control-api';
 import useUrlTab from '@/hooks/useUrlTab';
+import useListe from '@/hooks/useListe';
 
 interface TrainingRow {
     id: string;
@@ -50,9 +50,6 @@ function ControlTrainingPageContent() {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [targetFilter, setTargetFilter] = useState<string[]>([]);
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [activeTab, setActiveTab] = useUrlTab(['catalog', 'personnel'] as const, 'catalog');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [selectedTraining, setSelectedTraining] = useState<TrainingRow | null>(null);
@@ -168,22 +165,13 @@ function ControlTrainingPageContent() {
         }
     };
 
-    const filteredTraining = trainingList.filter((t) => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        const matchesSearch = !q ||
-            t.ad.toLocaleLowerCase('tr-TR').includes(q) ||
-            t.code.toLocaleLowerCase('tr-TR').includes(q) ||
-            t.egitmen.toLocaleLowerCase('tr-TR').includes(q) ||
-            t.katilimciAd.toLocaleLowerCase('tr-TR').includes(q);
-        const matchesTarget = targetFilter.length === 0 || targetFilter.includes(t.hedefKitle);
-        const matchesStatus = statusFilter.length === 0 || statusFilter.includes(t.durum);
-        return matchesSearch && matchesTarget && matchesStatus;
+    const egitimler = useListe(trainingList, {
+        ara: { egitim: e => e.ad, katilimci: e => e.katilimciAd, kurum: e => e.egitmen },
+        suzgec: { birim: { deger: e => e.hedefKitle }, durum: { deger: e => e.durum } },
+        yenile: () => loadData(),
     });
 
-    const filteredPersonnel = personnelTraining.filter((p) => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        return !q || p.ad.toLocaleLowerCase('tr-TR').includes(q) || p.birim.toLocaleLowerCase('tr-TR').includes(q);
-    });
+    const personel = useListe(personnelTraining, { ara: { adSoyad: p => p.ad, birim: p => p.birim }, yenile: () => loadData() });
 
     const totalHours = personnelTraining.reduce((s, p) => s + p.toplamSaat, 0);
     const totalCertified = personnelTraining.filter((p) => p.sertifika > 0).length;
@@ -208,20 +196,7 @@ function ControlTrainingPageContent() {
             />
 
             <PageToolbar
-                searchPlaceholder={activeTab === 'catalog' ? 'Eğitim adı, katılımcı veya kurum ile ara...' : 'Personel adı ile ara...'}
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
-                filters={activeTab === 'catalog' ? (
-                    <DataFilterPanel
-                        data={trainingList}
-                        onClear={() => { setTargetFilter([]); setStatusFilter([]); setSearchTerm(''); }}
-                        fields={[
-                            { id: 'hedefKitle', label: 'Birim', accessor: 'hedefKitle', value: targetFilter, onChange: setTargetFilter },
-                            { id: 'durum', label: 'Durum', accessor: 'durum', value: statusFilter, onChange: setStatusFilter },
-                        ]}
-                    />
-                ) : undefined}
+                cubuk={activeTab === 'catalog' ? egitimler.cubuk : personel.cubuk}
                 rightActions={
                     <Button yetki="CONTROL:STAFF_MANAGE" variant="primary" leftIcon={<Plus size={18} />} onClick={() => setIsAddModalOpen(true)}>
                         Yeni Eğitim
@@ -233,6 +208,7 @@ function ControlTrainingPageContent() {
                 <LoadingState message="Eğitim kayıtları yükleniyor..." />
             ) : activeTab === 'catalog' ? (
                 <DataTable
+                    data={egitimler.satirlar}
                     columns={[
                         { key: 'code', header: 'Eğitim Kodu', width: '130px', render: (item: TrainingRow) => <CodeBadge code={item.code}/> },
                         { key: 'ad', header: 'Eğitim Tanımı & Sağlayıcı', sortable: true, render: (item: TrainingRow) => (
@@ -249,16 +225,14 @@ function ControlTrainingPageContent() {
                             <TableActions items={[{ islem: 'incele', onClick: () => setSelectedTraining(item) }]} />
                         ) }
                     ]}
-                    data={filteredTraining}
-                    searchTerm={searchTerm}
-                    hasActiveFilters={targetFilter.length > 0 || statusFilter.length > 0}
-                    onClearFilters={() => { setTargetFilter([]); setStatusFilter([]); setSearchTerm(''); }}
                     rowKey="id"
                     paginated
                     itemsPerPage={10}
+                    {...egitimler.tablo}
                 />
             ) : (
                 <DataTable
+                    data={personel.satirlar}
                     columns={[
                         { key: 'ad', header: 'Personel', sortable: true, render: (item: PersonnelRow) => (
                             <div className="flex items-center gap-3">
@@ -287,12 +261,10 @@ function ControlTrainingPageContent() {
                                 ]} />
                             ) }
                     ]}
-                    data={filteredPersonnel}
-                    searchTerm={searchTerm}
-                    onClearFilters={() => setSearchTerm('')}
                     rowKey="id"
                     paginated
                     itemsPerPage={10}
+                    {...personel.tablo}
                 />
             )}
 

@@ -6,7 +6,6 @@ import { Shield, AlertTriangle, CheckCircle, Users } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import CodeBadge from '@/components/ui/CodeBadge';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
 import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
@@ -14,15 +13,20 @@ import { useRouter } from 'next/navigation';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
+import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 
 function EthicsReportsPageContent() {
     const router = useRouter();
     const { showToast } = useToast();
     const [stats, setStats] = useState<any>(null);
     const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [priorityFilter, setPriorityFilter] = useState<string[]>([]);
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
+    const [bildirimler, setBildirimler] = useState<any[]>([]);
+    const liste = useListe(bildirimler, {
+        ara: { kayitNo: r => r.recordNo, kategori: r => r.type },
+        suzgec: { oncelik: { deger: r => r.priority, secenekler: secenekler(RISK_DUZEYLERI) }, durum: { deger: r => r.status } },
+        yenile: () => loadData(),
+    });
     const [sortColumn, setSortColumn] = useState('');
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -33,8 +37,9 @@ function EthicsReportsPageContent() {
     const loadData = async () => {
         setLoading(true);
         try {
-            const data = await auditApi.getEthicsStats();
+            const [data, kayitlar] = await Promise.all([auditApi.getEthicsStats(), auditApi.getEthicsReports({ page: 1, pageSize: 1000 })]);
             setStats(data);
+            setBildirimler(kayitlar.items);
         } catch (error) {
             console.error('Etik rapor istatistikleri yükleme hatası:', error);
             setStats({
@@ -54,17 +59,6 @@ function EthicsReportsPageContent() {
 
     if (loading) return <LoadingState message="İstatistikler yükleniyor..." />;
 
-    const recentReports = stats?.recentReports || [];
-    const filteredReports = recentReports.filter((r: any) => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        const matchesSearch = !q ||
-            (r.type || r.title || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            (r.id || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            (r.recordNo || '').toLocaleLowerCase('tr-TR').includes(q);
-        const matchesPriority = priorityFilter.length === 0 || (r.priority && priorityFilter.includes(r.priority));
-        const matchesStatus = statusFilter.length === 0 || (r.status && statusFilter.includes(r.status));
-        return matchesSearch && matchesPriority && matchesStatus;
-    });
 
     return (
         <div className="space-y-6">
@@ -74,59 +68,34 @@ function EthicsReportsPageContent() {
                     title="Toplam Bildirim"
                     value={stats?.totalReports || 0}
                     icon={Shield}
-                    active={statusFilter.length === 0}
-                    onClick={() => setStatusFilter([])}
+                    {...liste.kart('durum', [])}
                 />
                 <StatCard
                     title="Açık Vakalar"
                     value={stats?.openReports || 0}
                     icon={AlertTriangle}
                     tone="warning"
-                    active={statusFilter.length === 1 && statusFilter[0] === 'Yeni'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Yeni' ? [] : ['Yeni'])}
+                    {...liste.kart('durum', ['Yeni'])}
                 />
                 <StatCard
                     title="İncelenen Vakalar"
                     value={stats?.investigating || 0}
                     icon={Users}
-                    active={statusFilter.length === 1 && statusFilter[0] === 'İnceleniyor'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'İnceleniyor' ? [] : ['İnceleniyor'])}
+                    {...liste.kart('durum', ['İnceleniyor'])}
                 />
                 <StatCard
                     title="Kapatılan Vakalar"
                     value={stats?.closedReports || 0}
                     icon={CheckCircle}
                     tone="success"
-                    active={statusFilter.length === 2 && statusFilter.includes('Sonuçlandı') && statusFilter.includes('Kapatıldı')}
-                    onClick={() => setStatusFilter(
-                        statusFilter.length === 2 && statusFilter.includes('Sonuçlandı') && statusFilter.includes('Kapatıldı')
-                            ? []
-                            : ['Sonuçlandı', 'Kapatıldı']
-                    )}
+                    {...liste.kart('durum', ['Sonuçlandı', 'Kapatıldı'])}
                 />
             </div>
 
-            <PageToolbar
-                searchPlaceholder="Rapor ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                filters={
-                    <DataFilterPanel
-                        data={recentReports}
-                        onClear={() => { setPriorityFilter([]); setStatusFilter([]); setSearchTerm(''); }}
-                        fields={[
-                            { id: 'priority', label: 'Öncelik', accessor: 'priority', value: priorityFilter, onChange: setPriorityFilter },
-                            { id: 'status', label: 'Durum', accessor: 'status', value: statusFilter, onChange: setStatusFilter },
-                        ]}
-                    />
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
             <DataTable
-                data={filteredReports}
-                searchTerm={searchTerm}
-                hasActiveFilters={priorityFilter.length > 0 || statusFilter.length > 0}
-                onClearFilters={() => { setPriorityFilter([]); setStatusFilter([]); setSearchTerm(''); }}
+                data={liste.satirlar}
                 columns={[
                     {
                         key: 'id',
@@ -170,6 +139,7 @@ function EthicsReportsPageContent() {
                 rowKey="id"
                 paginated
                 itemsPerPage={10}
+                {...liste.tablo}
             />
         </div>
     );

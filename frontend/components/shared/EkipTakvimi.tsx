@@ -19,6 +19,7 @@ import { ekipApi, type TakvimKisisi, type TakvimTuru, type YetkinlikModulu } fro
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { exportRecordsToExcel } from '@/lib/export-utils';
 import type { SAYFA_SEKMELERI } from '@/lib/navigation';
+import useListe from '@/hooks/useListe';
 
 const TUR: Record<TakvimTuru, { ad: string; ton: CizelgeTonu }> = { GOREV: { ad: 'Görev', ton: 'gorev' }, IZIN: { ad: 'İzin', ton: 'izin' }, EGITIM: { ad: 'Eğitim', ton: 'egitim' } };
 const ayAdi = (t: string) => new Date(t).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -30,7 +31,6 @@ export default function EkipTakvimi({ modul, sekmeler }: { modul: YetkinlikModul
     const { showToast } = useToast();
     const [donem, setDonem] = useState(buAy);
     const [veri, setVeri] = useState<{ ilk: string; son: string; ekip: TakvimKisisi[] } | null>(null);
-    const [arama, setArama] = useState('');
     const [secili, setSecili] = useState<TakvimKisisi | null>(null);
 
     const oku = useCallback(async () => {
@@ -44,8 +44,8 @@ export default function EkipTakvimi({ modul, sekmeler }: { modul: YetkinlikModul
 
     const ekip = veri?.ekip ?? [];
     const topla = (alan: 'izinGunu' | 'egitimGunu' | 'gorevGunu' | 'calisilabilirGun') => ekip.reduce((t, k) => t + k[alan], 0);
-    const aranan = arama.trim().toLocaleLowerCase('tr-TR');
-    const gorunen = ekip.filter(k => k.displayName.toLocaleLowerCase('tr-TR').includes(aranan));
+    const liste = useListe(ekip, { ara: { adSoyad: k => k.displayName, unvan: k => k.title }, yenile: oku });
+    const gorunen = liste.satirlar;
     const aktar = () => exportRecordsToExcel(gorunen.map(k => ({
         'Ad Soyad': k.displayName, 'Ünvan': k.title ?? '-', 'Çalışılabilir Gün': k.calisilabilirGun, 'Görevli Gün': k.gorevGunu, 'İzin Günü': k.izinGunu, 'Eğitim Günü': k.egitimGunu,
     })), 'Ekip Takvimi');
@@ -60,7 +60,7 @@ export default function EkipTakvimi({ modul, sekmeler }: { modul: YetkinlikModul
                 <StatCard title="Eğitim Günü" value={veri ? topla('egitimGunu') : '-'} icon={GraduationCap} />
             </div>
 
-            <PageToolbar searchPlaceholder="Personel ara..." searchValue={arama} onSearchChange={setArama} onRefresh={oku} showExportButton onExportClick={aktar} />
+            <PageToolbar cubuk={liste.cubuk} showExportButton onExportClick={aktar} />
 
             <SectionCard
                 title={veri ? `${ayAdi(veri.ilk)} - ${ayAdi(veri.son)}` : 'Takvim'} icon={<CalendarDays size={18} />}

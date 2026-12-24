@@ -5,6 +5,7 @@ import { PrismaService } from '../common/prisma.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { NotificationService } from '../common/notification/notification.service';
 import { isGunuEkle, isGunuFarki } from '../common/is-gunu';
+import { aramaKosulu } from '../common/arama';
 
 const HIGH_RISK_COUNTRIES = new Set([
     'IR', 'KP', 'MM', 'SY', 'AF', 'YE', 'LY', 'SO', 'SS', 'VE', 'RU', 'BY', 'LB', 'IQ', 'SD',
@@ -333,16 +334,9 @@ export class MasakService {
         const { page, pageSize, skip, take } = parsePaginationParams(query);
         const where: any = {};
         if (filters?.status && filters.status !== 'ALL') {
-            where.status = filters.status;
+            where.status = { in: filters.status.split(',') };
         }
-        if (filters?.search) {
-            where.OR = [
-                { customerName: { contains: filters.search } },
-                { trackingCode: { contains: filters.search } },
-                { transactionType: { contains: filters.search } },
-                { description: { contains: filters.search } },
-            ];
-        }
+        Object.assign(where, aramaKosulu(filters?.search, ['customerName', 'trackingCode', 'transactionType', 'description']));
 
         const sortBy = query?.sortBy && ALLOWED_CASE_SORT_FIELDS.includes(query.sortBy) ? query.sortBy : 'created_at';
         const sortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';

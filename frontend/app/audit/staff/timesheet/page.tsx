@@ -11,17 +11,15 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { Clock, Activity, BarChart3, FileText } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 function TimesheetPageContent() {
     const [loading, setLoading] = useState(true);
     const [staffList, setStaffList] = useState<any[]>([]);
     const [timesheetSummaries, setTimesheetSummaries] = useState<any[]>([]);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
-    const [selectedStaffFilter, setSelectedStaffFilter] = useState<string[]>([]);
     const [modalOpen, setModalOpen] = useState(false);
     const [selectedStaff, setSelectedStaff] = useState<any>(null);
 
@@ -137,11 +135,10 @@ function TimesheetPageContent() {
     const totalAdminHours = Math.round(enrichedList.reduce((acc, s) => acc + (s.adminHours || 0), 0) * 10) / 10;
     const auditSharePct = totalAllHours > 0 ? Math.round((totalAuditHours / totalAllHours) * 100) : 0;
 
-    const filteredList = enrichedList.filter(s => {
-        if (!s.name?.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'))) return false;
-        if (statusFilter.length > 0 && !statusFilter.includes(s.timesheetStatus)) return false;
-        if (selectedStaffFilter.length > 0 && !selectedStaffFilter.includes(String(s.id))) return false;
-        return true;
+    const liste = useListe(enrichedList, {
+        ara: { adSoyad: k => k.name, unvan: k => k.title },
+        suzgec: { personel: { deger: k => k.id, secenekler: enrichedList.map(k => ({ value: String(k.id), label: k.name })) }, durum: { deger: k => k.timesheetStatus, secenekler: secenekler({ approved: 'Onaylandı', submitted: 'Gönderildi', draft: 'Taslak' }) } },
+        yenile: () => loadData(),
     });
 
     return (
@@ -151,34 +148,25 @@ function TimesheetPageContent() {
                 <StatCard 
                     title="Toplam Gerçekleşen Efor" 
                     value={`${totalAllHours.toLocaleString('tr-TR')} Saat`} icon={BarChart3}
-                    subtext="Son 30 günlük toplam çalışma" 
-                    active={statusFilter.length === 0}
-                    onClick={() => setStatusFilter([])}
+                    subtext="Son 30 günlük toplam çalışma"
                 />
                 <StatCard 
                     title="Denetim Görevleri" 
                     value={`${totalAuditHours.toLocaleString('tr-TR')} Saat`} icon={Activity}
-                    subtext={`%${auditSharePct} Görev Dağılımı`} 
-                    active={statusFilter.length === 1 && statusFilter[0] === 'approved'}
-                    onClick={() => setStatusFilter(['approved'])}
+                    subtext={`%${auditSharePct} Görev Dağılımı`}
                 />
                 <StatCard 
                     title="İdari / Diğer" 
                     value={`${totalAdminHours.toLocaleString('tr-TR')} Saat`} icon={FileText}
-                    subtext="Eğitim, toplantı ve idari" 
-                    active={statusFilter.length === 1 && statusFilter[0] === 'pending'}
-                    onClick={() => setStatusFilter(['pending'])}
+                    subtext="Eğitim, toplantı ve idari"
                 />
             </div>
 
             <PageToolbar
-                searchPlaceholder="Personel ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
+                cubuk={liste.cubuk}
                 showExportButton={true}
                 onExportClick={() => {
-                    const rows = filteredList.map((s: any) => ({
+                    const rows = liste.satirlar.map((s: any) => ({
                         'Ad Soyad': s.name || s.displayName || '-',
                         'Ünvan': s.title || '-',
                         'Aylık Gerçekleşen Efor (Saat)': s.totalHours ?? 0,
@@ -188,61 +176,17 @@ function TimesheetPageContent() {
                     }));
                     auditApi.exportToExcel(rows, 'Efor ve Zaman İzleme Raporu');
                 }}
-                filters={
-                    <DataFilterPanel
-                        data={enrichedList}
-                        onClear={() => {
-                            setStatusFilter([]);
-                            setSelectedStaffFilter([]);
-                            setSearchTerm('');
-                        }}
-                        fields={[
-                            {
-                                id: 'staff',
-                                label: 'Personel Filtresi',
-                                accessor: (s) => String(s.id),
-                                labelMap: Object.fromEntries(staffList.map(s => [String(s.id), s.name])),
-                                placeholder: 'Personel seçin...',
-                                value: selectedStaffFilter,
-                                onChange: setSelectedStaffFilter,
-                            },
-                            {
-                                id: 'timesheetStatus',
-                                label: 'Efor Durumu',
-                                accessor: 'timesheetStatus',
-                                baseOptions: [
-                                    { value: 'approved', label: 'Onaylandı' },
-                                    { value: 'pending', label: 'Onay Bekliyor' },
-                                    { value: 'submitted', label: 'Gönderildi' },
-                                ],
-                                labelMap: {
-                                    approved: 'Onaylandı',
-                                    pending: 'Onay Bekliyor',
-                                    submitted: 'Gönderildi',
-                                },
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                            },
-                        ]}
-                    />
-                }
             />
 
             <DataTable
+                data={liste.satirlar}
                 columns={columns}
-                data={filteredList}
                 loading={loading}
                 rowKey="id"
                 paginated={true}
                 itemsPerPage={10}
-                searchTerm={searchTerm}
-                hasActiveFilters={statusFilter.length > 0 || selectedStaffFilter.length > 0}
-                onClearFilters={() => {
-                    setSearchTerm('');
-                    setStatusFilter([]);
-                    setSelectedStaffFilter([]);
-                }}
                 className="mt-4 shadow-sm border border-slate-100"
+                {...liste.tablo}
             />
 
             <Modal

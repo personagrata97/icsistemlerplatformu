@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { CheckCircle2, FileText, Lightbulb, MinusCircle } from 'lucide-react';
 import AdayPenceresi from '@/components/audit/AdayPenceresi';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
@@ -11,15 +10,14 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { auditApi } from '@/lib/audit-api';
+import { secenekler } from '@/lib/alanlar';
 import { ADAY_DURUMU, ADAY_KAYNAGI, type BulguAdayi } from '@/lib/bulgu-adayi';
-
-const secenekler = (sozluk: Record<string, string>) => Object.entries(sozluk).map(([value, label]) => ({ value, label }));
 
 export default function BulguAdaylariPage() {
     const [acik, setAcik] = useState<BulguAdayi | null>(null);
     const liste = useSunucuListesi(
         ({ suzgec, ...i }) => auditApi.getFindingCandidates({ ...i, durum: suzgec.durum.join(','), kaynak: suzgec.kaynak.join(',') }),
-        { sira: { sutun: 'tarih', yon: 'desc' }, suzgec: { durum: ['BEKLIYOR'], kaynak: [] as string[] }, hata: 'Bulgu adayları okunamadı.' },
+        { ara: ['konu', 'kayitNo', 'birim'], sira: { sutun: 'tarih', yon: 'desc' }, suzgec: { durum: { secenekler: secenekler(ADAY_DURUMU), acilis: ['BEKLIYOR'] }, kaynak: { secenekler: secenekler(ADAY_KAYNAGI) } }, hata: 'Bulgu adayları okunamadı.' },
     );
     const { veri } = liste;
     const ozet = veri?.ozet;
@@ -33,19 +31,7 @@ export default function BulguAdaylariPage() {
             </div>
 
             <PageToolbar
-                onRefresh={liste.yenile}
-                searchPlaceholder="Konu, kayıt no ya da birim ara..."
-                searchValue={liste.arama}
-                onSearchChange={liste.setArama}
-                filters={
-                    <DataFilterPanel
-                        data={[]} onClear={liste.temizle}
-                        fields={[
-                            { id: 'durum', label: 'Durum', accessor: () => null, value: liste.suzgec.durum, onChange: v => liste.suz('durum', v), staticOptions: secenekler(ADAY_DURUMU) },
-                            { id: 'kaynak', label: 'Kaynak', accessor: () => null, value: liste.suzgec.kaynak, onChange: v => liste.suz('kaynak', v), staticOptions: secenekler(ADAY_KAYNAGI) },
-                        ]}
-                    />
-                }
+            cubuk={liste.cubuk}
             />
 
             <DataTable<BulguAdayi>

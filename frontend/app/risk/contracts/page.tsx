@@ -5,7 +5,6 @@ import { AlertTriangle, Ban, CheckCircle2, Download, FileText, FileUp } from 'lu
 import VeriYuklemePenceresi from '@/components/risk/VeriYuklemePenceresi';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import LoadingState from '@/components/ui/LoadingState';
@@ -17,13 +16,13 @@ import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { secenekler } from '@/lib/alanlar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { riskApi } from '@/lib/risk-api';
 import { GECIKME_ARALIKLARI, HAREKET_TURU, SOZLESME_DURUMU, type SozlesmeDetayi, type SozlesmeSatiri } from '@/lib/risk-gosterge';
 import { takipRaporuIndir } from '@/lib/risk-rapor';
 
-const DURUMLAR = Object.entries(SOZLESME_DURUMU).map(([value, label]) => ({ value, label }));
 const FINANSMAN_KONUSU: Record<string, string> = { KONUT: 'Konut', CATILI_IS_YERI: 'Çatılı İş Yeri', TASIT: 'Taşıt' };
 const PLAN_TURU: Record<string, string> = { CEKILISLI: 'Çekilişli', MUSTERI_BAZLI: 'Müşteri Bazlı' };
 
@@ -39,7 +38,7 @@ export default function SozlesmePortfoyu() {
     const [indiriliyor, setIndiriliyor] = useState(false);
     const liste = useSunucuListesi(
         ({ suzgec, ...i }) => riskApi.getContracts({ ...i, durum: suzgec.durum.join(','), gecikme: suzgec.gecikme.join(',') }),
-        { sira: { sutun: 'baslangic', yon: 'desc' }, suzgec: { durum: [] as string[], gecikme: [] as string[] }, hata: 'Sözleşmeler okunamadı.' },
+        { ara: ['sozlesmeNo', 'musteri'], sira: { sutun: 'baslangic', yon: 'desc' }, suzgec: { durum: { secenekler: secenekler(SOZLESME_DURUMU) }, gecikme: { secenekler: GECIKME_ARALIKLARI } }, hata: 'Sözleşmeler okunamadı.' },
     );
     const { veri } = liste;
     const say = (d: string) => (veri ? (veri.ozet[d] ?? 0).toLocaleString('tr-TR') : '-');
@@ -64,17 +63,8 @@ export default function SozlesmePortfoyu() {
                 <StatCard title="İptal" value={say('IPTAL')} icon={Ban} tone="neutral" {...liste.kart('durum', ['IPTAL'])} />
             </div>
 
-            <PageToolbar onRefresh={liste.yenile}
-                searchPlaceholder="Sözleşme no ya da müşteri ara..." searchValue={liste.arama} onSearchChange={liste.setArama}
-                filters={
-                    <DataFilterPanel
-                        data={[]} onClear={liste.temizle}
-                        fields={[
-                            { id: 'durum', label: 'Durum', accessor: () => null, value: liste.suzgec.durum, onChange: v => liste.suz('durum', v), staticOptions: DURUMLAR },
-                            { id: 'gecikme', label: 'Gecikme', accessor: () => null, value: liste.suzgec.gecikme, onChange: v => liste.suz('gecikme', v), staticOptions: GECIKME_ARALIKLARI },
-                        ]}
-                    />
-                }
+            <PageToolbar
+                cubuk={liste.cubuk}
                 rightActions={
                     <>
                         <Button variant="secondary" yetki="RISK:EXPORT" leftIcon={<Download size={16} />} isLoading={indiriliyor} onClick={raporIndir}>Takipteki Alacak Raporu</Button>

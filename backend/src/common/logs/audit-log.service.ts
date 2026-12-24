@@ -5,6 +5,7 @@ import { buildPaginatedResponse, PaginationParams, parsePaginationParams } from 
 import { ISLEM_ADLARI, islemAdi, ISLEM_TURLERI, KAYIT_TURLERI, kayitTuruAdi, KayitModulu, moduldekiTurler } from './log-catalog';
 import { DegisiklikSatiri, degisiklikSatirlari, kimlikleriTopla } from './log-view';
 import { eskiKayitOzeti, kayitOzeti, ZINCIR_BASI } from './log-chain';
+import { aramaKosulu } from '../arama';
 
 const SIRALANABILIR = new Set(['date', 'action', 'user', 'targetType', 'kind']);
 const DOGRULAMA_PAKETI = 1000;
@@ -32,12 +33,6 @@ export interface YeniKayit {
 /** Kurum saatine göre verilen günün başlangıcı. */
 const gunBasi = (gun: string) => new Date(`${gun}T00:00:00+03:00`);
 const bugun = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
-
-/** SQLite büyük/küçük harf ayrımını Türkçe harflerde yapamadığı için aranan metin birkaç biçimiyle aranır. */
-const aramaBicimleri = (q: string) => {
-    const kucuk = q.toLocaleLowerCase('tr-TR');
-    return [...new Set([q, kucuk, q.toLocaleUpperCase('tr-TR'), kucuk.charAt(0).toLocaleUpperCase('tr-TR') + kucuk.slice(1)])];
-};
 
 @Injectable()
 export class AuditLogService {
@@ -71,7 +66,7 @@ export class AuditLogService {
             const icerir = (ad: string) => ad.toLocaleLowerCase('tr-TR').includes(kucuk);
             kosullar.push({
                 OR: [
-                    ...aramaBicimleri(q).flatMap(b => [{ user: { contains: b } }, { details: { contains: b } }, { action: { contains: b } }]),
+                    ...aramaKosulu(q, ['user', 'details', 'action']).OR,
                     { action: { in: Object.keys(ISLEM_ADLARI).filter(k => icerir(ISLEM_ADLARI[k])) } },
                     { targetType: { in: turler.filter(t => icerir(KAYIT_TURLERI[t].ad)) } },
                     { ipAddress: q },

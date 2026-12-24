@@ -27,6 +27,7 @@ import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from 
 import { isGunuSayisi } from '../common/is-gunu';
 import { DENETIM, DENETIM_ETKIN, denetimKapali } from './denetim-durumu';
 import { ADIM, PROGRAM } from './program/program-akisi';
+import { aramaKosulu } from '../common/arama';
 
 /** Denetim listesinin sıralanabildiği alanlar */
 const DENETIM_SIRALAMA = ['auditCode', 'title', 'type', 'status', 'plannedStartDate', 'plannedEndDate', 'department', 'riskLevel', 'created_at'];
@@ -87,9 +88,7 @@ export class AuditService {
                 gorulebilirDenetim(user),
                 ...(turler.length ? [{ type: { in: turler } }] : []),
                 ...(kisiler.length ? [{ OR: [{ supervisorId: { in: kisiler } }, { teamMembers: { some: { userId: { in: kisiler }, aktif: true } } }] }] : []),
-                ...(secim.search ? [{
-                    OR: [{ title: { contains: secim.search } }, { auditCode: { contains: secim.search } }, { department: { contains: secim.search } }],
-                }] : []),
+                aramaKosulu(secim.search, ['auditCode', 'title', 'department']),
             ],
         };
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(secim);
@@ -1151,6 +1150,21 @@ export class AuditService {
             orderBy: { code: 'asc' },
             include: { risk: { include: { process: { include: { unit: true } } } } }
         });
+    }
+
+    async kontrolleriListele(sorgu: PaginationParams & { search?: string; tur?: string; siklik?: string }) {
+        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(sorgu);
+        const bol = (deger?: string) => String(deger ?? '').split(',').filter(Boolean);
+        const [turler, sikliklar] = [bol(sorgu.tur), bol(sorgu.siklik)];
+        const taban: Prisma.ControlWhereInput = { AND: [aramaKosulu(sorgu.search, ['code', 'name', 'description', 'risk.name', 'risk.process.name']), sikliklar.length ? { frequency: { in: sikliklar } } : {}] };
+        const where: Prisma.ControlWhereInput = { AND: [taban, turler.length ? { type: { in: turler } } : {}] };
+        const [total, items, sayilar, tumSikliklar] = await Promise.all([
+            this.prisma.control.count({ where }),
+            this.prisma.control.findMany({ where, skip, take, orderBy: [{ [['code', 'name', 'type', 'frequency'].includes(sortBy ?? '') ? sortBy! : 'code']: sorgu.sortDir ? sortDir : 'asc' }, { id: 'asc' }], include: { risk: { include: { process: { include: { unit: true } } } } } }),
+            this.prisma.control.groupBy({ by: ['type'], where: taban, _count: true }),
+            this.prisma.control.groupBy({ by: ['frequency'], orderBy: { frequency: 'asc' } }),
+        ]);
+        return { ...buildPaginatedResponse(items, total, page, pageSize), turSayilari: Object.fromEntries(sayilar.filter(x => x.type).map(x => [x.type, x._count])), toplam: sayilar.reduce((t, x) => t + x._count, 0), sikliklar: tumSikliklar.map(x => x.frequency).filter(Boolean) };
     }
 
     async getControls(riskId: string) {

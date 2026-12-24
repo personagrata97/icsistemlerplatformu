@@ -28,6 +28,7 @@ export interface CreateDocumentDto {
 
 import { PharosService } from '../pharos/pharos.service';
 import { yetkiliMi } from '../auth/permission.util';
+import { aramaKosulu } from '../common/arama';
 
 @Injectable()
 export class DocumentsService {
@@ -422,10 +423,7 @@ export class DocumentsService {
             return [];
         }
         const where: any = {
-            OR: [
-                { title: { contains: query } },
-                { fileName: { contains: query } },
-            ],
+            ...aramaKosulu(query, ['title', 'fileName']),
         };
         if (category) {
             where.category = category;

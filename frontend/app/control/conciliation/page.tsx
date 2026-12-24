@@ -1,14 +1,11 @@
 'use client';
-import RefreshButton from '@/components/ui/RefreshButton';
 
 import React, { useState, useEffect } from 'react';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import FormTextarea from '@/components/ui/FormTextarea';
 import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
-import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -26,6 +23,8 @@ import { useAuth } from '@/context/AuthContext';
 import { controlApi } from '@/lib/control-api';
 import { Scale, CheckCircle2, AlertTriangle, ShieldCheck, Send, Clock } from 'lucide-react';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
+import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 
 export default function ControlConciliationPage() {
     return (
@@ -40,10 +39,6 @@ function ControlConciliationPageContent() {
     const kararVerebilir = yetkili('CONTROL:DEFICIENCY_DECIDE');
 
     // State
-    const [searchTerm, setSearchTerm] = useState('');
-    const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
-    const [onlyPendingResponse, setOnlyPendingResponse] = useState(false);
-    const [selectedSeverity, setSelectedSeverity] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [deficienciesList, setDeficienciesList] = useState<any[]>([]);
@@ -66,14 +61,11 @@ function ControlConciliationPageContent() {
     const [approvalStatus, setApprovalStatus] = useState<'ONAYLANDI' | 'REDDEDILDI'>('ONAYLANDI');
     const [rejectionReason, setRejectionReason] = useState('');
 
-    // Pagination
-    const [currentPage, setCurrentPage] = useState(1);
-    const [pageSize, setPageSize] = useState(25);
 
     const loadDeficiencies = async () => {
         setLoading(true);
         try {
-            const data = await controlApi.getDeficiencies({ page: 1, pageSize: 500 });
+            const data = await controlApi.getDeficiencies({ page: 1, pageSize: 1000 });
             setDeficienciesList(Array.isArray(data) ? data : (data?.items || []));
         } catch (error) {
             console.error('Mutabakat verileri yükleme hatası:', error);
@@ -205,30 +197,16 @@ function ControlConciliationPageContent() {
         }
     };
 
-    // Filters & Pagination
-    const clearFilters = () => {
-        setSearchTerm('');
-        setSelectedStatus([]);
-        setOnlyPendingResponse(false);
-        setSelectedSeverity([]);
-    };
-
-    const filtered = deficienciesList.filter((d: any) => {
-        const title = d.title || '';
-        const code = d.code || d.id || '';
-        const unit = d.responsibleUnit || d.control?.department || '';
-        const q = searchTerm.toLowerCase();
-
-        const matchesSearch = title.toLowerCase().includes(q) || code.toLowerCase().includes(q) || unit.toLowerCase().includes(q);
-        const matchesStatus = selectedStatus.length === 0 || selectedStatus.includes(d.status);
-        const matchesPending = !onlyPendingResponse || (d.unitResponse === 'BEKLEMEDE' && d.status === 'Mutabakata Gönderildi');
-        const matchesSeverity = selectedSeverity.length === 0 || selectedSeverity.includes(d.severity);
-
-        return matchesSearch && matchesStatus && matchesPending && matchesSeverity;
+    const yanitBekliyor = (e: any) => e.unitResponse === 'BEKLEMEDE' && e.status === 'Mutabakata Gönderildi';
+    const liste = useListe(deficienciesList, {
+        ara: { eksiklikNo: e => e.code, eksiklik: e => e.title, birim: e => e.responsibleUnit || e.control?.department },
+        suzgec: {
+            durum: { deger: e => e.status, secenekler: secenekler(['Taslak', 'Açık', 'Mutabakata Gönderildi', 'Uzlaşıldı', 'Uyuşmazlık', 'Üst Yönetim Değerlendirmesinde', 'Tebliğ Edildi', 'Aksiyonda', 'Kapalı']) },
+            yanitDurumu: { deger: e => (yanitBekliyor(e) ? 'Birim Yanıtı Bekleniyor' : null), secenekler: secenekler(['Birim Yanıtı Bekleniyor']) },
+            riskSeviyesi: { deger: e => e.severity, secenekler: secenekler(RISK_DUZEYLERI) },
+        },
+        yenile: () => loadDeficiencies(),
     });
-
-    const isFiltered = searchTerm !== '' || selectedStatus.length > 0 || onlyPendingResponse || selectedSeverity.length > 0;
-    const paginatedItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     const getStageStep = (d: any) => {
         if (d.status === 'Kapalı') return 5;
@@ -307,133 +285,49 @@ function ControlConciliationPageContent() {
             {/* Scorecard Summary */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard
-                    title="Mutabakata Gönderilen"
-                    value={deficienciesList.filter(d => d.status === 'Mutabakata Gönderildi').length}
+                    title="Mutabakatta"
+                    value={liste.say('durum', ['Mutabakata Gönderildi'])}
                     icon={Send}
-                    active={!onlyPendingResponse && selectedStatus.length === 1 && selectedStatus[0] === 'Mutabakata Gönderildi'}
-                    onClick={() => {
-                        if (!onlyPendingResponse && selectedStatus.length === 1 && selectedStatus[0] === 'Mutabakata Gönderildi') {
-                            setSelectedStatus([]);
-                        } else {
-                            setOnlyPendingResponse(false);
-                            setSelectedStatus(['Mutabakata Gönderildi']);
-                        }
-                    }}
+                    {...liste.kart('durum', ['Mutabakata Gönderildi'])}
                 />
                 <StatCard
                     title="Birim Yanıtı Bekleyen"
-                    value={deficienciesList.filter(d => d.unitResponse === 'BEKLEMEDE' && d.status === 'Mutabakata Gönderildi').length}
+                    value={liste.say('yanitDurumu', ['Birim Yanıtı Bekleniyor'])}
                     icon={Clock}
                     tone="warning"
-                    active={onlyPendingResponse}
-                    onClick={() => {
-                        if (onlyPendingResponse) {
-                            setOnlyPendingResponse(false);
-                            setSelectedStatus([]);
-                        } else {
-                            setOnlyPendingResponse(true);
-                            setSelectedStatus(['Mutabakata Gönderildi']);
-                        }
-                    }}
+                    {...liste.kart('yanitDurumu', ['Birim Yanıtı Bekleniyor'])}
                 />
                 <StatCard
-                    title="Tebliğ Edilen & Aksiyonda"
-                    value={deficienciesList.filter(d => d.status === 'Tebliğ Edildi' || d.status === 'Aksiyonda').length}
+                    title="Tebliğ Edilen ve Aksiyonda"
+                    value={liste.say('durum', ['Tebliğ Edildi', 'Aksiyonda'])}
                     icon={ShieldCheck}
-                    active={!onlyPendingResponse && selectedStatus.length === 2 && selectedStatus.includes('Tebliğ Edildi') && selectedStatus.includes('Aksiyonda')}
-                    onClick={() => {
-                        setOnlyPendingResponse(false);
-                        setSelectedStatus(
-                            selectedStatus.length === 2 && selectedStatus.includes('Tebliğ Edildi') && selectedStatus.includes('Aksiyonda')
-                                ? []
-                                : ['Tebliğ Edildi', 'Aksiyonda']
-                        );
-                    }}
+                    {...liste.kart('durum', ['Tebliğ Edildi', 'Aksiyonda'])}
                 />
                 <StatCard
                     title="Kapanan Eksiklikler"
-                    value={deficienciesList.filter(d => d.status === 'Kapalı').length}
+                    value={liste.say('durum', ['Kapalı'])}
                     icon={CheckCircle2}
                     tone="success"
-                    active={!onlyPendingResponse && selectedStatus.length === 1 && selectedStatus[0] === 'Kapalı'}
-                    onClick={() => {
-                        setOnlyPendingResponse(false);
-                        setSelectedStatus(selectedStatus.length === 1 && selectedStatus[0] === 'Kapalı' ? [] : ['Kapalı']);
-                    }}
+                    {...liste.kart('durum', ['Kapalı'])}
                 />
             </div>
 
             {/* Filter Toolbar */}
-            <PageToolbar
-                searchPlaceholder="Eksiklik kodu, tanım veya birim arayın..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadDeficiencies}
-                filters={
-                    <DataFilterPanel
-                        data={deficienciesList}
-                        label="Filtrele"
-                        onClear={clearFilters}
-                        fields={[
-                            {
-                                id: 'status',
-                                label: 'İş Akış Durumu',
-                                accessor: 'status',
-                                value: selectedStatus,
-                                onChange: setSelectedStatus,
-                                baseOptions: [
-                                    { value: 'Taslak', label: 'Taslak' },
-                                    { value: 'Açık', label: 'Açık' },
-                                    { value: 'Mutabakata Gönderildi', label: 'Mutabakata Gönderildi' },
-                                    { value: 'Uzlaşıldı', label: 'Uzlaşıldı' },
-                                    { value: 'Uyuşmazlık', label: 'Uyuşmazlık' },
-                                    { value: 'Üst Yönetim Değerlendirmesinde', label: 'Üst Yönetim Değerlendirmesinde' },
-                                    { value: 'Tebliğ Edildi', label: 'Tebliğ Edildi' },
-                                    { value: 'Aksiyonda', label: 'Aksiyonda' },
-                                    { value: 'Kapalı', label: 'Kapalı' },
-                                ],
-                            },
-                            {
-                                id: 'severity',
-                                label: 'Önem Düzeyi',
-                                accessor: 'severity',
-                                value: selectedSeverity,
-                                onChange: setSelectedSeverity,
-                                baseOptions: [
-                                    { value: 'Düşük', label: 'Düşük' },
-                                    { value: 'Orta', label: 'Orta' },
-                                    { value: 'Yüksek', label: 'Yüksek' },
-                                    { value: 'Kritik', label: 'Kritik' },
-                                ],
-                            },
-                        ]}
-                    />
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
             {/* Table */}
             <div className="space-y-4">
                 <DataTable
-                    data={paginatedItems}
+                    data={liste.satirlar}
                     columns={columns}
                     loading={loading}
                     rowKey="id"
-                    searchTerm={searchTerm}
-                    hasActiveFilters={isFiltered}
-                    onClearFilters={clearFilters}
                     emptyIcon={Scale}
-                    emptyTitle="Mutabakat Kaydı Bulunamadı"
-                    emptyDescription="Sistemde henüz kayıtlı mutabakat veya tebliğ süreci bulunmuyor."
+                    emptyTitle="Eksiklik yok"
                     onRowClick={(row) => { setSelectedDeficiency(row); setShowDetailModal(true); }}
+                    paginated itemsPerPage={25} itemUnit="eksiklik"
+                    {...liste.tablo}
                 />
-                {filtered.length > 0 && (
-                    <Pagination
-                        currentPage={currentPage}
-                        totalItems={filtered.length}
-                        itemsPerPage={pageSize}
-                        onPageChange={setCurrentPage}
-                    />
-                )}
             </div>
 
             {/* Detail & Stage Tracker Modal */}

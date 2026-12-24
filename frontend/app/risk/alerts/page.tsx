@@ -4,23 +4,21 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Clock, ListChecks, MessageSquare } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { secenekler } from '@/lib/alanlar';
 import { riskApi } from '@/lib/risk-api';
 import { UYARI_DURUMU, UYARI_SEVIYESI, type RiskUyarisi } from '@/lib/risk-uyari';
-
-const secenekler = (sozluk: Record<string, string>) => Object.entries(sozluk).map(([value, label]) => ({ value, label }));
 
 export default function RiskAlertsPage() {
     const router = useRouter();
     const liste = useSunucuListesi(
-        ({ suzgec, ...i }) => riskApi.getAlerts({ ...i, durum: suzgec.durum.join(','), seviye: suzgec.seviye.join(',') }),
-        { sira: { sutun: 'tarih', yon: 'desc' }, suzgec: { durum: [] as string[], seviye: [] as string[] }, hata: 'Risk uyarıları okunamadı.' },
+        ({ suzgec, ...i }) => riskApi.getAlerts({ ...i, durum: suzgec.durum.join(','), seviye: suzgec.limitDurumu.join(',') }),
+        { ara: ['gosterge', 'birim', 'sorumlu'], sira: { sutun: 'tarih', yon: 'desc' }, suzgec: { durum: { secenekler: secenekler(UYARI_DURUMU) }, limitDurumu: { secenekler: secenekler(UYARI_SEVIYESI) } }, hata: 'Risk uyarıları okunamadı.' },
     );
     const { veri } = liste;
     const ozet = veri?.ozet;
@@ -35,19 +33,8 @@ export default function RiskAlertsPage() {
                 <StatCard title="Aksiyonu Sürenler" value={ozet?.aksiyonda ?? '-'} icon={ListChecks} infoTooltip="Aksiyonları takip edilen uyarılar" {...liste.kart('durum', ['IN_ACTION'])} />
             </div>
 
-            <PageToolbar onRefresh={liste.yenile}
-                searchPlaceholder="Gösterge, birim ya da sorumlu ara..."
-                searchValue={liste.arama}
-                onSearchChange={liste.setArama}
-                filters={
-                    <DataFilterPanel
-                        data={[]} onClear={liste.temizle}
-                        fields={[
-                            { id: 'durum', label: 'Durum', accessor: () => null, value: liste.suzgec.durum, onChange: v => liste.suz('durum', v), staticOptions: secenekler(UYARI_DURUMU) },
-                            { id: 'seviye', label: 'Limit Durumu', accessor: () => null, value: liste.suzgec.seviye, onChange: v => liste.suz('seviye', v), staticOptions: secenekler(UYARI_SEVIYESI) },
-                        ]}
-                    />
-                }
+            <PageToolbar
+            cubuk={liste.cubuk}
             />
 
             <DataTable<RiskUyarisi>

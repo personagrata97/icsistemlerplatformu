@@ -9,6 +9,7 @@ import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from 
 import { EkipService } from '../ekip/ekip.service';
 import { yetkiliMi, yetkisiOlan } from '../auth/permission.util';
 import { ROL } from '../auth/permission-catalog';
+import { aramaKosulu } from '../common/arama';
 
 /** Teftiş kadrosunda verilebilen roller, yetki genişliğine göre sıralı */
 const KADRO_ROLLERI: string[] = [ROL.TEFTIS_MUDURU, ROL.GOZETIM, ROL.MUFETTIS];
@@ -58,15 +59,7 @@ export class AuditStaffService {
             ]
         };
 
-        if (params?.search) {
-            where.AND = {
-                OR: [
-                    { displayName: { contains: params.search } },
-                    { username: { contains: params.search } },
-                    { email: { contains: params.search } }
-                ]
-            };
-        }
+        where.AND = aramaKosulu(params?.search, ['displayName', 'username', 'email']);
 
         const [users, total] = await Promise.all([
             this.prisma.user.findMany({

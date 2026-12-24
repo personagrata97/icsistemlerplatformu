@@ -15,7 +15,7 @@ export default function RiskActionsPage() {
                     kurallar={RISK_AKSIYON_KURALLARI}
                     kayit={a => uyariKaydi(a.uyari)}
                     kayitSutunu={{ header: 'Gösterge', width: '220px', align: 'left', render: a => <span className="block min-w-[180px] text-sm text-slate-700">{a.uyari.kpi.aciklama}</span> }}
-                    aramaMetni="Aksiyon, gösterge, birim ya da sorumlu ara..."
+                    aranan={['aksiyon', 'gosterge', 'birim', 'sorumlu']}
                     bosMetin="Risk uyarılarına aksiyon eklendikçe burada listelenir."
                 />
             </Suspense>

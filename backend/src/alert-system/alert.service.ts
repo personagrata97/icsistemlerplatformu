@@ -15,6 +15,7 @@ import { altSinir, asilanLimit, dahaAgir, gostergeDegeri } from '../risk-engine/
 import { GERCEKLESEN } from '../risk-engine/senaryo';
 import { RiskAksiyonuDto, UyariAtaDto, UyariIslemDto, UyariListesiDto } from './alert.dto';
 import { UYARI, UYARI_BITTI, UYARI_ISLEMLERI, uyariAkisi, UyariBaglami, UyariIslemi } from './uyari-akisi';
+import { aramaKosulu } from '../common/arama';
 
 export const RISK_KANITI = 'RISK_AKSIYONU';
 const kisi = { select: { id: true, displayName: true, title: true } };
@@ -126,11 +127,10 @@ export class AlertService implements OnModuleInit {
         const bol = (x?: string) => (x ?? '').split(',').filter(Boolean);
         const durumlar = bol(filtre.durum);
         const seviyeler = bol(filtre.seviye);
-        const ara = filtre.ara;
         const where: Prisma.UyariWhereInput = {
             durum: durumlar.length ? { in: durumlar } : { not: UYARI.ARSIV },
             ...(seviyeler.length && { risk_seviyesi: { in: seviyeler } }),
-            ...(ara && { OR: [{ mesaj: { contains: ara } }, { birimId: { contains: ara } }, { kpi: { aciklama: { contains: ara } } }, { atanan: { displayName: { contains: ara } } }] }),
+            ...aramaKosulu(filtre.ara, ['mesaj', 'birimId', 'kpi.aciklama', 'atanan.displayName']),
         };
         const say = (...durum: string[]) => this.prisma.uyari.count({ where: { durum: { in: durum } } });
         const [items, total, yeni, yanitBekleyen, yanitlanan, aksiyonda] = await Promise.all([
@@ -237,11 +237,10 @@ export class AlertService implements OnModuleInit {
     async aksiyonlar(filtre: AksiyonListesiDto) {
         const { page, pageSize, skip, take } = parsePaginationParams(filtre);
         const kosullar = durumKosullari(filtre.durum);
-        const ara = filtre.ara?.trim();
         const where: Prisma.RiskActionWhereInput = {
             AND: [
                 ...(kosullar.length ? [{ OR: kosullar }] : []),
-                ...(ara ? [{ OR: [{ aksiyonTanimi: { contains: ara } }, { sorumlu: { contains: ara } }, { uyari: { OR: [{ birimId: { contains: ara } }, { kpi: { aciklama: { contains: ara } } }] } }] }] : []),
+                aramaKosulu(filtre.ara, ['aksiyonTanimi', 'sorumlu', 'uyari.birimId', 'uyari.kpi.aciklama']),
             ],
         };
         const say = (ek: Prisma.RiskActionWhereInput) => this.prisma.riskAction.count({ where: ek });

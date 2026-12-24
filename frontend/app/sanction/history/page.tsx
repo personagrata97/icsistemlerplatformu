@@ -2,13 +2,13 @@
 
 import React from 'react';
 import { Clock } from 'lucide-react';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import PageToolbar from '@/components/ui/PageToolbar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { secenekler } from '@/lib/alanlar';
 import { sanctionApi } from '@/lib/sanction-api';
-import { secenekler, TARAMA_NEDENI, type TaramaKaydi } from '@/lib/yaptirim';
+import { TARAMA_NEDENI, type TaramaKaydi } from '@/lib/yaptirim';
 
 const sure = (t: TaramaKaydi) => {
     if (!t.bitis) return 'Tamamlanmadı';
@@ -18,15 +18,14 @@ const sure = (t: TaramaKaydi) => {
 const sayi = (n: number) => <span className="text-sm tabular-nums text-slate-700">{n.toLocaleString('tr-TR')}</span>;
 
 export default function TaramaGecmisi() {
-    const liste = useSunucuListesi<{ items: TaramaKaydi[]; total: number }>(
-        ({ page, pageSize, ara, sortBy, sortDir, suzgec }) => sanctionApi.getHistory({ page, pageSize, sortBy, sortDir, ara: ara || undefined, neden: suzgec.neden.join(',') || undefined }),
-        { sira: { sutun: 'baslangic', yon: 'desc' }, suzgec: { neden: [] as string[] }, hata: 'Tarama geçmişi okunamadı.' },
+    const liste = useSunucuListesi(
+        ({ page, pageSize, ara, sortBy, sortDir, suzgec }) => sanctionApi.getHistory({ page, pageSize, sortBy, sortDir, ara: ara || undefined, neden: suzgec.tarama.join(',') || undefined }),
+        { ara: ['taramayiBaslatan'], sira: { sutun: 'baslangic', yon: 'desc' }, suzgec: { tarama: { secenekler: secenekler(TARAMA_NEDENI) } }, hata: 'Tarama geçmişi okunamadı.' },
     );
     return (
         <div className="space-y-6">
             <PageToolbar
-                searchPlaceholder="Taramayı başlatanı ara..." searchValue={liste.arama} onSearchChange={liste.setArama} onRefresh={liste.yenile}
-                filters={<DataFilterPanel data={[]} onClear={liste.temizle} fields={[{ id: 'neden', label: 'Tarama', accessor: () => null, value: liste.suzgec.neden, onChange: v => liste.suz('neden', v), staticOptions: secenekler(TARAMA_NEDENI) }]} />}
+            cubuk={liste.cubuk}
             />
             <DataTable<TaramaKaydi>
                 data={liste.veri?.items ?? []} rowKey="id"

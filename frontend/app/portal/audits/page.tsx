@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import PageToolbar from '@/components/ui/PageToolbar';
 import LoadingState from '@/components/ui/LoadingState';
 import DataTable from '@/components/ui/DataTable';
@@ -20,6 +19,8 @@ import { useAuth } from '@/context/AuthContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { DENETIM, DENETIM_ETKIN } from '@/lib/denetim-durumu';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 function UnitAuditsPageContent() {
     const { showToast } = useToast();
@@ -30,14 +31,12 @@ function UnitAuditsPageContent() {
 
     const [loading, setLoading] = useState(true);
     const [audits, setAudits] = useState<Audit[]>([]);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [selectedAudit, setSelectedAudit] = useState<any | null>(null);
 
     const loadAudits = async (showSpinner = true) => {
         try {
             if (showSpinner) setLoading(true);
-            const res = await auditApi.getAudits();
+            const res = await auditApi.getAudits({ page: 1, pageSize: 1000 });
             const list = res?.items || (Array.isArray(res) ? res : []);
             setAudits(list);
         } catch (err) {
@@ -62,14 +61,10 @@ function UnitAuditsPageContent() {
         }
     }, [linkedAuditId, audits]);
 
-    const filteredAudits = audits.filter((a: any) => {
-        const code = a.code || a.auditCode || '';
-        const title = a.title || '';
-        const matchesSearch =
-            title.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-            code.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'));
-        const matchesStatus = statusFilter.length === 0 || statusFilter.includes(a.status);
-        return matchesSearch && matchesStatus;
+    const liste = useListe(audits as any[], {
+        ara: { denetimNo: d => d.code || d.auditCode, baslik: d => d.title },
+        suzgec: { durum: { deger: d => d.status, secenekler: secenekler([...DENETIM_ETKIN, DENETIM.TAMAMLANDI]) } },
+        yenile: () => loadAudits(false),
     });
 
     const handleDownloadSummaryPdf = (audit: any) => {
@@ -83,7 +78,7 @@ function UnitAuditsPageContent() {
                 'Vade Tarihi': f.dueDate ? formatDate(f.dueDate) : '-'
             }))
             : [{
-                'Denetim Kodu': code,
+                'Denetim No': code,
                 'Denetim Adı': audit.title || '-',
                 'Birim': audit.department || user?.department || '-',
                 'Dönem': audit.period || '-',
@@ -106,15 +101,12 @@ function UnitAuditsPageContent() {
     return (
         <div className="space-y-6">
             <PageToolbar
-                searchPlaceholder="Denetim adı veya kodu ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={() => loadAudits(false)}
+                cubuk={liste.cubuk}
                 showExportButton={true}
                 onExportClick={() => {
                     auditApi.exportToExcel(
-                        filteredAudits.map((a: any) => ({
-                            'Denetim Kodu': getAuditCode(a, '-'),
+                        liste.satirlar.map((a: any) => ({
+                            'Denetim No': getAuditCode(a, '-'),
                             'Denetim Görevi Adı': a.title,
                             'Birim': a.department || '-',
                             'Dönem': a.period || '-',
@@ -126,32 +118,14 @@ function UnitAuditsPageContent() {
                         'Birim Denetimleri'
                     );
                 }}
-                filters={
-                    <DataFilterPanel
-                        data={audits}
-                        onClear={() => {
-                            setStatusFilter([]);
-                            setSearchTerm('');
-                        }}
-                        fields={[
-                            {
-                                id: 'status',
-                                label: 'Denetim Durumu',
-                                accessor: 'status',
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                                baseOptions: [...DENETIM_ETKIN, DENETIM.TAMAMLANDI].map(d => ({ value: d, label: d })),
-                            },
-                        ]}
-                    />
-                }
             />
 
             <DataTable
+                data={liste.satirlar}
                 columns={[
                     {
                         key: 'code',
-                        header: 'Denetim Kodu',
+                        header: 'Denetim No',
                         width: '150px',
                         render: (item: any) => <CodeBadge code={getAuditCode(item)}/>
                     },
@@ -214,15 +188,10 @@ function UnitAuditsPageContent() {
                             )
                     }
                 ]}
-                data={filteredAudits}
-                searchTerm={searchTerm}
-                onClearFilters={() => {
-                    setSearchTerm('');
-                    setStatusFilter([]);
-                }}
                 rowKey="id"
                 paginated
                 itemsPerPage={10}
+                {...liste.tablo}
             />
 
             {/* Denetim Özeti ve Tebliğ Edilen Bulgular Modalı */}

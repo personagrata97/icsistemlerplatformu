@@ -10,21 +10,18 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import LoadingState from '@/components/ui/LoadingState';
 import { Layers, CheckCircle2, Sliders, Activity, Plus, BookOpen } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 function ControlInventoryPageContent() {
     const { showToast } = useToast();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState('ALL');
-    const [typeFilter, setTypeFilter] = useState<string[]>([]);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -45,9 +42,6 @@ function ControlInventoryPageContent() {
         residualLikelihood: '2',
         residualImpact: '2',
     });
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
-    const [total, setTotal] = useState(0);
 
     const [newControl, setNewControl] = useState({
         title: '',
@@ -65,18 +59,16 @@ function ControlInventoryPageContent() {
         setLoading(true);
         try {
             const [res, cosoRes] = await Promise.all([
-                controlApi.getInventory({ status: statusFilter, search: searchTerm, page: 1, pageSize: 500 }),
+                controlApi.getInventory({ page: 1, pageSize: 1000 }),
                 controlApi.getCosoRcsaMatrix().catch(() => null),
             ]);
             setControlsList(res.items || res.data || []);
-            setTotal(res.total || 0);
             if (cosoRes?.controlsMeta) setCosoMetaMap(cosoRes.controlsMeta);
             if (Array.isArray(cosoRes?.cosoPrinciples)) setCosoPrinciples(cosoRes.cosoPrinciples);
         } catch (error) {
             console.error('Kontrol envanteri yükleme hatası:', error);
             showToast(getUserErrorMessage(error, 'Kontrol envanteri yüklenirken hata oluştu'), 'error');
             setControlsList([]);
-            setTotal(0);
         } finally {
             setLoading(false);
         }
@@ -140,9 +132,8 @@ function ControlInventoryPageContent() {
     };
 
     useEffect(() => {
-        setPage(1);
         loadControls();
-    }, [statusFilter, searchTerm]);
+    }, []);
 
     const handleAddControl = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -182,9 +173,14 @@ function ControlInventoryPageContent() {
         { value: 'Pasif', label: 'Pasif Kontroller' },
     ];
 
-    const filteredControls = controlsList.filter(c =>
-        typeFilter.length === 0 || (c.tur && typeFilter.includes(c.tur))
-    );
+    const liste = useListe(controlsList, {
+        ara: { kontrolKodu: k => k.kod ?? k.code, kontrol: k => k.ad ?? k.baslik ?? k.title, surec: k => k.surec, risk: k => k.risk },
+        suzgec: {
+            durum: { deger: k => (k.durum === 'Aktif' || k.durum === 'ETKİN' ? 'Aktif' : 'Pasif'), secenekler: secenekler(['Aktif', 'Pasif']) },
+            kontrolTuru: { deger: k => k.tur, secenekler: secenekler(['Önleyici', 'Tespit Edici', 'Düzeltici']) },
+        },
+        yenile: () => loadControls(),
+    });
 
     const effectiveControls = controlsList.filter(c => c.durum === 'Aktif' || c.durum === 'ETKİN').length;
 
@@ -196,16 +192,14 @@ function ControlInventoryPageContent() {
                     title="Toplam Kontrol Envanteri"
                     value={controlsList.length}
                     icon={Layers}
-                    active={statusFilter === 'ALL' && typeFilter.length === 0}
-                    onClick={() => { setStatusFilter('ALL'); setTypeFilter([]); }}
+                    {...liste.kart('durum', [])}
                 />
                 <StatCard
                     title="Aktif Kontroller"
                     value={effectiveControls}
                     icon={CheckCircle2}
                     tone="success"
-                    active={statusFilter === 'Aktif'}
-                    onClick={() => setStatusFilter(statusFilter === 'Aktif' ? 'ALL' : 'Aktif')}
+                    {...liste.kart('durum', ['Aktif'])}
                 />
                 <StatCard
                     title="Gelişime Açık Kontroller"
@@ -213,8 +207,7 @@ function ControlInventoryPageContent() {
                     icon={Activity}
                     tone="warning"
                     infoTooltip="Son testinde aksama görülen kontroller"
-                    active={statusFilter === 'Pasif'}
-                    onClick={() => setStatusFilter(statusFilter === 'Pasif' ? 'ALL' : 'Pasif')}
+                    {...liste.kart('durum', ['Pasif'])}
                 />
                 <StatCard
                     title="Otomatik Kontrol Oranı"
@@ -225,42 +218,7 @@ function ControlInventoryPageContent() {
 
             {/* Page Toolbar */}
             <PageToolbar
-                searchPlaceholder="Kontrol kodu, adı, süreç veya risk ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadControls}
-                filters={
-                    <DataFilterPanel
-                        data={controlsList}
-                        onClear={() => { setStatusFilter('ALL'); setTypeFilter([]); }}
-                        fields={[
-                            {
-                                id: 'durum',
-                                label: 'Durum',
-                                accessor: 'durum',
-                                value: statusFilter !== 'ALL' ? [statusFilter] : [],
-                                onChange: (vals) => setStatusFilter(vals[vals.length - 1] || 'ALL'),
-                                isMulti: false,
-                                baseOptions: [
-                                    { value: 'Aktif', label: 'Aktif' },
-                                    { value: 'Pasif', label: 'Pasif' },
-                                ],
-                            },
-                            {
-                                id: 'tur',
-                                label: 'Kontrol Türü',
-                                accessor: 'tur',
-                                value: typeFilter,
-                                onChange: setTypeFilter,
-                                baseOptions: [
-                                    { value: 'Önleyici', label: 'Önleyici' },
-                                    { value: 'Tespit Edici', label: 'Tespit Edici' },
-                                    { value: 'Düzeltici', label: 'Düzeltici' },
-                                ],
-                            },
-                        ]}
-                    />
-                }
+                cubuk={liste.cubuk}
                 rightActions={
                     <div className="flex flex-wrap gap-2">
                         <Button yetki="CONTROL:CREATE" variant="secondary" isLoading={seedingLibrary} leftIcon={<BookOpen size={16} />} onClick={handleSeedTfsLibrary}>
@@ -274,85 +232,80 @@ function ControlInventoryPageContent() {
             />
 
             {/* DataTable */}
-            {loading ? (
-                <LoadingState message="Gerçek kontrol envanteri yükleniyor..." />
-            ) : (
-                <DataTable
-                    columns={[
-                        {
-                            key: 'kod',
-                            header: 'Kontrol Kodu',
-                            width: '160px',
-                            render: (item: any) => <CodeBadge code={item.kod} />
-                        },
-                        {
-                            key: 'ad',
-                            header: 'Kontrol Tanımı & Süreç',
-                            sortable: true,
-                            render: (item: any) => (
-                                <div>
-                                    <div className="font-bold text-slate-900 text-sm">{item.ad}</div>
-                                    <div className="text-xs text-slate-500 mt-0.5">Süreç: {item.surec} • Birim: {item.birim}</div>
-                                </div>
-                            )
-                        },
-                        {
-                            key: 'tur',
-                            header: 'Tür & Yöntem',
-                            width: '180px',
-                            render: (item: any) => (
-                                <div className="text-xs text-slate-700 space-y-0.5">
-                                    <div className="font-semibold text-blue-900">{item.tur}</div>
-                                    <div className="text-2xs text-slate-500">{item.yontem} ({item.siklik})</div>
-                                </div>
-                            )
-                        },
-                        {
-                            key: 'coso',
-                            header: 'COSO & KCI',
-                            width: '210px',
-                            render: (item: any) => {
-                                const meta = cosoMetaMap[item.id];
-                                if (!meta) return <span className="text-xs text-slate-400">Standart</span>;
-                                return (
-                                    <div className="space-y-1">
-                                        <Badge variant="info" size="sm">{meta.cosoComponent}</Badge>
-                                        <div className="text-2xs text-slate-600 tabular-nums">
-                                            <span className={meta.isKciBreached ? 'text-red-700 font-bold' : ''}>
-                                                KCI: {meta.kciActual} / {meta.kciThreshold} {meta.kciUnit}
-                                            </span>
-                                        </div>
+            <DataTable
+                loading={loading}
+                data={liste.satirlar}
+                columns={[
+                    {
+                        key: 'kod',
+                        header: 'Kontrol Kodu',
+                        width: '160px',
+                        render: (item: any) => <CodeBadge code={item.kod} />
+                    },
+                    {
+                        key: 'ad',
+                        header: 'Kontrol Tanımı & Süreç',
+                        sortable: true,
+                        render: (item: any) => (
+                            <div>
+                                <div className="font-bold text-slate-900 text-sm">{item.ad}</div>
+                                <div className="text-xs text-slate-500 mt-0.5">Süreç: {item.surec} • Birim: {item.birim}</div>
+                            </div>
+                        )
+                    },
+                    {
+                        key: 'tur',
+                        header: 'Tür & Yöntem',
+                        width: '180px',
+                        render: (item: any) => (
+                            <div className="text-xs text-slate-700 space-y-0.5">
+                                <div className="font-semibold text-blue-900">{item.tur}</div>
+                                <div className="text-2xs text-slate-500">{item.yontem} ({item.siklik})</div>
+                            </div>
+                        )
+                    },
+                    {
+                        key: 'coso',
+                        header: 'COSO & KCI',
+                        width: '210px',
+                        render: (item: any) => {
+                            const meta = cosoMetaMap[item.id];
+                            if (!meta) return <span className="text-xs text-slate-400">Standart</span>;
+                            return (
+                                <div className="space-y-1">
+                                    <Badge variant="info" size="sm">{meta.cosoComponent}</Badge>
+                                    <div className="text-2xs text-slate-600 tabular-nums">
+                                        <span className={meta.isKciBreached ? 'text-red-700 font-bold' : ''}>
+                                            KCI: {meta.kciActual} / {meta.kciThreshold} {meta.kciUnit}
+                                        </span>
                                     </div>
-                                );
-                            }
-                        },
-                        {
-                            key: 'durum',
-                            header: 'Durum',
-                            width: '120px',
-                            render: (item: any) => <StatusBadge value={item.durum} type="status" />
-                        },
-                        {
-                            key: 'cosoAction',
-                            header: 'COSO / KCI',
-                            width: '120px',
-                            align: 'center',
-                            render: (item: any) => (
-                                <Button yetki="CONTROL:EDIT" size="sm" variant="secondary" onClick={() => openCosoModal(item)}>
-                                    COSO / KCI
-                                </Button>
-                            )
+                                </div>
+                            );
                         }
-                    ]}
-                    data={filteredControls}
-                    searchTerm={searchTerm}
-                    hasActiveFilters={statusFilter !== 'ALL' || typeFilter.length > 0}
-                    onClearFilters={() => { setSearchTerm(''); setStatusFilter('ALL'); setTypeFilter([]); }}
-                    rowKey="id"
-                    paginated={true}
-                    itemsPerPage={10}
-                />
-            )}
+                    },
+                    {
+                        key: 'durum',
+                        header: 'Durum',
+                        width: '120px',
+                        render: (item: any) => <StatusBadge value={item.durum} type="status" />
+                    },
+                    {
+                        key: 'cosoAction',
+                        header: 'COSO / KCI',
+                        width: '120px',
+                        align: 'center',
+                        render: (item: any) => (
+                            <Button yetki="CONTROL:EDIT" size="sm" variant="secondary" onClick={() => openCosoModal(item)}>
+                                COSO / KCI
+                            </Button>
+                        )
+                    }
+                ]}
+                rowKey="id"
+                paginated={true}
+                itemsPerPage={10}
+                {...liste.tablo}
+            />
 
             {/* Modal: Yeni Kontrol */}
             <Modal

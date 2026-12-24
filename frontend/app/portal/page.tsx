@@ -14,19 +14,14 @@ import { useAuth } from '@/context/AuthContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { ASAMA, Asama, Kaynak, KAYNAK_ADI, portalApi, PortalKaydi } from '@/lib/portal-api';
-
-type Suzgec = Asama | 'GECIKEN' | null;
-
-const kucuk = (s: string) => s.toLocaleLowerCase('tr-TR');
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 export default function BirimPortaliPage() {
     const router = useRouter();
     const { user } = useAuth();
     const [kayitlar, setKayitlar] = useState<PortalKaydi[] | null>(null);
     const [hata, setHata] = useState<string | null>(null);
-    const [arama, setArama] = useState('');
-    const [suzgec, setSuzgec] = useState<Suzgec>(null);
-    const [kaynak, setKaynak] = useState<Kaynak | 'HEPSI'>('HEPSI');
 
     const yukle = useCallback(async () => {
         try {
@@ -39,11 +34,12 @@ export default function BirimPortaliPage() {
     useEffect(() => { yukle(); }, [yukle]);
 
     const tumu = kayitlar ?? [];
-    const uyar = (k: PortalKaydi, s: Suzgec) => s === null || (s === 'GECIKEN' ? k.gecikti : k.asama === s);
-    const say = (s: Suzgec) => tumu.filter(k => uyar(k, s)).length;
-    const gorunen = tumu.filter(k => uyar(k, suzgec) && (kaynak === 'HEPSI' || k.kaynak === kaynak) && kucuk(`${k.kod ?? ''} ${k.baslik}`).includes(kucuk(arama.trim())));
-    const temizle = () => { setArama(''); setSuzgec(null); setKaynak('HEPSI'); };
-    const kart = (s: Exclude<Suzgec, null>) => ({ value: kayitlar ? say(s) : '-', active: suzgec === s, onClick: () => setSuzgec(suzgec === s ? null : s) });
+    const liste = useListe(tumu, {
+        ara: { kayitNo: k => k.kod, baslik: k => k.baslik },
+        suzgec: { kaynak: { deger: k => k.kaynak, secenekler: secenekler(KAYNAK_ADI) }, durum: { deger: k => [k.asama, ...(k.gecikti ? ['GECIKEN'] : [])], secenekler: [...(Object.keys(ASAMA) as Asama[]).map(a => ({ value: a as string, label: ASAMA[a].ad })), { value: 'GECIKEN', label: 'Geciken' }] } },
+        yenile: yukle,
+    });
+    const kart = (s: Asama | 'GECIKEN') => ({ value: kayitlar ? liste.say('durum', [s]) : '-', ...liste.kart('durum', [s]) });
 
     const kolonlar: Column<PortalKaydi>[] = [
         {
@@ -74,28 +70,26 @@ export default function BirimPortaliPage() {
                 <StatCard title="Kapanan" icon={CheckCircle2} tone="success" {...kart('KAPANDI')} />
             </div>
             <SegmentedTabs
-                activeTab={kaynak}
-                onChange={id => setKaynak(id as Kaynak | 'HEPSI')}
+                activeTab={liste.suzgec.kaynak.length === 1 ? liste.suzgec.kaynak[0] : 'HEPSI'}
+                onChange={id => liste.suz('kaynak', id === 'HEPSI' ? [] : [id])}
                 tabs={[
                     { id: 'HEPSI', label: 'Tümü', count: tumu.length },
                     ...(Object.keys(KAYNAK_ADI) as Kaynak[]).map(k => ({ id: k, label: KAYNAK_ADI[k], count: tumu.filter(x => x.kaynak === k).length })),
                 ]}
             />
-            <PageToolbar searchPlaceholder="Başlık veya kod ara..." searchValue={arama} onSearchChange={setArama} onRefresh={yukle} />
+            <PageToolbar cubuk={liste.cubuk} />
             {hata ? <ErrorState message={hata} onRetry={yukle} /> : (
                 <DataTable
+                    data={liste.satirlar}
                     columns={kolonlar}
-                    data={gorunen}
                     loading={kayitlar === null}
                     rowKey={k => `${k.kaynak}-${k.id}`}
                     onRowClick={k => router.push(`/portal/${k.kaynak}/${k.id}`)}
                     emptyTitle="Biriminize iletilmiş kayıt yok"
                     emptyDescription="Yeni bir kayıt iletildiğinde burada görünür ve bildirim alırsınız."
-                    hasActiveFilters={suzgec !== null || kaynak !== 'HEPSI' || arama !== ''}
-                    onClearFilters={temizle}
-                    searchTerm={arama}
                     paginated
                     itemsPerPage={15}
+                    {...liste.tablo}
                 />
             )}
         </div>

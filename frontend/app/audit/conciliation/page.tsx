@@ -1,6 +1,4 @@
 'use client';
-import RefreshButton from '@/components/ui/RefreshButton';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import FormTextarea from '@/components/ui/FormTextarea';
 
 import React, { useState, useEffect, Suspense } from 'react';
@@ -23,28 +21,22 @@ import { auditApi } from '@/lib/audit-api';
 function ConciliationPageContent() {
     const router = useRouter();
     const { showToast } = useToast();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [selectedObjection, setSelectedObjection] = useState<any>(null);
     const [auditNote, setAuditNote] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [loading, setLoading] = useState(true);
     const [objections, setObjections] = useState<any[]>([]);
-    const [page, setPage] = useState(1);
-    const [totalItems, setTotalItems] = useState(0);
 
     const fetchObjections = async () => {
         setLoading(true);
         try {
-            const data = await auditApi.getConciliationObjections({ page, pageSize: 20 });
+            const data = await auditApi.getConciliationObjections({ page: 1, pageSize: 1000 });
             const items = data?.items || (Array.isArray(data) ? data : []);
             setObjections(items);
-            setTotalItems(data?.total ?? items.length);
         } catch (error) {
             console.error('İtirazlar çekilemedi:', error);
             showToast(getUserErrorMessage(error, 'İtiraz ve uzlaşma verileri yüklenemedi.'), 'error');
             setObjections([]);
-            setTotalItems(0);
         } finally {
             setLoading(false);
         }
@@ -52,7 +44,7 @@ function ConciliationPageContent() {
 
     useEffect(() => {
         fetchObjections();
-    }, [page]);
+    }, []);
 
     const handleSaveInspectorOpinion = async () => {
         if (!selectedObjection || !auditNote.trim()) {
@@ -92,22 +84,11 @@ function ConciliationPageContent() {
         }
     };
 
-    const filteredObjections = objections.filter((item: any) => {
-        if (statusFilter.length > 0 && !statusFilter.includes(item.durum)) return false;
-        const konu = item.finding?.title || item.itirazGerekce || '';
-        const id = item.id || '';
-        const birim = item.itirazEden?.department || item.finding?.department || '';
-        const query = searchTerm.toLocaleLowerCase('tr-TR');
-
-        return !query ||
-            konu.toLocaleLowerCase('tr-TR').includes(query) ||
-            id.toLocaleLowerCase('tr-TR').includes(query) ||
-            birim.toLocaleLowerCase('tr-TR').includes(query);
+    const liste = useListe(objections, {
+        ara: { bulguNo: i => i.finding?.code, bulgu: i => i.finding?.title, birim: i => i.itirazEden?.department || i.finding?.department, gerekce: i => i.itirazGerekce },
+        suzgec: { durum: { deger: i => i.durum, secenekler: secenekler({ BEKLEMEDE: 'Beklemede', KABUL_EDILDI: 'Kabul Edildi', REDDEDILDI: 'Reddedildi' }) } },
+        yenile: () => fetchObjections(),
     });
-
-    const pendingObjections = objections.filter((o: any) => o.durum === 'BEKLEMEDE').length;
-    const acceptedObjections = objections.filter((o: any) => o.durum === 'KABUL_EDILDI').length;
-    const rejectedObjections = objections.filter((o: any) => o.durum === 'REDDEDILDI').length;
 
     return (
         <div className="space-y-6">
@@ -116,79 +97,49 @@ function ConciliationPageContent() {
             {/* StatCards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard
-                    title="İncelemedeki İtirazlar"
+                    title="Toplam İtiraz"
                     value={objections.length}
                     icon={Scale}
                     tone="warning"
-                    active={statusFilter.length === 0}
-                    onClick={() => setStatusFilter([])}
+                    {...liste.kart('durum', [])}
                 />
                 <StatCard
                     title="Bekleyen İtirazlar"
-                    value={pendingObjections}
+                    value={liste.say('durum', ['BEKLEMEDE'])}
                     icon={Clock}
                     tone="warning"
                     infoTooltip="Gözetim sorumlusunun kararını bekleyen itirazlar"
-                    active={statusFilter.length === 1 && statusFilter[0] === 'BEKLEMEDE'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'BEKLEMEDE' ? [] : ['BEKLEMEDE'])}
+                    {...liste.kart('durum', ['BEKLEMEDE'])}
                 />
                 <StatCard
                     title="Kabul Edilen İtirazlar"
-                    value={acceptedObjections}
+                    value={liste.say('durum', ['KABUL_EDILDI'])}
                     icon={CheckCircle2}
                     tone="success"
-                    active={statusFilter.length === 1 && statusFilter[0] === 'KABUL_EDILDI'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'KABUL_EDILDI' ? [] : ['KABUL_EDILDI'])}
+                    {...liste.kart('durum', ['KABUL_EDILDI'])}
                 />
                 <StatCard
                     title="Reddedilen İtirazlar"
-                    value={rejectedObjections}
+                    value={liste.say('durum', ['REDDEDILDI'])}
                     icon={AlertOctagon}
                     tone="danger"
-                    active={statusFilter.length === 1 && statusFilter[0] === 'REDDEDILDI'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'REDDEDILDI' ? [] : ['REDDEDILDI'])}
+                    {...liste.kart('durum', ['REDDEDILDI'])}
                 />
             </div>
 
-            <PageToolbar
-                searchPlaceholder="İtiraz kodu, birim veya bulgu ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                filters={
-                    <DataFilterPanel
-                        data={objections}
-                        onClear={() => { setStatusFilter([]); setSearchTerm(''); }}
-                        fields={[
-                            {
-                                id: 'durum',
-                                label: 'Durum',
-                                accessor: 'durum',
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                                labelMap: {
-                                    BEKLEMEDE: 'Beklemede',
-                                    KABUL_EDILDI: 'Kabul Edildi',
-                                    REDDEDILDI: 'Reddedildi',
-                                },
-                            },
-                        ]}
-                    />
-                }
-                rightActions={
-                    <RefreshButton onClick={fetchObjections} />
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
             {loading ? (
                 <LoadingState message="Tebliğ ve mutabakat verileri yükleniyor..." />
             ) : (
                 <DataTable
+                    data={liste.satirlar}
                     columns={[
                         {
                             key: 'id',
-                            header: 'İtiraz Kodu',
+                            header: 'Bulgu No',
                             width: '160px',
-                            render: (item: any) => <CodeBadge code={item.id} />
+                            render: (item: any) => <CodeBadge code={item.finding?.code ?? '-'} />
                         },
                         {
                             key: 'konu',
@@ -221,16 +172,10 @@ function ConciliationPageContent() {
                             )
                         }
                     ]}
-                    data={filteredObjections}
-                    searchTerm={searchTerm}
-                    onClearFilters={() => { setSearchTerm(''); setStatusFilter([]); }}
                     rowKey="id"
                     paginated={true}
-                    manualPagination={true}
-                    currentPage={page}
-                    totalItems={totalItems}
-                    onPageChange={setPage}
                     itemsPerPage={20}
+                    {...liste.tablo}
                 />
             )}
 
@@ -301,6 +246,8 @@ function ConciliationPageContent() {
 
 import { getUserErrorMessage } from '@/lib/error-utils';
 import TableActions from '@/components/ui/TableActions';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 export default function ConciliationPage() {
     return (

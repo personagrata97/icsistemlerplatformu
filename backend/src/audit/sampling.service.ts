@@ -18,6 +18,7 @@ import { IHLAL_KOLONU, KuralEvreniService, SONUC_KOLONU, TUTAR_KOLONU } from './
 import { ornekleDenetlenebilir } from './sampling/rules/kural-motoru';
 import { SAVINGS_FINANCE_RULES } from './savings-finance-rules';
 import { WorkpaperService } from './workpaper.service';
+import { aramaKosulu } from '../common/arama';
 
 /** Örneklem oluşturma, sonuç girme ve bulguya dönüştürmenin serbest olduğu denetim durumları */
 const ACIK_DENETIM_DURUMLARI: string[] = [DENETIM.TASLAK, DENETIM.PLANLANDI, DENETIM.SAHADA];
@@ -75,14 +76,8 @@ export class SamplingService {
             ...(filtre.auditId && { auditId: filtre.auditId }),
             ...(yontemler?.length && { method: { in: yontemler } }),
             ...(durumlar?.length && { status: { in: durumlar } }),
-            ...(filtre.conclusions && { conclusions: filtre.conclusions }),
-            ...(filtre.search?.trim() && {
-                OR: [
-                    { title: { contains: filtre.search.trim() } },
-                    { audit: { title: { contains: filtre.search.trim() } } },
-                    { audit: { auditCode: { contains: filtre.search.trim() } } },
-                ],
-            }),
+            ...(filtre.conclusions && { conclusions: { in: filtre.conclusions.split(',') } }),
+            ...aramaKosulu(filtre.search, ['title', 'audit.title', 'audit.auditCode']),
         };
         const [items, total] = await Promise.all([
             this.prisma.auditSample.findMany({

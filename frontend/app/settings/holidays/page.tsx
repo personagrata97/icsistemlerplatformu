@@ -18,6 +18,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { takvimApi, type Tatil, type TatilGirdisi } from '@/lib/takvim-api';
+import useListe from '@/hooks/useListe';
 
 const TURLER = ['Ulusal', 'Dini', 'İdari İzin'].map(t => ({ value: t, label: t === 'Dini' ? 'Dini bayram' : t === 'Ulusal' ? 'Ulusal bayram ve genel tatil' : 'İdari izin' }));
 const turAdi = (tur: string) => TURLER.find(t => t.value === tur)?.label ?? tur;
@@ -29,7 +30,6 @@ export default function ResmiTatillerSayfasi() {
     const buYil = new Date().getFullYear();
     const [tatiller, setTatiller] = useState<Tatil[]>([]);
     const [yil, setYil] = useState(buYil);
-    const [arama, setArama] = useState('');
     const [yukleniyor, setYukleniyor] = useState(true);
     const [form, setForm] = useState<TatilGirdisi | null>(null);
     const [silinecek, setSilinecek] = useState<Tatil | null>(null);
@@ -63,8 +63,7 @@ export default function ResmiTatillerSayfasi() {
     };
 
     const yillar = Array.from({ length: 21 }, (_, i) => String(buYil - 5 + i));
-    const aranan = arama.toLocaleLowerCase('tr-TR');
-    const satirlar = tatiller.filter(t => t.ad.toLocaleLowerCase('tr-TR').includes(aranan));
+    const liste = useListe(tatiller, { ara: { tatil: t => t.ad }, yenile: yukle });
 
     return (
         <>
@@ -78,23 +77,18 @@ export default function ResmiTatillerSayfasi() {
                 />
             )}
             <PageToolbar
-                searchPlaceholder="Tatil ara..."
-                searchValue={arama}
-                onSearchChange={setArama}
-                onRefresh={yukle}
+                cubuk={liste.cubuk}
                 filters={<div className="w-[160px]"><CustomSelect value={String(yil)} onChange={v => setYil(Number(v))} options={yillar.map(y => ({ value: y, label: `${y} yılı` }))} /></div>}
                 showAddButton
                 addButtonText="Yeni Tatil"
                 onAddClick={() => setForm(BOS)}
             />
             <DataTable
+                data={liste.satirlar}
                 rowKey="id"
-                data={satirlar}
                 loading={yukleniyor}
-                searchTerm={arama}
                 emptyIcon={CalendarDays}
-                emptyTitle="Tatil bulunamadı"
-                emptyDescription={`${yil} yılı için aramanıza uyan tatil yok.`}
+                emptyTitle="Tatil yok"
                 columns={[
                     { key: 'gun', header: 'Tarih', type: 'date', sortable: true, width: '140px' },
                     { key: 'haftaGunu', header: 'Gün', width: '140px', render: (t: Tatil) => gunAdi(t.gun) },
@@ -113,6 +107,7 @@ export default function ResmiTatillerSayfasi() {
                 ]}
                 paginated
                 itemsPerPage={25}
+                {...liste.tablo}
             />
 
             {form && (

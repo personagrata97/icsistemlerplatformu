@@ -1,7 +1,6 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
 import { getRiskDotColor, getRiskSoftBadgeClass, type RiskLevel } from '@/lib/risk-colors';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import React, { useState, useEffect, useCallback } from 'react';
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -20,11 +19,11 @@ import SectionCard from '@/components/ui/SectionCard';
 import Badge from '@/components/ui/Badge';
 import Alert from '@/components/ui/Alert';
 import TableActions from '@/components/ui/TableActions';
-import LoadingState from '@/components/ui/LoadingState';
 import { FileCheck, CheckCircle2, Clock, Plus, ShieldCheck, XCircle, RotateCcw, Grid3X3, Activity } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
 import useUrlTab from '@/hooks/useUrlTab';
+import useListe from '@/hooks/useListe';
 
 interface SelfAssessmentRow {
     id: string;
@@ -46,9 +45,6 @@ function ControlRCSAPageContent() {
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [cosoData, setCosoData] = useState<any>(null);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
-    const [periodFilter, setPeriodFilter] = useState<string[]>([]);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [verifyTarget, setVerifyTarget] = useState<SelfAssessmentRow | null>(null);
 
@@ -149,17 +145,10 @@ function ControlRCSAPageContent() {
         };
     });
 
-    const filteredAssessments = normalizedRows.filter((a) => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        const matchesSearch = !q ||
-            (a.department || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            (a.period || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            (a.codeDisplay || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            (a.controlTitle || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            (a.verifierName || '').toLocaleLowerCase('tr-TR').includes(q);
-        const matchesStatus = statusFilter.length === 0 || statusFilter.includes(a.statusLabel);
-        const matchesPeriod = periodFilter.length === 0 || periodFilter.includes(a.period);
-        return matchesSearch && matchesStatus && matchesPeriod;
+    const liste = useListe(normalizedRows, {
+        ara: { kontrolKodu: a => a.codeDisplay, kontrol: a => a.controlTitle, birim: a => a.department },
+        suzgec: { durum: { deger: a => a.statusLabel }, donem: { deger: a => a.period } },
+        yenile: () => loadData(),
     });
 
     const approvedCount = normalizedRows.filter((a) => a.statusLabel === 'Onaylandı').length;
@@ -213,18 +202,16 @@ function ControlRCSAPageContent() {
                 <>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard
-                    title="Toplam RCSA Kaydı"
+                    title="Toplam Öz Değerlendirme"
                     value={normalizedRows.length}
                     icon={FileCheck}
-                    active={statusFilter.length === 0}
-                    onClick={() => setStatusFilter([])}
+                    {...liste.kart('durum', [])}
                 />
                 <StatCard
                     title="Doğrulama Oranı"
                     value={`%${completionPct}`}
                     icon={CheckCircle2}
-                    active={statusFilter.length === 1 && statusFilter[0] === 'Onaylandı'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Onaylandı' ? [] : ['Onaylandı'])}
+                    {...liste.kart('durum', ['Onaylandı'])}
                 />
                 <StatCard title="Ortalama Etkinlik Skoru" value={`%${avgScore}`} icon={ShieldCheck} />
                 <StatCard
@@ -232,26 +219,12 @@ function ControlRCSAPageContent() {
                     value={pendingCount}
                     icon={Clock}
                     tone="warning"
-                    active={statusFilter.length === 1 && statusFilter[0] === 'Doğrulama Bekliyor'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Doğrulama Bekliyor' ? [] : ['Doğrulama Bekliyor'])}
+                    {...liste.kart('durum', ['Doğrulama Bekliyor'])}
                 />
             </div>
 
             <PageToolbar
-                searchPlaceholder="Birim, kontrol kodu veya dönem ile ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
-                filters={
-                    <DataFilterPanel
-                        data={normalizedRows}
-                        onClear={() => { setStatusFilter([]); setPeriodFilter([]); setSearchTerm(''); }}
-                        fields={[
-                            { id: 'statusLabel', label: 'Durum', accessor: 'statusLabel', value: statusFilter, onChange: setStatusFilter },
-                            { id: 'period', label: 'Dönem', accessor: 'period', value: periodFilter, onChange: setPeriodFilter },
-                        ]}
-                    />
-                }
+                cubuk={liste.cubuk}
                 rightActions={
                     <Button
                         yetki="CONTROL:CREATE"
@@ -264,38 +237,33 @@ function ControlRCSAPageContent() {
                 }
             />
 
-            {loading ? (
-                <LoadingState message="Birim öz değerlendirmeleri yükleniyor..." />
-            ) : (
-                <DataTable
-                    columns={[
-                        { key: 'codeDisplay', header: 'Kontrol Kodu', width: '140px', render: (item: any) => <CodeBadge code={item.codeDisplay}/> },
-                        { key: 'controlTitle', header: 'Kontrol & Birim', sortable: true, render: (item: any) => (
-                            <div>
-                                <div className="font-semibold text-slate-900 text-xs">{item.controlTitle}</div>
-                                <div className="mt-1"><UnitBadge name={item.department} /></div>
-                            </div>
-                        ) },
-                        { key: 'period', header: 'Dönem', width: '120px' },
-                        { key: 'selfRating', header: 'Birim Beyanı', width: '140px', render: (item: any) => <StatusBadge value={item.selfRating} type="status" /> },
-                        { key: 'verifierName', header: 'Doğrulayan', width: '160px', render: (item: any) => <span className="text-xs font-medium text-slate-700">{item.verifierName || '-'}</span> },
-                        { key: 'statusLabel', header: 'Doğrulama Durumu', width: '165px', render: (item: any) => <StatusBadge value={item.statusLabel} type="status" /> },
-                        { key: 'verifiedAt', header: 'Tarih', type: 'date', width: '130px', render: (item: any) => <span className="text-xs text-slate-600 tabular-nums">{formatDate(item.verifiedAt || item.created_at)}</span> },
-                        { key: 'actions', header: 'İşlemler', width: '90px', align: 'right', render: (item: any) => (
-                            <TableActions items={[
-                                { islem: item.statusLabel === 'Onaylandı' ? 'incele' : 'dogrula', onClick: () => setVerifyTarget(item) },
-                            ]} />
-                        ) },
-                    ]}
-                    data={filteredAssessments}
-                    searchTerm={searchTerm}
-                    hasActiveFilters={statusFilter.length > 0 || periodFilter.length > 0}
-                    onClearFilters={() => { setStatusFilter([]); setPeriodFilter([]); setSearchTerm(''); }}
-                    rowKey="id"
-                    paginated
-                    itemsPerPage={10}
-                />
-            )}
+            <DataTable
+                loading={loading}
+                data={liste.satirlar}
+                columns={[
+                    { key: 'codeDisplay', header: 'Kontrol Kodu', width: '140px', render: (item: any) => <CodeBadge code={item.codeDisplay}/> },
+                    { key: 'controlTitle', header: 'Kontrol & Birim', sortable: true, render: (item: any) => (
+                        <div>
+                            <div className="font-semibold text-slate-900 text-xs">{item.controlTitle}</div>
+                            <div className="mt-1"><UnitBadge name={item.department} /></div>
+                        </div>
+                    ) },
+                    { key: 'period', header: 'Dönem', width: '120px' },
+                    { key: 'selfRating', header: 'Birim Beyanı', width: '140px', render: (item: any) => <StatusBadge value={item.selfRating} type="status" /> },
+                    { key: 'verifierName', header: 'Doğrulayan', width: '160px', render: (item: any) => <span className="text-xs font-medium text-slate-700">{item.verifierName || '-'}</span> },
+                    { key: 'statusLabel', header: 'Doğrulama Durumu', width: '165px', render: (item: any) => <StatusBadge value={item.statusLabel} type="status" /> },
+                    { key: 'verifiedAt', header: 'Tarih', type: 'date', width: '130px', render: (item: any) => <span className="text-xs text-slate-600 tabular-nums">{formatDate(item.verifiedAt || item.created_at)}</span> },
+                    { key: 'actions', header: 'İşlemler', width: '90px', align: 'right', render: (item: any) => (
+                        <TableActions items={[
+                            { islem: item.statusLabel === 'Onaylandı' ? 'incele' : 'dogrula', onClick: () => setVerifyTarget(item) },
+                        ]} />
+                    ) },
+                ]}
+                rowKey="id"
+                paginated
+                itemsPerPage={10}
+                {...liste.tablo}
+            />
                 </>
             )}
 

@@ -14,9 +14,10 @@ import DataTable from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
 import EmptyState from '@/components/ui/EmptyState';
 import PageToolbar from '@/components/ui/PageToolbar';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import type { ProfileModuleKey, ProfileWorkspaceData } from '@/lib/profile-api';
+import useListe from '@/hooks/useListe';
+import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 
 const MODULE_LABELS: Record<
     ProfileModuleKey,
@@ -315,60 +316,24 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
 
 export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData }) {
     const router = useRouter();
-    const [search, setSearch] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const labels = MODULE_LABELS[workspace.module];
 
-    const filteredTasks = useMemo(() => {
-        const q = search.trim().toLocaleLowerCase('tr-TR');
-        return workspace.moduleData.tasks.filter((t: any) => {
-            if (statusFilter.length > 0 && !statusFilter.includes(t.status)) return false;
-            if (!q) return true;
-            return `${t.code || ''} ${t.title || ''} ${t.department || ''} ${t.status || ''} ${t.type || ''} ${t.myRole || ''}`
-                .toLocaleLowerCase('tr-TR')
-                .includes(q);
-        });
-    }, [workspace.moduleData.tasks, search, statusFilter]);
-
-    const clearFilters = () => {
-        setSearch('');
-        setStatusFilter([]);
-    };
+    const liste = useListe(workspace.moduleData.tasks as any[], {
+        ara: { kayitNo: g => g.code, baslik: g => g.title, birim: g => g.department },
+        suzgec: { tur: { deger: g => g.type }, durum: { deger: g => g.status } },
+    });
 
     return (
         <div className="space-y-5">
-            <PageToolbar
-                searchPlaceholder="Kod, görev, birim veya durum ara..."
-                searchValue={search}
-                onSearchChange={setSearch}
-                filters={
-                    <DataFilterPanel
-                        data={workspace.moduleData.tasks}
-                        onClear={clearFilters}
-                        fields={[
-                            {
-                                id: 'status',
-                                label: 'Durum',
-                                accessor: 'status',
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                            },
-                        ]}
-                    />
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
             <DataTable
+                data={liste.satirlar}
                 title={labels.tasksTitle}
                 description={labels.tasksSubtitle}
                 icon={Briefcase}
-                data={filteredTasks}
                 rowKey={(r: any) => r.id}
-                emptyTitle="Üzerinize atanmış görev kaydı bulunmuyor."
-                emptyDescription="Size atanmış yeni görevler burada listelenecektir."
-                searchTerm={search}
-                hasActiveFilters={Boolean(search.trim() || statusFilter.length > 0)}
-                onClearFilters={clearFilters}
+                emptyTitle="Üzerinize atanmış görev yok"
                 paginated
                 itemsPerPage={10}
                 columns={[
@@ -402,6 +367,7 @@ export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData
                         ),
                     },
                 ]}
+                {...liste.tablo}
             />
 
             {/* Audit özel: Çalışma Kağıtlarım */}
@@ -443,70 +409,24 @@ export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData
 
 export function ProfileTrackingTab({ workspace }: { workspace: ProfileWorkspaceData }) {
     const router = useRouter();
-    const [search, setSearch] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
-    const [riskFilter, setRiskFilter] = useState<string[]>([]);
     const labels = MODULE_LABELS[workspace.module];
 
-    const filteredFindings = useMemo(() => {
-        const q = search.trim().toLocaleLowerCase('tr-TR');
-        return workspace.moduleData.findings.filter((f: any) => {
-            if (statusFilter.length > 0 && !statusFilter.includes(f.status)) return false;
-            if (riskFilter.length > 0 && !riskFilter.includes(f.risk || 'Orta')) return false;
-            if (!q) return true;
-            return `${f.code || ''} ${f.title || ''} ${f.auditTitle || ''} ${f.department || ''} ${f.status || ''} ${f.risk || ''}`
-                .toLocaleLowerCase('tr-TR')
-                .includes(q);
-        });
-    }, [workspace.moduleData.findings, search, statusFilter, riskFilter]);
-
-    const clearFilters = () => {
-        setSearch('');
-        setStatusFilter([]);
-        setRiskFilter([]);
-    };
+    const liste = useListe(workspace.moduleData.findings as any[], {
+        ara: { kayitNo: b => b.code, baslik: b => b.title, denetim: b => b.auditTitle, birim: b => b.department },
+        suzgec: { riskSeviyesi: { deger: b => b.risk, secenekler: secenekler(RISK_DUZEYLERI) }, durum: { deger: b => b.status } },
+    });
 
     return (
         <div className="space-y-5">
-            <PageToolbar
-                searchPlaceholder="Kod, başlık, birim veya risk ara..."
-                searchValue={search}
-                onSearchChange={setSearch}
-                filters={
-                    <DataFilterPanel
-                        data={workspace.moduleData.findings}
-                        onClear={clearFilters}
-                        fields={[
-                            {
-                                id: 'risk',
-                                label: 'Risk Düzeyi',
-                                accessor: (f: any) => f.risk || 'Orta',
-                                value: riskFilter,
-                                onChange: setRiskFilter,
-                            },
-                            {
-                                id: 'status',
-                                label: 'Durum',
-                                accessor: 'status',
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                            },
-                        ]}
-                    />
-                }
-            />
+            <PageToolbar cubuk={liste.cubuk} />
 
             <DataTable
+                data={liste.satirlar}
                 title={labels.findingsTitle}
                 description={labels.findingsSubtitle}
                 icon={AlertTriangle}
-                data={filteredFindings}
                 rowKey={(r: any) => r.id}
-                emptyTitle="Sorumluluğunuzda kayıt bulunmuyor."
-                emptyDescription="Üzerinize atanan kayıtlar burada listelenecektir."
-                searchTerm={search}
-                hasActiveFilters={Boolean(search.trim() || statusFilter.length > 0 || riskFilter.length > 0)}
-                onClearFilters={clearFilters}
+                emptyTitle="Sorumluluğunuzda kayıt yok"
                 paginated
                 itemsPerPage={10}
                 columns={[
@@ -536,6 +456,7 @@ export function ProfileTrackingTab({ workspace }: { workspace: ProfileWorkspaceD
                         ),
                     },
                 ]}
+                {...liste.tablo}
             />
 
             {workspace.module === 'audit' && (workspace.moduleData.actions?.length || 0) > 0 && (

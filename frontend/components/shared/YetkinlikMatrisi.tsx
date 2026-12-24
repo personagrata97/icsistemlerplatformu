@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Award, Download, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable, { type Column } from '@/components/ui/DataTable';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -25,6 +24,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { exportRecordsToExcel } from '@/lib/export-utils';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import type { YetkiKodu } from '@/lib/permission-codes';
+import useListe from '@/hooks/useListe';
 
 const DUZEYLER = ['Başlangıç', 'Temel', 'Orta', 'İleri', 'Uzman'].map((ad, i) => ({ value: String(i), label: `${i} - ${ad}` }));
 
@@ -40,8 +40,6 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
     const [alanlar, setAlanlar] = useState<YetkinlikAlani[]>([]);
     const [ekip, setEkip] = useState<PersonelYetkinligi[]>([]);
     const [yukleniyor, setYukleniyor] = useState(true);
-    const [arama, setArama] = useState('');
-    const [unvan, setUnvan] = useState<string[]>([]);
     const [secili, setSecili] = useState<PersonelYetkinligi | null>(null);
     const [gecmisi, setGecmisi] = useState<PersonelYetkinligi | null>(null);
 
@@ -58,11 +56,12 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
     }, [modul, showToast]);
     useEffect(() => { oku(); }, [oku]);
 
-    const gorunen = useMemo(() => {
-        const aranan = arama.trim().toLocaleLowerCase('tr-TR');
-        return ekip.filter(p => (!unvan.length || unvan.includes(p.title ?? '')) && [p.displayName, p.registerNumber ?? ''].some(m => m.toLocaleLowerCase('tr-TR').includes(aranan)));
-    }, [ekip, unvan, arama]);
-    const temizle = () => { setArama(''); setUnvan([]); };
+    const liste = useListe(ekip, {
+        ara: { adSoyad: p => p.displayName, sicilNo: p => p.registerNumber },
+        suzgec: { unvan: { deger: p => p.title } },
+        yenile: oku,
+    });
+    const gorunen = liste.satirlar;
 
     const disaAktar = () => exportRecordsToExcel(gorunen.map(p => ({
         'Sicil No': p.registerNumber ?? '', 'Ad Soyad': p.displayName, 'Ünvan': p.title ?? '',
@@ -81,9 +80,8 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
                 <StatCard title="Geliştirilecek Alan" value={siralama[0]?.ad ?? '-'} icon={TrendingDown} tone="warning" infoTooltip="Ekip ortalaması en düşük olan yetkinlik" />
             </div>}
 
-            <PageToolbar onRefresh={oku}
-                searchPlaceholder="Ad ya da sicil no ara..." searchValue={arama} onSearchChange={setArama}
-                filters={<DataFilterPanel data={ekip} onClear={temizle} fields={[{ id: 'unvan', label: 'Ünvan', accessor: 'title', value: unvan, onChange: setUnvan }]} />}
+            <PageToolbar
+                cubuk={liste.cubuk}
                 rightActions={
                     <>
                         {yonetici && <Button variant="secondary" leftIcon={<Download size={16} />} disabled={!gorunen.length} onClick={disaAktar}>Excel İndir</Button>}
@@ -91,8 +89,7 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
                 }
             />
 
-            <DataTable<PersonelYetkinligi>
-                data={gorunen} rowKey="id" loading={yukleniyor} paginated itemsPerPage={20} itemUnit="kişi"
+            <DataTable<PersonelYetkinligi> data={liste.satirlar} rowKey="id" loading={yukleniyor} paginated itemsPerPage={20} itemUnit="kişi"
                 columns={[
                     { key: 'displayName', header: 'Personel', grow: true, align: 'left', sortable: true, render: p => <PersonCell name={p.displayName} title={p.title ?? undefined} /> },
                     ...alanlar.map((y): Column<PersonelYetkinligi> => ({
@@ -108,8 +105,7 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
                             ]} />
                         ),
                     },
-                ]}
-                hasActiveFilters={!!arama || !!unvan.length} onClearFilters={temizle} emptyIcon={Users} emptyTitle="Personel bulunamadı"
+                ]} emptyIcon={Users} emptyTitle="Personel yok" {...liste.tablo}
             />
 
             {gecmisi && <GecmisPenceresi modul={modul} alanlar={alanlar} kisi={gecmisi} onClose={() => setGecmisi(null)} />}

@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { FileText, CheckCircle, AlertTriangle, FileBarChart, Shield, Activity, Layers } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import StatCard from '@/components/ui/StatCard';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import ReportGenerationModal from '@/components/audit/ReportGenerationModal';
@@ -14,6 +13,7 @@ import Button from '@/components/ui/Button';
 import PageToolbar from '@/components/ui/PageToolbar';
 import PartialCopyModal from '@/components/audit/PartialCopyModal';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
 
 interface ReportStats {
     totalAudits: number;
@@ -37,16 +37,8 @@ function ReportsPageContent() {
         avgDuration: 0
     });
     const [generatedReports, setGeneratedReports] = useState<any[]>([]);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [typeFilter, setTypeFilter] = useState<string[]>([]);
-    const [periodFilter, setPeriodFilter] = useState<string[]>([]);
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
     const [isPartialModalOpen, setIsPartialModalOpen] = useState(false);
-    const [sortColumn, setSortColumn] = useState<string>('generatedAt');
-    const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-    const [page, setPage] = useState(1);
-    const [totalItems, setTotalItems] = useState(0);
-    const itemsPerPage = 10;
 
     const REPORT_TYPE_LABELS: Record<string, string> = {
         'Faaliyet Raporu': 'Faaliyet Raporu',
@@ -80,32 +72,26 @@ function ReportsPageContent() {
         return translated.replace(/Raporu\s+Raporu/gi, 'Raporu');
     };
 
-    const handleSort = (columnKey: string) => {
-        if (sortColumn === columnKey) {
-            setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
-        } else {
-            setSortColumn(columnKey);
-            setSortDirection('asc');
-        }
-    };
-
-
+    const liste = useListe(generatedReports, {
+        ara: { rapor: r => translateTitle(r.title ?? ''), raporTuru: r => REPORT_TYPE_LABELS[r.type] || r.type, hazirlayan: r => r.generatedBy },
+        suzgec: { raporTuru: { deger: r => REPORT_TYPE_LABELS[r.type] || r.type }, donem: { deger: r => r.period } },
+        yenile: () => loadData(),
+    });
 
     useEffect(() => {
         loadData();
-    }, [page]);
+    }, []);
 
     const loadData = async () => {
         setLoading(true);
         try {
             const [reports, statsData] = await Promise.all([
-                auditApi.getGeneratedReports({ page, pageSize: itemsPerPage }),
+                auditApi.getGeneratedReports({ page: 1, pageSize: 1000 }),
                 auditApi.getExecutiveStats()
             ]);
 
             const items = reports?.items || (Array.isArray(reports) ? reports : []);
             setGeneratedReports(items);
-            setTotalItems(reports?.total ?? items.length);
 
             setStats({
                 totalAudits: statsData.totalAudits || 0,
@@ -120,7 +106,6 @@ function ReportsPageContent() {
             console.error('Rapor verisi yükleme hatası:', error);
             showToast(getUserErrorMessage(error, 'Veriler yüklenirken hata oluştu'), 'error');
             setGeneratedReports([]);
-            setTotalItems(0);
         } finally {
             setLoading(false);
         }
@@ -185,20 +170,7 @@ function ReportsPageContent() {
 
             {/* Standardized Toolbar */}
             <PageToolbar
-                searchPlaceholder="Rapor ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                filters={
-                    <DataFilterPanel
-                        data={generatedReports}
-                        onClear={() => { setTypeFilter([]); setPeriodFilter([]); setSearchTerm(''); }}
-                        fields={[
-                            { id: 'type', label: 'Rapor Türü', accessor: 'type', labelMap: REPORT_TYPE_LABELS, value: typeFilter, onChange: setTypeFilter },
-                            { id: 'period', label: 'Dönem', accessor: 'period', value: periodFilter, onChange: setPeriodFilter },
-                        ]}
-                    />
-                }
-                onRefresh={loadData}
+                cubuk={liste.cubuk}
                 showAddButton={true}
                 onAddClick={() => setIsGenerateModalOpen(true)}
                 addButtonText="Yeni Rapor"
@@ -216,6 +188,7 @@ function ReportsPageContent() {
 
             {/* Generated Reports History Table - Standardized */}
             <DataTable
+                data={liste.satirlar}
                 columns={[
                     {
                         key: 'title',
@@ -250,7 +223,7 @@ function ReportsPageContent() {
                     },
                     {
                         key: 'generatedBy',
-                        header: 'Oluşturan',
+                        header: 'Hazırlayan',
                         type: 'user'
                     },
                     {
@@ -283,33 +256,12 @@ function ReportsPageContent() {
                         )
                     }
                 ]}
-                data={generatedReports.filter((item: any) => {
-                    const q = searchTerm.toLocaleLowerCase('tr-TR');
-                    const matchesSearch = !q ||
-                        (item.title && translateTitle(item.title).toLocaleLowerCase('tr-TR').includes(q)) ||
-                        (item.type && (REPORT_TYPE_LABELS[item.type] || item.type).toLocaleLowerCase('tr-TR').includes(q)) ||
-                        (item.generatedBy && item.generatedBy.toLocaleLowerCase('tr-TR').includes(q));
-                    const matchesType = typeFilter.length === 0 || typeFilter.includes(item.type || '');
-                    const matchesPeriod = periodFilter.length === 0 || periodFilter.includes(item.period || '');
-                    return matchesSearch && matchesType && matchesPeriod;
-                })}
                 loading={loading}
-                searchTerm={searchTerm}
-                hasActiveFilters={typeFilter.length > 0 || periodFilter.length > 0}
-                onClearFilters={() => { setTypeFilter([]); setPeriodFilter([]); setSearchTerm(''); }}
                 rowKey="id"
                 paginated={true}
-                manualPagination={true}
-                currentPage={page}
-                totalItems={totalItems}
-                onPageChange={setPage}
-                itemsPerPage={itemsPerPage}
-                sortColumn={sortColumn}
-                sortDirection={sortDirection}
-                onSort={handleSort}
                 emptyIcon={FileText}
-                emptyTitle="Henüz Rapor Yok"
-                emptyDescription="Sistemde henüz oluşturulmuş bir rapor kaydı bulunmuyor."
+                emptyTitle="Rapor yok"
+                {...liste.tablo}
             />
 
             <ReportGenerationModal

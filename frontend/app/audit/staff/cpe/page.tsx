@@ -14,7 +14,6 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import TableActions from '@/components/ui/TableActions';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import EmptyState from '@/components/ui/EmptyState';
 import { formatDate, getPhotoUrl } from '@/lib/audit-utils';
 import { useAuth } from '@/context/AuthContext';
@@ -23,6 +22,8 @@ import { Lock } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
 import PageTabs from '@/components/shared/PageTabs';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
+import { secenekler } from '@/lib/alanlar';
 
 const normalizeName = (name: string) => {
     return name.toLowerCase()
@@ -55,14 +56,9 @@ function CpePageContent() {
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState<any[]>([]);
-    const [searchTerm, setSearchTerm] = useState('');
     
-    // Filters
     const currentYear = new Date().getFullYear();
     const [selectedYear, setSelectedYear] = useState(currentYear.toString());
-    const [selectedTitleFilter, setSelectedTitleFilter] = useState<string[]>([]);
-    const [selectedStaffFilter, setSelectedStaffFilter] = useState<string[]>([]);
-    const [cpeFilterMode, setCpeFilterMode] = useState<string>('');
     
     const yearOptions = Array.from({ length: 3 }, (_, i) => ({
         value: (currentYear - i).toString(),
@@ -94,26 +90,14 @@ function CpePageContent() {
     const avgCpe = stats.length > 0 ? (totalCpe / stats.length).toFixed(1) : '0';
     const activeStaffCount = stats.length;
 
-    // Arama ve Filtreleme İşlemi
-    const filteredStats = stats.filter(row => {
-        const matchesSearch = (row.name || '').toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-            (row.title || '').toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR'));
-        
-        if (!matchesSearch) return false;
-
-        if (selectedTitleFilter.length > 0) {
-            if (!row.title || !selectedTitleFilter.includes(row.title)) return false;
-        }
-
-        if (selectedStaffFilter.length > 0 && !selectedStaffFilter.includes(row.id)) return false;
-
-        if (cpeFilterMode === 'above_avg') {
-            if (row.totalHours < parseFloat(avgCpe)) return false;
-        } else if (cpeFilterMode === 'below_target') {
-            if (row.totalHours >= 40) return false;
-        }
-        
-        return true;
+    const liste = useListe(stats, {
+        ara: { adSoyad: k => k.name, unvan: k => k.title },
+        suzgec: {
+            personel: { deger: k => k.id, secenekler: stats.map(k => ({ value: String(k.id), label: k.name })) },
+            unvan: { deger: k => k.title },
+            egitimDurumu: { deger: k => [k.totalHours < 40 ? 'Hedefin Altında' : 'Hedefe Ulaşan', ...(k.totalHours >= parseFloat(avgCpe) ? ['Ortalamanın Üzerinde'] : [])], secenekler: secenekler(['Hedefin Altında', 'Hedefe Ulaşan', 'Ortalamanın Üzerinde']) },
+        },
+        yenile: () => loadData(),
     });
 
     const belowTargetCount = stats.filter(s => s.totalHours < 40).length;
@@ -216,41 +200,36 @@ function CpePageContent() {
                     title="Toplam Mesleki Eğitim Süresi"
                     value={`${totalCpe} Saat`} icon={BookOpen}
                     subtext={`${selectedYear} Yılı Geneli`}
-                    active={!cpeFilterMode}
-                    onClick={() => setCpeFilterMode('')}
+                    {...liste.kart('egitimDurumu', [])}
                 />
 
                 <StatCard
                     title="Kişi Başı Ortalama"
                     value={`${avgCpe} Saat`} icon={BarChart3}
                     subtext="Kurum Ortalaması"
-                    active={cpeFilterMode === 'above_avg'}
-                    onClick={() => setCpeFilterMode(prev => prev === 'above_avg' ? '' : 'above_avg')}
+                    {...liste.kart('egitimDurumu', ['Ortalamanın Üzerinde'])}
                 />
 
                 <StatCard
                     title="Değerlendirilen Personel"
                     value={`${activeStaffCount} Kişi`} icon={Users}
                     subtext="Aktif Kadro"
-                    onClick={() => setCpeFilterMode('')}
                 />
             </div>
 
             {canManage && belowTargetCount > 0 && (
                 <Alert
                     variant="warning" title={`${belowTargetCount} kişi yıllık 40 saatlik eğitim hedefinin altında`}
-                    action={<Button variant="secondary" size="sm" onClick={() => setCpeFilterMode('below_target')}>Listele</Button>}
+                    action={<Button variant="secondary" size="sm" onClick={() => liste.suz('egitimDurumu', ['Hedefin Altında'])}>Listele</Button>}
                 />
             )}
 
             <PageToolbar
-                searchPlaceholder="Personel veya ünvan ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
+                cubuk={liste.cubuk}
+                leftActions={<div className="w-40"><CustomSelect options={yearOptions} value={selectedYear} onChange={val => setSelectedYear(val as string)} /></div>}
                 showExportButton={true}
                 onExportClick={() => {
-                    const rows = filteredStats.map((s: any) => {
+                    const rows = liste.satirlar.map((s: any) => {
                         const visible = canManage || checkIsSelf(s);
                         return {
                             'Ad Soyad': s.name || '-',
@@ -263,83 +242,18 @@ function CpePageContent() {
                     });
                     auditApi.exportToExcel(rows, 'Eğitim ve CPE Raporu');
                 }}
-                filters={
-                    <DataFilterPanel
-                        data={stats}
-                        extraActiveCount={selectedYear !== currentYear.toString() ? 1 : 0}
-                        onClear={() => {
-                            setSelectedYear(currentYear.toString());
-                            setSelectedTitleFilter([]);
-                            setSelectedStaffFilter([]);
-                            setCpeFilterMode('');
-                            setSearchTerm('');
-                        }}
-                        fields={[
-                            {
-                                id: 'staff',
-                                label: 'Personel Filtresi',
-                                accessor: (s) => String(s.id),
-                                labelMap: Object.fromEntries(stats.map(s => [String(s.id), s.name])),
-                                placeholder: 'Personel seçin...',
-                                value: selectedStaffFilter,
-                                onChange: setSelectedStaffFilter,
-                            },
-                            {
-                                id: 'title',
-                                label: 'Ünvan',
-                                accessor: 'title',
-                                placeholder: 'Ünvan seçin...',
-                                value: selectedTitleFilter,
-                                onChange: setSelectedTitleFilter,
-                            },
-                            {
-                                id: 'cpeStatus',
-                                label: 'Eğitim Durumu',
-                                accessor: (row) => (row.totalHours < 40 ? 'below_target' : row.totalHours >= parseFloat(avgCpe) ? 'above_avg' : 'other'),
-                                baseOptions: [
-                                    { value: 'above_avg', label: 'Ortalama Üzeri' },
-                                    { value: 'below_target', label: 'Hedef Altı (<40 Saat)' },
-                                ],
-                                labelMap: {
-                                    above_avg: 'Ortalama Üzeri',
-                                    below_target: 'Hedef Altı (<40 Saat)',
-                                    other: 'Hedef Üstü',
-                                },
-                                isMulti: false,
-                                value: cpeFilterMode && cpeFilterMode !== 'all' ? [cpeFilterMode] : [],
-                                onChange: (val) => setCpeFilterMode(val[0] || ''),
-                            },
-                        ]}
-                        extraContent={
-                            <CustomSelect
-                                label="Rapor Yılı"
-                                options={yearOptions}
-                                value={selectedYear}
-                                onChange={(val) => setSelectedYear(val as string)}
-                            />
-                        }
-                    />
-                }
             />
 
             <DataTable
+                data={liste.satirlar}
                 columns={columns}
-                data={filteredStats}
                 loading={loading}
                 rowKey="id"
                 paginated={true}
                 itemsPerPage={15}
                 itemUnit="personel"
-                searchTerm={searchTerm}
-                hasActiveFilters={Boolean(selectedYear !== currentYear.toString() || selectedTitleFilter.length > 0 || selectedStaffFilter.length > 0 || (cpeFilterMode && cpeFilterMode !== 'all'))}
-                onClearFilters={() => {
-                    setSearchTerm('');
-                    setCpeFilterMode('');
-                    setSelectedTitleFilter([]);
-                    setSelectedStaffFilter([]);
-                    setSelectedYear(currentYear.toString());
-                }}
                 className="mt-4 shadow-sm border border-slate-100"
+                {...liste.tablo}
             />
 
             {/* Detay Modalı */}

@@ -2,7 +2,6 @@
 import { dosyaIndir } from '@/lib/dosya-indir';
 import { formatDate } from '@/lib/format-utils';
 import UnitBadge from '@/components/ui/UnitBadge';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import React, { useState, useEffect, useCallback } from 'react';
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -19,7 +18,6 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import DateDisplay from '@/components/ui/DateDisplay';
 import CustomSelect from '@/components/ui/CustomSelect';
 import TableActions from '@/components/ui/TableActions';
-import LoadingState from '@/components/ui/LoadingState';
 import { FileBarChart, CheckCircle2, Download, FileText } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
@@ -28,6 +26,7 @@ import { API_BASE_URL } from '@/lib/config';
 import { controlApi } from '@/lib/control-api';
 import { sanitizeTurkishFileName } from '@/lib/export-utils';
 import { istek } from '@/lib/http';
+import useListe from '@/hooks/useListe';
 
 interface ControlReportItem {
     id: string;
@@ -83,9 +82,6 @@ function ControlReportsPageContent() {
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
-    const [unitFilter, setUnitFilter] = useState<string[]>([]);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [selectedReport, setSelectedReport] = useState<ControlReportItem | null>(null);
     const [confirmDeleteReport, setConfirmDeleteReport] = useState<ControlReportItem | null>(null);
@@ -244,15 +240,10 @@ function ControlReportsPageContent() {
         }
     };
 
-    const filteredReports = reportsList.filter((r) => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        const matchesSearch = !q ||
-            r.ad.toLocaleLowerCase('tr-TR').includes(q) ||
-            r.code.toLocaleLowerCase('tr-TR').includes(q) ||
-            r.birim.toLocaleLowerCase('tr-TR').includes(q);
-        const matchesStatus = statusFilter.length === 0 || statusFilter.includes(r.durum);
-        const matchesUnit = unitFilter.length === 0 || unitFilter.includes(r.birim);
-        return matchesSearch && matchesStatus && matchesUnit;
+    const liste = useListe(reportsList, {
+        ara: { raporNo: r => r.code, rapor: r => r.ad, birim: r => r.birim },
+        suzgec: { durum: { deger: r => r.durum }, birim: { deger: r => r.birim } },
+        yenile: () => loadReports(),
     });
 
     return (
@@ -264,12 +255,7 @@ function ControlReportsPageContent() {
                     icon={FileBarChart}
                     tone="success"
                     subtext="Onaylanan ve Kurula sunulan raporlar"
-                    active={statusFilter.length === 2 && statusFilter.includes('ONAYLANDI') && statusFilter.includes('KURULA SUNULDU')}
-                    onClick={() => setStatusFilter(
-                        statusFilter.length === 2 && statusFilter.includes('ONAYLANDI') && statusFilter.includes('KURULA SUNULDU')
-                            ? []
-                            : ['ONAYLANDI', 'KURULA SUNULDU']
-                    )}
+                    {...liste.kart('durum', ['ONAYLANDI', 'KURULA SUNULDU'])}
                 />
                 <StatCard
                     title="Hazırlanan Taslaklar"
@@ -277,91 +263,71 @@ function ControlReportsPageContent() {
                     icon={CheckCircle2}
                     tone="neutral"
                     subtext="İnceleme aşamasındaki raporlar"
-                    active={statusFilter.length === 1 && statusFilter[0] === 'TASLAK'}
-                    onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'TASLAK' ? [] : ['TASLAK'])}
+                    {...liste.kart('durum', ['TASLAK'])}
                 />
                 <StatCard
                     title="Toplam Kontrol Raporu"
                     value={reportsList.length}
                     icon={Download}
                     subtext="Kayıtlı ve canlı rapor sayısı"
-                    active={statusFilter.length === 0}
-                    onClick={() => setStatusFilter([])}
+                    {...liste.kart('durum', [])}
                 />
             </div>
 
             <PageToolbar
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                searchPlaceholder="Rapor koduna veya başlığına göre ara..."
-                onRefresh={loadReports}
-                filters={
-                    <DataFilterPanel
-                        data={reportsList}
-                        onClear={() => { setStatusFilter([]); setUnitFilter([]); setSearchTerm(''); }}
-                        fields={[
-                            { id: 'durum', label: 'Durum', accessor: 'durum', value: statusFilter, onChange: setStatusFilter },
-                            { id: 'birim', label: 'İlgili Birim', accessor: 'birim', value: unitFilter, onChange: setUnitFilter },
-                        ]}
-                    />
-                }
+                cubuk={liste.cubuk}
                 showAddButton
                 addYetki="DOCUMENT:MANAGE"
                 onAddClick={() => setIsAddModalOpen(true)}
                 addButtonText="Yeni Rapor"
             />
 
-            {loading ? (
-                <LoadingState message="İç kontrol raporları yükleniyor..." />
-            ) : (
-                <DataTable
-                    searchTerm={searchTerm}
-                    hasActiveFilters={statusFilter.length > 0 || unitFilter.length > 0}
-                    onClearFilters={() => { setStatusFilter([]); setUnitFilter([]); setSearchTerm(''); }}
-                    columns={[
-                        { key: 'code', header: 'Rapor Kodu', sortable: true, render: (item) => <CodeBadge code={item.code}/> },
-                        { key: 'ad', header: 'Rapor Başlığı / Konusu', sortable: true, render: (item) => <span className="font-semibold text-slate-900 hover:text-emerald-700 cursor-pointer" onClick={() => setSelectedReport(item)}>{item.ad}</span> },
-                        { key: 'birim', header: 'İlgili Birim', sortable: true, render: (item) => <UnitBadge name={item.birim} /> },
-                        { key: 'tarih', header: 'Tarih', sortable: true, render: (item) => <DateDisplay value={item.tarih} /> },
-                        { key: 'durum', header: 'Durum', sortable: true, render: (item) => <StatusBadge value={item.durum} type="status" /> },
-                        {
-                            key: 'actions', header: 'İşlemler', align: 'right', render: (item) => (
-                                <TableActions items={[
-                                    { islem: 'incele', onClick: () => setSelectedReport(item) },
-                                    {
-                                        islem: 'pdfIndir', onClick: async () => {
-                                            await exportCorporateSummaryReportToPdf({
-                                                code: item.code,
-                                                title: item.ad,
-                                                unit: item.birim,
-                                                date: item.tarih,
-                                                status: item.durum,
-                                                author: item.yazar,
-                                                summary: item.icerik,
-                                                moduleName: 'İç Kontrol Değerlendirme Raporu',
-                                                departmentName: 'İç Kontrol ve Uyum Müdürlüğü',
-                                            });
-                                            showToast(`${item.ad} PDF olarak indirildi.`, 'success');
-                                        }
-                                    },
-                                    {
-                                        islem: 'wordIndir', onClick: () => {
-                                            downloadWordReport(item);
-                                            showToast(`${item.ad} Word (.doc) formatında indirildi.`, 'success');
-                                        }
-                                    },
-                                    { islem: 'komiteyeGonder', onClick: () => handleSendToCommittee(item) },
-                                    ...(item.isPersistedDoc ? [{ yetki: 'DOCUMENT:DELETE' as const, islem: 'sil' as const, onClick: () => setConfirmDeleteReport(item), }] : []),
-                                ]} />
-                            )
-                        }
-                    ]}
-                    data={filteredReports}
-                    rowKey="id"
-                    paginated
-                    itemsPerPage={10}
-                />
-            )}
+            <DataTable
+                loading={loading}
+                data={liste.satirlar}
+                columns={[
+                    { key: 'code', header: 'Rapor No', sortable: true, render: (item) => <CodeBadge code={item.code}/> },
+                    { key: 'ad', header: 'Rapor Başlığı / Konusu', sortable: true, render: (item) => <span className="font-semibold text-slate-900 hover:text-emerald-700 cursor-pointer" onClick={() => setSelectedReport(item)}>{item.ad}</span> },
+                    { key: 'birim', header: 'İlgili Birim', sortable: true, render: (item) => <UnitBadge name={item.birim} /> },
+                    { key: 'tarih', header: 'Tarih', sortable: true, render: (item) => <DateDisplay value={item.tarih} /> },
+                    { key: 'durum', header: 'Durum', sortable: true, render: (item) => <StatusBadge value={item.durum} type="status" /> },
+                    {
+                        key: 'actions', header: 'İşlemler', align: 'right', render: (item) => (
+                            <TableActions items={[
+                                { islem: 'incele', onClick: () => setSelectedReport(item) },
+                                {
+                                    islem: 'pdfIndir', onClick: async () => {
+                                        await exportCorporateSummaryReportToPdf({
+                                            code: item.code,
+                                            title: item.ad,
+                                            unit: item.birim,
+                                            date: item.tarih,
+                                            status: item.durum,
+                                            author: item.yazar,
+                                            summary: item.icerik,
+                                            moduleName: 'İç Kontrol Değerlendirme Raporu',
+                                            departmentName: 'İç Kontrol ve Uyum Müdürlüğü',
+                                        });
+                                        showToast(`${item.ad} PDF olarak indirildi.`, 'success');
+                                    }
+                                },
+                                {
+                                    islem: 'wordIndir', onClick: () => {
+                                        downloadWordReport(item);
+                                        showToast(`${item.ad} Word (.doc) formatında indirildi.`, 'success');
+                                    }
+                                },
+                                { islem: 'komiteyeGonder', onClick: () => handleSendToCommittee(item) },
+                                ...(item.isPersistedDoc ? [{ yetki: 'DOCUMENT:DELETE' as const, islem: 'sil' as const, onClick: () => setConfirmDeleteReport(item), }] : []),
+                            ]} />
+                        )
+                    }
+                ]}
+                rowKey="id"
+                paginated
+                itemsPerPage={10}
+                {...liste.tablo}
+            />
 
             {selectedReport && (
                 <Modal

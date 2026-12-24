@@ -4,6 +4,7 @@ import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { buildPaginatedResponse, parsePaginationParams } from '../common/pagination.util';
 import { PrismaService } from '../common/prisma.service';
 import { bosDegilseSayi } from './portfoy';
+import { aramaKosulu } from '../common/arama';
 
 /** Listede sıralanabilen sütunlar */
 const SIRALAMA: Record<string, (yon: Prisma.SortOrder) => Prisma.SozlesmeOrderByWithRelationInput> = {
@@ -22,11 +23,10 @@ export class SozlesmeController {
     @RequirePermissions('RISK:VIEW')
     async liste(@Query() q: { page?: number; pageSize?: number; ara?: string; durum?: string; gecikme?: string; sortBy?: string; sortDir?: 'asc' | 'desc' }) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(q);
-        const ara = String(q.ara ?? '').trim().slice(0, 100);
         const araliklar = liste(q.gecikme).map(g => (g === 'BILINMIYOR' ? { gecikme_gun: null } : GECIKME_ARALIGI[g] && { gecikme_gun: GECIKME_ARALIGI[g] })).filter(Boolean) as Prisma.SozlesmeWhereInput[];
         const suzgec: Prisma.SozlesmeWhereInput = {
             AND: [
-                ...(ara ? [{ OR: [{ sozlesme_id: { contains: ara } }, { musteri: { ad_soyad: { contains: ara } } }] }] : []),
+                aramaKosulu(String(q.ara ?? '').slice(0, 100), ['sozlesme_id', 'musteri.ad_soyad']),
                 ...(araliklar.length ? [{ OR: araliklar }] : []),
             ],
         };

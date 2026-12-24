@@ -8,7 +8,6 @@ import Tooltip from '@/components/ui/Tooltip';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { auditApi, AuditStaff, StaffExperience, StaffEducation, StaffTraining, StaffPromotion } from '@/lib/audit-api';
 import PageToolbar from '@/components/ui/PageToolbar';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import { formatDate, formatPhone } from '@/lib/audit-utils';
 import { useToast } from '@/components/Toast';
@@ -85,6 +84,8 @@ const getNestedDepartmentOptions = () => {
 
 import ResumeReasonModal from '@/components/shared/ResumeReasonModal';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import useListe from '@/hooks/useListe';
+import { gunu } from '@/lib/alanlar';
 
 function AuditStaffPageContent() {
     const router = useRouter();
@@ -93,7 +94,6 @@ function AuditStaffPageContent() {
     const { showToast } = useToast();
     const [staffList, setStaffList] = useState<AuditStaff[]>([]);
     const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingStaff, setEditingStaff] = useState<AuditStaff | null>(null);
     const isEditingSelf = Boolean(user && editingStaff && user.id === editingStaff.id);
@@ -159,14 +159,6 @@ function AuditStaffPageContent() {
         }
     };
 
-    // Filtre durumu
-    const [filters, setFilters] = useState({
-        title: [] as string[],
-        status: [] as string[],
-        hireYear: [] as string[],
-        certifications: [] as string[],
-        skills: [] as string[]
-    });
 
     // Silme onay durumları
     const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -1014,53 +1006,16 @@ function AuditStaffPageContent() {
         setIsModalOpen(true);
     };
 
-    const resetFilters = () => {
-        setFilters({ title: [], status: [], hireYear: [], certifications: [], skills: [] });
-        setSearchTerm('');
+    const adi = (p: AuditStaff) => String(p.name || [p.firstName, p.lastName].filter(Boolean).join(' '));
+    const sertifikalari = (p: AuditStaff): string[] => {
+        let ham = p.certifications as any;
+        if (typeof ham === 'string') { try { ham = ham.startsWith('[') ? JSON.parse(ham) : ham.split(','); } catch { ham = []; } }
+        return (Array.isArray(ham) ? ham : []).map((s: any) => String(typeof s === 'object' ? s?.value || s?.label || '' : s).trim()).filter(Boolean);
     };
-
-    // Dinamik filtre seçenekleri
-    const hireYears = Array.from(new Set(staffList.map(s => s.hireDate ? new Date(s.hireDate).getFullYear().toString() : '').filter(Boolean))).sort((a, b) => b.localeCompare(a));
-
-    // Filtreleme mantığı
-    const filteredStaff = staffList.filter(staff => {
-        // API 'name' dönerse ismi güvenli şekilde ayır
-        const firstName = String(staff.firstName || staff.name?.split(' ')[0] || '');
-        const lastName = String(staff.lastName || staff.name?.split(' ').slice(1).join(' ') || '');
-        const fullName = String(staff.name || `${firstName} ${lastName}`);
-
-        const matchesSearch =
-            fullName.toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-            (staff.title || '').toLocaleLowerCase('tr-TR').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-            (staff.employeeId || staff.registerNumber || '').includes(searchTerm);
-
-        const matchesTitle = filters.title.length === 0 || filters.title.includes(staff.title);
-        const matchesStatus = filters.status.length === 0 || filters.status.includes(staff.status);
-        
-        const staffHireYear = staff.hireDate ? new Date(staff.hireDate).getFullYear().toString() : '';
-        const matchesHireYear = filters.hireYear.length === 0 || filters.hireYear.includes(staffHireYear);
-
-        const certifications = staff.certifications as any;
-        const staffCerts = Array.isArray(certifications) 
-            ? certifications.map((c: any) => typeof c === 'object' ? c.value || c.label : c) 
-            : (typeof certifications === 'string' && certifications.trim() !== ''
-                ? (certifications.startsWith('[') 
-                    ? (() => { try { return JSON.parse(certifications).map((c:any) => typeof c === 'object' ? c.value || c.label : c); } catch { return []; } })()
-                    : certifications.split(',').map(c => c.trim()))
-                : []);
-        const matchesCerts = !filters.certifications || filters.certifications.length === 0 || filters.certifications.some(c => staffCerts.includes(c));
-
-        const skills = staff.skills as any;
-        const staffSkills = Array.isArray(skills) 
-            ? skills.map((c: any) => typeof c === 'object' ? c.value || c.label : c) 
-            : (typeof skills === 'string' && skills.trim() !== ''
-                ? (skills.startsWith('[') 
-                    ? (() => { try { return JSON.parse(skills).map((c:any) => typeof c === 'object' ? c.value || c.label : c); } catch { return []; } })()
-                    : skills.split(',').map(c => c.trim()))
-                : []);
-        const matchesSkills = !filters.skills || filters.skills.length === 0 || filters.skills.some(s => staffSkills.includes(s));
-
-        return matchesSearch && matchesTitle && matchesStatus && matchesHireYear && matchesCerts && matchesSkills;
+    const liste = useListe(staffList, {
+        ara: { adSoyad: adi, unvan: p => p.title, sicilNo: p => p.employeeId || p.registerNumber },
+        suzgec: { unvan: { deger: p => p.title }, sertifika: { deger: sertifikalari }, iseGirisYili: { deger: p => (p.hireDate ? gunu(p.hireDate).slice(0, 4) : null) }, durum: { deger: p => p.status } },
+        yenile: () => loadStaff(false),
     });
 
     const formatStaffForExport = (list: AuditStaff[]) => list.map((s) => {
@@ -1102,7 +1057,7 @@ function AuditStaffPageContent() {
     });
 
     const handleExport = () => {
-        auditApi.exportToExcel(formatStaffForExport(filteredStaff), 'Teftiş Kurulu Personel Listesi', 'Personel Listesi');
+        auditApi.exportToExcel(formatStaffForExport(liste.satirlar), 'Teftiş Kurulu Personel Listesi', 'Personel Listesi');
         showToast('Personel listesi dışa aktarıldı.', 'info');
     };
 
@@ -1119,10 +1074,7 @@ function AuditStaffPageContent() {
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
             <PageToolbar
-                searchPlaceholder="İsim, sicil, ünvan veya rol ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={() => loadStaff(false)}
+                cubuk={liste.cubuk}
                 showExportButton={true}
                 onExportClick={handleExport}
                 showAddButton={canManage}
@@ -1131,50 +1083,6 @@ function AuditStaffPageContent() {
                     setIsModalOpen(true);
                 }}
                 addButtonText="Yeni Personel"
-                filters={
-                    <DataFilterPanel
-                        data={staffList}
-                        onClear={() => { setFilters({ title: [], status: [], hireYear: [], certifications: [], skills: [] }); setSearchTerm(''); }}
-                        fields={[
-                            {
-                                id: 'title',
-                                label: 'Ünvan',
-                                accessor: 'title',
-                                value: filters.title,
-                                onChange: (val) => setFilters({ ...filters, title: val }),
-                            },
-                            {
-                                id: 'certifications',
-                                label: 'Sertifikalar',
-                                accessor: (s: any) => {
-                                    const certs = s.certifications;
-                                    if (Array.isArray(certs)) return certs.map((c: any) => typeof c === 'object' ? c.value || c.label : c);
-                                    if (typeof certs === 'string' && certs.trim()) {
-                                        if (certs.startsWith('[')) { try { return JSON.parse(certs).map((c: any) => typeof c === 'object' ? c.value || c.label : c); } catch { return []; } }
-                                        return certs.split(',').map((c: string) => c.trim());
-                                    }
-                                    return [];
-                                },
-                                value: filters.certifications,
-                                onChange: (val) => setFilters({ ...filters, certifications: val }),
-                            },
-                            {
-                                id: 'hireYear',
-                                label: 'İşe Giriş Yılı',
-                                accessor: (s: any) => (s.hireDate ? new Date(s.hireDate).getFullYear().toString() : ''),
-                                value: filters.hireYear,
-                                onChange: (val) => setFilters({ ...filters, hireYear: val }),
-                            },
-                            {
-                                id: 'status',
-                                label: 'Durum',
-                                accessor: 'status',
-                                value: filters.status,
-                                onChange: (val) => setFilters({ ...filters, status: val }),
-                            },
-                        ]}
-                    />
-                }
                 rightActions={
                     <div className="flex gap-2">
                         {canManage && (
@@ -1187,6 +1095,7 @@ function AuditStaffPageContent() {
             />
 
             <DataTable
+                data={liste.satirlar}
                 columns={[
                     {
                         key: 'name',
@@ -1267,22 +1176,16 @@ function AuditStaffPageContent() {
                         )
                     }
                 ]}
-                data={filteredStaff}
                 loading={loading}
                 rowKey="id"
                 paginated={true}
                 itemsPerPage={10}
                 itemUnit="personel"
                 emptyIcon={Users}
-                emptyTitle="Personel Kaydı Bulunamadı"
+                emptyTitle="Personel yok"
 
                 className="shadow-sm border border-slate-100"
-                searchTerm={searchTerm}
-                hasActiveFilters={Boolean(searchTerm.trim() !== '' || (filters.title || []).length > 0 || (filters.status || []).length > 0 || (filters.hireYear || []).length > 0 || (filters.certifications || []).length > 0 || (filters.skills || []).length > 0)}
-                onClearFilters={() => {
-                    setSearchTerm('');
-                    setFilters({ title: [], status: [], hireYear: [], certifications: [], skills: [] });
-                }}
+                {...liste.tablo}
             />
 
             <Modal
