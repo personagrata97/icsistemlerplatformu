@@ -1,16 +1,17 @@
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
+import KayitBaglantisi from '@/components/ui/KayitBaglantisi';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { acikBulguMu } from '@/lib/finding-status';
-import { CheckCircle, MessageSquare, AlertTriangle, FileText, Link2, UserPlus, ShieldCheck, ExternalLink, Send, History, Briefcase, User, Clock } from 'lucide-react';
+import { CheckCircle, MessageSquare, AlertTriangle, FileText, UserPlus, ShieldCheck, Send, History, Briefcase, User, Clock } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
@@ -39,8 +40,8 @@ interface EthicsReport {
     disciplinaryAction?: boolean;
     disciplinaryActionDetails?: string;
     linkedFindingId?: string;
-    linkedAuditId?: string;
-    linkedAudits?: { id: string; code?: string; title: string; }[];
+    linkedAudits?: { id: string; auditCode?: string; title: string }[];
+    linkedFinding?: { id: string; code?: string | null; title: string } | null;
     assigneeId?: string;
     assignee?: { displayName: string; title?: string };
     assigneeConflictDeclared?: boolean;
@@ -79,7 +80,6 @@ export default function ViewEthicsReportModal({
     onStatusChange,
     onRefresh
 }: ViewEthicsReportModalProps) {
-    const router = useRouter();
     const { showToast } = useToast();
     const { user, yetkili } = useAuth();
     const [activeTab, setActiveTab] = useState('details');
@@ -124,7 +124,6 @@ export default function ViewEthicsReportModal({
 
             // Initialize linked audits
             const initialLinkedIds: string[] = [];
-            if (report.linkedAuditId) initialLinkedIds.push(report.linkedAuditId);
             if (report.linkedAudits && report.linkedAudits.length > 0) {
                 report.linkedAudits.forEach(a => {
                     if (!initialLinkedIds.includes(a.id)) initialLinkedIds.push(a.id);
@@ -375,15 +374,6 @@ export default function ViewEthicsReportModal({
                     onChange={setActiveTab}
                 />
 
-                {/* Linked Finding Badge */}
-                {report.linkedFindingId && (
-                    <div className="flex justify-end -mt-2">
-                        <div className="bg-blue-50 text-blue-700 px-3 py-1 rounded-lg text-2xs font-bold border border-blue-100 flex items-center gap-1 animate-pulse">
-                            <Link2 size={12} /> Bulgusu Mevcut
-                        </div>
-                    </div>
-                )}
-
                 {/* Details Tab */}
                 {activeTab === 'details' && (
                     <>
@@ -527,65 +517,20 @@ export default function ViewEthicsReportModal({
                             </div>
                         )}
 
-                        {/* Linked Audits Display (Many-to-Many) */}
-                        {((report.linkedAudits && report.linkedAudits.length > 0) || report.linkedAuditId) && (
-                            <div className="mb-6 animate-in fade-in slide-in-from-left-4 duration-500">
-                                <div className="flex items-center gap-3 mb-3">
-                                    <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1 rounded-md">İlgili Denetimler ve Raporlar</span>
-                                    <div className="h-px bg-slate-100 flex-1"></div>
-                                </div>
-
-                                <div className="flex flex-col gap-3">
-                                    {/* Handle Array of Audits */}
-                                    {report.linkedAudits && report.linkedAudits.length > 0 ? (
-                                        report.linkedAudits.map(audit => (
-                                            <div
-                                                key={audit.id}
-                                                onClick={() => router.push(`/audit/audits/${audit.id}`)}
-                                                className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:border-primary/50 hover:shadow-sm transition-all group"
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <div className="p-2 bg-primary/10 text-primary rounded-lg group-hover:bg-primary group-hover:text-white transition-colors">
-                                                        <Briefcase size={16} />
-                                                    </div>
-                                                    <div>
-                                                        <span className="text-2xs font-bold text-slate-400 block">BAĞLI DENETİM</span>
-                                                        <span className="font-bold text-slate-900 text-sm">
-                                                            {audit.code || 'Kod Yok'} - {audit.title || 'Başlık Yok'}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-2 text-slate-500 font-medium text-xs bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-100 group-hover:text-primary group-hover:bg-primary/5 group-hover:border-primary/20 transition-all">
-                                                    Git <ExternalLink size={12} />
-                                                </div>
-                                            </div>
-                                        ))
-                                    ) : (
-                                        /* Fallback for Legacy Single Audit ID */
-                                        report.linkedAuditId && (
-                                            <div
-                                                onClick={() => router.push(`/audit/audits/${report.linkedAuditId}`)}
-                                                className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:border-primary/50 hover:shadow-sm transition-all group"
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <div className="p-2 bg-primary/10 text-primary rounded-lg group-hover:bg-primary group-hover:text-white transition-colors">
-                                                        <Briefcase size={16} />
-                                                    </div>
-                                                    <div>
-                                                        <span className="text-2xs font-bold text-slate-400 block">BAĞLI DENETİM (ESKİ)</span>
-                                                        <span className="font-bold text-slate-900 text-sm">
-                                                            {audits.find(a => a.id === report.linkedAuditId)?.title || 'Denetim Detayı'}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-2 text-slate-500 font-medium text-xs bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-100 group-hover:text-primary group-hover:bg-primary/5 group-hover:border-primary/20 transition-all">
-                                                    Git <ExternalLink size={12} />
-                                                </div>
-                                            </div>
-                                        )
-                                    )}
-                                </div>
-                            </div>
+                        {!!(activeReport.linkedAudits?.length || activeReport.linkedFinding) && (
+                            <DetailMetaGrid
+                                className="mb-6"
+                                items={[
+                                    ...(activeReport.linkedAudits?.length ? [{
+                                        label: 'Bağlı Denetimler', colSpan: 2 as const,
+                                        value: <div className="space-y-1.5">{activeReport.linkedAudits.map((a: any) => <KayitBaglantisi key={a.id} href={`/audit/audits/${a.id}`} kod={a.auditCode} ad={a.title} className="!flex" />)}</div>,
+                                    }] : []),
+                                    ...(activeReport.linkedFinding ? [{
+                                        label: 'Bağlı Bulgu', colSpan: 2 as const,
+                                        value: <KayitBaglantisi href={`/audit/findings/${activeReport.linkedFinding.id}`} kod={activeReport.linkedFinding.code} ad={activeReport.linkedFinding.title} />,
+                                    }] : []),
+                                ]}
+                            />
                         )}
                         <div className="mb-8">
                             <div className="flex items-center gap-3 mb-3">
@@ -596,33 +541,6 @@ export default function ViewEthicsReportModal({
                                 {report.description || 'Açıklama girilmemiş.'}
                             </div>
                         </div>
-
-                        {/* Linked Finding Display */}
-                        {report.linkedFindingId && (
-                            <div className="mb-6 animate-in fade-in slide-in-from-left-4 duration-500">
-                                <div className="flex items-center gap-3 mb-3">
-                                    <span className="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-md">İLGİLİ DENETİM BULGUSU</span>
-                                    <div className="h-px bg-slate-100 flex-1"></div>
-                                </div>
-                                <div
-                                    onClick={() => router.push(`/audit/findings?id=${report.linkedFindingId}`)}
-                                    className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all group"
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                                            <FileText size={16} />
-                                        </div>
-                                        <div>
-                                            <span className="text-2xs font-bold text-slate-400 block">BAĞLI BULGU</span>
-                                            <span className="font-bold text-slate-900 text-sm">Bulgu ID: {report.linkedFindingId}</span>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2 text-slate-500 font-medium text-xs bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-100 group-hover:text-blue-600 group-hover:bg-blue-50 group-hover:border-blue-200 transition-all">
-                                        Bulguya Git <ExternalLink size={12} />
-                                    </div>
-                                </div>
-                            </div>
-                        )}
 
                         {/* Disciplinary Details Display (If closed) */}
                         {report.status === 'Kapatıldı' && report.disciplinaryAction && (

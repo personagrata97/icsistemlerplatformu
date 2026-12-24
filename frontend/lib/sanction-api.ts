@@ -37,11 +37,6 @@ export const sanctionApi = {
     getParameters: () => cagir<TaramaAyari[]>('sanction/parameters', 'Tarama ayarları okunamadı.'),
     updateParameter: (kod: string, deger: string) => cagir(`sanction/parameters/${kod}`, 'Ayar kaydedilemedi.', 'POST', { deger }),
 
-    async getReports() {
-        const res = await istek(`${API_BASE_URL}/sanction/reports`);
-        return handleResponse(res, 'Yaptırım raporları alınamadı.');
-    },
-
     async getEDDRecords(params?: { page?: number; pageSize?: number }) {
         const query = new URLSearchParams();
         if (params?.page) query.append('page', String(params.page));

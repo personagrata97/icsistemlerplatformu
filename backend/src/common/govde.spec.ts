@@ -19,7 +19,7 @@ const denetimsiz = dosyalar(path.join(__dirname, '..')).flatMap(f => Object.valu
 
 /** Henüz sınıfla tanımlanmamış denetleyiciler; liste boşalana kadar yalnızca kısalır. */
 const KALAN: string[] = [
-    'AuditController', 'BilgiNotuController', 'CompanyDocumentController',
+    'AuditController', 'CompanyDocumentController',
     'ConciliationNewController', 'ControlController', 'DocumentsController', 'EthicsController', 'GovernanceController', 'KvkkController',
     'OrganizationController', 'PharosController', 'ProfileController', 'QualityController', 'SamplingController',
     'SanctionController', 'TimesheetController', 'WorkpaperController', 'WorkpaperTemplateController',

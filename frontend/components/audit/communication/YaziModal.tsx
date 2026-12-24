@@ -10,7 +10,8 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import { useToast } from '@/components/Toast';
 import { auditApi, type DenetimYazisi } from '@/lib/audit-api';
-import { YAZI_TURLERI, yaziPdfIndir, yaziTaslagi } from '@/lib/audit-official-letters';
+import { YAZI_TURLERI, yaziTaslagi, yaziTuruAdi } from '@/lib/audit-official-letters';
+import { belgeIndir } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 /** Resmî yazı: hazır metin türüne göre gelir, değiştirilebilir; PDF'te penceredeki metin yer alır. */
@@ -49,7 +50,7 @@ export default function YaziModal({ audit, personel, yazi, tur, onClose, onKayde
     const pdfIndir = async () => {
         setPdf(true);
         try {
-            await yaziPdfIndir(form, audit);
+            await belgeIndir.yazi(audit.id, { ad: form.type === 'OTHER' ? form.subject : yaziTuruAdi(form.type), metin: form.content });
         } catch (e) {
             showToast(getUserErrorMessage(e, 'PDF hazırlanamadı.'), 'error');
         } finally {

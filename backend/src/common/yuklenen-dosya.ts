@@ -25,6 +25,15 @@ export function dosyayiSakla(file: Express.Multer.File | undefined, klasor: stri
     return { dosya, ad };
 }
 
+/** Sunucunun ürettiği belgeyi uploads/<klasor> altına tahmin edilemeyen bir adla yazar. */
+export async function belgeyiSakla(icerik: Buffer, klasor: string, uzanti: '.pdf' | '.docx'): Promise<string> {
+    const dizin = path.resolve(process.cwd(), 'uploads', klasor);
+    await fs.promises.mkdir(dizin, { recursive: true });
+    const dosya = `${randomUUID()}${uzanti}`;
+    await fs.promises.writeFile(path.join(dizin, dosya), icerik);
+    return dosya;
+}
+
 /** Saklanan dosyanın tam yolu; dosya yoksa null */
 export function saklananDosya(klasor: string, dosya: string | null | undefined): string | null {
     if (!dosya) return null;

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SanctionController } from './sanction.controller';
 import { SanctionService } from './sanction.service';
+import { YaptirimBelgeleriController, YaptirimBelgeleriService } from './yaptirim-belgeleri';
 import { MasakService } from './masak.service';
 import { YaptirimListesiService } from './yaptirim-listesi.service';
 import { YaptirimTaramaService } from './yaptirim-tarama.service';
@@ -11,8 +12,8 @@ import { NotificationModule } from '../common/notification/notification.module';
 
 @Module({
     imports: [NotificationModule],
-    controllers: [SanctionController],
-    providers: [SanctionService, MasakService, YaptirimListesiService, YaptirimTaramaService, SanctionCronService, ReputationSignalService],
+    controllers: [SanctionController, YaptirimBelgeleriController],
+    providers: [SanctionService, YaptirimBelgeleriService, MasakService, YaptirimListesiService, YaptirimTaramaService, SanctionCronService, ReputationSignalService],
     exports: [MasakService, YaptirimTaramaService]
 })
 export class SanctionModule { }

@@ -6,7 +6,7 @@ import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { BackButton } from '@/components/ui/BackButton';
-import { denetimBelgesiAdi } from '@/lib/pdf-export';
+import { denetimBelgesiAdi } from '@/lib/belgeler';
 
 interface AuditDetailHeaderProps {
     denetim: { type: string; department?: string | null; status: string; isConfidential?: boolean };
@@ -24,8 +24,8 @@ export default function AuditDetailHeader({ denetim, backUrl, onExport }: AuditD
                 {denetim.isConfidential && <Badge variant="danger" size="sm">Gizli</Badge>}
                 <span className="text-sm text-slate-600">{[denetim.type, denetim.department].filter(Boolean).join(' · ')}</span>
             </div>
-            <Button variant="secondary" size="sm" leftIcon={<Download size={15} />} className="whitespace-nowrap shrink-0" onClick={onExport}>
-                {denetimBelgesiAdi(denetim.status)} (PDF)
+            <Button yetki="AUDIT:EXPORT" variant="secondary" size="sm" leftIcon={<Download size={15} />} className="whitespace-nowrap shrink-0" onClick={onExport}>
+                {denetimBelgesiAdi(denetim.status, denetim.type)} (PDF)
             </Button>
         </div>
     );

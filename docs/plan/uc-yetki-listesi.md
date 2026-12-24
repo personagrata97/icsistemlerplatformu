@@ -66,6 +66,13 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/audits/:id/history | AUDIT:VIEW |  |
 | GET /audit/audits/:id/workflow | AUDIT:VIEW |  |
 | GET /audit/audits/:id/workpapers/:filename | AUDIT:VIEW |  |
+| GET /audit/belgeler/bulgu/:id/mutabakat | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
+| GET /audit/belgeler/denetim/:id | AUDIT:EXPORT |  |
+| GET /audit/belgeler/denetim/:id/birimler | AUDIT:EXPORT |  |
+| GET /audit/belgeler/denetim/:id/ozet | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
+| GET /audit/belgeler/denetim/:id/sorusturma | AUDIT:EXPORT |  |
+| GET /audit/belgeler/orneklem | AUDIT:EXPORT |  |
+| GET /audit/belgeler/plan/:id | AUDIT:VIEW |  |
 | GET /audit/company-documents | DOCUMENT:VIEW |  |
 | GET /audit/company-documents/:id | DOCUMENT:VIEW |  |
 | GET /audit/company-documents/:id/download | DOCUMENT:VIEW |  |
@@ -217,7 +224,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /sanction/masak/scan | SANCTION:VIEW |  |
 | GET /sanction/matches | SANCTION:VIEW |  |
 | GET /sanction/parameters | SANCTION:VIEW |  |
-| GET /sanction/reports | SANCTION:VIEW |  |
 | GET /sanction/reputation/signals | SANCTION:VIEW |  |
 | GET /secure-files/assets/:filename | Oturum yeterli |  |
 | GET /secure-files/audits/:auditId/:filename | AUDIT:VIEW |  |
@@ -244,7 +250,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /alerts/:id/assign | RISK:EDIT |  |
 | POST /alerts/:id/workflow | RISK:EDIT veya RISK:ALERT_CLOSE |  |
 | POST /alerts/actions/:id/evidence | RISK:EDIT |  |
-| POST /api/audit/bilgi-notu/generate | AUDIT:EXPORT |  |
 | POST /audit/:auditId/communications | AUDIT:EDIT |  |
 | POST /audit/:auditId/meetings | AUDIT:EDIT |  |
 | POST /audit/audits | AUDIT:CREATE |  |
@@ -253,6 +258,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/audits/:id/extension | AUDIT:EDIT |  |
 | POST /audit/audits/:id/workflow | AUDIT:VIEW |  |
 | POST /audit/audits/:id/workpapers | AUDIT:EDIT |  |
+| POST /audit/belgeler/denetim/:id/yazi | AUDIT:EDIT |  |
+| POST /audit/belgeler/orneklem/:id | AUDIT:EXPORT |  |
+| POST /audit/bilgi-notu | AUDIT:EXPORT |  |
 | POST /audit/company-documents | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/:id/upload-version | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/:id/version | DOCUMENT:MANAGE |  |
@@ -304,8 +312,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/quality/seed-gias-2024 | AUDIT:QUALITY_MANAGE |  |
 | POST /audit/reports/:id/restore | AUDIT:DELETE_APPROVE |  |
 | POST /audit/reports/generate | AUDIT:EXPORT |  |
-| POST /audit/reports/generate-word | AUDIT:EXPORT |  |
-| POST /audit/reports/partial-copy | AUDIT:EXPORT |  |
 | POST /audit/risks | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/sampling/:id/convert-to-finding | AUDIT:EDIT |  |
 | POST /audit/sampling/:id/verify | AUDIT:VIEW |  |
@@ -353,6 +359,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /documents/upload | DOCUMENT:MANAGE |  |
 | POST /governance/config | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | POST /governance/import | AUDIT:GOVERNANCE_PUBLISH |  |
+| POST /governance/ornek-belge | AUDIT:GOVERNANCE_EDIT veya AUDIT:GOVERNANCE_PUBLISH veya ADMIN:PARAM_EDIT |  |
 | POST /governance/self-heal | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /governance/upload-logo | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /governance/versions/:id/publish | AUDIT:GOVERNANCE_PUBLISH |  |

@@ -1,10 +1,10 @@
 import { dosyaAdi } from '@/lib/dosya-indir';
 import { formatDateTime } from '@/lib/audit-utils';
-import { adet, hucre, kanaatAdi, Orneklem, sapmaBelli, secilenKayitlar, yontemBul, yuzde } from '@/lib/sampling';
+import { adet, kanaatAdi, Orneklem, sapmaBelli, secilenKayitlar, yontemBul, yuzde } from '@/lib/sampling';
 
 const denetimAdi = (o: Orneklem) => [o.audit?.auditCode, o.audit?.title].filter(Boolean).join(' - ') || '-';
 
-/** PDF ve Excel aynı bilgileri aynı adlarla gösterir. */
+/** Excel'in özet sayfası; PDF aynı bilgileri aynı adlarla yazar (backend/src/audit/belge/orneklem-belgesi.ts). */
 function bilgiler(o: Orneklem): { secim: [string, string][]; sonuc: [string, string][] } {
     const yontem = yontemBul(o.method);
     return {
@@ -33,41 +33,6 @@ function bilgiler(o: Orneklem): { secim: [string, string][]; sonuc: [string, str
             ['Değerlendirme', o.testResult || '-'],
         ],
     };
-}
-
-/** @param kolonlar Seçilen Kayıtlar tablosunda yer alacak kolonlar */
-export async function orneklemPdf(o: Orneklem, kolonlar: string[]) {
-    const { pdfBelgesi } = await import('./pdf-belgesi');
-    const b = await pdfBelgesi({ ad: 'Örnekleme Raporu', yatay: true });
-    const { secim, sonuc } = bilgiler(o);
-    b.baslik('Örneklem Seçimi');
-    b.bilgi(secim);
-    b.baslik('Test Sonucu');
-    b.bilgi(sonuc);
-
-    const kayitlar = secilenKayitlar(o);
-    if (kayitlar.length) {
-        const anahtar = kolonlar[0];
-        const disarida = Object.keys(kayitlar[0]).filter(k => !kolonlar.includes(k));
-        b.baslik(`Seçilen Kayıtlar (${adet(kayitlar.length)})`);
-        b.tablo({ kolonlar: ['Sıra', ...kolonlar], satirlar: kayitlar.map((k, i) => [i + 1, ...kolonlar.map(ad => hucre(k[ad], ad))]), sabit: anahtar ? 2 : 1 });
-        if (disarida.length) b.paragraf(`Belgeye alınmayan kolonlar: ${disarida.join(', ')}. Bu kolonlar Excel çıktısında yer alır.`);
-    }
-    b.kaydet(`Örnekleme Raporu - ${o.title}`);
-}
-
-export async function orneklemListesiPdf(liste: Orneklem[]) {
-    const { pdfBelgesi } = await import('./pdf-belgesi');
-    const b = await pdfBelgesi({ ad: 'Örneklem Listesi', yatay: true });
-    b.baslik('Örneklemler');
-    b.tablo({
-        kolonlar: ['Denetim', 'Evren', 'Yöntem', 'Kayıt', 'Örneklem', 'Durum', 'Sapma', 'Kanaat'],
-        satirlar: liste.map(o => [
-            denetimAdi(o), o.title, yontemBul(o.method)?.label ?? o.method, adet(o.populationSize), adet(o.sampleSize), o.status,
-            sapmaBelli(o) ? adet(o.deviationsFound ?? 0) : 'Girilmedi', kanaatAdi(o.conclusions),
-        ]),
-    });
-    b.kaydet('Örneklem Listesi');
 }
 
 export async function orneklemExcel(o: Orneklem) {

@@ -1,42 +1,15 @@
-import { Controller, Post, Body, Res, Req } from '@nestjs/common';
-import { BilgiNotuService } from './bilgi-notu.service';
-import { Response, Request } from 'express';
+import { Body, Controller, Post, Request, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
-import { buildContentDisposition } from '../common/file-disposition.util';
+import { belgeyiGonder } from '../common/belge/gonder';
+import { BilgiNotuService } from './bilgi-notu.service';
+import { BilgiNotuDto } from './dto/bilgi-notu.dto';
 
-@Controller('api/audit/bilgi-notu')
+@Controller('audit/bilgi-notu')
 export class BilgiNotuController {
-    constructor(private bilgiNotuService: BilgiNotuService) {}
+    constructor(private readonly bilgiNotu: BilgiNotuService) { }
 
-    @Post('generate')
+    @Post()
     @RequirePermissions('AUDIT:EXPORT')
-    async generate(
-        @Body() body: {
-            konu: string;
-            ilgi?: string;
-            konuAciklama: string;
-            aciklamaVeDegerlendirme: string;
-            sonucKanaatOneri: string;
-            hazirlayanAd: string;
-            hazirlayanUnvan: string;
-            gozdenGecirenAd?: string;
-            gozdenGecirenUnvan?: string;
-            ekler?: Array<{ no: number; ad: string }>;
-            tarih?: string;
-        },
-        @Req() req: Request,
-        @Res() res: Response,
-    ) {
-        const user = (req as any).user;
-        const result = await this.bilgiNotuService.generateBilgiNotu(body, user);
-
-        const downloadName = `Bilgi Notu - ${(body.konu || 'Resmi Yazı').replace(/[\\/:*?"<>|]/g, '-').trim().slice(0, 80)}.pdf`;
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', buildContentDisposition(downloadName, 'attachment'));
-        res.sendFile(result.filePath, (err) => {
-            if (err && !res.headersSent) {
-                res.status(500).json({ error: 'Bilgi Notu indirilemedi.' });
-            }
-        });
-    }
+    async olustur(@Body() dto: BilgiNotuDto, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.bilgiNotu.olustur(dto, req.user)); }
 }

@@ -22,7 +22,6 @@ import { Throttle } from '@nestjs/throttler';
 import { CreateAuditDto, DenetimIslemDto, DenetimListesiDto, DenetimSureUzatDto, EkipUyesiEkleDto, EkipUyesiGuncelleDto, UpdateAuditDto } from './dto/audit.dto';
 import { BirimeMesajDto, BulguIslemDto, CreateFindingDto, SureUzatmaKarariDto, SureUzatmaTalebiDto, UpdateFindingDto } from './dto/finding.dto';
 
-import { PartialReportService } from './partial-report.service';
 import { buildContentDisposition } from '../common/file-disposition.util';
 import * as path from 'path';
 
@@ -35,7 +34,6 @@ export class AuditController {
         private readonly findingService: FindingService,
         private readonly trashService: AuditTrashService,
         private readonly auditLogService: AuditLogService,
-        private readonly partialReportService: PartialReportService,
         private readonly findingWorkflow: FindingWorkflowService,
         private readonly auditTeam: AuditTeamService,
         private readonly auditWorkflow: AuditWorkflowService,
@@ -60,12 +58,6 @@ export class AuditController {
     @RequirePermissions('AUDIT:EXPORT')
     async generateReport(@Body() data: { type: string, period: string, templateId?: string, includeWatermark?: boolean }, @Request() req: any) {
         return this.reportService.generateReport(data.type, data.period, data.templateId, req.user, data.includeWatermark ?? true);
-    }
-
-    @Post('reports/generate-word')
-    @RequirePermissions('AUDIT:EXPORT')
-    async generateWordReport(@Body() data: { auditId: string }, @Request() req: any) {
-        return this.reportService.generateWordReport(data.auditId, req.user);
     }
 
     @Get('reports/history')
@@ -742,26 +734,5 @@ export class AuditController {
         const filePath = await this.auditService.getFindingEvidencePath(id, filename);
         res.setHeader('Content-Disposition', buildContentDisposition(path.basename(filePath), 'attachment'));
         res.sendFile(filePath);
-    }
-
-    @Post('reports/partial-copy')
-    @RequirePermissions('AUDIT:EXPORT')
-    async generatePartialCopy(@Body() body: any, @Req() req: any, @Res() res: Response) {
-        const username = req.user?.displayName || req.user?.username || 'Sistem';
-        const requestedFormat: 'pdf' | 'docx' = body.format === 'docx' ? 'docx' : 'pdf';
-        const result = await this.partialReportService.createPartialCopy({
-            reportId: body.reportId || 'IS.1.2026',
-            mode: body.mode || 'TOPLU',
-            format: requestedFormat,
-            targetUnitId: body.targetUnitId,
-            targetUnitName: body.targetUnitName,
-            sectionIds: body.sectionIds,
-            requestedBy: username,
-        });
-
-        const partialFileName = `Kısmi Rapor Nüshası - ${String(result.turevNo || 'Nüsha').replace(/[\\/]/g, '-')}.${result.extension}`;
-        res.setHeader('Content-Type', result.contentType);
-        res.setHeader('Content-Disposition', buildContentDisposition(partialFileName, 'attachment'));
-        res.send(result.fileBuffer);
     }
 }

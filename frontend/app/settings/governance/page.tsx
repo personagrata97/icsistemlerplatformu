@@ -34,6 +34,9 @@ import { FileUpload } from '@/components/ui/FileUpload';
 import { setFrontendGovernanceConfig } from '@/lib/governance-runtime';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import { auditApi } from '@/lib/audit-api';
+import { BELGE_YAZI_TIPLERI, PARAGRAF_HIZALARI } from '@/lib/belge-bicimi';
+import { belgeIndir } from '@/lib/belgeler';
+import { getUserErrorMessage } from '@/lib/error-utils';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
@@ -53,6 +56,7 @@ function KurumParametreleri() {
     const taslakKaydeder = !yayimlar && kurallariDuzenler;
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [ornekIniyor, setOrnekIniyor] = useState(false);
     const [subTab, setSubTab] = useUrlTab(BOLUMLER, 'identity');
 
     const [activeVersion, setActiveVersion] = useState<any>(null);
@@ -146,6 +150,18 @@ function KurumParametreleri() {
             showToast(err?.message || 'Taslak yayımlanamadı', 'error');
         } finally {
             setSaving(false);
+        }
+    };
+
+    const ornekIndir = async () => {
+        const { fontFamily = 'Arial', bodyFontSizePt = 10, textAlign = 'justify' } = config.identity ?? {};
+        setOrnekIniyor(true);
+        try {
+            await belgeIndir.ornek({ fontFamily, bodyFontSizePt, textAlign });
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Örnek belge indirilemedi.'), 'error');
+        } finally {
+            setOrnekIniyor(false);
         }
     };
 
@@ -331,75 +347,33 @@ function KurumParametreleri() {
                         compact
                         bodyClassName="space-y-5"
                     >
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            <FormInput
-                                label="Kurum Kısa Adı"
-                                value={identity.companyName || ''}
-                                onChange={(e) => setConfig({ ...config, identity: { ...identity, companyName: e.target.value } })}
-                            />
-                            <FormInput
-                                label="Kurum Tam Ünvanı"
-                                value={identity.companyFullName || ''}
-                                onChange={(e) => setConfig({ ...config, identity: { ...identity, companyFullName: e.target.value } })}
-                            />
-                            <FormInput
-                                label="Birim Adı"
-                                value={identity.departmentName || ''}
-                                onChange={(e) => setConfig({ ...config, identity: { ...identity, departmentName: e.target.value } })}
-                            />
-                            <FormInput
-                                label="Platform Başlığı"
-                                value={identity.platformName || ''}
-                                onChange={(e) => setConfig({ ...config, identity: { ...identity, platformName: e.target.value } })}
-                            />
-                            <FormInput
-                                label="Birim Yöneticisi Ünvanı"
-                                value={identity.headTitle || ''}
-                                onChange={(e) => setConfig({ ...config, identity: { ...identity, headTitle: e.target.value } })}
-                            />
-                            <FormInput
-                                label="Gizlilik İbaresi"
-                                value={identity.confidentiality || ''}
-                                onChange={(e) => setConfig({ ...config, identity: { ...identity, confidentiality: e.target.value } })}
-                            />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {([
+                                ['companyFullName', 'Kurum Ünvanı', 'Rapor kapaklarında ve birimlere giden e-postalarda yazar'],
+                                ['departmentName', 'Teftiş Biriminin Adı', 'Raporlarda, resmî yazılarda ve e-postalarda yazar'],
+                                ['headTitle', 'Teftiş Birimi Yöneticisinin Ünvanı', 'Belgelerin imza bölümünde yazar'],
+                                ['confidentiality', 'Gizlilik İbaresi', 'Rapor kapağında ve her sayfanın altında yazar'],
+                            ] as const).map(([alan, ad, yer]) => (
+                                <FormInput key={alan} label={ad} helperText={yer} maxLength={150} value={identity[alan] || ''} onChange={e => setConfig({ ...config, identity: { ...identity, [alan]: e.target.value } })} />
+                            ))}
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-3 border-t border-slate-100 items-end">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-slate-100 items-end">
                             <CustomSelect
-                                label="Yazı Tipi (PDF ve Word)"
-                                value={identity.fontFamily || 'Arial'}
+                                label="Belge Yazı Tipi" value={identity.fontFamily || 'Arial'} options={BELGE_YAZI_TIPLERI}
                                 onChange={(val) => setConfig({ ...config, identity: { ...identity, fontFamily: val as string } })}
-                                options={[
-                                    { value: 'Arial', label: 'Arial' },
-                                    { value: 'Calibri', label: 'Calibri' },
-                                    { value: 'Times New Roman', label: 'Times New Roman' },
-                                ]}
                             />
                             <FormInput
-                                label="Metin Boyutu (punto)"
-                                type="number"
-                                min={8}
-                                max={14}
-                                value={identity.bodyFontSizePt ?? 10}
+                                label="Metin Boyutu (punto)" type="number" min={8} max={14} value={identity.bodyFontSizePt ?? 10}
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, bodyFontSizePt: Number(e.target.value) || 10 } })}
                             />
                             <CustomSelect
-                                label="Paragraf Hizalama"
-                                value={identity.textAlign || 'justify'}
+                                label="Paragraf Hizası" value={identity.textAlign || 'justify'} options={PARAGRAF_HIZALARI}
                                 onChange={(val) => setConfig({ ...config, identity: { ...identity, textAlign: val as string } })}
-                                options={[
-                                    { value: 'justify', label: 'İki Yana Yaslı' },
-                                    { value: 'left', label: 'Sola Yaslı' },
-                                ]}
                             />
-                            <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-                                <span className="text-xs font-medium text-slate-700">Sayfa Çerçevesi</span>
-                                <Switch
-                                    checked={Boolean(identity.pageBorderEnabled)}
-                                    onChange={(checked) => setConfig({ ...config, identity: { ...identity, pageBorderEnabled: checked } })}
-                                />
-                            </div>
+                            <Button variant="secondary" leftIcon={<Download size={16} />} isLoading={ornekIniyor} onClick={ornekIndir}>Örnek Belge</Button>
                         </div>
+                        <p className="text-xs text-slate-500">Bütün PDF ve Word belgeleri bu biçimde hazırlanır. Örnek Belge, seçiminizi kaydetmeden gösterir.</p>
 
                         <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100">
                             <div className="text-xs text-slate-600">
@@ -538,6 +512,7 @@ function KurumParametreleri() {
                             { key: 'requireWorkpaperSupervisorSignOff', label: 'Çalışma kâğıtlarında gözetim onayı aransın' },
                             { key: 'requireManagerApprovalForNotification', label: 'Bulgu tebliğinden önce Kurul Müdürü onaylasın' },
                             { key: 'requireJustificationOnStatusReturn', label: 'İade ve revizyonda gerekçe yazılsın' },
+                            { key: 'managerSignsAuditReport', label: 'Denetim raporunda birim yöneticisine de imza yeri açılsın' },
                             { key: 'closingRequiresAllFindingsApproved', label: 'Denetim kapanmadan önce bütün bulgular onaylanmış olsun' },
                         ].map((item) => (
                             <div key={item.key} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200 gap-3">

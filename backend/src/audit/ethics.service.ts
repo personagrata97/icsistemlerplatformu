@@ -574,6 +574,7 @@ export class EthicsService implements OnModuleInit {
                 },
                 evidences: true,
                 assignee: { select: { displayName: true, title: true } },
+                linkedAudits: { where: { isDeleted: false }, select: { id: true, auditCode: true, title: true } },
                 investigationNotes: {
                     orderBy: { created_at: 'desc' },
                     include: { author: { select: { displayName: true } } }
@@ -597,6 +598,10 @@ export class EthicsService implements OnModuleInit {
         // Etik bildirimde kaydı kimin ne zaman açtığı da geçmişte görünür.
         const logs = await this.auditLogService.getHistory({ targetId: id, targetType: 'ETHICS' }, true);
 
+        const linkedFinding = report.linkedFindingId
+            ? await this.prisma.finding.findFirst({ where: { id: report.linkedFindingId, isDeleted: false }, select: { id: true, code: true, title: true } })
+            : null;
+
         const bildirim = this.bildirimDisi(report);
         const BILDIRIM_SAHIBI = ['Bildirim sahibi', 'ANONYMOUS', 'SYSTEM_ANONYMOUS'];
         const enrichedLogs = logs.map(k => ({
@@ -608,6 +613,7 @@ export class EthicsService implements OnModuleInit {
 
         return {
             ...bildirim,
+            linkedFinding,
             messages: report.messages.map(m => ({ ...m, content: sifreCoz(m.content) })),
             investigationNotes: report.investigationNotes.map(n => ({ ...n, content: sifreCoz(n.content) })),
             evidences: report.evidences.map(e => ({ ...e, fileUrl: dosyaAdi(e.fileUrl) })),

@@ -1,451 +1,174 @@
 'use client';
-import { dosyaIndir } from '@/lib/dosya-indir';
-import { formatDate } from '@/lib/format-utils';
-import UnitBadge from '@/components/ui/UnitBadge';
-import React, { useState, useEffect, useCallback } from 'react';
-import DataTable from '@/components/ui/DataTable';
-import StatusBadge from '@/components/ui/StatusBadge';
-import CodeBadge from '@/components/ui/CodeBadge';
-import PageToolbar from '@/components/ui/PageToolbar';
-import StatCard from '@/components/ui/StatCard';
+
+import { useCallback, useEffect, useState } from 'react';
+import { Download, FileBarChart } from 'lucide-react';
+import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
+import CodeBadge from '@/components/ui/CodeBadge';
+import ConfirmModal from '@/components/ui/ConfirmModal';
+import DataTable from '@/components/ui/DataTable';
+import { DateDisplay } from '@/components/ui/DateDisplay';
+import DatePicker from '@/components/ui/DatePicker';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
-import ConfirmModal from '@/components/ConfirmModal';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import DateDisplay from '@/components/ui/DateDisplay';
-import CustomSelect from '@/components/ui/CustomSelect';
+import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import PageToolbar from '@/components/ui/PageToolbar';
+import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import { FileBarChart, CheckCircle2, Download, FileText } from 'lucide-react';
-import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { exportCorporateSummaryReportToPdf } from '@/lib/pdf-export';
-import { API_BASE_URL } from '@/lib/config';
-import { controlApi } from '@/lib/control-api';
-import { sanitizeTurkishFileName } from '@/lib/export-utils';
-import { istek } from '@/lib/http';
 import useListe from '@/hooks/useListe';
+import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
+import { API_BASE_URL } from '@/lib/config';
+import { getUserErrorMessage, parseApiError } from '@/lib/error-utils';
+import { formatDate } from '@/lib/format-utils';
+import { istek } from '@/lib/http';
 
-interface ControlReportItem {
-    id: string;
-    code: string;
-    ad: string;
-    birim: string;
-    tarih: string;
-    durum: string;
-    yazar: string;
-    icerik: string;
-    isPersistedDoc?: boolean;
+const SUNULDU = 'KURULA SUNULDU';
+interface Rapor { id: string; no: string; ad: string; bas?: string; son?: string; tarih: string; durum: 'Taslak' | 'Komiteye Sunuldu'; hazirlayan: string; ozet: string; icerik: Record<string, unknown> }
+
+const raporOku = (d: any): Rapor => {
+    let icerik: any = {};
+    try { icerik = JSON.parse(d.content || '{}'); } catch { /* içeriği okunamayan eski kayıt */ }
+    return {
+        id: d.id, no: icerik.code ?? '', ad: d.title, bas: icerik.bas, son: icerik.son, tarih: d.uploadedAt, hazirlayan: d.uploadedBy, icerik,
+        durum: icerik.durum === SUNULDU ? 'Komiteye Sunuldu' : 'Taslak', ozet: icerik.ozet ?? icerik.icerik ?? '',
+    };
+};
+const donemYaz = (r: Rapor) => (r.bas && r.son ? `${formatDate(r.bas)} - ${formatDate(r.son)}` : '-');
+const gun = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Yeni rapor son tamamlanan üç aylık dönemle açılır. */
+const bosForm = () => {
+    const b = new Date(), ceyrek = Math.floor(b.getMonth() / 3);
+    const bas = new Date(b.getFullYear(), ceyrek * 3 - 3, 1), son = new Date(b.getFullYear(), ceyrek * 3, 0);
+    return { ad: `${bas.getFullYear()} Yılı ${Math.floor(bas.getMonth() / 3) + 1}. Çeyrek İç Kontrol Raporu`, bas: gun(bas), son: gun(son), ozet: '' };
+};
+
+async function gonder(yol: string, method: string, govde?: unknown) {
+    const yanit = await istek(`${API_BASE_URL}/documents${yol}`, { method, ...(govde ? { body: JSON.stringify(govde) } : {}) });
+    if (!yanit.ok) throw await parseApiError(yanit, 'İşlem tamamlanamadı.');
 }
 
-const escapeHtml = (value: unknown): string =>
-    String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-
-function downloadWordReport(report: ControlReportItem) {
-    const html = `<!DOCTYPE html>
-<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="tr">
-<head><meta charset="utf-8"><title>${escapeHtml(report.ad)}</title>
-<style>
-  body { font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6; padding: 24px; }
-  h1 { color: #064e3b; font-size: 18pt; border-bottom: 2px solid #064e3b; padding-bottom: 6px; }
-  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 10pt; }
-  td, th { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
-  th { background: #f1f5f9; width: 28%; color: #334155; }
-  .summary { background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; white-space: pre-wrap; }
-</style></head>
-<body>
-  <h1>EMLAK KATILIM TASARRUF FİNANSMAN AŞ - İÇ KONTROL VE UYUM MÜDÜRLÜĞÜ</h1>
-  <table>
-    <tr><th>Rapor Kodu</th><td>${escapeHtml(report.code)}</td></tr>
-    <tr><th>Rapor Başlığı</th><td>${escapeHtml(report.ad)}</td></tr>
-    <tr><th>İlgili Birim</th><td>${escapeHtml(report.birim)}</td></tr>
-    <tr><th>Rapor Tarihi</th><td>${escapeHtml(formatDate(report.tarih))}</td></tr>
-    <tr><th>Durum</th><td>${escapeHtml(report.durum)}</td></tr>
-    <tr><th>Hazırlayan</th><td>${escapeHtml(report.yazar)}</td></tr>
-  </table>
-  <h3>Rapor Özeti ve Değerlendirme</h3>
-  <div class="summary">${escapeHtml(report.icerik || 'İçerik girilmemiş.')}</div>
-</body></html>`;
-    const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
-    dosyaIndir(blob, `${sanitizeTurkishFileName(report.ad || report.code || 'İç Kontrol Raporu')}.doc`);
-}
-
-function ControlReportsPageContent() {
+export default function KontrolRaporlari() {
     const { showToast } = useToast();
     const { user } = useAuth();
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-    const [selectedReport, setSelectedReport] = useState<ControlReportItem | null>(null);
-    const [confirmDeleteReport, setConfirmDeleteReport] = useState<ControlReportItem | null>(null);
-    const [reportsList, setReportsList] = useState<ControlReportItem[]>([]);
+    const [raporlar, setRaporlar] = useState<Rapor[]>([]);
+    const [yukleniyor, setYukleniyor] = useState(true);
+    const [form, setForm] = useState<ReturnType<typeof bosForm> | null>(null);
+    const [acik, setAcik] = useState<Rapor | null>(null);
+    const [silinecek, setSilinecek] = useState<Rapor | null>(null);
+    const [bekliyor, setBekliyor] = useState(false);
 
-    const [newReport, setNewReport] = useState({
-        ad: '',
-        birim: 'İç Kontrol ve Uyum Müdürlüğü',
-        durum: 'TASLAK',
-        icerik: '',
-    });
-
-    const loadReports = useCallback(async () => {
-        setLoading(true);
+    const yukle = useCallback(async () => {
+        setYukleniyor(true);
         try {
-            const [docsRes, statsRes, testsRes, defsRes] = await Promise.all([
-                istek(`${API_BASE_URL}/documents?category=IC_KONTROL_RAPOR`)
-                    .then((r) => (r.ok ? r.json() : []))
-                    .catch(() => []),
-                controlApi.getStats().catch(() => null),
-                controlApi.getTests(undefined, { page: 1, pageSize: 50 }).catch(() => ({ items: [] })),
-                controlApi.getDeficiencies({ page: 1, pageSize: 50 }).catch(() => ({ items: [] })),
-            ]);
-
-            const rawDocs = Array.isArray(docsRes) ? docsRes : (docsRes?.items || []);
-            const mappedDocs: ControlReportItem[] = rawDocs.map((d: any, idx: number) => {
-                let meta: any = {};
-                try {
-                    if (d.content && typeof d.content === 'string' && d.content.startsWith('{')) {
-                        meta = JSON.parse(d.content);
-                    }
-                } catch {}
-                return {
-                    id: d.id,
-                    code: meta.code || `IKR-${new Date(d.createdAt || d.uploadedAt || Date.now()).getFullYear()}-${String(idx + 1).padStart(3, '0')}`,
-                    ad: d.title || d.fileName || 'İç Kontrol Raporu',
-                    birim: meta.birim || 'İç Kontrol ve Uyum Müdürlüğü',
-                    tarih: d.uploadedAt || d.createdAt || new Date().toISOString(),
-                    durum: meta.durum || 'ONAYLANDI',
-                    yazar: d.uploadedBy || 'İç Kontrol ve Uyum Müdürlüğü',
-                    icerik: meta.icerik || `${d.title} - Bilgi Bankası kayıtlı iç kontrol dokümanı (${d.fileName || '-'}).`,
-                    isPersistedDoc: true,
-                };
-            });
-
-            // Canlı veritabanı özet raporu (her zaman güncel verilerle)
-            const testCount = (testsRes?.items || []).length;
-            const defCount = (defsRes?.items || []).length;
-            const liveSummary: ControlReportItem = {
-                id: 'live-control-summary',
-                code: `IKR-${new Date().getFullYear()}-CANLI`,
-                ad: `${new Date().getFullYear()} Dönemi İç Kontrol Özeti`,
-                birim: 'İç Kontrol ve Uyum Müdürlüğü',
-                tarih: new Date().toISOString(),
-                durum: 'ONAYLANDI',
-                yazar: 'Sistem',
-                icerik: `Sistemde ${statsRes?.totalControls ?? 0} aktif kontrol noktası, ${testCount} kontrol testi ve ${defCount} kontrol eksikliği kayıtlıdır. Kontrollerin etkinlik oranı %${Number(statsRes?.effectivenessRate ?? 0).toFixed(1)}.`,
-                isPersistedDoc: false,
-            };
-
-            setReportsList([liveSummary, ...mappedDocs]);
-        } catch (err: any) {
-            showToast(err?.message || 'Raporlar yüklenemedi.', 'error');
+            const yanit = await istek(`${API_BASE_URL}/documents?category=IC_KONTROL_RAPOR`);
+            if (!yanit.ok) throw await parseApiError(yanit, 'Raporlar yüklenemedi.');
+            const veri = await yanit.json();
+            setRaporlar((Array.isArray(veri) ? veri : veri.items ?? []).map(raporOku));
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Raporlar yüklenemedi.'), 'error');
         } finally {
-            setLoading(false);
+            setYukleniyor(false);
         }
     }, [showToast]);
+    useEffect(() => { yukle(); }, [yukle]);
 
-    useEffect(() => {
-        loadReports();
-    }, [loadReports]);
-
-    const handleSaveReport = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newReport.ad.trim()) {
-            showToast('Rapor başlığını girin.', 'warning');
-            return;
-        }
-        setSaving(true);
+    const yap = async (is: () => Promise<void>, basari: string, hata: string) => {
+        setBekliyor(true);
         try {
-            const code = `IKR-${new Date().getFullYear()}-${String(reportsList.length + 1).padStart(3, '0')}`;
-            const payloadContent = JSON.stringify({
-                code,
-                birim: newReport.birim,
-                durum: newReport.durum,
-                icerik: newReport.icerik.trim(),
-            });
-            const res = await istek(`${API_BASE_URL}/documents`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    title: newReport.ad.trim(),
-                    category: 'IC_KONTROL_RAPOR',
-                    fileName: `${code}.json`,
-                    fileSize: payloadContent.length,
-                    mimeType: 'application/json',
-                    content: payloadContent,
-                    uploadedBy: user?.displayName || user?.username || 'İç Kontrol Uzmanı',
-                }),
-            });
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                throw new Error(err?.message || 'Rapor kaydedilemedi.');
-            }
-            setIsAddModalOpen(false);
-            setNewReport({ ad: '', birim: 'İç Kontrol ve Uyum Müdürlüğü', durum: 'TASLAK', icerik: '' });
-            showToast(`İç Kontrol Raporu (${code}) veritabanına kaydedildi.`, 'success');
-            await loadReports();
-        } catch (err: any) {
-            showToast(err?.message || 'Rapor oluşturulamadı.', 'error');
+            await is();
+            showToast(basari, 'success');
+            setForm(null); setSilinecek(null); setAcik(null);
+            await yukle();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, hata), 'error');
         } finally {
-            setSaving(false);
+            setBekliyor(false);
         }
     };
+    const kaydet = () => yap(async () => {
+        const yil = form!.son.slice(0, 4);
+        const sira = Math.max(0, ...raporlar.map(r => Number(r.no.match(new RegExp(`^İKR-${yil}-(\\d+)$`))?.[1] ?? 0))) + 1;
+        const no = `İKR-${yil}-${String(sira).padStart(3, '0')}`;
+        const content = JSON.stringify({ code: no, bas: form!.bas, son: form!.son, ozet: form!.ozet.trim(), durum: 'TASLAK' });
+        await gonder('', 'POST', { title: form!.ad.trim(), category: 'IC_KONTROL_RAPOR', fileName: `${no}.json`, fileSize: content.length, mimeType: 'application/json', content, uploadedBy: user?.displayName || user?.username });
+    }, 'Rapor oluşturuldu.', 'Rapor oluşturulamadı.');
+    const sun = (r: Rapor) => yap(() => gonder(`/${r.id}`, 'PUT', { content: JSON.stringify({ ...r.icerik, durum: SUNULDU }) }), 'Rapor komiteye sunuldu olarak işaretlendi.', 'Rapor güncellenemedi.');
+    const indir = (r: Rapor, bicim: BelgeBicimi) => belgeIndir.kontrolRaporu(r.id, bicim).catch(e => showToast(getUserErrorMessage(e, 'Rapor indirilemedi.'), 'error'));
 
-    const handleSendToCommittee = async (item: ControlReportItem) => {
-        try {
-            if (item.isPersistedDoc) {
-                const updatedMeta = JSON.stringify({
-                    code: item.code,
-                    birim: item.birim,
-                    durum: 'KURULA SUNULDU',
-                    icerik: item.icerik,
-                });
-                const docRes = await istek(`${API_BASE_URL}/documents/${item.id}`, {
-                    method: 'PUT',
-                    body: JSON.stringify({ content: updatedMeta }),
-                });
-                if (!docRes.ok) {
-                    throw new Error('Rapor durumu veritabanında güncellenemedi.');
-                }
-            }
-            setReportsList((prev) => prev.map((r) => (r.id === item.id ? { ...r, durum: 'KURULA SUNULDU' } : r)));
-            showToast(`${item.ad} Denetim Komitesine resmi olarak iletildi ve kaydedildi.`, 'success');
-        } catch (err: any) {
-            showToast(err?.message || 'İletim kaydı oluşturulamadı.', 'error');
-        }
-    };
-
-    const handleDeleteConfirmed = async () => {
-        if (!confirmDeleteReport) return;
-        if (!confirmDeleteReport.isPersistedDoc) {
-            showToast('Canlı sistem özet raporu silinemez.', 'warning');
-            setConfirmDeleteReport(null);
-            return;
-        }
-        try {
-            const res = await istek(`${API_BASE_URL}/documents/${confirmDeleteReport.id}`, {
-                method: 'DELETE',
-            });
-            if (!res.ok) throw new Error('Rapor silinemedi.');
-            showToast(`${confirmDeleteReport.ad} raporu silindi.`, 'info');
-            setConfirmDeleteReport(null);
-            await loadReports();
-        } catch (err: any) {
-            showToast(err?.message || 'Silme işlemi başarısız.', 'error');
-        }
-    };
-
-    const liste = useListe(reportsList, {
-        ara: { raporNo: r => r.code, rapor: r => r.ad, birim: r => r.birim },
-        suzgec: { durum: { deger: r => r.durum }, birim: { deger: r => r.birim } },
-        yenile: () => loadReports(),
-    });
+    const liste = useListe(raporlar, { ara: { raporNo: r => r.no, rapor: r => r.ad }, suzgec: { durum: { deger: r => r.durum } }, yenile: yukle });
+    const tersDonem = !!form && form.bas > form.son;
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <StatCard
-                    title="Onaylanan / Sunulan"
-                    value={reportsList.filter((r) => r.durum === 'ONAYLANDI' || r.durum === 'KURULA SUNULDU').length}
-                    icon={FileBarChart}
-                    tone="success"
-                    subtext="Onaylanan ve Kurula sunulan raporlar"
-                    {...liste.kart('durum', ['ONAYLANDI', 'KURULA SUNULDU'])}
-                />
-                <StatCard
-                    title="Hazırlanan Taslaklar"
-                    value={reportsList.filter((r) => r.durum === 'TASLAK').length}
-                    icon={CheckCircle2}
-                    tone="neutral"
-                    subtext="İnceleme aşamasındaki raporlar"
-                    {...liste.kart('durum', ['TASLAK'])}
-                />
-                <StatCard
-                    title="Toplam Kontrol Raporu"
-                    value={reportsList.length}
-                    icon={Download}
-                    subtext="Kayıtlı ve canlı rapor sayısı"
-                    {...liste.kart('durum', [])}
-                />
-            </div>
-
-            <PageToolbar
-                cubuk={liste.cubuk}
-                showAddButton
-                addYetki="DOCUMENT:MANAGE"
-                onAddClick={() => setIsAddModalOpen(true)}
-                addButtonText="Yeni Rapor"
-            />
-
-            <DataTable
-                loading={loading}
-                data={liste.satirlar}
+            <PageToolbar cubuk={liste.cubuk} showAddButton addYetki="DOCUMENT:MANAGE" onAddClick={() => setForm(bosForm())} addButtonText="Yeni Rapor" />
+            <DataTable<Rapor>
+                loading={yukleniyor} data={liste.satirlar} rowKey="id" paginated itemUnit="rapor" emptyIcon={FileBarChart} emptyTitle="Rapor yok"
                 columns={[
-                    { key: 'code', header: 'Rapor No', sortable: true, render: (item) => <CodeBadge code={item.code}/> },
-                    { key: 'ad', header: 'Rapor Başlığı / Konusu', sortable: true, render: (item) => <span className="font-semibold text-slate-900 hover:text-emerald-700 cursor-pointer" onClick={() => setSelectedReport(item)}>{item.ad}</span> },
-                    { key: 'birim', header: 'İlgili Birim', sortable: true, render: (item) => <UnitBadge name={item.birim} /> },
-                    { key: 'tarih', header: 'Tarih', sortable: true, render: (item) => <DateDisplay value={item.tarih} /> },
-                    { key: 'durum', header: 'Durum', sortable: true, render: (item) => <StatusBadge value={item.durum} type="status" /> },
+                    { key: 'no', header: 'Rapor No', sortable: true, render: r => <CodeBadge code={r.no} /> },
+                    { key: 'ad', header: 'Rapor', sortable: true, align: 'left', render: r => <span className="cell-title">{r.ad}</span> },
+                    { key: 'bas', header: 'Dönem', sortable: true, render: r => <span className="whitespace-nowrap text-sm tabular-nums text-slate-600">{donemYaz(r)}</span> },
+                    { key: 'tarih', header: 'Oluşturulma', sortable: true, render: r => <DateDisplay value={r.tarih} /> },
+                    { key: 'durum', header: 'Durum', sortable: true, render: r => <StatusBadge value={r.durum} /> },
                     {
-                        key: 'actions', header: 'İşlemler', align: 'right', render: (item) => (
+                        key: 'islemler', header: 'İşlemler', render: r => (
                             <TableActions items={[
-                                { islem: 'incele', onClick: () => setSelectedReport(item) },
-                                {
-                                    islem: 'pdfIndir', onClick: async () => {
-                                        await exportCorporateSummaryReportToPdf({
-                                            code: item.code,
-                                            title: item.ad,
-                                            unit: item.birim,
-                                            date: item.tarih,
-                                            status: item.durum,
-                                            author: item.yazar,
-                                            summary: item.icerik,
-                                            moduleName: 'İç Kontrol Değerlendirme Raporu',
-                                            departmentName: 'İç Kontrol ve Uyum Müdürlüğü',
-                                        });
-                                        showToast(`${item.ad} PDF olarak indirildi.`, 'success');
-                                    }
-                                },
-                                {
-                                    islem: 'wordIndir', onClick: () => {
-                                        downloadWordReport(item);
-                                        showToast(`${item.ad} Word (.doc) formatında indirildi.`, 'success');
-                                    }
-                                },
-                                { islem: 'komiteyeGonder', onClick: () => handleSendToCommittee(item) },
-                                ...(item.isPersistedDoc ? [{ yetki: 'DOCUMENT:DELETE' as const, islem: 'sil' as const, onClick: () => setConfirmDeleteReport(item), }] : []),
+                                { islem: 'incele', onClick: () => setAcik(r) },
+                                { islem: 'pdfIndir', onClick: () => indir(r, 'pdf') },
+                                { islem: 'wordIndir', onClick: () => indir(r, 'docx') },
+                                { islem: 'komiteyeGonder', yetki: 'DOCUMENT:MANAGE', hidden: r.durum !== 'Taslak', onClick: () => sun(r) },
+                                { islem: 'sil', yetki: 'DOCUMENT:DELETE', onClick: () => setSilinecek(r) },
                             ]} />
-                        )
-                    }
+                        ),
+                    },
                 ]}
-                rowKey="id"
-                paginated
-                itemsPerPage={10}
                 {...liste.tablo}
             />
 
-            {selectedReport && (
+            {acik && (
                 <Modal
-                    isOpen={!!selectedReport}
-                    onClose={() => setSelectedReport(null)}
-                    title="Rapor Detayı"
-                altBaslik={selectedReport.code}
-                    size="lg"
-                    footer={
-                        <ModalFooter onCancel={() => setSelectedReport(null)}>
-                            <Button variant="secondary" leftIcon={<FileText size={14} />} onClick={() => downloadWordReport(selectedReport)}>Word İndir</Button>
-                            <Button variant="primary" leftIcon={<Download size={14} />} onClick={async () => {
-                                await exportCorporateSummaryReportToPdf({
-                                    code: selectedReport.code,
-                                    title: selectedReport.ad,
-                                    unit: selectedReport.birim,
-                                    date: selectedReport.tarih,
-                                    status: selectedReport.durum,
-                                    author: selectedReport.yazar,
-                                    summary: selectedReport.icerik,
-                                    moduleName: 'İç Kontrol Değerlendirme Raporu',
-                                    departmentName: 'İç Kontrol ve Uyum Müdürlüğü',
-                                });
-                                showToast(`${selectedReport.ad} PDF olarak indirildi.`, 'success');
-                            }}>PDF İndir</Button>
-                        </ModalFooter>
-                    }
+                    isOpen onClose={() => setAcik(null)} title="Rapor Detayı" altBaslik={[acik.no, acik.ad].filter(Boolean).join(' · ')} size="lg"
+                    footer={<ModalFooter onCancel={() => setAcik(null)}>
+                        <Button variant="secondary" leftIcon={<Download size={16} />} onClick={() => indir(acik, 'docx')}>Word İndir</Button>
+                        <Button leftIcon={<Download size={16} />} onClick={() => indir(acik, 'pdf')}>PDF İndir</Button>
+                    </ModalFooter>}
                 >
-                    <div className="space-y-4 text-xs">
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-2">
-                            <div className="flex justify-between items-start gap-3">
-                                <div>
-                                    <h4 className="font-bold text-sm text-slate-900">{selectedReport.ad}</h4>
-                                    <p className="text-slate-500 font-medium mt-0.5">Hazırlayan: {selectedReport.yazar}</p>
-                                </div>
-                                <StatusBadge value={selectedReport.durum} type="status" />
-                            </div>
-                        </div>
-                        <DetailMetaGrid
-                            columns={2}
-                            items={[
-                                { label: 'Sorumlu Birim', value: <UnitBadge name={selectedReport.birim} /> },
-                                { label: 'Rapor Tarihi', value: <DateDisplay value={selectedReport.tarih} className="font-bold text-slate-900" /> },
-                            ]}
-                        />
-                        <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                            <span className="text-slate-700 font-bold block">Rapor Özeti:</span>
-                            <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">{selectedReport.icerik}</p>
+                    <div className="space-y-5">
+                        <DetailMetaGrid columns={2} items={[
+                            { label: 'Dönem', value: donemYaz(acik) }, { label: 'Durum', value: <StatusBadge value={acik.durum} /> },
+                            { label: 'Hazırlayan', value: acik.hazirlayan }, { label: 'Oluşturulma', value: <DateDisplay value={acik.tarih} /> },
+                        ]} />
+                        <div>
+                            <p className="form-label">Yönetici Özeti</p>
+                            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{acik.ozet || 'Yazılmadı.'}</p>
                         </div>
                     </div>
                 </Modal>
             )}
 
-            <Modal
-                isOpen={isAddModalOpen}
-                onClose={() => setIsAddModalOpen(false)}
-                title="Yeni Rapor"
-                size="lg"
-                footer={
-                    <ModalFooter
-                        onCancel={() => setIsAddModalOpen(false)}
-                        submitType="submit"
-                        submitForm="control-report-form"
-                        submitText="Kaydet"
-                        loading={saving}
-                    />
-                }
-            >
-                <form id="control-report-form" onSubmit={handleSaveReport} className="space-y-4">
-                    <FormInput
-                        label="Rapor Başlığı / Tanımı"
-                        required
-                        placeholder="Örn: 2026 Q3 Dönemsel İç Kontrol Değerlendirme Raporu..."
-                        value={newReport.ad}
-                        onChange={(e) => setNewReport({ ...newReport, ad: e.target.value })}
-                    />
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <CustomSelect
-                            label="Sorumlu Birim"
-                            options={['İç Kontrol ve Uyum Müdürlüğü', 'Teftiş Kurulu Müdürlüğü', 'Risk Yönetimi Müdürlüğü', 'Mali İşler Direktörlüğü', 'Operasyon Direktörlüğü', 'Bilgi Teknolojileri Müdürlüğü'].map((d) => ({ value: d, label: d }))}
-                            value={newReport.birim}
-                            onChange={(val) => setNewReport({ ...newReport, birim: val as string })}
-                        />
-                        <CustomSelect
-                            label="Rapor Durumu"
-                            options={[
-                                { value: 'TASLAK', label: 'TASLAK' },
-                                { value: 'ONAYLANDI', label: 'ONAYLANDI' },
-                            ]}
-                            value={newReport.durum}
-                            onChange={(val) => setNewReport({ ...newReport, durum: val as string })}
-                        />
+            {form && (
+                <Modal
+                    isOpen onClose={() => setForm(null)} title="Yeni İç Kontrol Raporu" size="lg" isBusy={bekliyor}
+                    footer={<ModalFooter onCancel={() => setForm(null)} onSubmit={kaydet} submitText="Oluştur" loading={bekliyor} disabled={!form.ad.trim() || !form.bas || !form.son || tersDonem} />}
+                >
+                    <div className="space-y-5">
+                        <FormInput label="Rapor Adı" required maxLength={200} value={form.ad} onChange={e => setForm({ ...form, ad: e.target.value })} />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <DatePicker label="Dönem Başlangıcı" required value={form.bas} onChange={bas => setForm({ ...form, bas })} />
+                            <DatePicker label="Dönem Bitişi" required value={form.son} onChange={son => setForm({ ...form, son })} error={tersDonem} />
+                        </div>
+                        <FormTextarea label="Yönetici Özeti" rows={8} maxLength={10000} value={form.ozet} onChange={e => setForm({ ...form, ozet: e.target.value })} placeholder="Dönemin sonucu, öne çıkan eksiklikler ve yönetimden beklenen karar" />
+                        <p className="text-xs text-slate-500">Kontrol testleri, sonuçları ve eksiklikler dönemin kayıtlarından rapora eklenir.</p>
                     </div>
-                    <FormTextarea
-                        label="Rapor İçerik Özeti"
-                        rows={4}
-                        placeholder="Rapor kapsamı, test edilen kontroller, tespit edilen eksiklikler..."
-                        value={newReport.icerik}
-                        onChange={(e) => setNewReport({ ...newReport, icerik: e.target.value })}
-                    />
-                </form>
-            </Modal>
+                </Modal>
+            )}
 
             <ConfirmModal
-                isOpen={!!confirmDeleteReport}
-                onClose={() => setConfirmDeleteReport(null)}
-                onConfirm={handleDeleteConfirmed}
-                title="Raporu Sil"
-                message={confirmDeleteReport ? `"${confirmDeleteReport.ad}" (${confirmDeleteReport.code}) raporunu silmek istediğinize emin misiniz? Bu işlem geri alınamaz.` : ''}
-                confirmText="Sil"
-                variant="danger"
+                isOpen={!!silinecek} onClose={() => setSilinecek(null)} onConfirm={() => silinecek && yap(() => gonder(`/${silinecek.id}`, 'DELETE'), 'Rapor silindi.', 'Rapor silinemedi.')}
+                title="Raporu Sil" message={`"${silinecek?.ad ?? ''}" silinecek. Bu işlem geri alınamaz.`} confirmText="Sil" variant="danger"
             />
         </div>
-    );
-}
-
-export default function ControlReportsPage() {
-    return (
-        <ControlReportsPageContent />
     );
 }

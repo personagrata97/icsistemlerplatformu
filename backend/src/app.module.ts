@@ -1,3 +1,4 @@
+import { KontrolBelgeleriModule } from './control/kontrol-belgeleri';
 import { Module, MiddlewareConsumer, RequestMethod, Logger } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
@@ -47,6 +48,7 @@ import { HealthController } from './health.controller';
         SanctionModule,
         AuthModule,
         DocumentsModule,
+        KontrolBelgeleriModule,
         AdminModule,
         EmailModule,
         OrganizationModule,

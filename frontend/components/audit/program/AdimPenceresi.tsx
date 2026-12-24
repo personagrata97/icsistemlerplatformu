@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import KanitEkleModal from '@/components/shared/kanit/KanitEkleModal';
 import KanitListesi from '@/components/shared/kanit/KanitListesi';
 import AkisIslemleri from '@/components/ui/AkisIslemleri';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
+import KayitBaglantisi from '@/components/ui/KayitBaglantisi';
 import CodeBadge from '@/components/ui/CodeBadge';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
@@ -210,8 +210,7 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                                 <ul className="divide-y divide-slate-100">
                                     {adim.findings.map(b => (
                                         <li key={b.id} className="py-2.5 first:pt-0 last:pb-0 flex flex-wrap items-center gap-2">
-                                            {b.code && <CodeBadge code={b.code} size="sm" />}
-                                            <Link href={`/audit/findings/${b.id}`} className="text-sm font-semibold text-primary hover:underline min-w-0 flex-1">{b.title}</Link>
+                                            <KayitBaglantisi href={`/audit/findings/${b.id}`} kod={b.code} ad={b.title} className="flex-1 text-sm" />
                                             <StatusBadge type="risk" value={b.risk} size="sm" />
                                             <StatusBadge value={b.status} size="sm" />
                                         </li>

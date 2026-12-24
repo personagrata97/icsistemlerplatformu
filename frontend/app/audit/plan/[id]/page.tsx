@@ -32,11 +32,11 @@ import { useToast } from '@/components/Toast';
 import useUrlTab from '@/hooks/useUrlTab';
 import { auditApi } from '@/lib/audit-api';
 import { DENETIM } from '@/lib/denetim-durumu';
-import { PLAN, PLAN_TURU, planApi, type PlanDetayi, type PlanDisiDenetim, type PlanSatiri } from '@/lib/denetim-plani';
+import { PLAN, PLAN_TURU, planApi, type PlanDetayi, type PlanDisiDenetim, type PlanSatiri, satirDonemi } from '@/lib/denetim-plani';
 import { dosyaIndir } from '@/lib/dosya-indir';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
-import { satirDonemi } from '@/lib/plan-belgesi';
+import { belgeIndir } from '@/lib/belgeler';
 
 const SEKMELER = ['denetimler', 'takvim', 'plan-disi', 'surumler'] as const;
 type Sekme = typeof SEKMELER[number];
@@ -114,7 +114,7 @@ export default function PlanSayfasi() {
     })), plan.title);
     const pdf = async () => {
         try {
-            await (await import('@/lib/plan-belgesi')).planBelgesiIndir(plan);
+            await belgeIndir.plan(plan.id);
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Plan belgesi oluşturulamadı.'), 'error');
         }

@@ -9,7 +9,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
-import { PdfReportService } from './pdf-report.service';
+import { belgeKur, riskRengi } from '../common/belge/belge';
 import { BRAND_COLORS, EMAIL_COLORS } from '../common/brand-colors';
 import { ORG } from '../common/org-config';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
@@ -62,7 +62,6 @@ export class FindingService {
         private auditLogService: AuditLogService,
         private auditRiskService: AuditRiskService,
         private emailService: EmailService,
-        private pdfReportService: PdfReportService,
         private workflow: FindingWorkflowService,
         private kanitServisi: KanitService,
     ) { }
@@ -925,183 +924,20 @@ export class FindingService {
 
     private async generateMutabakatZaptiPdf(data: any, filename: string) {
         const { finding, managerName, username, clientIp, digitalSeal, signedAt, isAgreed, response, rootCause, actions } = data;
-        
-        const uploadDir = path.join(process.cwd(), 'uploads', 'evidence');
-        if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-        
-        const filePath = path.join(uploadDir, filename);
-        
-        const doc = this.pdfReportService.createDocument({
-            info: {
-                Title: `Mutabakat Zaptı - ${finding.code}`,
-                Author: `${ORG.companyName} ${ORG.departmentName}`,
-                Subject: 'Hızlı Mutabakat Dijital İmza Belgesi',
-                Creator: `${ORG.platformName} (AMS)`,
-            }
-        });
-        
-        const stream = fs.createWriteStream(filePath);
-        doc.pipe(stream);
-
-        // Kurumsal Fontlar (Arial Regular & Bold)
-        const { fontR, fontB } = this.pdfReportService.registerCorporateFonts(doc);
-        const colors = BRAND_COLORS;
-        const W = doc.page.width;
-
-        let y = 74;
-
-        // Belge Başlığı
-        doc.font(fontB).fontSize(14).fillColor(colors.primary);
-        doc.text('DİJİTAL MÜHÜRLÜ RESMİ MUTABAKAT BELGESİ', 30, y, { align: 'center', width: W - 60 });
-        
-        y += 24;
-        doc.moveTo(40, y).lineTo(W - 40, y).lineWidth(0.5).strokeColor(colors.border).stroke();
-        y += 12;
-
-        // 1. Bulgu Bilgileri Panel (Arial 10pt)
-        doc.font(fontB).fontSize(11).fillColor(colors.primary);
-        doc.text('1. BULGU BİLGİLERİ', 40, y);
-        y += 15;
-
-        // Bulgu Detay Box
-        doc.roundedRect(40, y, W - 80, 84, 4).fillAndStroke(colors.bgLight, colors.border);
-        
-        const fMeta = [
-            { label: 'Bulgu Referans No:', val: finding.code || '-', boldVal: true, color: colors.primary },
-            { label: 'Bulgu Başlığı:', val: finding.title || '-', boldVal: false, color: colors.text },
-            { label: 'Risk Derecesi:', val: finding.risk || 'Orta', boldVal: true, color: finding.risk === 'Kritik' || finding.risk === 'Yüksek' ? colors.danger : colors.primary },
-            { label: 'İlgili Birim / Bölüm:', val: finding.department || '-', boldVal: false, color: colors.text },
-            { label: 'Tebliğ Tarihi:', val: finding.notificationDate ? new Date(finding.notificationDate).toLocaleString('tr-TR') : signedAt.toLocaleString('tr-TR'), boldVal: false, color: colors.text }
-        ];
-
-        let lineY = y + 8;
-        fMeta.forEach(m => {
-            doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
-            doc.text(m.label, 50, lineY, { width: 120 });
-            doc.font(m.boldVal ? fontB : fontR).fontSize(10).fillColor(m.color);
-            doc.text(m.val, 175, lineY, { width: W - 240, lineBreak: false });
-            lineY += 15;
-        });
-
-        y += 98;
-
-        // 2. Birim Katılım Beyanı ve Yanıtı (Arial 10pt, İki Yana Yaslı / Justify)
-        doc.font(fontB).fontSize(11).fillColor(colors.primary);
-        doc.text('2. BİRİM KATILIM BEYANI VE YANITI', 40, y);
-        y += 15;
-
-        // Response box
-        const signColor = isAgreed ? colors.success : colors.danger;
-        const resBoxH = 92;
-        doc.roundedRect(40, y, W - 80, resBoxH, 4).fillAndStroke(colors.bgLight, colors.border);
-
-        doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
-        doc.text('Mutabakat Beyanı:', 50, y + 8, { width: 120 });
-        doc.font(fontB).fontSize(10).fillColor(signColor);
-        doc.text(isAgreed ? 'MUTABIK KALINDI' : 'BULGUYA KATILINMADI (RED)', 175, y + 8);
-
-        doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
-        doc.text('Kök Neden Analizi:', 50, y + 26, { width: 120 });
-        doc.font(fontR).fontSize(10).fillColor(colors.text);
-        doc.text(rootCause || 'Kök neden yazılmadı.', 175, y + 26, { width: W - 240, align: 'justify', lineGap: 2 });
-
-        doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
-        doc.text('Birim Yönetim Yanıtı:', 50, y + 54, { width: 120 });
-        doc.font(fontR).fontSize(10).fillColor(colors.text);
-        doc.text(response || '-', 175, y + 54, { width: W - 240, align: 'justify', lineGap: 2 });
-
-        y += resBoxH + 14;
-
-        // 3. Aksiyon Planları Tablosu (Varsa)
-        if (isAgreed && actions && actions.length > 0) {
-            doc.font(fontB).fontSize(11).fillColor(colors.primary);
-            doc.text('3. ONAYLANAN HIZLI AKSİYON PLANLARI', 40, y);
-            y += 14;
-
-            // Draw Table Header (Arial 10pt Bold)
-            doc.rect(40, y, W - 80, 22).fill(colors.primary);
-            doc.font(fontB).fontSize(9.5).fillColor(colors.white);
-            doc.text('No', 45, y + 6, { width: 25 });
-            doc.text('Aksiyon Planı Açıklaması', 75, y + 6, { width: W - 265 });
-            doc.text('Sorumlu', W - 180, y + 6, { width: 75 });
-            doc.text('Vade Tarihi', W - 100, y + 6, { width: 50 });
-            
-            y += 22;
-
-            // Table Rows (Arial 10pt Regular)
-            actions.forEach((act: any, i: number) => {
-                doc.rect(40, y, W - 80, 22).fillAndStroke(i % 2 === 0 ? colors.white : colors.bgLight, colors.border);
-                doc.font(fontR).fontSize(9.5).fillColor(colors.text);
-                doc.text(String(i + 1), 45, y + 6, { width: 25 });
-                doc.text(act.action || 'Aksiyon', 75, y + 6, { width: W - 265, height: 12 });
-                doc.text(act.responsible || finding.department || 'Bilinmiyor', W - 180, y + 6, { width: 75 });
-                doc.text(act.dueDate ? new Date(act.dueDate).toLocaleDateString('tr-TR') : '-', W - 100, y + 6, { width: 50 });
-                y += 22;
-            });
-
-            y += 14;
+        const b = belgeKur({ ad: 'Mutabakat Zaptı', kayit: [finding.code, finding.department].filter(Boolean).join(' · ') });
+        b.belgeBasligi(finding.title, 'Mutabakat Zaptı');
+        b.bilgi([['Bulgu No', finding.code], ['Birim', finding.department], ['Risk', finding.risk, riskRengi(finding.risk || '')], ['Tebliğ Tarihi', (finding.notificationDate ? new Date(finding.notificationDate) : signedAt).toLocaleDateString('tr-TR')]]);
+        b.baslik('Birimin Yanıtı');
+        b.bilgi([['Birimin Görüşü', isAgreed ? 'Mutabık' : 'Mutabık Değil', isAgreed ? 'yesil' : 'kirmizi'], ['Yanıt', response], ['Kök Neden', rootCause]], { sutun: 1 });
+        if (isAgreed && actions?.length) {
+            b.baslik('Aksiyon Planı');
+            b.tablo({ kolonlar: [{ ad: 'Aksiyon', hiza: 'left' }, { ad: 'Sorumlu', hiza: 'left' }, 'Termin'], satirlar: actions.map((a: any) => [a.action, a.responsible || finding.department, a.dueDate ? new Date(a.dueDate).toLocaleDateString('tr-TR') : null]) });
         }
-
-        // Kriptografik İmza Paneli (Güvenlik Mührü)
-        doc.font(fontB).fontSize(11).fillColor(colors.primary);
-        doc.text(isAgreed ? '3. GÜVENLİK MÜHÜRÜ VE DİJİTAL İMZA' : '3. KRİPTOGRAFİK GÜVENLİK MÜHÜRÜ', 40, y);
-        y += 14;
-
-        // Big elegant signature badge container
-        const sealH = 100;
-        doc.rect(40, y, W - 80, sealH).lineWidth(1.2).strokeColor(colors.gold).stroke();
-        doc.rect(42, y + 2, W - 84, sealH - 4).fill('#faf8f4');
-
-        // Draw Seal check circle stamp on the right
-        doc.save();
-        const stampX = W - 105;
-        const stampY = y + 50;
-        doc.circle(stampX, stampY, 30).lineWidth(2).strokeColor(signColor).stroke();
-        doc.circle(stampX, stampY, 27).lineWidth(0.6).strokeColor(colors.gold).stroke();
-        
-        doc.font(fontB).fontSize(6.5).fillColor(signColor);
-        doc.text('EMLAK KATILIM', stampX - 25, stampY - 14, { align: 'center', width: 50 });
-        doc.font(fontB).fontSize(6.5).fillColor(signColor);
-        doc.text(isAgreed ? 'MUTABIK' : 'KATILMADI', stampX - 25, stampY - 3, { align: 'center', width: 50 });
-        doc.font(fontB).fontSize(5.5).fillColor(colors.gold);
-        doc.text('DOĞRULANDI', stampX - 25, stampY + 9, { align: 'center', width: 50 });
-        doc.restore();
-
-        // Print Seal Metadata (Arial 9-10pt)
-        doc.font(fontB).fontSize(9).fillColor(colors.primaryDark);
-        doc.text('İmzalayan Yetkili Beyanı:', 50, y + 8, { width: 120 });
-        doc.font(fontR).fontSize(9).fillColor(colors.text);
-        doc.text(`Bu belge, ${ORG.companyFullName} Kurumsal Dizin (AD) ve Tekil Oturum Açma (SSO) sistemi üzerinden kimlik doğrulaması gerçekleştirilerek, yetkili yönetici "${managerName}" tarafından dijital olarak beyan ve imza altına alınmıştır.`, 175, y + 8, { width: W - 300, align: 'justify', lineGap: 2 });
-
-        doc.font(fontB).fontSize(8.5).fillColor(colors.textSecondary);
-        doc.text('AD Sicil / Kullanıcı Adı:', 50, y + 42, { width: 120 });
-        doc.font(fontR).fontSize(8.5).fillColor(colors.text);
-        doc.text(username, 175, y + 42);
-
-        doc.font(fontB).fontSize(8.5).fillColor(colors.textSecondary);
-        doc.text('İşlem Zamanı (Damga):', 50, y + 56, { width: 120 });
-        doc.font(fontR).fontSize(8.5).fillColor(colors.text);
-        doc.text(signedAt.toLocaleString('tr-TR'), 175, y + 56);
-
-        doc.font(fontB).fontSize(8.5).fillColor(colors.textSecondary);
-        doc.text('Bağlantı IP Adresi:', 50, y + 70, { width: 120 });
-        doc.font(fontR).fontSize(8.5).fillColor(colors.text);
-        doc.text(clientIp || '127.0.0.1', 175, y + 70);
-
-        doc.font(fontB).fontSize(8.5).fillColor(colors.textSecondary);
-        doc.text('SHA-256 Dijital Mühür:', 50, y + 84, { width: 120 });
-        doc.font(fontR).fontSize(7.5).fillColor(colors.primary);
-        doc.text(digitalSeal, 175, y + 84, { width: W - 300 });
-
-        // Merkezi Üst Bilgi, Alt Bilgi ve Sayfa Çerçevesi
-        this.pdfReportService.addHeaderAndFooter(doc, 'Resmi Mutabakat Zaptı', false, false);
-
-        doc.end();
-        
-        await new Promise<void>((resolve, reject) => {
-            stream.on('finish', () => resolve());
-            stream.on('error', (err) => reject(err));
-        });
+        b.baslik('Onay Bilgileri');
+        b.bilgi([['Onaylayan', managerName], ['Kullanıcı Adı', username], ['Onay Zamanı', signedAt.toLocaleString('tr-TR')], ['IP Adresi', clientIp], ['Doğrulama Özeti (SHA-256)', digitalSeal]]);
+        const klasor = path.join(process.cwd(), 'uploads', 'evidence');
+        await fs.promises.mkdir(klasor, { recursive: true });
+        await fs.promises.writeFile(path.join(klasor, filename), await b.bitir());
     }
 
     // ==================== ONAY ZİNCİRİ METOTLARI ====================

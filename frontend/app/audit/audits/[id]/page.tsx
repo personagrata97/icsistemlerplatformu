@@ -1,5 +1,4 @@
 'use client';
-import { dosyaIndir } from '@/lib/dosya-indir';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 
@@ -8,7 +7,6 @@ import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, Upload, Hi
 import { useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
 import { getAuditCode } from '@/lib/audit-utils';
-import { sanitizeTurkishFileName } from '@/lib/export-utils';
 import { auditApi, Finding, AuditStaff, type DenetimAkisi } from '@/lib/audit-api';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -27,7 +25,7 @@ import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { BackButton } from '@/components/ui/BackButton';
 import IndependenceQuickPanel from '@/components/audit/IndependenceQuickPanel';
 import { FileUpload } from '@/components/ui/FileUpload';
-import { exportAuditToPdf } from '@/lib/pdf-export';
+import { belgeIndir } from '@/lib/belgeler';
 
 // Modular Detail Components
 import AuditDetailHeader from '@/components/audit/detail/AuditDetailHeader';
@@ -139,7 +137,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [allStaff, setAllStaff] = useState<AuditStaff[]>([]);
 
     // Opinion & Report States
-    const [selectedOpinion, setSelectedOpinion] = useState('');
     const [finalReportFile, setFinalReportFile] = useState<File | null>(null);
     const [newAttachment, setNewAttachment] = useState({ name: '', description: '', file: null as File | null });
     const [newReportAttachment, setNewReportAttachment] = useState({ name: '', description: '', file: null as File | null, category: 'Açılış Tutanağı' });
@@ -217,7 +214,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 }
 
                 // Set opinion
-                setSelectedOpinion(audit.opinion || '');
 
                 // Set findings
                 setFindings(audit.findings || []);
@@ -263,22 +259,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const handleEditFinding = (finding: any) => {
         setSelectedFinding(finding);
         setShowFindingModal(true);
-    };
-
-    const handleSaveOpinion = async () => {
-        if (!selectedOpinion) {
-            showToast('Bir görüş türü seçin', 'warning');
-            return;
-        }
-        try {
-            await auditApi.updateAudit(id, { opinion: selectedOpinion });
-            setAuditData((prev: any) => ({ ...prev, opinion: selectedOpinion }));
-            gecmisiYenile();
-            showToast('Denetim görüşü başarıyla kaydedildi', 'success');
-        } catch (error) {
-            console.error('Opinion save error:', error);
-            showToast(getUserErrorMessage(error, 'Görüş kaydedilirken hata oluştu'), 'error');
-        }
     };
 
     const handleViewFinding = async (finding: Finding) => {
@@ -369,30 +349,11 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         }
     };
 
-    const handleGeneratePDF = async () => {
-        if (!auditData) return;
+    const belgeyiIndir = async () => {
         try {
-            await exportAuditToPdf(auditData, findings);
-            showToast('Belge indirildi.', 'success');
+            await belgeIndir.denetim(id);
         } catch (error) {
             showToast(getUserErrorMessage(error, 'Belge indirilemedi.'), 'error');
-        }
-    };
-
-    // Word Raporu Oluştur (Kurumsal Şablon)
-    const handleGenerateWord = async () => {
-        if (!auditData) return;
-        try {
-            showToast('Word raporu oluşturuluyor...', 'info');
-            const response = await auditApi.generateWordReport(id);
-            if (response && response.id) {
-                const blob = await auditApi.downloadReport(response.id);
-                dosyaIndir(blob, response.downloadFileName || `Denetim Raporu - ${sanitizeTurkishFileName(auditData.code || 'Taslak')}.docx`);
-            }
-            showToast('Word (.docx) rapor indirildi. Ayrıca Raporlar geçmişinde de bulabilirsiniz.', 'success');
-        } catch (error) {
-            console.error('Word report error:', error);
-            showToast(getUserErrorMessage(error, 'Word raporu oluşturulurken hata oluştu'), 'error');
         }
     };
 
@@ -438,7 +399,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
     return (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <AuditDetailHeader denetim={auditData} backUrl={backUrl} onExport={handleGeneratePDF} />
+            <AuditDetailHeader denetim={auditData} backUrl={backUrl} onExport={belgeyiIndir} />
 
             <AuditWorkflowStepper denetim={auditData} sureTalebi={akis?.sureTalebi}>
                 <DenetimIslemleri
@@ -543,23 +504,11 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                      onKaydedildi={() => loadData(false)}
                                  />
                              ) : RAPOR_ASAMALARI.includes(auditData.status) ? (
-                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                        <AuditOpinionSection
-                                            selectedOpinion={selectedOpinion}
-                                            opinionOptions={opinionOptions}
-                                            setSelectedOpinion={setSelectedOpinion}
-                                            onSaveOpinion={handleSaveOpinion}
-                                            currentSavedOpinion={auditData.opinion || ''}
-                                            findings={findings}
-                                            readOnly={!akis?.icerikDuzenlenebilir}
-                                        />
-
+                                    <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-6 items-start">
+                                        <AuditOpinionSection denetim={auditData} bulgular={findings} secenekler={opinionOptions} kilitli={!akis?.icerikDuzenlenebilir} onKaydedildi={() => { gecmisiYenile(); loadData(false); }} />
                                         <AuditReportSection
-                                            imzaliRaporlar={reportAttachments.filter(a => a._category === 'Nihai Rapor')}
-                                            onDownload={handleDownloadWorkpaper}
-                                            onGeneratePDF={handleGeneratePDF}
-                                            onGenerateWord={handleGenerateWord}
-                                            onShowUploadFinalModal={() => setShowUploadFinalModal(true)}
+                                            denetim={auditData} imzaliRaporlar={reportAttachments.filter(a => a._category === 'Nihai Rapor')}
+                                            onImzaliIndir={handleDownloadWorkpaper} onImzaliYukle={() => setShowUploadFinalModal(true)}
                                         />
                                     </div>
                                 ) : (

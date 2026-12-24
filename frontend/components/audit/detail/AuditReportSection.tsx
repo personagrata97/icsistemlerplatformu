@@ -1,53 +1,58 @@
 'use client';
 
-import React from 'react';
-import { FileText, Download, FileType, PenTool, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { Building2, Download, FileText, FileType, PenTool, Upload } from 'lucide-react';
+import { useToast } from '@/components/Toast';
+import BirimNushasiPenceresi from '@/components/audit/BirimNushasiPenceresi';
 import Button from '@/components/ui/Button';
-import SectionHeader from '@/components/ui/SectionHeader';
+import SectionCard from '@/components/ui/SectionCard';
 import { useAuth } from '@/context/AuthContext';
+import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
+import { getUserErrorMessage } from '@/lib/error-utils';
 
-interface AuditReportSectionProps {
-    imzaliRaporlar: Array<{ id: string; name: string }>;
-    onDownload: (rapor: { id: string; name: string }) => void;
-    onGeneratePDF: () => void;
-    onGenerateWord: () => void;
-    onShowUploadFinalModal: () => void;
-}
+type Rapor = { id: string; name: string };
 
-const AuditReportSection: React.FC<AuditReportSectionProps> = ({ imzaliRaporlar, onDownload, onGeneratePDF, onGenerateWord, onShowUploadFinalModal }) => {
+/** Denetim raporunun indirilen biçimleri ve yüklenen imzalı hali */
+export default function AuditReportSection({ denetim, imzaliRaporlar, onImzaliIndir, onImzaliYukle }: {
+    denetim: { id: string; title: string }; imzaliRaporlar: Rapor[]; onImzaliIndir: (rapor: Rapor) => void; onImzaliYukle: () => void;
+}) {
     const { yetkili } = useAuth();
-    const kartlar = [
-        { ad: 'PDF Rapor', simge: <FileText size={18} className="text-red-500" />, aciklama: 'Kurumsal şablonla hazırlanır', dugme: <Button variant="secondary" size="sm" className="w-full" leftIcon={<Download size={14} />} onClick={onGeneratePDF}>PDF İndir</Button> },
-        { ad: 'Word Rapor', simge: <FileType size={18} className="text-blue-500" />, aciklama: 'Üzerinde düzenleme yapılabilir', dugme: <Button variant="secondary" size="sm" className="w-full" leftIcon={<Download size={14} />} onClick={onGenerateWord}>Word İndir</Button> },
+    const { showToast } = useToast();
+    const [inen, setInen] = useState<BelgeBicimi | null>(null);
+    const [nusha, setNusha] = useState(false);
+
+    const indir = async (bicim: BelgeBicimi) => {
+        setInen(bicim);
+        try { await belgeIndir.denetim(denetim.id, { bicim }); } catch (e) { showToast(getUserErrorMessage(e, 'Rapor indirilemedi.'), 'error'); } finally { setInen(null); }
+    };
+    const satirlar = [
+        ...(yetkili('AUDIT:EXPORT') ? [
+            { ad: 'PDF', aciklama: 'İmzaya sunulacak rapor', simge: <FileText size={18} />, dugme: <Button variant="secondary" size="sm" isLoading={inen === 'pdf'} leftIcon={<Download size={14} />} onClick={() => indir('pdf')}>PDF İndir</Button> },
+            { ad: 'Word', aciklama: 'Üzerinde düzenleme yapılabilen rapor', simge: <FileType size={18} />, dugme: <Button variant="secondary" size="sm" isLoading={inen === 'docx'} leftIcon={<Download size={14} />} onClick={() => indir('docx')}>Word İndir</Button> },
+            { ad: 'Birim Nüshası', aciklama: 'Tek birimin bulgularını içeren rapor', simge: <Building2 size={18} />, dugme: <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => setNusha(true)}>Birim Seç</Button> },
+        ] : []),
+        { ad: 'İmzalı Rapor', aciklama: imzaliRaporlar.length ? `${imzaliRaporlar.length} dosya yüklendi` : 'Henüz yüklenmedi', simge: <PenTool size={18} />, dugme: <Button yetki="AUDIT:EDIT" variant="secondary" size="sm" leftIcon={<Upload size={14} />} onClick={onImzaliYukle}>Yükle</Button> },
     ];
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-            <SectionHeader title="Denetim Raporu" icon={FileText} />
-            <div className="p-5">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {kartlar.map(k => (
-                        <div key={k.ad} className="bg-slate-50 rounded-lg p-4 border border-slate-100 flex flex-col gap-2">
-                            <div className="flex items-center gap-2">{k.simge}<span className="font-semibold text-sm text-slate-800">{k.ad}</span></div>
-                            <p className="text-xs text-slate-500 flex-1">{k.aciklama}</p>
-                            {k.dugme}
+        <SectionCard title="Denetim Raporu" icon={<FileText size={16} />} noPadding>
+            <ul className="divide-y divide-slate-100">
+                {satirlar.map(s => (
+                    <li key={s.ad} className="flex items-center gap-3 px-5 py-3.5">
+                        <span className="text-slate-500 shrink-0">{s.simge}</span>
+                        <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-slate-800">{s.ad}</p>
+                            <p className="text-xs text-slate-500">{s.aciklama}</p>
                         </div>
-                    ))}
-                    <div className="bg-slate-50 rounded-lg p-4 border border-slate-100 flex flex-col gap-2">
-                        <div className="flex items-center gap-2"><PenTool size={18} className="text-slate-500" /><span className="font-semibold text-sm text-slate-800">İmzalı Rapor</span></div>
-                        <div className="flex-1 space-y-1">
-                            {imzaliRaporlar.length === 0 && <p className="text-xs text-slate-500">Henüz yüklenmedi</p>}
-                            {imzaliRaporlar.map(r => (
-                                <Button key={r.id} variant="ghost" size="sm" className="w-full !justify-start" leftIcon={<Download size={14} />} onClick={() => onDownload(r)}>
-                                    <span className="truncate">{r.name}</span>
-                                </Button>
-                            ))}
-                        </div>
-                        {yetkili('AUDIT:EDIT') && <Button variant="secondary" size="sm" className="w-full" onClick={onShowUploadFinalModal} leftIcon={<Upload size={14} />}>Yükle</Button>}
-                    </div>
+                        {s.dugme}
+                    </li>
+                ))}
+            </ul>
+            {imzaliRaporlar.length > 0 && (
+                <div className="px-5 pb-4 flex flex-col items-start">
+                    {imzaliRaporlar.map(r => <Button key={r.id} variant="ghost" size="sm" className="max-w-full" leftIcon={<Download size={14} />} onClick={() => onImzaliIndir(r)}><span className="truncate">{r.name}</span></Button>)}
                 </div>
-            </div>
-        </div>
+            )}
+            {nusha && <BirimNushasiPenceresi denetim={denetim} onClose={() => setNusha(false)} />}
+        </SectionCard>
     );
-};
-
-export default AuditReportSection;
+}

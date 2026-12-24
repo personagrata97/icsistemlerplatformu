@@ -124,12 +124,6 @@ export class SanctionController {
         return this.sanctionService.getHistory(sorgu);
     }
 
-    @Get('reports')
-    @RequirePermissions('SANCTION:VIEW')
-    async getReports() {
-        return this.sanctionService.getReports();
-    }
-
     @Get('parameters')
     @RequirePermissions('SANCTION:VIEW')
     async getParameters() {

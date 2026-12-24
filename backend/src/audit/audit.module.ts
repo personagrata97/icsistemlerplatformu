@@ -22,8 +22,8 @@ import { PlanService } from './plan/plan.service';
 import { ProgramController } from './program/program.controller';
 import { ProgramService } from './program/program.service';
 import { ReportGeneratorService } from './report-generator.service';
-import { PdfReportService } from './pdf-report.service';
-import { WordReportService } from './word-report.service';
+import { DenetimBelgeleriController } from './belge/belge.controller';
+import { DenetimBelgeleriService } from './belge/denetim-belgeleri.service';
 import { WorkpaperTemplateService } from './workpaper-template.service';
 import { WorkpaperTemplateController } from './workpaper-template.controller';
 
@@ -48,7 +48,6 @@ import { KvkkController } from './kvkk.controller';
 import { KvkkService } from './kvkk.service';
 import { BilgiNotuService } from './bilgi-notu.service';
 import { BilgiNotuController } from './bilgi-notu.controller';
-import { PartialReportService } from './partial-report.service';
 import { FollowUpService } from './follow-up.service';
 import { FollowUpController } from './follow-up.controller';
 import { ConciliationService } from './conciliation-new.service';
@@ -61,7 +60,7 @@ import { CompanyDocumentService } from './company-document.service';
 
 @Module({
     imports: [EmailModule, PharosModule, NotificationModule, ControlModule, EkipModule],
-    controllers: [
+    controllers: [DenetimBelgeleriController, 
         AuditController,
         TimesheetController,
         WorkpaperController,
@@ -93,8 +92,7 @@ import { CompanyDocumentService } from './company-document.service';
         BulguAdayiService,
         ProgramService,
         ReportGeneratorService,
-        PdfReportService,
-        WordReportService,
+        DenetimBelgeleriService,
         WorkpaperTemplateService,
         EthicsService,
         CronService,
@@ -110,12 +108,11 @@ import { CompanyDocumentService } from './company-document.service';
         AuditStaffService,
         KvkkService,
         BilgiNotuService,
-        PartialReportService,
         FollowUpService,
         ConciliationService,
         EvidenceService,
         CompanyDocumentService,
     ],
-    exports: [IndependenceService, AuditService, FindingService, AuditTrashService, AuditRiskService, PdfReportService, WordReportService, PartialReportService, EvidenceService, CompanyDocumentService],
+    exports: [IndependenceService, AuditService, FindingService, AuditTrashService, AuditRiskService, EvidenceService, CompanyDocumentService],
 })
 export class AuditModule { }

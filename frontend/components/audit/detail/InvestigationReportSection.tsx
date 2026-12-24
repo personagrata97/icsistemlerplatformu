@@ -13,10 +13,12 @@ import SectionCard from '@/components/ui/SectionCard';
 import TableActions from '@/components/ui/TableActions';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
-import { INVESTIGATION_DISCIPLINARY_OPTIONS, getAuditCode } from '@/lib/audit-utils';
+import { INVESTIGATION_DISCIPLINARY_OPTIONS } from '@/lib/audit-utils';
+import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { KISI_ROLLERI, sorusturmaRaporuIndir, type DosyaKisisi } from '@/lib/sorusturma-raporu';
 
+const KISI_ROLLERI = ['İncelenen', 'Bilgisine Başvurulan'] as const;
+interface DosyaKisisi { name: string; title: string; role: string }
 const OLAY_TURLERI = ['Zimmet', 'Rüşvet ve Yolsuzluk', 'Belgede Sahtecilik', 'Çıkar Çatışması', 'Bilgi Sızdırma', 'Yetki Aşımı', 'Taciz ve Psikolojik Baskı', 'Operasyonel Hata', 'Diğer'];
 const YENI_KISI: DosyaKisisi = { name: '', title: '', role: KISI_ROLLERI[0] };
 const secenek = (d: readonly string[]) => d.map(x => ({ value: x, label: x }));
@@ -68,11 +70,7 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
             setBekliyor(false);
         }
     };
-    const indir = () => sorusturmaRaporuIndir({
-        no: getAuditCode(auditData, '-'), baslik: auditData.title, tur: auditData.type, gorevliler: (auditData.team ?? []).map((u: { name: string }) => u.name).join(', ') || '-', gozetim: auditData.supervisor || '-',
-        olayTuru: form.fraudType, zarar: form.financialImpact === '' ? null : Number(form.financialImpact), paraBirimi: form.currency, disiplin: form.disciplinaryAction,
-        kisiler: form.kisiler, olay: form.investigationSummary, inceleme: form.investigationFindings, kanaat: form.investigationOpinion,
-    }).catch(e => showToast(getUserErrorMessage(e, 'Rapor indirilemedi.'), 'error'));
+    const indir = (bicim: BelgeBicimi) => belgeIndir.sorusturma(auditId, bicim).catch(e => showToast(getUserErrorMessage(e, 'Rapor indirilemedi.'), 'error'));
 
     return (
         <div className="space-y-6">
@@ -80,7 +78,9 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
                 title="Olay Bilgileri" icon={<ShieldAlert size={16} />}
                 actions={<>
                     {!kilitli && <Button variant="secondary" size="sm" leftIcon={<AlertTriangle size={14} />} onClick={onBulguEkle}>Bulgu Ekle</Button>}
-                    <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={indir} disabled={degisti}>PDF İndir</Button>
+                    {yetkili('AUDIT:EXPORT') && (['pdf', 'docx'] as const).map(b => (
+                        <Button key={b} variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => indir(b)} disabled={degisti}>{b === 'pdf' ? 'PDF İndir' : 'Word İndir'}</Button>
+                    ))}
                     {!kilitli && <Button size="sm" leftIcon={<Save size={14} />} onClick={kaydet} isLoading={bekliyor} disabled={!degisti}>Kaydet</Button>}
                 </>}
             >

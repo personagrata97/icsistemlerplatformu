@@ -22,6 +22,8 @@ const MONTHS_TR: Record<string, number> = {
     'agustos': 8, 'eylül': 9, 'eylul': 9, 'ekim': 10, 'kasım': 11, 'kasim': 11, 'aralık': 12, 'aralik': 12,
 };
 
+import { YAZI_TIPLERI, yaziTipi } from './belge/yazi-tipleri';
+
 @Injectable()
 export class GovernanceConfigService implements OnModuleInit {
     private readonly logger = new Logger(GovernanceConfigService.name);
@@ -37,12 +39,14 @@ export class GovernanceConfigService implements OnModuleInit {
     }
 
     private validateConfig(config: GovernanceConfig): void {
-        if (!config.identity?.companyName?.trim() || !config.identity?.companyFullName?.trim()) {
+        if (!config.identity?.companyFullName?.trim()) {
             throw new BadRequestException('Kurum kısa adı ve tam ünvanı boş olamaz.');
         }
         if (config.identity.bodyFontSizePt < 8 || config.identity.bodyFontSizePt > 14) {
             throw new BadRequestException('Gövde yazı puntosu 8 ile 14 arasında olabilir.');
         }
+        if (!(config.identity.fontFamily in YAZI_TIPLERI)) throw new BadRequestException('Listedeki yazı tiplerinden birini seçin.');
+        if (!['justify', 'left'].includes(config.identity.textAlign)) throw new BadRequestException('Paragraf hizasını listeden seçin.');
         if (config.workflow.coolingOffAssignmentYears < 0 || config.workflow.coolingOffConsultingYears < 0) {
             throw new BadRequestException('Bağımsızlık bekleme süreleri negatif olamaz.');
         }
@@ -429,10 +433,10 @@ export class GovernanceConfigService implements OnModuleInit {
         }
 
         // 3. Yazı Tipi / Punto (Arial 10)
-        const fontMatch = text.match(/\b(Arial|Calibri|Times New Roman)\b[^.\n]{0,40}?(\d{1,2})\s*(?:pt|punto)/i);
+        const fontMatch = text.match(/\b(Arial|Calibri|Times New Roman|Verdana|Poppins)\b[^.\n]{0,40}?(\d{1,2})\s*(?:pt|punto)/i);
         if (fontMatch) {
             matchedSections.push('Raporlama Biçim Standardı (Yazı Tipi & Punto)');
-            const fontName = fontMatch[1] as 'Arial' | 'Calibri' | 'Times New Roman';
+            const fontName = yaziTipi(Object.keys(YAZI_TIPLERI).find(a => a.toLowerCase() === fontMatch[1].toLowerCase()));
             const fontSize = parseInt(fontMatch[2], 10);
             if (fontName !== current.identity.fontFamily) {
                 diffs.push({

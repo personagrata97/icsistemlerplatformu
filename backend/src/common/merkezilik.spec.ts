@@ -8,14 +8,14 @@ import { join, relative } from 'path';
 const SINIRLAR: Record<string, [RegExp, number]> = {
     'arama metni': [/searchPlaceholder=|<SearchInput\b/g, 1],
     'filtre alanı': [/\bid: '[^']+', label: '[^']+', accessor|^\s*accessor:/gm, 6],
-    'renk kodu': [/#[0-9a-fA-F]{6}\b/g, 53],
-    'başlık etiketi': [/<h[1-3]\b/g, 59],
+    'renk kodu': [/#[0-9a-fA-F]{6}\b/g, 45],
+    'başlık etiketi': [/<h[1-3]\b/g, 57],
     'renkli etiket': [/rounded-full[^"`']*\b(?:bg|text)-(?:red|amber|emerald|blue|green|indigo|purple|orange|rose|sky|teal|violet|yellow)-\d+/g, 13],
     'tarih biçimi': [/toLocaleDateString\(|toLocaleString\('tr-TR', *\{/g, 11],
     'renk geçişi': [/bg-gradient-to/g, 8],
     'ham düğme': [/<button\b/g, 24],
     'ham giriş, seçim ve metin kutusu': [/<(?:input|select|textarea)\b/g, 1],
-    'ham tablo': [/<table\b/g, 2],
+    'ham tablo': [/<table\b/g, 1],
     'elle pencere': [/fixed inset-0/g, 0],
     'tarayıcı uyarısı': [/\b(?:window\.)?(?:confirm|alert)\(["'`]/g, 0],
     'punto': [/text-\[\d+px\]/g, 1],
@@ -40,10 +40,8 @@ describe('Ortak bileşenler', () => {
         expect(bulunan).toEqual([]);
     });
 
-    it('PDF yalnızca ortak belge motoruyla çizilir', () => {
-        const izinli = ['pdf-belgesi.ts', 'pdf-theme.ts', 'audit-official-letters.ts', 'profile-cv-pdf.ts'].map(d => join('lib', d));
+    it('belge yalnızca sunucudaki ortak belge motoruyla çizilir', () => {
         const lib = readdirSync(join(KOK, 'lib')).filter(d => d.endsWith('.ts')).map(d => join(KOK, 'lib', d));
-        const bulunan = [...tumDosyalar, ...lib].filter(y => /['"]jspdf(?:-autotable)?['"]/.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y));
-        expect(bulunan.filter(y => !izinli.includes(y))).toEqual([]);
+        expect([...tumDosyalar, ...lib].filter(y => /(from |import\(|require\()['"](jspdf|jspdf-autotable|docx|pdfmake)['"]/.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y))).toEqual([]);
     });
 });

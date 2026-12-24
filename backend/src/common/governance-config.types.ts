@@ -7,17 +7,16 @@
 // %100 Şirket İçi (Air-Gapped) — Dış ağ/AI bağlantısı YOKTUR.
 // ============================================================
 
+import type { YaziTipi } from './belge/yazi-tipleri';
+
 export interface GovernanceIdentityConfig {
-    companyName: string;
     companyFullName: string;
     departmentName: string;
-    platformName: string;
     headTitle: string;
     confidentiality: string;
-    fontFamily: 'Arial' | 'Calibri' | 'Times New Roman';
+    fontFamily: YaziTipi;
     bodyFontSizePt: number;
     textAlign: 'justify' | 'left';
-    pageBorderEnabled: boolean;
     logoFilePath?: string;
 }
 
@@ -39,6 +38,7 @@ export interface GovernanceWorkflowConfig {
     requireManagerApprovalForNotification: boolean; // Bulgu tebliği öncesi Müdür onayı
     requireJustificationOnStatusReturn: boolean; // İade/revizyonda zorunlu gerekçe
     closingRequiresAllFindingsApproved: boolean; // Raporlama/Kapanış öncesi tüm bulguların onaylı olması
+    managerSignsAuditReport: boolean;      // Denetim raporunda birim yöneticisine de imza yeri açılsın
     criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';
 }
 
@@ -85,16 +85,13 @@ export interface RuleDiffProposal {
 export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
     schemaVersion: 1,
     identity: {
-        companyName: process.env.ORG_COMPANY_NAME || 'Emlak Katılım Tasarruf Finansman AŞ',
         companyFullName: process.env.ORG_COMPANY_FULL_NAME || 'Emlak Katılım Tasarruf Finansman AŞ',
         departmentName: process.env.ORG_DEPARTMENT_NAME || 'Teftiş Kurulu Müdürlüğü',
-        platformName: process.env.ORG_PLATFORM_NAME || 'İç Sistemler Platformu',
         headTitle: process.env.ORG_HEAD_TITLE || 'Teftiş Kurulu Müdürü',
         confidentiality: process.env.ORG_CONFIDENTIALITY || 'HİZMETE ÖZEL — GİZLİ',
         fontFamily: 'Arial',
         bodyFontSizePt: 10,
         textAlign: 'justify',
-        pageBorderEnabled: true,
         logoFilePath: '/uploads/assets/logo.png',
     },
     reportTypes: [
@@ -124,6 +121,7 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         requireManagerApprovalForNotification: true,
         requireJustificationOnStatusReturn: true,
         closingRequiresAllFindingsApproved: true,
+        managerSignsAuditReport: false,
         criticalHighCloseMinRole: 'AUDIT_SUPERVISOR',
     },
     findingPolicy: {

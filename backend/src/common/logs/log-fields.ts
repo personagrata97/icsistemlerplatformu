@@ -47,6 +47,7 @@ export const ALAN_ADLARI: Record<string, string> = {
     recommendedAction: 'Önerilen aksiyon',
     actionPlan: 'Aksiyon planı',
     opinion: 'Denetim görüşü',
+    executiveSummary: 'Yönetici özeti',
     progress: 'İlerleme',
     financialImpact: 'Finansal etki',
     isRecurring: 'Tekrarlayan bulgu mu',

@@ -18,7 +18,7 @@ import { auditApi } from '@/lib/audit-api';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { adet, kanaatAdi, KANAATLER, Orneklem, ORNEKLEME_ACIK_DURUMLAR, ORNEKLEME_YONTEMLERI, sapmaBelli, yontemBul, yuzde } from '@/lib/sampling';
-import { orneklemListesiPdf } from '@/lib/sampling-exports';
+import { belgeIndir } from '@/lib/belgeler';
 
 const DURUMLAR = ['Seçildi', 'Tamamlandı', 'Bulguya Dönüştürüldü'].map(d => ({ value: d, label: d }));
 const BOS_OZET = { total: 0, selected: 0, completed: 0, convertedToFinding: 0, accepted: 0 };
@@ -79,7 +79,8 @@ function SamplingPageContent() {
 
     const disaAktar = async () => {
         try {
-            await orneklemListesiPdf((await liste.tumunuOku()).items);
+            const { ara, suzgec } = liste.sorgu;
+            await belgeIndir.orneklemListesi({ search: ara, method: suzgec.yontem.join(','), status: suzgec.durum.join(','), conclusions: suzgec.kanaat.join(',') });
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Liste dışa aktarılamadı.'), 'error');
         }

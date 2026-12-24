@@ -1,3 +1,4 @@
+import { gorulebilirDenetim } from './audit-access.util';
 import { DENETIM } from './denetim-durumu';
 import { BULGU } from './finding-workflow';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
@@ -67,12 +68,13 @@ export class SamplingService {
         private readonly kuralEvreni: KuralEvreniService,
     ) { }
 
-    async getAll(filtre: PaginationParams & { auditId?: string; method?: string; status?: string; conclusions?: string; search?: string } = {}) {
+    async getAll(filtre: PaginationParams & { auditId?: string; method?: string; status?: string; conclusions?: string; search?: string }, user: any) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(filtre);
         const siralanabilir = new Set(['created_at', 'title', 'method', 'status', 'sampleSize', 'populationSize', 'deviationsFound']);
         const yontemler = filtre.method?.split(',').filter(Boolean).map(yontemCoz);
         const durumlar = filtre.status?.split(',').filter(Boolean);
         const where: Prisma.AuditSampleWhereInput = {
+            audit: gorulebilirDenetim(user),
             ...(filtre.auditId && { auditId: filtre.auditId }),
             ...(yontemler?.length && { method: { in: yontemler } }),
             ...(durumlar?.length && { status: { in: durumlar } }),
@@ -90,9 +92,9 @@ export class SamplingService {
         return buildPaginatedResponse(items, total, page, pageSize);
     }
 
-    async getById(id: string) {
-        const sample = await this.prisma.auditSample.findUnique({
-            where: { id },
+    async getById(id: string, user: any) {
+        const sample = await this.prisma.auditSample.findFirst({
+            where: { id, audit: gorulebilirDenetim(user) },
             include: { audit: { select: { id: true, title: true, auditCode: true, status: true, department: true } } },
         });
         if (!sample) throw new NotFoundException('Örneklem bulunamadı.');
@@ -226,8 +228,8 @@ export class SamplingService {
     }
 
     /** Evren dosyası yeniden yüklendiğinde aynı tohumla seçimi tekrarlar ve sonucu karşılaştırır. */
-    async verifySelection(id: string, file: Express.Multer.File) {
-        const sample = await this.getById(id);
+    async verifySelection(id: string, file: Express.Multer.File, user: any) {
+        const sample = await this.getById(id, user);
         if (!sample.secimParametreleri || sample.tohum === null || !sample.selectedItems) {
             throw new BadRequestException('Bu örneklemin seçim bilgileri kayıtlı değil; doğrulama yapılamaz.');
         }
@@ -247,7 +249,7 @@ export class SamplingService {
     }
 
     async recordResults(id: string, dto: RecordSampleResultsDto, user: any) {
-        const sample = await this.getById(id);
+        const sample = await this.getById(id, user);
         this.acikDurum(sample.audit.status);
         if (sample.findingId) throw new ConflictException('Bulguya dönüştürülmüş örneklemin sonucu değiştirilemez.');
 
@@ -272,7 +274,7 @@ export class SamplingService {
     }
 
     async delete(id: string, user: any) {
-        const sample = await this.getById(id);
+        const sample = await this.getById(id, user);
         this.acikDurum(sample.audit.status);
         if (sample.status !== 'Seçildi') {
             throw new ConflictException('Sonucu kaydedilmiş veya bulguya dönüştürülmüş örneklem silinemez.');
@@ -283,7 +285,7 @@ export class SamplingService {
     }
 
     async convertToFinding(id: string, user: any) {
-        const sample = await this.getById(id);
+        const sample = await this.getById(id, user);
         if (sample.findingId) throw new ConflictException('Bu örneklem için zaten bir bulgu oluşturulmuş.');
         this.acikDurum(sample.audit.status);
         if (!sample.deviationsFound) throw new BadRequestException('Sapma bulunmayan örneklemden bulgu oluşturulamaz.');

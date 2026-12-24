@@ -389,6 +389,7 @@ model Audit {
   period              String?
   description         String?
   opinion             String?
+  executiveSummary    String?                   // Raporun başında yer alan yönetici özeti
   riskLevel           String?
   plannedStartDate    DateTime?
   plannedEndDate      DateTime?

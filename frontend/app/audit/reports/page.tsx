@@ -11,7 +11,7 @@ import DataTable from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
 import Button from '@/components/ui/Button';
 import PageToolbar from '@/components/ui/PageToolbar';
-import PartialCopyModal from '@/components/audit/PartialCopyModal';
+import BirimNushasiPenceresi from '@/components/audit/BirimNushasiPenceresi';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useListe from '@/hooks/useListe';
 
@@ -38,7 +38,7 @@ function ReportsPageContent() {
     });
     const [generatedReports, setGeneratedReports] = useState<any[]>([]);
     const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
-    const [isPartialModalOpen, setIsPartialModalOpen] = useState(false);
+    const [nushaAcik, setNushaAcik] = useState(false);
 
     const REPORT_TYPE_LABELS: Record<string, string> = {
         'Faaliyet Raporu': 'Faaliyet Raporu',
@@ -176,8 +176,8 @@ function ReportsPageContent() {
                 addButtonText="Yeni Rapor"
                 rightActions={
                     <div className="flex gap-2">
-                        <Button variant="secondary" leftIcon={<Layers size={18} />} onClick={() => setIsPartialModalOpen(true)}>
-                            Kısmi Nüsha
+                        <Button variant="secondary" leftIcon={<Layers size={18} />} onClick={() => setNushaAcik(true)}>
+                            Birim Nüshası
                         </Button>
                         <Button variant="secondary" leftIcon={<FileBarChart size={18} />} onClick={() => {
                             setIsGenerateModalOpen(true);
@@ -269,10 +269,7 @@ function ReportsPageContent() {
                 onClose={() => setIsGenerateModalOpen(false)}
                 onGenerate={loadData}
             />
-            <PartialCopyModal
-                isOpen={isPartialModalOpen}
-                onClose={() => setIsPartialModalOpen(false)}
-            />
+            {nushaAcik && <BirimNushasiPenceresi onClose={() => setNushaAcik(false)} />}
         </div>
     );
 }

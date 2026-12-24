@@ -95,6 +95,9 @@ export class UpdateAuditDto extends DenetimAlanlari {
     @IsString() @IsOptional() @MaxLength(200)
     opinion?: string;
 
+    @IsString() @IsOptional() @MaxLength(METIN, UZUN)
+    executiveSummary?: string;
+
     @IsString() @IsOptional() @MaxLength(200)
     fraudType?: string;
 

@@ -215,9 +215,8 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ],
             },
             {
-                ad: 'Raporlama ve Ayarlar',
+                ad: 'Ayarlar',
                 ogeler: [
-                    { href: '/sanction/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'Bildirim belgeleri ve dönem raporları' },
                     { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal, aciklama: 'Benzerlik eşikleri, liste yenileme ve tutar sınırı', yetki: ['SANCTION:PARAM_EDIT'] },
                 ],
             },

@@ -886,13 +886,6 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    generateWordReport: async (auditId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/reports/generate-word`, {
-            method: 'POST',
-            body: JSON.stringify({ auditId })
-        });
-        return handleResponse(res);
-    },
     getGeneratedReports: async (params?: any) => {
         const queryString = buildQueryString(params);
         const res = await istek(`${API_BASE_URL}/audit/reports/history${queryString}`);

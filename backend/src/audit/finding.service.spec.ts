@@ -9,7 +9,6 @@ import { PharosService } from '../pharos/pharos.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { EmailService } from '../email/email.service';
-import { PdfReportService } from './pdf-report.service';
 
 jest.mock('fs');
 jest.mock('bcrypt', () => ({
@@ -73,7 +72,6 @@ describe('FindingService', () => {
                 { provide: AuditLogService, useValue: mockAuditLog },
                 { provide: AuditRiskService, useValue: mockAuditRisk },
                 { provide: EmailService, useValue: mockEmail },
-                { provide: PdfReportService, useValue: mockPdfReport },
                 { provide: FindingWorkflowService, useValue: mockWorkflow },
                 { provide: KanitService, useValue: mockKanit },
             ],

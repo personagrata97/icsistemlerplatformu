@@ -2,8 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import { AlertCircle, ExternalLink, FileCheck, FileText, History, MessageSquare, Sparkles } from 'lucide-react';
+import { AlertCircle, FileCheck, FileText, History, MessageSquare, Sparkles } from 'lucide-react';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
 import { useKayitBasligi } from '@/context/PageTitleContext';
 import BulguAnalizi from '@/components/audit/finding/BulguAnalizi';
@@ -17,6 +16,7 @@ import Button from '@/components/ui/Button';
 import CodeBadge from '@/components/ui/CodeBadge';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import EmptyState from '@/components/ui/EmptyState';
+import KayitBaglantisi from '@/components/ui/KayitBaglantisi';
 import LoadingState from '@/components/ui/LoadingState';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -80,11 +80,6 @@ export default function FindingDetailPage() {
                             <StatusBadge value={bulgu.status} />
                         </div>
                         <h2 className="text-xl font-bold text-slate-900">{bulgu.title}</h2>
-                        {denetim && (
-                            <Link href={`/audit/audits/${denetim.id}`} className="text-sm text-primary hover:underline inline-flex items-center gap-1">
-                                <ExternalLink size={12} /> {denetim.title} ({denetim.auditCode})
-                            </Link>
-                        )}
                     </div>
                     <BulguIslemleri bulgu={bulgu} onDegisti={yukle} onDuzenle={() => setDuzenlenen(bulgu)} />
                 </div>
@@ -106,6 +101,7 @@ export default function FindingDetailPage() {
                         <DetailMetaGrid
                             columns={4}
                             items={[
+                                ...(denetim ? [{ label: 'Denetim', colSpan: 2 as const, value: <KayitBaglantisi href={`/audit/audits/${denetim.id}`} kod={denetim.auditCode} ad={denetim.title} /> }] : []),
                                 { label: 'Sorumlu Birim', value: bulgu.department },
                                 { label: 'Sorumlu Müfettiş', value: bulgu.assignedUser?.displayName },
                                 { label: 'Kategori', value: bulgu.category },
@@ -114,7 +110,7 @@ export default function FindingDetailPage() {
                                 { label: 'Tebliğ Tarihi', value: bulgu.notificationDate && formatDate(bulgu.notificationDate) },
                                 ...(bulgu.auditTest ? [{
                                     label: 'Test Adımı',
-                                    value: <Link href={`/audit/audits/${bulgu.auditId}?tab=audit_program&adim=${bulgu.auditTest.id}`} className="text-primary hover:underline">{bulgu.auditTest.title}</Link>,
+                                    colSpan: 2 as const, value: <KayitBaglantisi href={`/audit/audits/${bulgu.auditId}?tab=audit_program&adim=${bulgu.auditTest.id}`} ad={bulgu.auditTest.title} />,
                                 }] : []),
                             ]}
                         />

@@ -1,143 +1,81 @@
 'use client';
 
-import React from 'react';
-import { Award, Save, CheckCircle, Lightbulb, AlertTriangle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Award, Save } from 'lucide-react';
+import { useToast } from '@/components/Toast';
+import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
-import Tooltip from '@/components/ui/Tooltip';
-import SectionHeader from '@/components/ui/SectionHeader';
-import { BULGU, SONUCLANMIS } from '@/lib/finding-status';
+import FormTextarea from '@/components/ui/FormTextarea';
+import SectionCard from '@/components/ui/SectionCard';
 import { useAuth } from '@/context/AuthContext';
+import { auditApi } from '@/lib/audit-api';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { BULGU, SONUCLANMIS } from '@/lib/finding-status';
 
 const KAPANMIS: string[] = [...SONUCLANMIS, BULGU.SILINDI];
+type Bulgu = { riskLevel?: string; risk?: string; status: string };
 
-interface AuditOpinionSectionProps {
-    selectedOpinion: string;
-    setSelectedOpinion: (val: string) => void;
-    opinionOptions: any[];
-    onSaveOpinion: () => void;
-    currentSavedOpinion: string;
-    findings?: { riskLevel?: string; risk?: string; status: string }[];
-    readOnly?: boolean;
+/** Açık bulguların riskine göre önerilen görüş; son kararı müfettiş verir. */
+function onerilenGorus(bulgular: Bulgu[]): { gorus: string; neden: string } | null {
+    if (!bulgular.length) return null;
+    const acik = bulgular.filter(f => !KAPANMIS.includes(f.status));
+    const [kritik, yuksek, orta] = ['Kritik', 'Yüksek', 'Orta'].map(r => acik.filter(f => (f.riskLevel || f.risk) === r).length);
+    const oran = acik.length ? (kritik + yuksek) / acik.length : 0;
+    const neden = acik.length ? `Açık bulgular: ${kritik} kritik, ${yuksek} yüksek, ${orta} orta riskli` : 'Açık bulgu yok';
+    if (kritik && oran > 0.5) return { gorus: 'Yetersiz - Kritik', neden };
+    if (kritik || oran > 0.3) return { gorus: 'Yetersiz - Zayıf', neden };
+    if (yuksek && oran > 0.2) return { gorus: 'Gelişime Açık - Önemli', neden };
+    return { gorus: orta || yuksek ? 'Gelişime Açık - Orta' : 'Olumlu - Etkin', neden };
 }
 
-// Bulgu bazlı otomatik görüş önerisi
-const getSuggestedOpinion = (findings: { riskLevel?: string; risk?: string; status: string }[]) => {
-    if (!findings || findings.length === 0) return null;
-
-    // Sadece kapanmamış ve iptal edilmemiş bulguları dikkate al (Açık, Taslak vb.)
-    const activeFindings = findings.filter(f => !KAPANMIS.includes(f.status));
-    const total = activeFindings.length;
-    if (total === 0) {
-        return { value: 'Olumlu - Etkin', reason: 'Tüm bulgular aksiyona bağlanarak kapatılmış veya hiç açık bulgu yok.' };
-    }
-
-    const kritik = activeFindings.filter(f => (f.riskLevel || f.risk) === 'Kritik').length;
-    const yuksek = activeFindings.filter(f => (f.riskLevel || f.risk) === 'Yüksek').length;
-    const orta = activeFindings.filter(f => (f.riskLevel || f.risk) === 'Orta').length;
-    const highRiskRatio = (kritik + yuksek) / total;
-
-    if (kritik > 0 && highRiskRatio > 0.5) return { value: 'Yetersiz - Kritik', reason: `${kritik} kritik, ${yuksek} yüksek riskli bulgu (toplam bulguların %${Math.round(highRiskRatio * 100)}'i yüksek+kritik)` };
-    if (kritik > 0 || highRiskRatio > 0.3) return { value: 'Yetersiz - Zayıf', reason: `${kritik} kritik, ${yuksek} yüksek riskli bulgu mevcut` };
-    if (yuksek > 0 && highRiskRatio > 0.2) return { value: 'Gelişime Açık - Önemli', reason: `${yuksek} yüksek riskli bulgu, iyileştirme alanları önemli` };
-    if (orta > 0 || yuksek > 0) return { value: 'Gelişime Açık - Orta', reason: `${orta} orta, ${yuksek} yüksek düzeyde bulgu` };
-    return { value: 'Olumlu - Etkin', reason: 'Ağırlıklı olarak düşük riskli bulgular, kontroller etkin' };
-};
-
-const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
-    selectedOpinion,
-    setSelectedOpinion,
-    opinionOptions,
-    onSaveOpinion,
-    currentSavedOpinion,
-    findings,
-    readOnly = false
-}) => {
+/** Denetim görüşü ve yönetici özeti; ikisi de raporun ilk bölümünde yer alır. */
+export default function AuditOpinionSection({ denetim, bulgular, secenekler, kilitli, onKaydedildi }: {
+    denetim: { id: string; opinion?: string | null; executiveSummary?: string | null }; bulgular: Bulgu[]; secenekler: { value: string; label: string }[]; kilitli: boolean; onKaydedildi: () => void;
+}) {
+    const { showToast } = useToast();
     const { yetkili } = useAuth();
-    const isLocked = readOnly || !yetkili('AUDIT:EDIT');
-    const suggestion = getSuggestedOpinion(findings || []);
-    const openCriticalCount = (findings || []).filter(f => (f.riskLevel || f.risk) === 'Kritik' && !KAPANMIS.includes(f.status)).length;
+    const kapali = kilitli || !yetkili('AUDIT:EDIT');
+    const [gorus, setGorus] = useState(denetim.opinion ?? '');
+    const [ozet, setOzet] = useState(denetim.executiveSummary ?? '');
+    const [bekliyor, setBekliyor] = useState(false);
+    useEffect(() => { setGorus(denetim.opinion ?? ''); setOzet(denetim.executiveSummary ?? ''); }, [denetim.id, denetim.opinion, denetim.executiveSummary]);
+
+    const degisti = gorus !== (denetim.opinion ?? '') || ozet !== (denetim.executiveSummary ?? '');
+    const oneri = onerilenGorus(bulgular);
+    const acikKritik = bulgular.filter(f => (f.riskLevel || f.risk) === 'Kritik' && !KAPANMIS.includes(f.status)).length;
+
+    const kaydet = async () => {
+        setBekliyor(true);
+        try {
+            await auditApi.updateAudit(denetim.id, { ...(gorus && { opinion: gorus }), executiveSummary: ozet.trim() });
+            showToast('Görüş ve yönetici özeti kaydedildi.', 'success');
+            onKaydedildi();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Görüş ve yönetici özeti kaydedilemedi.'), 'error');
+        } finally {
+            setBekliyor(false);
+        }
+    };
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-            <SectionHeader title="Denetim Görüşü" icon={Award} />
-
-            <div className="p-5 space-y-4">
-                {/* Otomatik Öneri Banner */}
-                {suggestion && !currentSavedOpinion && (
-                    <div className="p-3 rounded-lg bg-blue-50 border border-blue-100 flex items-start gap-3">
-                        <Lightbulb size={16} className="text-blue-600 mt-0.5 shrink-0" />
-                        <div>
-                            <p className="text-sm font-semibold text-blue-800">Önerilen Görüş: {suggestion.value}</p>
-                            <p className="text-xs text-blue-600 mt-0.5">{suggestion.reason}</p>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setSelectedOpinion(suggestion.value)}
-                                className="!h-auto !px-0 !py-0.5 text-xs text-blue-700 font-bold underline mt-1 hover:bg-transparent hover:text-blue-900"
-                            >
-                                Bu öneriyi kullan →
-                            </Button>
-                        </div>
-                    </div>
+        <SectionCard
+            title="Görüş ve Yönetici Özeti" icon={<Award size={16} />}
+            actions={!kapali && <Button size="sm" leftIcon={<Save size={14} />} onClick={kaydet} isLoading={bekliyor} disabled={!degisti}>Kaydet</Button>}
+        >
+            <div className="space-y-5">
+                <CustomSelect label="Denetim Görüşü" value={gorus} onChange={v => setGorus(v as string)} options={secenekler} placeholder="Görüş seçin" disabled={kapali} />
+                {!kapali && !gorus && oneri && (
+                    <Alert variant="info" title={`Önerilen görüş: ${oneri.gorus}`} action={<Button variant="secondary" size="sm" onClick={() => setGorus(oneri.gorus)}>Seç</Button>} description={oneri.neden} />
                 )}
-
-                <div className="form-group">
-                    <CustomSelect label="Görüş Türü"
-                        value={selectedOpinion}
-                        onChange={(val) => setSelectedOpinion(val as string)}
-                        options={opinionOptions}
-                        placeholder="Görüş türü seçin..."
-                        className="w-full"
-                        disabled={isLocked}
-                    />
-                </div>
-
-                {selectedOpinion && (
-                    <div className={`p-3 rounded-lg text-sm ${selectedOpinion.includes('Olumlu') ? 'bg-emerald-50 border border-emerald-200 text-emerald-700' :
-                        selectedOpinion.includes('Gelişime') ? 'bg-amber-50 border border-amber-200 text-amber-700' :
-                            selectedOpinion.includes('Yetersiz') ? 'bg-red-50 border border-red-200 text-red-700' :
-                                'bg-slate-50 border border-slate-200 text-slate-700'
-                        }`}>
-                        <strong>Seçilen Görüş:</strong> {selectedOpinion}
-                    </div>
+                {gorus.startsWith('Olumlu') && acikKritik > 0 && (
+                    <Alert variant="warning" title="Görüş ile bulgular uyuşmuyor" description={`${acikKritik} açık kritik bulgu varken olumlu görüş seçildi. Nedenini yönetici özetinde açıklayın.`} />
                 )}
-
-                {/* HATA/UYARI: Kritik bulgu varken Olumlu görüş seçilirse */}
-                {selectedOpinion && selectedOpinion.includes('Olumlu') && openCriticalCount > 0 && (
-                    <div className="p-3 mt-2 rounded-lg bg-red-50 border border-red-200 flex items-start gap-3">
-                        <AlertTriangle size={18} className="text-red-600 mt-0.5 shrink-0" />
-                        <div>
-                            <p className="text-sm font-semibold text-red-800">Uyumsuzluk Uyarısı!</p>
-                            <p className="text-xs text-red-700 mt-0.5">Sistemde {openCriticalCount} adet <strong>Açık Kritik</strong> riskli bulgu varken "Olumlu" görüş bildiriyorsunuz. Bu durumu Rapor Yönetici Özeti'nde gerekçelendirin.</p>
-                        </div>
-                    </div>
-                )}
-
-                {!isLocked && (
-                    <div className="flex gap-3">
-                        <Button leftIcon={<Save size={16} />} onClick={onSaveOpinion}>Görüşü Kaydet</Button>
-                    </div>
-                )}
-
-                {currentSavedOpinion && (
-                    <div className={`p-3 rounded-lg text-sm ${currentSavedOpinion.includes('Olumlu') ? 'bg-emerald-50 border border-emerald-200' :
-                        currentSavedOpinion.includes('Gelişime') ? 'bg-amber-50 border border-amber-200' :
-                            currentSavedOpinion.includes('Yetersiz') ? 'bg-red-50 border border-red-200' :
-                                'bg-slate-50 border border-slate-200'
-                        }`}>
-                        <div className="flex items-center gap-2 mb-1">
-                            <CheckCircle size={16} className="text-primary" />
-                            <strong>Kayıtlı Görüş:</strong>
-                        </div>
-                        <span>{currentSavedOpinion}</span>
-                        <p className="text-xs text-slate-500 mt-2">Bu görüş nihai raporda Yönetici Özeti bölümünde yer alacaktır.</p>
-                    </div>
-                )}
+                <FormTextarea
+                    label="Yönetici Özeti" rows={8} maxLength={10000} value={ozet} onChange={e => setOzet(e.target.value)} disabled={kapali}
+                    placeholder="Denetimin sonucu, öne çıkan bulgular ve yönetimden beklenen karar"
+                />
             </div>
-        </div>
+        </SectionCard>
     );
-};
-
-export default AuditOpinionSection;
+}

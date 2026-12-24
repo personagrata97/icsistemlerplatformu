@@ -4,9 +4,13 @@ import React from 'react';
 import { Clock } from 'lucide-react';
 import DataTable from '@/components/ui/DataTable';
 import { DateDisplay } from '@/components/ui/DateDisplay';
+import TableActions from '@/components/ui/TableActions';
+import { useToast } from '@/components/Toast';
 import PageToolbar from '@/components/ui/PageToolbar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { secenekler } from '@/lib/alanlar';
+import { belgeIndir } from '@/lib/belgeler';
+import { getUserErrorMessage } from '@/lib/error-utils';
 import { sanctionApi } from '@/lib/sanction-api';
 import { TARAMA_NEDENI, type TaramaKaydi } from '@/lib/yaptirim';
 
@@ -18,15 +22,14 @@ const sure = (t: TaramaKaydi) => {
 const sayi = (n: number) => <span className="text-sm tabular-nums text-slate-700">{n.toLocaleString('tr-TR')}</span>;
 
 export default function TaramaGecmisi() {
+    const { showToast } = useToast();
     const liste = useSunucuListesi(
         ({ page, pageSize, ara, sortBy, sortDir, suzgec }) => sanctionApi.getHistory({ page, pageSize, sortBy, sortDir, ara: ara || undefined, neden: suzgec.tarama.join(',') || undefined }),
         { ara: ['taramayiBaslatan'], sira: { sutun: 'baslangic', yon: 'desc' }, suzgec: { tarama: { secenekler: secenekler(TARAMA_NEDENI) } }, hata: 'Tarama geçmişi okunamadı.' },
     );
     return (
         <div className="space-y-6">
-            <PageToolbar
-            cubuk={liste.cubuk}
-            />
+            <PageToolbar cubuk={liste.cubuk} />
             <DataTable<TaramaKaydi>
                 data={liste.veri?.items ?? []} rowKey="id"
                 columns={[
@@ -36,6 +39,7 @@ export default function TaramaGecmisi() {
                     { key: 'tarananKayitSayisi', header: 'Taranan', sortable: true, width: '120px', align: 'right', render: t => sayi(t.tarananKayitSayisi) },
                     { key: 'eslesmeSayisi', header: 'Yeni Eşleşme', sortable: true, width: '140px', align: 'right', render: t => sayi(t.eslesmeSayisi) },
                     { key: 'bitis', header: 'Süre', sortable: false, width: '140px', render: t => <span className="whitespace-nowrap text-sm text-slate-600">{sure(t)}</span> },
+                    { key: 'islemler', header: 'İşlemler', width: '100px', render: t => <TableActions items={[{ islem: 'pdfIndir', onClick: () => belgeIndir.yaptirimTaramasi(t.id).catch(e => showToast(getUserErrorMessage(e, 'Tarama raporu indirilemedi.'), 'error')) }]} /> },
                 ]}
                 emptyIcon={Clock} emptyTitle="Tarama yok" {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="tarama"
             />

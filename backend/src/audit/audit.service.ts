@@ -278,9 +278,9 @@ export class AuditService {
             auditId: id, tur: sabitlenen.type, birim: sabitlenen.department, birimId, baslangic: start, bitis: end,
         }, data.allowCapacityOverlap);
 
-        const { objective, scope, methodology, criteria, opinion, fraudType, financialImpact, currency, disciplinaryAction, involvedParties,
+        const { objective, scope, methodology, criteria, opinion, executiveSummary, fraudType, financialImpact, currency, disciplinaryAction, involvedParties,
             investigationSummary, investigationFindings, investigationOpinion } = data;
-        const icerik = { objective, scope, methodology, criteria, opinion, fraudType, financialImpact, currency, disciplinaryAction, involvedParties,
+        const icerik = { objective, scope, methodology, criteria, opinion, executiveSummary, fraudType, financialImpact, currency, disciplinaryAction, involvedParties,
             investigationSummary, investigationFindings, investigationOpinion };
 
         const yeniAtananlar = await this.prisma.$transaction(async tx => {

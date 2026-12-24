@@ -131,3 +131,7 @@ export const planApi = {
     },
     belge: async (id: string) => (await iste(`/${id}/document`)).blob(),
 };
+
+/** Satırın dönemi: yıllık planda tarih aralığı, çok yıllık planda yıl */
+export const satirDonemi = (kind: string, s: Pick<PlanSatiri, 'year' | 'startDate' | 'endDate'>) =>
+    kind === PLAN_TURU.COK_YILLIK ? String(s.year) : s.startDate && s.endDate ? `${formatDate(s.startDate)} - ${formatDate(s.endDate)}` : '-';

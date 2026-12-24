@@ -6,7 +6,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { onerilenKolonlar, secilenKayitlar, type Orneklem } from '@/lib/sampling';
-import { orneklemPdf } from '@/lib/sampling-exports';
+import { belgeIndir } from '@/lib/belgeler';
 
 /** Örnekleme raporunda hangi kolonların yer alacağı seçilir; sonuç, seçim ölçütü, kayıt no, tutar ve tarih seçili gelir. */
 export default function OrneklemPdfPenceresi({ orneklem, onClose }: { orneklem: Orneklem; onClose: () => void }) {
@@ -22,7 +22,7 @@ export default function OrneklemPdfPenceresi({ orneklem, onClose }: { orneklem: 
     const indir = async () => {
         setHazirlaniyor(true);
         try {
-            await orneklemPdf(orneklem, secili);
+            await belgeIndir.orneklem(orneklem.id, secili);
             onClose();
         } catch (e) {
             showToast(getUserErrorMessage(e, 'PDF oluşturulamadı.'), 'error');

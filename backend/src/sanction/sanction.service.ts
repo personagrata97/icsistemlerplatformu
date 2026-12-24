@@ -366,52 +366,6 @@ export class SanctionService {
         return buildPaginatedResponse(satirlar, toplam, page, pageSize);
     }
 
-    async getReports() {
-        const reports = await this.prisma.generatedReport.findMany({
-            where: {
-                OR: [
-                    { type: { contains: 'Yaptırım' } },
-                    { type: { contains: 'MASAK' } },
-                    { type: { contains: 'Uyum' } },
-                    { title: { contains: 'Yaptırım' } },
-                    { title: { contains: 'MASAK' } },
-                ]
-            },
-            orderBy: { generatedAt: 'desc' },
-            take: 50
-        });
-
-        if (reports.length === 0) {
-            const screenings = await this.prisma.sanctionScreening.findMany({
-                orderBy: { baslangic: 'desc' },
-                take: 15
-            });
-            return screenings.map(s => ({
-                id: s.id,
-                ad: `${s.tetikleyici} Yaptırım Taraması Raporu`,
-                title: `${s.tetikleyici} Yaptırım Taraması Raporu`,
-                code: `RAP-SAN-${s.id.slice(-6).toUpperCase()}`,
-                tur: 'MASAK UYUM',
-                type: 'Yaptırım ve MASAK Uyum Raporu',
-                tarih: s.baslangic.toISOString().slice(0, 10),
-                period: s.baslangic.toISOString().slice(0, 10),
-                olusturan: s.calistiran || 'Uyum Birimi',
-                matchesCount: s.eslesmeSayisi,
-                screenedCount: s.tarananKayitSayisi,
-                status: 'YAYINLANDI',
-                generatedAt: s.baslangic.toISOString()
-            }));
-        }
-
-        return reports.map(r => ({
-            ...r,
-            ad: r.title,
-            tur: r.type || 'MASAK UYUM',
-            tarih: r.period || r.generatedAt.toISOString().slice(0, 10),
-            olusturan: r.generatedBy || 'Uyum Birimi',
-        }));
-    }
-
     async getParameters() {
         const kayitli = new Map((await this.prisma.sanctionParameter.findMany()).map(p => [p.kod, p]));
         for (const p of TARAMA_AYARLARI) {

@@ -15,7 +15,7 @@ import { Download, ArrowRight } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { formatDate, getAuditCode } from '@/lib/audit-utils';
 import { auditApi, Audit } from '@/lib/audit-api';
-import { denetimOzetiPdf } from '@/lib/pdf-export';
+import { belgeIndir } from '@/lib/belgeler';
 import { useAuth } from '@/context/AuthContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { DENETIM, DENETIM_ETKIN } from '@/lib/denetim-durumu';
@@ -69,9 +69,8 @@ function UnitAuditsPageContent() {
     });
 
     const handleDownloadSummaryPdf = async (audit: any) => {
-        const code = getAuditCode(audit, 'Denetim');
         try {
-            await denetimOzetiPdf(audit, code, Array.isArray(audit.findings) ? audit.findings : [], user?.department ?? undefined);
+            await belgeIndir.denetimOzeti(audit.id);
             showToast('Denetim özeti indirildi.', 'success');
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Denetim özeti indirilemedi.'), 'error');

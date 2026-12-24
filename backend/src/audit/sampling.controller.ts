@@ -31,6 +31,7 @@ export class SamplingController {
     @Get()
     @RequirePermissions('AUDIT:VIEW')
     getAll(
+        @Request() req: any,
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
         @Query('sortBy') sortBy?: string,
@@ -45,7 +46,7 @@ export class SamplingController {
             page: page ? parseInt(page, 10) : undefined,
             pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
             sortBy, sortDir, auditId, method, status, conclusions, search,
-        });
+        }, req.user);
     }
 
     @Get('stats/summary')
@@ -62,8 +63,8 @@ export class SamplingController {
 
     @Get(':id')
     @RequirePermissions('AUDIT:VIEW')
-    getById(@Param('id') id: string) {
-        return this.samplingService.getById(id);
+    getById(@Param('id') id: string, @Request() req: any) {
+        return this.samplingService.getById(id, req.user);
     }
 
     @Post('calculate')
@@ -98,8 +99,8 @@ export class SamplingController {
     @Post(':id/verify')
     @RequirePermissions('AUDIT:VIEW')
     @UseInterceptors(evrenDosyasi())
-    verifySelection(@Param('id') id: string, @UploadedFile() file: Express.Multer.File) {
-        return this.samplingService.verifySelection(id, dosyaKontrol(file));
+    verifySelection(@Param('id') id: string, @UploadedFile() file: Express.Multer.File, @Request() req: any) {
+        return this.samplingService.verifySelection(id, dosyaKontrol(file), req.user);
     }
 
     @Put(':id/results')

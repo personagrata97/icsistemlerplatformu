@@ -13,7 +13,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import { useToast } from '@/components/Toast';
 import { auditApi, type DenetimToplantisi, type DenetimYazisi } from '@/lib/audit-api';
-import { yaziPdfIndir, yaziTuruAdi } from '@/lib/audit-official-letters';
+import { yaziTuruAdi } from '@/lib/audit-official-letters';
+import { belgeIndir } from '@/lib/belgeler';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 type Satir = { id: string; date: string | null; ad: string; alt: string; tur: string; status: string } & ({ yazi: DenetimYazisi; toplanti?: undefined } | { toplanti: DenetimToplantisi; yazi?: undefined });
@@ -68,7 +69,7 @@ export default function AuditIletisimTab({ audit, personel, acilacakYazi, onAcil
             setBekliyor(false);
         }
     };
-    const pdf = (yazi: DenetimYazisi) => yaziPdfIndir({ ...yazi, tarih: yazi.sentAt }, audit).catch(e => showToast(getUserErrorMessage(e, 'PDF hazırlanamadı.'), 'error'));
+    const pdf = (yazi: DenetimYazisi) => belgeIndir.yazi(audit.id, { ad: yazi.type === 'OTHER' ? yazi.subject : yaziTuruAdi(yazi.type), metin: yazi.content, tarih: yazi.sentAt }).catch(e => showToast(getUserErrorMessage(e, 'PDF hazırlanamadı.'), 'error'));
 
     if (hata) return <EmptyState variant="error" title="Yazışmalar açılamadı" description={hata} action={{ label: 'Tekrar Dene', onClick: yukle }} />;
 

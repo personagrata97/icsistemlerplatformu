@@ -9,7 +9,7 @@ function kur(satirlar: any[] = []) {
         audit: { findUnique: jest.fn().mockResolvedValue({ status: 'Devam Ediyor', isDeleted: false }) },
         auditSample: {
             create: jest.fn(async ({ data }) => (kayit = { id: 's1', findingId: null, audit: { status: 'Devam Ediyor' }, ...data })),
-            findUnique: jest.fn(async () => kayit),
+            findFirst: jest.fn(async () => kayit),
             update: jest.fn(async ({ data }) => (kayit = { ...kayit, ...data })),
         },
     };
@@ -28,8 +28,8 @@ describe('SamplingService', () => {
         const s = await servis.createFromFile(ayar, csv(200), user);
         expect(s.populationSize).toBe(200);
         expect(JSON.parse(s.selectedItems as string)).toHaveLength(20);
-        expect((await servis.verifySelection('s1', csv(200))).verified).toBe(true);
-        expect((await servis.verifySelection('s1', csv(201))).verified).toBe(false);
+        expect((await servis.verifySelection('s1', csv(200), user)).verified).toBe(true);
+        expect((await servis.verifySelection('s1', csv(201), user)).verified).toBe(false);
     });
 
     it('verisi eksik kayıt varken sapma oranı üretmez', async () => {

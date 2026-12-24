@@ -9,7 +9,12 @@ import {
     UseInterceptors,
     UploadedFile,
     BadRequestException,
+    Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { belgeyiGonder } from './belge/gonder';
+import { ornekBelge } from './belge/ornek-belge';
+import { OrnekBelgeDto } from './governance.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -128,6 +133,13 @@ export class GovernanceController {
         );
 
         return { success: true, logoFilePath: relPath };
+    }
+
+    /** Kaydedilmemiş yazı tipi seçimini gösteren örnek PDF */
+    @Post('ornek-belge')
+    @RequirePermissions('AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'ADMIN:PARAM_EDIT')
+    async ornekBelge(@Body() dto: OrnekBelgeDto, @Res() res: Response) {
+        belgeyiGonder(res, { icerik: await ornekBelge({ yazi: dto.fontFamily, punto: dto.bodyFontSizePt, ikiYana: dto.textAlign === 'justify' }), ad: 'Örnek Rapor', bicim: 'pdf' });
     }
 
     @Get('diagnostics')

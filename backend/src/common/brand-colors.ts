@@ -13,7 +13,7 @@
 
 export const BRAND_COLORS = {
     // ── Ana Kurumsal Renkler (Emlak Katılım Yeşili) ──
-    primary: '#0A7A4B',           // Emlak Katılım Yeşili (eski: #004a99 koyu mavi)
+    primary: '#009c45',           // Ekrandaki kurum yeşiliyle aynı
     primaryDark: '#064F31',       // Koyu yeşil gradient (eski: #001d3d)
     primaryLight: '#E6F4EE',      // Açık yeşil arka plan (eski: #e8f0fe)
 
