@@ -15,10 +15,7 @@ const BILDIRIM_SURESI = 10;
 const ALLOWED_CASE_STATUSES = ['İncelemede', 'MASAK_Bildirildi', 'Kapatildi_Suphesiz'] as const;
 const ALLOWED_CASE_SORT_FIELDS = ['created_at', 'updated_at', 'status', 'amount', 'customerName'];
 
-/**
- * MASAK Şüpheli İşlem Bildirimi (ŞİB) Motoru — 5 TFŞ Senaryosu
- * 5549 Sayılı Kanun, MASAK ŞİB Rehberi (10 İş Günü SLA) ve 6361 SK m.39/A uyumlu.
- */
+/** Şüpheli işlem senaryoları ve vaka kayıtları. Müşteri adı sunucu günlüğüne yazılmaz: bildirimin gizliliği günlüğü okuyana da uzanır. */
 @Injectable()
 export class MasakService {
     private readonly logger = new Logger(MasakService.name);
@@ -69,7 +66,6 @@ export class MasakService {
                 },
             },
             orderBy: { tarih: 'desc' },
-            take: 2000,
             include: {
                 sozlesme: {
                     include: {
@@ -185,7 +181,6 @@ export class MasakService {
                 include: {
                     musteri: { select: { musteri_id: true, ad_soyad: true } }
                 },
-                take: 500,
             });
             for (const c of contracts) {
                 const startMs = c.baslangic_tarihi ? new Date(c.baslangic_tarihi).getTime() : 0;
@@ -241,7 +236,6 @@ export class MasakService {
                         select: { toplam_tutar: true },
                     },
                 },
-                take: 500,
             });
             for (const m of musteriler) {
                 const uyruk = (m.uyruk || 'TR').trim().toUpperCase();
@@ -253,7 +247,7 @@ export class MasakService {
                         ? `FATF yüksek riskli ülke/uyruk (${uyruk}) bağlantılı müşteri işlem profili.`
                         : `Müşteri üzerinde ${m.sozlesmeler.length} aktif sözleşme ile toplam ${toplamAktif.toLocaleString('tr-TR')} TL yoğunlaşmış portföy tespit edildi.`;
                     findings.push({
-                        hareket_id: `RISK-${m.musteri_id}`,
+                        hareket_id: isHighRiskCountry ? `UYRUK-${m.musteri_id}-${uyruk}` : `HACIM-${m.musteri_id}-${m.sozlesmeler.length}`,
                         tarih: bugun,
                         tutar: toplamAktif,
                         tip: isHighRiskCountry ? 'YUKSEK_RISK_UYRUK' : 'COKLU_YUKSEK_HACIM',
@@ -272,22 +266,19 @@ export class MasakService {
         // Kalıcı vaka kaydı (Deduplicated)
         let yeniVakaSayisi = 0;
         if (options?.persist && typeof this.prisma.suspiciousTransaction?.create === 'function') {
-            const existingCases = typeof this.prisma.suspiciousTransaction.findMany === 'function'
-                ? await this.prisma.suspiciousTransaction.findMany({
-                    where: {
-                        created_at: { gte: otuzGunOnce },
-                    },
-                    select: { customerId: true, customerName: true, transactionType: true },
-                })
-                : [];
-            const existingKeys = new Set(
-                existingCases.map((c) => `${c.customerId || c.customerName}::${c.transactionType}`)
+            const vakalar = await this.prisma.suspiciousTransaction.findMany({
+                select: { customerId: true, customerName: true, transactionType: true, status: true, sourceKey: true },
+            });
+            const islenenKaynaklar = new Set(vakalar.map((v) => v.sourceKey).filter(Boolean));
+            const acikVakalar = new Set(
+                vakalar.filter((v) => v.status === 'İncelemede').map((v) => `${v.customerId || v.customerName}::${v.transactionType}`)
             );
 
             const year = bugun.getFullYear();
             for (const f of findings) {
                 const dedupKey = `${f.musteriId || f.musteri}::${f.senaryo_kodu}`;
-                if (existingKeys.has(dedupKey)) continue;
+                // Karara bağlanmış işlem yeniden vaka açmaz; aynı müşterinin yeni işlemi açar.
+                if (islenenKaynaklar.has(f.hareket_id) || acikVakalar.has(dedupKey)) continue;
 
                 const trackingCode = `SIB-${year}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
                 await this.prisma.suspiciousTransaction.create({
@@ -299,11 +290,13 @@ export class MasakService {
                         amount: f.tutar,
                         description: `[${f.senaryo_ad}] ${f.sebep}`,
                         status: 'İncelemede',
-                        user: options.actor || 'MASAK Otomasyon Motoru',
+                        user: options.actor || 'Zamanlanmış görev',
                         trackingCode,
+                        sourceKey: f.hareket_id,
                     },
                 });
-                existingKeys.add(dedupKey);
+                acikVakalar.add(dedupKey);
+                islenenKaynaklar.add(f.hareket_id);
                 yeniVakaSayisi++;
             }
         }
@@ -311,8 +304,8 @@ export class MasakService {
         const senaryoOzeti: Record<string, number> = {};
         for (const f of findings) {
             senaryoOzeti[f.senaryo_kodu] = (senaryoOzeti[f.senaryo_kodu] || 0) + 1;
-            this.logger.warn(`MASAK ŞİB ADAYI [${f.senaryo_kodu}]: ${f.musteri} (${f.tutar.toLocaleString('tr-TR')} TL)`);
         }
+        this.logger.log(`Şüpheli işlem taraması: ${findings.length} kayıt, ${yeniVakaSayisi} yeni vaka.`);
 
         return {
             tarama_tarihi: bugun,
@@ -382,6 +375,8 @@ export class MasakService {
 
         const existing = await this.prisma.suspiciousTransaction.findUnique({ where: { id } });
         if (!existing) throw new NotFoundException('MASAK ŞİB vaka kaydı bulunamadı.');
+
+        if (existing.status !== 'İncelemede') throw new BadRequestException('Bu vaka karara bağlanmış, değiştirilemez.');
 
         const cleanReason = reason.trim();
         const updatedDescription = `${existing.description}\n[Karar (${status}) — ${actor}]: ${cleanReason}`;

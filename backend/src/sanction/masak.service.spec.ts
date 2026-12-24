@@ -122,4 +122,45 @@ describe('MasakService Suspicious Transactions', () => {
         expect(codes).toContain('ERKEN_CAYMA_DEVIR');
         expect(codes).toContain('YUKSEK_RISK_UYRUK_PEP');
     });
+
+    describe('Vaka kaydı', () => {
+        const hareket = (id: string) => ({
+            hareket_id: id, tarih: new Date(), tutar: 600000, tip: 'PESINAT',
+            sozlesme: { musteri_id: 'm1', musteri: { musteri_id: 'm1', ad_soyad: 'Gizli Kişi' } },
+        });
+        const kur = (vakalar: any[]) => {
+            mockPrisma.suspiciousTransaction = { findMany: jest.fn().mockResolvedValue(vakalar), create: jest.fn(), findUnique: jest.fn(), update: jest.fn() };
+        };
+
+        it('karara bağlanmış işlem yeniden vaka açmaz, aynı müşterinin yeni işlemi açar', async () => {
+            kur([{ customerId: 'm1', customerName: 'Gizli Kişi', transactionType: 'YUKSEK_TUTAR', status: 'Kapatildi_Suphesiz', sourceKey: 'h1' }]);
+            mockPrisma.odemeHareketi.findMany.mockResolvedValue([hareket('h1'), hareket('h2')]);
+            await service.scanForSuspiciousTransactions({ persist: true });
+            expect(mockPrisma.suspiciousTransaction.create).toHaveBeenCalledTimes(1);
+            expect(mockPrisma.suspiciousTransaction.create.mock.calls[0][0].data.sourceKey).toBe('h2');
+        });
+
+        it('müşterinin aynı türde açık vakası varken ikincisi açılmaz', async () => {
+            kur([{ customerId: 'm1', customerName: 'Gizli Kişi', transactionType: 'YUKSEK_TUTAR', status: 'İncelemede', sourceKey: 'h1' }]);
+            mockPrisma.odemeHareketi.findMany.mockResolvedValue([hareket('h2')]);
+            await service.scanForSuspiciousTransactions({ persist: true });
+            expect(mockPrisma.suspiciousTransaction.create).not.toHaveBeenCalled();
+        });
+
+        it('müşteri adı sunucu günlüğüne yazılmaz ve hareketler sayıyla sınırlanmaz', async () => {
+            kur([]);
+            mockPrisma.odemeHareketi.findMany.mockResolvedValue([hareket('h1')]);
+            const yazilan: string[] = [];
+            for (const y of ['log', 'warn', 'error'] as const) jest.spyOn((service as any).logger, y).mockImplementation((m: any) => { yazilan.push(String(m)); });
+            await service.scanForSuspiciousTransactions({ persist: true });
+            expect(yazilan.join(' ')).not.toContain('Gizli Kişi');
+            expect(mockPrisma.odemeHareketi.findMany.mock.calls[0][0].take).toBeUndefined();
+        });
+
+        it('karara bağlanmış vaka değiştirilemez', async () => {
+            kur([]);
+            mockPrisma.suspiciousTransaction.findUnique.mockResolvedValue({ id: 'v1', status: 'MASAK_Bildirildi', description: '' });
+            await expect(service.updateCaseStatus('v1', 'Kapatildi_Suphesiz', 'gerekçe')).rejects.toThrow('karara bağlanmış');
+        });
+    });
 });

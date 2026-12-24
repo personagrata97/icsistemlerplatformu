@@ -22,11 +22,11 @@ Plan; kodu yazacak kişi ya da yapay zekâ **hiçbir karar vermeden**, yalnızca
 | 9 | [08-faz7-masak.md](08-faz7-masak.md) | MASAK Uyum (yaptırım taraması) modülü | Faz 1-3 |
 | 10 | [09-faz8-etik.md](09-faz8-etik.md) | Etik Hat | Faz 1 (Faz 8'in E-01, E-02, E-03 maddeleri Faz 1 ile birlikte yapılır) |
 | 11 | [10-faz9-ayarlar-yonetisim-akis.md](10-faz9-ayarlar-yonetisim-akis.md) | Ayarlar, organizasyon, ünvan, ekrandan kurulum, parametre merkezi, sürümlü iş akışları | Faz 2 |
-| 12 | [11-faz10-entegrasyon.md](11-faz10-entegrasyon.md) | Kurum sistemleriyle (veritabanı, CRM, Qlik Sense) entegrasyona hazırlık | Faz 2 |
+| 12 | [11-faz10-entegrasyon.md](11-faz10-entegrasyon.md) | Veri girişi, dış sistemler (veritabanı, CRM, Qlik Sense) ve belge okuma | Faz 2 |
 | 13 | [12-faz11-temizlik-mssql.md](12-faz11-temizlik-mssql.md) | Repo temizliği, kurulum, MS SQL uyumu, teslim hazırlığı | Tüm fazlar |
 | — | [13-mevzuat-sorulari.md](13-mevzuat-sorulari.md) | Mevzuata dayanan ve kullanıcının onayı beklenen noktalar | **Bu dosyadaki maddeler cevaplanmadan ilgili plan maddeleri uygulanmaz** |
 
-> **Yazım durumu (24.12.2026):** 00, 02, 03, 04, 05 ve 10 numaralı dosyalar yazıldı. 01, 06, 07, 08, 09, 11, 12 ve 13 numaralı dosyalar henüz yazılmadı; her fazın dosyası o faza başlamadan önce kod okunarak yazılır.
+> **Yazım durumu (24.12.2026):** 00, 02, 03, 04, 05, 08, 10 ve 11 numaralı dosyalar yazıldı. 01, 06, 07, 09, 12 ve 13 numaralı dosyalar henüz yazılmadı; her fazın dosyası o faza başlamadan önce kod okunarak yazılır.
 
 ## Madde biçimi
 

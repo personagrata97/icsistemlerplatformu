@@ -94,14 +94,21 @@ export class VeriYuklemeService implements OnModuleInit {
             let tarama: YuklemeSonucu['tarama'];
             if (musteriler.length) {
                 adim(68, 'Müşteriler yaptırım listelerinde taranıyor');
+                // İki tarama birbirinden bağımsızdır; biri yapılamazsa öteki yine çalışır.
                 try {
                     const t = await this.yaptirim.screenCustomersBatch(musteriler, kullanici.displayName, 'VERI_YUKLEME_OTOMATIK');
-                    adim(80, 'Şüpheli işlem taraması yapılıyor');
-                    const m = await this.masak.scanForSuspiciousTransactions({ persist: true, actor: kullanici.displayName });
-                    tarama = { musteri: t.tarananKayitSayisi, eslesme: t.eslesmeSayisi, supheliIslem: m?.yeni_vaka_sayisi ?? 0 };
+                    tarama = { musteri: t.tarananKayitSayisi, eslesme: t.eslesmeSayisi, supheliIslem: 0 };
                 } catch (e) {
-                    this.logger.error('Yükleme sonrası uyum taraması tamamlanamadı', e as Error);
-                    uyarilar.push('Uyum taraması tamamlanamadı; MASAK Uyum ekranından yeniden başlatın.');
+                    this.logger.error('Yükleme sonrası yaptırım taraması tamamlanamadı', e as Error);
+                    uyarilar.push(e instanceof BadRequestException ? e.message : 'Yaptırım taraması tamamlanamadı; MASAK Uyum ekranından yeniden başlatın.');
+                }
+                adim(80, 'Şüpheli işlem taraması yapılıyor');
+                try {
+                    const m = await this.masak.scanForSuspiciousTransactions({ persist: true, actor: kullanici.displayName });
+                    if (tarama) tarama.supheliIslem = m.yeni_vaka_sayisi;
+                } catch (e) {
+                    this.logger.error('Yükleme sonrası şüpheli işlem taraması tamamlanamadı', e as Error);
+                    uyarilar.push('Şüpheli işlem taraması tamamlanamadı; MASAK Uyum ekranından yeniden başlatın.');
                 }
             }
             adim(90, 'Göstergeler hesaplanıyor');

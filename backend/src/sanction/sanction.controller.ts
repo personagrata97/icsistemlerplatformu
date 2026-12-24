@@ -2,7 +2,6 @@ import { GoruntulemeKaydi } from '../common/interceptors/access-log.interceptor'
 import { Controller, Get, Post, Body, Query, Param, Req } from '@nestjs/common';
 import { SanctionService } from './sanction.service';
 import { MasakService } from './masak.service';
-import { SanctionImportService } from './sanction-import.service';
 import { SanctionCronService } from './sanction-cron.service';
 import { ReputationSignalService } from './reputation-signal.service';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -12,7 +11,6 @@ export class SanctionController {
     constructor(
         private readonly sanctionService: SanctionService,
         private readonly masakService: MasakService,
-        private readonly importService: SanctionImportService,
         private readonly cronService: SanctionCronService,
         private readonly signalService: ReputationSignalService
     ) { }
@@ -88,6 +86,7 @@ export class SanctionController {
     async getListEntities(
         @Param('kod') kod: string,
         @Query('search') search?: string,
+        @Query('tur') tur?: string,
         @Query('page') page?: string,
         @Query('pageSize') pageSize?: string,
         @Query('sortBy') sortBy?: string,
@@ -96,7 +95,8 @@ export class SanctionController {
         return this.sanctionService.getListEntities(
             kod,
             search,
-            { page: page ? parseInt(page) : undefined, pageSize: pageSize ? parseInt(pageSize) : undefined, sortBy, sortDir }
+            { page: page ? parseInt(page) : undefined, pageSize: pageSize ? parseInt(pageSize) : undefined, sortBy, sortDir },
+            tur,
         );
     }
 
@@ -105,12 +105,6 @@ export class SanctionController {
     async createCustomEntity(@Body() body: any, @Req() req: any) {
         const username = req.user?.displayName || req.user?.username || 'Sistem';
         return this.sanctionService.createCustomEntity(body, username);
-    }
-
-    @Post('sync/:kod')
-    @RequirePermissions('SANCTION:LIST_UPDATE')
-    async syncList(@Param('kod') kod: string) {
-        return this.importService.syncList(kod);
     }
 
     @Post('cron/run')

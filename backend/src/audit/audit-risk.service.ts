@@ -197,7 +197,7 @@ export class AuditRiskService {
                         ? (this.prisma as any).sanctionMatch.count({ where: { durum: { in: ['ACIK', 'DOGRULANDI'] } } }).catch(() => 0)
                         : Promise.resolve(0),
                     typeof (this.prisma as any).suspiciousTransaction?.count === 'function'
-                        ? (this.prisma as any).suspiciousTransaction.count({ where: { status: { notIn: ['Kapatıldı', 'KAPATILDI', 'Tamamlandı'] } } }).catch(() => 0)
+                        ? (this.prisma as any).suspiciousTransaction.count({ where: { status: 'İncelemede' } }).catch(() => 0)
                         : Promise.resolve(0),
                 ]);
                 if (openSanctions > 0 || openMasak > 0) {

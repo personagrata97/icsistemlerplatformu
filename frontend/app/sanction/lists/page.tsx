@@ -1,190 +1,65 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 
-
-import PageToolbar from '@/components/ui/PageToolbar';
-import DataTable from '@/components/ui/DataTable';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { Database, Clock } from 'lucide-react';
-import { useState, useEffect } from 'react';
-import { useToast } from '@/components/Toast';
-import { sanctionApi } from '@/lib/sanction-api';
-import TableActions from '@/components/ui/TableActions';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ListChecks } from 'lucide-react';
+import { useToast } from '@/components/Toast';
+import Alert from '@/components/ui/Alert';
+import DataTable from '@/components/ui/DataTable';
+import PageHeader from '@/components/ui/PageHeader';
+import PageToolbar from '@/components/ui/PageToolbar';
+import TableActions from '@/components/ui/TableActions';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { formatDate } from '@/lib/format-utils';
+import { sanctionApi } from '@/lib/sanction-api';
 
-const LIST_CODE_TO_ROUTE: Record<string, string> = {
-    MASAK_6415_7262: 'masak',
-    MASAK_5549_6415_7262: 'masak',
-    OFAC_SDN: 'ofac',
-    UN_SECURITY_COUNCIL: 'un',
-    EU_CONSOLIDATED: 'eu',
-    INTERNAL_BLACK_LIST: 'custom',
-};
+interface Liste { id: string; kod: string; ad: string; kaynak: string | null; kayitSayisi: number; sonGuncelleme: string | null }
 
-function SanctionListsOverviewPageContent() {
+const KURUM_ICI = 'INTERNAL_BLACK_LIST';
+const SAYFA: Record<string, string> = { MASAK_6415_7262: 'masak', OFAC_SDN: 'ofac', UN_SECURITY_COUNCIL: 'un', EU_CONSOLIDATED: 'eu', [KURUM_ICI]: 'custom' };
+
+export default function YaptirimListeleri() {
     const router = useRouter();
     const { showToast } = useToast();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [syncingKod, setSyncingKod] = useState<string | null>(null);
-    const [lists, setLists] = useState<any[]>([]);
+    const [listeler, setListeler] = useState<Liste[]>([]);
+    const [yukleniyor, setYukleniyor] = useState(true);
+    const [arama, setArama] = useState('');
 
-    const loadData = async () => {
-        setLoading(true);
+    const yenile = useCallback(async () => {
+        setYukleniyor(true);
         try {
-            const data = await sanctionApi.getLists();
-            setLists(Array.isArray(data) ? data : []);
-        } catch (e: any) {
-            showToast(e?.message || 'Yaptırım listeleri yüklenemedi', 'error');
-            setLists([]);
+            setListeler(await sanctionApi.getLists());
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Yaptırım listeleri okunamadı.'), 'error');
         } finally {
-            setLoading(false);
+            setYukleniyor(false);
         }
-    };
+    }, [showToast]);
+    useEffect(() => { yenile(); }, [yenile]);
 
-    useEffect(() => {
-        loadData();
-    }, []);
-
-    const handleSync = async (kod: string) => {
-        setSyncingKod(kod);
-        try {
-            const res = await sanctionApi.syncList(kod);
-            showToast(`${kod} senkronize edildi (${res?.toplamKayit ?? 0} kayıt).`, 'success');
-            await loadData();
-        } catch (e: any) {
-            showToast(e?.message || `${kod} senkronizasyonu başarısız oldu.`, 'error');
-        } finally {
-            setSyncingKod(null);
-        }
-    };
-
-    const filteredLists = lists.filter(l => {
-        if (statusFilter.length > 0 && !statusFilter.includes(l.durum)) return false;
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        if (q && !String(l.ad || '').toLocaleLowerCase('tr-TR').includes(q) && !String(l.kod || '').toLocaleLowerCase('tr-TR').includes(q)) return false;
-        return true;
-    });
+    const ac = (l: Liste) => { if (SAYFA[l.kod]) router.push(`/sanction/lists/${SAYFA[l.kod]}`); };
+    const bos = listeler.filter(l => l.kayitSayisi === 0 && l.kod !== KURUM_ICI);
+    const q = arama.trim().toLocaleLowerCase('tr-TR');
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Yaptırım Listeleri" subtitle="Listelerin sürümleri ve son güncelleme zamanları" />
-            <PageToolbar
-                searchPlaceholder="Liste adı veya kodu ile ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
-                filters={
-                    <DataFilterPanel
-                        data={lists}
-                        onClear={() => setStatusFilter([])}
-                        fields={[
-                            {
-                                id: 'durum',
-                                label: 'Entegrasyon Durumu',
-                                accessor: 'durum',
-                                value: statusFilter,
-                                onChange: setStatusFilter,
-                                baseOptions: [
-                                    { value: 'AKTIF', label: 'Aktif Entegrasyon' },
-                                    { value: 'PASIF', label: 'Pasif Entegrasyon' },
-                                ],
-                                labelMap: {
-                                    AKTIF: 'Aktif Entegrasyon',
-                                    PASIF: 'Pasif Entegrasyon',
-                                },
-                            },
-                        ]}
-                    />
-                }
-            />
-
-            <DataTable
+            <PageHeader title="Yaptırım Listeleri" subtitle="Taramada kullanılan listeler ve kayıt sayıları" />
+            {bos.length > 0 && (
+                <Alert variant="error" title="Yüklenmemiş liste var" description={`Taramalar şu listeleri kapsamıyor: ${bos.map(l => l.ad).join(', ')}.`} />
+            )}
+            <PageToolbar searchPlaceholder="Liste adı ara..." searchValue={arama} onSearchChange={setArama} onRefresh={yenile} />
+            <DataTable<Liste>
+                data={listeler.filter(l => l.ad.toLocaleLowerCase('tr-TR').includes(q))} rowKey="id" loading={yukleniyor} onRowClick={ac}
                 columns={[
-                    {
-                        key: 'kod',
-                        header: 'Liste Kodu',
-                        width: '210px',
-                        render: (item: any) => (
-                            <code className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
-                                {item.kod}
-                            </code>
-                        )
-                    },
-                    {
-                        key: 'ad',
-                        header: 'Yaptırım Listesi Adı',
-                        sortable: true,
-                        render: (item: any) => (
-                            <div className="flex items-center gap-3">
-                                <div className="p-2 bg-emerald-50 text-emerald-700 rounded-lg shrink-0">
-                                    <Database size={18}/>
-                                </div>
-                                <span className="font-bold text-slate-900">{item.ad}</span>
-                            </div>
-                        )
-                    },
-                    {
-                        key: 'kaynak',
-                        header: 'Veri Kaynağı',
-                        width: '200px',
-                        render: (item: any) => (
-                            <span className="text-xs text-slate-700 font-medium">{item.kaynak}</span>
-                        )
-                    },
-                    {
-                        key: 'kayitSayisi',
-                        header: 'Kayıt Sayısı',
-                        width: '130px',
-                        align: 'right',
-                        render: (item: any) => (
-                            <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
-                                {item.kayitSayisi?.toLocaleString('tr-TR')}
-                            </span>
-                        )
-                    },
-                    {
-                        key: 'sonGuncelleme',
-                        header: 'Son Güncelleme',
-                        width: '160px',
-                        render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-500 tabular-nums">
-                                <Clock size={13} className="text-slate-400" />
-                                <span>{item.sonGuncelleme}</span>
-                            </div>
-                        )
-                    },
-                    {
-                        key: 'actions',
-                        header: 'İşlemler',
-                        width: '180px',
-                        align: 'center',
-                        render: (item: any) => (
-                                <TableActions items={[
-                                    { islem: 'incele', onClick: () => router.push(`/sanction/lists/${LIST_CODE_TO_ROUTE[item.kod] || 'masak'}`) },
-                                    { islem: 'guncelle', yetki: 'SANCTION:LIST_UPDATE', disabled: syncingKod !== null, onClick: () => handleSync(item.kod) },
-                                ]} />
-                            )
-                    }
+                    { key: 'ad', header: 'Liste', grow: true, align: 'left', sortable: true, render: l => <span className="text-sm font-semibold text-slate-900">{l.ad}</span> },
+                    { key: 'kaynak', header: 'Kaynak', width: '220px', align: 'left', render: l => <span className="whitespace-nowrap text-sm text-slate-600">{l.kaynak || '-'}</span> },
+                    { key: 'kayitSayisi', header: 'Kayıt Sayısı', width: '140px', align: 'right', sortable: true, render: l => <span className={`text-sm tabular-nums ${l.kayitSayisi || l.kod === KURUM_ICI ? 'text-slate-700' : 'font-semibold text-red-700'}`}>{l.kayitSayisi.toLocaleString('tr-TR')}</span> },
+                    { key: 'sonGuncelleme', header: 'Son Güncelleme', width: '160px', sortable: true, render: l => <span className="text-sm tabular-nums text-slate-600">{formatDate(l.sonGuncelleme)}</span> },
+                    { key: 'actions', header: 'İşlemler', width: '90px', render: l => <TableActions items={[{ islem: 'incele', onClick: () => ac(l) }]} /> },
                 ]}
-                data={filteredLists}
-                loading={loading}
-                rowKey="id"
-                searchTerm={searchTerm}
-                hasActiveFilters={Boolean(searchTerm.trim() || statusFilter.length > 0)}
-                onClearFilters={() => { setStatusFilter([]); setSearchTerm(''); }}
-                paginated
-                itemsPerPage={10}
+                searchTerm={arama} onClearFilters={() => setArama('')} hasActiveFilters={q !== ''}
+                emptyIcon={ListChecks} emptyTitle="Liste tanımlı değil"
             />
         </div>
-    );
-}
-
-
-export default function SanctionListsOverviewPage() {
-    const router = useRouter();
-    return (
-        <SanctionListsOverviewPageContent />
     );
 }

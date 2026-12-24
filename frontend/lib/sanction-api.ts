@@ -43,14 +43,6 @@ export const sanctionApi = {
         return handleResponse(res, 'Portföy taraması başarısız oldu.');
     },
 
-    async syncList(kod: string) {
-        const res = await istek(`${API_BASE_URL}/sanction/sync/${encodeURIComponent(kod)}`, {
-            timeout: UZUN_ISLEM,
-            method: 'POST',
-        });
-        return handleResponse(res, 'Liste senkronizasyonu başarısız oldu.');
-    },
-
     async decideMatch(id: string, decision: 'YANLIS_ESLESME' | 'DOGRULANDI', reason?: string) {
         const res = await istek(`${API_BASE_URL}/sanction/matches/${encodeURIComponent(id)}/decide`, {
             method: 'POST',
@@ -64,9 +56,12 @@ export const sanctionApi = {
         return handleResponse(res, 'Yaptırım listeleri alınamadı.');
     },
 
-    async getListEntities(kod: string, search?: string, params?: { page?: number; pageSize?: number }) {
+    async getListEntities(kod: string, search?: string, params?: { page?: number; pageSize?: number; sortBy?: string; sortDir?: string; tur?: string }) {
         const query = new URLSearchParams();
         if (search) query.append('search', search);
+        if (params?.tur) query.append('tur', params.tur);
+        if (params?.sortBy) query.append('sortBy', params.sortBy);
+        if (params?.sortDir) query.append('sortDir', params.sortDir);
         if (params?.page) query.append('page', String(params.page));
         if (params?.pageSize) query.append('pageSize', String(params.pageSize));
 

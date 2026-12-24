@@ -223,3 +223,4 @@ Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran b
 ## Kurulumun ekrandan yapılması
 
 Maddeler: `10-faz9-ayarlar-yonetisim-akis.md`. Birim ve ünvan listesi artık her açılışta ilk hâline döndürülmüyor; önceden ekrandan pasifleştirilen teftiş ünvanı sunucu yeniden başlayınca geri geliyordu.
+- **M-01: MASAK Uyum'da yanıltan davranışlar:** Liste güncelleme düğmesi hiçbir kaynaktan veri almıyordu; kaldırıldı. Liste yükleme M-02'de yapılacak, o zamana kadar liste sayfası boş listeleri kırmızı uyarıyla gösterir ve liste yokken tarama başlamaz. Dört liste sayfası tek bileşende (`YaptirimListesi`). Şüpheli işlem vakası, onu açan işlemin anahtarını (`sourceKey`) taşır. Geliştirme veritabanlarında önceki sürümün yazdığı örnek kişiler durabilir (`masak-1`, `ofac-1`, `un-1`, `eu-1` gibi kimlikler); M-02 yüklemesi bunları listeden çıkarır.

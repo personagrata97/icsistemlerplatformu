@@ -402,7 +402,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /sanction/scan | SANCTION:SCREEN |  |
 | POST /sanction/screening/customer/:id | SANCTION:SCREEN |  |
 | POST /sanction/screening/portfolio | SANCTION:SCREEN |  |
-| POST /sanction/sync/:kod | SANCTION:LIST_UPDATE |  |
 | POST /sanction/whitelist/:id/reopen | SANCTION:MATCH_APPROVE |  |
 | POST /takvim/tatiller | ADMIN:PARAM_EDIT |  |
 | POST /takvim/tatiller/onay/:yil | ADMIN:PARAM_EDIT |  |

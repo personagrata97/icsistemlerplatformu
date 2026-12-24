@@ -89,6 +89,7 @@ export const ALAN_ADLARI: Record<string, string> = {
     managerDecision: 'Müdür kararı',
     supervisorDecision: 'Gözetim kararı',
     trackingCode: 'Takip kodu',
+    sourceKey: 'Kaynak işlem',
     recordNo: 'Kayıt no',
     isAnonymous: 'İsimsiz mi',
     changeSummary: 'Değişiklik özeti',

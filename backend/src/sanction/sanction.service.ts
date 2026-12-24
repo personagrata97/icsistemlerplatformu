@@ -326,6 +326,16 @@ export class SanctionService {
         return { kesinEsigi, supheliEsigi };
     }
 
+    /** Liste boşken yapılan tarama herkesi temiz gösterir; bu yüzden tarama hiç başlatılmaz. */
+    private async taranacakKayitlar() {
+        const kayitlar = await this.prisma.sanctionEntity.findMany({
+            where: { list: { aktif: true } },
+            include: { list: true },
+        });
+        if (kayitlar.length === 0) throw new BadRequestException('Yaptırım listelerinde kayıt yok, tarama yapılmadı. Önce listeleri yükleyin.');
+        return kayitlar;
+    }
+
     // ============================================================
     // MÜŞTERİ / PORTFÖY TARAMA MOTORU (GELİŞMİŞ EŞLEŞTİRME + BEYAZ LİSTE)
     // ============================================================
@@ -339,10 +349,7 @@ export class SanctionService {
             this.getThresholds(),
             preloadedEntities
                 ? Promise.resolve(preloadedEntities)
-                : this.prisma.sanctionEntity.findMany({
-                    where: { list: { aktif: true } },
-                    include: { list: true }
-                }),
+                : this.taranacakKayitlar(),
             this.prisma.sanctionMatch.findMany({
                 where: {
                     musteriId: musteri.musteri_id,
@@ -458,10 +465,7 @@ export class SanctionService {
 
         const start = new Date();
         const normQuery = this.normalizeName(cleanQuery);
-        const entities = await this.prisma.sanctionEntity.findMany({
-            where: { list: { aktif: true } },
-            include: { list: true },
-        });
+        const entities = await this.taranacakKayitlar();
 
         const hits: any[] = [];
         for (const entity of entities) {
@@ -543,10 +547,7 @@ export class SanctionService {
         const start = new Date();
         const [musteriler, activeEntities] = await Promise.all([
             this.prisma.musteri.findMany({ select: { musteri_id: true } }),
-            this.prisma.sanctionEntity.findMany({
-                where: { list: { aktif: true } },
-                include: { list: true },
-            }),
+            this.taranacakKayitlar(),
         ]);
 
         const screening = await this.prisma.sanctionScreening.create({
@@ -594,10 +595,7 @@ export class SanctionService {
         }
 
         const start = new Date();
-        const activeEntities = await this.prisma.sanctionEntity.findMany({
-            where: { list: { aktif: true } },
-            include: { list: true },
-        });
+        const activeEntities = await this.taranacakKayitlar();
 
         const screening = await this.prisma.sanctionScreening.create({
             data: {
@@ -1048,9 +1046,9 @@ export class SanctionService {
             id: l.id,
             kod: l.kod,
             ad: l.ad,
-            kaynak: l.kaynakUrl || 'Resmî Entegrasyon',
-            kayitSayisi: l._count?.entities ?? l.kayitSayisi ?? 0,
-            sonGuncelleme: l.sonGuncelleme ? l.sonGuncelleme.toISOString().replace('T', ' ').slice(0, 16) : '-',
+            kaynak: l.kaynakUrl || null,
+            kayitSayisi: l._count.entities,
+            sonGuncelleme: l._count.entities > 0 ? l.sonGuncelleme : null,
             durum: l.aktif ? 'AKTIF' : 'PASIF',
         };
     }
@@ -1072,17 +1070,17 @@ export class SanctionService {
 
     private async seedInitialLists() {
         const defaults = [
-            { kod: 'MASAK_6415_7262', ad: 'MASAK & Resmî Gazete Malvarlığı Dondurma Listesi', kaynakUrl: 'Resmî Gazete / MASAK API', kayitSayisi: 0 },
-            { kod: 'OFAC_SDN', ad: 'ABD Hazine Bakanlığı OFAC SDN Listesi', kaynakUrl: 'US Treasury XML', kayitSayisi: 0 },
-            { kod: 'UN_SECURITY_COUNCIL', ad: 'Birleşmiş Milletler Güvenlik Konseyi Konsolide Listesi', kaynakUrl: 'UN Security Council XML', kayitSayisi: 0 },
-            { kod: 'EU_CONSOLIDATED', ad: 'Avrupa Birliği Konsolide Yaptırım Listesi', kaynakUrl: 'EU Financial Sanctions XML', kayitSayisi: 0 },
-            { kod: 'INTERNAL_BLACK_LIST', ad: 'Kurum İçi Özel Kara Liste', kaynakUrl: 'İç Kontrol ve Uyum Müdürlüğü / Uyum Birimi', kayitSayisi: 0 },
+            { kod: 'MASAK_6415_7262', ad: 'MASAK Malvarlığı Dondurma Listesi', kaynakUrl: 'Resmî Gazete, MASAK', kayitSayisi: 0 },
+            { kod: 'OFAC_SDN', ad: 'OFAC Listesi', kaynakUrl: 'ABD Hazine Bakanlığı', kayitSayisi: 0 },
+            { kod: 'UN_SECURITY_COUNCIL', ad: 'BM Güvenlik Konseyi Listesi', kaynakUrl: 'Birleşmiş Milletler', kayitSayisi: 0 },
+            { kod: 'EU_CONSOLIDATED', ad: 'Avrupa Birliği Listesi', kaynakUrl: 'Avrupa Komisyonu', kayitSayisi: 0 },
+            { kod: 'INTERNAL_BLACK_LIST', ad: 'Kurum İçi Liste', kaynakUrl: 'Kurum', kayitSayisi: 0 },
         ];
 
         for (const item of defaults) {
             await this.prisma.sanctionList.upsert({
                 where: { kod: item.kod },
-                create: { ...item, sonGuncelleme: new Date() },
+                create: item,
                 update: {},
             });
         }
@@ -1110,6 +1108,7 @@ export class SanctionService {
             }
         });
 
+        await this.prisma.sanctionList.update({ where: { id: list!.id }, data: { sonGuncelleme: new Date() } });
         await this.auditLogService.createLog({
             user: username,
             action: 'Kurum içi listeye kayıt eklendi',
@@ -1121,18 +1120,20 @@ export class SanctionService {
         return entity;
     }
 
-    async getListEntities(kod: string, search?: string, query?: PaginationParams) {
+    async getListEntities(kod: string, search?: string, query?: PaginationParams, tur?: string) {
         const { page, pageSize, skip, take } = parsePaginationParams(query);
         const canonicalKod = kod === 'MASAK_5549_6415_7262' ? 'MASAK_6415_7262' : kod;
         const list = await this.prisma.sanctionList.findUnique({ where: { kod: canonicalKod } });
         if (!list) return buildPaginatedResponse([], 0, page, pageSize);
 
         const where: any = { listId: list.id };
+        if (tur === 'GERCEK' || tur === 'TUZEL') where.tur = tur;
         if (search) {
             where.OR = [
                 { adSoyad: { contains: search } },
                 { kararNo: { contains: search } },
                 { kimlikNo: { contains: search } },
+                { aciklama: { contains: search } },
             ];
         }
 
