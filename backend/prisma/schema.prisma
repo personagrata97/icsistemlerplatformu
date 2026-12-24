@@ -1006,23 +1006,6 @@ model AuditTest {
   @@map("audit_test")
 }
 
-model AuditEducation {
-  id              String   @id @default(cuid())
-  title           String
-  provider        String
-  date            String
-  duration        String
-  attendees       Int      @default(0)
-  status          String   @default("Planlandı")
-  description     String?
-  created_at      DateTime @default(now())
-  updated_at      DateTime @updatedAt
-  participantList String?
-
-  @@map("audit_education")
-}
-
-
 model AuditConciliation {
   id                 String   @id @default(cuid())
   findingId          String   @unique
@@ -1163,7 +1146,6 @@ model User {
   updatedAt           DateTime  @updatedAt
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
-  certifications      String?
   jobStartDate        String?
   departureDate       String?
   separationReason    String?
@@ -1173,7 +1155,7 @@ model User {
   photoUrl            String?
   summary             String?
   skills              String? // Kişinin kendi profiline yazdığı beceriler (JSON dizi)
-  jobDescription      String?
+  languages           String? // Yabancı diller (JSON dizi)
 
   yetkinlikPuanlari     YetkinlikPuani[] @relation("YetkinlikSahibi")
   verilenYetkinlikPuani YetkinlikPuani[] @relation("YetkinlikDegerlendiren")
@@ -1552,7 +1534,6 @@ model IndependenceDeclaration {
   reviewedBy          String?
   reviewedAt          DateTime?
   reviewNotes         String?
-  signaturePath       String?
   created_at          DateTime  @default(now())
   updated_at          DateTime  @updatedAt
   audit               Audit?    @relation("AuditDeclarations", fields: [auditId], references: [id])
@@ -1858,6 +1839,7 @@ model TrainingBatch {
   hours             Int?
   status            String         @default("Planlandı")
   cancellationNotes String?
+  modul             String         @default("AUDIT")
   created_at        DateTime       @default(now())
   updated_at        DateTime       @updatedAt
   trainings         UserTraining[]

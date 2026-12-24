@@ -1,21 +1,26 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { YetkiKodu } from '../auth/permission-catalog';
 import { yetkiliMi } from '../auth/permission.util';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { PrismaService } from '../common/prisma.service';
-import { type EkipModulu, EkipService } from './ekip.service';
-import type { DeneyimDto, EgitimDto, OgrenimDto, SertifikaDto } from './ozluk.dto';
+import { EkipService } from './ekip.service';
+import { IZIN_MODULLERI, IZIN_YONETICISI } from './izin.dto';
+import { type DeneyimDto, type EgitimDto, GECICI_GOREV, type GorevDto, type OgrenimDto, type SertifikaDto } from './ozluk.dto';
 
-/** Ekibinin özlük kaydını tutan yöneticinin yetkisi */
-const YONETIM: [EkipModulu, YetkiKodu][] = [['AUDIT', 'AUDIT:STAFF_MANAGE'], ['CONTROL', 'CONTROL:STAFF_MANAGE'], ['RISK', 'RISK:STAFF_MANAGE'], ['SANCTION', 'SANCTION:MATCH_APPROVE']];
-
-const TABLOLAR = { egitimler: 'userTraining', sertifikalar: 'userCertificate', deneyimler: 'userExperience', ogrenimler: 'userEducation' } as const;
+const TABLOLAR = { egitimler: 'userTraining', sertifikalar: 'userCertificate', deneyimler: 'userExperience', ogrenimler: 'userEducation', gorevler: 'userPromotion' } as const;
 export type OzlukTuru = keyof typeof TABLOLAR;
 export const OZLUK_TURLERI = Object.keys(TABLOLAR) as OzlukTuru[];
-type OzlukGirisi = EgitimDto | SertifikaDto | DeneyimDto | OgrenimDto;
+type OzlukGirisi = EgitimDto | SertifikaDto | DeneyimDto | OgrenimDto | GorevDto;
 
 const gunSonu = () => new Date(new Date().toISOString().slice(0, 10) + 'T23:59:59.999Z');
 const bosuNull = <T extends object>(dto: T) => Object.fromEntries(Object.entries(dto).map(([k, v]) => [k, v === '' || v === undefined ? null : v])) as T;
+
+/** Eğitimin tarih kuralları; kişisel kayıtta da toplu atamada da geçerlidir. */
+export function egitimTarihleri(dto: EgitimDto) {
+    const [startDate, endDate] = [new Date(dto.startDate), new Date(dto.endDate)];
+    if (endDate < startDate) throw new BadRequestException('Bitiş tarihi başlangıçtan önce olamaz.');
+    if (dto.status === 'Tamamlandı' && endDate > gunSonu()) throw new BadRequestException('Bitmemiş eğitim tamamlandı olarak kaydedilemez.');
+    return { name: dto.name, provider: dto.provider || null, hours: dto.hours, status: dto.status, startDate, endDate };
+}
 
 /**
  * Eğitim, sertifika, iş deneyimi ve öğrenim kayıtları. Kişi kendi kaydını, yönetici ekibindekinin kaydını tutar;
@@ -42,51 +47,75 @@ export class OzlukService {
     }
 
     async ekle(kisi: string, tur: OzlukTuru, dto: OzlukGirisi, user: any) {
-        const { id: userId } = await this.kimin(kisi, user);
-        const kayit = await this.tablo(tur).create({ data: { ...this.hazirla(tur, dto), userId }, select: { id: true } });
+        const { id: userId } = await this.kimin(kisi, user, tur);
+        const veri = this.hazirla(tur, dto);
+        if (tur === 'gorevler') veri.previousTitle = (await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { title: true } })).title;
+        const kayit = await this.tablo(tur).create({ data: { ...veri, userId }, select: { id: true } });
+        if (tur === 'gorevler') await this.unvanYaz(userId, kayit.id);
         return { id: kayit.id };
     }
 
     async duzenle(kisi: string, tur: OzlukTuru, id: string, dto: OzlukGirisi, user: any) {
-        await this.bul(kisi, tur, id, user);
+        const sahip = await this.bul(kisi, tur, id, user);
         await this.tablo(tur).update({ where: { id }, data: this.hazirla(tur, dto) });
+        if (tur === 'gorevler') await this.unvanYaz(sahip.id, id);
         return { success: true };
     }
 
     async sil(kisi: string, tur: OzlukTuru, id: string, gerekce: string | undefined, user: any) {
-        const { kendisi } = await this.bul(kisi, tur, id, user);
+        const { id: userId, kendisi, kayit } = await this.bul(kisi, tur, id, user);
         if (!kendisi && !gerekce?.trim()) throw new BadRequestException('Silme gerekçesini yazın.');
+        // Son görev değişikliği silinince ünvan öncekine döner.
+        if (tur === 'gorevler' && kayit.previousTitle && await this.sonDegisiklikMi(userId, id)) await this.prisma.user.updateMany({ where: { id: userId, title: kayit.title }, data: { title: kayit.previousTitle } });
         await this.tablo(tur).update({ where: { id }, data: { isDeleted: true, deletedAt: new Date(), deletedById: user.id, deleteReason: gerekce?.trim() || null } });
         return { success: true };
     }
 
     private tablo(tur: OzlukTuru): any { return this.prisma[TABLOLAR[tur]]; }
 
-    private async kimin(kisi: string, user: any): Promise<{ id: string; kendisi: boolean }> {
-        if (kisi === 'ben' || kisi === user.id) return { id: user.id, kendisi: true };
-        const moduller = YONETIM.filter(([, yetki]) => yetkiliMi(user, yetki)).map(([m]) => m);
+    /** Geçici görevlendirme ünvanı değiştirmez; eski tarihli kayıt da bugünkü ünvanı ezmez. */
+    private sonDegisiklikMi = async (userId: string, id: string) =>
+        (await this.prisma.userPromotion.findFirst({ where: { userId, isDeleted: false, type: { not: GECICI_GOREV } }, orderBy: [{ promotionDate: 'desc' }, { created_at: 'desc' }], select: { id: true } }))?.id === id;
+    private async unvanYaz(userId: string, id: string) {
+        if (!(await this.sonDegisiklikMi(userId, id))) return;
+        const { title } = await this.prisma.userPromotion.findUniqueOrThrow({ where: { id }, select: { title: true } });
+        await this.prisma.user.update({ where: { id: userId }, data: { title }, select: { id: true } });
+    }
+
+    /** Görev değişikliğini kişi kendisi yazamaz; diğer kayıtlarını kendisi tutar. */
+    async kimin(kisi: string, user: any, tur?: OzlukTuru): Promise<{ id: string; kendisi: boolean }> {
+        if (kisi === 'ben' || kisi === user.id) {
+            if (tur === 'gorevler') throw new ForbiddenException('Kendi görev değişikliğinizi siz kaydedemezsiniz.');
+            return { id: user.id, kendisi: true };
+        }
+        const moduller = IZIN_MODULLERI.filter(m => yetkiliMi(user, IZIN_YONETICISI[m]));
         if (!(await this.ekip.ekipteMi(kisi, ...moduller))) throw new ForbiddenException('Yalnızca kendi kayıtlarınızı ve ekibinizdekilerin kayıtlarını görebilirsiniz.');
         return { id: kisi, kendisi: false };
     }
 
     private async bul(kisi: string, tur: OzlukTuru, id: string, user: any) {
-        const sahip = await this.kimin(kisi, user), kayit = await this.tablo(tur).findFirst({ where: { id, userId: sahip.id, isDeleted: false } });
+        const sahip = await this.kimin(kisi, user, tur), kayit = await this.tablo(tur).findFirst({ where: { id, userId: sahip.id, isDeleted: false } });
         if (!kayit) throw new NotFoundException('Kayıt bulunamadı.');
         if (kayit.batchId) throw new BadRequestException('Toplu atanan eğitim, Eğitimler ekranından değiştirilir.');
-        return sahip;
+        return { ...sahip, kayit };
     }
 
     /** Alanlar arası kurallar ve veritabanı biçimi */
     private hazirla(tur: OzlukTuru, dto: OzlukGirisi) {
+        if (tur === 'egitimler') return egitimTarihleri(dto as EgitimDto) as any;
         const veri: any = bosuNull({ ...dto });
         if (tur === 'deneyimler') {
             veri.isCurrent = !!veri.isCurrent;
             if (veri.isCurrent) veri.endDate = null;
             else if (!veri.endDate) throw new BadRequestException('Bitiş tarihini girin ya da görevin sürdüğünü işaretleyin.');
         }
-        if (tur !== 'sertifikalar') for (const alan of ['startDate', 'endDate']) if (veri[alan]) veri[alan] = new Date(veri[alan]);
-        if (veri.startDate && veri.endDate && veri.endDate < veri.startDate) throw new BadRequestException('Bitiş tarihi başlangıçtan önce olamaz.');
-        if (tur === 'egitimler' && veri.status === 'Tamamlandı' && veri.endDate > gunSonu()) throw new BadRequestException('Bitmemiş eğitim tamamlandı olarak kaydedilemez.');
+        if (tur !== 'sertifikalar') for (const alan of ['startDate', 'endDate', 'promotionDate']) if (veri[alan]) veri[alan] = new Date(veri[alan]);
+        const ilk = veri.startDate ?? veri.promotionDate;
+        if (ilk && veri.endDate && veri.endDate < ilk) throw new BadRequestException('Bitiş tarihi başlangıçtan önce olamaz.');
+        if (tur === 'gorevler') {
+            if (veri.type === GECICI_GOREV ? !veri.endDate : veri.endDate) throw new BadRequestException('Bitiş tarihi yalnızca geçici görevlendirmede girilir.');
+            if (veri.type !== GECICI_GOREV && ilk > gunSonu()) throw new BadRequestException('Terfi ve atamayı yürürlüğe girdiği gün kaydedin.');
+        }
         if (tur === 'deneyimler' && veri.startDate > gunSonu()) throw new BadRequestException('Başlangıç tarihi bugünden sonra olamaz.');
         if (tur === 'sertifikalar' && veri.date) {
             if (new Date(veri.date) > gunSonu()) throw new BadRequestException('Sertifika tarihi bugünden sonra olamaz.');

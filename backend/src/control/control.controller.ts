@@ -282,20 +282,7 @@ export class ControlController {
         return this.controlService.verifySelfAssessment(id, result, userId, userName);
     }
 
-    // ─── İÇ KONTROL KADRO, EĞİTİM VE ÇÖP KUTUSU ─────────────────
-    @Get('staff')
-    @RequirePermissions('CONTROL:VIEW')
-    async getControlStaff() {
-        return this.controlService.getControlStaff();
-    }
-
-    @Post('staff/:id/trainings')
-    @RequirePermissions('CONTROL:STAFF_MANAGE')
-    async addControlStaffTraining(@Param('id') id: string, @Body() body: any, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.addControlStaffTraining(id, body, userId);
-    }
-
+    // ─── İÇ KONTROL ÇÖP KUTUSU ─────────────────
     @Get('trash')
     @RequirePermissions('CONTROL:DELETE')
     async getControlTrash() {

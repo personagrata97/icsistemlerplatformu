@@ -143,7 +143,7 @@ function DegerlendirmePenceresi({ modul, yonetimYetkisi, alanlar, kisi, onClose,
                 <DetailMetaGrid
                     columns={2}
                     items={[
-                        { label: 'Sertifikalar', value: kisi.certifications.length ? <div className="flex flex-wrap gap-1">{kisi.certifications.map(c => <Badge key={c} size="sm" variant="info">{c}</Badge>)}</div> : null },
+                        { label: 'Sertifikalar', value: kisi.sertifikalar.length ? <div className="flex flex-wrap gap-1">{kisi.sertifikalar.map(c => <Badge key={c} size="sm" variant="info">{c}</Badge>)}</div> : null },
                         { label: 'Son İki Yılda Tamamlanan Eğitimler', value: kisi.egitimler.length ? <ul className="space-y-0.5">{kisi.egitimler.map((e, i) => <li key={i}>{e.name}{e.hours ? ` (${e.hours} saat)` : ''}</li>)}</ul> : null },
                     ]}
                 />

@@ -1,68 +1,69 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Request } from '@nestjs/common';
+import { Body, Controller, Delete, Get, NotFoundException, Param, Post, Put, Query, Request } from '@nestjs/common';
+import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
-import { EkipDurumuDto, EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YetkinlikDegerlendirmesiDto } from './ekip.dto';
-import { EkipService } from './ekip.service';
+import { yetkiliMi } from '../auth/permission.util';
+import { GerekceDto } from './ozluk.dto';
+import { EgitimAtamasiDto, EgitimYiliDto, EkipDurumuDto, EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
+import { EgitimService } from './egitim.service';
+import { ekipModulu, EkipService } from './ekip.service';
+import { IZIN_YONETICISI } from './izin.dto';
 
-@Controller('risk/team')
-export class RiskEkibiController {
-    constructor(private readonly ekip: EkipService) { }
+const GORENLER = ['AUDIT:VIEW', 'CONTROL:VIEW', 'RISK:VIEW', 'SANCTION:VIEW'] as const;
+const YONETICILER = [IZIN_YONETICISI.AUDIT, IZIN_YONETICISI.CONTROL, IZIN_YONETICISI.RISK, IZIN_YONETICISI.SANCTION] as const;
 
-    @Get() @RequirePermissions('RISK:VIEW')
-    liste() { return this.ekip.liste('RISK'); }
+/** Yetkinlik ve takvim, alanları tanımlı modüllerde vardır. */
+const yetkinlikli = (user: any, ham: string, yonetim = false): YetkinlikModulu => {
+    const modul = ekipModulu(user, ham, yonetim);
+    if (!(modul in YETKINLIKLER)) throw new NotFoundException('Bu modülde yetkinlik değerlendirmesi yok.');
+    return modul as YetkinlikModulu;
+};
 
-    @Post() @RequirePermissions('RISK:STAFF_MANAGE')
-    ekle(@Body() dto: YeniEkipUyesiDto, @Request() req: any) { return this.ekip.ekle('RISK', dto, req.user.id); }
+/** Dört iç sistem modülünün ekipleri. Adresteki modülü görme ya da yönetme yetkisini ekipModulu denetler. */
+@Controller('ekip/:modul')
+@BeyanAranmaz()
+export class EkipController {
+    constructor(private readonly ekip: EkipService, private readonly egitimler: EgitimService) { }
 
-    @Put(':id') @RequirePermissions('RISK:STAFF_MANAGE')
-    guncelle(@Param('id') id: string, @Body() dto: EkipUyesiDto) { return this.ekip.guncelle('RISK', id, dto); }
+    @Get() @RequirePermissions(...GORENLER)
+    liste(@Param('modul') m: string, @Request() { user }: any) { const modul = ekipModulu(user, m); return this.ekip.liste(modul, yetkiliMi(user, IZIN_YONETICISI[modul])); }
 
-    @Put(':id/status') @RequirePermissions('RISK:STAFF_MANAGE')
-    durum(@Param('id') id: string, @Body() dto: EkipDurumuDto, @Request() req: any) { return this.ekip.durumDegistir('RISK', id, dto.aktif, req.user.id); }
-}
+    /** Etik bildirimi atayan kişi, Teftiş modülünü görmese de görevlendirilecek müfettişi seçebilir. */
+    @Get('kisiler') @RequirePermissions(...GORENLER, 'ETHICS:ASSIGN')
+    kisiler(@Param('modul') m: string, @Request() { user }: any) { return this.ekip.kisiler(m === 'audit' && yetkiliMi(user, 'ETHICS:ASSIGN') ? 'AUDIT' : ekipModulu(user, m)); }
 
-@Controller('control/team')
-export class KontrolEkibiController {
-    constructor(private readonly ekip: EkipService) { }
+    @Get('roller') @RequirePermissions(...YONETICILER)
+    roller(@Param('modul') m: string, @Request() { user }: any) { return this.ekip.roller(ekipModulu(user, m, true)); }
 
-    @Get() @RequirePermissions('CONTROL:VIEW')
-    liste() { return this.ekip.liste('CONTROL'); }
+    @Post() @RequirePermissions(...YONETICILER)
+    ekle(@Param('modul') m: string, @Body() dto: YeniEkipUyesiDto, @Request() { user }: any) { return this.ekip.ekle(ekipModulu(user, m, true), dto, user.id); }
 
-    @Post() @RequirePermissions('CONTROL:STAFF_MANAGE')
-    ekle(@Body() dto: YeniEkipUyesiDto, @Request() req: any) { return this.ekip.ekle('CONTROL', dto, req.user.id); }
+    @Get('takvim') @RequirePermissions(...GORENLER)
+    takvim(@Param('modul') m: string, @Query() donem: EkipTakvimiDto, @Request() { user }: any) { return this.ekip.takvim(yetkinlikli(user, m), donem, user); }
 
-    @Put(':id') @RequirePermissions('CONTROL:STAFF_MANAGE')
-    guncelle(@Param('id') id: string, @Body() dto: EkipUyesiDto) { return this.ekip.guncelle('CONTROL', id, dto); }
+    @Get('yetkinlikler') @RequirePermissions(...GORENLER)
+    yetkinlikler(@Param('modul') m: string, @Request() { user }: any) { return this.ekip.yetkinlikler(yetkinlikli(user, m), user); }
 
-    @Put(':id/status') @RequirePermissions('CONTROL:STAFF_MANAGE')
-    durum(@Param('id') id: string, @Body() dto: EkipDurumuDto, @Request() req: any) { return this.ekip.durumDegistir('CONTROL', id, dto.aktif, req.user.id); }
+    @Get('egitimler') @RequirePermissions(...GORENLER)
+    egitim(@Param('modul') m: string, @Query() { yil }: EgitimYiliDto, @Request() { user }: any) { return this.egitimler.oku(ekipModulu(user, m), yil, user); }
 
-    @Get('calendar') @RequirePermissions('CONTROL:VIEW')
-    takvim(@Query() donem: EkipTakvimiDto, @Request() req: any) { return this.ekip.takvim('CONTROL', donem, req.user); }
+    @Post('egitimler') @RequirePermissions(...YONETICILER)
+    egitimAta(@Param('modul') m: string, @Body() dto: EgitimAtamasiDto, @Request() { user }: any) { return this.egitimler.ata(ekipModulu(user, m, true), dto); }
 
-    @Get('skills') @RequirePermissions('CONTROL:VIEW')
-    yetkinlikler(@Request() req: any) { return this.ekip.yetkinlikler('CONTROL', req.user); }
+    @Put('egitimler/:id') @RequirePermissions(...YONETICILER)
+    egitimDuzenle(@Param('modul') m: string, @Param('id') id: string, @Body() dto: EgitimAtamasiDto, @Request() { user }: any) { return this.egitimler.duzenle(ekipModulu(user, m, true), id, dto, user); }
 
-    @Get(':id/skills') @RequirePermissions('CONTROL:VIEW')
-    gecmis(@Param('id') id: string, @Request() req: any) { return this.ekip.yetkinlikGecmisi('CONTROL', id, req.user); }
+    @Delete('egitimler/:id') @RequirePermissions(...YONETICILER)
+    egitimIptal(@Param('modul') m: string, @Param('id') id: string, @Body() { gerekce }: GerekceDto, @Request() { user }: any) { return this.egitimler.iptal(ekipModulu(user, m, true), id, gerekce); }
 
-    @Put(':id/skills') @RequirePermissions('CONTROL:STAFF_MANAGE')
-    degerlendir(@Param('id') id: string, @Body() dto: YetkinlikDegerlendirmesiDto, @Request() req: any) { return this.ekip.yetkinlikDegerlendir('CONTROL', id, dto, req.user); }
-}
+    @Put(':id') @RequirePermissions(...YONETICILER)
+    guncelle(@Param('modul') m: string, @Param('id') id: string, @Body() dto: EkipUyesiDto, @Request() { user }: any) { return this.ekip.guncelle(ekipModulu(user, m, true), id, dto, user.id); }
 
-/** Denetim ekibinin kayıtları AuditStaffService'tedir; yetkinlik değerlendirmesi iki modülde ortaktır. */
-@Controller('audit/team')
-export class DenetimEkibiController {
-    constructor(private readonly ekip: EkipService) { }
+    @Put(':id/durum') @RequirePermissions(...YONETICILER)
+    durum(@Param('modul') m: string, @Param('id') id: string, @Body() dto: EkipDurumuDto, @Request() { user }: any) { return this.ekip.durumDegistir(ekipModulu(user, m, true), id, dto, user.id); }
 
-    @Get('calendar') @RequirePermissions('AUDIT:VIEW')
-    takvim(@Query() donem: EkipTakvimiDto, @Request() req: any) { return this.ekip.takvim('AUDIT', donem, req.user); }
+    @Get(':id/yetkinlikler') @RequirePermissions(...GORENLER)
+    gecmis(@Param('modul') m: string, @Param('id') id: string, @Request() { user }: any) { return this.ekip.yetkinlikGecmisi(yetkinlikli(user, m), id, user); }
 
-    @Get('skills') @RequirePermissions('AUDIT:VIEW')
-    yetkinlikler(@Request() req: any) { return this.ekip.yetkinlikler('AUDIT', req.user); }
-
-    @Get(':id/skills') @RequirePermissions('AUDIT:VIEW')
-    gecmis(@Param('id') id: string, @Request() req: any) { return this.ekip.yetkinlikGecmisi('AUDIT', id, req.user); }
-
-    @Put(':id/skills') @RequirePermissions('AUDIT:STAFF_MANAGE')
-    degerlendir(@Param('id') id: string, @Body() dto: YetkinlikDegerlendirmesiDto, @Request() req: any) { return this.ekip.yetkinlikDegerlendir('AUDIT', id, dto, req.user); }
+    @Put(':id/yetkinlikler') @RequirePermissions(...YONETICILER)
+    degerlendir(@Param('modul') m: string, @Param('id') id: string, @Body() dto: YetkinlikDegerlendirmesiDto, @Request() { user }: any) { return this.ekip.yetkinlikDegerlendir(yetkinlikli(user, m, true), id, dto, user); }
 }

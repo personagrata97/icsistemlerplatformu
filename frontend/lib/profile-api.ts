@@ -8,7 +8,7 @@ import type { IsSekmesi, PanelIsi } from './panel';
 export type CalismaModulu = 'audit' | 'control' | 'risk' | 'sanction';
 export interface Bilgilerim {
     id: string; displayName: string; email: string | null; department: string | null; title: string | null; registerNumber: string | null; phoneNumber: string | null;
-    jobStartDate: string | null; photoUrl: string | null; summary: string | null; skills: string[]; roller: string[]; kidem: string | null;
+    jobStartDate: string | null; photoUrl: string | null; summary: string | null; skills: string[]; languages: string[]; roller: string[]; kidem: string | null;
 }
 /** Kişinin sorumlu olduğu ya da işlem yaptığı kayıt */
 export interface Kaydim { id: string; tur: string; kod: string | null; baslik: string; birim: string | null; risk: string | null; durum: string; termin: string | null; bitti: boolean; yol: string }
@@ -40,6 +40,11 @@ async function cagir<T>(yol: string, hata: string, method = 'GET', govde?: objec
 export const profileApi = {
     bilgilerim: () => cagir<Bilgilerim>('', 'Bilgileriniz okunamadı.'),
     calismaAlani: (modul: CalismaModulu) => cagir<CalismaAlani>(`/workspace/${modul}`, 'Çalışma alanınız okunamadı.'),
-    guncelle: (bilgi: { phoneNumber: string; summary?: string; skills?: string[] }) => cagir('', 'Bilgileriniz kaydedilemedi.', 'PATCH', bilgi),
+    guncelle: (bilgi: { phoneNumber: string; summary?: string; skills?: string[]; languages?: string[] }) => cagir('', 'Bilgileriniz kaydedilemedi.', 'PATCH', bilgi),
+    /** Yürürlükteki beyandan sonra ortaya çıkan çıkar çatışması */
+    degisiklikBildir: async (beyanId: string, bildirim: { conflictDetails: string }) => {
+        const res = await istek(`${API_BASE_URL}/audit/independence/${beyanId}`, { method: 'PUT', body: JSON.stringify({ ...bildirim, hasConflict: true }) });
+        if (!res.ok) throw await parseApiError(res, 'Değişiklik bildirilemedi.');
+    },
     beyanVer: (beyan: BeyanGirisi) => cagir('/independence', 'Beyan kaydedilemedi.', 'POST', beyan),
 };

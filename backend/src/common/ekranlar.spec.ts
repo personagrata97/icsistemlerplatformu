@@ -9,7 +9,7 @@ const dosyalar = (dizin: string): string[] => readdirSync(dizin).flatMap(ad => {
 });
 const yollar = dosyalar(join(FE, 'app')).filter(d => d.endsWith('page.tsx')).map(d => relative(join(FE, 'app'), d).replace(/\/?page\.tsx$/, '').replace(/^/, '/'));
 /** Modül çerçevesi dışında açılan sayfalar */
-const CERCEVESIZ = ['/', '/login', '/ethics', '/audit/staff/[id]/cv', '/audit/staff/[id]/ozgecmis'];
+const CERCEVESIZ = ['/', '/login', '/ethics'];
 const tanimlar = Object.values(MODULLER).flatMap(m => [...m.menu.flatMap(g => g.ogeler).map(o => [o.href, o] as const), ...Object.entries(m.digerSayfalar)]);
 
 /** Ekranın adı, simgesi ve açıklaması yalnızca frontend/lib/navigation.ts içinde yazılır. */
@@ -39,7 +39,7 @@ describe('Ekran adları', () => {
 
     it('sayfalar kendi adını yazmaz', () => {
         const hatalar = ['app', 'components'].flatMap(d => dosyalar(join(FE, d))).filter(d => !d.endsWith('ModuleShell.tsx') && /PageHeader\b(?<!EthicsPageHeader)|document\.title|<h1/.test(readFileSync(d, 'utf8'))).map(d => relative(FE, d));
-        expect(hatalar.filter(h => !/ModuleHeader|InvestigationReportSection|app\/(page|login|ethics|error|global-error|not-found)|ozgecmis|EthicsPageHeader/.test(h))).toEqual([]);
+        expect(hatalar.filter(h => !/ModuleHeader|InvestigationReportSection|app\/(page|login|ethics|error|global-error|not-found)|EthicsPageHeader/.test(h))).toEqual([]);
     });
 
     it('alt sayfa üst sayfanın yetkisini kaybetmez', () => {

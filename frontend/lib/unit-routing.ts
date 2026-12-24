@@ -5,7 +5,7 @@ export function isUnitOnlyUser(permissions: { action: string }[]): boolean {
 
 /** Birim kullanıcısının açtığı sayfanın portaldaki karşılığı; sayfa ona açıksa null. */
 export function unitPortalTarget(pathname: string, search: string): string | null {
-    if (/^\/(portal|login|ethics)(\/|$)/.test(pathname) || pathname.endsWith('/ozgecmis')) return null;
+    if (/^\/(portal|login|ethics)(\/|$)/.test(pathname)) return null;
     const id = new URLSearchParams(search).get('id');
     const bulgu = pathname.match(/^\/audit\/findings\/([^/]+)/)?.[1];
     if (bulgu) return `/portal/TEFTIS/${bulgu}`;

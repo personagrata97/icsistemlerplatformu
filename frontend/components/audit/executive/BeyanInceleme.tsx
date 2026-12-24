@@ -55,6 +55,7 @@ export default function BeyanInceleme({ beyan, kisi, onKapat, onDegisti }: { bey
                     { label: 'Mali çıkar ilişkisi', value: cevap(beyan.hasFinancialLink) },
                     { label: 'Birimde yakını', value: cevap(beyan.hasFamilyLink) },
                     { label: 'Birimde son iki yılda görevi', value: cevap(beyan.hasPreviousRole) },
+                    { label: 'Diğer çıkar çatışması', value: cevap(beyan.hasOtherIssue) },
                     ...(beyan.conflictDetails ? [{ label: 'Açıklama', value: <span className="whitespace-pre-wrap">{beyan.conflictDetails}</span>, colSpan: 2 as const }] : []),
                 ]} />
                 <FormTextarea label="Not (engel için zorunlu)" rows={3} value={not} onChange={e => setNot(e.target.value)} />

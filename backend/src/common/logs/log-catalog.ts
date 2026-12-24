@@ -53,7 +53,6 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     QualityAction: h('Kalite aksiyonu', 'audit'),
     IndependenceDeclaration: h('Bağımsızlık beyanı', 'audit'),
     AuditTimesheet: h('Efor kaydı', 'audit', 'control'),
-    AuditEducation: h('Denetim eğitimi', 'audit'),
     Report: h('Rapor', 'audit'),
     GeneratedReport: h('Rapor', 'audit'),
     Staff: h('Personel', 'audit'),

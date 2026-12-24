@@ -1,6 +1,5 @@
 // PDF kütüphaneleri yalnızca dışa aktarma fonksiyonlarında dinamik olarak yüklenir
 import { acikBulguMu, BULGU } from './finding-status';
-import type { AuditStaff } from './audit-api';
 import {
     getRiskColorHex,
     getRiskBadgeClass as _getRiskBadgeClass,

@@ -63,13 +63,14 @@ export class KontrolPaneliService {
             this.prisma.controlDeficiency.findMany({ where: { isDeleted: false, status: { notIn: BITEN } }, select: { responsibleUnit: true, control: { select: { department: true } } } }),
             this.ekip.liste('CONTROL'),
         ]);
+        const egitimler = await this.prisma.userTraining.groupBy({ by: ['userId'], where: { isDeleted: false, status: 'Tamamlandı', endDate: yilAraligi(yil), userId: { in: uyeler.map(u => u.id) } }, _sum: { hours: true } });
         const birimler = new Map<string, { test: number; etkin: number; acikEksiklik: number }>();
         const birim = (ad: string) => birimler.get(ad) ?? birimler.set(ad, { test: 0, etkin: 0, acikEksiklik: 0 }).get(ad)!;
         for (const t of testler) { const b = birim(t.control.department); b.test++; if (ETKIN.includes(t.result)) b.etkin++; }
         for (const e of eksiklikler) birim(e.responsibleUnit || e.control.department).acikEksiklik++;
         return {
             yil, birimler: [...birimler].map(([ad, b]) => ({ ad, ...b })).sort((a, b) => b.acikEksiklik - a.acikEksiklik || a.ad.localeCompare(b.ad, 'tr')),
-            ekip: uyeler.filter(u => u.isActive).map(u => ({ id: u.id, displayName: u.displayName, title: u.title, test: testler.filter(t => t.testerId === u.id).length, egitimSaati: u.egitimSaati })),
+            ekip: uyeler.filter(u => u.isActive).map(u => ({ id: u.id, displayName: u.displayName, title: u.title, test: testler.filter(t => t.testerId === u.id).length, egitimSaati: egitimler.find(e => e.userId === u.id)?._sum.hours ?? 0 })),
         };
     }
 }

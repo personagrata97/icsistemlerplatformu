@@ -56,12 +56,15 @@ const bilgiBankasi = (aciklama: string): SayfaTanimi => ({ ad: 'Bilgi Bankası',
 const islemKayitlari = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'İşlem Kayıtları', simge: History, aciklama: 'Kimin, ne zaman, hangi kayıtta ne yaptığı', yetki: [yetki] });
 const geriDonusum = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'Geri Dönüşüm Kutusu', simge: Trash2, aciklama: 'Silinen kayıtlar', yetki: [yetki] });
 const bildirimler = (yetki?: YetkiKodu[]): SayfaTanimi => ({ ad: 'Bildirimler', simge: Bell, aciklama: 'Size gelen bildirimler', yetki });
-const ekipSayfalari = (kok: string, yetkinlik: string, egitim: string, yetkiler: { sure?: YetkiKodu[]; beyan?: YetkiKodu[] } = {}): Record<string, SayfaTanimi> => ({
-    [`${kok}/calendar`]: { ad: 'Ekip Takvimi', simge: Calendar, aciklama: 'İzinler, eğitimler ve görevler' },
-    [`${kok}/timesheet`]: { ad: 'Ekip Eforu', simge: Clock, aciklama: 'Kişilerin çalışma süreleri ve onayları', yetki: yetkiler.sure },
-    [yetkinlik]: { ad: 'Yetkinlik Matrisi', simge: Shield, aciklama: 'Kişilerin yetkinlik düzeyleri' },
-    [egitim]: { ad: 'Mesleki Eğitim', simge: Award, aciklama: 'Eğitimler, sertifikalar ve eğitim saatleri' },
-    [`${kok}/independence`]: { ad: 'Bağımsızlık Beyanları', simge: ShieldCheck, aciklama: 'Bağımsızlık ve çıkar çatışması beyanları', yetki: yetkiler.beyan },
+const ekipSayfalari = (kok: string, { matris = true, sure, beyan }: { /** Yetkinlik ve takvim yalnızca alanları tanımlı modüllerdedir */ matris?: boolean; sure?: YetkiKodu[]; beyan?: YetkiKodu[] } = {}): Record<string, SayfaTanimi> => ({
+    ...(matris && {
+        [`${kok}/calendar`]: { ad: 'Ekip Takvimi', simge: Calendar, aciklama: 'İzinler, eğitimler ve görevler' },
+        [`${kok}/timesheet`]: { ad: 'Ekip Eforu', simge: Clock, aciklama: 'Kişilerin çalışma süreleri ve onayları', yetki: sure },
+        [`${kok}/skills`]: { ad: 'Yetkinlik Matrisi', simge: Shield, aciklama: 'Kişilerin yetkinlik düzeyleri' },
+    }),
+    [`${kok}/training`]: { ad: 'Mesleki Eğitim', simge: Award, aciklama: 'Eğitimler, sertifikalar ve eğitim saatleri' },
+    ...(beyan && { [`${kok}/independence`]: { ad: 'Bağımsızlık Beyanları', simge: ShieldCheck, aciklama: 'Bağımsızlık ve çıkar çatışması beyanları', yetki: beyan } }),
+    [`${kok}/[id]`]: { ad: 'Personel Detayı', simge: UserCircle, aciklama: 'Kişinin bilgileri, izinleri ve özlük kayıtları' },
 });
 
 export const MODULLER: Record<ModulKodu, ModulTanimi> = {
@@ -74,7 +77,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/audit/logs': islemKayitlari('AUDIT:LOG_VIEW'),
             '/audit/trash': geriDonusum('AUDIT:DELETE_APPROVE'),
             '/audit/notifications': bildirimler(['AUDIT:VIEW', ...ETIK]),
-            ...ekipSayfalari('/audit/staff', '/audit/staff/skills', '/audit/staff/cpe', { sure: ['AUDIT:STAFF_MANAGE'], beyan: ['AUDIT:INDEPENDENCE_REVIEW'] }),
+            ...ekipSayfalari('/audit/staff', { sure: ['AUDIT:STAFF_MANAGE'], beyan: ['AUDIT:INDEPENDENCE_REVIEW'] }),
             '/audit/universe/[id]': { ad: 'Birim Detayı', simge: Globe, aciklama: 'Birimin süreçleri, riskleri ve kontrolleri' },
             '/audit/controls': { ad: 'Kontrol Kütüphanesi', simge: Layers, aciklama: 'Kontroller, sorumluları ve son test sonuçları' },
             '/audit/regulations': { ad: 'İç Mevzuat Takibi', simge: BookOpen, aciklama: 'Yönetmelik, prosedür ve talimatların sürümleri' },
@@ -130,12 +133,12 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/control/logs': islemKayitlari('CONTROL:LOG_VIEW'),
             '/control/trash': geriDonusum('CONTROL:DELETE'),
             '/control/notifications': bildirimler(),
-            ...ekipSayfalari('/control/staff', '/control/skills', '/control/training', { sure: ['CONTROL:STAFF_MANAGE'] }),
+            ...ekipSayfalari('/control/staff', { sure: ['CONTROL:STAFF_MANAGE'] }),
         },
         menu: [
             ortak('control', 'Kontroller, testler ve açık eksiklikler', 'Görevleriniz, testleriniz, izinleriniz ve özgeçmişiniz', [
                 { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Ekibin izinleri ve birimlerin kontrol sonuçları', yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
-                { href: '/control/staff', ad: 'İç Kontrol Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri', altYollar: ['/control/skills', '/control/training'] },
+                { href: '/control/staff', ad: 'İç Kontrol Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri' },
             ]),
             {
                 ad: 'Kontrol İşlemleri',
@@ -163,6 +166,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/risk/knowledge-base': bilgiBankasi('Mevzuat, limit politikaları, yöntem belgeleri ve şablonlar'),
             '/risk/logs': islemKayitlari('RISK:LOG_VIEW'),
             '/risk/notifications': bildirimler(),
+            ...ekipSayfalari('/risk/staff', { matris: false }),
             '/risk/alerts/[id]': { ad: 'Uyarı Detayı', simge: AlertTriangle, aciklama: 'Limit aşımı, birimin yanıtı ve aksiyonlar' },
         },
         menu: [
@@ -193,6 +197,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         digerSayfalar: {
             '/sanction/logs': islemKayitlari('SANCTION:LOG_VIEW'),
             '/sanction/notifications': bildirimler(),
+            ...ekipSayfalari('/sanction/staff', { matris: false }),
             '/sanction/lists/masak': { ad: 'MASAK Listesi', simge: ShieldAlert, aciklama: 'Malvarlığı dondurulan kişi ve kuruluşlar' },
             '/sanction/lists/un': { ad: 'BM Güvenlik Konseyi Listesi', simge: Globe, aciklama: 'Birleşmiş Milletler Güvenlik Konseyi yaptırım listesi' },
             '/sanction/lists/eu': { ad: 'Avrupa Birliği Listesi', simge: Globe, aciklama: 'Avrupa Birliği yaptırım listesi' },
@@ -200,7 +205,9 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             '/sanction/lists/custom': { ad: 'Kurum İçi Liste', simge: Shield, aciklama: 'Kurumun izlediği ya da çalışmadığı kişi ve kuruluşlar' },
         },
         menu: [
-            ortak('sanction', 'Eşleşmeler, bekleyen kayıtlar ve listelerin durumu', 'Görevleriniz, izinleriniz, eğitimleriniz ve özgeçmişiniz'),
+            ortak('sanction', 'Eşleşmeler, bekleyen kayıtlar ve listelerin durumu', 'Görevleriniz, izinleriniz, eğitimleriniz ve özgeçmişiniz', [
+                { href: '/sanction/staff', ad: 'Uyum Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri' },
+            ]),
             {
                 ad: 'Tarama İşlemleri',
                 ogeler: [
@@ -274,12 +281,13 @@ const sekmeler = (ilkAd: string, ...yollar: string[]) => yollar.map((id, i) => {
     const sayfa = sayfaBul(id)!;
     return { id, label: i === 0 ? ilkAd : sayfa.ad, icon: sayfa.simge };
 });
-const ekipSekmeleri = (kok: string, yetkinlik: string, egitim: string) =>
-    sekmeler('Kadro ve Özlük', kok, `${kok}/calendar`, `${kok}/timesheet`, yetkinlik, egitim, `${kok}/independence`);
+const ekipSekmeleri = (kok: string) => sekmeler('Kadro ve Özlük', kok, ...['calendar', 'timesheet', 'skills', 'training', 'independence'].map(a => `${kok}/${a}`).filter(y => sayfaBul(y)?.ad !== 'Personel Detayı'));
 export const SAYFA_SEKMELERI = {
     bulgular: sekmeler('Tüm Bulgular', '/audit/findings', '/audit/conciliation', '/audit/follow-up'),
-    denetimEkibi: ekipSekmeleri('/audit/staff', '/audit/staff/skills', '/audit/staff/cpe'),
-    kontrolEkibi: ekipSekmeleri('/control/staff', '/control/skills', '/control/training'),
+    denetimEkibi: ekipSekmeleri('/audit/staff'),
+    kontrolEkibi: ekipSekmeleri('/control/staff'),
+    riskEkibi: ekipSekmeleri('/risk/staff'),
+    uyumEkibi: ekipSekmeleri('/sanction/staff'),
     yaptirimListeleri: sekmeler('Tüm Listeler', '/sanction/lists', ...['masak', 'un', 'eu', 'ofac', 'custom'].map(l => `/sanction/lists/${l}`)),
 };
 

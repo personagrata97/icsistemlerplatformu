@@ -19,7 +19,7 @@ export interface DenetimPaneli {
 }
 export interface GorevKaydi { auditId: string; title: string; role: string; gozetim: boolean; startDate: string | null; endDate: string | null }
 export interface BekleyenBeyan {
-    id: string; userId: string; status: string; year: number; declarationType: string; hasConflict: boolean; hasFinancialLink: boolean; hasFamilyLink: boolean; hasPreviousRole: boolean;
+    id: string; userId: string; status: string; year: number; declarationType: string; hasConflict: boolean; hasFinancialLink: boolean; hasFamilyLink: boolean; hasPreviousRole: boolean; hasOtherIssue: boolean;
     conflictDetails: string | null; reviewNotes: string | null; createdAt: string; audit: { id: string; auditCode: string | null; title: string } | null;
 }
 export interface EkipKisisi { id: string; displayName: string; title: string | null; izinli: boolean; gorevler: GorevKaydi[]; declarations: BekleyenBeyan[] }

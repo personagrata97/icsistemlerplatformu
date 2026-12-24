@@ -20,7 +20,7 @@ const dosyalar = (dizin: string): string[] => readdirSync(dizin).flatMap(ad => {
 
 describe('Metin yazımı', () => {
     /** Ekran dilinde kullanılmayan kalıplar. Resmî yazı, imzalı beyan ve rapor metinleri `lib` altındadır; buradaki dosyalar yeniden yazılana kadar bekliyor. */
-    const KALAN = /fast-track|staff\/page|ProfileCvSecurityTab|ozgecmis/;
+    const KALAN = /fast-track/;
     it('ekran metinlerinde resmî yazı kalıpları kullanılmaz', () => {
         const kalip = /\w+(malıdır|melidir|maktadır|mektedir)(?![\wçğıöşü])/;
         const hatalar = ['frontend/app', 'frontend/components'].flatMap(d => dosyalar(join(KOK, d))).filter(yol => !KALAN.test(yol))

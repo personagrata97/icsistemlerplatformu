@@ -1,251 +1,76 @@
 'use client';
 
-
-import React, { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Clock, Scale, UserX } from 'lucide-react';
+import BeyanInceleme from '@/components/audit/executive/BeyanInceleme';
 import PageTabs from '@/components/shared/PageTabs';
-import DateDisplay from '@/components/ui/DateDisplay';
+import { useToast } from '@/components/Toast';
+import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
+import DateDisplay from '@/components/ui/DateDisplay';
+import KayitBaglantisi from '@/components/ui/KayitBaglantisi';
 import PageToolbar from '@/components/ui/PageToolbar';
+import PersonCell from '@/components/ui/PersonCell';
 import StatCard from '@/components/ui/StatCard';
-import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
-import { Shield, AlertTriangle, BarChart3, FileText } from 'lucide-react';
-import { auditApi } from '@/lib/audit-api';
+import TruncatedText from '@/components/ui/TruncatedText';
 import useListe from '@/hooks/useListe';
-import { secenekler } from '@/lib/alanlar';
+import { gunu } from '@/lib/alanlar';
+import { auditApi, type EkipBeyani, type YilinBeyanlari } from '@/lib/audit-api';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { getPhotoUrl } from '@/lib/format-utils';
 
-function IndependencePageContent() {
-    const [loading, setLoading] = useState(true);
-    const [staffList, setStaffList] = useState<any[]>([]);
-    const [declarations, setDeclarations] = useState<any[]>([]);
-    const [modalOpen, setModalOpen] = useState(false);
-    const [selectedStaff, setSelectedStaff] = useState<any>(null);
+const BU_YIL = Number(gunu(new Date()).slice(0, 4));
+const YILLAR = Array.from({ length: 5 }, (_, i) => String(BU_YIL - i));
+const VERILMEDI = 'Beyan Vermedi';
+const BEKLEYEN = ['Bekliyor', 'İnceleme Bekliyor'];
+/** Beyan vermeyen kişinin satırında yalnızca adı ve durumu vardır. */
+interface Satir { id: string; kisi: EkipBeyani['user']; durum: string; beyan?: EkipBeyani }
 
-    useEffect(() => {
-        loadData();
-    }, []);
+export default function BagimsizlikBeyanlari() {
+    const { showToast } = useToast();
+    const [yil, setYil] = useState(String(BU_YIL));
+    const [veri, setVeri] = useState<YilinBeyanlari | null>(null);
+    const [secili, setSecili] = useState<EkipBeyani | null>(null);
+    const yukle = useCallback(async () => {
+        try { setVeri(await auditApi.getIndependenceDeclarations(Number(yil))); } catch (e) { showToast(getUserErrorMessage(e, 'Beyanlar okunamadı.'), 'error'); }
+    }, [yil, showToast]);
+    useEffect(() => { yukle(); }, [yukle]);
 
-    const loadData = async () => {
-        setLoading(true);
-        try {
-            const [staffData, declData] = await Promise.all([
-                auditApi.getStaff(),
-                auditApi.getIndependenceDeclarations().catch(() => [])
-            ]);
-            setStaffList(staffData?.items || (Array.isArray(staffData) ? staffData : []));
-            const rawDecls = (declData as any)?.items || (Array.isArray(declData) ? declData : []);
-            setDeclarations(rawDecls);
-        } catch (error) {
-            console.error(error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const columns = [
-        {
-            key: 'name',
-            header: 'Personel',
-            type: 'user',
-            align: 'left' as const,
-            sortable: true
-        },
-        {
-            key: 'period',
-            header: 'Beyan Dönemi',
-            align: 'center' as const,
-            sortable: true,
-            render: (row: any) => (
-                <div className="font-bold text-slate-700">{row.period || '-'}</div>
-            )
-        },
-        {
-            key: 'status',
-            header: 'İmza Durumu',
-            align: 'center' as const,
-            sortable: true,
-            render: (row: any) => (
-                <div className="flex justify-center">
-                    <StatusBadge 
-                        value={row.hasSigned ? 'Tamamlandı' : 'Bekliyor'} 
-                    />
-                </div>
-            )
-        },
-        {
-            key: 'date',
-            header: 'İmza Tarihi',
-            type: 'date',
-            align: 'center' as const,
-            sortable: true
-        },
-        {
-            key: 'conflict',
-            header: 'Çıkar Çatışması Bildirimi',
-            align: 'center' as const,
-            sortable: true,
-            render: (row: any) => (
-                <Badge variant={row.conflict === 'Yok' ? 'gray' : 'danger'} size="sm">
-                    {row.conflict}
-                </Badge>
-            )
-        },
-        {
-            key: 'actions',
-            render: (row: any) => (
-                <TableActions items={[
-                    { 
-                        islem: 'incele', 
-                        onClick: () => {
-                            setSelectedStaff(row);
-                            setModalOpen(true);
-                        } 
-                    }
-                ]} />
-            )
-        }
+    const satirlar: Satir[] = [
+        ...(veri?.vermeyenler ?? []).map(k => ({ id: `yok-${k.id}`, kisi: k, durum: VERILMEDI })),
+        ...(veri?.beyanlar ?? []).map(b => ({ id: b.id, kisi: b.user, durum: b.status, beyan: b })),
     ];
-
-    const enrichedList = staffList.map(s => {
-        const staffDecl = declarations.find((d: any) =>
-            String(d.userId) === String(s.id) ||
-            (d.user?.displayName && s.name && d.user.displayName.toLowerCase() === s.name.toLowerCase())
-        );
-        const hasConflict = staffDecl
-            ? Boolean(staffDecl.hasConflict || staffDecl.hasFinancialLink || staffDecl.hasFamilyLink || staffDecl.hasPreviousRole || staffDecl.hasOtherIssue || staffDecl.status === 'Sorun Var')
-            : false;
-        const hasSigned = staffDecl ? Boolean(staffDecl.status === 'Onaylandı') : false;
-
-        return {
-            ...s,
-            declarationId: staffDecl?.id,
-            date: staffDecl?.declaredAt || staffDecl?.created_at || null,
-            period: staffDecl?.year ? `${staffDecl.year} Yılı` : `${new Date().getFullYear()} Yılı`,
-            conflict: hasConflict ? 'İnceleniyor' : (staffDecl ? 'Yok' : 'Beyan Yok'),
-            hasSigned: hasSigned,
-            hasConflict: hasConflict,
-            conflictDetails: staffDecl?.conflictDetails || staffDecl?.financialDetails || staffDecl?.familyDetails || ''
-        };
+    const liste = useListe(satirlar, {
+        ara: { adSoyad: s => s.kisi.displayName, denetimNo: s => s.beyan?.audit?.auditCode, denetim: s => s.beyan?.audit?.title },
+        suzgec: { durum: { deger: s => s.durum }, tur: { deger: s => s.beyan?.declarationType ?? 'Yıllık' }, personel: { deger: s => s.kisi.displayName } }, yenile: yukle,
     });
-
-    const signedCount = enrichedList.filter(s => s.hasSigned).length;
-    const conflictCount = enrichedList.filter(s => s.hasConflict).length;
-    const complianceRate = enrichedList.length > 0 ? Math.round((signedCount / enrichedList.length) * 100) : 100;
-
-    const liste = useListe(enrichedList, {
-        ara: { adSoyad: k => k.name, unvan: k => k.title },
-        suzgec: {
-            donem: { deger: k => k.period },
-            personel: { deger: k => k.id, secenekler: enrichedList.map(k => ({ value: String(k.id), label: k.name })) },
-            durum: { deger: k => [k.hasSigned ? 'İmzalandı' : 'Bekliyor', ...(k.hasConflict ? ['Çıkar Çatışması Var'] : [])], secenekler: secenekler(['İmzalandı', 'Bekliyor', 'Çıkar Çatışması Var']) },
-        },
-        yenile: () => loadData(),
-    });
+    const say = (...durumlar: string[]) => satirlar.filter(s => durumlar.includes(s.durum)).length;
 
     return (
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <StatCard 
-                    title="İmzalanan Beyanlar" 
-                    value={signedCount.toString()} icon={FileText}
-                    tone="success"
-                    subtext={`${new Date().getFullYear()} yılı`}
-                    {...liste.kart('durum', ['İmzalandı'])}
-                />
-                <StatCard 
-                    title="Çıkar Çatışması Bildirimi" 
-                    value={conflictCount.toString()} icon={AlertTriangle}
-                    tone="danger"
-                    subtext="İncelenmesi gerekenler"
-                    {...liste.kart('durum', ['Çıkar Çatışması Var'])}
-                />
-                <StatCard 
-                    title="Uyum Oranı" 
-                    value={`%${complianceRate}`} icon={BarChart3}
-                    subtext="Kurum geneli beyan oranı"
-                    {...liste.kart('durum', [])}
-                />
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <StatCard title="Yürürlükte" value={say('Onaylandı')} tone="success" icon={CheckCircle2} {...liste.kart('durum', ['Onaylandı'])} />
+                <StatCard title="İnceleme Bekleyen" value={say(...BEKLEYEN)} tone="warning" icon={Clock} {...liste.kart('durum', BEKLEYEN)} />
+                <StatCard title="Görevlendirme Engeli" value={say('Sorun Var', 'Reddedildi')} tone="danger" icon={AlertTriangle} {...liste.kart('durum', ['Sorun Var', 'Reddedildi'])} />
+                <StatCard title="Beyan Vermeyen" value={say(VERILMEDI)} tone="warning" icon={UserX} infoTooltip="Yıllık beyanını vermeyen ekip üyeleri; müdür beyan vermez." {...liste.kart('durum', [VERILMEDI])} />
             </div>
-
-            <PageToolbar
-                cubuk={liste.cubuk}
-                showExportButton={true}
-                onExportClick={() => {
-                    const rows = liste.satirlar.map((s: any) => ({
-                        'Ad Soyad': s.name || s.displayName || '-',
-                        'Ünvan': s.title || '-',
-                        'Beyan Dönemi': s.period || `${new Date().getFullYear()} Yılı`,
-                        'İmza Durumu': s.hasSigned ? 'Tamamlandı' : 'Bekliyor',
-                        'İmza Tarihi': s.date ? new Date(s.date).toLocaleDateString('tr-TR') : '-',
-                        'Çıkar Çatışması Bildirimi': s.conflict || '-',
-                        'Bildirim Detayı': s.conflictDetails || '-',
-                    }));
-                    auditApi.exportToExcel(rows, 'Bağımsızlık Beyanları');
-                }}
-            />
-
+            <PageToolbar cubuk={liste.cubuk} leftActions={<div className="w-28"><CustomSelect value={yil} onChange={y => setYil(String(y))} options={YILLAR.map(y => ({ value: y, label: y }))} /></div>} />
             <DataTable
-                data={liste.satirlar}
-                columns={columns}
-                loading={loading}
-                rowKey="id"
-                paginated={true}
-                itemsPerPage={10}
-                className="mt-4 shadow-sm border border-slate-100"
-                {...liste.tablo}
+                data={liste.satirlar} loading={!veri} rowKey="id" paginated itemsPerPage={20} itemUnit="beyan" emptyIcon={Scale} emptyTitle="Beyan yok" {...liste.tablo} onRowClick={s => s.beyan && setSecili(s.beyan)}
+                columns={[
+                    { key: 'kisi', header: 'Personel', align: 'left', render: s => <PersonCell name={s.kisi.displayName} title={s.kisi.title ?? undefined} avatarUrl={getPhotoUrl(s.kisi.photoUrl ?? undefined)} size="sm" /> },
+                    { key: 'kapsam', header: 'Kapsam', align: 'left', grow: true, render: s => (s.beyan?.audit ? <KayitBaglantisi href={`/audit/audits/${s.beyan.audit.id}`} kod={s.beyan.audit.auditCode ?? undefined} ad={s.beyan.audit.title} /> : `${yil} yılı, bütün denetimler`) },
+                    { key: 'catisma', header: 'Çıkar Çatışması', render: s => (s.beyan ? (s.beyan.hasConflict ? 'Var' : 'Yok') : '-') },
+                    { key: 'tarih', header: 'Beyan Tarihi', render: s => <DateDisplay value={s.beyan?.createdAt} /> },
+                    { key: 'durum', header: 'Durum', render: s => <StatusBadge value={s.durum} size="sm" /> },
+                    { key: 'not', header: 'Yönetici Notu', align: 'left', render: s => <TruncatedText text={s.beyan?.reviewNotes || '-'} /> },
+                    { key: 'actions', render: s => <TableActions items={[{ islem: BEKLEYEN.includes(s.durum) ? 'degerlendir' : 'incele', hidden: !s.beyan, onClick: () => s.beyan && setSecili(s.beyan) }]} /> },
+                ]}
             />
-
-            <Modal
-                isOpen={modalOpen}
-                onClose={() => setModalOpen(false)}
-                title="Bağımsızlık Beyanı Detayı"
-                altBaslik={selectedStaff?.name}
-                size="md"
-                footer={<ModalFooter onCancel={() => setModalOpen(false)} />}
-            >
-                {selectedStaff && (
-                    <div className="space-y-4 py-2">
-                        <div className={`flex justify-between items-center p-4 rounded-xl border ${selectedStaff.hasSigned ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}`}>
-                            <div>
-                                <div className="text-sm font-medium mb-1">Durum</div>
-                                <div className={`text-lg font-bold ${selectedStaff.hasSigned ? 'text-emerald-700' : 'text-red-700'}`}>
-                                    {selectedStaff.hasSigned ? 'İmzalandı' : 'Bekliyor / Eksik'}
-                                </div>
-                            </div>
-                            <Shield size={32} className={selectedStaff.hasSigned ? 'text-emerald-200' : 'text-red-200'} />
-                        </div>
-                        
-                        <div className="space-y-3">
-                            <h4 className="font-bold text-slate-700 text-sm border-b pb-2">Beyan Detayları</h4>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="p-3 bg-white border border-slate-100 rounded-lg shadow-sm">
-                                    <div className="text-xs text-slate-500 font-medium mb-1">Dönem</div>
-                                    <div className="font-bold text-slate-700">{selectedStaff.period || '-'}</div>
-                                </div>
-                                <div className="p-3 bg-white border border-slate-100 rounded-lg shadow-sm">
-                                    <div className="text-xs text-slate-500 font-medium mb-1">İmza Tarihi</div>
-                                    <DateDisplay value={selectedStaff.date} className="font-bold text-slate-700" />
-                                </div>
-                            </div>
-                            <div className="p-3 bg-white border border-slate-100 rounded-lg shadow-sm">
-                                <div className="text-xs text-slate-500 font-medium mb-1">Çıkar Çatışması Bildirimi</div>
-                                <div className="font-bold text-slate-700">{selectedStaff.conflict || 'Yok'}</div>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </Modal>
+            {secili && <BeyanInceleme beyan={secili} kisi={secili.user.displayName} onKapat={() => setSecili(null)} onDegisti={yukle} />}
         </div>
-    );
-}
-
-
-export default function IndependencePage() {
-    return (
-        <IndependencePageContent />
     );
 }

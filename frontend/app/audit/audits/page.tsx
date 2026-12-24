@@ -13,7 +13,8 @@ import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import { useToast } from '@/components/Toast';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { secenekler } from '@/lib/alanlar';
-import { auditApi, type AuditStaff } from '@/lib/audit-api';
+import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
+import { auditApi } from '@/lib/audit-api';
 import { formatDate, getAuditCode } from '@/lib/audit-utils';
 import { DENETIM, DENETIM_ETKIN } from '@/lib/denetim-durumu';
 import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
@@ -26,21 +27,20 @@ export default function AuditsPage() {
     const router = useRouter();
     const { showToast } = useToast();
     const baglantidanDurum = useSearchParams().get('status');
-    const [personel, setPersonel] = useState<AuditStaff[]>([]);
+    const [personel, setPersonel] = useState<EkipKisisi[]>([]);
     const [yeniAcik, setYeniAcik] = useState(false);
     const liste = useSunucuListesi(
         ({ suzgec, ara, ...i }): Promise<{ items: any[]; total: number; durumSayilari: Record<string, number> }> => auditApi.getAudits({ ...i, search: ara, type: suzgec.denetimTuru.join(','), status: suzgec.durum.join(','), kisi: suzgec.gorevli.join(',') }),
         {
             ara: ['denetimNo', 'baslik', 'birim'], sira: { sutun: 'created_at', yon: 'desc' }, sayfaBoyu: 10, hata: 'Denetimler okunamadı.',
-            suzgec: { denetimTuru: { secenekler: secenekler(DENETIM_TURLERI) }, durum: { secenekler: secenekler(SUZULEN_DURUMLAR), acilis: baglantidanDurum?.split(',') }, gorevli: { secenekler: personel.map(s => ({ value: s.id, label: s.name })) } },
+            suzgec: { denetimTuru: { secenekler: secenekler(DENETIM_TURLERI) }, durum: { secenekler: secenekler(SUZULEN_DURUMLAR), acilis: baglantidanDurum?.split(',') }, gorevli: { secenekler: personel.map(s => ({ value: s.id, label: s.displayName })) } },
         },
     );
     const { suz } = liste;
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => { if (baglantidanDurum) suz('durum', baglantidanDurum.split(',')); }, [baglantidanDurum]);
     useEffect(() => {
-        auditApi.getStaff({ pageSize: 500 })
-            .then((d: any) => setPersonel(d?.items ?? (Array.isArray(d) ? d : [])))
+        ekipApi.kisiler('audit').then(setPersonel)
             .catch(e => showToast(getUserErrorMessage(e, 'Personel listesi okunamadı.'), 'error'));
     }, [showToast]);
 

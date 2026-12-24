@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
+import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
 import { auditApi, Audit, Finding, Process, Risk, Control, CreateFindingDto, SavingsFinanceRule, Workpaper } from '@/lib/audit-api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
@@ -74,7 +75,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
     const [processes, setProcesses] = useState<Process[]>([]);
     const [risks, setRisks] = useState<Risk[]>([]);
     const [controls, setControls] = useState<Control[]>([]);
-    const [inspectors, setInspectors] = useState<any[]>([]);
+    const [inspectors, setInspectors] = useState<EkipKisisi[]>([]);
     const [selectedRuleId, setSelectedRuleId] = useState<string>('');
     const [mevzuatKurallari, setMevzuatKurallari] = useState<SavingsFinanceRule[]>([]);
 
@@ -228,7 +229,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
     const loadInspectors = async () => {
         try {
-            setInspectors(extractArray<any>(await auditApi.getStaff()).filter(u => u.active));
+            setInspectors(await ekipApi.kisiler('audit'));
         } catch (error) {
             console.error('Müfettiş listesi yüklenemedi', error);
             setInspectors([]);
@@ -459,7 +460,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
     };
 
     const kural = mevzuatKurallari.find(r => r.id === selectedRuleId);
-    const mufettisler = inspectors.map(m => ({ value: String(m.id), label: m.displayName || m.username }));
+    const mufettisler = inspectors.filter(m => m.isActive).map(m => ({ value: String(m.id), label: m.displayName }));
 
     return (
         <Modal

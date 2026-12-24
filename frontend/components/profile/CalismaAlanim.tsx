@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { AlertTriangle, Briefcase, Calendar, CalendarClock, Clock, FileText, GraduationCap, LayoutDashboard, Printer, Scale } from 'lucide-react';
+import { AlertTriangle, Briefcase, Calendar, CalendarClock, Clock, FileText, GraduationCap, LayoutDashboard, Download, Scale } from 'lucide-react';
 import IslerimKarti from '@/components/shared/IslerimKarti';
 import EgitimBolumu from '@/components/shared/ozluk/EgitimBolumu';
 import OzgecmisBolumu from '@/components/shared/ozluk/OzgecmisBolumu';
-import ResumeReasonModal from '@/components/shared/ResumeReasonModal';
+import OzgecmisPenceresi from '@/components/shared/OzgecmisPenceresi';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
 import DashboardListItem from '@/components/ui/DashboardListItem';
@@ -63,7 +63,7 @@ export default function CalismaAlanim({ modul }: { modul: CalismaModulu }) {
 
     return (
         <div className="space-y-6">
-            <KisiKarti kisi={alan.profil} />
+            <KisiKarti kisi={alan.profil} fotografSahibi="ben" onFotograf={yukle} />
             <div className="overflow-x-auto pb-1">
                 <SegmentedTabs
                     activeTab={sekme} onChange={id => { setSuzulen(null); setSekme(id as Sekme); }}
@@ -74,7 +74,7 @@ export default function CalismaAlanim({ modul }: { modul: CalismaModulu }) {
                         { id: 'leaves', label: 'İzinler', icon: Calendar },
                         { id: 'training', label: 'Eğitim ve Sertifika', icon: GraduationCap },
                         { id: 'cv', label: 'Özgeçmiş', icon: FileText },
-                        ...(denetimci ? [{ id: 'independence', label: 'Bağımsızlık', icon: Scale }] : []),
+                        ...(modul === 'audit' ? [{ id: 'independence', label: 'Bağımsızlık', icon: Scale }] : []),
                     ]}
                 />
             </div>
@@ -108,15 +108,15 @@ export default function CalismaAlanim({ modul }: { modul: CalismaModulu }) {
             {sekme === 'cv' && (
                 <>
                     <BilgilerimFormu
-                        key={[alan.profil.phoneNumber, alan.profil.summary, alan.profil.skills].join('|')} kisi={alan.profil} onKaydedildi={yukle}
-                        actions={<Button size="sm" variant="secondary" leftIcon={<Printer size={16} />} onClick={() => setOzgecmis(true)}>Özgeçmiş Oluştur</Button>}
+                        key={[alan.profil.phoneNumber, alan.profil.summary, alan.profil.skills, alan.profil.languages].join('|')} kisi={alan.profil} onKaydedildi={yukle}
+                        actions={<Button size="sm" variant="secondary" leftIcon={<Download size={16} />} onClick={() => setOzgecmis(true)}>Özgeçmiş İndir</Button>}
                     />
                     <OzgecmisBolumu kanca={kanca} />
                 </>
             )}
-            {sekme === 'independence' && denetimci && <BeyanSekmesi beyanlar={alan.beyanlar} denetim={modul === 'audit'} yenile={yukle} />}
+            {sekme === 'independence' && modul === 'audit' && <BeyanSekmesi beyanlar={alan.beyanlar} yenile={yukle} />}
             {kanca.pencereler}
-            <ResumeReasonModal isOpen={ozgecmis} onClose={() => setOzgecmis(false)} staffId={alan.profil.id} module={modul} returnTo={`${yol}?tab=cv`} />
+            {ozgecmis && <OzgecmisPenceresi kisi="ben" kisiAdi={alan.profil.displayName} onKapat={() => setOzgecmis(false)} />}
         </div>
     );
 }

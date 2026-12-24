@@ -30,7 +30,6 @@ import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Checkbox from '@/components/ui/Checkbox';
-import { AuditStaff } from '@/lib/audit-api';
 import UnitScorecardModal from '@/components/audit/UnitScorecardModal';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { TEST_SONUCU } from '@/lib/calisma-programi';
@@ -365,7 +364,6 @@ function AuditUniversePageContent() {
     const [isCreateAuditModalOpen, setIsCreateAuditModalOpen] = useState(false);
     const [isControlPickerOpen, setIsControlPickerOpen] = useState(false);
     const [selectedUnitForAudit, setSelectedUnitForAudit] = useState<AuditableUnit | null>(null);
-    const [staffList, setStaffList] = useState<AuditStaff[]>([]);
     const [editingUnit, setEditingUnit] = useState<AuditableUnit | null>(null);
     const [newUnit, setNewUnit] = useState<NewUnitType>(INITIAL_UNIT);
     const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -478,12 +476,8 @@ function AuditUniversePageContent() {
     const loadData = async (showOverlay = true) => {
         if (showOverlay) setLoading(true);
         try {
-            const [data, staffData] = await Promise.all([
-                auditApi.getAuditableUnits(false),
-                auditApi.getStaff(),
-            ]);
+            const data = await auditApi.getAuditableUnits(false);
             setUnits(data?.items || (Array.isArray(data) ? data : []));
-            setStaffList(staffData?.items || (Array.isArray(staffData) ? staffData : []));
         } catch (error) {
             console.error('Birim listesi yükleme hatası:', error);
             setUnits([]);

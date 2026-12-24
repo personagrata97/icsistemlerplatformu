@@ -72,7 +72,8 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
 
     return {
         /** Word kendi içindekiler tablosunu başlıklardan üretir; ayrıca sayfa açılmaz. */
-        belgeBasligi(baslik, alt) {
+        belgeBasligi(baslik, alt, foto) {
+            if (foto) govde.push(p([new ImageRun({ type: foto[0] === 0x89 ? 'png' : 'jpg', data: foto, transformation: { height: 86, width: Math.round(86 * logoOrani(foto)) } })] as any, { sonra: 120 }));
             govde.push(p(yazi(baslik, { punto: 17, kalin: true }), { sonra: 40 }));
             if (alt) govde.push(p(yazi(alt, { renk: '64748B' }), { sonra: 200 }));
         },

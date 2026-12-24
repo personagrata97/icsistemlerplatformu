@@ -29,6 +29,8 @@ export const belgeIndir = {
     orneklemListesi: (suzgec: Record<string, unknown>) => indir(`audit/belgeler/orneklem${sorgu(suzgec)}`),
     kontrolRaporu: (id: string, bicim?: BelgeBicimi) => indir(`control/belgeler/rapor/${id}${sorgu({ bicim })}`),
     yaptirimTaramasi: (id: string) => indir(`sanction/belgeler/tarama/${id}`),
+    /** kisi: "ben" ya da ekipteki personelin kimliği; amaç işlem kaydına yazılır */
+    ozgecmis: (kisi: string, amac: string, bicim: BelgeBicimi) => indir(`ozluk/${kisi}/ozgecmis`, { amac, bicim }),
     ornek: (bicim: { fontFamily: string; bodyFontSizePt: number; textAlign: string }) => indir('governance/ornek-belge', bicim),
 };
 

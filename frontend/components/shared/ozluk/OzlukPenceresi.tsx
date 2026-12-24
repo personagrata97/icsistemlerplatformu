@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import BirimSecimi from '@/components/shared/BirimSecimi';
+import KadroUnvani from '@/components/shared/KadroUnvani';
 import { useToast } from '@/components/Toast';
 import Checkbox from '@/components/ui/Checkbox';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -11,9 +13,10 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { DERECELER, EGITIM_DURUMLARI, type OzlukKaydi, type OzlukTuru } from '@/lib/ozluk-api';
+import type { EkipModulu } from '@/lib/ekip-api';
+import { DERECELER, EGITIM_DURUMLARI, GECICI_GOREV, GOREV_TURLERI, type OzlukKaydi, type OzlukTuru } from '@/lib/ozluk-api';
 
-type Tip = 'metin' | 'sayi' | 'tarih' | 'secim' | 'uzun' | 'onay';
+type Tip = 'metin' | 'sayi' | 'tarih' | 'secim' | 'uzun' | 'onay' | 'unvan' | 'birim';
 interface AlanTanimi { ad: string; etiket: string; tip: Tip; zorunlu?: boolean; genis?: boolean; secenekler?: string[] }
 
 const PENCERE: Record<OzlukTuru, { yeni: string; duzenle: string; alanlar: AlanTanimi[] }> = {
@@ -38,13 +41,19 @@ const PENCERE: Record<OzlukTuru, { yeni: string; duzenle: string; alanlar: AlanT
         { ad: 'faculty', etiket: 'Fakülte', tip: 'metin' }, { ad: 'department', etiket: 'Bölüm', tip: 'metin', zorunlu: true },
         { ad: 'degree', etiket: 'Derece', tip: 'secim', zorunlu: true, secenekler: DERECELER }, { ad: 'graduationYear', etiket: 'Mezuniyet Yılı', tip: 'sayi' },
     ] },
+    gorevler: { yeni: 'Yeni Görev Değişikliği', duzenle: 'Görev Değişikliğini Düzenle', alanlar: [
+        { ad: 'type', etiket: 'Tür', tip: 'secim', zorunlu: true, genis: true, secenekler: GOREV_TURLERI },
+        { ad: 'title', etiket: 'Ünvan', tip: 'unvan', zorunlu: true }, { ad: 'department', etiket: 'Birim', tip: 'birim' },
+        { ad: 'promotionDate', etiket: 'Başlangıç Tarihi', tip: 'tarih', zorunlu: true }, { ad: 'endDate', etiket: 'Bitiş Tarihi', tip: 'tarih' },
+        { ad: 'notes', etiket: 'Not', tip: 'uzun', genis: true },
+    ] },
 };
 const gun = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : '');
 
-interface OzlukPenceresiProps<T extends OzlukTuru> { tur: T; kayit?: OzlukKaydi[T]; kisi?: string; kaydet: (veri: object) => Promise<unknown>; onKapat: () => void }
+interface OzlukPenceresiProps<T extends OzlukTuru> { tur: T; kayit?: OzlukKaydi[T]; kisi?: string; modul?: EkipModulu; kaydet: (veri: object) => Promise<unknown>; onKapat: () => void }
 
-/** Eğitim, sertifika, deneyim ve öğrenimin tek giriş penceresi */
-export default function OzlukPenceresi<T extends OzlukTuru>({ tur, kayit, kisi, kaydet, onKapat }: OzlukPenceresiProps<T>) {
+/** Özlük kayıtlarının tek giriş penceresi */
+export default function OzlukPenceresi<T extends OzlukTuru>({ tur, kayit, kisi, modul = 'audit', kaydet, onKapat }: OzlukPenceresiProps<T>) {
     const { showToast } = useToast();
     const { yeni, duzenle, alanlar } = PENCERE[tur];
     const [form, setForm] = useState<Record<string, any>>(() => Object.fromEntries(alanlar.map(a => {
@@ -55,10 +64,13 @@ export default function OzlukPenceresi<T extends OzlukTuru>({ tur, kayit, kisi, 
     const yaz = (ad: string, deger: string | boolean) => setForm(f => {
         const yeniForm = { ...f, [ad]: deger };
         if (ad === 'startDate' && f.endDate && f.endDate < deger) yeniForm.endDate = deger;
-        if (ad === 'isCurrent' && deger) yeniForm.endDate = '';
+        if (ad === 'promotionDate' && f.endDate && f.endDate < deger) yeniForm.endDate = deger;
+        // Bitiş tarihi süren görevde ve kalıcı atamada olmaz.
+        if ((ad === 'isCurrent' && deger) || (ad === 'type' && deger !== GECICI_GOREV)) yeniForm.endDate = '';
         return yeniForm;
     });
-    const zorunlu = (a: AlanTanimi) => a.zorunlu || (a.ad === 'endDate' && !form.isCurrent);
+    const bitissiz = form.isCurrent || (tur === 'gorevler' && form.type !== GECICI_GOREV);
+    const zorunlu = (a: AlanTanimi) => a.zorunlu || (a.ad === 'endDate' && !bitissiz);
     const eksik = alanlar.some(a => zorunlu(a) && !String(form[a.ad]).trim());
 
     const gonder = async () => {
@@ -82,8 +94,10 @@ export default function OzlukPenceresi<T extends OzlukTuru>({ tur, kayit, kisi, 
                     const deger = form[a.ad];
                     return (
                         <div key={a.ad} className={a.genis ? 'sm:col-span-2' : undefined}>
-                            {a.tip === 'tarih' ? <FormField label={a.etiket} required={zorunlu(a)}><DatePicker value={deger} disabled={a.ad === 'endDate' && form.isCurrent} onChange={v => yaz(a.ad, v)} /></FormField>
+                            {a.tip === 'tarih' ? <FormField label={a.etiket} required={zorunlu(a)}><DatePicker value={deger} disabled={a.ad === 'endDate' && bitissiz} onChange={v => yaz(a.ad, v)} /></FormField>
                                 : a.tip === 'secim' ? <CustomSelect label={a.etiket} required={a.zorunlu} value={deger} onChange={v => yaz(a.ad, String(v))} options={a.secenekler!.map(s => ({ value: s, label: s }))} placeholder="Seçin" />
+                                    : a.tip === 'unvan' ? <KadroUnvani modul={modul} label={a.etiket} required value={deger} onChange={v => yaz(a.ad, v)} />
+                                    : a.tip === 'birim' ? <BirimSecimi label={a.etiket} value={deger} onChange={v => yaz(a.ad, v)} />
                                     : a.tip === 'onay' ? <Checkbox checked={deger} onChange={v => yaz(a.ad, v)} label={a.etiket} />
                                         : a.tip === 'uzun' ? <FormTextarea label={a.etiket} rows={3} value={deger} onChange={e => yaz(a.ad, e.target.value)} />
                                             : <FormInput label={a.etiket} required={a.zorunlu} type={a.tip === 'sayi' ? 'number' : 'text'} min={a.tip === 'sayi' ? 1 : undefined} value={deger} onChange={e => yaz(a.ad, e.target.value)} />}

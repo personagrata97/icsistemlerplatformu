@@ -4,7 +4,6 @@ import { Controller, Get, Post, Body, Param, Put, Delete, UseGuards, Request, Us
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AuditService } from './audit.service';
-import { AuditStaffService } from './audit-staff.service';
 import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
 import { FindingService } from './finding.service';
 import { FindingWorkflowService } from './finding-workflow.service';
@@ -27,7 +26,7 @@ import * as path from 'path';
 @Controller('audit')
 @UseGuards(IndependenceGuard)
 export class AuditController {
-    constructor(private readonly auditStaffService: AuditStaffService, 
+    constructor(
         private readonly auditService: AuditService,
         private readonly findingService: FindingService,
         private readonly trashService: AuditTrashService,
@@ -261,74 +260,6 @@ export class AuditController {
         return this.findingService.handleExtensionRequest(id, data.status, data.notes ?? '', req.user);
     }
 
-    // STAFF
-    @BeyanAranmaz()
-    @Get('staff')
-    @RequirePermissions('AUDIT:VIEW', 'ETHICS:ASSIGN')
-    async getStaff(@Query('page') page?: number, @Query('pageSize') pageSize?: number, @Query('search') search?: string) {
-        return this.auditStaffService.getStaff({ page, pageSize, search });
-    }
-
-    @BeyanAranmaz()
-    @Post('staff')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async createStaff(@Body() data: any, @Request() req: any) {
-        return this.auditStaffService.createStaff(data, req.user);
-    }
-
-    @BeyanAranmaz()
-    @Put('staff/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async updateStaff(@Param('id') id: string, @Body() data: any, @Request() req: any) {
-        return this.auditStaffService.updateStaff(id, data, req.user);
-    }
-
-    @BeyanAranmaz()
-    @Delete('staff/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async deleteStaff(@Param('id') id: string, @Req() req: any) {
-        return this.auditStaffService.deleteStaff(id, req.user);
-    }
-
-    @BeyanAranmaz()
-    @Post('staff/upload-photo')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    @UseInterceptors(FileInterceptor('file', {
-        limits: { fileSize: 10 * 1024 * 1024 },
-        fileFilter: (req: any, file: any, callback: any) => {
-            const allowed = /\.(png|jpg|jpeg|webp)$/i;
-            if (!file.originalname.match(allowed)) {
-                return callback(new Error('Yalnızca fotoğraf/görsel dosyaları (PNG, JPG, WEBP) yüklenebilir!'), false);
-            }
-            callback(null, true);
-        }
-    }))
-    async uploadStaffPhoto(@UploadedFile(new ParseFilePipeBuilder().addMaxSizeValidator({ maxSize: 10 * 1024 * 1024 }).build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY })) file: any) {
-        return this.auditStaffService.uploadStaffPhoto(file);
-    }
-
-    @BeyanAranmaz()
-    @Post('staff/:id/promotion')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async addStaffPromotion(@Param('id') id: string, @Body() data: any, @Request() req: any) {
-        return this.auditStaffService.addStaffPromotion(id, data, req.user);
-    }
-
-    @BeyanAranmaz()
-    @Put('staff/promotion/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async updateStaffPromotion(@Param('id') id: string, @Body() data: any, @Req() req: any) {
-        return this.auditStaffService.updateStaffPromotion(id, data, req.user);
-    }
-
-    @BeyanAranmaz()
-    @Delete('staff/promotion/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async deleteStaffPromotion(@Param('id') id: string, @Req() req: any) {
-        const reason = req.body?.reason || req.query?.reason || 'Kayıt silindi';
-        return this.auditStaffService.deleteStaffPromotion(id, req.user, reason);
-    }
-
     // AUDITABLE UNITS (UNIVERSE)
     @Get('units')
     @RequirePermissions('AUDIT:VIEW')
@@ -346,24 +277,6 @@ export class AuditController {
     @Delete('units/:id')
     @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
     async deleteUnit(@Param('id') id: string) { return this.auditService.deleteUnit(id); }
-
-    // EDUCATION
-    @BeyanAranmaz()
-    @Get('educations')
-    @RequirePermissions('AUDIT:VIEW')
-    async getEducations() { return this.auditService.getEducations(); }
-    @BeyanAranmaz()
-    @Post('educations')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async createEducation(@Body() data: any, @Request() req: any) { return this.auditService.createEducation(data, req.user); }
-    @BeyanAranmaz()
-    @Put('educations/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async updateEducation(@Param('id') id: string, @Body() data: any, @Request() req: any) { return this.auditService.updateEducation(id, data, req.user); }
-    @BeyanAranmaz()
-    @Delete('educations/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async deleteEducation(@Param('id') id: string, @Request() req: any) { return this.auditService.deleteEducation(id, req.user); }
 
     // WORKPAPERS (File Upload)
     @Post('audits/:id/workpapers')
@@ -497,103 +410,6 @@ export class AuditController {
     @Delete('controls/:id')
     @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
     async deleteControl(@Param('id') id: string) { return this.auditService.deleteControl(id); }
-
-    // Staff Career & Education
-    @BeyanAranmaz()
-    @BirimeAcik()
-    @Get('staff/:id/profile')
-    @GoruntulemeKaydi('Staff')
-    @OturumYeterli()
-    async getStaffProfile(@Param('id') id: string, @Req() req: any) { return this.auditStaffService.getStaffProfile(id, req.user); }
-
-    @BeyanAranmaz()
-    @Get('staff/cpe-stats')
-    @RequirePermissions('AUDIT:VIEW')
-    async getCpeStats(@Query('year') year: string, @Req() req: any) {
-        const targetYear = year ? parseInt(year) : new Date().getFullYear();
-        return this.auditStaffService.getCpeStats(targetYear, req.user);
-    }
-
-    // --- Mesleki Eğitim Endpoints ---
-
-    @BeyanAranmaz()
-    @Post('staff/:userId/training')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async addStaffTraining(@Param('userId') userId: string, @Body() data: any, @Request() req: any) {
-        return this.auditStaffService.addStaffTraining(userId, data, req.user);
-    }
-
-    @BeyanAranmaz()
-    @Put('staff/training/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async updateStaffTraining(@Param('id') id: string, @Body() data: any, @Request() req: any) {
-        return this.auditStaffService.updateStaffTraining(id, data, req.user);
-    }
-
-    @BeyanAranmaz()
-    @Delete('staff/training/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async deleteStaffTraining(@Param('id') id: string, @Req() req: any) {
-        const reason = req.body?.reason || req.query?.reason || 'Eğitim kaydı silindi';
-        return this.auditStaffService.deleteStaffTraining(id, req.user, reason);
-    }
-
-    @BeyanAranmaz()
-    @Post('staff/trainings/bulk')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async createTrainingBatch(@Body() data: any) {
-        return this.auditService.createTrainingBatch(data);
-    }
-
-    @BeyanAranmaz()
-    @Post('staff/trainings/batch/:batchId/cancel')
-    @RequirePermissions('AUDIT:STAFF_MANAGE')
-    async cancelTrainingBatch(@Param('batchId') batchId: string, @Body() body: { notes: string }) {
-        return this.auditService.cancelTrainingBatch(batchId, body.notes);
-    }
-
-    @BeyanAranmaz()
-    @Post('staff/:userId/experience')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async addStaffExperience(@Param('userId') userId: string, @Body() data: any, @Req() req: any) {
-        return this.auditStaffService.addStaffExperience(userId, data, req.user);
-    }
-
-    // --- LEAVE ENDPOINTS ---
-    // -----------------------
-    @BeyanAranmaz()
-    @Put('staff/experience/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async updateStaffExperience(@Param('id') id: string, @Body() data: any, @Req() req: any) {
-        return this.auditStaffService.updateStaffExperience(id, data, req.user);
-    }
-    @BeyanAranmaz()
-    @Delete('staff/experience/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async deleteStaffExperience(@Param('id') id: string, @Req() req: any) {
-        const reason = req.body?.reason || req.query?.reason || 'Deneyim kaydı silindi';
-        return this.auditStaffService.deleteStaffExperience(id, req.user, reason);
-    }
-
-    @BeyanAranmaz()
-    @Post('staff/:userId/education')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async addStaffEducation(@Param('userId') userId: string, @Body() data: any, @Req() req: any) {
-        return this.auditStaffService.addStaffEducation(userId, data, req.user);
-    }
-    @BeyanAranmaz()
-    @Put('staff/education/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async updateStaffEducation(@Param('id') id: string, @Body() data: any, @Req() req: any) {
-        return this.auditStaffService.updateStaffEducation(id, data, req.user);
-    }
-    @BeyanAranmaz()
-    @Delete('staff/education/:id')
-    @RequirePermissions('AUDIT:STAFF_MANAGE', 'AUDIT:EDIT')
-    async deleteStaffEducation(@Param('id') id: string, @Req() req: any) {
-        const reason = req.body?.reason || req.query?.reason || 'Eğitim geçmişi silindi';
-        return this.auditStaffService.deleteStaffEducation(id, req.user, reason);
-    }
 
     // ITERATIVE CONCILIATION
     @Get('findings/:findingId/conciliation-messages')

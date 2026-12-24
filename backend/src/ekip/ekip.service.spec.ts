@@ -3,7 +3,7 @@ import { EkipService } from './ekip.service';
 
 const rol = (kod: string) => {
     const r = HAZIR_ROLLER.find(x => x.kod === kod)!;
-    return { role: { name: r.ad, isDeleted: false, permissions: r.yetkiler.map(y => ({ permission: { module: y.split(':')[0], action: y.split(':')[1] } })) } };
+    return { role: { code: kod, name: r.ad, isDeleted: false, permissions: r.yetkiler.map(y => ({ permission: { module: y.split(':')[0], action: y.split(':')[1] } })) } };
 };
 
 describe('Modül ekibi', () => {
@@ -25,8 +25,8 @@ describe('Modül ekibi', () => {
 
     it('ekipte olmayan kişinin kaydına ulaşılamaz', async () => {
         uye = null;
-        await expect(servis.guncelle('RISK', 'yonetici', { displayName: 'Başka Ad' })).rejects.toThrow('ekibinizde bulunamadı');
-        await expect(servis.durumDegistir('RISK', 'yonetici', false, 'm1')).rejects.toThrow('ekibinizde bulunamadı');
+        await expect(servis.guncelle('RISK', 'yonetici', { displayName: 'Başka Ad' }, 'm1')).rejects.toThrow('ekibinizde bulunamadı');
+        await expect(servis.durumDegistir('RISK', 'yonetici', { aktif: false, gerekce: 'Ayrıldı' }, 'm1')).rejects.toThrow('ekibinizde bulunamadı');
         expect(prisma.user.update).not.toHaveBeenCalled();
         expect(prisma.user.findFirst.mock.calls[0][0].where.roles.some.role.permissions.some.permission).toEqual({ module: 'RISK', action: { not: 'UNIT_RESPOND' } });
     });
@@ -34,25 +34,38 @@ describe('Modül ekibi', () => {
     it('başka modülde ya da sistem yönetiminde görevi olan kişi değiştirilemez', async () => {
         for (const kod of [ROL.SISTEM_YONETICISI, ROL.TEFTIS_MUDURU, ROL.IC_KONTROL_UZMANI]) {
             uye.roles = [rol(ROL.RISK_UZMANI), rol(kod)];
-            await expect(servis.guncelle('RISK', 'u1', { displayName: 'Ayşe Kaya' })).rejects.toThrow('sistem yöneticisi');
+            await expect(servis.guncelle('RISK', 'u1', { displayName: 'Ayşe Kaya' }, 'm1')).rejects.toThrow('sistem yöneticisi');
         }
     });
 
     it('birim yanıtı verebilmek başka görev sayılmaz', async () => {
         uye.roles = [rol(ROL.RISK_UZMANI), rol(ROL.BIRIM)];
-        await expect(servis.guncelle('RISK', 'u1', { displayName: 'Ayşe Kaya' })).resolves.toEqual({ id: 'u1' });
+        await expect(servis.guncelle('RISK', 'u1', { displayName: 'Ayşe Kaya' }, 'm1')).resolves.toEqual({ id: 'u1' });
     });
 
     it('yeni kişi yöneticinin birimine ve uzman rolüne eklenir, kayıtlı kullanıcı adı değiştirilmez', async () => {
-        await servis.ekle('RISK', { displayName: 'Ali Can', username: 'Ali.Can', certifications: ['FRM', ' FRM ', ''] }, 'm1');
-        expect(prisma.user.create.mock.calls[0][0].data).toMatchObject({ username: 'ali.can', department: 'Risk Yönetimi', isAdUser: true, certifications: '["FRM"]', email: null });
+        await servis.ekle('RISK', { displayName: 'Ali Can', username: 'Ali.Can' }, 'm1');
+        expect(prisma.user.create.mock.calls[0][0].data).toMatchObject({ username: 'ali.can', department: 'Risk Yönetimi', isAdUser: true, email: null });
         expect(prisma.role.findFirst.mock.calls[0][0].where.code).toBe(ROL.RISK_UZMANI);
         prisma.user.findUnique.mockResolvedValue({ id: 'x' });
         await expect(servis.ekle('RISK', { displayName: 'Ali Can', username: 'admin' }, 'm1')).rejects.toThrow('kayıtlı');
     });
 
+    it('yönetici yalnızca kendi ekibinin rollerini verir, kendi rolünü değiştiremez', async () => {
+        await expect(servis.ekle('AUDIT', { displayName: 'Ali Can', username: 'ali.can', rol: ROL.TEFTIS_MUDURU }, 'm1')).rejects.toThrow('sistem yöneticisi');
+        await expect(servis.ekle('RISK', { displayName: 'Ali Can', username: 'ali.can', rol: ROL.MUFETTIS }, 'm1')).rejects.toThrow('siz veremezsiniz');
+        expect(prisma.user.create).not.toHaveBeenCalled();
+        uye.roles = [rol(ROL.MUFETTIS)];
+        await expect(servis.guncelle('AUDIT', 'u1', { displayName: 'Ayşe Kaya', rol: ROL.GOZETIM }, 'u1')).rejects.toThrow('Kendi rolünüzü');
+    });
+
+    it('pasife alırken gerekçe aranır', async () => {
+        await expect(servis.durumDegistir('RISK', 'u1', { aktif: false, gerekce: ' ' }, 'm1')).rejects.toThrow(/gerekçe/i);
+        expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
     it('kimse kendini pasife alamaz', async () => {
-        await expect(servis.durumDegistir('RISK', 'u1', false, 'u1')).rejects.toThrow('Kendi hesabınızı');
+        await expect(servis.durumDegistir('RISK', 'u1', { aktif: false, gerekce: 'Ayrıldı' }, 'u1')).rejects.toThrow('Kendi hesabınızı');
     });
 });
 

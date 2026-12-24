@@ -3,14 +3,16 @@ import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/Toast';
 import OzlukPenceresi from '@/components/shared/ozluk/OzlukPenceresi';
 import type { TableActionsItem } from '@/components/ui/TableActions';
+import type { EkipModulu } from '@/lib/ekip-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { ozlukApi, type Ozluk, type OzlukKaydi, type OzlukTuru } from '@/lib/ozluk-api';
 
-export const OZLUK_ADI: Record<OzlukTuru, string> = { egitimler: 'Eğitim', sertifikalar: 'Sertifika', deneyimler: 'Deneyim', ogrenimler: 'Öğrenim' };
+export const OZLUK_ADI: Record<OzlukTuru, string> = { egitimler: 'Eğitim', sertifikalar: 'Sertifika', deneyimler: 'Deneyim', ogrenimler: 'Öğrenim', gorevler: 'Görev değişikliği' };
+const OZLUK_BASLIGI: Record<OzlukTuru, string> = { ...OZLUK_ADI, gorevler: 'Görev Değişikliği' };
 type Acik = { [T in OzlukTuru]: { tur: T; kayit?: OzlukKaydi[T] } }[OzlukTuru];
 
 /** Kişinin özlük kayıtları ve bunları ekleme, düzenleme, silme pencereleri. Kendi ekranında kisi "ben", yöneticinin ekranında personelin kimliğidir. */
-export default function useOzluk(kisi: string, kisiAdi?: string) {
+export default function useOzluk(kisi: string, kisiAdi?: string, modul?: EkipModulu) {
     const { showToast } = useToast();
     const [ozluk, setOzluk] = useState<Ozluk | null>(null);
     const [acik, setAcik] = useState<Acik | null>(null);
@@ -49,13 +51,13 @@ export default function useOzluk(kisi: string, kisiAdi?: string) {
             <>
                 {acik && (
                     <OzlukPenceresi
-                        tur={acik.tur} kayit={acik.kayit} kisi={kisiAdi} onKapat={() => setAcik(null)}
+                        tur={acik.tur} kayit={acik.kayit} kisi={kisiAdi} modul={modul} onKapat={() => setAcik(null)}
                         kaydet={async veri => { await ozlukApi.kaydet(kisi, acik.tur, veri, acik.kayit?.id); showToast(`${OZLUK_ADI[acik.tur]} kaydedildi.`, 'success'); await yukle(); }}
                     />
                 )}
                 <ConfirmModal
                     isOpen={!!silinen} onClose={() => setSilinen(null)} onConfirm={sil} isLoading={mesgul} confirmText="Sil" type="danger"
-                    title={silinen ? `${OZLUK_ADI[silinen.tur]} Kaydını Sil` : ''} message={`"${silinen?.ad}" kaydı silinecek.`} requireReason={!kendisi} onReasonChange={setGerekce}
+                    title={silinen ? `${OZLUK_BASLIGI[silinen.tur]} Kaydını Sil` : ''} message={`"${silinen?.ad}" kaydı silinecek.`} requireReason={!kendisi} onReasonChange={setGerekce}
                 />
             </>
         ),

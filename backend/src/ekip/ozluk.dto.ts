@@ -4,6 +4,9 @@ import { EvetHayir, Metin, Sayi, Secenek, Tarih, UZUN_METIN } from '../common/al
 export const EGITIM_DURUMLARI = ['Tamamlandı', 'Planlandı'] as const;
 export const DERECELER = ['Lise', 'Ön Lisans', 'Lisans', 'Yüksek Lisans', 'Doktora'] as const;
 
+export const GECICI_GOREV = 'Geçici Görevlendirme';
+export const GOREV_TURLERI = ['Terfi', 'Atama', GECICI_GOREV] as const;
+
 export class EgitimDto {
     @Metin('Eğitim adı', { zorunlu: true }) name: string;
     @Metin('Eğitimi veren kurum') provider?: string | null;
@@ -33,6 +36,19 @@ export class OgrenimDto {
     @Secenek('Derece', DERECELER, { zorunlu: true }) degree: typeof DERECELER[number];
     @Sayi('Mezuniyet yılı', { enAz: 1950, enCok: 2100, tam: true }) graduationYear?: number | null;
 }
-export class OzlukSilmeDto {
+/** Kişinin kurum içi görev değişikliği; yalnızca yönetici kaydeder. */
+export class GorevDto {
+    @Secenek('Tür', GOREV_TURLERI, { zorunlu: true }) type: typeof GOREV_TURLERI[number];
+    @Metin('Ünvan', { zorunlu: true, enFazla: 150 }) title: string;
+    @Metin('Birim') department?: string | null;
+    @Tarih('Başlangıç tarihi', { zorunlu: true }) promotionDate: string;
+    @Tarih('Bitiş tarihi') endDate?: string | null;
+    @Metin('Not', { enFazla: 1000 }) notes?: string | null;
+}
+export class GerekceDto {
     @Metin('Gerekçe', { enFazla: 500 }) gerekce?: string;
+}
+export class OzgecmisDto {
+    @Metin('Amaç', { zorunlu: true, enAz: 3, enFazla: 300 }) amac: string;
+    @Secenek('Biçim', ['pdf', 'docx']) bicim?: 'pdf' | 'docx';
 }

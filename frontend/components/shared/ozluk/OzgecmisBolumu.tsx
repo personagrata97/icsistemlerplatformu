@@ -4,9 +4,10 @@ import DataTable from '@/components/ui/DataTable';
 import DateDisplay from '@/components/ui/DateDisplay';
 import TableActions from '@/components/ui/TableActions';
 import type { OzlukKancasi } from '@/hooks/useOzluk';
+import type { GorevDegisikligi } from '@/lib/ozluk-api';
 
 /** İş deneyimi, öğrenim ve kurum içi görev değişiklikleri */
-export default function OzgecmisBolumu({ kanca }: { kanca: OzlukKancasi }) {
+export default function OzgecmisBolumu({ kanca, gorevYonetimi }: { kanca: OzlukKancasi; /** Görev değişikliğini yalnızca yönetici kaydeder */ gorevYonetimi?: boolean }) {
     const { ozluk, yeni, islemler } = kanca;
     return (
         <div className="space-y-6">
@@ -33,15 +34,17 @@ export default function OzgecmisBolumu({ kanca }: { kanca: OzlukKancasi }) {
                     { key: 'actions', render: o => <TableActions items={islemler('ogrenimler', o, o.schoolName)} /> },
                 ]}
             />
-            {!!ozluk?.gorevler.length && (
+            {(gorevYonetimi || !!ozluk?.gorevler.length) && (
                 <DataTable
-                    title="Görev Değişiklikleri" icon={TrendingUp} data={ozluk.gorevler} rowKey="id"
+                    title="Görev Değişiklikleri" icon={TrendingUp} data={ozluk?.gorevler ?? []} loading={!ozluk} rowKey="id" emptyTitle="Görev değişikliği yok"
+                    rightElement={gorevYonetimi && <Button size="sm" leftIcon={<Plus size={16} />} onClick={() => yeni('gorevler')}>Yeni Görev Değişikliği</Button>}
                     columns={[
                         { key: 'promotionDate', header: 'Tarih', sortable: true, render: g => <DateDisplay value={g.promotionDate} endDate={g.endDate} /> },
                         { key: 'type', header: 'Tür', sortable: true, render: g => g.type || '-' },
-                        { key: 'title', header: 'Yeni Ünvan', sortable: true, align: 'left', render: g => g.title },
+                        { key: 'title', header: 'Ünvan', sortable: true, align: 'left', render: g => g.title },
                         { key: 'previousTitle', header: 'Önceki Ünvan', sortable: true, align: 'left', render: g => g.previousTitle || '-' },
                         { key: 'department', header: 'Birim', sortable: true, align: 'left', render: g => g.department || '-' },
+                        ...(gorevYonetimi ? [{ key: 'actions', render: (g: GorevDegisikligi) => <TableActions items={islemler('gorevler', g, `${g.type ?? 'Görev'}, ${g.title}`)} /> }] : []),
                     ]}
                 />
             )}

@@ -14,18 +14,19 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import { profileApi, type Beyanim } from '@/lib/profile-api';
 
 /** Yıllık beyan burada, denetime özel beyan denetimin kendi ekranında verilir. */
-export default function BeyanSekmesi({ beyanlar, denetim, yenile }: { beyanlar: Beyanim[]; denetim: boolean; yenile: () => Promise<void> }) {
+export default function BeyanSekmesi({ beyanlar, yenile }: { beyanlar: Beyanim[]; yenile: () => Promise<void> }) {
     const { showToast } = useToast();
     const [kabul, setKabul] = useState(false);
     const [mesgul, setMesgul] = useState(false);
     const [catisma, setCatisma] = useState(false);
     const yil = new Date().getFullYear();
-    const verildi = beyanlar.some(b => b.year === yil && !b.audit);
+    const verilen = beyanlar.find(b => b.year === yil && !b.audit);
 
     const gonder = async (bildirim?: CatismaBildirimi) => {
         setMesgul(true);
         try {
-            await profileApi.beyanVer({ declarationType: 'Yıllık', year: yil, hasConflict: !!bildirim, ...bildirim });
+            if (verilen && bildirim) await profileApi.degisiklikBildir(verilen.id, bildirim);
+            else await profileApi.beyanVer({ declarationType: 'Yıllık', year: yil, hasConflict: !!bildirim, ...bildirim });
             showToast(bildirim ? 'Çıkar çatışması bildiriminiz incelemeye gönderildi.' : 'Beyanınız kaydedildi.', 'success');
             setCatisma(false);
             await yenile();
@@ -38,7 +39,7 @@ export default function BeyanSekmesi({ beyanlar, denetim, yenile }: { beyanlar: 
 
     return (
         <div className="space-y-6">
-            {!verildi && (
+            {!verilen && (
                 <SectionCard title={`${yil} Yılı Bağımsızlık Beyanı`} icon={<Scale />}>
                     <div className="space-y-4">
                         <Checkbox
@@ -54,9 +55,10 @@ export default function BeyanSekmesi({ beyanlar, denetim, yenile }: { beyanlar: 
             )}
             <DataTable
                 title="Beyanlarım" icon={Scale} data={beyanlar} rowKey="id" paginated itemsPerPage={10} emptyTitle="Verdiğiniz beyan yok"
+                rightElement={verilen && <Button variant="secondary" size="sm" disabled={mesgul} onClick={() => setCatisma(true)}>Değişiklik Bildir</Button>}
                 columns={[
                     { key: 'year', header: 'Yıl', sortable: true, render: b => b.year ?? '-' },
-                    ...(denetim ? [{ key: 'audit', header: 'Kapsam', align: 'left' as const, render: (b: Beyanim) => (b.audit ? <div className="min-w-[250px]"><KayitBaglantisi href={`/audit/audits/${b.audit.id}`} kod={b.audit.auditCode ?? undefined} ad={b.audit.title} /></div> : 'Bütün denetimler') }] : []),
+                    { key: 'audit', header: 'Kapsam', align: 'left', render: b => (b.audit ? <div className="min-w-[250px]"><KayitBaglantisi href={`/audit/audits/${b.audit.id}`} kod={b.audit.auditCode ?? undefined} ad={b.audit.title} /></div> : 'Bütün denetimler') },
                     { key: 'hasConflict', header: 'Çıkar Çatışması', sortable: true, render: b => (b.hasConflict ? 'Var' : 'Yok') },
                     ...(beyanlar.some(b => b.conflictDetails) ? [{ key: 'conflictDetails', header: 'Açıklama', align: 'left' as const, render: (b: Beyanim) => <TruncatedText text={b.conflictDetails || '-'} /> }] : []),
                     { key: 'declaredAt', header: 'Beyan Tarihi', sortable: true, render: b => <DateDisplay value={b.declaredAt} /> },
@@ -67,7 +69,7 @@ export default function BeyanSekmesi({ beyanlar, denetim, yenile }: { beyanlar: 
             {catisma && (
                 <IndependenceExceptionModal
                     bekliyor={mesgul} onClose={() => setCatisma(false)} onSubmit={gonder}
-                    sonuc={denetim ? 'İnceleme olumlu sonuçlanana kadar denetim kayıtlarını göremezsiniz.' : 'Sonuç Çalışma Alanım ekranında görünür.'}
+                    sonuc="İnceleme olumlu sonuçlanana kadar denetim kayıtlarını göremezsiniz."
                 />
             )}
         </div>

@@ -5,6 +5,9 @@ import { istek } from './http';
 export const EGITIM_DURUMLARI = ['Tamamlandı', 'Planlandı'];
 export const DERECELER = ['Lise', 'Ön Lisans', 'Lisans', 'Yüksek Lisans', 'Doktora'];
 
+export const GECICI_GOREV = 'Geçici Görevlendirme';
+export const GOREV_TURLERI = ['Terfi', 'Atama', GECICI_GOREV];
+
 export interface Egitim { id: string; name: string; provider: string | null; startDate: string; endDate: string; hours: number | null; status: string; kurumAtadi: boolean }
 export interface Sertifika { id: string; name: string; provider: string | null; date: string | null }
 export interface Deneyim { id: string; companyName: string; position: string; department: string | null; startDate: string; endDate: string | null; isCurrent: boolean; description: string | null }
@@ -14,12 +17,12 @@ export interface Ozluk {
     egitimler: Egitim[]; sertifikalar: Sertifika[]; deneyimler: Deneyim[]; ogrenimler: Ogrenim[]; gorevler: GorevDegisikligi[];
     egitimOzeti: { yil: number; tamamlanan: number; planlanan: number; hedef: number };
 }
-export interface OzlukKaydi { egitimler: Egitim; sertifikalar: Sertifika; deneyimler: Deneyim; ogrenimler: Ogrenim }
+export interface OzlukKaydi { egitimler: Egitim; sertifikalar: Sertifika; deneyimler: Deneyim; ogrenimler: Ogrenim; gorevler: GorevDegisikligi }
 export type OzlukTuru = keyof OzlukKaydi;
 
 /** kisi: "ben" ya da ekipteki personelin kimliği */
 async function cagir<T>(kisi: string, yol = '', method = 'GET', govde?: object): Promise<T> {
-    const res = await istek(`${API_BASE_URL}/ozluk/${kisi}${yol}`, { method, ...(govde && { body: JSON.stringify(govde) }) });
+    const res = await istek(`${API_BASE_URL}/ozluk/${kisi}${yol}`, { method, ...(govde && { body: govde instanceof FormData ? govde : JSON.stringify(govde) }) });
     if (!res.ok) throw await parseApiError(res, method === 'GET' ? 'Özlük kayıtları okunamadı.' : 'Kayıt kaydedilemedi.');
     return res.json();
 }
@@ -27,4 +30,6 @@ export const ozlukApi = {
     oku: (kisi: string) => cagir<Ozluk>(kisi),
     kaydet: (kisi: string, tur: OzlukTuru, veri: object, id?: string) => cagir(kisi, id ? `/${tur}/${id}` : `/${tur}`, id ? 'PUT' : 'POST', veri),
     sil: (kisi: string, tur: OzlukTuru, id: string, gerekce?: string) => cagir(kisi, `/${tur}/${id}`, 'DELETE', { gerekce }),
+    fotografYukle: (kisi: string, dosya: File) => { const govde = new FormData(); govde.append('file', dosya); return cagir(kisi, '/fotograf', 'POST', govde); },
+    fotografKaldir: (kisi: string) => cagir(kisi, '/fotograf', 'DELETE'),
 };

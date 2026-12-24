@@ -436,14 +436,13 @@ export const ALAN_ADLARI: Record<string, string> = {
     amount: 'Tutar',
     passwordHash: 'Parola',
     isAdUser: 'Şirket hesabı mı',
-    certifications: 'Sertifikalar',
     jobStartDate: 'İşe giriş tarihi',
     departureDate: 'Ayrılış tarihi',
     separationReason: 'Ayrılış nedeni',
     phoneNumber: 'Telefon',
     registerNumber: 'Sicil no',
     skills: 'Yetkinlikler',
-    jobDescription: 'Görev tanımı',
+    languages: 'Yabancı diller',
     activityType: 'Çalışma türü',
     roleId: 'Rol',
     assignedAt: 'Atanma tarihi',
@@ -638,7 +637,7 @@ export const ALAN_ADLARI: Record<string, string> = {
 /** Kayda yazılan ama ekranda karşılığı olmayan teknik alanlar. */
 export const TEKNIK_KAYIT_ALANLARI = new Set([
     'normalizedAd', 'ham', 'storedFilePath', 'filePath', 'storedFileName', 'mimeType', 'sha256Hash',
-    'extractedRuleDiff', 'configHash', 'signedDocumentPath', 'signaturePath', 'digitalSeal', 'magicToken', 'photoUrl',
+    'extractedRuleDiff', 'configHash', 'signedDocumentPath', 'digitalSeal', 'magicToken', 'photoUrl',
     'evrenOzeti', 'templatePath', 'kanitDosyaUrl', 'dosyaYolu', 'rootId', 'fileUrl', 'evidencePath',
     'reportPath', 'lineKey', 'strategicPlanId',
 ]);

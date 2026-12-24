@@ -355,13 +355,7 @@ function EthicsPageContent() {
                 </div>
             )}
 
-            <AssignEthicsAdvisorModal
-                isOpen={showAssignModal}
-                onClose={() => setShowAssignModal(false)}
-                reportId={selectedItem?.id || null}
-                currentAssigneeId={selectedItem?.assignee?.id} // Assuming assignee object has id, adapt if needed
-                onAssign={loadData}
-            />
+            {showAssignModal && selectedItem && <AssignEthicsAdvisorModal onClose={() => setShowAssignModal(false)} reportId={selectedItem.id} currentAssigneeId={selectedItem.assignee?.id} onAssign={loadData} />}
         </>
     );
 }

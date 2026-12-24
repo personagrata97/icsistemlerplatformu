@@ -1,121 +1,41 @@
+import { useState } from 'react';
+import KisiSecimi from '@/components/shared/KisiSecimi';
+import { useToast } from '@/components/Toast';
 import FormTextarea from '@/components/ui/FormTextarea';
-import React, { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import CustomSelect from '@/components/ui/CustomSelect';
-import { ShieldCheck } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
-import { useToast } from '@/components/Toast';
-
 import { getUserErrorMessage } from '@/lib/error-utils';
 
-interface AssignEthicsAdvisorModalProps {
-    isOpen: boolean;
-    onClose: () => void;
-    reportId: string | null;
-    currentAssigneeId?: string | null;
-    onAssign: () => void;
-}
-
-export default function AssignEthicsAdvisorModal({
-    isOpen,
-    onClose,
-    reportId,
-    currentAssigneeId,
-    onAssign
-}: AssignEthicsAdvisorModalProps) {
+/** Etik bildirimini inceleyecek kişinin seçimi. Sorumlu değişiyorsa gerekçe istenir. */
+export default function AssignEthicsAdvisorModal({ reportId, currentAssigneeId, onClose, onAssign }: { reportId: string; currentAssigneeId?: string | null; onClose: () => void; onAssign: () => void }) {
     const { showToast } = useToast();
-    const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
-    const [justification, setJustification] = useState('');
-    const [conflictDeclared, setConflictDeclared] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [staff, setStaff] = useState<any[]>([]);
+    const [sorumlu, setSorumlu] = useState(currentAssigneeId ?? '');
+    const [gerekce, setGerekce] = useState('');
+    const [mesgul, setMesgul] = useState(false);
+    const degisiyor = !!currentAssigneeId && sorumlu !== currentAssigneeId;
 
-    useEffect(() => {
-        if (isOpen) {
-            loadStaff();
-            if (currentAssigneeId) setAssigneeIds([currentAssigneeId]);
-            setJustification('');
-            setConflictDeclared(false);
-        }
-    }, [isOpen, currentAssigneeId]);
-
-    const loadStaff = async () => {
+    const ata = async () => {
+        setMesgul(true);
         try {
-            const data = await auditApi.getStaff();
-            const list = Array.isArray(data) ? data : (data?.items || data?.data || []);
-            setStaff(list);
-        } catch (error) {
-            console.error('Personel listesi yüklenemedi', error);
-            setStaff([]);
-        }
-    };
-
-    const handleAssign = async () => {
-        if (!reportId || assigneeIds.length === 0) return;
-
-        // If reassignment (currentAssigneeId exists and is differentiating), require justification
-        const isReassignment = currentAssigneeId && !assigneeIds.includes(currentAssigneeId);
-        if (isReassignment && !justification.trim()) {
-            showToast('Görev değişikliği sebebini (gerekçe) belirtin.', 'warning');
-            return;
-        }
-
-        try {
-            setLoading(true);
-            await auditApi.assignEthicsReport(reportId, assigneeIds[0], false, justification);
-            showToast('Atama başarıyla tamamlandı', 'success');
+            await auditApi.assignEthicsReport(reportId, sorumlu, false, gerekce.trim() || undefined);
+            showToast('İnceleme sorumlusu atandı.', 'success');
             onAssign();
             onClose();
-        } catch (error) {
-            console.error('Atama hatası', error);
-            showToast(getUserErrorMessage(error, 'Atama yapılırken hata oluştu'), 'error');
-        } finally {
-            setLoading(false);
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'İnceleme sorumlusu atanamadı.'), 'error');
+            setMesgul(false);
         }
     };
 
     return (
         <Modal
-            isOpen={isOpen}
-            onClose={onClose}
-            title="İnceleme Sorumlusu Ata"
-            size="md"
-            footer={<ModalFooter onCancel={onClose} onSubmit={handleAssign} submitText="Ata" loading={loading} disabled={assigneeIds.length === 0} />}
+            isOpen onClose={onClose} isBusy={mesgul} title="İnceleme Sorumlusu Ata" size="md"
+            footer={<ModalFooter onCancel={onClose} onSubmit={ata} submitText="Ata" loading={mesgul} disabled={!sorumlu || sorumlu === currentAssigneeId || (degisiyor && !gerekce.trim())} />}
         >
-            <div className="space-y-6">
-                <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 flex gap-3">
-                    <ShieldCheck className="text-blue-600 shrink-0 mt-0.5" size={20} />
-                    <p className="text-sm text-blue-800">
-                        Bu bildirimi incelemek üzere bir Kurul Üyesi görevlendirin. Atanan kişi bildirim detaylarına erişebilecektir.
-                    </p>
-                </div>
-
-                <div className="space-y-4">
-                    <CustomSelect
-                        label="İnceleme Sorumlusu *"
-                        value={assigneeIds[0] || ''}
-                        onChange={(v) => setAssigneeIds(v ? [String(v)] : [])}
-                        options={staff.map(s => ({
-                            value: String(s.userId || s.id),
-                            label: s.name || s.displayName || `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.username,
-                            subtitle: s.title || 'Müfettiş'
-                        }))}
-                        placeholder="İnceleme sorumlusu seçin..."
-                        showSearch
-                    />
-
-                    {currentAssigneeId && !assigneeIds.includes(currentAssigneeId) && (
-                        <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-                            <FormTextarea label="Değişiklik Gerekçesi" required
-                                value={justification}
-                                onChange={(e) => setJustification(e.target.value)}
-                                placeholder="Görevi neden devrettiğinizi/değiştirdiğinizi açıklayın..." className="w-full h-20 resize-none text-sm"
-                            />
-                            <p className="text-xs text-slate-500 mt-1">Eski sorumlu bu bildirime erişimini kaybedecektir.</p>
-                        </div>
-                    )}
-                </div>
+            <div className="space-y-4">
+                <KisiSecimi label="İnceleme Sorumlusu" required value={sorumlu} onChange={k => setSorumlu(String(k))} />
+                {degisiyor && <FormTextarea label="Değişiklik Gerekçesi" required rows={3} value={gerekce} onChange={e => setGerekce(e.target.value)} helperText="Önceki sorumlu bildirimi artık göremez" />}
             </div>
         </Modal>
     );

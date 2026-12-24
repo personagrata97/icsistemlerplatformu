@@ -1,6 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { Matches } from 'class-validator';
-import { Eposta, EvetHayir, Liste, Metin, Metinler, Sayi, Tarih } from '../common/alanlar';
+import { Eposta, EvetHayir, Kimlikler, Liste, Metin, Sayi, Tarih } from '../common/alanlar';
+import { EgitimDto } from './ozluk.dto';
 
 const KullaniciAdi = () => applyDecorators(
     Metin('Kullanıcı adı', { zorunlu: true, enAz: 3, enFazla: 60 }),
@@ -14,7 +15,8 @@ export class EkipUyesiDto {
     @Eposta('E-posta') email?: string;
     @Metin('Telefon', { enFazla: 30 }) phoneNumber?: string;
     @Tarih('İşe başlama tarihi') jobStartDate?: string;
-    @Metinler('Sertifikalar', { enCok: 30, enFazla: 100 }) certifications?: string[];
+    /** Modül yöneticisinin verebildiği rollerden biri; gönderilmezse kişinin rolü değişmez */
+    @Metin('Rol', { enFazla: 60 }) rol?: string;
 }
 export class YeniEkipUyesiDto extends EkipUyesiDto {
     /** Kişinin bilgisayarını açarken kullandığı ad; oturum bu adla açılır, bu yüzden sistem tahmin etmez. */
@@ -22,6 +24,14 @@ export class YeniEkipUyesiDto extends EkipUyesiDto {
 }
 export class EkipDurumuDto {
     @EvetHayir('Durum', { zorunlu: true }) aktif: boolean;
+    @Metin('Gerekçe', { enFazla: 500 }) gerekce?: string;
+}
+export class EgitimYiliDto {
+    @Sayi('Yıl', { zorunlu: true, enAz: 2000, enCok: 2100, tam: true }) yil: number;
+}
+/** Birden çok kişiye birlikte verilen eğitim */
+export class EgitimAtamasiDto extends EgitimDto {
+    @Kimlikler('Katılımcılar', { zorunlu: true }) katilimcilar: string[];
 }
 
 export class EkipTakvimiDto {

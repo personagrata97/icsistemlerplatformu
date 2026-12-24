@@ -16,6 +16,8 @@ const gun = (t: Date) => t.toLocaleDateString('tr-TR', { timeZone: 'UTC' });
 const aralik = (i: { startDate: Date; endDate: Date }) => (+i.startDate === +i.endDate ? gun(i.startDate) : `${gun(i.startDate)} - ${gun(i.endDate)}`);
 const profil = (modul: IzinModulu) => `/${modul.toLowerCase()}/profile?tab=leaves`;
 
+const gorunum = <T extends { status: string; startDate: Date; endDate: Date }>(i: T) => ({ ...i, status: BEKLEYEN_IZIN.includes(i.status) ? IZIN.BEKLEMEDE : i.status, workdays: isGunuSayisi(i.startDate, i.endDate) });
+
 /** Bütün modüllerin izin kayıtları: kişi talep eder, modülünün yöneticisi karara bağlar. Kimse kendi iznini onaylayamaz. */
 @Injectable()
 export class IzinService {
@@ -54,8 +56,15 @@ export class IzinService {
             where: { userId: { in: ekip }, isDeleted: false, OR: [{ status: { in: BEKLEYEN_IZIN } }, { status: IZIN.ONAYLI, endDate: { gte: this.bugun() } }] },
             orderBy: { startDate: 'asc' }, select: IZIN_ALANLARI,
         });
-        return izinler.map(i => ({ ...i, status: BEKLEYEN_IZIN.includes(i.status) ? IZIN.BEKLEMEDE : i.status, workdays: isGunuSayisi(i.startDate, i.endDate) }))
+        return izinler.map(gorunum)
             .sort((a, b) => Number(b.status === IZIN.BEKLEMEDE) - Number(a.status === IZIN.BEKLEMEDE));
+    }
+
+    /** Ekipteki kişinin bütün izinleri */
+    async kisininIzinleri(user: any, kisiId: string) {
+        await this.yonetilen(user, kisiId);
+        const izinler = await this.prisma.userLeave.findMany({ where: { userId: kisiId, isDeleted: false }, orderBy: { startDate: 'desc' }, select: IZIN_ALANLARI });
+        return izinler.map(gorunum);
     }
 
     /** Yöneticinin personel adına girdiği izin onaylı sayılır. */

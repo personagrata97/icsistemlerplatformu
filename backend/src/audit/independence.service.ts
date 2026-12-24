@@ -1,12 +1,12 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
-import { Prisma } from '@prisma/client';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { BeyanGuncelleDto, BeyanInceleDto, BeyanOlusturDto } from './dto/independence.dto';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { yillikBeyanGerekliMi } from '../auth/guards/independence.guard';
-import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { etkinYetkili, yetkisiOlan } from '../auth/permission.util';
+
+const KISI = { select: { id: true, displayName: true, title: true, photoUrl: true } } as const;
 
 @Injectable()
 export class IndependenceService {
@@ -17,121 +17,28 @@ export class IndependenceService {
         private auditLogService: AuditLogService
     ) { }
 
-    // Get all declarations (for admin)
-    async getAll(filters?: PaginationParams & { status?: string; year?: number; userId?: string }) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(filters);
-        const where: Prisma.IndependenceDeclarationWhereInput = {};
-        if (filters?.status) where.status = filters.status;
-        if (filters?.year) where.year = filters.year;
-        if (filters?.userId) where.userId = filters.userId;
-
-        const [items, total] = await Promise.all([
+    /** Yılın beyanları ve yıllık beyanını henüz vermeyenler */
+    async yilin(yil: number) {
+        const [beyanlar, yukumluler] = await Promise.all([
             this.prisma.independenceDeclaration.findMany({
-                where,
-                skip,
-                take,
-                include: {
-                    user: {
-                        select: {
-                            id: true,
-                            displayName: true,
-                            email: true,
-                            title: true,
-                            department: true,
-                        },
-                    },
-                    audit: {
-                        select: {
-                            id: true,
-                            title: true,
-                            auditCode: true,
-                        },
-                    },
+                where: { year: yil }, orderBy: { created_at: 'desc' },
+                select: {
+                    id: true, userId: true, year: true, declarationType: true, status: true, hasConflict: true, hasFinancialLink: true, hasFamilyLink: true, hasPreviousRole: true, hasOtherIssue: true,
+                    conflictDetails: true, reviewNotes: true, declaredAt: true, created_at: true, user: KISI, audit: { select: { id: true, auditCode: true, title: true } },
                 },
-                orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'desc' },
             }),
-            this.prisma.independenceDeclaration.count({ where })
+            // Yıllık beyan denetim dosyalarında çalışanlardan aranır; geçmiş yılın eksikleri bugünkü ekibe bakılarak söylenemez.
+            getActiveGovernanceConfig().workflow.requireIndependenceDeclaration && yil === new Date().getFullYear()
+                ? this.prisma.user.findMany({ where: { AND: [etkinYetkili('AUDIT:EDIT'), { NOT: yetkisiOlan('AUDIT:INDEPENDENCE_REVIEW') }] }, orderBy: { displayName: 'asc' }, ...KISI }) : [],
         ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
+        const verenler = new Set(beyanlar.filter(b => !b.audit).map(b => b.userId));
+        return { yil, beyanlar: beyanlar.map(({ created_at, declaredAt, ...b }) => ({ ...b, createdAt: declaredAt ?? created_at })), vermeyenler: yukumluler.filter(k => !verenler.has(k.id)) };
     }
 
-    // Get declarations for current user
-    async getMyDeclarations(userId: string, params?: PaginationParams) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        const where = { userId };
-        const [items, total] = await Promise.all([
-            this.prisma.independenceDeclaration.findMany({
-                where,
-                skip,
-                take,
-                include: {
-                    audit: {
-                        select: {
-                            id: true,
-                            title: true,
-                            auditCode: true,
-                        },
-                    },
-                },
-                orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'desc' },
-            }),
-            this.prisma.independenceDeclaration.count({ where })
-        ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
-    }
-
-    // Get pending declarations (for admin review)
-    async getPending(params?: PaginationParams) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        const where = { status: { in: ['Bekliyor', 'İnceleme Bekliyor'] } };
-        const [items, total] = await Promise.all([
-            this.prisma.independenceDeclaration.findMany({
-                where,
-                skip,
-                take,
-                include: {
-                    user: {
-                        select: {
-                            id: true,
-                            displayName: true,
-                            email: true,
-                            title: true,
-                            department: true,
-                        },
-                    },
-                    audit: {
-                        select: {
-                            id: true,
-                            title: true,
-                            auditCode: true,
-                        },
-                    },
-                },
-                orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'asc' },
-            }),
-            this.prisma.independenceDeclaration.count({ where })
-        ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
-    }
-
-    async getById(id: string) {
-        const declaration = await this.prisma.independenceDeclaration.findUnique({
-            where: { id },
-            include: {
-                user: {
-                    select: {
-                        id: true,
-                        displayName: true,
-                        email: true,
-                        title: true,
-                        department: true,
-                    },
-                },
-                audit: true,
-            },
-        });
-        if (!declaration) throw new NotFoundException('Bağımsızlık beyanı bulunamadı');
-        return declaration;
+    private async bul(id: string) {
+        const beyan = await this.prisma.independenceDeclaration.findUnique({ where: { id } });
+        if (!beyan) throw new NotFoundException('Bağımsızlık beyanı bulunamadı.');
+        return beyan;
     }
 
     /**
@@ -195,16 +102,18 @@ export class IndependenceService {
         return { yil, gerekli: yillikBeyanGerekliMi(user), durum: beyan?.status ?? null, not: beyan?.reviewNotes ?? null };
     }
 
+    /** Beyan sahibinin durum değişikliğini bildirmesi; yürürlükteki beyan yeniden incelemeye düşer. */
     async update(id: string, user: any, data: BeyanGuncelleDto) {
         const userId = user.userId || user.id;
-        const declaration = await this.getById(id);
+        const declaration = await this.bul(id);
         if (declaration.userId !== userId) throw new ForbiddenException('Bu beyanı düzenleme yetkiniz yok.');
-        if (declaration.status === 'Onaylandı') throw new ForbiddenException('Onaylanmış beyan düzenlenemez.');
+        if (!declaration.auditId && (declaration.year ?? 0) < new Date().getFullYear()) throw new BadRequestException('Geçmiş yılın beyanı değiştirilemez.');
 
         const { catismaVar, veri } = this.beyanAlanlari({ ...declaration, ...data } as BeyanGuncelleDto);
+        if (declaration.status === 'Onaylandı' && !catismaVar) throw new BadRequestException('Onaylanan beyanda yalnızca çıkar çatışması bildirilebilir.');
         // Yöneticinin karar verdiği beyan düzeltildiğinde kendiliğinden yürürlüğe girmez, yeniden incelenir.
         const status = declaration.reviewedBy ? 'İnceleme Bekliyor' : this.ilkDurum(catismaVar);
-        const updated = await this.prisma.independenceDeclaration.update({ where: { id }, data: { ...veri, status, declaredAt: new Date() } });
+        const updated = await this.prisma.independenceDeclaration.update({ where: { id }, data: { ...veri, status, declaredAt: new Date(), reviewNotes: null } });
 
         await this.auditLogService.createLog({
             user: user.displayName || user.username || 'Sistem',
@@ -256,8 +165,8 @@ export class IndependenceService {
                     title: catismaVar ? 'Çıkar çatışması bildirildi' : 'Bağımsızlık beyanı onay bekliyor',
                     description: `${user.displayName || user.username}, ${kapsam} beyanında ${catismaVar ? 'çıkar çatışması bildirdi. Beyan incelemenizi bekliyor.' : 'çatışma bildirmedi. Beyan onayınızı bekliyor.'}`,
                     type: catismaVar ? 'warning' : 'info',
-                    category: 'BAĞIMSIZLIK',
-                    link: '/audit/executive',
+                    category: 'Bağımsızlık',
+                    link: '/audit/staff/independence',
                     module: 'audit',
                 })),
             });
@@ -266,10 +175,9 @@ export class IndependenceService {
         }
     }
 
-    // Review declaration (admin only)
     async review(id: string, user: any, data: BeyanInceleDto) {
         const reviewerId = user.userId || user.id;
-        const declaration = await this.getById(id);
+        const declaration = await this.bul(id);
 
         if (declaration.userId === reviewerId) {
             throw new ForbiddenException('Kendi beyanınızı inceleyip onaylayamazsınız.');
@@ -289,7 +197,6 @@ export class IndependenceService {
             },
         });
 
-        // Y2: Loglama
         await this.auditLogService.createLog({
             user: user.displayName || user.username || 'Sistem',
             action: 'Bağımsızlık Beyanı İncelendi',
@@ -298,19 +205,20 @@ export class IndependenceService {
             targetId: declaration.auditId || declaration.id
         });
 
+        const kapsam = declaration.auditId ? 'Görev bazlı bağımsızlık' : `${declaration.year} yılı bağımsızlık`;
         try {
             await this.prisma.notification.create({
                 data: {
                     userId: declaration.userId,
                     title: data.status === 'Onaylandı'
-                        ? 'Bağımsızlık Beyanınız Onaylandı'
-                        : 'Bağımsızlık Beyanınız Hakkında Kısıt / İnceleme Kararı',
+                        ? 'Bağımsızlık beyanınız onaylandı'
+                        : 'Bağımsızlık beyanınız hakkında karar verildi',
                     description: data.status === 'Onaylandı'
-                        ? `${declaration.year || ''} ${declaration.declarationType} bağımsızlık beyanınız yönetici tarafından onaylandı.`
-                        : `${declaration.year || ''} ${declaration.declarationType} bağımsızlık beyanınız "${data.status}" olarak değerlendirildi. Not: ${data.reviewNotes?.trim() || '-'}`,
+                        ? `${kapsam} beyanınız onaylandı.`
+                        : `${kapsam} beyanınız için karar: ${data.status}. Not: ${data.reviewNotes!.trim()}`,
                     type: data.status === 'Onaylandı' ? 'success' : 'warning',
-                    category: 'BAĞIMSIZLIK',
-                    link: '/audit/profile',
+                    category: 'Bağımsızlık',
+                    link: '/audit/profile?tab=independence',
                     module: 'audit',
                     isRead: false,
                 },
@@ -320,84 +228,5 @@ export class IndependenceService {
         }
 
         return reviewed;
-    }
-
-    // Upload signed document
-    async uploadSignedDocument(id: string, user: any, filePath?: string) {
-        const beyan = await this.getById(id);
-        if (beyan.userId !== (user.userId || user.id)) throw new ForbiddenException('İmzalı belgeyi yalnızca beyan sahibi yükleyebilir.');
-        if (!filePath) throw new BadRequestException('PDF dosyası seçin.');
-        return this.prisma.independenceDeclaration.update({
-            where: { id },
-            data: { signaturePath: filePath },
-        });
-    }
-
-    // Delete declaration
-    async delete(id: string, user: any, isAdmin: boolean) {
-        const userId = user.userId || user.id;
-        const declaration = await this.getById(id);
-
-        if (!isAdmin && declaration.userId !== userId) {
-            throw new ForbiddenException('Bu beyanı silme yetkiniz yok');
-        }
-
-        if (declaration.status === 'Onaylandı') {
-            throw new ForbiddenException('Onaylanmış beyan silinemez');
-        }
-        if (declaration.reviewedBy) {
-            throw new ForbiddenException('Yöneticinin karar verdiği beyan silinemez. Beyanı düzelterek yeniden incelemeye gönderebilirsiniz.');
-        }
-
-        const result = await this.prisma.independenceDeclaration.delete({ where: { id } });
-
-        // Y2: Loglama (Hard delete yapıldığı için silinme olayı loglanıyor)
-        await this.auditLogService.createLog({ 
-            user: user.displayName || user.username || 'Sistem',
-            action: 'Bağımsızlık Beyanı Silindi',
-            details: `Bağımsızlık beyanı silindi.`,
-            targetType: declaration.auditId ? 'Audit' : 'IndependenceDeclaration',
-            targetId: declaration.auditId || declaration.id // Silinmiş ID referans amaçlı loglanıyor
-        });
-
-        return result;
-    }
-
-    // Get stats
-    async getStats() {
-        const currentYear = new Date().getFullYear();
-        const [all, pending, approved, withIssues] = await Promise.all([
-            this.prisma.independenceDeclaration.count(),
-            this.prisma.independenceDeclaration.count({ where: { status: { in: ['Bekliyor', 'İnceleme Bekliyor'] } } }),
-            this.prisma.independenceDeclaration.count({ where: { status: 'Onaylandı' } }),
-            this.prisma.independenceDeclaration.count({ where: { status: 'Sorun Var' } }),
-        ]);
-
-        // Users who haven't declared this year
-        const usersWithDeclarations = await this.prisma.independenceDeclaration.findMany({
-            where: { year: currentYear, auditId: null },
-            select: { userId: true },
-        });
-        const userIdsWithDeclarations = new Set(usersWithDeclarations.map(d => d.userId));
-
-        const allAuditors = await this.prisma.user.findMany({
-            where: { AND: [etkinYetkili('AUDIT:EDIT'), { NOT: yetkisiOlan('AUDIT:INDEPENDENCE_REVIEW') }] },
-        });
-
-        const pendingUsers = allAuditors.filter(u => !userIdsWithDeclarations.has(u.id));
-
-        return {
-            total: all,
-            pending,
-            approved,
-            withIssues,
-            currentYear,
-            pendingUserCount: pendingUsers.length,
-            pendingUsers: pendingUsers.map(u => ({
-                id: u.id,
-                displayName: u.displayName,
-                email: u.email,
-            })),
-        };
     }
 }

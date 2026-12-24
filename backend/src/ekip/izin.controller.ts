@@ -21,6 +21,9 @@ export class IzinController {
     @Get('team') @RequirePermissions(AUDIT, CONTROL, RISK, SANCTION)
     ekip(@Request() req: any, @Query() { modul }: EkipIzniDto) { return this.izinler.ekibinIzinleri(req.user, modul); }
 
+    @Get('team/:userId') @RequirePermissions(AUDIT, CONTROL, RISK, SANCTION)
+    kisinin(@Request() req: any, @Param('userId') userId: string) { return this.izinler.kisininIzinleri(req.user, userId); }
+
     @Post('team/:userId') @RequirePermissions(AUDIT, CONTROL, RISK, SANCTION)
     ekle(@Request() req: any, @Param('userId') userId: string, @Body() dto: IzinDto) { return this.izinler.yoneticiEkle(req.user, userId, dto); }
 

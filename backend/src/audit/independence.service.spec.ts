@@ -8,7 +8,6 @@ describe('IndependenceService', () => {
             findUnique: async ({ where }: any) => kayitlar.find(k => k.id === where.id) ?? null,
             create: async ({ data }: any) => { const k = { id: `b${kayitlar.length + 1}`, ...data }; kayitlar.push(k); return k; },
             update: async ({ where, data }: any) => Object.assign(kayitlar.find(k => k.id === where.id), data),
-            delete: jest.fn(),
         },
         audit: { findFirst: async ({ where }: any) => (where.id === 'd1' ? { id: 'd1' } : null) },
         user: { findMany: async () => [{ id: 'mudur' }] },
@@ -31,7 +30,6 @@ describe('IndependenceService', () => {
         expect(prisma.notification.createMany).toHaveBeenCalled();
         await servis.review(b.id, { id: 'mudur' }, { status: 'Sorun Var', reviewNotes: 'Atanamaz.' });
         await expect(servis.create(ben, {})).rejects.toThrow('daha önce verdiniz');
-        await expect(servis.delete(b.id, ben, false)).rejects.toThrow('silinemez');
         const g: any = await servis.update(b.id, ben, { hasFamilyLink: false, hasConflict: false });
         expect(g.status).toBe('İnceleme Bekliyor');
     });
@@ -45,9 +43,16 @@ describe('IndependenceService', () => {
         expect(b.declarationType).toBe('Görev Bazlı');
         await expect(servis.create(ben, {})).resolves.toBeDefined();
     });
-    it('kişi kendi beyanını inceleyemez, başkasının beyanına belge yükleyemez', async () => {
+    it('kişi kendi beyanını inceleyemez', async () => {
         const b: any = await servis.create(ben, { hasConflict: true, conflictDetails: 'x' });
         await expect(servis.review(b.id, ben, { status: 'Onaylandı' })).rejects.toThrow('Kendi beyanınızı');
-        await expect(servis.uploadSignedDocument(b.id, { id: 'u2' }, '/x.pdf')).rejects.toThrow('beyan sahibi');
+        await expect(servis.update(b.id, { id: 'u2' }, { hasConflict: false })).rejects.toThrow('yetkiniz yok');
+    });
+    it('onaylı beyanda değişiklik bildirilince beyan yeniden incelemeye düşer', async () => {
+        const b: any = await servis.create(ben, {});
+        await expect(servis.update(b.id, ben, { hasConflict: false })).rejects.toThrow('yalnızca çıkar çatışması');
+        expect((await servis.update(b.id, ben, { hasFamilyLink: true, conflictDetails: 'Eşim şubeye atandı.' }) as any).status).toBe('İnceleme Bekliyor');
+        kayitlar[0].year = yil - 1;
+        await expect(servis.update(b.id, ben, { hasConflict: true, conflictDetails: 'x' })).rejects.toThrow('Geçmiş yılın');
     });
 });

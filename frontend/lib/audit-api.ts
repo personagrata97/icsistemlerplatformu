@@ -4,6 +4,7 @@ import { kanitFormu, type Kanit, type KanitBilgisi } from './kanit-api';
 import { yanitiIndir } from './dosya-indir';
 import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 import type { IslemKaydi } from './logs-api';
+import type { BekleyenBeyan } from './panel';
 import type { AdayAnahtari, AdayListesi } from './bulgu-adayi';
 // import { toast } from '@/components/Toast'; // Moved to components
 import {
@@ -340,103 +341,9 @@ export interface Control {
     type?: string;
 }
 
-export interface StaffExperience {
-    id: string;
-    company: string;
-    title: string;
-    startDate: string;
-    endDate?: string;
-    description?: string;
-    department?: string;
-    companyName?: string;
-    position?: string;
-    isCurrent?: boolean;
-    careerPaths?: any;
-}
-
-export interface StaffEducation {
-    id: string;
-    school: string;
-    degree: string;
-    fieldOfStudy: string;
-    startDate: string;
-    endDate?: string;
-    schoolName?: string;
-    faculty?: string;
-    department?: string;
-    graduationYear?: string;
-}
-
-export interface StaffTraining {
-    id: string;
-    name: string;
-    provider: string;
-    date: string;
-    duration: number; // hours
-    cpeCredits?: number;
-    certificateUrl?: string;
-    title?: string;
-    startDate?: string;
-    endDate?: string;
-    hours?: number;
-    description?: string;
-    status?: string;
-}
-
-export interface StaffPromotion {
-    id: string;
-    oldTitle: string;
-    newTitle: string;
-    date: string;
-    reason?: string;
-    title?: string;
-    previousTitle?: string;
-    type?: string;
-    promotionDate?: string;
-    endDate?: string;
-    department?: string;
-    notes?: string;
-}
-
-export interface AuditStaff {
-    id: string;
-    name: string;
-    firstName?: string;
-    lastName?: string;
-    displayName?: string;
-    title: string;
-    employeeId: string;
-    registerNumber?: string;
-    birthDate: string;
-    hireDate: string;
-    email: string;
-    username?: string; // Added for filtering admin
-    role?: string | string[]; // Added for role assignments
-    roles?: string[]; // Alternative format
-    phone: string;
-    department: string;
-    status: 'Aktif' | 'İzinli' | 'Pasif';
-    annualLeave: number;
-    usedLeave: number;
-    certifications: string[];
-    notes: string;
-    photoUrl?: string;
-    summary?: string;
-    skills?: string;
-    experiences?: StaffExperience[];
-    education?: StaffEducation[];
-    trainings?: StaffTraining[];
-    promotions?: StaffPromotion[];
-    languages?: string[];
-    // Pasiflik ve Geçici Görevlendirme Takibi (IIA Bağımsızlık)
-    passiveReason?: string;
-    temporaryUnit?: string;
-    temporaryStartDate?: string;
-    temporaryEndDate?: string;
-    temporaryAssignmentDetails?: string;
-    otherPassiveReasonDetails?: string;
-    leaves?: any[];
-}
+type BeyanSahibi = { id: string; displayName: string; title: string | null; photoUrl: string | null };
+export interface EkipBeyani extends BekleyenBeyan { user: BeyanSahibi }
+export interface YilinBeyanlari { yil: number; beyanlar: EkipBeyani[]; vermeyenler: BeyanSahibi[] }
 
 export const getWorkpaperUrl = (auditId: string, filename: string) => {
     return `${API_BASE_URL}/audit/audits/${auditId}/workpapers/${encodeURIComponent(filename)}`;
@@ -524,181 +431,6 @@ export const auditApi = {
         const res = await istek(`${API_BASE_URL}/notifications/read-all${query}`, {
             method: 'PATCH',
         });
-        return handleResponse(res);
-    },
-
-    // STAFF
-    getStaff: async (params?: any): Promise<any> => {
-        const query = buildQueryString(params);
-        const res = await istek(`${API_BASE_URL}/audit/staff${query}`);
-        const data = await handleResponse(res);
-        const normalizeStaff = (s: any) => {
-            if (!s || typeof s !== 'object') return s;
-            const resolvedName =
-                (typeof s.name === 'string' && s.name.trim()) ||
-                (typeof s.displayName === 'string' && s.displayName.trim()) ||
-                `${s.firstName || ''} ${s.lastName || ''}`.trim() ||
-                s.email ||
-                s.username ||
-                'Personel';
-            return { ...s, name: resolvedName };
-        };
-        if (Array.isArray(data)) return data.map(normalizeStaff);
-        if (data && Array.isArray(data.items)) return { ...data, items: data.items.map(normalizeStaff) };
-        return data;
-    },
-
-    createStaff: async (data: Partial<AuditStaff>): Promise<AuditStaff> => {
-        const res = await istek(`${API_BASE_URL}/audit/staff`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-
-    updateStaff: async (id: string, data: Partial<AuditStaff>): Promise<AuditStaff> => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-
-    getStaffProfile: async (id: string): Promise<AuditStaff> => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/${id}/profile`);
-        return handleResponse(res);
-    },
-
-    addStaffPromotion: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/${id}/promotion`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    updateStaffPromotion: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/promotion/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    deleteStaffPromotion: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/promotion/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    addStaffExperience: async (userId: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/${userId}/experience`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateStaffExperience: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/experience/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteStaffExperience: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/experience/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    // --- LEAVE MANAGEMENT ---
-    // ------------------------
-
-    addStaffEducation: async (userId: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/${userId}/education`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateStaffEducation: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/education/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteStaffEducation: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/education/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    // --- Mesleki Eğitim ---
-    addStaffTraining: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/${id}/training`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    updateStaffTraining: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/training/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    deleteStaffTraining: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/training/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    createTrainingBatch: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/trainings/bulk`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    cancelTrainingBatch: async (batchId: string, notes: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/trainings/batch/${batchId}/cancel`, {
-            method: 'POST',
-            body: JSON.stringify({ notes })
-        });
-        return handleResponse(res);
-    },
-
-    deleteStaff: async (id: string): Promise<void> => {
-        const res = await istek(`${API_BASE_URL}/audit/staff/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    uploadStaffPhoto: async (file: File) => {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const res = await istek(`${API_BASE_URL}/audit/staff/upload-photo`, {
-            method: 'POST',
-            body: formData
-        });
-        return handleResponse(res);
-    },
-
-    getCpeStats: async (year?: number) => {
-        const query = year ? `?year=${year}` : '';
-        // Controller endpoint is @Get('staff/cpe-stats')
-        const res = await istek(`${API_BASE_URL}/audit/staff/cpe-stats${query}`);
         return handleResponse(res);
     },
 
@@ -1350,34 +1082,12 @@ export const auditApi = {
 
     // ==================== INDEPENDENCE DECLARATION ====================
 
-    getIndependenceDeclarations: async (filters?: { status?: string; year?: number; userId?: string; auditId?: string }) => {
-        const params = new URLSearchParams();
-        if (filters?.status) params.append('status', filters.status);
-        if (filters?.year) params.append('year', filters.year.toString());
-        if (filters?.userId) params.append('userId', filters.userId);
-        if (filters?.auditId) params.append('auditId', filters.auditId);
-        const queryString = params.toString() ? `?${params.toString()}` : '';
-        const res = await istek(`${API_BASE_URL}/audit/independence${queryString}`);
-        return handleResponse(res);
-    },
-    getMyDeclarations: async () => {
-        const res = await istek(`${API_BASE_URL}/audit/independence/my`);
+    getIndependenceDeclarations: async (yil: number): Promise<YilinBeyanlari> => {
+        const res = await istek(`${API_BASE_URL}/audit/independence?yil=${yil}`);
         return handleResponse(res);
     },
     getMyIndependenceStatus: async (): Promise<{ yil: number; gerekli: boolean; durum: string | null; not: string | null }> => {
         const res = await istek(`${API_BASE_URL}/audit/independence/my/status`);
-        return handleResponse(res);
-    },
-    getPendingDeclarations: async () => {
-        const res = await istek(`${API_BASE_URL}/audit/independence/pending`);
-        return handleResponse(res);
-    },
-    getIndependenceStats: async () => {
-        const res = await istek(`${API_BASE_URL}/audit/independence/stats`);
-        return handleResponse(res);
-    },
-    getIndependenceDeclaration: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/independence/${id}`);
         return handleResponse(res);
     },
     createIndependenceDeclaration: async (data: any) => {
@@ -1387,23 +1097,10 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    updateIndependenceDeclaration: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/independence/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
     reviewIndependenceDeclaration: async (id: string, data: { status: string; reviewNotes?: string }) => {
         const res = await istek(`${API_BASE_URL}/audit/independence/${id}/review`, {
             method: 'PUT',
             body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteIndependenceDeclaration: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/independence/${id}`, {
-            method: 'DELETE',
         });
         return handleResponse(res);
     },

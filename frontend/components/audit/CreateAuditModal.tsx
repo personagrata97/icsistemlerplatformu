@@ -14,7 +14,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import StaffSelect from '@/components/audit/StaffSelect';
+import KisiSecimi from '@/components/shared/KisiSecimi';
 import useCakismaOnayi from '@/hooks/useCakismaOnayi';
 import { formatDate } from '@/lib/audit-utils';
 import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
@@ -245,12 +245,12 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <DatePicker label="Planlanan Başlangıç" required value={form.plannedStartDate} disabled={!planAcik} onChange={v => yaz({ plannedStartDate: v })} />
                             <DatePicker label="Planlanan Bitiş" required value={form.plannedEndDate} disabled={!planAcik} onChange={v => yaz({ plannedEndDate: v })} />
-                            <StaffSelect
-                                label="Gözetim Sorumlusu" value={form.supervisorId} disabled={!ekipAcik} excludeIds={form.auditors}
+                            <KisiSecimi
+                                label="Gözetim Sorumlusu" value={form.supervisorId} disabled={!ekipAcik} haric={form.auditors}
                                 placeholder="Gözetim sorumlusu seçin" onChange={v => yaz({ supervisorId: v as string })}
                             />
-                            <StaffSelect
-                                label="Müfettişler" required isMulti value={form.auditors} disabled={!ekipAcik} excludeIds={form.supervisorId ? [form.supervisorId] : []}
+                            <KisiSecimi
+                                label="Müfettişler" required coklu value={form.auditors} disabled={!ekipAcik} haric={form.supervisorId ? [form.supervisorId] : []}
                                 placeholder="Müfettiş seçin" onChange={v => yaz({ auditors: v as string[] })}
                             />
                         </div>

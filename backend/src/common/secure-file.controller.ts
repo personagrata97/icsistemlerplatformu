@@ -159,22 +159,6 @@ export class SecureFileController {
         return this.serveFile('audits', filename, res, auditId);
     }
 
-    @Get('independence/:filename')
-    @RequirePermissions('AUDIT:VIEW')
-    async getIndependenceFile(
-        @Param('filename') filename: string,
-        @Res({ passthrough: true }) res: Response,
-        @Request() req: any
-    ): Promise<StreamableFile> {
-        if (!yetkiliMi(req.user, 'AUDIT:INDEPENDENCE_REVIEW')) {
-            const safeName = basename(filename.replace(/\\\\/g, '/'));
-            const kendi = await this.prisma.independenceDeclaration.count({ where: { userId: req.user.id, signaturePath: { endsWith: safeName } } });
-            if (!kendi) throw new ForbiddenException('Yalnızca kendi bağımsızlık beyanınızın dosyasını açabilirsiniz.');
-        }
-
-        return this.serveFile('independence', filename, res);
-    }
-
     // --- Personel Fotoğrafları (Staff Photos) ---
     @Get('photos/:filename')
     @OturumYeterli()

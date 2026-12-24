@@ -39,7 +39,6 @@ import { AuditTeamService } from './audit-team.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditRiskService } from './audit-risk.service';
-import { AuditStaffService } from './audit-staff.service';
 import { CronService } from './cron.service';
 import { DataRetentionService } from './data-retention.service';
 import { EscalationService } from './escalation.service';
@@ -106,7 +105,6 @@ import { CompanyDocumentService } from './company-document.service';
         AuditTrashService,
         AuditRiskService,
         CommunicationService,
-        AuditStaffService,
         KvkkService,
         FollowUpService,
         ConciliationService,

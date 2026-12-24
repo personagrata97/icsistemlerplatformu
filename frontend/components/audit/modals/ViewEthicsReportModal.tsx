@@ -20,7 +20,7 @@ import { useAuth } from '@/context/AuthContext';
 import Button from '@/components/ui/Button';
 import Switch from '@/components/ui/Switch';
 import { formatDate, formatDateTime, DISCIPLINARY_ACTIONS } from '@/lib/audit-utils';
-import StaffMultiSelect from '@/components/audit/StaffMultiSelect';
+import KisiSecimi from '@/components/shared/KisiSecimi';
 import EvidenceList from '@/components/audit/ethics/EvidenceList';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
@@ -102,7 +102,6 @@ export default function ViewEthicsReportModal({
     const [linkedAuditIds, setLinkedAuditIds] = useState<string[]>([]);
     const [linkedFindingId, setLinkedFindingId] = useState('');
     const [auditSearch, setAuditSearch] = useState('');
-    const [staff, setStaff] = useState<any[]>([]);
 
     // Communication states
     const [message, setMessage] = useState('');
@@ -120,7 +119,6 @@ export default function ViewEthicsReportModal({
             loadFullData();
             loadFindings();
             loadAudits();
-            loadStaff();
 
             // Initialize linked audits
             const initialLinkedIds: string[] = [];
@@ -186,17 +184,6 @@ export default function ViewEthicsReportModal({
         } catch (error) {
             console.error('Failed to load audits', error);
             setAudits([]);
-        }
-    };
-
-    const loadStaff = async () => {
-        try {
-            const data = await auditApi.getStaff();
-            const list = Array.isArray(data) ? data : (data?.items || data?.data || []);
-            setStaff(list);
-        } catch (error) {
-            console.error('Failed to load staff', error);
-            setStaff([]);
         }
     };
 
@@ -644,19 +631,7 @@ export default function ViewEthicsReportModal({
                 {/* Assignment Tab */}
                 {activeTab === 'assignment' && (
                     <div className="space-y-5 min-h-[380px]">
-                        <div className="bg-emerald-50 p-3 rounded-lg flex items-center gap-3 text-emerald-800 text-xs border border-emerald-100">
-                            <UserPlus size={16} className="shrink-0 text-emerald-600" />
-                            <p>Bildirimi inceleyecek müfettiş(ler)i seçerek atamayı tamamlayabilirsiniz.</p>
-                        </div>
-
-                        {/* Staff Multi Selection */}
-                        <StaffMultiSelect
-                            staffList={staff as any}
-                            selectedIds={selectedAssigneeIds}
-                            onChange={setSelectedAssigneeIds}
-                            label="İnceleme Müfettişleri"
-                            placeholder="Müfettiş seçin..."
-                        />
+                        <KisiSecimi label="İncelemeyi Yürütecek Kişiler" required coklu value={selectedAssigneeIds} onChange={k => setSelectedAssigneeIds(k as string[])} />
                     </div>
                 )}
                 {activeTab === 'investigation' && (

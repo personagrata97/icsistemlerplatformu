@@ -267,12 +267,18 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
         doc,
         /** Uzun raporlarda kapaktan sonra; içeriği belge bitince yazılır. */
         /** Belge başlığı; kapağı olmayan tek sayfalık belgelerde */
-        belgeBasligi(baslik: string, alt?: string) {
+        belgeBasligi(baslik: string, alt?: string, foto?: Buffer) {
+            const ust = y, capi = 64;
+            if (foto) {
+                doc.save().circle(KENAR + alan - capi / 2, y + capi / 2, capi / 2).clip();
+                doc.image(foto, KENAR + alan - capi, y, { cover: [capi, capi], align: 'center', valign: 'center' }).restore();
+                y += 12;
+            }
             const h = boy(temizle(baslik), alan, 'K', 17, 0);
             yaz(temizle(baslik), KENAR, y, alan, { yazi: 'K', punto: 17, aralik: 0 });
             y += h + 2;
             if (alt) { yaz(temizle(alt), KENAR, y, alan, { punto: 10, renk: R.soluk }); y += boy(temizle(alt), alan, 'N', 10); }
-            y += 16;
+            y = Math.max(y, foto ? ust + capi : 0) + 16;
         },
         baslik(ham: string, { numara = true, pay = 110 } = {}) {
             const s = `${numara ? `${++bolum}. ` : ''}${temizle(ham)}`;

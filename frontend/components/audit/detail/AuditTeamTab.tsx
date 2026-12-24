@@ -12,7 +12,7 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import TableActions from '@/components/ui/TableActions';
 import DataTable, { Column } from '@/components/ui/DataTable';
-import StaffSelect from '@/components/audit/StaffSelect';
+import KisiSecimi from '@/components/shared/KisiSecimi';
 import useCakismaOnayi from '@/hooks/useCakismaOnayi';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
@@ -127,8 +127,8 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
             >
                 <div className="space-y-4">
                     {!duzenlenen && (
-                        <StaffSelect
-                            label="Kişi" required value={form.userId} excludeIds={uyeler.map(u => u.userId)} placeholder="Kişi seçin"
+                        <KisiSecimi
+                            label="Kişi" required value={form.userId} haric={uyeler.map(u => u.userId)} placeholder="Kişi seçin"
                             onChange={v => setForm(f => ({ ...f, userId: v as string }))}
                         />
                     )}

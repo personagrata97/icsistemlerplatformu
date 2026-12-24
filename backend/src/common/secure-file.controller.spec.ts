@@ -14,7 +14,7 @@ describe('SecureFileController', () => {
   let controller: SecureFileController;
   const prisma = {
     audit: { count: jest.fn() }, finding: { count: jest.fn() }, evidence: { findFirst: jest.fn() },
-    ethicsReport: { count: jest.fn() }, independenceDeclaration: { count: jest.fn() },
+    ethicsReport: { count: jest.fn() },
   };
 
   const mockResponse = {
@@ -59,12 +59,6 @@ describe('SecureFileController', () => {
       prisma.audit.count.mockResolvedValue(1);
       await expect(controller.getWorkpaperFile('a1', 'f1.png', mockResponse, istek(ROL.MUFETTIS))).resolves.toBeInstanceOf(StreamableFile);
       expect(mockResponse.set).toHaveBeenCalledWith({ 'Content-Type': 'image/png' });
-    });
-
-    it('beyan dosyasını sahibine ve inceleyen müdüre verir', async () => {
-      prisma.independenceDeclaration.count.mockResolvedValue(0);
-      await expect(controller.getIndependenceFile('b.pdf', mockResponse, istek(ROL.MUFETTIS))).rejects.toThrow(ForbiddenException);
-      await expect(controller.getIndependenceFile('b.pdf', mockResponse, istek(ROL.TEFTIS_MUDURU))).resolves.toBeInstanceOf(StreamableFile);
     });
   });
 

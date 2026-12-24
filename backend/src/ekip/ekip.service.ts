@@ -8,16 +8,17 @@ import { yetkiliMi } from '../auth/permission.util';
 import { gunAnahtari, isGunleri } from '../common/is-gunu';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
-import { EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
+import { EkipDurumuDto, EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
+import { IZIN_MODULLERI, IZIN_YONETICISI } from './izin.dto';
 
 export type EkipModulu = 'AUDIT' | 'CONTROL' | 'RISK' | 'SANCTION';
 
-/** Modül yöneticisinin ekibine alabileceği rol ve ekibinde sayılması olağan olan diğer yetki alanları */
-const EKIPLER: Record<EkipModulu, { ad: string; rol: string; alanlar: string[] }> = {
-    AUDIT: { ad: 'Denetim ekibi', rol: ROL.MUFETTIS, alanlar: ['AUDIT', 'ETHICS', 'DOCUMENT'] },
-    CONTROL: { ad: 'İç kontrol ekibi', rol: ROL.IC_KONTROL_UZMANI, alanlar: ['CONTROL', 'DOCUMENT'] },
-    RISK: { ad: 'Risk ekibi', rol: ROL.RISK_UZMANI, alanlar: ['RISK', 'DOCUMENT'] },
-    SANCTION: { ad: 'MASAK uyum ekibi', rol: ROL.UYUM_UZMANI, alanlar: ['SANCTION', 'DOCUMENT'] },
+/** Modül yöneticisinin verebileceği roller (ilki yeni kişinin rolü) ve ekibinde sayılması olağan olan diğer yetki alanları. Yönetici rolünü sistem yöneticisi verir. */
+const EKIPLER: Record<EkipModulu, { ad: string; roller: string[]; alanlar: string[] }> = {
+    AUDIT: { ad: 'Denetim ekibi', roller: [ROL.MUFETTIS, ROL.GOZETIM], alanlar: ['AUDIT', 'ETHICS', 'DOCUMENT'] },
+    CONTROL: { ad: 'İç kontrol ekibi', roller: [ROL.IC_KONTROL_UZMANI], alanlar: ['CONTROL', 'DOCUMENT'] },
+    RISK: { ad: 'Risk ekibi', roller: [ROL.RISK_UZMANI], alanlar: ['RISK', 'DOCUMENT'] },
+    SANCTION: { ad: 'MASAK uyum ekibi', roller: [ROL.UYUM_UZMANI], alanlar: ['SANCTION', 'DOCUMENT'] },
 };
 /** Takvimin bir seferde gösterdiği ay sayısı */
 const TAKVIM_AYI = 3;
@@ -27,22 +28,23 @@ interface TakvimOlayi { kisiId: string; tur: 'IZIN' | 'EGITIM' | 'GOREV'; ad: st
 /** Birim portalından yanıt verebilmek kişiyi modülün ekibinden yapmaz. */
 const BIRIM_YANITI = 'UNIT_RESPOND';
 
-const ROLLER = { select: { role: { select: { name: true, isDeleted: true, permissions: { select: { permission: { select: { module: true, action: true } } } } } } } } as const;
+const ROLLER = { select: { role: { select: { code: true, name: true, isDeleted: true, permissions: { select: { permission: { select: { module: true, action: true } } } } } } } } as const;
 const UYE = {
-    id: true, username: true, displayName: true, title: true, department: true, email: true, phoneNumber: true, registerNumber: true, jobStartDate: true, isActive: true, certifications: true,
+    id: true, username: true, displayName: true, title: true, department: true, email: true, phoneNumber: true, registerNumber: true, jobStartDate: true, photoUrl: true, isActive: true,
     roles: ROLLER,
 } satisfies Prisma.UserSelect;
 type Uye = Prisma.UserGetPayload<{ select: typeof UYE }>;
 
-const sertifikalar = (ham: string | null): string[] => {
-    if (!ham?.trim()) return [];
-    try {
-        const liste = JSON.parse(ham);
-        if (Array.isArray(liste)) return liste.filter(s => typeof s === 'string' && s);
-    } catch { /* eski kayıtlar virgülle ayrılmış metindir */ }
-    return ham.split(',').map(s => s.trim()).filter(Boolean);
-};
+const SERTIFIKALAR = { where: { isDeleted: false }, orderBy: { created_at: 'asc' }, select: { name: true } } as const;
 const izinler = (u: Pick<Uye, 'roles'>) => u.roles.filter(r => !r.role.isDeleted).flatMap(r => r.role.permissions.map(p => p.permission));
+
+/** Adresteki modülü okur ve oturumdaki kişinin o modülün ekibini görebildiğini ya da yönettiğini denetler. */
+export function ekipModulu(user: any, ham: string, yonetim = false): EkipModulu {
+    const modul = IZIN_MODULLERI.find(m => m.toLowerCase() === ham);
+    if (!modul) throw new NotFoundException('Modül bulunamadı.');
+    if (!yetkiliMi(user, yonetim ? IZIN_YONETICISI[modul] : `${modul}:VIEW`)) throw new ForbiddenException(yonetim ? 'Ekibi yalnızca modül yöneticisi yönetebilir.' : 'Bu modülün ekibini görme yetkiniz yok.');
+    return modul;
+}
 
 /**
  * İç sistemler modüllerinin ekipleri. Modül yöneticisi yalnızca kendi ekibindeki kişilerin bilgisini değiştirebilir;
@@ -57,15 +59,35 @@ export class EkipService {
     }
     private baskaGorevi = (modul: EkipModulu, u: Pick<Uye, 'roles'>) => izinler(u).some(i => !EKIPLER[modul].alanlar.includes(i.module) && i.action !== BIRIM_YANITI);
 
-    async liste(modul: EkipModulu) {
+    /** Pasife alma gerekçesini yalnızca modül yöneticisi görür. */
+    async liste(modul: EkipModulu, ayrintili = false) {
         const uyeler = await this.prisma.user.findMany({
             where: this.uyelik(modul), orderBy: { displayName: 'asc' },
-            select: { ...UYE, trainings: { where: { isDeleted: false, status: 'Tamamlandı' }, select: { hours: true } } },
+            select: { ...UYE, certificates: SERTIFIKALAR, departureDate: ayrintili, separationReason: ayrintili },
         });
-        return uyeler.map(({ roles, trainings, certifications, ...u }) => ({
-            ...u, certifications: sertifikalar(certifications), egitimSaati: trainings.reduce((t, e) => t + (e.hours ?? 0), 0),
-            roller: roles.filter(r => !r.role.isDeleted).map(r => r.role.name), duzenlenebilir: !this.baskaGorevi(modul, { roles }),
-        }));
+        return uyeler.map(({ roles, certificates, ...u }) => {
+            const etkin = roles.filter(r => !r.role.isDeleted).map(r => r.role);
+            return {
+                ...u, sertifikalar: certificates.map(s => s.name), roller: etkin.map(r => r.name), rol: etkin.find(r => EKIPLER[modul].roller.includes(r.code))?.code ?? null, duzenlenebilir: !this.baskaGorevi(modul, { roles }),
+            };
+        });
+    }
+
+    /** Görevlendirme listelerinde seçilecek kişiler; iletişim ve özlük bilgisi içermez. */
+    async kisiler(modul: EkipModulu) {
+        const uyeler = await this.prisma.user.findMany({ where: this.uyelik(modul), orderBy: { displayName: 'asc' }, select: { id: true, displayName: true, title: true, department: true, photoUrl: true, isActive: true, roles: { where: { role: { isDeleted: false } }, select: { role: { select: { code: true, name: true } } } } } });
+        return uyeler.map(({ roles, ...u }) => ({ ...u, roller: roles.map(r => r.role.name), rolKodlari: roles.map(r => r.role.code) }));
+    }
+
+    /** Modül yöneticisinin verebildiği roller */
+    async roller(modul: EkipModulu) {
+        const roller = await this.prisma.role.findMany({ where: { code: { in: EKIPLER[modul].roller }, isDeleted: false }, select: { code: true, name: true } });
+        return roller.sort((a, b) => EKIPLER[modul].roller.indexOf(a.code) - EKIPLER[modul].roller.indexOf(b.code));
+    }
+    private async rolBul(modul: EkipModulu, kod: string) {
+        const rol = EKIPLER[modul].roller.includes(kod) ? await this.prisma.role.findFirst({ where: { code: kod, isDeleted: false }, select: { id: true, name: true } }) : null;
+        if (!rol) throw new BadRequestException(`${HAZIR_ROLLER.find(r => r.kod === kod)?.ad ?? 'Bu'} rolünü siz veremezsiniz; sistem yöneticisine başvurun.`);
+        return rol;
     }
 
     /**
@@ -142,21 +164,20 @@ export class EkipService {
     private alanlar(dto: EkipUyesiDto) {
         return {
             displayName: dto.displayName, title: dto.title || null, registerNumber: dto.registerNumber || null, email: dto.email || null, phoneNumber: dto.phoneNumber || null,
-            jobStartDate: dto.jobStartDate?.slice(0, 10) || null, certifications: JSON.stringify([...new Set((dto.certifications ?? []).map(s => s.trim()).filter(Boolean))]),
+            jobStartDate: dto.jobStartDate?.slice(0, 10) || null,
         };
     }
 
     /** Yeni kişi yöneticinin birimine ve modülün uzman rolüne eklenir; daha geniş yetkiyi sistem yöneticisi verir. */
     async ekle(modul: EkipModulu, dto: YeniEkipUyesiDto, yoneticiId: string) {
         const username = dto.username.toLowerCase();
-        const { ad, rol } = EKIPLER[modul];
+        const { ad, roller } = EKIPLER[modul];
         const [mevcut, yonetici, role] = await Promise.all([
             this.prisma.user.findUnique({ where: { username }, select: { id: true } }),
             this.prisma.user.findUniqueOrThrow({ where: { id: yoneticiId }, select: { department: true } }),
-            this.prisma.role.findFirst({ where: { code: rol, isDeleted: false }, select: { id: true, name: true } }),
+            this.rolBul(modul, dto.rol || roller[0]),
         ]);
         if (mevcut) throw new ConflictException('Bu kullanıcı adı kayıtlı. Kişiyi ekibinize almak için sistem yöneticisinden rol tanımlamasını isteyin.');
-        if (!role) throw new BadRequestException(`${HAZIR_ROLLER.find(r => r.kod === rol)?.ad ?? 'Uzman'} rolü bulunamadı; sistem yöneticisine başvurun.`);
         const u = await this.prisma.user.create({
             data: { ...this.alanlar(dto), username, department: yonetici.department, isAdUser: this.ldap.etkin, roles: { create: { roleId: role.id } } }, select: { id: true },
         });
@@ -164,18 +185,35 @@ export class EkipService {
         return u;
     }
 
-    async guncelle(modul: EkipModulu, id: string, dto: EkipUyesiDto) {
-        await this.uyeBul(modul, id);
+    async guncelle(modul: EkipModulu, id: string, dto: EkipUyesiDto, yoneticiId: string) {
+        const u = await this.uyeBul(modul, id);
+        // Rol verilemiyorsa bilgiler de yazılmaz.
+        if (dto.rol) await this.rolDegistir(modul, u, dto.rol, yoneticiId);
         await this.prisma.user.update({ where: { id }, data: this.alanlar(dto), select: { id: true } });
         await this.kayitlar.createLog({ action: 'Personel bilgisi değiştirildi', details: `${EKIPLER[modul].ad}: ${dto.displayName}.`, targetType: 'Staff', targetId: id });
         return { id };
     }
 
-    async durumDegistir(modul: EkipModulu, id: string, aktif: boolean, yoneticiId: string) {
+    /** Yalnızca modülün ekip rolleri birbiriyle değişir; kişinin yönetici ya da birim rolü olduğu gibi kalır. */
+    private async rolDegistir(modul: EkipModulu, u: Uye, kod: string, yoneticiId: string) {
+        const mevcut = u.roles.filter(r => EKIPLER[modul].roller.includes(r.role.code));
+        if (mevcut.length === 1 && mevcut[0].role.code === kod) return;
+        if (u.id === yoneticiId) throw new ForbiddenException('Kendi rolünüzü değiştiremezsiniz.');
+        if (!mevcut.length) throw new BadRequestException('Bu kişinin rolünü sistem yöneticisi değiştirebilir.');
+        const rol = await this.rolBul(modul, kod);
+        await this.prisma.$transaction([
+            this.prisma.userRole.deleteMany({ where: { userId: u.id, role: { code: { in: EKIPLER[modul].roller } } } }),
+            this.prisma.userRole.create({ data: { userId: u.id, roleId: rol.id } }),
+        ]);
+        await this.kayitlar.createLog({ action: 'Personelin rolü değiştirildi', details: `${u.displayName}: ${mevcut.map(r => r.role.name).join(', ')} yerine ${rol.name}.`, targetType: 'Staff', targetId: u.id });
+    }
+
+    async durumDegistir(modul: EkipModulu, id: string, { aktif, gerekce }: EkipDurumuDto, yoneticiId: string) {
         if (id === yoneticiId) throw new ForbiddenException('Kendi hesabınızı pasife alamazsınız.');
         const u = await this.uyeBul(modul, id);
         if (u.isActive === aktif) return { id };
-        await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : new Date().toISOString().slice(0, 10) }, select: { id: true } });
+        if (!aktif && !gerekce?.trim()) throw new BadRequestException('Pasife alma gerekçesini yazın.');
+        await this.prisma.user.update({ where: { id }, data: { isActive: aktif, departureDate: aktif ? null : new Date().toISOString().slice(0, 10), separationReason: aktif ? null : gerekce!.trim() }, select: { id: true } });
         await this.kayitlar.createLog({ action: aktif ? 'Personel yeniden etkinleştirildi' : 'Personel pasife alındı', details: `${EKIPLER[modul].ad}: ${u.displayName}.`, targetType: 'Staff', targetId: id });
         return { id };
     }
@@ -187,7 +225,7 @@ export class EkipService {
             this.prisma.user.findMany({
                 where: { ...this.uyelik(modul), isActive: true, ...(!yonetici && { id: user.id }) }, orderBy: { displayName: 'asc' },
                 select: {
-                    id: true, displayName: true, title: true, registerNumber: true, certifications: true,
+                    id: true, displayName: true, title: true, registerNumber: true, certificates: SERTIFIKALAR,
                     trainings: { where: { isDeleted: false, status: 'Tamamlandı', endDate: { gte: new Date(new Date().getFullYear() - 1, 0, 1) } }, orderBy: { endDate: 'desc' }, select: { name: true, hours: true, endDate: true } },
                 },
             }),
@@ -197,7 +235,7 @@ export class EkipService {
         for (const k of kayitlar) son.set(k.userId, { puanlar: { ...son.get(k.userId)?.puanlar, [k.alan]: k.puan }, tarih: k.tarih });
         return {
             alanlar: YETKINLIKLER[modul],
-            ekip: uyeler.map(({ trainings, certifications, ...u }) => ({ ...u, certifications: sertifikalar(certifications), egitimler: trainings, puanlar: son.get(u.id)?.puanlar ?? {}, sonDegerlendirme: son.get(u.id)?.tarih ?? null })),
+            ekip: uyeler.map(({ trainings, certificates, ...u }) => ({ ...u, sertifikalar: certificates.map(s => s.name), egitimler: trainings, puanlar: son.get(u.id)?.puanlar ?? {}, sonDegerlendirme: son.get(u.id)?.tarih ?? null })),
         };
     }
 

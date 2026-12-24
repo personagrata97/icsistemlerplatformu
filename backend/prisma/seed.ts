@@ -78,7 +78,7 @@ async function main() {
             registerNumber: '1001',
             title: 'Teftiş Kurulu Müdürü',
             jobStartDate: '2018-01-01',
-            certifications: JSON.stringify(['CIA', 'CFE']),
+            certificates: { create: [{ name: 'CIA' }, { name: 'CFE' }] },
             phoneNumber: '05321234568',
         },
     });
@@ -95,7 +95,7 @@ async function main() {
             registerNumber: '1002',
             title: 'Müfettiş',
             jobStartDate: '2022-01-01',
-            certifications: JSON.stringify(['CIA', 'CISA']),
+            certificates: { create: [{ name: 'CIA' }, { name: 'CISA' }] },
             phoneNumber: '05551234567',
             roles: {
                 create: await rolId(ROL.MUFETTIS),
@@ -115,7 +115,7 @@ async function main() {
             registerNumber: '1003',
             title: 'Gözetim Sorumlusu',
             jobStartDate: '2021-01-01',
-            certifications: JSON.stringify(['CRMA', 'CISA']),
+            certificates: { create: [{ name: 'CRMA' }, { name: 'CISA' }] },
             phoneNumber: '05551234568',
             roles: {
                 create: await rolId(ROL.GOZETIM),

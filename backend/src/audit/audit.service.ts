@@ -420,74 +420,6 @@ export class AuditService {
         return filePath;
     }
 
-    // STAFF (Real Implementation)
-    // STAFF (Real Implementation)
-    // --- NEW TRAINING METHODS ---
-
-    async createTrainingBatch(data: any) {
-        console.log("==> createTrainingBatch STARTED with data:", data);
-        try {
-            const { participantIds, ...batchData } = data;
-
-            return await this.prisma.$transaction(async (tx) => {
-            console.log("==> Transaction started");
-            const batch = await tx.trainingBatch.create({
-                data: {
-                    ...batchData,
-                    hours: batchData.hours,
-                    startDate: new Date(batchData.startDate),
-                    endDate: new Date(batchData.endDate),
-                    status: new Date(batchData.endDate) < new Date() ? 'Tamamlandı' : 'Planlandı'
-                }
-            });
-            console.log("==> Batch created:", batch.id);
-
-            await tx.userTraining.createMany({
-                data: participantIds.map((userId: string) => ({
-                    userId,
-                    batchId: batch.id,
-                    name: batch.name,
-                    provider: batch.provider,
-                    hours: batch.hours,
-                    startDate: new Date(batchData.startDate),
-                    endDate: new Date(batchData.endDate),
-                    status: new Date(batchData.endDate) < new Date() ? 'Tamamlandı' : 'Planlandı'
-                }))
-            });
-            console.log("==> User trainings created. Finishing transaction...");
-
-            return { batch, trainings: participantIds };
-        }, {
-            maxWait: 10000, // 10s
-            timeout: 30000  // 30s
-        });
-        } catch (error: any) {
-            console.error("CREATE TRAINING BATCH ERROR:", error);
-            throw new BadRequestException(`Toplu eğitim kaydedilirken hata oluştu: ${error.message || error}`);
-        }
-    }
-
-    async cancelTrainingBatch(batchId: string, notes: string) {
-        return this.prisma.$transaction(async (tx) => {
-            const batch = await tx.trainingBatch.update({
-                where: { id: batchId },
-                data: {
-                    status: 'İptal Edildi',
-                    cancellationNotes: notes
-                }
-            });
-
-            await tx.userTraining.updateMany({
-                where: { batchId },
-                data: {
-                    status: 'İptal Edildi'
-                }
-            });
-
-            return batch;
-        });
-    }
-
     // AUDITABLE UNITS
     async getUnits(summaryOnly: boolean = true) {
         
@@ -550,49 +482,6 @@ export class AuditService {
         ]);
         if (denetim || plan) throw new BadRequestException('Bu birimin denetim ya da plan kaydı var; silinemez. Birimi pasif duruma alabilirsiniz.');
         return this.prisma.auditableUnit.delete({ where: { id } });
-    }
-
-    // EDUCATION
-    async getEducations() {
-        return this.prisma.auditEducation.findMany({ orderBy: { date: 'desc' } });
-    }
-    async createEducation(data: any, user: any) {
-        const education = await this.prisma.auditEducation.create({ data });
-        await this.auditLogService.createLog({ 
-            user: user?.displayName || user?.username || 'System',
-            action: 'Eğitim Oluşturuldu',
-            details: `Eğitim "${education.title}" oluşturuldu.`,
-            targetType: 'AuditEducation',
-            targetId: education.id
-        });
-        return education;
-    }
-    async updateEducation(id: string, data: any, user: any) {
-        const education = await this.prisma.auditEducation.update({ where: { id }, data });
-        await this.auditLogService.createLog({ 
-            user: user?.displayName || user?.username || 'System',
-            action: 'Eğitim Güncellendi',
-            details: `Eğitim "${education.title}" güncellendi.`,
-            targetType: 'AuditEducation',
-            targetId: education.id,
-            changeData: data
-        });
-        return education;
-    }
-    async deleteEducation(id: string, user: any) {
-        const education = await this.prisma.auditEducation.findUnique({ where: { id } });
-        await this.prisma.auditEducation.delete({ where: { id } });
-
-        if (education) {
-            await this.auditLogService.createLog({ 
-                user: user?.displayName || user?.username || 'System',
-                action: 'Eğitim Silindi',
-                details: `Eğitim "${education.title}" silindi.`,
-                targetType: 'AuditEducation',
-                targetId: id
-            });
-        }
-        return { success: true };
     }
 
     // CRON JOB: Clean up trash items older than 30 days

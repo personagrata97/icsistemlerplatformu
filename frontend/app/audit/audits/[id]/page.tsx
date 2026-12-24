@@ -7,7 +7,8 @@ import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, History as
 import { useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
 import { getAuditCode } from '@/lib/audit-utils';
-import { auditApi, Finding, AuditStaff, type DenetimAkisi } from '@/lib/audit-api';
+import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
+import { auditApi, Finding, type DenetimAkisi } from '@/lib/audit-api';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
@@ -134,7 +135,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const yaziAcildi = useCallback(() => setAcilacakYazi(null), []);
 
     // New State for Staff Selection
-    const [allStaff, setAllStaff] = useState<AuditStaff[]>([]);
+    const [allStaff, setAllStaff] = useState<EkipKisisi[]>([]);
 
     // Opinion & Report States
     const [finalReportFile, setFinalReportFile] = useState<File | null>(null);
@@ -155,9 +156,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
             // Get Staff List for Team Selection
             try {
-                const staffList = await auditApi.getStaff();
-                setAllStaff(Array.isArray(staffList) ? staffList : (staffList?.items || staffList?.data || []));
-            } catch (e) { console.error('Staff fetch error', e); }
+                setAllStaff(await ekipApi.kisiler('audit'));
+            } catch (e) { showToast(getUserErrorMessage(e, 'Personel listesi okunamadı.'), 'error'); }
 
             try {
                 setEkip((await auditApi.getAuditTeam(id))?.members || []);
