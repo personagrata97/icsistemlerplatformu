@@ -10,7 +10,7 @@ interface StatCardProps {
     title: string;
     value: React.ReactNode;
     icon?: any;
-    /** Sayının anlamı; renk buradan gelir. Sıfır olan uyarı ve olumsuz sayı gri görünür. */
+    /** Kartın neyi saydığı; renk buradan gelir ve sayı değişince değişmez. */
     tone?: Anlam;
     /** Risk seviyesi sayan kartlarda seviye; renk risk ölçeğinden gelir. */
     risk?: RiskLevel;
@@ -22,11 +22,8 @@ interface StatCardProps {
     children?: React.ReactNode;
 }
 
-const sifir = (v: React.ReactNode) => v === 0 || v === '0';
-
 export default function StatCard({ title, value, icon, tone = 'info', risk, href, subtext, infoTooltip, onClick, active = false, children }: StatCardProps) {
-    const etkisiz = sifir(value) && (Boolean(risk) || tone === 'warning' || tone === 'danger');
-    const renk: Pick<AnlamRenkleri, 'zemin' | 'kenar' | 'simge' | 'halka' | 'secili'> = etkisiz ? ANLAM.neutral : risk ? RISK_KARTI[risk] : ANLAM[tone];
+    const renk: Pick<AnlamRenkleri, 'zemin' | 'kenar' | 'simge' | 'halka' | 'secili'> = risk ? RISK_KARTI[risk] : ANLAM[tone];
     const uzunMetin = typeof value === 'string' && value.length > 12;
     const Simge = icon;
 

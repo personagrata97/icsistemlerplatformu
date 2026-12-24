@@ -209,7 +209,7 @@ Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran b
 
 ## Renk ve gösterim (A-06) ile Bulgu Adayları (T-10)
 
-- **Renk:** `lib/anlam.ts` tek kaynaktır. Kırmızı limit aşımı, gecikme ve ret; turuncu bekleyen; yeşil tamamlanan; mavi süren iş ve bilgi; gri taslak, planlandı, iptal, veri yok ve sıfırdır. Risk seviyelerinin kendi ölçeği `lib/risk-colors.ts` içindedir. Ekranda elle renk sınıfı seçilmez.
+- **Renk:** `lib/anlam.ts` tek kaynaktır. Kırmızı limit aşımı, gecikme ve ret; turuncu bekleyen; yeşil tamamlanan; mavi süren iş ve bilgi; gri taslak, planlandı, iptal ve veri yoktur. Kartın rengi neyi saydığını gösterir; sayı sıfır olsa da değişmez. Risk seviyelerinin kendi ölçeği `lib/risk-colors.ts` içindedir. Ekranda elle renk sınıfı seçilmez.
 - **Kayıt no ve tarih:** Kayıt numaraları `CodeBadge` ya da tabloda `type: 'code'`, tarihler `type: 'date'` ile gösterilir. Tarihin yanında simge yoktur.
 - **Bulgu Adayları (`/audit/finding-candidates`):** Limitini aşan risk göstergeleri ile önemi yüksek ya da süresi geçmiş kontrol eksiklikleri listelenir. Bulgu açılıp açılmayacağına, hangi denetime yazılacağına ve risk seviyesine müfettiş karar verir. Gerek görülmediyse gerekçesi yazılır. Kaynak kayda yazılmaz.
 - **MASAK kayıtları aday listesine girmez:** Şüpheli işlem ve müşteri eşleşmeleri gizlidir; eski panel bunları denetim yetkisi olan herkese gösteriyordu. Eşleşmeden açılan kontrol eksikliğine müşteri adı ve kimlik numarası yazılmaz.

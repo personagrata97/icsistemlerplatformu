@@ -150,7 +150,7 @@ function PharosControlDashboardContent() {
                     { ad: 'Bekleyen Öz Değerlendirmeler', aciklama: 'İç kontrol incelemesi bekleyen birim formları', sayi: pendingApprovals, yol: '/control/rcsa', anlam: 'warning', Ikon: Clock },
                     { ad: 'Aksiyon Bekleyen Eksiklikler', aciklama: 'Birimin aksiyonu başlatması beklenen eksiklikler', sayi: pendingNotifications, yol: '/control/deficiencies', anlam: 'warning', Ikon: FileText },
                     {
-                        ad: 'Aksiyon Takibi', sayi: overdueActionsCount + dueSoonActionsCount, yol: '/control/deficiencies', anlam: overdueActionsCount ? 'danger' : 'warning', Ikon: AlertTriangle,
+                        ad: 'Aksiyon Takibi', sayi: overdueActionsCount + dueSoonActionsCount, yol: '/control/deficiencies', anlam: 'warning', Ikon: AlertTriangle,
                         vurgu: overdueActionsCount ? `${overdueActionsCount} Geciken` : undefined,
                         aciklama: dueSoonActionsCount ? `${dueSoonActionsCount} eksikliğin vadesi 15 gün içinde` : overdueActionsCount ? '' : 'Geciken ya da vadesi yaklaşan aksiyon yok',
                     },

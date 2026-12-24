@@ -100,11 +100,11 @@ function ConciliationPageContent() {
                     title="Toplam İtiraz"
                     value={objections.length}
                     icon={Scale}
-                    tone="warning"
+                    tone="info"
                     {...liste.kart('durum', [])}
                 />
                 <StatCard
-                    title="Bekleyen İtirazlar"
+                    title="Bekleyen İtiraz"
                     value={liste.say('durum', ['BEKLEMEDE'])}
                     icon={Clock}
                     tone="warning"
@@ -112,14 +112,14 @@ function ConciliationPageContent() {
                     {...liste.kart('durum', ['BEKLEMEDE'])}
                 />
                 <StatCard
-                    title="Kabul Edilen İtirazlar"
+                    title="Kabul Edilen İtiraz"
                     value={liste.say('durum', ['KABUL_EDILDI'])}
                     icon={CheckCircle2}
                     tone="success"
                     {...liste.kart('durum', ['KABUL_EDILDI'])}
                 />
                 <StatCard
-                    title="Reddedilen İtirazlar"
+                    title="Reddedilen İtiraz"
                     value={liste.say('durum', ['REDDEDILDI'])}
                     icon={AlertOctagon}
                     tone="danger"

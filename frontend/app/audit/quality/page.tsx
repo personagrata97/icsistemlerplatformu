@@ -685,7 +685,7 @@ function QualityAssurancePageContent() {
                                         title="Tekerrür Eden Bulgu"
                                         value={annualAssurance.metrics?.recurringFindings ?? 0}
                                         icon={AlertTriangle}
-                                        tone={(annualAssurance.metrics?.recurringFindings ?? 0) > 0 ? 'warning' : 'info'}
+                                        tone="warning"
                                     />
                                     <StatCard
                                         title="QAIP Yeterlilik Oranı"

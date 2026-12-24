@@ -34,6 +34,11 @@ describe('Ortak bileşenler', () => {
         expect(icerikler.reduce((t, i) => t + (i.match(desen)?.length ?? 0), 0)).toBe(sinir);
     });
 
+    it('sayı kartının rengi neyi saydığını gösterir, sayıya göre değişmez', () => {
+        const desen = /\b(?:tone=\{|anlam: )[^}\n]*(?:length|[cC]ount|[sS]ayi|> 0)[^}\n]*\?/;
+        expect(tumDosyalar.filter(y => desen.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y))).toEqual([]);
+    });
+
     it('tarayıcı ipucu kullanılmaz; ipucu Tooltip ile verilir', () => {
         const desen = /<(?!iframe)[a-z][a-z0-9]*\b(?:[^>{]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*?\stitle=/;
         const bulunan = tumDosyalar.filter(y => desen.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y));

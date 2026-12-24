@@ -317,7 +317,7 @@ function ControlRCSAPageContent() {
                             title="KCI Eşiği Aşan Kontrol"
                             value={cosoData?.kciAlerts?.length ?? 0}
                             icon={Activity}
-                            tone={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'danger' : 'success'}
+                            tone="danger"
                         />
                         <StatCard
                             title="COSO 2013 İlkeleri"

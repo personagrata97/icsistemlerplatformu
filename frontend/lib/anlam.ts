@@ -5,7 +5,7 @@
  *   warning  turuncu  bekliyor, süresi yaklaşıyor, dikkat istiyor
  *   success  yeşil    tamamlandı, uygun, yürürlükte
  *   info     mavi     süren iş, bilgi, iyi ya da kötü denemeyecek sayı
- *   neutral  gri      taslak, iptal, veri yok, sıfır
+ *   neutral  gri      taslak, iptal, veri yok
  *
  * Risk seviyelerinin (Kritik, Yüksek, Orta, Düşük) kendi ölçeği vardır: lib/risk-colors.ts
  */
