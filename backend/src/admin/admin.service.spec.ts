@@ -53,6 +53,6 @@ describe('AdminService', () => {
 
     it('yetki matrisi katalog sırası ve Türkçe adlarla döner', async () => {
         const [ilk] = await kur().servis.getAllPermissions();
-        expect(ilk).toEqual({ id: 'p1', module: 'AUDIT', moduleName: 'Teftiş', action: 'VIEW', description: 'Teftiş kayıtlarını görüntüleme' });
+        expect(ilk).toEqual({ id: 'p1', module: 'AUDIT', moduleName: 'Teftiş Kurulu', action: 'VIEW', description: 'Teftiş kayıtlarını görüntüleme' });
     });
 });

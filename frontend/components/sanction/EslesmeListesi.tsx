@@ -34,7 +34,7 @@ export default function EslesmeListesi({ durum, onDegisti }: { durum?: string[];
     const uyumKaydi = async (e: Eslesme) => {
         try {
             await sanctionApi.createFindingFromMatch(e.id);
-            showToast('İç Kontrol modülünde eksiklik kaydı açıldı.', 'success');
+            showToast('İç Kontrol ve Uyum modülünde eksiklik kaydı açıldı.', 'success');
         } catch (hata) {
             showToast(getUserErrorMessage(hata, 'Eksiklik kaydı açılamadı.'), 'error');
         }

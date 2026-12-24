@@ -166,7 +166,6 @@ server {
 | **Active Directory / LDAP** | `LDAP_ENABLED`, `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD` | `LDAP_ENABLED=false` ise yerel `bcrypt` parola doğrulaması kullanılır. |
 | **Kurumsal SMTP E-Posta** | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | SMTP ayarlı değilse bildirimler uygulama içi bildirim merkezine düşer ve uyarı loglanır. |
 | **Etik Hat IMAP Dinleyici** | `ETHICS_EMAIL_HOST`, `ETHICS_EMAIL_PORT`, `ETHICS_EMAIL_USER`, `ETHICS_EMAIL_PASSWORD` | Tanımlı değilse IMAP dinleyici güvenle devre dışı kalır; web Etik Hat portalı aktif kalır. |
-| **Yerel AI (On-Premise Ollama)** | `OLLAMA_HOST`, `OLLAMA_MODEL` | Ollama erişilemiyorsa deterministik kurallar ve kurumsal arama çalışır; dış buluta veri çıkmaz. |
 
 ---
 

@@ -143,7 +143,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /documents | DOCUMENT:VIEW |  |
 | GET /documents/:id | DOCUMENT:VIEW |  |
 | GET /documents/:id/history | DOCUMENT:VIEW |  |
-| GET /documents/ai-search | DOCUMENT:VIEW |  |
 | GET /documents/categories | DOCUMENT:VIEW |  |
 | GET /documents/download/:id | DOCUMENT:VIEW |  |
 | GET /documents/preview/:id | DOCUMENT:VIEW |  |
@@ -176,8 +175,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /organization/tree | Oturum yeterli |  |
 | GET /organization/units | Oturum yeterli |  |
 | GET /ozluk/:kisi | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
-| GET /pharos/knowledge-base/stats | DOCUMENT:VIEW |  |
-| GET /pharos/status | Oturum yeterli |  |
 | GET /portal/items | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id/evidence/:kanitId | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
@@ -318,6 +315,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /documents | DOCUMENT:MANAGE |  |
 | POST /documents/:id/restore/:versionId | DOCUMENT:MANAGE |  |
 | POST /documents/:id/update | DOCUMENT:MANAGE |  |
+| POST /documents/dayanak | DOCUMENT:VIEW |  |
 | POST /documents/upload | DOCUMENT:MANAGE |  |
 | POST /ekip/:modul | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /ekip/:modul/egitimler | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
@@ -345,13 +343,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /ozluk/:kisi/ogrenimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/ozgecmis | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /ozluk/:kisi/sertifikalar | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
-| POST /pharos/analyze-finding | AUDIT:VIEW veya CONTROL:VIEW |  |
-| POST /pharos/chat | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
-| POST /pharos/enhance | AUDIT:VIEW veya CONTROL:VIEW |  |
-| POST /pharos/knowledge-base/delete | DOCUMENT:DELETE |  |
-| POST /pharos/knowledge-base/refresh | DOCUMENT:MANAGE |  |
-| POST /pharos/rag-context | AUDIT:VIEW veya CONTROL:VIEW |  |
-| POST /pharos/upload-document | DOCUMENT:MANAGE |  |
 | POST /portal/findings/:id/complete | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/findings/:id/extension | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/actions | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |

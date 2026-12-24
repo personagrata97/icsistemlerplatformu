@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X } from 'lucide-react';
+import { BookOpen, X } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import { ekipApi, type EkipKisisi } from '@/lib/ekip-api';
@@ -9,6 +9,8 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import DatePicker from '@/components/ui/DatePicker';
 import MoneyInput from '@/components/ui/MoneyInput';
+import DayanakPenceresi from '@/components/audit/finding/DayanakPenceresi';
+import { useAuth } from '@/context/AuthContext';
 import Button from '@/components/ui/Button';
 import Alert from '@/components/ui/Alert';
 import Checkbox from '@/components/ui/Checkbox';
@@ -65,6 +67,8 @@ function Isaret({ ad, aciklama, secili, onDegis }: { ad: string; aciklama: strin
 
 const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose, onSuccess, preSelectedAuditId, editFindingId, initialFinding }) => {
     const { showToast } = useToast();
+    const { yetkili } = useAuth();
+    const [dayanakAcik, setDayanakAcik] = useState(false);
     const [loading, setLoading] = useState(false);
     const [audits, setAudits] = useState<Audit[]>([]);
     const [allFindings, setAllFindings] = useState<Finding[]>([]);
@@ -467,7 +471,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
             isOpen={isOpen}
             onClose={onClose}
             title={editFindingId ? 'Bulguyu Düzenle' : 'Yeni Bulgu'}
-                altBaslik={editFindingId && initialFinding?.code}
+            altBaslik={editFindingId && initialFinding?.code}
             size="2xl"
             isBusy={loading}
             footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="createFindingForm" submitText="Kaydet" loading={loading} />}
@@ -505,7 +509,8 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         value={form.content} onChange={e => setForm({ ...form, content: e.target.value })}
                     />
                     <FormTextarea
-                        label="Kriter" rows={3}
+                        label="Kriter" rows={5}
+                        labelAction={yetkili('DOCUMENT:VIEW') && <Button type="button" size="sm" variant="ghost" className="-mt-1.5" leftIcon={<BookOpen size={14} />} onClick={() => setDayanakAcik(true)}>Dayanak Bul</Button>}
                         placeholder="Olması gereken nedir? İlgili mevzuat, yönetmelik ya da prosedür maddesini yazın."
                         value={form.criteria} onChange={e => setForm({ ...form, criteria: e.target.value })}
                     />
@@ -620,6 +625,12 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     </Kume>
                 </aside>
             </form>
+            {dayanakAcik && (
+                <DayanakPenceresi
+                    bulguMetni={`${form.title} ${form.content}`} onClose={() => setDayanakAcik(false)}
+                    onEkle={metin => setForm(f => ({ ...f, criteria: [f.criteria.trim(), metin].filter(Boolean).join('\n\n') }))}
+                />
+            )}
         </Modal>
     );
 };

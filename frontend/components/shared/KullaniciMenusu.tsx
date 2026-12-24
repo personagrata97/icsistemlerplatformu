@@ -52,11 +52,11 @@ export default function KullaniciMenusu() {
                         <p className="text-sm font-semibold text-slate-900">{ad}</p>
                         <p className="text-xs text-slate-500">{roller}</p>
                     </div>
-                    <div className="space-y-0.5 p-2">
+                    {baglantilar.length > 0 && <div className="space-y-0.5 p-2">
                         {baglantilar.map(({ yol, simge: Simge, ad: sayfaAdi, gizli }) => (
                             <Link key={yol} role="menuitem" href={yol} onClick={() => setAcik(false)} className={`${SATIR} ${gizli ?? ''}`}><Simge size={18} className="shrink-0" />{sayfaAdi}</Link>
                         ))}
-                    </div>
+                    </div>}
                     <div className="space-y-0.5 border-t border-slate-100 p-2">
                         {dugmeler.map(({ ad: islem, simge: Simge, yap, ek }) => (
                             <button key={islem} type="button" role="menuitem" onClick={yap} className={`${SATIR} ${ek ?? ''}`}><Simge size={18} className="shrink-0" />{islem}</button>

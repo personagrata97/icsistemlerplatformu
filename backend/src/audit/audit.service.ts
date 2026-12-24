@@ -5,7 +5,6 @@ import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { Injectable, ForbiddenException, ConflictException, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma.service';
-import { PharosService } from '../pharos/pharos.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { FindingService } from './finding.service';
@@ -33,7 +32,6 @@ export class AuditService {
 
     constructor(
         private prisma: PrismaService,
-        private pharosService: PharosService,
         private auditLogService: AuditLogService,
         private auditRiskService: AuditRiskService,
         private findingService: FindingService,

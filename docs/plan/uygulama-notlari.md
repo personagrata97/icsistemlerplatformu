@@ -295,6 +295,14 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 
 ## Kutlamalar (24.12.2026)
 
-- Doğum günü, kıdem yılı ve terfi (`backend/src/profile/kutlama.ts`). Kişiye oturum açınca bir kez pencere açılır; aynı birimdekiler modülün ilk ekranında ve Çalışma Alanım'da görür, "Tebrik Et" ile bildirim gönderir.
+- Doğum günü, kıdem yılı ve terfi (`backend/src/profile/kutlama.ts`). Kişiye oturum açınca bir kez pencere açılır; aynı birimdekiler modülün ilk ekranında ve Çalışma Alanım'da görür, "Kutla" ile kendi yazdığı mesajı gönderir.
 - Doğum gününü kişi kendisi girer; yalnızca ay ve gün tutulur, yaş hesaplanmaz, işlem kaydında değeri görünmez. Kişi kutlamalarını ekibine kapatabilir.
 - Doğum günü ve kıdem yılı o gün ve izleyen üç gün, terfi bir hafta gösterilir. Kurum Parametreleri'nden tamamen kapatılabilir.
+
+## Dayanak Bul (24.12.2026)
+
+- Bulgu detayındaki "Mevzuat ve Risk Analizi" kaldırıldı: risk seviyesini kelimeden tahmin ediyor, koda gömülü kanun cümlelerini sonuç gibi gösteriyordu.
+- Yerine bulgu penceresinde Kriter alanının yanında "Dayanak Bul" var. Bilgi Bankası'ndaki mevzuat ve birim prosedürlerinde madde madde arar, seçilen maddeyi kaynağıyla ekler. Teftiş Kurulu belgeleri, raporlar ve şablonlar aranmaz.
+- Bulgu kanıtları artık hiçbir arama belleğine alınmaz; önceki kod, bulgu ayrıca gizli işaretlenmedikçe kanıtı bütün denetim ve iç kontrol kullanıcılarının arayabildiği belleğe gönderiyordu.
+- Metni olmayan (taranmış) PDF'ler aranamaz, pencerede adlarıyla yazılır; bunun için D-05 (OCR) beklenir.
+- Modül adları kurumdaki adlarıyla: Teftiş Kurulu, İç Kontrol ve Uyum, Risk Yönetimi, MASAK Uyum. Tek kaynak `frontend/lib/navigation.ts`.

@@ -1,5 +1,5 @@
 /** backend/src/audit/bulgu-adayi/bulgu-adayi.ts ile aynı tutulur. */
-export const ADAY_KAYNAGI: Record<string, string> = { RISK_UYARISI: 'Risk Yönetimi', KONTROL_EKSIKLIGI: 'İç Kontrol' };
+export const ADAY_KAYNAGI: Record<string, string> = { RISK_UYARISI: 'Risk Yönetimi', KONTROL_EKSIKLIGI: 'İç Kontrol ve Uyum' };
 export const ADAY_DURUMU: Record<string, string> = { BEKLIYOR: 'Değerlendirme Bekliyor', BULGU: 'Bulgu Açıldı', GEREK_GORULMEDI: 'Gerek Görülmedi' };
 
 export interface AdayAnahtari { kaynakTuru: string; kaynakId: string }

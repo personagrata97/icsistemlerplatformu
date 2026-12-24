@@ -4,7 +4,7 @@ import { OturumYeterli } from '../auth/decorators/permissions.decorator';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import type { IsModulu } from './islerim.service';
 import { KutlamaService } from './kutlama.service';
-import { KutlamaDto, ProfilimDto } from './profile.dto';
+import { KutlamaDto, ProfilimDto, TebrikDto } from './profile.dto';
 import { ProfileService } from './profile.service';
 
 /** Kişinin kendi bilgileri. Kimlik oturumdan alınır; adreste kullanıcı kimliği bulunmaz. */
@@ -29,7 +29,7 @@ export class ProfileController {
     kutlamaGoruldu(@Request() req: any, @Body() dto: KutlamaDto) { return this.kutlamalar.goruldu(req.user, dto.anahtar); }
 
     @Post('kutlamalar/tebrik') @OturumYeterli()
-    tebrikEt(@Request() req: any, @Body() dto: KutlamaDto) { return this.kutlamalar.tebrikEt(req.user, dto.anahtar, dto.modul); }
+    tebrikEt(@Request() req: any, @Body() dto: TebrikDto) { return this.kutlamalar.tebrikEt(req.user, dto); }
 
     @Post('independence') @OturumYeterli()
     beyanVer(@Request() req: any, @Body() dto: BeyanOlusturDto) { return this.profil.beyanVer(req.user, dto); }

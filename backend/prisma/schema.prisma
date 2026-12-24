@@ -1362,20 +1362,15 @@ model AiDocument {
 // SQLite'ta pgvector çalışmadığı için vektörler JSON string olarak saklanır.
 // Cosine similarity hesaplaması uygulama seviyesinde yapılır.
 model DocumentChunk {
-  id         String      @id @default(cuid())
-  documentId String?
+  id         String  @id @default(cuid())
+  documentId String
+  chunkIndex Int // Belgedeki sırası
+  baslik     String? // "Madde 12"; maddesi olmayan metinde boş
   text       String
-  vector     String      // JSON serialized float array (384-dim for all-MiniLM-L6-v2)
-  source     String      // Kaynak dosya adı
-  chunkIndex Int         // Dosya içindeki sıra numarası
-  category   String?     // Mevzuat / Çalışma Kağıdı / Genel vb.
-  created_at DateTime    @default(now())
 
-  document AiDocument? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  document AiDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@index([documentId])
-  @@index([source])
-  @@index([category])
   @@map("document_chunk")
 }
 

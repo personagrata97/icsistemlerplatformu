@@ -3,7 +3,6 @@ import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditService } from './audit.service';
 import { PrismaService } from '../common/prisma.service';
-import { PharosService } from '../pharos/pharos.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { FindingService } from './finding.service';
@@ -69,7 +68,6 @@ describe('AuditService Core Logic & Controls', () => {
             providers: [
                 AuditService,
                 { provide: PrismaService, useValue: mockPrisma },
-                { provide: PharosService, useValue: mockAuditron },
                 { provide: AuditLogService, useValue: mockAuditLog },
                 { provide: AuditRiskService, useValue: mockAuditRisk },
                 { provide: FindingService, useValue: mockFinding },

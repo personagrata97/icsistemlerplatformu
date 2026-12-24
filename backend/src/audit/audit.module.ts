@@ -32,7 +32,6 @@ import { WorkpaperTemplateController } from './workpaper-template.controller';
 import { EthicsController } from './ethics.controller';
 import { EthicsService } from './ethics.service';
 import { EmailModule } from '../email/email.module';
-import { PharosModule } from '../pharos/pharos.module';
 import { FindingService } from './finding.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { AuditTeamService } from './audit-team.service';
@@ -59,7 +58,7 @@ import { CompanyDocumentController } from './company-document.controller';
 import { CompanyDocumentService } from './company-document.service';
 
 @Module({
-    imports: [EmailModule, PharosModule, NotificationModule, ControlModule, EkipModule, ImzaModule],
+    imports: [EmailModule, NotificationModule, ControlModule, EkipModule, ImzaModule],
     controllers: [
         DenetimBelgeleriController,
         RaporlarController,

@@ -1,42 +1,39 @@
 'use client';
 import Link from 'next/link';
-import { ArrowRight, LogOut } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import Button from '@/components/ui/Button';
-import Tooltip from '@/components/ui/Tooltip';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import KullaniciMenusu from '@/components/shared/KullaniciMenusu';
 import KutlamaPenceresi from '@/components/shared/kutlama/KutlamaPenceresi';
 import EmptyState from '@/components/ui/EmptyState';
-import { TERMS } from '@/lib/terminology';
 import { gorunenMenu, ModulKodu, MODULLER } from '@/lib/navigation';
-import ThemeToggle from '@/components/ui/ThemeToggle';
 import Logo from '@/components/ui/Logo';
 
-const KARTLAR: { modul: ModulKodu; aciklama: string; renk: { cerceve: string; simge: string; yazi: string } }[] = [
+const KARTLAR: { modul: ModulKodu; renk: { cerceve: string; simge: string; yazi: string } }[] = [
     {
-        modul: 'audit', aciklama: TERMS.auditModuleDescription,
+        modul: 'audit',
         renk: { cerceve: 'hover:border-[#009c45]', simge: 'bg-[#009c45]/10 text-[#009c45] group-hover:bg-[#009c45]', yazi: 'text-[#009c45]' },
     },
     {
-        modul: 'control', aciklama: TERMS.controlModuleDescription,
+        modul: 'control',
         renk: { cerceve: 'hover:border-blue-600', simge: 'bg-blue-50 text-blue-600 group-hover:bg-blue-600', yazi: 'text-blue-600' },
     },
     {
-        modul: 'risk', aciklama: TERMS.riskModuleDescription,
+        modul: 'risk',
         renk: { cerceve: 'hover:border-red-600', simge: 'bg-red-50 text-red-600 group-hover:bg-red-600', yazi: 'text-red-600' },
     },
     {
-        modul: 'sanction', aciklama: TERMS.sanctionModuleDescription,
+        modul: 'sanction',
         renk: { cerceve: 'hover:border-blue-700', simge: 'bg-blue-50 text-blue-700 group-hover:bg-blue-700', yazi: 'text-blue-700' },
     },
     {
-        modul: 'settings', aciklama: TERMS.adminModuleDescription,
+        modul: 'settings',
         renk: { cerceve: 'hover:border-slate-600', simge: 'bg-slate-100 text-slate-600 group-hover:bg-slate-600', yazi: 'text-slate-600' },
     },
 ];
 
 export default function Home() {
-    const { user, isLoading, logout, yetkili } = useAuth();
+    const { user, isLoading, yetkili } = useAuth();
 
     if (isLoading || !user) {
         return (
@@ -50,36 +47,13 @@ export default function Home() {
         .map(k => ({ ...k, simge: MODULLER[k.modul].simge, adres: gorunenMenu(k.modul, yetkili)[0]?.ogeler[0].href }))
         .filter(k => k.adres);
 
-    const handleLogout = () => {
-        logout();
-    };
-
     return (
         <div className="min-h-screen bg-slate-50/60 font-sans text-slate-800">
-            {/* Top Bar with Logout */}
-            <header className="h-[64px] bg-white border-b border-slate-200/80 pr-8 flex justify-between items-center shrink-0 shadow-xs">
+            <header className="h-[64px] bg-white border-b border-slate-200/80 pr-4 sm:pr-8 flex justify-between items-center shrink-0 shadow-xs">
                 <div className="w-[260px] flex items-center justify-center shrink-0">
                     <Logo />
                 </div>
-                <div className="flex items-center gap-4">
-                    <ThemeToggle />
-                    <div className="text-right hidden md:block">
-                        <div className="text-sm font-bold text-slate-900">{user?.displayName || user?.username}</div>
-                        <div className="text-xs text-slate-500 font-medium">{user.roleNames?.join(', ') || 'Rol verilmemiş'}</div>
-                    </div>
-                    <Tooltip content="Çıkış Yap">
-                        <Button
-                            type="button"
-                            variant="danger"
-                            size="sm"
-                            aria-label="Çıkış Yap"
-                            onClick={handleLogout}
-                            className="h-10 w-10 !p-0 ml-4 !text-red-600 hover:!text-red-700 !bg-red-50/60 hover:!bg-red-100/80 border border-red-200/60 rounded-xl !shadow-xs"
-                        >
-                            <LogOut size={20} />
-                        </Button>
-                    </Tooltip>
-                </div>
+                <KullaniciMenusu />
             </header>
             <KutlamaPenceresi />
 
@@ -93,7 +67,7 @@ export default function Home() {
 
                 {kartlar.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-fr">
-                        {kartlar.map(({ modul, aciklama, simge: Simge, adres, renk }) => (
+                        {kartlar.map(({ modul, simge: Simge, adres, renk }) => (
                             <Link
                                 key={modul}
                                 href={adres}
@@ -103,7 +77,7 @@ export default function Home() {
                                     <Simge size={28} />
                                 </div>
                                 <h2 className="text-xl font-bold text-slate-900 mb-2.5 tracking-tight">{MODULLER[modul].ad}</h2>
-                                <p className="text-slate-600 text-sm mb-5 leading-relaxed">{aciklama}</p>
+                                <p className="text-slate-600 text-sm mb-5 leading-relaxed">{MODULLER[modul].aciklama}</p>
                                 <span className={`inline-flex items-center font-bold group-hover:gap-2 transition-all text-sm mt-auto pt-3 ${renk.yazi}`}>
                                     Modülü Aç <ArrowRight size={18} className="ml-1" />
                                 </span>

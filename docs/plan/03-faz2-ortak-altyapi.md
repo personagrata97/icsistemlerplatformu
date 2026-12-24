@@ -253,6 +253,8 @@ Bu fazın amacı, modüllerin her birinde ayrı ayrı yazılmış aynı işleri 
 
 ## A-14 — Yapay zekâ yardımcısı (yerel dil modeli)
 
+> **24.12.2026 kararı:** Bu bölüm kaldırıldı. Yardımcının sohbet ve çözümleme uçları çalışmıyordu, ekran koda gömülü metinleri çözümleme sonucu gibi gösteriyordu. Yerine bulgu yazarken kurumun kendi belgelerinde arayan "Dayanak Bul" geldi (`backend/src/documents/dayanak.ts`); dil modeli gerektirmez.
+
 - **Öncelik:** ORTA
 - **Yer:** `backend/src/pharos/pharos.service.ts`, `pharos.controller.ts` (`enhance`, `analyze-finding`, `rag-context`, `chat`, `knowledge-base/*`), `frontend/lib/ai-service.ts`, `frontend/app/audit/findings/[id]/page.tsx` ("yapay zekâ önerileri"), bağımlılıklar `@langchain/*`, `langchain`, `@xenova/transformers`.
 - **Sorun:** Kurum içinde kurulacak bir dil modeli sunucusuna (Ollama) bağlanıyor; ortam değişkeni adı `AUDITRON_AI_URL` (eski ürün adı). Özelliğin açık/kapalı olduğu ayardan yönetilemiyor; sunucu yoksa ekran hata veriyor. `langchain` paketleri kullanılmıyorsa gereksiz.

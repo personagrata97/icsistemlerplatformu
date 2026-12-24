@@ -1,13 +1,15 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, HttpCode, HttpStatus, UseInterceptors, UploadedFile, Req, HttpException, Res, Logger } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { DocumentsService, CreateDocumentDto, DocumentCategory } from './documents.service';
+import { DayanakAramaDto } from './dayanak.dto';
+import { DayanakService } from './dayanak.service';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { buildContentDisposition } from '../common/file-disposition.util';
 
 @Controller('documents')
 export class DocumentsController {
     private readonly logger = new Logger(DocumentsController.name);
-    constructor(private readonly documentsService: DocumentsService) { }
+    constructor(private readonly documentsService: DocumentsService, private readonly dayanak: DayanakService) { }
 
     @Get()
     @RequirePermissions('DOCUMENT:VIEW')
@@ -33,7 +35,6 @@ export class DocumentsController {
             { id: 'TEMPLATES', label: 'Denetim Şablonları' },
             { id: 'IC_KONTROL_SABLON', label: 'Kontrol Şablonları' },
             { id: 'RISK_SABLON', label: 'Risk Şablonları' },
-            { id: 'AUDITRON', label: 'Auditron AI Dokümanları' },
         ];
     }
 
@@ -43,10 +44,11 @@ export class DocumentsController {
         return this.documentsService.search(query, category, req?.user);
     }
 
-    @Get('ai-search')
+    /** Aranan metin bulgu taslağı olduğu için adrese yazılmaz, gövdeyle gelir. */
+    @Post('dayanak') @HttpCode(HttpStatus.OK)
     @RequirePermissions('DOCUMENT:VIEW')
-    aiSearch(@Query('q') query: string) {
-        return this.documentsService.aiSearch(query);
+    dayanakAra(@Body() dto: DayanakAramaDto) {
+        return this.dayanak.ara(dto.metin);
     }
 
     @Get('preview/:id')

@@ -2,10 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { AlertCircle, FileCheck, FileText, History, MessageSquare, Sparkles } from 'lucide-react';
+import { AlertCircle, FileCheck, FileText, History, MessageSquare } from 'lucide-react';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
 import { useKayitBasligi } from '@/context/PageTitleContext';
-import BulguAnalizi from '@/components/audit/finding/BulguAnalizi';
 import BulguBirimSekmesi from '@/components/audit/finding/BulguBirimSekmesi';
 import BulguIcerigi, { BulguOnayNotlari } from '@/components/audit/finding/BulguIcerigi';
 import BulguIslemleri from '@/components/audit/finding/BulguIslemleri';
@@ -33,7 +32,6 @@ export default function FindingDetailPage() {
     const [bulgu, setBulgu] = useState<any>(null);
     const [yukleniyor, setYukleniyor] = useState(true);
     const [sekme, setSekme] = useUrlTab(['details', 'conciliation', 'evidences', 'history'] as const, 'details');
-    const [analizAcik, setAnalizAcik] = useState(false);
     const [duzenlenen, setDuzenlenen] = useState<any>(null);
 
     const yukle = useCallback(async () => {
@@ -111,22 +109,12 @@ export default function FindingDetailPage() {
                             ]}
                         />
                         <BulguIcerigi bulgu={bulgu} />
-                        <div className="flex justify-end">
-                            <Button variant="secondary" size="sm" leftIcon={<Sparkles size={14} />} onClick={() => setAnalizAcik(true)}>Mevzuat ve Risk Analizi</Button>
-                        </div>
                     </div>
                 )}
                 {sekme === 'conciliation' && <BulguBirimSekmesi bulgu={bulgu} denetim={denetim} onDegisti={yukle} />}
                 {sekme === 'evidences' && <FindingEvidenceTab findingId={id} />}
                 {sekme === 'history' && <HistoryTimeline logs={bulgu.history} emptyMessage="Bu bulguda henüz bir işlem yapılmamış." />}
             </div>
-
-            {analizAcik && (
-                <BulguAnalizi
-                    bulgu={bulgu} denetimTuru={denetim?.type} onClose={() => setAnalizAcik(false)}
-                    onUygula={bulguDuzenlenebilir(bulgu) ? (oneri) => { setAnalizAcik(false); setDuzenlenen({ ...bulgu, ...oneri }); } : undefined}
-                />
-            )}
             <CreateFindingModal
                 isOpen={!!duzenlenen} onClose={() => setDuzenlenen(null)} onSuccess={yukle}
                 editFindingId={duzenlenen?.id} initialFinding={duzenlenen}

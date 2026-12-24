@@ -8,10 +8,11 @@ import { useAuth } from '@/context/AuthContext';
 import { getPhotoUrl } from '@/lib/format-utils';
 import { kutlamaApi, type Kutlama, type KutlamaTuru } from '@/lib/kutlama-api';
 
-const METIN: Record<KutlamaTuru, { simge: LucideIcon; baslik: (k: Kutlama) => string; ileti: (k: Kutlama) => string }> = {
-    DOGUM_GUNU: { simge: Cake, baslik: () => 'Doğum gününüz kutlu olsun', ileti: () => 'Sağlıklı, mutlu ve başarılı bir yıl dileriz.' },
-    KIDEM: { simge: Award, baslik: k => `Kurumdaki ${k.yil}. yılınız kutlu olsun`, ileti: () => 'Emeğiniz ve katkılarınız için teşekkür ederiz.' },
-    TERFI: { simge: TrendingUp, baslik: () => 'Yeni göreviniz hayırlı olsun', ileti: k => `${k.unvan} olarak başarılarınızın devamını dileriz.` },
+/** Kutlama bir arkadaşın ağzından yazılır; ekranların kalanındaki "siz" dili burada kullanılmaz. */
+const METIN: Record<KutlamaTuru, { simge: LucideIcon; ust: string; baslik: (ad: string, k: Kutlama) => string; ileti: (k: Kutlama) => string }> = {
+    DOGUM_GUNU: { simge: Cake, ust: 'Mutlu Yıllar', baslik: ad => `İyi ki doğdun ${ad}!`, ileti: () => 'Gönlünden ne geçiyorsa bu yaşında olsun.' },
+    KIDEM: { simge: Award, ust: 'Nice Yıllara', baslik: (ad, k) => (k.yil === 1 ? `${ad}, bir yıl oldu bile!` : `${ad}, ${k.yil} yıl oldu bile!`), ileti: () => 'İyi ki birlikteyiz.' },
+    TERFI: { simge: TrendingUp, ust: 'Tebrikler', baslik: ad => `Hayırlı olsun ${ad}!`, ileti: k => `Yeni ünvanın ${k.unvan}. Yolun açık olsun.` },
 };
 const RENKLER = ['bg-emerald-400', 'bg-amber-400', 'bg-blue-400', 'bg-red-400'];
 /** Yerleri sabittir; her açılışta aynı düzen görünür. */
@@ -27,12 +28,13 @@ export default function KutlamaPenceresi() {
 
     const kutlama = sira[0];
     if (!user || !kutlama) return null;
-    const { simge: Simge, baslik, ileti } = METIN[kutlama.tur];
+    const { simge: Simge, ust, baslik, ileti } = METIN[kutlama.tur];
+    const ad = (user.displayName || '').trim().split(/\s+/).slice(0, -1).join(' ') || user.displayName || '';
     const foto = getPhotoUrl(user.photoUrl ?? undefined);
     const kapat = () => { kutlamaApi.goruldu(kutlama.anahtar).catch(() => undefined); setSira(s => s.slice(1)); };
 
     return (
-        <Modal key={kutlama.anahtar} isOpen onClose={kapat} title="Tebrikler" size="sm">
+        <Modal key={kutlama.anahtar} isOpen onClose={kapat} title={ust} size="sm">
             <div className="relative overflow-hidden px-2 py-4 text-center">
                 <div aria-hidden className="pointer-events-none absolute inset-0">
                     {PARCALAR.map((stil, i) => <span key={i} style={stil} className={`konfeti ${RENKLER[i % RENKLER.length]} ${i % 3 ? 'h-2.5 w-1.5 rounded-sm' : 'h-2 w-2 rounded-full'}`} />)}
@@ -44,8 +46,7 @@ export default function KutlamaPenceresi() {
                         </div>
                         {foto && <span className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-primary text-white"><Simge size={16} /></span>}
                     </div>
-                    <p className="mt-5 text-sm font-medium text-slate-500">{user.displayName}</p>
-                    <p className="mt-1 text-xl font-bold text-slate-900">{baslik(kutlama)}</p>
+                    <p className="mt-5 text-xl font-bold text-slate-900">{baslik(ad, kutlama)}</p>
                     <p className="mx-auto mt-2 max-w-xs text-sm text-slate-600">{ileti(kutlama)}</p>
                     <Button className="mt-6" onClick={kapat}>Teşekkürler</Button>
                 </div>

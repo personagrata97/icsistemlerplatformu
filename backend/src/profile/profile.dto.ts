@@ -12,5 +12,9 @@ export class ProfilimDto {
 }
 export class KutlamaDto {
     @Metin('Kutlama', { zorunlu: true, enFazla: 100 }) anahtar: string;
+}
+
+export class TebrikDto extends KutlamaDto {
+    @Metin('Mesaj', { zorunlu: true, enFazla: 300 }) mesaj: string;
     @Secenek('Modül', ['audit', 'control', 'risk', 'sanction', 'ethics', 'portal', 'settings']) modul?: string;
 }

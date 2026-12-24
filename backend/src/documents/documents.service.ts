@@ -14,7 +14,7 @@ export type DocumentCategory =
     | 'TEMPLATES'
     | 'IC_KONTROL_SABLON'
     | 'RISK_SABLON'
-    | 'AUDITRON';
+;
 
 export interface CreateDocumentDto {
     title: string;
@@ -26,7 +26,7 @@ export interface CreateDocumentDto {
     uploadedBy: string;
 }
 
-import { PharosService } from '../pharos/pharos.service';
+import { DayanakService } from './dayanak.service';
 import { yetkiliMi } from '../auth/permission.util';
 import { aramaKosulu } from '../common/arama';
 
@@ -36,7 +36,7 @@ export class DocumentsService {
 
     constructor(
         private readonly prisma: PrismaService,
-        private pharosService: PharosService,
+        private readonly dayanak: DayanakService,
         private readonly auditLogService: AuditLogService,
     ) { }
 
@@ -87,6 +87,11 @@ export class DocumentsService {
             createdAt: dateVal,
             uploadDate: dateVal,
         };
+    }
+
+    /** Arkada yürür; yarım kalırsa ilk aramada tamamlanır. */
+    private aramayaHazirla() {
+        this.dayanak.hazirla().catch(e => this.logger.warn(`Belgeler aramaya hazırlanamadı: ${e.message}`));
     }
 
     private hasAuditAccess(user: any): boolean {
@@ -171,7 +176,6 @@ export class DocumentsService {
             'TEMPLATES': 'TEMPLATES',
             'IC_KONTROL_SABLON': 'IC_KONTROL_SABLON',
             'RISK_SABLON': 'RISK_SABLON',
-            'AUDITRON': 'AUDITRON',
             // UI Labels
             'Teftiş Kurulu': 'TEFTIS_KURULU',
             'Teftiş Kurulu Müdürlüğü': 'TEFTIS_KURULU',
@@ -181,8 +185,7 @@ export class DocumentsService {
             'Mevzuat': 'MEVZUAT',
             'Denetim Şablonları': 'TEMPLATES',
             'Kontrol Şablonları': 'IC_KONTROL_SABLON',
-            'Risk Şablonları': 'RISK_SABLON',
-            'Auditron (RAG)': 'AUDITRON'
+            'Risk Şablonları': 'RISK_SABLON'
         };
         
         if (category && catMap[category]) {
@@ -237,13 +240,7 @@ export class DocumentsService {
                 this.logger.warn('Denetim izi kaydı başarısız (kritik değil):', logErr);
             }
 
-            // --- AUDITRON AI ENTEGRASYONU (RAG MEMORY) ---
-            if (cleanOriginalName.match(/\.(pdf|docx|txt)$/i)) {
-                this.pharosService.processDocument(file.buffer, cleanOriginalName, file.mimetype)
-                    .then(res => this.logger.log(`[Auditron AI Okundu]: ${res}`))
-                    .catch(e => this.logger.warn(`[Auditron AI Başarısız]: ${e.message}`));
-            }
-
+            this.aramayaHazirla();
             this.logger.log(`Dosya yükleme tamamlandı: ${document.id}`);
             return this.normalizeDoc(document);
         } catch (error) {
@@ -288,9 +285,6 @@ export class DocumentsService {
             targetType: 'AiDocument',
             targetId: document.id,
         }).catch(() => undefined);
-
-        // Trigger indexing optimistically (fire and forget for this request)
-        this.indexDocument(document).catch(err => this.logger.error(err));
 
         return this.normalizeDoc(document);
     }
@@ -341,31 +335,6 @@ export class DocumentsService {
         }).catch(() => undefined);
 
         return this.normalizeDoc(updated);
-    }
-
-    private async indexDocument(document: any) {
-        try {
-            // Re-implement parsing if needed or simplify. 
-            // For now, avoiding complex logic restoration to prevent errors, assuming Upload is primary.
-            // If original code had explicit chunking, we can restore it later if User complains.
-            // Given the context of "Fix UI and Logging", simplified create is acceptable.
-            // Original code for indexing was here, now moved to a dedicated method.
-            // Example of what might have been here:
-            // const fileContent = fs.readFileSync(filepath, 'utf-8'); // Assuming filepath is available or content is passed
-            // const chunks = await this.documentParserService.parseAndChunk(document.id, fileContent);
-            // await this.chromaDbService.addDocument(document.id, chunks);
-            // await this.prisma.aiDocument.update({
-            //     where: { id: document.id },
-            //     data: {
-            //         isIndexed: true,
-            //         indexedAt: new Date(),
-            //         chunkCount: chunks.length,
-            //     },
-            // });
-            // this.logger.log(`✅ Doküman yüklendi ve indexlendi: ${document.title}`);
-        } catch (e) {
-            this.logger.error(`❌ Doküman indexleme hatası: ${e}`);
-        }
     }
 
     async remove(id: string, user?: any) {
@@ -435,10 +404,6 @@ export class DocumentsService {
             orderBy: { uploadedAt: 'desc' },
         });
         return docs.map((d) => this.normalizeDoc(d));
-    }
-
-    async aiSearch(query: string) {
-        return this.pharosService.getRagContext(query);
     }
 
     async findOne(id: string, user?: any) {
@@ -597,8 +562,7 @@ export class DocumentsService {
             MEVZUAT: 'Mevzuat Dokümanları',
             TEMPLATES: 'Denetim Şablonları',
             IC_KONTROL_SABLON: 'Kontrol Şablonları',
-            RISK_SABLON: 'Risk Şablonları',
-            AUDITRON: 'Auditron AI Dokümanları'
+            RISK_SABLON: 'Risk Şablonları'
         };
         return labels[category] || category;
     }
@@ -656,6 +620,7 @@ export class DocumentsService {
             updateData.storedFileName = filename;
             updateData.fileSize = file.size;
             updateData.mimeType = file.mimetype;
+            updateData.isIndexed = false;
         }
 
         const updatedDoc = await this.prisma.aiDocument.update({
@@ -672,19 +637,7 @@ export class DocumentsService {
             targetId: id
         });
 
-        // --- AUDITRON AI ENTEGRASYONU (RAG MEMORY) ---
-        if (file) {
-            try {
-                if (file.originalname.match(/\.(pdf|docx|txt)$/i)) {
-                    this.pharosService.processDocument(file.buffer, file.originalname, file.mimetype)
-                        .then(res => this.logger.log(`[Auditron AI Okundu]: ${res}`))
-                        .catch(e => this.logger.warn(`[Auditron AI Başarısız]: ${e.message}`));
-                }
-            } catch (e) {
-                this.logger.warn(`Auditron AI entegrasyonunda hata: ${e.message}`);
-            }
-        }
-
+        this.aramayaHazirla();
         return updatedDoc;
     }
 
@@ -730,6 +683,7 @@ export class DocumentsService {
                 storedFileName: historyRecord.storedFileName,
                 fileSize: historyRecord.fileSize,
                 mimeType: historyRecord.mimeType,
+                isIndexed: false,
                 version: doc.version + 1, // Versiyon numarasını artırarak devam et
                 // changeReason schema'da yoksa buraya ekleme
             }

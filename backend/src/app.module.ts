@@ -16,7 +16,6 @@ import { RiskEngineModule } from './risk-engine/risk-engine.module';
 import { AlertSystemModule } from './alert-system/alert-system.module';
 import { EkipModule } from './ekip/ekip.module';
 import { AuditModule } from './audit/audit.module';
-import { PharosModule } from './pharos/pharos.module';
 import { ControlModule } from './control/control.module';
 import { SanctionModule } from './sanction/sanction.module';
 import { AuthModule } from './auth/auth.module';
@@ -45,7 +44,6 @@ import { HealthController } from './health.controller';
         AlertSystemModule,
         EkipModule,
         AuditModule,
-        PharosModule,
         ControlModule,
         SanctionModule,
         AuthModule,

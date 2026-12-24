@@ -68,7 +68,6 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     UserCertificate: h('Personel sertifikası', 'audit'),
     // Bilgi bankası bütün modüllerde ortaktır
     AiDocument: h('Bilgi bankası belgesi', 'audit', 'control', 'risk', 'sanction'),
-    Assistant: h('Mevzuat asistanı', 'settings'),
     // İç kontrol
     ControlItem: h('Kontrol', 'control'),
     ControlTest: h('Kontrol testi', 'control'),

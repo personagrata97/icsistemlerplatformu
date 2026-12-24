@@ -4,7 +4,7 @@
  */
 export const YETKI_KATALOGU = {
     AUDIT: {
-        ad: 'Teftiş',
+        ad: 'Teftiş Kurulu',
         yetkiler: {
             VIEW: 'Teftiş kayıtlarını görüntüleme',
             CONFIDENTIAL_VIEW: 'Gizli denetim ve bulguları görüntüleme',
@@ -34,7 +34,7 @@ export const YETKI_KATALOGU = {
         },
     },
     CONTROL: {
-        ad: 'İç Kontrol',
+        ad: 'İç Kontrol ve Uyum',
         yetkiler: {
             VIEW: 'İç kontrol kayıtlarını görüntüleme',
             CREATE: 'Kontrol ve eksiklik oluşturma',
@@ -161,7 +161,7 @@ export const HAZIR_ROLLER: RolTanimi[] = [
     },
     {
         kod: ROL.TEFTIS_MUDURU, ad: 'Teftiş Kurulu Müdürü', kapsam: 'ALL', eskiKodlar: ['AUDIT_ADMIN', 'AUDIT_MANAGER', 'KURUL_BASKANI', 'TEFTIS_KURULU_BASKANI'],
-        aciklama: 'Teftiş modülünün ve etik hattın bütün işlemlerini yapar.',
+        aciklama: 'Teftiş Kurulu modülünün ve etik hattın bütün işlemlerini yapar.',
         yetkiler: [...modulun('AUDIT'), ...modulun('ETHICS'), ...modulun('DOCUMENT')],
     },
     {

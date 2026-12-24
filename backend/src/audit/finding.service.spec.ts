@@ -5,7 +5,6 @@ import { FindingService } from './finding.service';
 import { KanitService } from '../common/kanit/kanit.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { PrismaService } from '../common/prisma.service';
-import { PharosService } from '../pharos/pharos.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { EmailService } from '../email/email.service';
@@ -68,7 +67,6 @@ describe('FindingService', () => {
             providers: [
                 FindingService,
                 { provide: PrismaService, useValue: mockPrisma },
-                { provide: PharosService, useValue: mockAuditron },
                 { provide: AuditLogService, useValue: mockAuditLog },
                 { provide: AuditRiskService, useValue: mockAuditRisk },
                 { provide: EmailService, useValue: mockEmail },

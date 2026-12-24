@@ -17,7 +17,6 @@ import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import TableActions from '@/components/ui/TableActions';
 import PersonCell from '@/components/ui/PersonCell';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { controlApi } from '@/lib/control-api';
@@ -85,7 +84,7 @@ function ControlConciliationPageContent() {
         setSubmitting(true);
         try {
             await controlApi.sendToConciliation(id);
-            showToast(`${MODULE_TERMS.control.tespitAdi} mutabakat için sorumlu birime gönderildi.`, 'success');
+            showToast('Kontrol eksikliği mutabakat için sorumlu birime gönderildi.', 'success');
             setShowDetailModal(false);
             await loadDeficiencies();
         } catch (error) {
@@ -140,7 +139,7 @@ function ControlConciliationPageContent() {
         setSubmitting(true);
         try {
             await controlApi.officiallyNotify(id);
-            showToast(`${MODULE_TERMS.control.tespitAdi} resmen tebliğ edildi. Aksiyon takibi başladı.`, 'success');
+            showToast('Kontrol eksikliği tebliğ edildi, aksiyon takibi başladı.', 'success');
             setShowDetailModal(false);
             await loadDeficiencies();
         } catch (error) {
@@ -220,7 +219,7 @@ function ControlConciliationPageContent() {
     const columns: Column<any>[] = [
         {
             key: 'code',
-            header: `${MODULE_TERMS.control.tespitAdi} Kodu & Tanım`,
+            header: 'Eksiklik',
             render: (row: any) => (
                 <div className="space-y-1">
                     <div className="flex items-center gap-2">

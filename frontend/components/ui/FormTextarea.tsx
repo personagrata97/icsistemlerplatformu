@@ -11,6 +11,8 @@ export interface FormTextareaProps extends TextareaHTMLAttributes<HTMLTextAreaEl
     readOnlyView?: boolean;
     fullWidth?: boolean;
     textareaClassName?: string;
+    /** Etiketin sağında duran düğme */
+    labelAction?: React.ReactNode;
 }
 
 const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
@@ -19,6 +21,7 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
             className,
             textareaClassName,
             label,
+            labelAction,
             error,
             fullWidth = true,
             helperText,
@@ -37,7 +40,10 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
         return (
             <div className={clsx('flex flex-col', fullWidth ? 'w-full' : '', wrapperClass)}>
                 {label && (
-                    <FieldLabel htmlFor={textareaId} label={label} required={required} error={!!error} />
+                    <div className="flex items-start justify-between gap-3">
+                        <FieldLabel htmlFor={textareaId} label={label} required={required} error={!!error} />
+                        {labelAction}
+                    </div>
                 )}
 
                 <div className="relative w-full">

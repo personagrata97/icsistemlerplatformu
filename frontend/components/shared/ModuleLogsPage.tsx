@@ -1,5 +1,6 @@
 'use client';
 
+import { MODULLER, type ModulKodu } from '@/lib/navigation';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle, Clock, Database, ShieldAlert, ShieldCheck } from 'lucide-react';
@@ -49,7 +50,7 @@ function AyniIslem({ modul, kayit, onSec }: { modul: KayitModulu; kayit: IslemKa
     );
 }
 
-export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModulu; modulAdi: string }) {
+export default function ModuleLogsPage({ module }: { module: KayitModulu }) {
     const { showToast } = useToast();
     const [secilen, setSecilen] = useState<IslemKaydi | null>(null);
     const [butunluk, setButunluk] = useState<ButunlukSonucu | null>(null);
@@ -113,7 +114,7 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
                 'Değişiklikler': k.changes.map((d) => (d.once !== undefined ? `${d.alan}: ${d.once} → ${d.sonra}` : `${d.alan}: ${d.sonra}`)).join('\n') || '-',
                 'IP Adresi': k.ipAddress || '-',
                 'Cihaz': k.device || '-',
-            })), `${modulAdi} İşlem Kayıtları`, 'İşlem Kayıtları');
+            })), `${MODULLER[module as ModulKodu].ad} İşlem Kayıtları`, 'İşlem Kayıtları');
             showToast(veri.total > AZAMI_AKTARIM
                 ? `İlk ${AZAMI_AKTARIM.toLocaleString('tr-TR')} kayıt aktarıldı. Tamamı için tarih aralığını daraltın.`
                 : `${kayitlar.length.toLocaleString('tr-TR')} kayıt Excel'e aktarıldı.`, veri.total > AZAMI_AKTARIM ? 'warning' : 'success');

@@ -1,4 +1,4 @@
-import { ayGunGecerli, kutlamalari } from './kutlama';
+import { ayGunGecerli, ekipCumlesi, iyelik, kutlamalari } from './kutlama';
 import { KutlamaService } from './kutlama.service';
 
 const g = (s: string) => new Date(`${s}T09:00:00`);
@@ -32,6 +32,16 @@ describe('Kutlamalar', () => {
         expect(['02-29', '12-31', '02-30', '13-01', '00-10', '1-1'].map(ayGunGecerli)).toEqual([true, true, false, false, false, false]);
     });
 
+    it('ekibe yazılan cümle ada ve güne göre kurulur', () => {
+        expect(['Elif Kılıç', 'Ayşe', 'Selim Kaya', 'Burak Şahin', 'Umut Koç', 'Ali Gül', 'Ece Ülkü', 'Cem Doğu'].map(iyelik)).toEqual(["Elif Kılıç'ın", "Ayşe'nin", "Selim Kaya'nın", "Burak Şahin'in", "Umut Koç'un", "Ali Gül'ün", "Ece Ülkü'nün", "Cem Doğu'nun"]);
+        const c = (k: object, gun: string) => ekipCumlesi({ anahtar: 'a', gun: '2026-12-22', ...k } as any, 'Selim Kaya', g(gun));
+        expect(c({ tur: 'DOGUM_GUNU' }, '2026-12-22')).toBe("Bugün Selim Kaya'nın doğum günü");
+        expect(c({ tur: 'DOGUM_GUNU' }, '2026-12-23')).toBe("Dün Selim Kaya'nın doğum günüydü");
+        expect(c({ tur: 'DOGUM_GUNU' }, '2026-12-24')).toBe("Salı günü Selim Kaya'nın doğum günüydü");
+        expect(c({ tur: 'KIDEM', yil: 5 }, '2026-12-22')).toBe('Selim Kaya bugün kurumda 5. yılını doldurdu');
+        expect(c({ tur: 'TERFI', unvan: 'Başmüfettiş' }, '2026-12-24')).toBe('Selim Kaya terfi etti, yeni ünvanı Başmüfettiş');
+    });
+
     describe('servis', () => {
         const bugun = new Date(), ayGun = `${String(bugun.getMonth() + 1).padStart(2, '0')}-${String(bugun.getDate()).padStart(2, '0')}`;
         const kur = (kayitli: string[] = []) => {
@@ -53,10 +63,10 @@ describe('Kutlamalar', () => {
         });
         it('tebrik bir kez gider; listede olmayan kişiye gitmez', async () => {
             const { servis, bildirim } = kur();
-            await servis.tebrikEt({ id: 'ben', displayName: 'Mert' }, anahtar('o'));
-            expect(bildirim.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 'o' }));
-            await expect(servis.tebrikEt({ id: 'ben' }, 'DOGUM-baska-2026')).rejects.toThrow('listede değil');
-            await expect(kur([anahtar('o')]).servis.tebrikEt({ id: 'ben' }, anahtar('o'))).rejects.toThrow('daha önce');
+            await servis.tebrikEt({ id: 'ben', displayName: 'Mert' }, { anahtar: anahtar('o'), mesaj: ' İyi ki varsın ' });
+            expect(bildirim.create).toHaveBeenCalledWith(expect.objectContaining({ userId: 'o', title: 'Mert sizi kutladı', description: 'İyi ki varsın' }));
+            await expect(servis.tebrikEt({ id: 'ben' }, { anahtar: 'DOGUM-baska-2026', mesaj: 'x' })).rejects.toThrow('listede değil');
+            await expect(kur([anahtar('o')]).servis.tebrikEt({ id: 'ben' }, { anahtar: anahtar('o'), mesaj: 'x' })).rejects.toThrow('daha önce');
         });
     });
 });

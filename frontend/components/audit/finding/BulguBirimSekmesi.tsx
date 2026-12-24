@@ -168,7 +168,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
                         <ul className="divide-y divide-slate-100">
                             {mesajlar.map(m => (
                                 <li key={m.id} className="py-3 first:pt-0 last:pb-0">
-                                    <p className="text-xs text-slate-500">{m.senderName} ({m.senderRole === 'Auditor' ? 'Teftiş' : 'Birim'}) · {formatDateTime(m.created_at)}</p>
+                                    <p className="text-xs text-slate-500">{m.senderName} ({m.senderRole === 'Auditor' ? 'Teftiş Kurulu' : 'Birim'}) · {formatDateTime(m.created_at)}</p>
                                     <p className="text-sm text-slate-800 whitespace-pre-line mt-0.5">{m.message}</p>
                                 </li>
                             ))}

@@ -31,6 +31,8 @@ export interface MenuOgesi extends SayfaTanimi {
 export interface MenuGrubu { ad: string; ogeler: MenuOgesi[] }
 export interface ModulTanimi {
     ad: string;
+    /** Modül seçme ekranındaki kartta yazar */
+    aciklama?: string;
     simge: LucideIcon;
     /** Modülün sayfalarında, ayrıca yetki belirtilmedikçe aranan yetki */
     yetki: YetkiKodu[];
@@ -70,7 +72,8 @@ const ekipSayfalari = (kok: string, { matris = true, sure, beyan }: { /** Yetkin
 
 export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     audit: {
-        ad: 'Teftiş',
+        ad: 'Teftiş Kurulu',
+        aciklama: 'Yıllık planı ve denetimleri yürütün, bulguları birimlerle paylaşın, aksiyonları izleyin.',
         simge: FileSearch,
         yetki: ['AUDIT:VIEW'],
         digerSayfalar: {
@@ -92,7 +95,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         menu: [
             ortak('audit', 'Denetimler, bulgular ve bekleyen işler', 'Görevleriniz, bulgularınız, izinleriniz ve özgeçmişiniz', [
                 { href: '/audit/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Kararınızı bekleyen işler ve ekibin iş yükü', yetki: ['AUDIT:EXECUTIVE_VIEW'] },
-                { href: '/audit/staff', ad: 'Denetim Ekibi', simge: Users, aciklama: EKIP_ACIKLAMASI, yetki: DENETIM_EKIBI },
+                { href: '/audit/staff', ad: 'Ekip', simge: Users, aciklama: EKIP_ACIKLAMASI, yetki: DENETIM_EKIBI },
             ], ['AUDIT:VIEW', ...ETIK]),
             {
                 ad: 'Planlama',
@@ -126,7 +129,8 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         ],
     },
     control: {
-        ad: 'İç Kontrol',
+        ad: 'İç Kontrol ve Uyum',
+        aciklama: 'Kontrolleri tanımlayın ve test edin, eksiklikleri ve aksiyonları izleyin.',
         simge: SlidersHorizontal,
         yetki: ['CONTROL:VIEW'],
         digerSayfalar: {
@@ -139,7 +143,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         menu: [
             ortak('control', 'Kontroller, testler ve açık eksiklikler', 'Görevleriniz, testleriniz, izinleriniz ve özgeçmişiniz', [
                 { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Ekibin izinleri ve birimlerin kontrol sonuçları', yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
-                { href: '/control/staff', ad: 'İç Kontrol Ekibi', simge: Users, aciklama: EKIP_ACIKLAMASI },
+                { href: '/control/staff', ad: 'Ekip', simge: Users, aciklama: EKIP_ACIKLAMASI },
             ]),
             {
                 ad: 'Kontrol İşlemleri',
@@ -161,6 +165,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     risk: {
         ad: 'Risk Yönetimi',
+        aciklama: 'Likidite, öz kaynak ve portföy limitlerini izleyin, senaryo çalıştırın.',
         simge: Shield,
         yetki: ['RISK:VIEW'],
         digerSayfalar: {
@@ -172,7 +177,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         },
         menu: [
             ortak('risk', 'Risk göstergeleri, limitler ve açık uyarılar', 'Uyarılarınız, aksiyonlarınız, izinleriniz ve özgeçmişiniz', [
-                { href: '/risk/staff', ad: 'Risk Ekibi', simge: Users, aciklama: EKIP_ACIKLAMASI },
+                { href: '/risk/staff', ad: 'Ekip', simge: Users, aciklama: EKIP_ACIKLAMASI },
             ]),
             {
                 ad: 'Risk İzleme',
@@ -193,6 +198,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     sanction: {
         ad: 'MASAK Uyum',
+        aciklama: 'Müşterileri yaptırım listelerinde tarayın, şüpheli işlemleri inceleyin.',
         simge: ScanLine,
         yetki: ['SANCTION:VIEW'],
         digerSayfalar: {
@@ -207,7 +213,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         },
         menu: [
             ortak('sanction', 'Eşleşmeler, bekleyen kayıtlar ve listelerin durumu', 'Görevleriniz, izinleriniz, eğitimleriniz ve özgeçmişiniz', [
-                { href: '/sanction/staff', ad: 'Uyum Ekibi', simge: Users, aciklama: EKIP_ACIKLAMASI },
+                { href: '/sanction/staff', ad: 'Ekip', simge: Users, aciklama: EKIP_ACIKLAMASI },
             ]),
             {
                 ad: 'Tarama İşlemleri',
@@ -229,6 +235,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     settings: {
         ad: 'Ayarlar',
+        aciklama: 'Kullanıcıları, rolleri, organizasyonu ve kurum parametrelerini yönetin.',
         simge: Settings,
         yetki: ['ADMIN:PARAM_EDIT'],
         digerSayfalar: { '/settings/logs': islemKayitlari('ADMIN:LOG_VIEW') },

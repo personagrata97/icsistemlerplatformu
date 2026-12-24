@@ -1,7 +1,6 @@
 import { Injectable, ForbiddenException, BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
 import { PrismaService } from '../common/prisma.service';
-import { PharosService } from '../pharos/pharos.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { EmailService } from '../email/email.service';
@@ -58,7 +57,6 @@ export class FindingService {
 
     constructor(
         private prisma: PrismaService,
-        private pharosService: PharosService,
         private auditLogService: AuditLogService,
         private auditRiskService: AuditRiskService,
         private emailService: EmailService,
@@ -355,14 +353,8 @@ export class FindingService {
 
     /** Bulgu kanıtı: dosya sunucuya, kaydı ortak kanıt tablosuna yazılır. */
     async uploadEvidence(findingId: string, file: any, bilgi: KanitBilgisiDto, user: any) {
-        const bulgu = await this.gorulebilirOlmali(findingId, user);
+        await this.gorulebilirOlmali(findingId, user);
         const kanit = await this.kanitServisi.ekle('BULGU', findingId, file, bilgi, user);
-        const ad = yuklenenDosyaAdi(file);
-        // Gizli bulgunun belgesi danışma belleğine alınmaz; oradaki içerik bütün müfettişlere açıktır.
-        if (!bulgu.isConfidential && /\.(pdf|docx|txt)$/i.test(ad)) {
-            this.pharosService.processDocument(file.buffer, ad, file.mimetype)
-                .catch(e => this.logger.warn(`Kanıt belgesi belleğe alınamadı: ${e.message}`));
-        }
         await this.auditLogService.createLog({ action: 'Kanıt eklendi', details: `"${kanit.ad}" kanıtı eklendi.`, targetType: 'Finding', targetId: findingId });
         return kanit;
     }

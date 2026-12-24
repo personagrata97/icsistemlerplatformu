@@ -941,23 +941,6 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    // AI
-    analyzeFinding: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/pharos/analyze-finding`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-
-    chat: async (message: string, history: any[] = []) => {
-        const res = await istek(`${API_BASE_URL}/pharos/chat`, {
-            method: 'POST',
-            body: JSON.stringify({ message, history })
-        } as any);
-        return handleResponse(res);
-    },
-
     // ==================== QUALITY ASSURANCE ====================
 
     // Metrics
