@@ -6,6 +6,7 @@ const YANLISLAR: [string, RegExp][] = [
     ['ünvan', /(?<!\w)Unvan(?!\w*[:=(])|(?<![\w.])unvan(?=ı|lar(ı|dan|a)\b)/],
     ['AŞ', /A\.\s?Ş\./],
     ['teşkilat', /teşkilat/i],
+    ['belgeler sistemde imzalanır, "İmza ve Tarih" yeri açılmaz', /İmza (ve|\/) ?Tarih/i],
 ];
 /** Yanlış yazımı bilerek tanıyan yerler: eski dosyaların sütun adları, dış listelerdeki ünvan kısaltmaları */
 const IZINLI = /esAdlar|yazim\.spec|governance-config\.service\.spec|sanction\.service\.spec/;

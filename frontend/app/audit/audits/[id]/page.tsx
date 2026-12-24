@@ -3,7 +3,7 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, Upload, History as HistoryIcon, Paperclip, Activity } from 'lucide-react';
+import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, History as HistoryIcon, Paperclip, Activity } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
 import { getAuditCode } from '@/lib/audit-utils';
@@ -281,12 +281,12 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             await auditApi.uploadWorkpaper(id, finalReportFile, 'Nihai Rapor');
 
             gecmisiYenile();
-            showToast('İmzalı rapor başarıyla yüklendi', 'success');
+            showToast('İmzalı rapor yüklendi.', 'success');
             setShowUploadFinalModal(false);
             setFinalReportFile(null);
             loadData();
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'Rapor yüklenirken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'İmzalı rapor yüklenemedi.'), 'error');
         }
     };
 
@@ -674,23 +674,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowUploadFinalModal(false)} onSubmit={() => handleUploadFinalReport()} submitText="Yükle" disabled={!finalReportFile} />}
             >
-                <div className="flex flex-col items-center gap-6 text-center">
-                    <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center text-primary mb-2 shadow-inner">
-                        <Upload size={36} />
-                    </div>
-                    <div className="w-full">
-                        <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-                            Islak imzalı veya e-imzalı nihai denetim raporunu sisteme yükleyin. 
-                            Bu dosya <span className="font-bold text-slate-900">"Nihai Rapor"</span> olarak işaretlenecektir.
-                        </p>
-                        <FileUpload 
-                            multiple={false}
-                            accept=".pdf"
-                            onFileSelect={(files) => setFinalReportFile(files?.[0] || null)}
-                            description="İmzalı PDF raporunu buraya bırakın"
-                        />
-                    </div>
-                </div>
+                <FileUpload label="İmzalı Rapor (PDF)" multiple={false} accept=".pdf" onFileSelect={(files) => setFinalReportFile(files?.[0] || null)} />
             </Modal>
 
             {/* Edit Audit Modal */}

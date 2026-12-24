@@ -126,3 +126,10 @@ Bütün fazlar bittikten sonra sistem aşağıdaki her gözle baştan ayrı ayr�
 | Risk yöneticisi | Veri doğruluğu, limit, uyarı, senaryo, rapor; elle hesapla karşılaştırma |
 
 Kalan her risk nedeni ve önlemiyle teslim belgesine yazılır; gizlenen eksik kalmaz.
+
+### Sızma testi ve rakip ölçütü (kullanıcı kararı, 24.12.2026)
+
+- Sistem teslime hazır olunca sızma testi platformun kendi deneme kurulumunda yapılır: oturum, yetki atlama, başka kaydın numarasıyla erişim, enjeksiyon, dosya yükleme, istek sahteciliği, hız sınırı, etik kanalının dış yüzü, sunucu ayarları. Bulunan her açık kapatılır ve test yinelenir.
+- Rakip karşılaştırması her modül için ayrı yapılır; Teftiş karşılaştırmasında Ideagen Internal Audit (eski adıyla Pentana) da yer alır. Ölçü denk olmak değil, önde olmaktır. "Öndeyiz" denen her madde ekranda gösterilir.
+- Boş veritabanından, yalnızca ekranlar kullanılarak bir şirket kurulur; bulgu tebliği ve açılış toplantısı baştan sona denenir.
+- Her menü, sayfa ve düğme için sorulur: Kim kullanır, neden burada, aynısı başka yerde var mı?

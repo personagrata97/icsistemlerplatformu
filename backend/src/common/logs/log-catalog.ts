@@ -133,6 +133,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'AuditLog', 'Notification', 'UserSession', 'EthicsIpLog',
     'DocumentHistory', 'AuditWorkpaperHistory',
     'DocumentChunk', 'GunlukRiskOzet',
+    'SignedDocument', 'DocumentSignature', // imza işlemleri belgenin ait olduğu kaydın geçmişine yazılır (ImzaService)
     'UserLeave', // izin türü sağlık bilgisi olabilir; IzinService yalnızca kişiyi ve tarihi yazar
     'Musteri', 'Sozlesme', 'OdemeHareketi', 'Teslimat',
     'SanctionScreening', 'SanctionScanResult', 'SanctionEntity', 'SanctionListUpdate', 'Evidence',

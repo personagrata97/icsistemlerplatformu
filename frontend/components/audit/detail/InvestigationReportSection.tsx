@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Download, FileText, Plus, Save, ShieldAlert, Users } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import RaporImzalari from '@/components/audit/detail/RaporImzalari';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
@@ -74,6 +75,7 @@ export default function InvestigationReportSection({ duzenlenebilir, auditId, au
 
     return (
         <div className="space-y-6">
+            <RaporImzalari denetim={auditData} onIndir={() => belgeIndir.sorusturma(auditId, 'pdf')} />
             <SectionCard
                 title="Olay Bilgileri" icon={<ShieldAlert size={16} />}
                 actions={<>

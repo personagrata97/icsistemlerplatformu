@@ -134,7 +134,7 @@ describe('denetim akışı servisi', () => {
             notification: { createMany: jest.fn() },
         };
         prisma.$transaction = (is: any) => is(prisma);
-        servis = new AuditWorkflowService(prisma, { createLog: jest.fn() } as any);
+        servis = new AuditWorkflowService(prisma, { createLog: jest.fn() } as any, { imzayaAc: jest.fn().mockResolvedValue(null) } as any, { gecersizKil: jest.fn() } as any);
     });
 
     it('başlatınca başlangıç tarihi yazılır; eksik beyan engeller', async () => {

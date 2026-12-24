@@ -16,6 +16,7 @@ import * as fs from 'fs';
 
 jest.mock('fs');
 jest.mock('bcrypt', () => ({
+    hashSync: jest.fn(),
     compare: jest.fn(),
     hash: jest.fn(),
 }));

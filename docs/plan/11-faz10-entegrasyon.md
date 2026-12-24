@@ -61,5 +61,18 @@
 - **Saklama:** Çıkan metin asıl belgeyle aynı yetkiye ve saklama süresine bağlıdır.
 - **Kabul ölçütü:** Düz, eğik, soluk ve telefonla çekilmiş örneklerde alan doğruluğu ölçülür ve kılavuza yazılır. Yanlış okunan TCKN onaya geçemez.
 
+## D-06 — Bilanço ve likidite verisinin mizandan alınması
+
+- **Öncelik:** YÜKSEK
+- **Durum:** Planlandı
+- **Sorun:** Risk modülünde bilanço ve likidite kalemleri elle giriliyor. Elle giriş hem yavaş hem hataya açık; ekrandaki oranların kaynağı izlenemiyor.
+- **Yapılacak:**
+  1. Muhasebe sisteminin günlük mizanı veritabanı bağlantısıyla (D-02) kendiliğinden okunur. Bağlantı yokken aynı sütunlu Excel dosyası yüklenir.
+  2. "Hesap Eşleştirme" ekranı: hangi hesap kodu ya da kod aralığı hangi bilanço ve likidite kalemine yazılır. Eşleştirme sürümlüdür, ikinci kişinin onayıyla yürürlüğe girer.
+  3. Kontroller: borç ve alacak toplamı eşittir, aktif ile pasif denktir, bakiyesi olan hiçbir hesap eşleşmemiş kalmaz. Kontrolden geçmeyen gün hesaba girmez, sorumluya bildirim gider.
+  4. Elle giriş yalnızca düzeltme için kalır; gerekçe ve ikinci kişinin onayı aranır.
+  5. Oranların ayrıntısında değerin hangi günün mizanından ve hangi hesaplardan geldiği görünür.
+- **Kabul ölçütü:** Örnek mizandan hesaplanan bütün oranlar elle yapılan hesapla kuruşu kuruşuna aynıdır.
+
 ## Sıra
 D-01 → D-03 (dosyayla) → M-02, M-03 → D-02 → D-05 → D-04.

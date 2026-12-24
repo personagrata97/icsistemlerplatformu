@@ -1736,6 +1736,43 @@ model EthicsIpLog {
 }
 
 /// Hazırlanmış dönem raporu ya da bilgi notu; dosyası hazırlandığı günkü haliyle saklanır
+/// İmzaya açılan belgenin dondurulmuş içeriği
+model SignedDocument {
+  id         String              @id @default(cuid())
+  kaynak     String // Belgenin çıktığı kayıt türü: Audit, GeneratedReport, AiDocument
+  kaynakId   String
+  ad         String
+  icerik     String // Belgenin bölümleri (JSON): src/common/belge/belge-kaydi.ts
+  ozet       String // İçeriğin SHA-256 özeti
+  yontem     String // SISTEM, DISARIDA
+  durum      String // İmza Bekliyor, İmzalandı, Geçersiz
+  created_at DateTime            @default(now())
+  updated_at DateTime            @updatedAt
+  imzalar    DocumentSignature[]
+
+  @@index([kaynak, kaynakId])
+  @@index([durum])
+  @@map("signed_document")
+}
+
+model DocumentSignature {
+  id               String         @id @default(cuid())
+  belgeId          String
+  belge            SignedDocument @relation(fields: [belgeId], references: [id], onDelete: Cascade)
+  no               Int
+  sira             Int            @default(1) // Küçük sıra önce imzalar
+  userId           String? // Boşsa yetkisi olan herhangi bir kişi imzalar
+  yetki            String?
+  ad               String?
+  unvan            String
+  imzaTarihi       DateTime?
+  cikarmaGerekcesi String?
+
+  @@index([belgeId])
+  @@index([userId])
+  @@map("document_signature")
+}
+
 model GeneratedReport {
   id            String    @id @default(cuid())
   type          String // Tür kodu: src/audit/rapor/rapor-turleri.ts
@@ -1743,7 +1780,7 @@ model GeneratedReport {
   title         String
   period        String? // 2026 ya da 2026-Q3; belirli bir günü gösteren raporda boş
   summary       String? // Yönetici özeti
-  filePath      String
+  filePath      String? // Yalnızca imza altyapısından önce hazırlanan raporlarda; yenilerin içeriği SignedDocument kaydındadır
   wordFilePath  String?
   generatedById String?
   generatedBy   String

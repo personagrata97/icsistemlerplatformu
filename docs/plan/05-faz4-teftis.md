@@ -318,3 +318,15 @@ Teftiş modülü platformun en olgun bölümüdür; denetim evreni, risk esaslı
 - **Yapılacak:** Bileşen `frontend/app/settings/teftis/page.tsx` sayfasına bağlanır (Y-08'de genişletilir). Taslak kaydet, karşılaştır, yayımla (A-07 onay akışıyla), geri al, dışa/içe aktar düğmeleri çalışır. Kurum kimliği bölümü `/settings/kurum` sayfasına ayrılır.
 - **Kabul ölçütü:** Ayarlar > Teftiş Ayarları menüden açılır ve bir ayar değişikliği onaydan sonra yürürlüğe girer.
 - **Bağımlılık:** D-01, A-07
+
+## T-23 — Raporların sistemde imzalanması
+
+- **Öncelik:** YÜKSEK
+- **Durum:** Birinci bölüm yapıldı (24.12.2026)
+- **Sorun:** Müdür denetimi sistemde onaylıyor, rapor ise boş "İmza ve Tarih" yerleriyle çıkıyor, elle imzalanıp taranarak geri yükleniyordu.
+- **Yapıldı:** Rapor onaylanınca metni dondurulur (`signed_document`, SHA-256 özeti) ve müfettişlerin imzasına açılır. Kişi şifresini yeniden girerek imzalar; PDF'te adı, ünvanı ve imza zamanı yazar. Denetim yeniden açılırsa imzalar geçersiz olur. Dönem raporları, bilgi notları ve İç Kontrol raporları aynı altyapıyı kullanır (`backend/src/imza`). Raporun sistemde mi, sistem dışında mı imzalanacağı Kurum Parametreleri'nden seçilir.
+- **Kalan:**
+  1. **Güvenli elektronik imza:** Sistemdeki imza kurum içi onay kaydıdır, 5070 sayılı Kanun'daki güvenli elektronik imza değildir. Kurum isterse e-imza sağlayıcısının sunucu bileşeni `ImzaService.imzala` adımına bağlanır: PDF özeti sağlayıcıya gönderilir, imzalı PDF saklanır. Sağlayıcı ve sertifikalar kurumundur (IT). O güne kadar "Sistem dışında" seçilip imzalı PDF yüklenir.
+  2. **Belge doğrulama:** PDF'in altına kısa doğrulama kodu yazılır; oturum açan kişi kodu girince belgenin imza kayıtlarını ve dosyanın değişip değişmediğini görür.
+  3. **Giden yazılar:** Denetim bildirimi ve resmî yazılar da müdürün sistemdeki imzasıyla çıkar (T-16 ile birlikte).
+- **Kabul ölçütü:** Hiçbir belgede "İmza ve Tarih" yazısı kalmaz; imzadan sonra indirilen belge imzalanan metnin aynısıdır.

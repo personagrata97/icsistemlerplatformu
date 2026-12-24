@@ -2,13 +2,15 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { Prisma } from '@prisma/client';
 import * as fs from 'fs';
 import { yetkiliMi } from '../../auth/permission.util';
-import { belgeKur, type BelgeAyari } from '../../common/belge/belge';
-import { wordKur, type BelgeYazici } from '../../common/belge/word';
+import type { BelgeAyari } from '../../common/belge/belge';
+import { belgeKaydet } from '../../common/belge/belge-kaydi';
+import type { BelgeYazici } from '../../common/belge/word';
+import { ImzaService, type ImzaciTanimi } from '../../imza/imza.service';
 import { AuditLogService } from '../../common/logs/audit-log.service';
 import { ORG } from '../../common/org-config';
 import { PrismaService } from '../../common/prisma.service';
 import { generateReportNumber, REPORT_TYPES } from '../../common/report-types';
-import { belgeyiSakla, saklananDosya } from '../../common/yuklenen-dosya';
+import { saklananDosya } from '../../common/yuklenen-dosya';
 import { donemRaporu } from './donem-raporu';
 import type { BilgiNotuDto, DonemRaporuDto } from './rapor.dto';
 import { DONEM_RAPORLARI, donemAdi, donemAraligi, RAPOR_KODLARI, raporAdi } from './rapor-turleri';
@@ -19,7 +21,7 @@ const bugun = () => new Date().toLocaleDateString('tr-TR');
 /** Dönem raporları ve bilgi notları. Rapor bir kez hazırlanır; sonradan indirildiğinde içeriği değişmez. */
 @Injectable()
 export class RaporlarService {
-    constructor(private readonly prisma: PrismaService, private readonly kayitlar: AuditLogService) { }
+    constructor(private readonly prisma: PrismaService, private readonly kayitlar: AuditLogService, private readonly imzalar: ImzaService) { }
 
     /** Dönem raporu bütün denetimleri içerir; yetkisi olmayan kişi yalnızca kendi bilgi notlarını görür. */
     private gorulebilir(user: any): Prisma.GeneratedReportWhereInput {
@@ -30,7 +32,8 @@ export class RaporlarService {
         const kayitlar = await this.prisma.generatedReport.findMany({
             where: { AND: [this.gorulebilir(user), yetkiliMi(user, 'AUDIT:DELETE_APPROVE') ? {} : { isDeleted: false }] }, orderBy: { generatedAt: 'desc' },
         });
-        return kayitlar.map(({ filePath: _, wordFilePath, ...r }) => ({ ...r, typeName: raporAdi(r.type), periodName: r.period ? donemAdi(r.period) : null, word: !!wordFilePath }));
+        const imzalar = await this.imzalar.gorunumler('GeneratedReport', kayitlar.map(r => r.id), user);
+        return kayitlar.map(({ filePath: _, wordFilePath, ...r }) => ({ ...r, imza: imzalar.get(r.id) ?? null, typeName: raporAdi(r.type), periodName: r.period ? donemAdi(r.period) : null, word: !!wordFilePath || imzalar.has(r.id) }));
     }
 
     /** Yeni rapor penceresinin seçenekleri; yıllar ilk denetimin yılından bugüne kadardır. */
@@ -53,15 +56,16 @@ export class RaporlarService {
         const hazirlayan = user.displayName || user.username, konu = secilen ? donemAdi(secilen) : null;
         const ayar: BelgeAyari = {
             ad, kayit: konu ?? bugun(), hazirlayan,
-            kapak: { konu, baslik: ad, bilgiler: [['Hazırlayan', hazirlayan], ['Rapor Tarihi', bugun()]] },
+            kapak: { ...(konu ? { konu: ad, baslik: konu } : { baslik: ad }), bilgiler: [['Hazırlayan', hazirlayan], ['Rapor Tarihi', bugun()]] },
         };
         const yaz = async (b: BelgeYazici) => {
             if (ozet) { b.baslik('Yönetici Özeti'); b.paragraf(ozet); }
             await donemRaporu(this.prisma, t.icerik, b, { bas, son, bilgiSistemleri: tur === 'BILGI_SISTEMLERI_DONEM' });
-            // Raporu yönetici kendisi hazırladıysa tek imza yeri açılır.
-            b.imza(yetkiliMi(user, 'AUDIT:AUDIT_APPROVE') ? [{ ad: hazirlayan, unvan: ORG.headTitle }] : [{ ad: hazirlayan, unvan: 'Hazırlayan' }, { unvan: ORG.headTitle }]);
         };
-        return this.kaydet(ayar, yaz, { type: tur, title: ad, period: secilen, summary: ozet || null }, user);
+        const benim: ImzaciTanimi = { userId: user.id, ad: hazirlayan, unvan: await this.unvani(user) };
+        // Raporu yönetici kendisi hazırladıysa tek imza yeter.
+        const imzacilar: ImzaciTanimi[] = yetkiliMi(user, 'AUDIT:AUDIT_APPROVE') ? [benim] : [benim, { yetki: 'AUDIT:AUDIT_APPROVE', unvan: ORG.headTitle, sira: 2 }];
+        return this.kaydet(ayar, yaz, imzacilar, { type: tur, title: ad, period: secilen, summary: ozet || null }, user);
     }
 
     async bilgiNotu({ konu, ilgi, aciklama, sonuc }: BilgiNotuDto, user: any) {
@@ -69,21 +73,21 @@ export class RaporlarService {
         // Silinen bilgi notunun numarası yeniden verilmez.
         const oncekiler = await this.prisma.generatedReport.findMany({ where: { type: 'BILGI_NOTU', period: String(yil) }, select: { reportNo: true } });
         const no = generateReportNumber(REPORT_TYPES.BILGI_NOTU?.prefix ?? 'BLG', Math.max(0, ...oncekiler.map(k => Number(k.reportNo?.split('-').pop()) || 0)) + 1, yil);
-        const kisi = await this.prisma.user.findUnique({ where: { id: user.id }, select: { title: true } });
         return this.kaydet({ ad: 'Bilgi Notu', kayit: no, hazirlayan }, async b => {
             b.belgeBasligi(konu, 'Bilgi Notu');
             b.bilgi([['Belge No', no], ['Tarih', bugun()], ['İlgi', ilgi]]);
             b.baslik('Açıklama ve Değerlendirme'); b.paragraf(aciklama);
             b.baslik('Sonuç ve Öneri'); b.paragraf(sonuc);
-            b.imza([{ ad: hazirlayan, unvan: kisi?.title || 'Hazırlayan' }]);
-        }, { type: 'BILGI_NOTU', reportNo: no, title: konu, period: String(yil), summary: null }, user);
+        }, [{ userId: user.id, ad: hazirlayan, unvan: await this.unvani(user) }], { type: 'BILGI_NOTU', reportNo: no, title: konu, period: String(yil), summary: null }, user);
     }
 
-    private async kaydet(ayar: BelgeAyari, yaz: (b: BelgeYazici) => Promise<void>, kayit: Pick<Prisma.GeneratedReportCreateInput, 'type' | 'title' | 'period' | 'summary' | 'reportNo'>, user: any) {
-        const [pdf, word] = [belgeKur(ayar), wordKur(ayar)];
-        await yaz(pdf); await yaz(word);
-        const [filePath, wordFilePath] = [await belgeyiSakla(await pdf.bitir(), KLASOR, '.pdf'), await belgeyiSakla(await word.bitir(), KLASOR, '.docx')];
-        const r = await this.prisma.generatedReport.create({ data: { ...kayit, filePath, wordFilePath, generatedById: user.id, generatedBy: ayar.hazirlayan! } });
+    private async unvani(user: any) { return (await this.prisma.user.findUnique({ where: { id: user.id }, select: { title: true } }))?.title || 'Hazırlayan'; }
+
+    private async kaydet(ayar: BelgeAyari, yaz: (b: BelgeYazici) => Promise<void>, imzacilar: ImzaciTanimi[], kayit: Pick<Prisma.GeneratedReportCreateInput, 'type' | 'title' | 'period' | 'summary' | 'reportNo'>, user: any) {
+        const { yazici, metin } = belgeKaydet(ayar);
+        await yaz(yazici);
+        const r = await this.prisma.generatedReport.create({ data: { ...kayit, generatedById: user.id, generatedBy: ayar.hazirlayan! } });
+        await this.imzalar.imzayaAc('GeneratedReport', r.id, this.dosyaAdi(r), metin(), imzacilar);
         return { id: r.id };
     }
 
@@ -99,11 +103,11 @@ export class RaporlarService {
     async indir(id: string, bicim: 'pdf' | 'docx' = 'pdf', user: any) {
         const r = await this.bul(id, user);
         if (r.isDeleted && !yetkiliMi(user, 'AUDIT:DELETE_APPROVE')) throw new NotFoundException('Rapor bulunamadı.');
-        const yol = saklananDosya(KLASOR, bicim === 'docx' ? r.wordFilePath : r.filePath);
-        if (!yol) throw new NotFoundException('Raporun dosyası sunucuda bulunamadı.');
-        const ad = this.dosyaAdi(r);
+        const belge = await this.imzalar.aktif('GeneratedReport', id), yol = belge ? null : saklananDosya(KLASOR, bicim === 'docx' ? r.wordFilePath : r.filePath);
+        if (!belge && !yol) throw new NotFoundException('Raporun dosyası sunucuda bulunamadı.');
+        const icerik = belge ? await this.imzalar.ciz(belge, bicim) : await fs.promises.readFile(yol!), ad = this.dosyaAdi(r);
         await this.kayitlar.createLog({ action: 'RAPOR_İNDİRİLDİ', details: ad, targetType: 'GeneratedReport', targetId: id });
-        return { icerik: await fs.promises.readFile(yol), ad, bicim };
+        return { icerik, ad, bicim };
     }
 
     async sil(id: string, user: any) {

@@ -5,6 +5,7 @@ import { gecikmis, yaklasan } from '../../common/aksiyon';
 import { gunAnahtari, isGunuSayisi } from '../../common/is-gunu';
 import { islemAdi, moduldekiTurler } from '../../common/logs/log-catalog';
 import { PrismaService } from '../../common/prisma.service';
+import { IMZA, ImzaService } from '../../imza/imza.service';
 import { EkipService } from '../../ekip/ekip.service';
 import { IZIN } from '../../ekip/izin.dto';
 import { doneminDenetimi, gorulebilirBulgu, gorulebilirDenetim } from '../audit-access.util';
@@ -15,7 +16,7 @@ import { PLAN } from '../plan/plan-akisi';
 import { PROGRAM } from '../program/program-akisi';
 
 /** Kullanıcının üzerindeki iş: neyi, hangi durumda, nerede */
-export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma Programı' | 'Çalışma Kâğıdı' | 'Denetim Planı'; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
+export interface PanelIsi { id: string; tur: 'Bulgu' | 'Denetim' | 'Çalışma Programı' | 'Çalışma Kâğıdı' | 'Denetim Planı' | 'İmza'; kod: string | null; baslik: string; aciklama: string | null; durum: string; yol: string }
 
 /** Bir sekmede gösterilen iş sayısı; toplamı ayrıca verilir. */
 const EN_COK = 8;
@@ -26,7 +27,7 @@ const ayi = (t: Date) => new Date(t.getTime() + 3 * 3600_000).getUTCMonth();
 
 @Injectable()
 export class PanelService {
-    constructor(private prisma: PrismaService, private ekip: EkipService) { }
+    constructor(private prisma: PrismaService, private ekip: EkipService, private imzalar: ImzaService) { }
 
     /** Her sayı, kullanıcının listelerde görebildiği kayıtlardan çıkar. */
     async panel(user: any, yil?: number) {
@@ -208,6 +209,7 @@ export class PanelService {
                 where: { AND: [denetim, { status: { in: DENETIM_ETKIN } }, { OR: [{ supervisorId: id }, { teamMembers: { some: { userId: id, aktif: true } } }] }] }, orderBy: { plannedEndDate: 'asc' }, select: denetimSecimi,
             }),
         ]);
+        const deImza = (await this.imzalar.bekleyenler(user, 'audit')).map(b => ({ id: b.id, tur: 'İmza' as const, kod: null, baslik: b.ad, aciklama: null, durum: IMZA.BEKLIYOR, yol: b.yol, t: b.tarih }));
         const sekme = (...gruplar: (PanelIsi & { t: Date })[][]) => {
             const hepsi = gruplar.flat().sort((a, b) => a.t.getTime() - b.t.getTime());
             return { toplam: hepsi.length, kayitlar: hepsi.slice(0, EN_COK).map(({ t, ...k }) => k as PanelIsi) };
@@ -220,7 +222,7 @@ export class PanelService {
         const gorev = deDenetim(gorevler);
         return {
             onay: sekme(deBulgu(oBulgu), deProgram(oProgram), deDenetim(oDenetim), deKagit(oKagit), dePlan),
-            calisma: sekme(deBulgu(dBulgu), deProgram(dProgram), deKagit(dKagit)),
+            calisma: sekme(deImza, deBulgu(dBulgu), deProgram(dProgram), deKagit(dKagit)),
             gorev: { toplam: gorev.length, kayitlar: gorev.slice(0, EN_COK).map(({ t, ...k }) => k as PanelIsi) },
         };
     }

@@ -5,7 +5,7 @@ import {
 } from 'docx';
 import { BRAND_COLORS } from '../brand-colors';
 import { ORG } from '../org-config';
-import { ETIKET, kurumBicimi, logoYolu, sutunHizasi, type Belge, type BelgeAyari, type Hucre, type Kolon, type Renk, type Tablo } from './belge';
+import { ETIKET, imzaMetni, kurumBicimi, logoYolu, sutunHizasi, type Belge, type BelgeAyari, type Hucre, type Kolon, type Renk, type Tablo } from './belge';
 
 /** Belgeyi hazırlayan servis yalnızca bunları kullanır; aynı içerik PDF ya da Word olarak yazılır. */
 export type BelgeYazici = Pick<Belge, 'belgeBasligi' | 'baslik' | 'altBaslik' | 'paragraf' | 'alanlar' | 'bulgu' | 'maddeler' | 'bilgi' | 'sayilar' | 'dagilim' | 'kutu' | 'tablo' | 'imza' | 'bitir'>;
@@ -110,9 +110,11 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
                 kenar: { top: INCE, bottom: INCE, right: INCE, left: { style: BorderStyle.SINGLE, size: 18, color: onaltilik(ETIKET[k.renk ?? 'gri'].dolu) } },
             })) })], kartlar.map(() => 1)), p([], { sonra: 120 }));
         },
-        dagilim(satirlar) {
+        dagilim(satirlar, baslik) {
             const toplam = satirlar.reduce((t, s) => t + s.sayi, 0);
-            if (toplam) this.tablo({ kolonlar: [{ ad: 'Dağılım', hiza: 'left' }, 'Sayı', 'Pay'], satirlar: satirlar.map(s => [s.ad, s.sayi, `%${toplam ? ((s.sayi / toplam) * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : 0}`]) });
+            if (!toplam) return;
+            if (baslik) this.altBaslik(baslik);
+            this.tablo({ kolonlar: [{ ad: 'Dağılım', hiza: 'left' }, 'Sayı', 'Pay'], satirlar: satirlar.map(s => [s.ad, s.sayi, `%${((s.sayi / toplam) * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`]) });
         },
         kutu(baslik, s, renk = 'mavi') {
             govde.push(tamEn([new TableRow({ children: [hucre([...(baslik ? [p(yazi(baslik, { kalin: true }), { sonra: 40 })] : []), p(yazi(s))], {
@@ -145,12 +147,15 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
                 })),
             ], paylar), p([], { sonra: 120 }));
         },
-        imza(kisiler, yerTarih = 'İmza ve Tarih') {
-            this.altBaslik('İmza');
+        imza(kisiler) {
+            if (!kisiler.length) return;
+            this.altBaslik(kisiler.length > 1 ? 'İmzalar' : 'İmza');
             for (let i = 0; i < kisiler.length; i += 3) {
                 const l = kisiler.slice(i, i + 3);
                 govde.push(tamEn([new TableRow({ cantSplit: true, children: l.map(k => hucre([
-                    p(yazi(k.ad || k.unvan, { kalin: true }), { hiza: 'center' }), p(yazi(k.ad ? k.unvan : ' ', { punto: 8.5, renk: '64748B' }), { hiza: 'center', sonra: 700 }), p(yazi(`______________________\n${yerTarih}`, { punto: 8, renk: '64748B' }), { hiza: 'center' }),
+                    ...(k.imza === undefined ? [p([], { sonra: 700 })] : []),
+                    p(yazi(k.ad || k.unvan, { kalin: true })), ...(k.ad ? [p(yazi(k.unvan, { punto: 8.5, renk: '64748B' }))] : []),
+                    ...(k.imza === undefined ? [] : [p(yazi(imzaMetni(k.imza), { punto: 8, renk: '64748B' }))]),
                 ])) })], l.map(() => 1)));
             }
         },

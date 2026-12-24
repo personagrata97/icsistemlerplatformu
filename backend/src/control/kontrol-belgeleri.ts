@@ -1,12 +1,16 @@
-import { Controller, Get, Injectable, Module, NotFoundException, Param, Query, Request, Res } from '@nestjs/common';
+import { ConflictException, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, Post, Query, Request, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Secenek } from '../common/alanlar';
 import { belgeKur, durumRengi, riskRengi, type Kolon, type Renk } from '../common/belge/belge';
+import { belgeKaydet } from '../common/belge/belge-kaydi';
 import { belgeyiGonder } from '../common/belge/gonder';
 import { wordKur, type BelgeYazici } from '../common/belge/word';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
+import { yetkiliMi } from '../auth/permission.util';
+import { IMZA, ImzaService, type ImzaciTanimi } from '../imza/imza.service';
+import { ImzaModule } from '../imza/imza.module';
 import { DocumentsModule } from '../documents/documents.module';
 import { DocumentsService } from '../documents/documents.service';
 
@@ -15,6 +19,7 @@ export class KontrolBelgesiDto {
     @Secenek('Dosya biçimi', ['pdf', 'docx']) bicim?: Bicim;
 }
 
+const SUNULDU = 'KURULA SUNULDU';
 const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
 const SONUC: Record<string, [ad: string, renk: Renk]> = { ETKIN: ['Etkin', 'yesil'], KISMEN_ETKIN: ['Kısmen Etkin', 'turuncu'], ETKIN_DEGIL: ['Etkin Değil', 'kirmizi'] };
 const sonucAdi = (s: string) => SONUC[s]?.[0] ?? s;
@@ -25,31 +30,68 @@ const kapali = (d: { status: string }) => ['Kapalı', 'Kapatıldı', 'İptal'].i
 /** İç kontrol raporları; sayılar ve listeler raporun alındığı andaki kayıtlardan yazılır. */
 @Injectable()
 export class KontrolBelgeleriService {
-    constructor(private readonly prisma: PrismaService, private readonly kayitlar: AuditLogService, private readonly dokumanlar: DocumentsService) { }
+    constructor(private readonly prisma: PrismaService, private readonly kayitlar: AuditLogService, private readonly dokumanlar: DocumentsService, private readonly imzalar: ImzaService) { }
 
     /** Ekranda kaydedilmiş rapor: başlığı ve yönetici özeti kullanıcının, kalan bölümler dönemin kayıtlarınındır. */
     async rapor(id: string, bicim: Bicim, user: any) {
         const d: any = await this.dokumanlar.findOne(id, user);
         if (d.category !== 'IC_KONTROL_RAPOR') throw new NotFoundException('Rapor bulunamadı.');
-        let icerik: any = {};
-        try { icerik = JSON.parse(d.content || '{}'); } catch { /* içerik metin olarak kaydedilmiş eski rapor */ }
-        return this.hazirla({ baslik: d.title, no: icerik.code, bas: icerik.bas, son: icerik.son, ozet: icerik.ozet ?? icerik.icerik, hazirlayan: d.uploadedBy, kimlik: id, taslak: icerik.durum !== 'KURULA SUNULDU' }, bicim);
+        const belge = await this.imzalar.aktif('AiDocument', id), t = belge ? null : await this.taslak(this.oku(d));
+        const cizilen = async () => { const b: BelgeYazici = bicim === 'docx' ? wordKur(t!.ayar) : belgeKur(t!.ayar); await t!.yaz(b); return b.bitir(); };
+        const icerik = belge ? await this.imzalar.ciz(belge, bicim) : await cizilen(), ad = belge?.ad ?? t!.ad;
+        await this.kayitlar.createLog({ action: 'BELGE_İNDİRİLDİ', details: ad, targetType: 'AiDocument', targetId: id });
+        return { icerik, ad, bicim };
     }
 
-    async hazirla({ baslik, no, bas, son, ozet, hazirlayan, kimlik, taslak }: { baslik: string; no?: string; bas?: string; son?: string; ozet?: string; hazirlayan?: string; kimlik: string; taslak: boolean }, bicim: Bicim = 'pdf') {
+    private oku(d: any) {
+        let icerik: any = {};
+        try { icerik = JSON.parse(d.content || '{}'); } catch { /* içerik metin olarak kaydedilmiş eski rapor */ }
+        return { baslik: d.title as string, no: icerik.code, bas: icerik.bas, son: icerik.son, ozet: icerik.ozet ?? icerik.icerik, hazirlayan: d.uploadedBy, taslak: icerik.durum !== SUNULDU };
+    }
+
+    /** Hazırlayan kişi raporu imzaya gönderir; dönemin sayıları o anda dondurulur. Sonra İç Kontrol yöneticisi imzalar. */
+    async imzayaAc(id: string, user: any) {
+        const d: any = await this.dokumanlar.findOne(id, user);
+        if (d.category !== 'IC_KONTROL_RAPOR') throw new NotFoundException('Rapor bulunamadı.');
+        if (d.uploadedBy !== user.displayName) throw new ForbiddenException('Raporu yalnızca hazırlayan kişi imzaya gönderir.');
+        if (await this.imzalar.aktif('AiDocument', id)) throw new ConflictException('Rapor daha önce imzaya gönderilmiş.');
+        const { baslik, ayar, yaz, ad } = await this.taslak({ ...this.oku(d), taslak: false });
+        const { yazici, metin } = belgeKaydet(ayar);
+        await yaz(yazici);
+        const kisi = await this.prisma.user.findUnique({ where: { id: user.id }, select: { title: true } });
+        const benim: ImzaciTanimi = { userId: user.id, ad: user.displayName, unvan: kisi?.title || 'Hazırlayan' };
+        await this.imzalar.imzayaAc('AiDocument', id, ad || baslik, metin(), yetkiliMi(user, 'CONTROL:STAFF_MANAGE') ? [benim] : [benim, { yetki: 'CONTROL:STAFF_MANAGE', unvan: 'İç Kontrol Yöneticisi', sira: 2 }]);
+        return { success: true };
+    }
+
+    /** İmzaları tamamlanan rapor komiteye gönderildi olarak işaretlenir. Sistem dışında imzalanan rapor için imza beklenmez. */
+    async komiteyeGonder(id: string, user: any) {
+        const d: any = await this.dokumanlar.findOne(id, user), belge = await this.imzalar.aktif('AiDocument', id);
+        if (d.category !== 'IC_KONTROL_RAPOR') throw new NotFoundException('Rapor bulunamadı.');
+        if (!belge || (belge.yontem === 'SISTEM' && belge.durum !== IMZA.TAMAM)) throw new ConflictException('Rapor, imzaları tamamlanınca komiteye gönderilir.');
+        const { durum, ...icerik } = JSON.parse(d.content || '{}');
+        if (durum === SUNULDU) throw new ConflictException('Rapor daha önce komiteye gönderilmiş.');
+        await this.dokumanlar.updateMetadata(id, { content: JSON.stringify({ ...icerik, durum: SUNULDU }) }, user);
+        return { success: true };
+    }
+
+    async imzaDurumlari(user: any) {
+        const raporlar = await this.prisma.aiDocument.findMany({ where: { category: 'IC_KONTROL_RAPOR' }, select: { id: true } });
+        return Object.fromEntries(await this.imzalar.gorunumler('AiDocument', raporlar.map(r => r.id), user));
+    }
+
+    private async taslak({ baslik, no, bas, son, ozet, hazirlayan, taslak }: { baslik: string; no?: string; bas?: string; son?: string; ozet?: string; hazirlayan?: string; taslak: boolean }) {
         const birim = (await this.prisma.orgUnit.findUnique({ where: { code: 'IC_KONTROL' }, select: { name: true } }))?.name ?? 'İç Kontrol';
         const donem = [tarih(bas), tarih(son)].filter(Boolean).join(' - ') || null;
         const ayar = {
             ad: baslik, kayit: [no, donem].filter(Boolean).join(' · ') || undefined, birim, hazirlayan, filigran: taslak && 'TASLAK' as const,
-            kapak: { konu: donem, baslik, no, bilgiler: [['Hazırlayan', hazirlayan], ['Rapor Tarihi', tarih(new Date())]] as [string, string | null | undefined][] },
+            kapak: { konu: baslik, baslik: donem ?? 'İç Kontrol Raporu', no, bilgiler: [['Hazırlayan', hazirlayan], ['Rapor Tarihi', tarih(new Date())]] as [string, string | null | undefined][] },
         };
-        const b: BelgeYazici = bicim === 'docx' ? wordKur(ayar) : belgeKur(ayar);
-        if (ozet) { b.baslik('Yönetici Özeti'); b.paragraf(ozet); }
-        if (bas && son) await this.donemBolumleri(b, new Date(bas), new Date(new Date(son).setHours(23, 59, 59, 999)));
-        b.imza([{ ad: hazirlayan, unvan: 'Hazırlayan' }, { unvan: 'Onaylayan' }]);
-        const icerik = await b.bitir(), ad = [no, baslik].filter(Boolean).join(' - ');
-        await this.kayitlar.createLog({ action: 'BELGE_İNDİRİLDİ', details: ad, targetType: 'AiDocument', targetId: kimlik });
-        return { icerik, ad, bicim };
+        const yaz = async (b: BelgeYazici) => {
+            if (ozet) { b.baslik('Yönetici Özeti'); b.paragraf(ozet); }
+            if (bas && son) await this.donemBolumleri(b, new Date(bas), new Date(new Date(son).setHours(23, 59, 59, 999)));
+        };
+        return { baslik, ayar, yaz, ad: [no, baslik].filter(Boolean).join(' - ') };
     }
 
     private async donemBolumleri(b: BelgeYazici, bas: Date, son: Date) {
@@ -67,10 +109,8 @@ export class KontrolBelgeleriService {
             { ad: 'Yürürlükteki kontrol', deger: aktif, renk: 'mavi' }, { ad: 'Yapılan test', deger: testler.length, renk: 'mavi' },
             { ad: 'Açık eksiklik', deger: acik.length, renk: 'turuncu' }, { ad: 'Termini geçen eksiklik', deger: geciken.length, renk: 'kirmizi' },
         ]);
-        b.altBaslik('Test sonuçları');
-        b.dagilim(Object.entries(SONUC).map(([kod, [ad, renk]]) => ({ ad, renk, sayi: testler.filter(t => t.result === kod || t.result === ad).length })));
-        b.altBaslik('Açık eksikliklerin risk dağılımı');
-        b.dagilim(RISKLER.map(ad => ({ ad, sayi: acik.filter(e => e.severity === ad).length, renk: riskRengi(ad) })));
+        b.dagilim(Object.entries(SONUC).map(([kod, [ad, renk]]) => ({ ad, renk, sayi: testler.filter(t => t.result === kod || t.result === ad).length })), 'Test sonuçları');
+        b.dagilim(RISKLER.map(ad => ({ ad, sayi: acik.filter(e => e.severity === ad).length, renk: riskRengi(ad) })), 'Açık eksikliklerin risk dağılımı');
         b.baslik('Kontrol Testleri');
         b.tablo({
             kolonlar: ['Kontrol No', { ad: 'Kontrol', hiza: 'left' }, 'Test Tarihi', 'Örneklem', 'Sapma', { ad: 'Sonuç', etiket: s => Object.values(SONUC).find(([ad]) => ad === s)?.[1] ?? 'gri' }],
@@ -89,11 +129,23 @@ export class KontrolBelgeleriService {
 export class KontrolBelgeleriController {
     constructor(private readonly belgeler: KontrolBelgeleriService) { }
 
+    @Get('imzalar')
+    @RequirePermissions('CONTROL:VIEW')
+    imzalar(@Request() req: any) { return this.belgeler.imzaDurumlari(req.user); }
+
+    @Post('rapor/:id/imza')
+    @RequirePermissions('CONTROL:VIEW')
+    imzayaAc(@Param('id') id: string, @Request() req: any) { return this.belgeler.imzayaAc(id, req.user); }
+
+    @Post('rapor/:id/komite')
+    @RequirePermissions('DOCUMENT:MANAGE')
+    komiteyeGonder(@Param('id') id: string, @Request() req: any) { return this.belgeler.komiteyeGonder(id, req.user); }
+
     @Get('rapor/:id')
     @RequirePermissions('CONTROL:VIEW')
     async rapor(@Param('id') id: string, @Query() secim: KontrolBelgesiDto, @Request() req: any, @Res() res: Response) { belgeyiGonder(res, await this.belgeler.rapor(id, secim.bicim ?? 'pdf', req.user)); }
 }
 
 /** Doküman modülü teftişe, teftiş iç kontrole bağlı olduğu için ControlModule'ün dışında durur. */
-@Module({ imports: [DocumentsModule], controllers: [KontrolBelgeleriController], providers: [KontrolBelgeleriService] })
+@Module({ imports: [DocumentsModule, ImzaModule], controllers: [KontrolBelgeleriController], providers: [KontrolBelgeleriService] })
 export class KontrolBelgeleriModule { }

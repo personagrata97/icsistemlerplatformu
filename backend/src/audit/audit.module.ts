@@ -23,6 +23,7 @@ import { PanelController } from './panel/panel.controller';
 import { PanelService } from './panel/panel.service';
 import { RaporlarController } from './rapor/raporlar.controller';
 import { RaporlarService } from './rapor/raporlar.service';
+import { ImzaModule } from '../imza/imza.module';
 import { DenetimBelgeleriController } from './belge/belge.controller';
 import { DenetimBelgeleriService } from './belge/denetim-belgeleri.service';
 import { WorkpaperTemplateService } from './workpaper-template.service';
@@ -58,7 +59,7 @@ import { CompanyDocumentController } from './company-document.controller';
 import { CompanyDocumentService } from './company-document.service';
 
 @Module({
-    imports: [EmailModule, PharosModule, NotificationModule, ControlModule, EkipModule],
+    imports: [EmailModule, PharosModule, NotificationModule, ControlModule, EkipModule, ImzaModule],
     controllers: [
         DenetimBelgeleriController,
         RaporlarController,

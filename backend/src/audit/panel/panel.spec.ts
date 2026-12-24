@@ -23,10 +23,12 @@ const icerir = (where: any, parca: any): boolean => {
 const muf = { ...rolKullanicisi(ROL.MUFETTIS), id: 'muf' }, mudur = { ...rolKullanicisi(ROL.TEFTIS_MUDURU), id: 'mdr' };
 const ekip: any = { liste: async () => [{ id: 'muf', isActive: true }, { id: 'eski', isActive: false }] };
 
+const imza: any = { bekleyenler: async () => [] };
+
 describe('Denetim ana paneli', () => {
     it('müfettişin panelindeki her bulgu ve denetim sorgusu görebildiği kayıtlarla sınırlı', async () => {
         const { prisma, cagrilar } = bosVeri();
-        await new PanelService(prisma, ekip).panel(muf);
+        await new PanelService(prisma, ekip, imza).panel(muf);
         const bulgular = cagrilar.filter(c => c.tablo === 'finding'), denetimler = cagrilar.filter(c => c.tablo === 'audit');
         expect(bulgular.length).toBeGreaterThan(5);
         expect(denetimler.length).toBeGreaterThan(3);
@@ -36,20 +38,20 @@ describe('Denetim ana paneli', () => {
 
     it('işlem kayıtları yalnızca bu yetkisi olana okunur', async () => {
         const [a, b] = [bosVeri(), bosVeri()];
-        expect((await new PanelService(a.prisma, ekip).panel(muf)).islemler).toBeNull();
+        expect((await new PanelService(a.prisma, ekip, imza).panel(muf)).islemler).toBeNull();
         expect(a.cagrilar.some(c => c.tablo === 'auditLog')).toBe(false);
-        expect((await new PanelService(b.prisma, ekip).panel(mudur)).islemler).toEqual([]);
+        expect((await new PanelService(b.prisma, ekip, imza).panel(mudur)).islemler).toEqual([]);
     });
 
     it('kişinin kendi hazırladığı bulgu onayına düşmez; gözetimden geçirdiği bulguyu müdür olarak onaylayamaz', async () => {
         const { prisma, cagrilar } = bosVeri();
-        await new PanelService(prisma, ekip).panel(mudur);
+        await new PanelService(prisma, ekip, imza).panel(mudur);
         const onay = cagrilar.find(c => c.tablo === 'finding' && c.is === 'findMany' && icerir(c.where, { status: BULGU.MUDURDE }))!;
         for (const alan of ['createdById', 'submittedById', 'assignedUserId', 'supervisorId']) expect(icerir(onay.where, { OR: [{ [alan]: null }, { [alan]: { not: 'mdr' } }] })).toBe(true);
     });
 
     it('kayıt yokken oranlar ve ortalama süre uydurulmaz', async () => {
-        const p = await new PanelService(bosVeri().prisma, ekip).panel(muf);
+        const p = await new PanelService(bosVeri().prisma, ekip, imza).panel(muf);
         expect(p.gostergeler).toMatchObject({ denetim: 0, bulgu: 0, ortalamaSure: null, risk: { Kritik: 0, Yüksek: 0, Orta: 0, Düşük: 0 } });
         expect(p.aylik).toHaveLength(12);
         expect(p.yillar).toEqual([new Date().getFullYear()]);
@@ -57,7 +59,7 @@ describe('Denetim ana paneli', () => {
 
     it('silme talepleri yalnızca silme onayı yetkisi olana, ekip yalnızca aktif üyelerle gelir', async () => {
         const { prisma, cagrilar } = bosVeri();
-        await new PanelService(prisma, ekip).yonetici(muf);
+        await new PanelService(prisma, ekip, imza).yonetici(muf);
         expect(cagrilar.some(c => icerir(c.where, { status: BULGU.SILME_ONAYINDA }) && c.is === 'findMany')).toBe(false);
         expect(cagrilar.find(c => c.tablo === 'user')!.where).toEqual({ id: { in: ['muf'] } });
     });

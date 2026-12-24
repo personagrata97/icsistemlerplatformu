@@ -37,7 +37,7 @@ const acik = (f: { status: string }) => !ACIK_SAYILMAYAN.includes(f.status);
 const geciken = (f: { status: string; dueDate: Date | null }) => acik(f) && !!f.dueDate && f.dueDate.getTime() < Date.now() - GUN;
 const riskSirasi = (r: string) => { const i = RISKLER.indexOf(r); return i < 0 ? RISKLER.length : i; };
 
-const riskDagilimi = (b: BelgeYazici, bulgular: { risk: string }[]) => b.dagilim(RISKLER.map(ad => ({ ad, sayi: bulgular.filter(f => f.risk === ad).length, renk: riskRengi(ad) })));
+const riskDagilimi = (b: BelgeYazici, bulgular: { risk: string }[], baslik?: string) => b.dagilim(RISKLER.map(ad => ({ ad, sayi: bulgular.filter(f => f.risk === ad).length, renk: riskRengi(ad) })), baslik);
 const denetimTablosu = (b: BelgeYazici, l: Denetim[]) => b.tablo({
     kolonlar: ['Denetim No', { ad: 'Denetim', hiza: 'left' }, 'Başlangıç', 'Bitiş', DURUM, 'Bulgu'],
     satirlar: l.map(d => [d.auditCode, [d.title, d.AuditableUnit?.name ?? d.type], tarih(d.actualStartDate ?? d.plannedStartDate), tarih(d.actualEndDate ?? d.plannedEndDate), d.status, d.findings.length]),
@@ -63,10 +63,8 @@ const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: Rapor
             { ad: 'Yürütülen denetim', deger: denetimler.length, renk: 'mavi' }, { ad: 'Tamamlanan denetim', deger: biten, renk: 'yesil' },
             { ad: 'Yazılan bulgu', deger: bulgular.length, renk: 'mavi' }, { ad: 'Sonuçlanan bulgu', deger: bulgular.filter(f => SONUCLANMIS.includes(f.status)).length, renk: 'yesil' },
         ]);
-        b.altBaslik('Denetimlerin durumu');
-        b.dagilim([...say(denetimler, d => d.status)].map(([ad, sayi]) => ({ ad, sayi, renk: durumRengi(ad) })));
-        b.altBaslik('Bulguların risk dağılımı');
-        riskDagilimi(b, bulgular);
+        b.dagilim([...say(denetimler, d => d.status)].map(([ad, sayi]) => ({ ad, sayi, renk: durumRengi(ad) })), 'Denetimlerin durumu');
+        riskDagilimi(b, bulgular, 'Bulguların risk dağılımı');
         b.baslik('Denetimler');
         denetimTablosu(b, denetimler);
         b.baslik('Bulgular');
@@ -101,10 +99,8 @@ const YAZANLAR: Record<RaporIcerigi, (b: BelgeYazici, p: PrismaService, i: Rapor
             { ad: 'Yazılan bulgu', deger: bulgular.length, renk: 'mavi' }, { ad: 'Açık bulgu', deger: bulgular.filter(acik).length, renk: 'turuncu' },
             { ad: 'Termini geçen bulgu', deger: bulgular.filter(geciken).length, renk: 'kirmizi' }, { ad: 'Sonuçlanan bulgu', deger: bulgular.filter(f => SONUCLANMIS.includes(f.status)).length, renk: 'yesil' },
         ]);
-        b.altBaslik('Risk düzeyine göre');
-        riskDagilimi(b, bulgular);
-        b.altBaslik('Duruma göre');
-        b.dagilim([...say(bulgular, f => f.status)].map(([ad, sayi]) => ({ ad, sayi, renk: durumRengi(ad) })));
+        riskDagilimi(b, bulgular, 'Risk düzeyine göre');
+        b.dagilim([...say(bulgular, f => f.status)].map(([ad, sayi]) => ({ ad, sayi, renk: durumRengi(ad) })), 'Duruma göre');
         b.baslik('Birimlere Göre');
         const birimler = [...say(bulgular, f => f.birim)].sort((x, y) => y[1] - x[1]);
         b.tablo({

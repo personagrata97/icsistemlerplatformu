@@ -117,6 +117,13 @@ export const logoYolu = (): string => {
     return fs.existsSync(ozel) ? ozel : path.join(VARLIKLAR, 'logo.png');
 };
 
+/**
+ * Belgenin altındaki imza. `imza` boş bırakılırsa belge sistem dışında imzalanır ve yer ayrılır;
+ * tarih verilirse elektronik ortamda imzalanmıştır, null ise imzası bekleniyordur.
+ */
+export interface Imzaci { ad?: string | null; unvan: string; imza?: Date | null }
+export const imzaMetni = (i: Date | null) => (i ? `Elektronik ortamda imzalandı\n${i.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' })}` : 'İmza bekleniyor');
+
 export interface BulguYazimi { anahtar?: string; baslik: string; etiketler: [string, Renk][]; kunye: [string, string | null | undefined][]; alanlar: [string, Hucre][] }
 
 export type Belge = ReturnType<typeof belgeKur>;
@@ -392,9 +399,11 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
             y += 6;
         },
         /** Yatay çubuklarla dağılım: ad, çubuk, sayı ve pay */
-        dagilim(satirlar: { ad: string; sayi: number; renk?: Renk }[]) {
+        /** Sayılacak kayıt yoksa başlığıyla birlikte hiç yazılmaz. */
+        dagilim(satirlar: { ad: string; sayi: number; renk?: Renk }[], baslik?: string) {
             const toplam = satirlar.reduce((t, s) => t + s.sayi, 0);
             if (!toplam) return;
+            if (baslik) belge.altBaslik(baslik, 44);
             const enBuyuk = Math.max(1, ...satirlar.map(s => s.sayi));
             const adG = Math.min(170, Math.max(...satirlar.map(s => en(temizle(s.ad), 'O', 9))) + 12), sagG = 78, cx = KENAR + adG, cg = alan - adG - sagG;
             for (const s of satirlar) {
@@ -402,7 +411,7 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
                 yaz(temizle(s.ad), KENAR, y, adG - 8, { yazi: 'O', punto: 9, renk: R.ikincil, tek: true, aralik: 0 });
                 doc.roundedRect(cx, y + 3, cg, 8, 4).fill('#f1f5f9');
                 if (s.sayi) doc.roundedRect(cx, y + 3, Math.max(8, cg * (s.sayi / enBuyuk)), 8, 4).fill(ETIKET[s.renk ?? 'mavi'].dolu);
-                yaz(`${s.sayi.toLocaleString('tr-TR')}  (%${toplam ? ((s.sayi / toplam) * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : 0})`, cx + cg, y, sagG, { yazi: 'O', punto: 9, hiza: 'right', tek: true, aralik: 0 });
+                yaz(`${s.sayi.toLocaleString('tr-TR')}  (%${((s.sayi / toplam) * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })})`, cx + cg, y, sagG, { yazi: 'O', punto: 9, hiza: 'right', tek: true, aralik: 0 });
                 y += 21;
             }
             y += 8;
@@ -504,21 +513,22 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
             for (const [a, d] of alanlar.filter(([, d]) => !bosMu(d))) { belge.altBaslik(a, 40); belge.paragraf(d); }
         },
         /** İmza yerleri yan yana durur, sayfa sonunda bölünmez. */
-        imza(kisiler: { ad?: string | null; unvan: string }[], yerTarih?: string) {
-            yer(112);
-            belge.altBaslik('İmza', 100);
+        imza(kisiler: Imzaci[]) {
+            if (!kisiler.length) return;
+            const sistemde = kisiler.some(k => k.imza !== undefined), boy = sistemde ? 58 : 80;
+            yer(boy + 30);
+            belge.altBaslik(kisiler.length > 1 ? 'İmzalar' : 'İmza', boy + 18);
             const n = Math.min(3, Math.max(kisiler.length, 2)), g = (alan - 24 * (n - 1)) / n;
             for (let i = 0; i < kisiler.length; i += n) {
-                yer(82);
-                if (i) y += 10;
+                yer(boy);
                 kisiler.slice(i, i + n).forEach((k, j) => {
-                    const x = KENAR + j * (g + 24);
-                    yaz(temizle(k.ad || k.unvan), x, y, g, { yazi: 'O', punto: 9.5, hiza: 'center' });
-                    if (k.ad) yaz(temizle(k.unvan), x, y + 15, g, { punto: 8.5, renk: R.soluk, hiza: 'center' });
-                    cizgi(x + 14, y + 62, x + g - 14, '#94a3b8');
-                    yaz(yerTarih ?? 'İmza ve Tarih', x, y + 66, g, { punto: 8, renk: R.soluk, hiza: 'center' });
+                    const x = KENAR + j * (g + 24), ust = y + (sistemde ? 0 : 44);
+                    if (!sistemde) cizgi(x, ust - 6, x + Math.min(g, 170), '#94a3b8');
+                    yaz(temizle(k.ad || k.unvan), x, ust, g, { yazi: 'O', punto: 9.5 });
+                    if (k.ad) yaz(temizle(k.unvan), x, ust + 14, g, { punto: 8.5, renk: R.soluk });
+                    if (k.imza !== undefined) yaz(imzaMetni(k.imza), x, ust + 28, g, { punto: 8, renk: k.imza ? ETIKET.yesil.yazi : ETIKET.turuncu.yazi });
                 });
-                y += 80;
+                y += boy;
             }
         },
         bosluk(n: number) { y += n; },

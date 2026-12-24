@@ -67,6 +67,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/belgeler/bulgu/:id/mutabakat | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
 | GET /audit/belgeler/denetim/:id | AUDIT:EXPORT |  |
 | GET /audit/belgeler/denetim/:id/birimler | AUDIT:EXPORT |  |
+| GET /audit/belgeler/denetim/:id/imza | AUDIT:VIEW |  |
 | GET /audit/belgeler/denetim/:id/ozet | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
 | GET /audit/belgeler/denetim/:id/sorusturma | AUDIT:EXPORT |  |
 | GET /audit/belgeler/orneklem | AUDIT:EXPORT |  |
@@ -255,6 +256,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/audits/:id/extension | AUDIT:EDIT |  |
 | POST /audit/audits/:id/workflow | AUDIT:VIEW |  |
 | POST /audit/audits/:id/workpapers | AUDIT:EDIT |  |
+| POST /audit/belgeler/denetim/:id/imza | AUDIT:AUDIT_APPROVE |  |
 | POST /audit/belgeler/denetim/:id/yazi | AUDIT:EDIT |  |
 | POST /audit/belgeler/orneklem/:id | AUDIT:EXPORT |  |
 | POST /audit/company-documents | DOCUMENT:MANAGE |  |
@@ -357,6 +359,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /governance/upload-logo | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /governance/versions/:id/publish | AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /governance/versions/:id/rollback | AUDIT:GOVERNANCE_PUBLISH |  |
+| POST /imza/:id | AUDIT:VIEW veya CONTROL:VIEW |  |
+| POST /imza/:id/imzacilar/:imzaId/cikar | AUDIT:AUDIT_APPROVE veya CONTROL:STAFF_MANAGE |  |
 | POST /kanit/:id/invalidate | AUDIT:FINDING_SUPERVISE veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
 | POST /kanit/:id/verify | AUDIT:FINDING_SUPERVISE veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
 | POST /leaves | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |

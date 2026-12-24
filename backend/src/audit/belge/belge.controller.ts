@@ -20,6 +20,14 @@ export class DenetimBelgeleriController {
     @RequirePermissions('AUDIT:EXPORT')
     birimler(@Param('id') id: string, @Request() req: any) { return this.belgeler.birimler(id, req.user); }
 
+    @Get('denetim/:id/imza')
+    @RequirePermissions('AUDIT:VIEW')
+    imzaDurumu(@Param('id') id: string, @Request() req: any) { return this.belgeler.imzaDurumu(id, req.user); }
+
+    @Post('denetim/:id/imza')
+    @RequirePermissions('AUDIT:AUDIT_APPROVE')
+    imzayaAc(@Param('id') id: string, @Request() req: any) { return this.belgeler.imzayaAc(id, req.user); }
+
     @BirimeAcik()
     @Get('denetim/:id/ozet')
     @RequirePermissions('AUDIT:VIEW', 'AUDIT:UNIT_RESPOND')

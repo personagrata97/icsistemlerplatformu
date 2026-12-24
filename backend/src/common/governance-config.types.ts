@@ -38,7 +38,8 @@ export interface GovernanceWorkflowConfig {
     requireManagerApprovalForNotification: boolean; // Bulgu tebliği öncesi Müdür onayı
     requireJustificationOnStatusReturn: boolean; // İade/revizyonda zorunlu gerekçe
     closingRequiresAllFindingsApproved: boolean; // Raporlama/Kapanış öncesi tüm bulguların onaylı olması
-    managerSignsAuditReport: boolean;      // Denetim raporunda birim yöneticisine de imza yeri açılsın
+    managerSignsAuditReport: boolean;      // Denetim raporunu birim yöneticisi de imzalar
+    signatureMethod: 'SISTEM' | 'DISARIDA';   // Raporlar sistemde şifreyle ya da sistem dışında (ıslak, güvenli elektronik) imzalanır
     criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';
 }
 
@@ -122,6 +123,7 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         requireJustificationOnStatusReturn: true,
         closingRequiresAllFindingsApproved: true,
         managerSignsAuditReport: false,
+        signatureMethod: 'SISTEM',
         criticalHighCloseMinRole: 'AUDIT_SUPERVISOR',
     },
     findingPolicy: {

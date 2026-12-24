@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, FileBarChart } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import ImzaListesi from '@/components/shared/ImzaListesi';
+import ImzaPenceresi from '@/components/shared/ImzaPenceresi';
 import Button from '@/components/ui/Button';
 import CodeBadge from '@/components/ui/CodeBadge';
 import ConfirmModal from '@/components/ui/ConfirmModal';
@@ -23,16 +25,17 @@ import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
 import { API_BASE_URL } from '@/lib/config';
 import { getUserErrorMessage, parseApiError } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
+import { IMZA, imzaApi, type BelgeImzasi } from '@/lib/imza-api';
 import { istek } from '@/lib/http';
 
 const SUNULDU = 'KURULA SUNULDU';
-interface Rapor { id: string; no: string; ad: string; bas?: string; son?: string; tarih: string; durum: 'Taslak' | 'Komiteye Sunuldu'; hazirlayan: string; ozet: string; icerik: Record<string, unknown> }
+interface Rapor { id: string; no: string; ad: string; bas?: string; son?: string; tarih: string; durum: string; imza?: BelgeImzasi; hazirlayan: string; ozet: string }
 
 const raporOku = (d: any): Rapor => {
     let icerik: any = {};
     try { icerik = JSON.parse(d.content || '{}'); } catch { /* içeriği okunamayan eski kayıt */ }
     return {
-        id: d.id, no: icerik.code ?? '', ad: d.title, bas: icerik.bas, son: icerik.son, tarih: d.uploadedAt, hazirlayan: d.uploadedBy, icerik,
+        id: d.id, no: icerik.code ?? '', ad: d.title, bas: icerik.bas, son: icerik.son, tarih: d.uploadedAt, hazirlayan: d.uploadedBy,
         durum: icerik.durum === SUNULDU ? 'Komiteye Sunuldu' : 'Taslak', ozet: icerik.ozet ?? icerik.icerik ?? '',
     };
 };
@@ -58,6 +61,7 @@ export default function KontrolRaporlari() {
     const [form, setForm] = useState<ReturnType<typeof bosForm> | null>(null);
     const [acik, setAcik] = useState<Rapor | null>(null);
     const [silinecek, setSilinecek] = useState<Rapor | null>(null);
+    const [imzalanan, setImzalanan] = useState<Rapor | null>(null);
     const [bekliyor, setBekliyor] = useState(false);
 
     const yukle = useCallback(async () => {
@@ -65,8 +69,8 @@ export default function KontrolRaporlari() {
         try {
             const yanit = await istek(`${API_BASE_URL}/documents?category=IC_KONTROL_RAPOR`);
             if (!yanit.ok) throw await parseApiError(yanit, 'Raporlar yüklenemedi.');
-            const veri = await yanit.json();
-            setRaporlar((Array.isArray(veri) ? veri : veri.items ?? []).map(raporOku));
+            const [veri, imzalar] = await Promise.all([yanit.json(), imzaApi.kontrolRaporlari()]);
+            setRaporlar((Array.isArray(veri) ? veri : veri.items ?? []).map(raporOku).map((r: Rapor) => ({ ...r, imza: imzalar[r.id], durum: r.durum === 'Taslak' ? imzalar[r.id]?.durum ?? r.durum : r.durum })));
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Raporlar yüklenemedi.'), 'error');
         } finally {
@@ -95,7 +99,7 @@ export default function KontrolRaporlari() {
         const content = JSON.stringify({ code: no, bas: form!.bas, son: form!.son, ozet: form!.ozet.trim(), durum: 'TASLAK' });
         await gonder('', 'POST', { title: form!.ad.trim(), category: 'IC_KONTROL_RAPOR', fileName: `${no}.json`, fileSize: content.length, mimeType: 'application/json', content, uploadedBy: user?.displayName || user?.username });
     }, 'Rapor oluşturuldu.', 'Rapor oluşturulamadı.');
-    const sun = (r: Rapor) => yap(() => gonder(`/${r.id}`, 'PUT', { content: JSON.stringify({ ...r.icerik, durum: SUNULDU }) }), 'Rapor komiteye sunuldu olarak işaretlendi.', 'Rapor güncellenemedi.');
+    const sun = (r: Rapor) => yap(async () => { await imzaApi.kontrolRaporunuKomiteyeGonder(r.id); }, 'Rapor komiteye sunuldu olarak işaretlendi.', 'Rapor güncellenemedi.');
     const indir = (r: Rapor, bicim: BelgeBicimi) => belgeIndir.kontrolRaporu(r.id, bicim).catch(e => showToast(getUserErrorMessage(e, 'Rapor indirilemedi.'), 'error'));
 
     const liste = useListe(raporlar, { ara: { raporNo: r => r.no, rapor: r => r.ad }, suzgec: { durum: { deger: r => r.durum } }, yenile: yukle });
@@ -118,7 +122,9 @@ export default function KontrolRaporlari() {
                                 { islem: 'incele', onClick: () => setAcik(r) },
                                 { islem: 'pdfIndir', onClick: () => indir(r, 'pdf') },
                                 { islem: 'wordIndir', onClick: () => indir(r, 'docx') },
-                                { islem: 'komiteyeGonder', yetki: 'DOCUMENT:MANAGE', hidden: r.durum !== 'Taslak', onClick: () => sun(r) },
+                                { islem: 'imzala', hidden: !r.imza?.imzalayabilir, onClick: () => setImzalanan(r) },
+                                { islem: 'imzayaGonder', yetki: 'DOCUMENT:MANAGE', hidden: !!r.imza || r.durum !== 'Taslak' || r.hazirlayan !== user?.displayName, onClick: () => yap(async () => { await imzaApi.kontrolRaporunuAc(r.id); }, 'Rapor imzaya gönderildi.', 'Rapor imzaya gönderilemedi.') },
+                                { islem: 'komiteyeGonder', yetki: 'DOCUMENT:MANAGE', hidden: !(r.durum === IMZA.TAMAM || (r.durum === IMZA.BEKLIYOR && r.imza?.yontem === 'DISARIDA')), onClick: () => sun(r) },
                                 { islem: 'sil', yetki: 'DOCUMENT:DELETE', onClick: () => setSilinecek(r) },
                             ]} />
                         ),
@@ -140,6 +146,12 @@ export default function KontrolRaporlari() {
                             { label: 'Dönem', value: donemYaz(acik) }, { label: 'Durum', value: <StatusBadge value={acik.durum} /> },
                             { label: 'Hazırlayan', value: acik.hazirlayan }, { label: 'Oluşturulma', value: <DateDisplay value={acik.tarih} /> },
                         ]} />
+                        {acik.imza?.yontem === 'SISTEM' && (
+                            <div>
+                                <p className="form-label">İmzalar</p>
+                                <ImzaListesi belge={acik.imza} onDegisti={() => { setAcik(null); yukle(); }} />
+                            </div>
+                        )}
                         <div>
                             <p className="form-label">Yönetici Özeti</p>
                             <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{acik.ozet || 'Yazılmadı.'}</p>
@@ -147,6 +159,8 @@ export default function KontrolRaporlari() {
                     </div>
                 </Modal>
             )}
+
+            {imzalanan?.imza && <ImzaPenceresi belge={imzalanan.imza} onAc={() => belgeIndir.kontrolRaporu(imzalanan.id, 'pdf')} onKapat={() => setImzalanan(null)} onDegisti={yukle} />}
 
             {form && (
                 <Modal

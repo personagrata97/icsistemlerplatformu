@@ -1,9 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Audit, Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { etkinYetkili } from '../auth/permission.util';
+import { ImzaService } from '../imza/imza.service';
+import { DenetimBelgeleriService } from './belge/denetim-belgeleri.service';
 import { gorulebilirDenetim } from './audit-access.util';
 import { calisabilir, DENETIM_AKISI, DENETIM_ISLEMLERI, DenetimBaglami, DenetimIslemi, icerikDegisebilir, planDegisebilir, planlayabilir } from './denetim-akisi';
 import { EKIP_ROLU } from './denetim-ekibi';
@@ -19,7 +21,9 @@ export const RAPOR_EKI_TURLERI = ['Rapor Eki', 'Açılış Tutanağı', 'Kapanı
 /** Denetimin durumunu değiştiren tek yer. Kurallar denetim-akisi.ts içindedir. */
 @Injectable()
 export class AuditWorkflowService {
-    constructor(private prisma: PrismaService, private auditLogService: AuditLogService) { }
+    private readonly logger = new Logger(AuditWorkflowService.name);
+
+    constructor(private prisma: PrismaService, private auditLogService: AuditLogService, private belgeler: DenetimBelgeleriService, private imzalar: ImzaService) { }
 
     /** Kullanıcının bu denetimde yapabileceği işlemler ve değiştirebileceği bölümler */
     async sunulanlar(id: string, user: any) {
@@ -55,7 +59,12 @@ export class AuditWorkflowService {
         const { hedef, veri } = await this.sonuc(denetim, islem, metin, user);
         const { count } = await this.prisma.audit.updateMany({ where: { id, status: denetim.status, isDeleted: false }, data: { ...veri, status: hedef } });
         if (count === 0) throw new ConflictException('Denetim bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
-        if (islem === 'TAMAMLA') await this.evreniGuncelle(denetim);
+        if (islem === 'TAMAMLA') {
+            await this.evreniGuncelle(denetim);
+            // Denetim tamamlanmıştır; rapor imzaya açılamazsa müdür rapor sekmesinden yeniden açar.
+            await this.belgeler.imzayaAc(id, user).catch(e => this.logger.error(`Rapor imzaya açılamadı (${denetim.auditCode ?? id})`, e?.stack));
+        }
+        if (islem === 'YENIDEN_AC') await this.imzalar.gecersizKil('Audit', id);
 
         await this.kaydet(denetim, DENETIM_ISLEMLERI[islem].kayit, `"${denetim.status}" durumundan "${hedef}" durumuna alındı.${metin ? ` Not: ${metin}` : ''}`);
         await this.ilgililereBildir(denetim, islem, hedef, metin, user);

@@ -1,6 +1,6 @@
 import {
     ActivitySquare, ArrowRightCircle, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Download, Edit2, Eye, FileDown, FileText, FileUp, Gavel, History, LucideIcon,
-    Maximize2, MessageSquare, MinusCircle, PauseCircle, PlayCircle, RefreshCw, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Upload, UserCheck, Users, XCircle,
+    Maximize2, MessageSquare, MinusCircle, PauseCircle, PenTool, PlayCircle, RefreshCw, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Upload, UserCheck, Users, XCircle,
 } from 'lucide-react';
 
 export type IslemTonu = 'default' | 'success' | 'warning' | 'danger';
@@ -26,6 +26,8 @@ export const ISLEMLER = {
     dogrula: i('Doğrula', ShieldCheck),
     gozdenGecir: i('Gözden Geçir', ClipboardCheck),
     onayaGonder: i('Onaya Gönder', Send),
+    imzala: i('İmzala', PenTool),
+    imzayaGonder: i('İmzaya Gönder', Send),
     onayla: i('Onayla', CheckCircle, 'success'),
     revizyonIste: i('Revizyon İste', Undo2, 'warning'),
     reddet: i('Reddet', XCircle, 'danger'),

@@ -1,4 +1,4 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../common/prisma.service';
 import { LoginDto } from './dto/login.dto';
@@ -32,9 +32,7 @@ export class AuthService {
             throw new UnauthorizedException(KILITLI);
         }
 
-        const dogru = user.isAdUser
-            ? await this.ldapService.authenticate(user.username, password)
-            : await bcrypt.compare(password, user.passwordHash ?? BOS_OZET) && Boolean(user.passwordHash);
+        const dogru = await this.sifreDogru(user, password);
         if (!dogru) {
             await this.basarisiz(user.username, user.id);
             const kilitlendi = !user.isAdUser && await this.hataliDenemeyiSay(user);
@@ -44,6 +42,25 @@ export class AuthService {
         await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date() } });
         await this.kaydet(user.displayName, 'Sisteme Giriş', `${user.username} sisteme giriş yaptı.`, user.id);
         return oturumKullanicisi(user);
+    }
+
+    /** Oturumu açık kişinin imza gibi önemli bir işlemden önce şifresini yeniden doğrular. Hatalı deneme girişteki gibi sayılır. */
+    async sifreyiDogrula(userId: string, password: string): Promise<void> {
+        const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: ROLLERIYLE });
+        if (user.lockedUntil && user.lockedUntil > new Date()) throw new BadRequestException(KILITLI);
+        if (await this.sifreDogru(user, password)) {
+            if (user.failedLoginAttempts) await this.prisma.user.update({ where: { id: userId }, data: { failedLoginAttempts: 0, lockedUntil: null } });
+            return;
+        }
+        await this.basarisiz(`${user.username} (imza)`, userId);
+        throw new BadRequestException(!user.isAdUser && await this.hataliDenemeyiSay(user) ? KILITLI : 'Şifre hatalı.');
+    }
+
+    private async sifreDogru(user: RolleriyleKullanici, password: string): Promise<boolean> {
+        // Boş şifreyle dizin sunucusuna bağlanmak başarılı görünür.
+        if (!password) return false;
+        if (user.isAdUser) return this.ldapService.authenticate(user.username, password);
+        return await bcrypt.compare(password, user.passwordHash ?? BOS_OZET) && Boolean(user.passwordHash);
     }
 
     async cikisYap(user: { id: string; username: string; displayName: string }): Promise<void> {

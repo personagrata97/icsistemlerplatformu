@@ -17,6 +17,6 @@ export async function ornekBelge(bicim: Bicim): Promise<Buffer> {
         kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, { ad: 'Risk', etiket: riskRengi }, { ad: 'Durum', etiket: durumRengi }, 'Tutar'],
         satirlar: [['ÖRN-2026-001', ['Kasa sayım tutanağında ikinci imza yok', 'Örnek Şube'], 'Kritik', 'Takip Ediliyor', '₺12.500,00'], ['ÖRN-2026-002', ['Sözleşme dosyasında kimlik belgesi eksik', 'Örnek Şube'], 'Orta', 'Tamamlandı', '₺950,50']],
     });
-    b.imza([{ unvan: 'Müfettiş' }, { unvan: ORG.headTitle }]);
+    b.imza([{ ad: 'Ad Soyad', unvan: 'Müfettiş', imza: new Date() }, { ad: 'Ad Soyad', unvan: ORG.headTitle, imza: null }]);
     return b.bitir();
 }

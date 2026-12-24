@@ -1,10 +1,12 @@
 import { API_BASE_URL } from './config';
 import { parseApiError } from './error-utils';
+import type { BelgeImzasi } from './imza-api';
 import { istek, UZUN_ISLEM } from './http';
 
 export interface HazirRapor {
     id: string; type: string; typeName: string; reportNo: string | null; title: string; period: string | null; periodName: string | null; summary: string | null;
     word: boolean; generatedById: string | null; generatedBy: string; generatedAt: string; isDeleted: boolean; deletedAt: string | null; deletedBy: string | null;
+    /** İmza altyapısından önce hazırlanan raporda null */ imza: BelgeImzasi | null;
 }
 export interface RaporSecenekleri { turler: { kod: string; ad: string; donem: 'DONEM' | 'YIL' | 'GUN'; aciklama: string }[]; yillar: number[] }
 

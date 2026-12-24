@@ -460,6 +460,15 @@ function KurumParametreleri() {
                                 { value: 'AUDIT_MANAGER', label: 'Yalnızca Kurul Müdürü' },
                             ]}
                         />
+                        <CustomSelect
+                            label="Raporların İmzalanması"
+                            value={workflow.signatureMethod || 'SISTEM'}
+                            onChange={(val) => setConfig({ ...config, workflow: { ...workflow, signatureMethod: val as string } })}
+                            options={[
+                                { value: 'SISTEM', label: 'Sistemde, şifreyle' },
+                                { value: 'DISARIDA', label: 'Sistem dışında (ıslak ya da güvenli elektronik imza)' },
+                            ]}
+                        />
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
@@ -470,7 +479,7 @@ function KurumParametreleri() {
                             { key: 'requireWorkpaperSupervisorSignOff', label: 'Çalışma kâğıtlarında gözetim onayı aransın' },
                             { key: 'requireManagerApprovalForNotification', label: 'Bulgu tebliğinden önce Kurul Müdürü onaylasın' },
                             { key: 'requireJustificationOnStatusReturn', label: 'İade ve revizyonda gerekçe yazılsın' },
-                            { key: 'managerSignsAuditReport', label: 'Denetim raporunda birim yöneticisine de imza yeri açılsın' },
+                            { key: 'managerSignsAuditReport', label: 'Denetim raporunu birim yöneticisi de imzalasın' },
                             { key: 'closingRequiresAllFindingsApproved', label: 'Denetim kapanmadan önce bütün bulgular onaylanmış olsun' },
                         ].map((item) => (
                             <div key={item.key} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200 gap-3">
