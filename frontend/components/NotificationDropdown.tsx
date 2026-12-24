@@ -167,8 +167,8 @@ export default function NotificationDropdown({
                 >
                     <Bell size={20} />
                     {unreadCount > 0 && (
-                        <span className={`absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-2xs font-bold rounded-full ring-2 ${badgeRingColor} flex items-center justify-center tabular-nums`}>
-                            {unreadCount}
+                        <span className={`absolute -right-0.5 -top-0.5 min-w-4 h-4 px-1 bg-red-500 text-white text-2xs font-bold rounded-full ring-2 ${badgeRingColor} flex items-center justify-center tabular-nums`}>
+                            {unreadCount > 99 ? '99+' : unreadCount}
                         </span>
                     )}
                 </button>

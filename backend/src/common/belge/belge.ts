@@ -42,6 +42,8 @@ export interface Kapak {
     baslik: string;
     altBaslik?: string | null;
     no?: string | null;
+    /** Rapor olmayan belgede numaranın adı; raporda "Rapor No" yazar */
+    noAdi?: string;
     bilgiler?: [string, Hucre][];
 }
 export interface BelgeAyari {
@@ -242,7 +244,7 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
         if (kapak.altBaslik) { ky += 6; yaz(temizle(kapak.altBaslik), x, ky, g, { punto: 12, renk: R.soluk }); ky += boy(temizle(kapak.altBaslik), g, 'N', 12); }
         ky += 22;
         doc.rect(x, ky, 54, 3).fill(R.marka);
-        const bilgiler: [string, Hucre][] = [...(kapak.no ? [['Belge No', kapak.no] as [string, Hucre]] : []), ...(kapak.bilgiler ?? [])].filter(([, d]) => d !== null && d !== undefined && d !== '');
+        const bilgiler: [string, Hucre][] = [...(kapak.no ? [[kapak.noAdi ?? 'Rapor No', kapak.no] as [string, Hucre]] : []), ...(kapak.bilgiler ?? [])].filter(([, d]) => d !== null && d !== undefined && d !== '');
         const sutun = (g - 24) / 2;
         const satirlar: [string, Hucre][][] = [];
         for (let i = 0; i < bilgiler.length; i += 2) satirlar.push(bilgiler.slice(i, i + 2));

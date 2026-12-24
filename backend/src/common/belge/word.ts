@@ -64,7 +64,7 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
         if (kapak.konu) govde.push(p(yazi(kapak.konu, { punto: 28, kalin: true }), { sonra: 60 }));
         govde.push(p(yazi(kapak.baslik, { punto: kapak.konu ? 20 : 28, kalin: !kapak.konu, renk: kapak.konu ? '475569' : '1E293B' }), { sonra: 120 }));
         if (kapak.altBaslik) govde.push(p(yazi(kapak.altBaslik, { punto: 12, renk: '64748B' })));
-        const satirlar = [...(kapak.no ? [['Belge No', kapak.no] as [string, Hucre]] : []), ...(kapak.bilgiler ?? [])].filter(([, d]) => d);
+        const satirlar = [...(kapak.no ? [[kapak.noAdi ?? 'Rapor No', kapak.no] as [string, Hucre]] : []), ...(kapak.bilgiler ?? [])].filter(([, d]) => d);
         govde.push(p([], { sonra: 2400 }), tamEn(satirlar.map(([a, d]) => new TableRow({ children: [
             hucre([p(yazi(a, { punto: 9, renk: '64748B' }))], { kenar: { top: INCE, bottom: INCE, left: YOK, right: YOK } }), hucre([p(yazi(d, { kalin: true }))], { kenar: { top: INCE, bottom: INCE, left: YOK, right: YOK } }),
         ] })), [3, 7]), new Paragraph({ children: [new PageBreak()] }));

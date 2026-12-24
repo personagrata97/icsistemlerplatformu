@@ -15,6 +15,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import KisiSecimi from '@/components/shared/KisiSecimi';
+import useEkipEngelleri from '@/hooks/useEkipEngelleri';
 import useCakismaOnayi from '@/hooks/useCakismaOnayi';
 import { formatDate } from '@/lib/audit-utils';
 import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
@@ -94,6 +95,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
         return () => { guncel = false; };
     }, [isOpen, surecDenetimi, form.auditableUnitId, showToast]);
 
+    const engeller = useEkipEngelleri(isOpen && sekme === 'takvim' ? { birimId: form.auditableUnitId, tur: form.type, baslangic: form.plannedStartDate, bitis: form.plannedEndDate, auditId: denetim?.id } : null);
     const birim = birimler?.find(b => b.id === form.auditableUnitId);
     const eksikleriBul = (taslak: boolean): Array<[Sekme, string]> => {
         const liste: Array<[Sekme, string | false]> = [
@@ -246,11 +248,11 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                             <DatePicker label="Planlanan Başlangıç" required value={form.plannedStartDate} disabled={!planAcik} onChange={v => yaz({ plannedStartDate: v })} />
                             <DatePicker label="Planlanan Bitiş" required value={form.plannedEndDate} disabled={!planAcik} onChange={v => yaz({ plannedEndDate: v })} />
                             <KisiSecimi
-                                label="Gözetim Sorumlusu" value={form.supervisorId} disabled={!ekipAcik} haric={form.auditors}
+                                label="Gözetim Sorumlusu" engeller={engeller} value={form.supervisorId} disabled={!ekipAcik} haric={form.auditors}
                                 placeholder="Gözetim sorumlusu seçin" onChange={v => yaz({ supervisorId: v as string })}
                             />
                             <KisiSecimi
-                                label="Müfettişler" required coklu value={form.auditors} disabled={!ekipAcik} haric={form.supervisorId ? [form.supervisorId] : []}
+                                label="Müfettişler" engeller={engeller} required coklu value={form.auditors} disabled={!ekipAcik} haric={form.supervisorId ? [form.supervisorId] : []}
                                 placeholder="Müfettiş seçin" onChange={v => yaz({ auditors: v as string[] })}
                             />
                         </div>

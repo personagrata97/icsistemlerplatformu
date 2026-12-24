@@ -5,6 +5,7 @@ import { wordKur, type BelgeYazici } from '../common/belge/word';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
 import { dosyayiSakla, saklananDosya, saklananDosyayiSil } from '../common/yuklenen-dosya';
+import { kidem } from './kidem';
 import { OzlukService } from './ozluk.service';
 
 const KLASOR = 'photos', ADRES = '/api/v1/secure-files/photos/';
@@ -32,15 +33,16 @@ export class OzgecmisService {
     async belge(kisi: string, { amac, bicim = 'pdf' }: { amac: string; bicim?: 'pdf' | 'docx' }, user: any) {
         const { id } = await this.ozluk.kimin(kisi, user);
         const [u, o] = await Promise.all([
-            this.prisma.user.findUniqueOrThrow({ where: { id }, select: { displayName: true, title: true, department: true, registerNumber: true, email: true, phoneNumber: true, jobStartDate: true, summary: true, skills: true, languages: true, photoUrl: true } }),
+            this.prisma.user.findUniqueOrThrow({ where: { id }, select: { displayName: true, title: true, department: true, registerNumber: true, email: true, phoneNumber: true, jobStartDate: true, summary: true, skills: true, languages: true, photoUrl: true, departureDate: true } }),
             this.ozluk.oku(kisi, user),
         ]);
+        const sure = kidem({ ...u, deneyimler: o.deneyimler });
         const ayar = { ad: 'Özgeçmiş', kayit: u.displayName, hazirlayan: user.displayName };
         const b: BelgeYazici = bicim === 'docx' ? wordKur(ayar) : belgeKur(ayar);
         const foto = saklananDosya(KLASOR, u.photoUrl);
         b.belgeBasligi(u.displayName, [u.title, u.department].filter(Boolean).join(', '), foto && /\.(png|jpe?g)$/.test(foto) ? fs.readFileSync(foto) : undefined);
         b.bilgi([
-            ['Sicil No', u.registerNumber], ['İşe Başlama', u.jobStartDate && gun(new Date(u.jobStartDate))], ['E-posta', u.email], ['Telefon', u.phoneNumber && telefon(u.phoneNumber)],
+            ['Sicil No', u.registerNumber], ['İşe Başlama', u.jobStartDate && gun(new Date(u.jobStartDate))], ['Kurumda', sure.kurumda], ['Toplam Deneyim', sure.toplam], ['E-posta', u.email], ['Telefon', u.phoneNumber && telefon(u.phoneNumber)],
             ['Yabancı Diller', metinListesi(u.languages).join(', ')], ['Uzmanlık Alanları', metinListesi(u.skills).join(', ')],
         ]);
         if (u.summary) { b.baslik('Mesleki Özet', { numara: false }); b.paragraf(u.summary); }

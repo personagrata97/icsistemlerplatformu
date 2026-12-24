@@ -6,10 +6,12 @@ export type EkipModulu = 'audit' | 'control' | 'risk' | 'sanction';
 /** Modül ekibini yöneten yetki */
 export const EKIP_YONETICISI = { audit: 'AUDIT:STAFF_MANAGE', control: 'CONTROL:STAFF_MANAGE', risk: 'RISK:STAFF_MANAGE', sanction: 'SANCTION:MATCH_APPROVE' } as const;
 
+import type { Kidem } from './profile-api';
+
 export interface EkipUyesiGirisi { displayName: string; title: string; registerNumber: string; email: string; phoneNumber: string; jobStartDate: string; rol?: string }
 export interface EkipUyesi {
     id: string; username: string; displayName: string; title: string | null; department: string | null; email: string | null; phoneNumber: string | null; registerNumber: string | null; jobStartDate: string | null;
-    photoUrl: string | null; isActive: boolean; departureDate?: string | null; separationReason?: string | null; sertifikalar: string[]; roller: string[]; rol: string | null; duzenlenebilir: boolean;
+    photoUrl: string | null; isActive: boolean; departureDate?: string | null; separationReason?: string | null; kidem?: Kidem; sertifikalar: string[]; roller: string[]; rol: string | null; duzenlenebilir: boolean;
 }
 /** Görevlendirme listelerinde seçilen kişi */
 export interface EkipKisisi { id: string; displayName: string; title: string | null; department: string | null; photoUrl: string | null; isActive: boolean; roller: string[]; rolKodlari: string[] }

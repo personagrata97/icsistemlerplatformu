@@ -41,6 +41,7 @@ export class GorevDto {
     @Secenek('Tür', GOREV_TURLERI, { zorunlu: true }) type: typeof GOREV_TURLERI[number];
     @Metin('Ünvan', { zorunlu: true, enFazla: 150 }) title: string;
     @Metin('Birim') department?: string | null;
+    @Metin('Önceki birim') previousDepartment?: string | null;
     @Tarih('Başlangıç tarihi', { zorunlu: true }) promotionDate: string;
     @Tarih('Bitiş tarihi') endDate?: string | null;
     @Metin('Not', { enFazla: 1000 }) notes?: string | null;

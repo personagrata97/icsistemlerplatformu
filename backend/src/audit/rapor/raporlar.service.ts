@@ -75,7 +75,7 @@ export class RaporlarService {
         const no = generateReportNumber(REPORT_TYPES.BILGI_NOTU?.prefix ?? 'BLG', Math.max(0, ...oncekiler.map(k => Number(k.reportNo?.split('-').pop()) || 0)) + 1, yil);
         return this.kaydet({ ad: 'Bilgi Notu', kayit: no, hazirlayan }, async b => {
             b.belgeBasligi(konu, 'Bilgi Notu');
-            b.bilgi([['Belge No', no], ['Tarih', bugun()], ['İlgi', ilgi]]);
+            b.bilgi([['Bilgi Notu No', no], ['Tarih', bugun()], ['İlgi', ilgi]]);
             b.baslik('Açıklama ve Değerlendirme'); b.paragraf(aciklama);
             b.baslik('Sonuç ve Öneri'); b.paragraf(sonuc);
         }, [{ userId: user.id, ad: hazirlayan, unvan: await this.unvani(user) }], { type: 'BILGI_NOTU', reportNo: no, title: konu, period: String(yil), summary: null }, user);

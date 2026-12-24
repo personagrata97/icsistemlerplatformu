@@ -144,8 +144,8 @@ export class DenetimBelgeleriService {
         const ayar: BelgeAyari = {
             ad: birim ? `${ad} (Birim Nüshası)` : ad, kayit: [d.auditCode, birim ?? d.birim].filter(Boolean).join(' · '), filigran: raporMu && d.status !== DENETIM.TAMAMLANDI && 'TASLAK',
             kapak: {
-                konu: birim ?? d.birim, baslik: ad, altBaslik: d.title, no: d.auditCode,
-                bilgiler: [['Belge Tarihi', tarih(new Date())], ['Denetim Türü', d.type], ['İncelenen Dönem', d.period], ['Denetim Tarihi', donem(d.actualStartDate ?? d.plannedStartDate, d.actualEndDate ?? d.plannedEndDate)],
+                konu: birim ?? d.birim, baslik: ad, altBaslik: d.title, no: d.auditCode, ...(!raporMu && { noAdi: 'Denetim No' }),
+                bilgiler: [[raporMu ? 'Rapor Tarihi' : 'Tarih', tarih(new Date())], ['Denetim Türü', d.type], ['İncelenen Dönem', d.period], ['Denetim Tarihi', donem(d.actualStartDate ?? d.plannedStartDate, d.actualEndDate ?? d.plannedEndDate)],
                     ['Görevli Müfettişler', d.team.map(u => u.name).join(', ')], ['Gözetim Sorumlusu', d.supervisor]],
             },
         };
@@ -232,7 +232,7 @@ export class DenetimBelgeleriService {
         const ad = `${d.type.replace(/ Raporu$/, '')} Raporu`;
         const ayar: BelgeAyari = {
             ad, kayit: d.auditCode ?? undefined, filigran: d.status !== DENETIM.TAMAMLANDI && 'TASLAK',
-            kapak: { konu: d.title, baslik: ad, no: d.auditCode, bilgiler: [['Belge Tarihi', tarih(new Date())], ['Görevli Müfettişler', d.team.map(u => u.name).join(', ')], ['Gözetim Sorumlusu', d.supervisor]] },
+            kapak: { konu: d.title, baslik: ad, no: d.auditCode, bilgiler: [['Rapor Tarihi', tarih(new Date())], ['Görevli Müfettişler', d.team.map(u => u.name).join(', ')], ['Gözetim Sorumlusu', d.supervisor]] },
         };
         return { ad, ayar, yaz: b => this.sorusturmayiYaz(b, d) };
     }

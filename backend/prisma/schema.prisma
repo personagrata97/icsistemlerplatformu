@@ -1853,6 +1853,7 @@ model UserPromotion {
   title         String // New Title
   previousTitle String? // Old Title
   department    String? // New Department (or the one they are assigned to)
+  previousDepartment String? // Atamadan önce çalıştığı birim; bağımsızlık kuralı buna da bakar
   type          String?   @default("Terfi") // Terfi, Atama, Geçici Görev
   passiveReason String? // If status became passive, store reason
   promotionDate DateTime

@@ -52,6 +52,7 @@ function Bilgiler({ kisi }: { kisi: EkipUyesi }) {
                 items={[
                     { label: 'Ünvan', value: kisi.title || '-' }, { label: 'Birim', value: kisi.department || '-' }, { label: 'Rol', value: kisi.roller.join(', ') || '-' },
                     { label: 'Kullanıcı Adı', value: kisi.username }, { label: 'Sicil No', value: kisi.registerNumber || '-' }, { label: 'İşe Başlama Tarihi', value: kisi.jobStartDate ? formatDate(kisi.jobStartDate) : '-' },
+                    { label: 'Kurumdaki Süresi', value: kisi.kidem?.kurumda || '-' }, { label: 'Toplam Deneyimi', value: kisi.kidem?.toplam || kisi.kidem?.kurumda || '-' },
                     { label: 'E-posta', value: kisi.email || '-' }, { label: 'Telefon', value: kisi.phoneNumber ? formatPhone(kisi.phoneNumber) : '-' }, { label: 'Durum', value: <StatusBadge value={kisi.isActive ? 'Aktif' : 'Pasif'} /> },
                     ...(kisi.departureDate ? [{ label: 'Pasife Alındığı Tarih', value: formatDate(kisi.departureDate) }] : []),
                     ...(kisi.separationReason ? [{ label: 'Pasife Alma Gerekçesi', value: kisi.separationReason, colSpan: 2 as const }] : []),

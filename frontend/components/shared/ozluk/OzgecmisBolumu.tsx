@@ -44,6 +44,7 @@ export default function OzgecmisBolumu({ kanca, gorevYonetimi }: { kanca: OzlukK
                         { key: 'title', header: 'Ünvan', sortable: true, align: 'left', render: g => g.title },
                         { key: 'previousTitle', header: 'Önceki Ünvan', sortable: true, align: 'left', render: g => g.previousTitle || '-' },
                         { key: 'department', header: 'Birim', sortable: true, align: 'left', render: g => g.department || '-' },
+                        { key: 'previousDepartment', header: 'Önceki Birim', sortable: true, align: 'left', render: g => g.previousDepartment || '-' },
                         ...(gorevYonetimi ? [{ key: 'actions', render: (g: GorevDegisikligi) => <TableActions items={islemler('gorevler', g, `${g.type ?? 'Görev'}, ${g.title}`)} /> }] : []),
                     ]}
                 />

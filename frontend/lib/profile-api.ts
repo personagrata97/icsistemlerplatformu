@@ -6,9 +6,11 @@ import type { Izin } from './izin-api';
 import type { IsSekmesi, PanelIsi } from './panel';
 
 export type CalismaModulu = 'audit' | 'control' | 'risk' | 'sanction';
+/** Kurumda geçen süre ve ondan uzunsa bütün çalışma hayatı */
+export interface Kidem { kurumda: string | null; toplam: string | null }
 export interface Bilgilerim {
     id: string; displayName: string; email: string | null; department: string | null; title: string | null; registerNumber: string | null; phoneNumber: string | null;
-    jobStartDate: string | null; photoUrl: string | null; summary: string | null; skills: string[]; languages: string[]; roller: string[]; kidem: string | null;
+    jobStartDate: string | null; photoUrl: string | null; summary: string | null; skills: string[]; languages: string[]; roller: string[]; kidem: Kidem;
 }
 /** Kişinin sorumlu olduğu ya da işlem yaptığı kayıt */
 export interface Kaydim { id: string; tur: string; kod: string | null; baslik: string; birim: string | null; risk: string | null; durum: string; termin: string | null; bitti: boolean; yol: string }

@@ -1,40 +1,34 @@
 import { GECERLI_IZIN } from '../ekip/izin.dto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import type { Audit, Prisma } from '@prisma/client';
+import type { UygunlukSorgusu } from './dto/audit.dto';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { EFOR, GUNLUK_SAAT } from '../ekip/efor.dto';
-import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { etkinYetkili } from '../auth/permission.util';
-import { ENGELLI_BEYAN_DURUMLARI, gorulebilirDenetim } from './audit-access.util';
+import { gorulebilirDenetim } from './audit-access.util';
+import { BagimsizlikService, type BagimsizlikHedefi } from './bagimsizlik.service';
 import { icerikDegisebilir, planlayabilir } from './denetim-akisi';
 import { DENETIM, DENETIM_ETKIN } from './denetim-durumu';
 import { EKIP_ROLU, EKIP_ROLU_ADI, EkipRolu } from './denetim-ekibi';
-
-interface EkipHedefi {
-    auditId?: string;
-    tur: string;
-    birim: string | null;
-    birimId: string | null;
-    baslangic: Date | null;
-    bitis: Date | null;
-}
 
 const KISI = { id: true, displayName: true, title: true, department: true, email: true } as const;
 
 /** Denetim ekibinin tek kaynağı audit_team_member tablosudur; ekibi değiştiren her yol buradan geçer. */
 @Injectable()
 export class AuditTeamService {
-    constructor(private prisma: PrismaService, private auditLogService: AuditLogService) { }
+    constructor(private prisma: PrismaService, private auditLogService: AuditLogService, private bagimsizlik: BagimsizlikService) { }
 
     /** Gerçekleşen gün elle yazılmaz; kişinin bu denetime yazdığı ve onaylanan efordan hesaplanır. */
     async ekip(auditId: string, user: any) {
-        await this.gorulebilir(auditId, user);
+        const denetim = await this.gorulebilir(auditId, user);
         const [uyeler, eforlar] = await Promise.all([
             this.prisma.auditTeamMember.findMany({ where: { auditId, aktif: true }, include: { user: { select: KISI } }, orderBy: { atanmaTarihi: 'asc' } }),
             this.prisma.auditTimesheet.groupBy({ by: ['userId'], where: { auditId, status: EFOR.ONAYLI }, _sum: { hours: true } }),
         ]);
-        const members = uyeler.map(u => ({ ...u, gerceklesenGun: Math.round(Number(eforlar.find(e => e.userId === u.userId)?._sum.hours ?? 0) / GUNLUK_SAAT * 10) / 10 }));
+        // Kişi ekibe girdikten sonra kaydedilen görev ya da beyan da burada görünür.
+        const engeller = icerikDegisebilir(denetim.status) && this.planlar(denetim, user) ? await this.bagimsizlik.engeller(uyeler.map(u => u.userId), this.hedef(denetim)) : new Map<string, string>();
+        const members = uyeler.map(u => ({ ...u, engel: engeller.get(u.userId) ?? null, gerceklesenGun: Math.round(Number(eforlar.find(e => e.userId === u.userId)?._sum.hours ?? 0) / GUNLUK_SAAT * 10) / 10 }));
         return {
             members,
             totalMembers: members.length,
@@ -48,9 +42,7 @@ export class AuditTeamService {
         const mevcut = await this.prisma.auditTeamMember.findFirst({ where: { auditId, userId: data.userId } });
         if (mevcut?.aktif) throw new ConflictException('Bu kişi zaten ekipte.');
         await this.tekRol(auditId, data.rol);
-        await this.atanabilir([data.userId], {
-            auditId, tur: denetim.type, birim: denetim.department, birimId: denetim.auditableUnitId, baslangic: denetim.plannedStartDate, bitis: denetim.plannedEndDate,
-        }, data.allowCapacityOverlap);
+        await this.atanabilir([data.userId], this.hedef(denetim), data.allowCapacityOverlap);
 
         const uye = await this.prisma.$transaction(async tx => {
             if (data.rol === EKIP_ROLU.GOZETIM) await tx.audit.update({ where: { id: auditId }, data: { supervisorId: data.userId, supervisor: null } });
@@ -125,12 +117,13 @@ export class AuditTeamService {
     }
 
     /** Seçilen kişiler bu denetimde görev alabilir mi? Bağımsızlık kesin engeldir, takvim çakışması onayla geçilebilir. */
-    async atanabilir(kisiler: string[], h: EkipHedefi, cakismaKabul?: boolean) {
+    async atanabilir(kisiler: string[], h: BagimsizlikHedefi, cakismaKabul?: boolean) {
         const kimlikler = [...new Set(kisiler)];
         if (!kimlikler.length) return;
         const uygun = await this.prisma.user.findMany({ where: { AND: [etkinYetkili('AUDIT:EDIT'), { id: { in: kimlikler } }] }, select: { id: true, displayName: true } });
         if (uygun.length !== kimlikler.length) throw new BadRequestException('Seçilen kişilerden biri denetimde görev alamaz: hesabı kapalı ya da teftiş yetkisi yok.');
-        for (const kisi of uygun) await this.bagimsizMi(kisi, h);
+        const engeller = await this.bagimsizlik.engeller(kimlikler, h);
+        if (engeller.size) throw new ForbiddenException(`Görevlendirilemeyenler: ${uygun.filter(k => engeller.has(k.id)).map(k => `${k.displayName} (${engeller.get(k.id)})`).join('; ')}.`);
         if (!cakismaKabul) await this.takvimUygunMu(uygun, h);
     }
 
@@ -145,56 +138,7 @@ export class AuditTeamService {
         });
     }
 
-    private async bagimsizMi(kisi: { id: string; displayName: string | null }, h: EkipHedefi) {
-        const ad = kisi.displayName || 'Seçilen kişi';
-        const engelli = await this.prisma.independenceDeclaration.findFirst({
-            where: {
-                userId: kisi.id, status: { in: ENGELLI_BEYAN_DURUMLARI },
-                OR: [
-                    ...(h.auditId ? [{ auditId: h.auditId }] : []),
-                    { declarationType: 'Yıllık', year: new Date().getFullYear() },
-                    { hasConflict: true, auditId: null },
-                ],
-            },
-        });
-        if (engelli) {
-            throw new ForbiddenException(engelli.status === 'İnceleme Bekliyor'
-                ? `${ad} için incelenmeyi bekleyen bir çıkar çatışması bildirimi var. İnceleme sonuçlanmadan denetimde görevlendirilemez.`
-                : `${ad} için çıkar çatışması kaydı bulunuyor (${engelli.status}). Denetimde görevlendirilemez.`);
-        }
-        if (!h.birim) return;
-
-        const wf = getActiveGovernanceConfig().workflow;
-        const yilOnce = (yil: number) => { const t = new Date(); t.setFullYear(t.getFullYear() - yil); return t; };
-        const gorevYili = wf.coolingOffAssignmentYears ?? 2;
-        const gorev = await this.prisma.userPromotion.findFirst({
-            where: { userId: kisi.id, department: h.birim, type: { in: ['Geçici Görev', 'Atama'] }, OR: [{ endDate: null }, { endDate: { gt: yilOnce(gorevYili) } }] },
-        });
-        if (gorev) {
-            const bitis = gorev.endDate ? `${gorev.endDate.toLocaleDateString('tr-TR')} tarihine kadar` : 'hâlen';
-            throw new ForbiddenException(`${ad}, ${h.birim} biriminde ${bitis} görevli. Görevin bitiminden ${gorevYili} yıl geçmeden bu birimi denetleyemez.`);
-        }
-
-        if (h.tur.startsWith('Danışmanlık')) return;
-        const danismanlikYili = wf.coolingOffConsultingYears ?? 1;
-        const danismanlik = await this.prisma.audit.findFirst({
-            where: {
-                type: { startsWith: 'Danışmanlık' }, isDeleted: false, status: { not: DENETIM.IPTAL },
-                ...(h.auditId ? { id: { not: h.auditId } } : {}),
-                teamMembers: { some: { userId: kisi.id, aktif: true } },
-                AND: [
-                    { OR: [{ department: h.birim }, ...(h.birimId ? [{ auditableUnitId: h.birimId }] : [])] },
-                    { OR: [{ endDate: null }, { endDate: { gt: yilOnce(danismanlikYili).toISOString().slice(0, 10) } }] },
-                ],
-            },
-            select: { auditCode: true, title: true },
-        });
-        if (danismanlik) {
-            throw new ForbiddenException(`${ad}, ${h.birim} birimine danışmanlık verdi (${danismanlik.auditCode || danismanlik.title}). Üzerinden ${danismanlikYili} yıl geçmeden bu birimi denetleyemez.`);
-        }
-    }
-
-    private async takvimUygunMu(kisiler: { id: string; displayName: string | null }[], h: EkipHedefi) {
+    private async takvimUygunMu(kisiler: { id: string; displayName: string | null }[], h: BagimsizlikHedefi) {
         if (!h.baslangic || !h.bitis) return;
         const kimlikler = kisiler.map(k => k.id);
         const [gorevler, izinler] = await Promise.all([
@@ -235,6 +179,19 @@ export class AuditTeamService {
         return uye;
     }
 
+    private planlar = (d: Audit, user: any) => planlayabilir({ durum: d.status, olusturanId: d.creatorId, gozetimSorumlusuId: d.supervisorId }, user);
+    private hedef = (d: Audit): BagimsizlikHedefi => ({ auditId: d.id, tur: d.type, birim: d.department, birimId: d.auditableUnitId, baslangic: d.plannedStartDate, bitis: d.plannedEndDate });
+
+    /** Görev seçilirken kimlerin bağımsızlık nedeniyle seçilemeyeceği */
+    async uygunOlmayanlar({ birimId, tur, baslangic, bitis, auditId }: UygunlukSorgusu) {
+        const [birim, kisiler] = await Promise.all([
+            this.prisma.auditableUnit.findUnique({ where: { id: birimId }, select: { name: true } }), this.prisma.user.findMany({ where: etkinYetkili('AUDIT:EDIT'), select: { id: true } }),
+        ]);
+        if (!birim) throw new NotFoundException('Birim bulunamadı.');
+        const engeller = await this.bagimsizlik.engeller(kisiler.map(k => k.id), { auditId, tur, birim: birim.name, birimId, baslangic: baslangic ? new Date(baslangic) : null, bitis: bitis ? new Date(bitis) : null });
+        return [...engeller].map(([userId, neden]) => ({ userId, neden }));
+    }
+
     private async gorulebilir(auditId: string, user: any) {
         const denetim = await this.prisma.audit.findFirst({ where: { AND: [{ id: auditId, isDeleted: false }, gorulebilirDenetim(user)] } });
         if (!denetim) throw new NotFoundException('Denetim bulunamadı.');
@@ -243,7 +200,7 @@ export class AuditTeamService {
 
     private async degistirilebilir(auditId: string, user: any) {
         const denetim = await this.gorulebilir(auditId, user);
-        if (!planlayabilir({ durum: denetim.status, olusturanId: denetim.creatorId, gozetimSorumlusuId: denetim.supervisorId }, user)) {
+        if (!this.planlar(denetim, user)) {
             throw new ForbiddenException('Denetim ekibini yalnızca gözetim sorumlusu ya da müdür değiştirebilir.');
         }
         if (!icerikDegisebilir(denetim.status)) throw new BadRequestException(`"${denetim.status}" durumundaki denetimin ekibi değiştirilemez.`);

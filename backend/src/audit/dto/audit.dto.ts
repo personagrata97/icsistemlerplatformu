@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
     ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, MaxLength, Min, ValidateIf,
 } from 'class-validator';
+import { Kimlik, Metin, Tarih } from '../../common/alanlar';
 import { DENETIM_ISLEMLERI, DenetimIslemi } from '../denetim-akisi';
 import { DENETIM_TURLERI } from '../denetim-turleri';
 import { EKIP_ROLU, EkipRolu } from '../denetim-ekibi';
@@ -170,6 +171,15 @@ export class DenetimSureUzatDto {
 
 const ROLLER = Object.values(EKIP_ROLU);
 const GUN = { message: 'Gün sayısı sıfırdan küçük olamaz.' };
+
+/** Denetime seçilecek kişilerin bağımsızlık kontrolü */
+export class UygunlukSorgusu {
+    @Kimlik('Birim', { zorunlu: true }) birimId: string;
+    @Metin('Denetim türü', { zorunlu: true, enFazla: 60 }) tur: string;
+    @Tarih('Başlangıç') baslangic?: string;
+    @Tarih('Bitiş') bitis?: string;
+    @Kimlik('Denetim') auditId?: string;
+}
 
 export class EkipUyesiEkleDto {
     @IsString() @IsNotEmpty({ message: 'Kişi seçin.' })

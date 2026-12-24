@@ -17,7 +17,7 @@ import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Throttle } from '@nestjs/throttler';
-import { CreateAuditDto, DenetimIslemDto, DenetimListesiDto, DenetimSureUzatDto, EkipUyesiEkleDto, EkipUyesiGuncelleDto, UpdateAuditDto } from './dto/audit.dto';
+import { CreateAuditDto, DenetimIslemDto, DenetimListesiDto, DenetimSureUzatDto, EkipUyesiEkleDto, EkipUyesiGuncelleDto, UpdateAuditDto, UygunlukSorgusu } from './dto/audit.dto';
 import { BirimeMesajDto, BulguIslemDto, CreateFindingDto, SureUzatmaKarariDto, SureUzatmaTalebiDto, UpdateFindingDto } from './dto/finding.dto';
 
 import { buildContentDisposition } from '../common/file-disposition.util';
@@ -52,6 +52,12 @@ export class AuditController {
     }
 
     // EKİP YÖNETİMİ ENDPOINT'LERİ
+    @Get('ekip-uygunlugu')
+    @RequirePermissions('AUDIT:CREATE', 'AUDIT:EDIT')
+    ekipUygunlugu(@Query() sorgu: UygunlukSorgusu) {
+        return this.auditTeam.uygunOlmayanlar(sorgu);
+    }
+
     @Get('audits/:auditId/team')
     @RequirePermissions('AUDIT:VIEW')
     async getTeamWorkload(@Param('auditId') auditId: string, @Request() req: any) {

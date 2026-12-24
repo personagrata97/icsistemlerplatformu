@@ -14,13 +14,17 @@ interface KisiSecimiProps {
     coklu?: boolean;
     /** Listede gösterilmeyecek kişiler */
     haric?: string[];
+    /** Seçilemeyen kişiler ve nedeni */
+    engeller?: Record<string, string>;
     placeholder?: string;
     required?: boolean;
     disabled?: boolean;
 }
 
+const buyukBasla = (s: string) => s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1);
+
 /** Modül ekibinden görevlendirilecek kişi seçimi. Pasif personel yalnızca önceden seçilmişse görünür. */
-export default function KisiSecimi({ modul = 'audit', value, onChange, coklu, haric = [], placeholder = 'Kişi seçin', ...alan }: KisiSecimiProps) {
+export default function KisiSecimi({ modul = 'audit', value, onChange, coklu, haric = [], engeller = {}, placeholder = 'Kişi seçin', ...alan }: KisiSecimiProps) {
     const { showToast } = useToast();
     const [kisiler, setKisiler] = useState<EkipKisisi[] | null>(null);
     useEffect(() => {
@@ -32,7 +36,7 @@ export default function KisiSecimi({ modul = 'audit', value, onChange, coklu, ha
     return (
         <CustomSelect
             {...alan} isMulti={coklu} showSearch value={value} onChange={onChange} disabled={alan.disabled || !kisiler} placeholder={kisiler ? placeholder : 'Yükleniyor...'}
-            options={(kisiler ?? []).filter(k => (k.isActive || secili.includes(k.id)) && !haric.includes(k.id)).map(k => ({ value: k.id, label: k.displayName, subtitle: k.title ?? undefined }))}
+            options={(kisiler ?? []).filter(k => (k.isActive || secili.includes(k.id)) && !haric.includes(k.id)).map(k => ({ value: k.id, label: k.displayName, subtitle: engeller[k.id] ? buyukBasla(engeller[k.id]) : k.title ?? undefined, disabled: !!engeller[k.id] && !secili.includes(k.id) }))}
         />
     );
 }

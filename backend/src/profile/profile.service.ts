@@ -1,3 +1,4 @@
+import { kidem } from '../ekip/kidem';
 import { metinListesi } from '../ekip/ozgecmis.service';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { BeyanOlusturDto } from '../audit/dto/independence.dto';
@@ -12,14 +13,6 @@ import type { ProfilimDto } from './profile.dto';
 
 const MODULLER: IsModulu[] = ['audit', 'control', 'risk', 'sanction'];
 
-/** İşe girişten bugüne geçen tam yıl ve ay; tarih yoksa boş */
-export function kidem(jobStartDate?: string | null, bugun = new Date()): string | null {
-    const ilk = jobStartDate ? new Date(jobStartDate) : null;
-    if (!ilk || Number.isNaN(+ilk) || ilk > bugun) return null;
-    const ay = (bugun.getFullYear() - ilk.getFullYear()) * 12 + bugun.getMonth() - ilk.getMonth() - (bugun.getDate() < ilk.getDate() ? 1 : 0);
-    return [ay >= 12 && `${Math.floor(ay / 12)} yıl`, (ay % 12 > 0 || ay < 12) && `${ay % 12} ay`].filter(Boolean).join(' ');
-}
-
 /** Oturumdaki kişinin kendi bilgileri; başka birinin kaydı bu servisten okunmaz. */
 @Injectable()
 export class ProfileService {
@@ -29,13 +22,13 @@ export class ProfileService {
         const kisi = await this.prisma.user.findUnique({
             where: { id: user.id },
             select: {
-                id: true, displayName: true, email: true, department: true, title: true, registerNumber: true, phoneNumber: true, jobStartDate: true, photoUrl: true, summary: true, skills: true, languages: true,
+                id: true, displayName: true, email: true, department: true, title: true, registerNumber: true, phoneNumber: true, jobStartDate: true, departureDate: true, experiences: { where: { isDeleted: false }, select: { startDate: true, endDate: true } }, photoUrl: true, summary: true, skills: true, languages: true,
                 roles: { where: { role: { isDeleted: false } }, select: { role: { select: { name: true } } } },
             },
         });
         if (!kisi) throw new NotFoundException('Kullanıcı kaydı bulunamadı.');
-        const { roles, skills, languages, ...bilgi } = kisi;
-        return { ...bilgi, roller: roles.map(r => r.role.name), skills: metinListesi(skills), languages: metinListesi(languages), kidem: kidem(kisi.jobStartDate) };
+        const { roles, skills, languages, experiences, departureDate, ...bilgi } = kisi;
+        return { ...bilgi, roller: roles.map(r => r.role.name), skills: metinListesi(skills), languages: metinListesi(languages), kidem: kidem({ ...kisi, deneyimler: experiences }) };
     }
 
     async calismaAlani(user: any, modul: IsModulu) {

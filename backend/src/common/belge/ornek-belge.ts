@@ -6,7 +6,7 @@ export async function ornekBelge(bicim: Bicim): Promise<Buffer> {
     const bugun = new Date().toLocaleDateString('tr-TR');
     const b = belgeKur({
         ad: 'Örnek Rapor', kayit: 'ŞUB-2026-01 · Örnek Şube', filigran: 'ÖRNEK', bicim,
-        kapak: { konu: 'Örnek Şube', baslik: 'Şube Denetim Raporu', no: 'ŞUB-2026-01', bilgiler: [['Belge Tarihi', bugun], ['Yazı Tipi', `${bicim.yazi}, ${bicim.punto} punto`]] },
+        kapak: { konu: 'Örnek Şube', baslik: 'Şube Denetim Raporu', no: 'ŞUB-2026-01', bilgiler: [['Rapor Tarihi', bugun], ['Yazı Tipi', `${bicim.yazi}, ${bicim.punto} punto`]] },
     });
     b.baslik('Denetimin Amacı ve Kapsamı');
     b.paragraf('Bu metin, seçtiğiniz yazı tipinin, metin boyutunun ve paragraf hizasının belgede nasıl görüneceğini gösterir. Şubede açılan sözleşmeler, kasa sayım tutanakları ve üye ödemeleri örnekleme yoluyla incelendi; inceleme sırasında güncel iç düzenlemeler esas alındı.');

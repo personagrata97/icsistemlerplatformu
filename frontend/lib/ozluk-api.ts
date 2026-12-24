@@ -12,7 +12,7 @@ export interface Egitim { id: string; name: string; provider: string | null; sta
 export interface Sertifika { id: string; name: string; provider: string | null; date: string | null }
 export interface Deneyim { id: string; companyName: string; position: string; department: string | null; startDate: string; endDate: string | null; isCurrent: boolean; description: string | null }
 export interface Ogrenim { id: string; schoolName: string; faculty: string | null; department: string; degree: string | null; graduationYear: number | null }
-export interface GorevDegisikligi { id: string; type: string | null; title: string; previousTitle: string | null; department: string | null; promotionDate: string; endDate: string | null; notes: string | null }
+export interface GorevDegisikligi { id: string; type: string | null; title: string; previousTitle: string | null; department: string | null; previousDepartment: string | null; promotionDate: string; endDate: string | null; notes: string | null }
 export interface Ozluk {
     egitimler: Egitim[]; sertifikalar: Sertifika[]; deneyimler: Deneyim[]; ogrenimler: Ogrenim[]; gorevler: GorevDegisikligi[];
     egitimOzeti: { yil: number; tamamlanan: number; planlanan: number; hedef: number };

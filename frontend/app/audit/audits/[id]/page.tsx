@@ -442,7 +442,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
                     {effectiveTab === 'team' && (
                         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <AuditTeamTab auditId={id} uyeler={ekip} duzenlenebilir={!!akis?.ekipDuzenlenebilir} onDegisti={() => loadData(false)} />
+                            <AuditTeamTab auditId={id} denetim={auditData} uyeler={ekip} duzenlenebilir={!!akis?.ekipDuzenlenebilir} onDegisti={() => loadData(false)} />
                             <DenetimEforu denetim={{ id: auditData.id, auditCode: auditData.auditCode, title: auditData.title }} />
                         </div>
                     )}

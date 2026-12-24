@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { ROL } from '../auth/permission-catalog';
+import { BagimsizlikService } from './bagimsizlik.service';
 import { AuditTeamService } from './audit-team.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { AuditService } from './audit.service';
@@ -182,7 +183,7 @@ describe('denetim akışı servisi', () => {
 });
 
 describe('denetim kaydı ve ekibi', () => {
-    let prisma: any; let ekip: AuditTeamService; let servis: AuditService;
+    let prisma: any; let ekip: AuditTeamService; let servis: AuditService; let gorevler: any[];
     const kayit = (ek = {}) => ({
         id: 'a1', title: 'D', auditCode: 'D-1', type: 'Birim Denetimi', status: DENETIM.PLANLANDI, creatorId: 'mudur', supervisorId: 'gozetmen', department: 'Operasyon', auditableUnitId: 'b1',
         processId: null, period: null, riskLevel: 'Orta', isConfidential: false, confidentialityNote: null, plannedStartDate: new Date('2026-01-05'), plannedEndDate: new Date('2026-02-05'),
@@ -190,18 +191,19 @@ describe('denetim kaydı ve ekibi', () => {
     });
     const yeni = { title: 'Yeni', type: 'Birim Denetimi', auditableUnitId: 'b1', plannedStartDate: '2026-03-01', plannedEndDate: '2026-03-20', auditors: ['mufettis'], supervisorId: 'gozetmen' };
     beforeEach(() => {
+        gorevler = [];
         prisma = {
             audit: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), create: jest.fn(({ data }) => ({ id: 'a2', ...data })), update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
             auditableUnit: { findUnique: jest.fn().mockResolvedValue({ id: 'b1', name: 'Operasyon' }) }, process: { findFirst: jest.fn().mockResolvedValue(null) },
-            user: { findMany: jest.fn(({ where }) => Promise.resolve(where.AND[1].id.in.map((id: string) => ({ id, displayName: id })))) },
-            independenceDeclaration: { findFirst: jest.fn().mockResolvedValue(null) }, userPromotion: { findFirst: jest.fn().mockResolvedValue(null) },
+            user: { findMany: jest.fn(({ where }) => Promise.resolve((where.id ?? where.AND[1].id).in.map((id: string) => ({ id, displayName: id, department: null, promotions: id === 'mufettis' ? gorevler : [], experiences: [] })))) }, orgUnit: { findMany: jest.fn().mockResolvedValue([]) },
+            independenceDeclaration: { findMany: jest.fn().mockResolvedValue([]) },
             userLeave: { findMany: jest.fn().mockResolvedValue([]) },
             auditTeamMember: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null), create: jest.fn(), update: jest.fn(), count: jest.fn().mockResolvedValue(0) },
             notification: { createMany: jest.fn() },
         };
         prisma.$transaction = (is: any) => is(prisma);
         const gunluk = { createLog: jest.fn() } as any;
-        ekip = new AuditTeamService(prisma, gunluk);
+        ekip = new AuditTeamService(prisma, gunluk, new BagimsizlikService(prisma));
         servis = new AuditService(prisma, {} as any, gunluk, {} as any, {} as any, {} as any, ekip, {} as any, { denetiminSatiri: async () => null, satiraBagla: jest.fn() } as any);
         jest.spyOn(servis, 'getAudit').mockResolvedValue({} as any);
     });
@@ -220,8 +222,8 @@ describe('denetim kaydı ve ekibi', () => {
         await expect(servis.createAudit(yeni, MUDUR)).rejects.toMatchObject({ response: { code: 'PARALEL_DENETIM' } });
         prisma.auditTeamMember.findMany.mockResolvedValue([{ userId: 'mufettis', audit: { auditCode: 'D-8', title: 'Y' } }]);
         await expect(servis.createAudit(yeni, MUDUR)).rejects.toMatchObject({ response: { code: 'TAKVIM_CAKISMASI' } });
-        prisma.userPromotion.findFirst.mockResolvedValue({ endDate: null });
-        await expect(servis.createAudit({ ...yeni, allowParallel: true, allowCapacityOverlap: true }, MUDUR)).rejects.toMatchObject({ status: 403 });
+        gorevler = [{ type: 'Geçici Görevlendirme', department: 'Operasyon', promotionDate: new Date('2025-01-01'), endDate: new Date('2025-06-01') }];
+        await expect(servis.createAudit({ ...yeni, allowParallel: true, allowCapacityOverlap: true }, MUDUR)).rejects.toThrow('mufettis (Operasyon biriminde 01.06.2025 tarihine kadar çalıştı');
     });
 
     it('müfettiş içeriği yazar, planı ve ekibi değiştiremez; onaydaki denetim değişmez', async () => {

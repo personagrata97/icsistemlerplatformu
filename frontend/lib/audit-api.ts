@@ -674,6 +674,12 @@ export const auditApi = {
         return handleResponse(res);
     },
 
+    /** Bağımsızlık kuralları nedeniyle bu birimin denetiminde görev alamayacak kişiler */
+    uygunOlmayanlar: async (secim: { birimId: string; tur: string; baslangic?: string; bitis?: string; auditId?: string }): Promise<{ userId: string; neden: string }[]> => {
+        const sorgu = new URLSearchParams(Object.entries(secim).filter((x): x is [string, string] => !!x[1]));
+        return handleResponse(await istek(`${API_BASE_URL}/audit/ekip-uygunlugu?${sorgu}`));
+    },
+
     assignTeamMember: async (auditId: string, data: { userId: string, rol: string, planlananGun?: number, allowCapacityOverlap?: boolean }) => {
         const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/team`, {
             method: 'POST',

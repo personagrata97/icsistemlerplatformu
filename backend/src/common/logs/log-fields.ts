@@ -528,6 +528,7 @@ export const ALAN_ADLARI: Record<string, string> = {
     batchId: 'Toplu eğitim',
     cancellationNotes: 'İptal açıklaması',
     previousTitle: 'Önceki ünvan',
+    previousDepartment: 'Önceki birim',
     passiveReason: 'Pasife alma nedeni',
     promotionDate: 'Terfi tarihi',
     companyName: 'Kurum',

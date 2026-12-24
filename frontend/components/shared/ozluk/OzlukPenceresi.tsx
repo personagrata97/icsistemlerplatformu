@@ -44,6 +44,7 @@ const PENCERE: Record<OzlukTuru, { yeni: string; duzenle: string; alanlar: AlanT
     gorevler: { yeni: 'Yeni Görev Değişikliği', duzenle: 'Görev Değişikliğini Düzenle', alanlar: [
         { ad: 'type', etiket: 'Tür', tip: 'secim', zorunlu: true, genis: true, secenekler: GOREV_TURLERI },
         { ad: 'title', etiket: 'Ünvan', tip: 'unvan', zorunlu: true }, { ad: 'department', etiket: 'Birim', tip: 'birim' },
+        { ad: 'previousDepartment', etiket: 'Önceki Birim', tip: 'birim', genis: true },
         { ad: 'promotionDate', etiket: 'Başlangıç Tarihi', tip: 'tarih', zorunlu: true }, { ad: 'endDate', etiket: 'Bitiş Tarihi', tip: 'tarih' },
         { ad: 'notes', etiket: 'Not', tip: 'uzun', genis: true },
     ] },
@@ -65,13 +66,16 @@ export default function OzlukPenceresi<T extends OzlukTuru>({ tur, kayit, kisi, 
         const yeniForm = { ...f, [ad]: deger };
         if (ad === 'startDate' && f.endDate && f.endDate < deger) yeniForm.endDate = deger;
         if (ad === 'promotionDate' && f.endDate && f.endDate < deger) yeniForm.endDate = deger;
+        if (ad === 'type' && deger !== 'Atama') yeniForm.previousDepartment = '';
         // Bitiş tarihi süren görevde ve kalıcı atamada olmaz.
         if ((ad === 'isCurrent' && deger) || (ad === 'type' && deger !== GECICI_GOREV)) yeniForm.endDate = '';
         return yeniForm;
     });
     const bitissiz = form.isCurrent || (tur === 'gorevler' && form.type !== GECICI_GOREV);
-    const zorunlu = (a: AlanTanimi) => a.zorunlu || (a.ad === 'endDate' && !bitissiz);
-    const eksik = alanlar.some(a => zorunlu(a) && !String(form[a.ad]).trim());
+    // Kişinin hangi birimde çalıştığı, sonradan o birimi denetleyip denetleyemeyeceğini belirler.
+    const gorunen = alanlar.filter(a => a.ad !== 'previousDepartment' || form.type === 'Atama');
+    const zorunlu = (a: AlanTanimi) => a.zorunlu || (a.tip === 'birim' && a.ad === 'department' && !!form.type && form.type !== 'Terfi') || (a.ad === 'endDate' && !bitissiz);
+    const eksik = gorunen.some(a => zorunlu(a) && !String(form[a.ad]).trim());
 
     const gonder = async () => {
         setMesgul(true);
@@ -90,14 +94,14 @@ export default function OzlukPenceresi<T extends OzlukTuru>({ tur, kayit, kisi, 
             footer={<ModalFooter onCancel={onKapat} onSubmit={gonder} submitText="Kaydet" loading={mesgul} disabled={eksik} />}
         >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {alanlar.map(a => {
+                {gorunen.map(a => {
                     const deger = form[a.ad];
                     return (
                         <div key={a.ad} className={a.genis ? 'sm:col-span-2' : undefined}>
                             {a.tip === 'tarih' ? <FormField label={a.etiket} required={zorunlu(a)}><DatePicker value={deger} disabled={a.ad === 'endDate' && bitissiz} onChange={v => yaz(a.ad, v)} /></FormField>
                                 : a.tip === 'secim' ? <CustomSelect label={a.etiket} required={a.zorunlu} value={deger} onChange={v => yaz(a.ad, String(v))} options={a.secenekler!.map(s => ({ value: s, label: s }))} placeholder="Seçin" />
                                     : a.tip === 'unvan' ? <KadroUnvani modul={modul} label={a.etiket} required value={deger} onChange={v => yaz(a.ad, v)} />
-                                    : a.tip === 'birim' ? <BirimSecimi label={a.etiket} value={deger} onChange={v => yaz(a.ad, v)} />
+                                    : a.tip === 'birim' ? <BirimSecimi label={a.etiket} required={zorunlu(a)} value={deger} onChange={v => yaz(a.ad, v)} />
                                     : a.tip === 'onay' ? <Checkbox checked={deger} onChange={v => yaz(a.ad, v)} label={a.etiket} />
                                         : a.tip === 'uzun' ? <FormTextarea label={a.etiket} rows={3} value={deger} onChange={e => yaz(a.ad, e.target.value)} />
                                             : <FormInput label={a.etiket} required={a.zorunlu} type={a.tip === 'sayi' ? 'number' : 'text'} min={a.tip === 'sayi' ? 1 : undefined} value={deger} onChange={e => yaz(a.ad, e.target.value)} />}

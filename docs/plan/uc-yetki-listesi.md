@@ -73,6 +73,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/conciliation | AUDIT:VIEW |  |
 | GET /audit/conciliation/finding/:findingId | AUDIT:VIEW |  |
 | GET /audit/controls | AUDIT:VIEW |  |
+| GET /audit/ekip-uygunlugu | AUDIT:CREATE veya AUDIT:EDIT |  |
 | GET /audit/ethics | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /audit/ethics/:id/history | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /audit/ethics/query | Herkese açık |  |

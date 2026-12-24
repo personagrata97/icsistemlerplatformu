@@ -36,6 +36,7 @@ import { PharosModule } from '../pharos/pharos.module';
 import { FindingService } from './finding.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { AuditTeamService } from './audit-team.service';
+import { BagimsizlikService } from './bagimsizlik.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditRiskService } from './audit-risk.service';
@@ -101,6 +102,7 @@ import { CompanyDocumentService } from './company-document.service';
         FindingService,
         FindingWorkflowService,
         AuditTeamService,
+        BagimsizlikService,
         AuditWorkflowService,
         AuditTrashService,
         AuditRiskService,

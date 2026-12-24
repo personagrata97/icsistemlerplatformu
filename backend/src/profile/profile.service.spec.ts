@@ -1,9 +1,9 @@
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { ROL } from '../auth/permission-catalog';
 import { IslerimService } from './islerim.service';
-import { ProfileService, kidem } from './profile.service';
+import { ProfileService } from './profile.service';
 
-const KISI = { id: 'u1', displayName: 'Ayşe Yılmaz', department: 'Teftiş Kurulu Müdürlüğü', skills: 'Kredi, Veri Analizi', jobStartDate: null, roles: [{ role: { name: 'Müfettiş' } }] };
+const KISI = { id: 'u1', displayName: 'Ayşe Yılmaz', department: 'Teftiş Kurulu Müdürlüğü', skills: 'Kredi, Veri Analizi', jobStartDate: null, departureDate: null, experiences: [], roles: [{ role: { name: 'Müfettiş' } }] };
 
 describe('ProfileService', () => {
     const islerim = { oku: jest.fn().mockResolvedValue({ isler: {}, kayitlar: [] }) };
@@ -15,15 +15,6 @@ describe('ProfileService', () => {
             userLeave: { findMany: jest.fn().mockResolvedValue([]) }, independenceDeclaration: { findMany: jest.fn().mockResolvedValue([]) },
         };
         servis = new ProfileService(prisma, { create: jest.fn() } as any, islerim as any);
-    });
-
-    it('kıdemi tamamlanan aya göre hesaplar, tarih yoksa uydurmaz', () => {
-        const bugun = new Date(2026, 11, 24);
-        expect(kidem('2018-01-24', bugun)).toBe('8 yıl 11 ay');
-        expect(kidem('2021-12-25', bugun)).toBe('4 yıl 11 ay');
-        expect(kidem('2024-12-24', bugun)).toBe('2 yıl');
-        expect(kidem('2026-12-01', bugun)).toBe('0 ay');
-        expect(kidem(null, bugun)).toBeNull();
     });
 
     it('modülü görmeyen kişiye o modülün iş listesi verilmez', async () => {

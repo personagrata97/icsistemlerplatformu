@@ -56,6 +56,7 @@ const bilgiBankasi = (aciklama: string): SayfaTanimi => ({ ad: 'Bilgi Bankası',
 const islemKayitlari = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'İşlem Kayıtları', simge: History, aciklama: 'Kimin, ne zaman, hangi kayıtta ne yaptığı', yetki: [yetki] });
 const geriDonusum = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'Geri Dönüşüm Kutusu', simge: Trash2, aciklama: 'Silinen kayıtlar', yetki: [yetki] });
 const bildirimler = (yetki?: YetkiKodu[]): SayfaTanimi => ({ ad: 'Bildirimler', simge: Bell, aciklama: 'Size gelen bildirimler', yetki });
+const EKIP_ACIKLAMASI = 'Ekip üyeleri, izinleri ve özlük bilgileri';
 const ekipSayfalari = (kok: string, { matris = true, sure, beyan }: { /** Yetkinlik ve takvim yalnızca alanları tanımlı modüllerdedir */ matris?: boolean; sure?: YetkiKodu[]; beyan?: YetkiKodu[] } = {}): Record<string, SayfaTanimi> => ({
     ...(matris && {
         [`${kok}/calendar`]: { ad: 'Ekip Takvimi', simge: Calendar, aciklama: 'İzinler, eğitimler ve görevler' },
@@ -91,7 +92,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         menu: [
             ortak('audit', 'Denetimler, bulgular ve bekleyen işler', 'Görevleriniz, bulgularınız, izinleriniz ve özgeçmişiniz', [
                 { href: '/audit/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Kararınızı bekleyen işler ve ekibin iş yükü', yetki: ['AUDIT:EXECUTIVE_VIEW'] },
-                { href: '/audit/staff', ad: 'Denetim Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri', yetki: DENETIM_EKIBI },
+                { href: '/audit/staff', ad: 'Denetim Ekibi', simge: Users, aciklama: EKIP_ACIKLAMASI, yetki: DENETIM_EKIBI },
             ], ['AUDIT:VIEW', ...ETIK]),
             {
                 ad: 'Planlama',
@@ -138,7 +139,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         menu: [
             ortak('control', 'Kontroller, testler ve açık eksiklikler', 'Görevleriniz, testleriniz, izinleriniz ve özgeçmişiniz', [
                 { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Ekibin izinleri ve birimlerin kontrol sonuçları', yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
-                { href: '/control/staff', ad: 'İç Kontrol Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri' },
+                { href: '/control/staff', ad: 'İç Kontrol Ekibi', simge: Users, aciklama: EKIP_ACIKLAMASI },
             ]),
             {
                 ad: 'Kontrol İşlemleri',
@@ -171,7 +172,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         },
         menu: [
             ortak('risk', 'Risk göstergeleri, limitler ve açık uyarılar', 'Uyarılarınız, aksiyonlarınız, izinleriniz ve özgeçmişiniz', [
-                { href: '/risk/staff', ad: 'Risk Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri' },
+                { href: '/risk/staff', ad: 'Risk Ekibi', simge: Users, aciklama: EKIP_ACIKLAMASI },
             ]),
             {
                 ad: 'Risk İzleme',
@@ -206,7 +207,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         },
         menu: [
             ortak('sanction', 'Eşleşmeler, bekleyen kayıtlar ve listelerin durumu', 'Görevleriniz, izinleriniz, eğitimleriniz ve özgeçmişiniz', [
-                { href: '/sanction/staff', ad: 'Uyum Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri' },
+                { href: '/sanction/staff', ad: 'Uyum Ekibi', simge: Users, aciklama: EKIP_ACIKLAMASI },
             ]),
             {
                 ad: 'Tarama İşlemleri',

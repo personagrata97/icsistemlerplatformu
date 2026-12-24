@@ -13,6 +13,8 @@ import ConfirmModal from '@/components/ui/ConfirmModal';
 import TableActions from '@/components/ui/TableActions';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import KisiSecimi from '@/components/shared/KisiSecimi';
+import Alert from '@/components/ui/Alert';
+import useEkipEngelleri from '@/hooks/useEkipEngelleri';
 import useCakismaOnayi from '@/hooks/useCakismaOnayi';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
@@ -25,12 +27,15 @@ export interface EkipUyesi {
     rol: string;
     planlananGun: number;
     gerceklesenGun: number;
+    /** Bağımsızlık nedeniyle bu denetimde görev alamıyorsa nedeni; yalnızca ekibi değiştirebilene gelir */
+    engel: string | null;
     atanmaTarihi: string;
     user: { displayName: string | null; title: string | null };
 }
 
 interface AuditTeamTabProps {
     auditId: string;
+    denetim: { auditableUnitId?: string | null; type: string; plannedStartDate?: string | null; plannedEndDate?: string | null };
     uyeler: EkipUyesi[];
     onDegisti: () => void;
     duzenlenebilir: boolean;
@@ -44,7 +49,7 @@ const ROLLER = [
 const rolu = (rol: string) => ROLLER.find(r => r.value === rol) ?? ROLLER[1];
 const BOS = { userId: '', rol: 'EKIP_UYESI', planlananGun: '' };
 
-export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebilir }: AuditTeamTabProps) {
+export default function AuditTeamTab({ auditId, denetim, uyeler, onDegisti, duzenlenebilir }: AuditTeamTabProps) {
     const { showToast } = useToast();
     const { user } = useAuth();
     const cakisma = useCakismaOnayi();
@@ -53,6 +58,8 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
     const [form, setForm] = useState(BOS);
     const [cikarilacak, setCikarilacak] = useState<EkipUyesi | null>(null);
     const [bekliyor, setBekliyor] = useState(false);
+    const engeller = useEkipEngelleri(acik === 'yeni' ? { birimId: denetim.auditableUnitId ?? undefined, tur: denetim.type, baslangic: denetim.plannedStartDate ?? undefined, bitis: denetim.plannedEndDate ?? undefined, auditId } : null);
+    const engelliler = uyeler.filter(u => u.engel);
     const duzenlenen = acik && acik !== 'yeni' ? acik : null;
     const dolu = (rol: string) => uyeler.some(u => u.rol === rol && u.id !== duzenlenen?.id);
     const planlanan = uyeler.reduce((t, u) => t + u.planlananGun, 0);
@@ -106,6 +113,12 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
 
     return (
         <>
+            {engelliler.length > 0 && (
+                <Alert
+                    variant="warning" size="sm" className="mb-4" title="Bağımsızlık kuralına uymayan görevlendirme"
+                    description={engelliler.map(u => `${u.user.displayName}: ${u.engel}.`).join(' ')}
+                />
+            )}
             <DataTable
                 title="Denetim Ekibi"
                 description={uyeler.length ? `${uyeler.length} kişi, ${planlanan} gün planlandı, ${gerceklesen.toLocaleString('tr-TR')} gün gerçekleşti` : 'Denetimde görevli kişiler ve gün sayıları'}
@@ -128,7 +141,7 @@ export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebili
                 <div className="space-y-4">
                     {!duzenlenen && (
                         <KisiSecimi
-                            label="Kişi" required value={form.userId} haric={uyeler.map(u => u.userId)} placeholder="Kişi seçin"
+                            label="Kişi" engeller={engeller} required value={form.userId} haric={uyeler.map(u => u.userId)} placeholder="Kişi seçin"
                             onChange={v => setForm(f => ({ ...f, userId: v as string }))}
                         />
                     )}

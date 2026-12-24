@@ -1,10 +1,11 @@
-import { BadgeCheck, Building2, Contact, Mail, Phone } from 'lucide-react';
+import { BadgeCheck, Briefcase, Building2, Contact, Mail, Phone } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
+import type { Kidem } from '@/lib/profile-api';
 import { formatPhone } from '@/lib/format-utils';
 import FotografAlani from './FotografAlani';
 
 interface KisiKartiProps {
-    kisi: { displayName: string; title: string | null; department: string | null; registerNumber: string | null; email: string | null; phoneNumber: string | null; photoUrl: string | null; roller: string[]; kidem?: string | null };
+    kisi: { displayName: string; title: string | null; department: string | null; registerNumber: string | null; email: string | null; phoneNumber: string | null; photoUrl: string | null; roller: string[]; kidem?: Kidem };
     /** Fotoğrafı değiştirilebilen kişi: "ben" ya da personelin kimliği */
     fotografSahibi?: string;
     onFotograf?: () => Promise<unknown>;
@@ -15,7 +16,7 @@ interface KisiKartiProps {
 /** Kişinin adı, birimi ve iletişim bilgileri; boş bilgi gösterilmez. */
 export default function KisiKarti({ kisi, fotografSahibi, onFotograf, islemler }: KisiKartiProps) {
     const bilgiler = islemler ? [[Building2, kisi.department]] as const : [
-        [Building2, kisi.department], [Contact, kisi.registerNumber && `Sicil ${kisi.registerNumber}`], [Mail, kisi.email], [Phone, kisi.phoneNumber && formatPhone(kisi.phoneNumber)], [BadgeCheck, kisi.kidem && `Kıdem ${kisi.kidem}`],
+        [Building2, kisi.department], [Contact, kisi.registerNumber && `Sicil ${kisi.registerNumber}`], [Mail, kisi.email], [Phone, kisi.phoneNumber && formatPhone(kisi.phoneNumber)], [BadgeCheck, kisi.kidem?.kurumda && `Kurumda ${kisi.kidem.kurumda}`], [Briefcase, kisi.kidem?.toplam && `Toplam deneyim ${kisi.kidem.toplam}`],
     ] as const;
     return (
         <div className="card flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

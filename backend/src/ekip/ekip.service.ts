@@ -1,3 +1,4 @@
+import { kidem } from './kidem';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { LdapService } from '../auth/ldap.service';
@@ -63,12 +64,12 @@ export class EkipService {
     async liste(modul: EkipModulu, ayrintili = false) {
         const uyeler = await this.prisma.user.findMany({
             where: this.uyelik(modul), orderBy: { displayName: 'asc' },
-            select: { ...UYE, certificates: SERTIFIKALAR, departureDate: ayrintili, separationReason: ayrintili },
+            select: { ...UYE, certificates: SERTIFIKALAR, departureDate: ayrintili, separationReason: ayrintili, ...(ayrintili && { experiences: { where: { isDeleted: false }, select: { startDate: true, endDate: true } } }) },
         });
-        return uyeler.map(({ roles, certificates, ...u }) => {
+        return uyeler.map(({ roles, certificates, experiences, ...u }) => {
             const etkin = roles.filter(r => !r.role.isDeleted).map(r => r.role);
             return {
-                ...u, sertifikalar: certificates.map(s => s.name), roller: etkin.map(r => r.name), rol: etkin.find(r => EKIPLER[modul].roller.includes(r.code))?.code ?? null, duzenlenebilir: !this.baskaGorevi(modul, { roles }),
+                ...u, ...(ayrintili && { kidem: kidem({ ...u, deneyimler: experiences }) }), sertifikalar: certificates.map(s => s.name), roller: etkin.map(r => r.name), rol: etkin.find(r => EKIPLER[modul].roller.includes(r.code))?.code ?? null, duzenlenebilir: !this.baskaGorevi(modul, { roles }),
             };
         });
     }

@@ -37,7 +37,7 @@ export class OzlukService {
             this.prisma.userCertificate.findMany({ ...kosul, orderBy: { created_at: 'desc' }, select: { id: true, name: true, provider: true, date: true } }),
             this.prisma.userExperience.findMany({ ...kosul, orderBy: { startDate: 'desc' }, select: { id: true, companyName: true, position: true, department: true, startDate: true, endDate: true, isCurrent: true, description: true } }),
             this.prisma.userEducation.findMany({ ...kosul, orderBy: { graduationYear: 'desc' }, select: { id: true, schoolName: true, faculty: true, department: true, degree: true, graduationYear: true } }),
-            this.prisma.userPromotion.findMany({ ...kosul, orderBy: { promotionDate: 'desc' }, select: { id: true, type: true, title: true, previousTitle: true, department: true, promotionDate: true, endDate: true, notes: true } }),
+            this.prisma.userPromotion.findMany({ ...kosul, orderBy: { promotionDate: 'desc' }, select: { id: true, type: true, title: true, previousTitle: true, department: true, previousDepartment: true, promotionDate: true, endDate: true, notes: true } }),
         ]);
         const saat = (durum: string) => egitimler.filter(e => e.status === durum && e.endDate.getUTCFullYear() === yil).reduce((t, e) => t + (e.hours ?? 0), 0);
         return {
@@ -114,6 +114,9 @@ export class OzlukService {
         if (ilk && veri.endDate && veri.endDate < ilk) throw new BadRequestException('Bitiş tarihi başlangıçtan önce olamaz.');
         if (tur === 'gorevler') {
             if (veri.type === GECICI_GOREV ? !veri.endDate : veri.endDate) throw new BadRequestException('Bitiş tarihi yalnızca geçici görevlendirmede girilir.');
+            // Hangi birimde çalıştığı yazılmayan görev, bağımsızlık kontrolünde görünmez.
+            if (veri.type !== 'Terfi' && !veri.department) throw new BadRequestException('Görevin birimini seçin.');
+            if (veri.type === GECICI_GOREV) veri.previousDepartment = null;
             if (veri.type !== GECICI_GOREV && ilk > gunSonu()) throw new BadRequestException('Terfi ve atamayı yürürlüğe girdiği gün kaydedin.');
         }
         if (tur === 'deneyimler' && veri.startDate > gunSonu()) throw new BadRequestException('Başlangıç tarihi bugünden sonra olamaz.');
