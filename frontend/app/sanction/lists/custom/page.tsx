@@ -1,247 +1,96 @@
 'use client';
 
-
-import PageToolbar from '@/components/ui/PageToolbar';
+import React, { useState } from 'react';
+import { Shield } from 'lucide-react';
+import { useToast } from '@/components/Toast';
 import PageTabs from '@/components/shared/PageTabs';
+import CustomSelect from '@/components/ui/CustomSelect';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import DataTable from '@/components/ui/DataTable';
+import { DateDisplay } from '@/components/ui/DateDisplay';
+import DatePicker from '@/components/ui/DatePicker';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import Pagination from '@/components/ui/Pagination';
-import DataTable from '@/components/ui/DataTable';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { User, Building2, Calendar } from 'lucide-react';
-import { useState, useEffect } from 'react';
-import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
+import PageToolbar from '@/components/ui/PageToolbar';
+import TableActions from '@/components/ui/TableActions';
+import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { getUserErrorMessage } from '@/lib/error-utils';
 import { sanctionApi } from '@/lib/sanction-api';
-import { formatDate } from '@/lib/audit-utils';
+import { KAYIT_TURU, KURUM_ICI_LISTE, secenekler, type ListeKaydi } from '@/lib/yaptirim';
 
-function CustomListPageContent() {
+const TURLER = secenekler(KAYIT_TURU).filter(t => t.value !== 'DIGER');
+const BOS = { tur: 'GERCEK', adSoyad: '', kimlikNo: '', dogumTarihi: '', gerekce: '' };
+
+export default function KurumIciListe() {
     const { showToast } = useToast();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [typeFilter, setTypeFilter] = useState<string[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const liste = useSunucuListesi<{ items: ListeKaydi[]; total: number }>(
+        ({ page, pageSize, ara, sortBy, sortDir, suzgec }) => sanctionApi.getListEntities(KURUM_ICI_LISTE, { page, pageSize, sortBy, sortDir, search: ara || undefined, tur: suzgec.tur.length === 1 ? suzgec.tur[0] : undefined }),
+        { sira: { sutun: 'created_at', yon: 'desc' }, suzgec: { tur: [] as string[] }, hata: 'Liste kayıtları okunamadı.' },
+    );
+    const [form, setForm] = useState<typeof BOS | null>(null);
+    const [cikarilan, setCikarilan] = useState<ListeKaydi | null>(null);
+    const [gerekce, setGerekce] = useState('');
+    const [kaydediliyor, setKaydediliyor] = useState(false);
 
-    // Form state
-    const [name, setName] = useState('');
-    const [tckn, setTckn] = useState('');
-    const [reason, setReason] = useState('');
-
-    const [records, setRecords] = useState<any[]>([]);
-    const [page, setPage] = useState(1);
-    const [pageSize] = useState(10);
-    const [total, setTotal] = useState(0);
-
-    const loadData = async () => {
-        setLoading(true);
+    const yap = async (is: () => Promise<string>, hata: string) => {
+        setKaydediliyor(true);
         try {
-            const data = await sanctionApi.getListEntities('INTERNAL_BLACK_LIST', searchTerm, { page, pageSize });
-            const items = data?.items || (Array.isArray(data) ? data : []);
-            setTotal(data?.total ?? items.length ?? 0);
-            setRecords(items.map((d: any) => ({
-                id: d.id,
-                musteriAd: d.adSoyad,
-                tur: d.tur || 'GERCEK',
-                tckn: d.kimlikNo || 'Bilinmiyor',
-                gerekce: d.aciklama || 'Uyum Birimi Kararı',
-                ekleyen: d.ekleyen || 'Uyum Birimi',
-                tarih: d.created_at ? new Date(d.created_at).toISOString().split('T')[0] : formatDate(new Date())
-            })));
-        } catch (e: any) {
-            showToast(e?.message || 'Dahili kara liste yüklenemedi', 'error');
-            setRecords([]);
-            setTotal(0);
+            showToast(await is(), 'success');
+            setForm(null);
+            setCikarilan(null);
+            await liste.yenile();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, hata), 'error');
         } finally {
-            setLoading(false);
+            setKaydediliyor(false);
         }
     };
-
-    useEffect(() => {
-        loadData();
-    }, [searchTerm, page]);
-
-    useEffect(() => {
-        setPage(1);
-    }, [searchTerm, typeFilter]);
-
-    const handleAddRecord = async () => {
-        if (!name || !tckn) {
-            showToast('Kişi/kurum adı ve TCKN/VKN alanlarını doldurun.', 'warning');
-            return;
-        }
-        try {
-            await sanctionApi.createCustomEntity({ adSoyad: name, tckn, gerekce: reason });
-            showToast('Yeni dahili yasaklı kaydı veritabanına kaydedildi.', 'success');
-            setIsAddModalOpen(false);
-            setName('');
-            setTckn('');
-            setReason('');
-            loadData();
-        } catch (e: any) {
-            showToast(e?.message || 'Dahili yasaklı kaydı veritabanına kaydedilemedi.', 'error');
-        }
-    };
-
-    const filteredRecords = records.filter(r => {
-        if (typeFilter.length > 0 && !typeFilter.includes(r.tur)) return false;
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        if (q && !String(r.musteriAd || '').toLocaleLowerCase('tr-TR').includes(q) && !String(r.tckn || '').includes(searchTerm)) return false;
-        return true;
-    });
+    const ekle = () => form && yap(async () => {
+        const { tarama } = await sanctionApi.addCustomEntity({ ...form, kimlikNo: form.kimlikNo || undefined, dogumTarihi: form.tur === 'GERCEK' && form.dogumTarihi ? form.dogumTarihi : undefined });
+        return tarama.eslesmeSayisi ? `Kayıt eklendi. Müşterilerde ${tarama.eslesmeSayisi} eşleşme bulundu.` : 'Kayıt eklendi. Müşterilerde eşleşme yok.';
+    }, 'Kayıt eklenemedi.');
+    const cikar = () => cikarilan && yap(async () => { await sanctionApi.removeCustomEntity(cikarilan.id, gerekce.trim()); return 'Kayıt listeden çıkarıldı.'; }, 'Kayıt çıkarılamadı.');
+    const alan = (ad: keyof typeof BOS, deger: string) => setForm(f => f && { ...f, [ad]: deger });
 
     return (
         <div className="space-y-6">
             <PageTabs sekmeler="yaptirimListeleri" />
             <PageToolbar
-                searchPlaceholder="Kişi/kurum adı veya TCKN/VKN ile ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
-                filters={
-                    <DataFilterPanel
-                        data={records}
-                        onClear={() => setTypeFilter([])}
-                        fields={[
-                            {
-                                id: 'tur',
-                                label: 'Müşteri Türü',
-                                accessor: 'tur',
-                                value: typeFilter,
-                                onChange: setTypeFilter,
-                                baseOptions: [
-                                    { value: 'GERCEK', label: 'Gerçek Kişi' },
-                                    { value: 'TUZEL', label: 'Tüzel Kişi / Şirket' },
-                                ],
-                                labelMap: {
-                                    GERCEK: 'Gerçek Kişi',
-                                    TUZEL: 'Tüzel Kişi / Şirket',
-                                },
-                            },
-                        ]}
-                    />
-                }
-                showAddButton={true}
-                addYetki="SANCTION:LIST_UPDATE"
-                onAddClick={() => setIsAddModalOpen(true)}
-                addButtonText="Yeni Kayıt"
+                searchPlaceholder="Ad ya da gerekçe ara..." searchValue={liste.arama} onSearchChange={liste.setArama} onRefresh={liste.yenile}
+                filters={<DataFilterPanel data={[]} onClear={liste.temizle} fields={[{ id: 'tur', label: 'Tür', accessor: () => null, value: liste.suzgec.tur, onChange: v => liste.suz('tur', v), staticOptions: TURLER }]} />}
+                showAddButton addYetki="SANCTION:LIST_UPDATE" addButtonText="Yeni Kayıt" onAddClick={() => setForm(BOS)}
             />
-
-            <DataTable
+            <DataTable<ListeKaydi>
+                data={liste.veri?.items ?? []} rowKey="id"
                 columns={[
-                    {
-                        key: 'musteriAd',
-                        header: 'Kişi / Kurum Adı',
-                        sortable: true,
-                        render: (item: any) => (
-                            <div className="flex items-center gap-3">
-                                <div className="p-2 bg-red-50 text-red-600 rounded-lg shrink-0">
-                                    {item.tur === 'TUZEL' ? <Building2 size={18} /> : <User size={18} />}
-                                </div>
-                                <div>
-                                    <span className="font-bold text-slate-900 block">{item.musteriAd}</span>
-                                    <span className="text-2xs text-slate-400 tabular-nums">{item.tur === 'TUZEL' ? 'Tüzel Kişi' : 'Gerçek Kişi'}</span>
-                                </div>
-                            </div>
-                        )
-                    },
-                    {
-                        key: 'tckn',
-                        header: 'TCKN / VKN',
-                        width: '150px',
-                        render: (item: any) => (
-                            <code className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
-                                {item.tckn}
-                            </code>
-                        )
-                    },
-                    {
-                        key: 'gerekce',
-                        header: 'Yasaklama Gerekçesi',
-                        render: (item: any) => (
-                            <span className="text-xs text-slate-700 font-medium">{item.gerekce}</span>
-                        )
-                    },
-                    {
-                        key: 'ekleyen',
-                        header: 'Ekleme Yapan',
-                        width: '160px',
-                        render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-                                <User size={14} className="text-slate-400" />
-                                <span>{item.ekleyen}</span>
-                            </div>
-                        )
-                    },
-                    {
-                        key: 'tarih',
-                        header: 'Tarih',
-                        width: '130px',
-                        render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-600 tabular-nums">
-                                <span>{formatDate(item.tarih)}</span>
-                            </div>
-                        )
-                    }
+                    { key: 'adSoyad', header: 'Ad', sortable: true, width: '260px', align: 'left', render: k => <span className="block min-w-[200px] text-sm font-semibold text-slate-900">{k.adSoyad}</span> },
+                    { key: 'tur', header: 'Tür', sortable: true, width: '130px', render: k => <span className="whitespace-nowrap text-sm text-slate-600">{KAYIT_TURU[k.tur]}</span> },
+                    { key: 'kimlikler', header: 'Kimlik No', sortable: false, width: '130px', render: k => <span className="text-sm tabular-nums text-slate-600">{k.kimlikler.join(', ') || '-'}</span> },
+                    { key: 'aciklama', header: 'Gerekçe', sortable: false, grow: true, align: 'left', render: k => <span className="line-clamp-2 text-sm text-slate-600">{k.aciklama || '-'}</span> },
+                    { key: 'ekleyen', header: 'Ekleyen', sortable: false, width: '160px', align: 'left', render: k => <span className="whitespace-nowrap text-sm text-slate-600">{k.ekleyen || '-'}</span> },
+                    { key: 'created_at', header: 'Tarih', sortable: true, width: '120px', render: k => <DateDisplay date={k.created_at} className="text-sm text-slate-600" /> },
+                    { key: 'actions', header: 'İşlemler', width: '90px', render: k => <TableActions items={[{ islem: 'cikar', yetki: 'SANCTION:LIST_UPDATE', onClick: () => { setGerekce(''); setCikarilan(k); } }]} /> },
                 ]}
-                data={filteredRecords}
-                loading={loading}
-                paginated={false}
-                rowKey="id"
-                searchTerm={searchTerm}
-                hasActiveFilters={Boolean(searchTerm.trim() || typeFilter.length > 0)}
-                onClearFilters={() => { setTypeFilter([]); setSearchTerm(''); }}
+                emptyIcon={Shield} emptyTitle={liste.suzulu ? 'Kayıt bulunamadı' : 'Listede kayıt yok'} {...liste.tablo} totalItems={liste.veri?.total ?? 0} itemUnit="kayıt"
             />
-            <Pagination
-                currentPage={page}
-                totalItems={total}
-                itemsPerPage={pageSize}
-                onPageChange={setPage}
-            />
-
-            {/* Modal for adding record */}
-            {isAddModalOpen && (
-                <Modal
-                    isOpen={isAddModalOpen}
-                    onClose={() => setIsAddModalOpen(false)}
-                    title="Yeni Kayıt"
-                altBaslik={'Kurum içi yasaklı listesi'}
-                    size="md"
-                    footer={<ModalFooter onCancel={() => setIsAddModalOpen(false)} onSubmit={handleAddRecord} submitText="Listeye Ekle" />}
-                >
-                    <div className="space-y-4 text-sm">
-                        <FormInput
-                            label="Kişi / Kurum Adı"
-                            required
-                            placeholder="Örn: Ahmet Yılmaz veya ABC Ltd."
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                        />
-                        <FormInput
-                            label="TCKN veya Vergi Kimlik No"
-                            required
-                            placeholder="Örn: 10928374652"
-                            value={tckn}
-                            onChange={(e) => setTckn(e.target.value)}
-                            inputClassName="tabular-nums"
-                        />
-                        <FormTextarea
-                            label="Yasaklama Gerekçesi / Rapor Referansı"
-                            rows={3}
-                            placeholder="Gerekçe ve uyum inceleme / karar numarasını belirtin..."
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                        />
+            {form && (
+                <Modal isOpen onClose={() => setForm(null)} title="Yeni Liste Kaydı" size="md" isBusy={kaydediliyor} footer={<ModalFooter onCancel={() => setForm(null)} onSubmit={ekle} submitYetki="SANCTION:LIST_UPDATE" loading={kaydediliyor} disabled={form.adSoyad.trim().length < 3 || form.gerekce.trim().length < 10} />}>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <CustomSelect label="Tür" required value={form.tur} onChange={v => alan('tur', v as string)} options={TURLER} />
+                        <FormInput label={form.tur === 'GERCEK' ? 'Ad soyad' : 'Ünvan'} required maxLength={200} value={form.adSoyad} onChange={e => alan('adSoyad', e.target.value)} />
+                        <FormInput label={form.tur === 'GERCEK' ? 'TCKN ya da pasaport no' : 'VKN'} maxLength={30} value={form.kimlikNo} onChange={e => alan('kimlikNo', e.target.value)} />
+                        {form.tur === 'GERCEK' && <DatePicker label="Doğum tarihi" value={form.dogumTarihi} onChange={v => alan('dogumTarihi', v)} />}
+                        <div className="sm:col-span-2"><FormTextarea label="Gerekçe" required rows={3} maxLength={1000} value={form.gerekce} onChange={e => alan('gerekce', e.target.value)} /></div>
                     </div>
                 </Modal>
             )}
+            {cikarilan && (
+                <Modal isOpen onClose={() => setCikarilan(null)} title="Listeden Çıkar" altBaslik={cikarilan.adSoyad} size="sm" isBusy={kaydediliyor} footer={<ModalFooter onCancel={() => setCikarilan(null)} onSubmit={cikar} submitText="Çıkar" submitVariant="danger" loading={kaydediliyor} disabled={gerekce.trim().length < 10} />}>
+                    <FormTextarea label="Gerekçe" required rows={3} maxLength={1000} value={gerekce} onChange={e => setGerekce(e.target.value)} />
+                </Modal>
+            )}
         </div>
-    );
-}
-
-
-export default function CustomListPage() {
-    return (
-        <CustomListPageContent />
     );
 }

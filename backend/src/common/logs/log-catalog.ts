@@ -138,7 +138,7 @@ export const KAYDI_TUTULMAYANLAR = new Set([
     'DocumentHistory', 'AuditWorkpaperHistory',
     'DocumentChunk', 'GunlukRiskOzet',
     'Musteri', 'Sozlesme', 'OdemeHareketi', 'Teslimat',
-    'SanctionScreening', 'SanctionScanResult', 'Evidence',
+    'SanctionScreening', 'SanctionScanResult', 'SanctionEntity', 'SanctionListUpdate', 'Evidence',
 ]);
 
 /** İçeriği işlem kaydına yazılmayan tablolar; yalnızca hangi alanların değiştiği yazılır. */

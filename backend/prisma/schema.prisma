@@ -35,37 +35,58 @@ model SanctionList {
   kod           String           @unique // MASAK_6415, MASAK_7262, UN, OFAC_SDN, EU, INTERNAL
   ad            String
   kaynakUrl     String?
-  sonGuncelleme DateTime?
-  kayitSayisi   Int              @default(0)
+  sonGuncelleme DateTime?        // Listenin en son yüklendiği ya da kaynağıyla karşılaştırıldığı an
   aktif         Boolean          @default(true)
   created_at    DateTime         @default(now())
   entities      SanctionEntity[]
+  guncellemeler SanctionListUpdate[]
 
   @@map("sanction_list")
+}
+
+/// Yüklenen her liste dosyası
+model SanctionListUpdate {
+  id           String       @id @default(cuid())
+  listId       String
+  dosyaAdi     String
+  dosyaOzeti   String       // sha256
+  yayinTarihi  DateTime?
+  kayitSayisi  Int
+  eklenen      Int
+  cikan        Int
+  degisen      Int
+  yukleyen     String
+  created_at   DateTime     @default(now())
+  list         SanctionList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@index([listId, created_at])
+  @@map("sanction_list_update")
 }
 
 model SanctionEntity {
   id                 String          @id @default(cuid())
   listId             String
-  tur                String          @default("GERCEK") // GERCEK | TUZEL
+  kaynakNo           String          // Yayımlayanın kayda verdiği değişmeyen numara
+  tur                String          @default("GERCEK") // GERCEK | TUZEL | DIGER (gemi, uçak)
   adSoyad            String
-  normalizedAd       String
-  takmaAdlar         String?         // JSON
-  dogumTarihi        DateTime?
+  normalizedAd       String          // Ad ve diğer adların arama metni
+  takmaAdlar         String?         // JSON: { ad, zayif }[]
+  dogumTarihleri     String?         // JSON: 1937-04-28, 1937 ya da 1935/1940
+  kimlikler          String?         // JSON; kurum içi listede şifreli saklanır
   uyruk              String?
-  kimlikNo           String?
-  pasaportNo         String?
-  adres              String?
   listeyeGirisTarihi DateTime?
   kararNo            String?
   aciklama           String?
-  ham                String?
+  ekleyen            String?         // Yalnızca kurum içi listede
+  ozet               String?         // Kaynaktaki içeriğin özeti; değişen kayıt bununla bulunur
+  kimlikDegisimi     DateTime        @default(now()) // Ad, doğum tarihi ya da kimliğin son değiştiği an
+  cikarilmaTarihi    DateTime?       // Dolu ise kayıt artık listede değildir
   created_at         DateTime        @default(now())
   list               SanctionList    @relation(fields: [listId], references: [id], onDelete: Cascade)
   matches            SanctionMatch[]
 
-  @@index([listId])
-  @@index([normalizedAd])
+  @@unique([listId, kaynakNo])
+  @@index([listId, cikarilmaTarihi])
   @@map("sanction_entity")
 }
 
@@ -88,7 +109,8 @@ model SanctionMatch {
   musteriId   String
   entityId    String
   skor        Int
-  eslesmeTuru String             // TAM | BULANIK | KIMLIK
+  eslesmeTuru String             // KIMLIK | TAM | TAKMA_AD | FONETIK | BULANIK
+  eslesenAd   String?            // Listede eşleşen ad ya da diğer ad
   durum       String             @default("ACIK") // ACIK | INCELEMEDE | YANLIS_ESLESME | DOGRULANDI
   karar       String?
   karariVeren String?

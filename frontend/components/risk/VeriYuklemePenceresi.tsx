@@ -70,7 +70,7 @@ export default function VeriYuklemePenceresi({ tur = 'SOZLESME', onClose, onYukl
         <Modal
             isOpen onClose={onClose} title="Dosyadan Veri Yükle" altBaslik={sonuc?.ad ?? rapor?.ad} size="xl" isBusy={false}
             footer={sonuc ? <ModalFooter onCancel={onClose} cancelText="Kapat" /> : (
-                <ModalFooter onCancel={onClose} cancelText={isNo ? 'Arka Planda Sürdür' : undefined} submitText={rapor?.yuklenebilir ? `${adet(rapor.kabul)} Kaydı Yükle` : 'Yükle'} submitYetki="RISK:DATA_UPLOAD" loading={!!isNo} disabled={!rapor?.yuklenebilir || inceleniyor} onSubmit={yukle} />
+                <ModalFooter onCancel={onClose} cancelText={isNo ? 'Arka Planda Sürdür' : undefined} submitText={rapor?.yuklenebilir ? `${adet(rapor.kabul)} Kaydı Yükle` : 'Yükle'} submitYetki="RISK:DATA_UPLOAD" disabled={!!isNo || !rapor?.yuklenebilir || inceleniyor} onSubmit={yukle} />
             )}
         >
             {sonuc ? (

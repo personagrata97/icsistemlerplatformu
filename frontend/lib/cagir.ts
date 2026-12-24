@@ -1,0 +1,16 @@
+import { API_BASE_URL } from './config';
+import { parseApiError } from './error-utils';
+import { istek } from './http';
+
+/** JSON ya da dosya gönderip JSON yanıt okuyan ortak çağrı. */
+export async function cagir<T = unknown>(yol: string, hata: string, method = 'GET', govde?: object, timeout?: number): Promise<T> {
+    const res = await istek(`${API_BASE_URL}/${yol}`, { method, timeout, ...(govde && { body: govde instanceof FormData ? govde : JSON.stringify(govde) }) });
+    if (!res.ok) throw await parseApiError(res, hata);
+    return res.json();
+}
+
+export const dosyaFormu = (dosya: File) => {
+    const form = new FormData();
+    form.append('file', dosya);
+    return form;
+};

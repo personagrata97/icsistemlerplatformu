@@ -54,7 +54,9 @@ export default function useSunucuListesi<T, K extends string = string>(oku: (ist
         setSuzgec(s => Object.fromEntries(Object.keys(s).map(k => [k, []])) as unknown as Record<K, string[]>);
         setSayfa(1);
     };
-    const suzulu = aranan !== '' || Object.values<string[]>(suzgec).some(s => s.length > 0);
+    // Açılışta gelen süzgeç kullanıcının seçimi sayılmaz; liste boşsa "arama sonucu yok" denmez.
+    const [acilis] = useState(ilkSuzgec);
+    const suzulu = aranan !== '' || (Object.keys(suzgec) as K[]).some(k => suzgec[k].length > 0 && !ayni(suzgec[k], acilis[k] ?? []));
 
     return {
         veri, yenile, arama, setArama, suzgec, suz, temizle, suzulu,

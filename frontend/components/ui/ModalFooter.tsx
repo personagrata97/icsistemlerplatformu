@@ -28,7 +28,7 @@ export default function ModalFooter({
     cancelText,
     hideCancel = false,
     onSubmit,
-    submitText,
+    submitText = onSubmit && 'Kaydet',
     submitType = 'button',
     submitForm,
     submitYetki,

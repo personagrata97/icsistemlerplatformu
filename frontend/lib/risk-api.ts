@@ -1,3 +1,4 @@
+import { cagir, dosyaFormu } from './cagir';
 import { API_BASE_URL } from './config';
 import { yanitiIndir } from './dosya-indir';
 import { istek, sorguMetni, UZUN_ISLEM } from './http';
@@ -10,18 +11,6 @@ import type {
     YuklemeSonucu,
 } from './risk-gosterge';
 import type { RiskAksiyonListesi, RiskUyarisiDetayi, UyariIslemi, UyariListesi, YanitBirimi } from './risk-uyari';
-
-async function cagir<T = unknown>(yol: string, hata: string, method = 'GET', govde?: object, timeout?: number): Promise<T> {
-    const res = await istek(`${API_BASE_URL}/${yol}`, { method, timeout, ...(govde && { body: govde instanceof FormData ? govde : JSON.stringify(govde) }) });
-    if (!res.ok) throw await parseApiError(res, hata);
-    return res.json();
-}
-
-const dosyaFormu = (dosya: File) => {
-    const form = new FormData();
-    form.append('file', dosya);
-    return form;
-};
 
 export const riskApi = {
     // Uyarılar

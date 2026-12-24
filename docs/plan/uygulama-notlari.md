@@ -226,3 +226,30 @@ Maddeler: `10-faz9-ayarlar-yonetisim-akis.md`. Birim ve ünvan listesi artık he
 - **M-01: MASAK Uyum'da yanıltan davranışlar:** Liste güncelleme düğmesi hiçbir kaynaktan veri almıyordu; kaldırıldı. Liste yükleme M-02'de yapılacak, o zamana kadar liste sayfası boş listeleri kırmızı uyarıyla gösterir ve liste yokken tarama başlamaz. Dört liste sayfası tek bileşende (`YaptirimListesi`). Şüpheli işlem vakası, onu açan işlemin anahtarını (`sourceKey`) taşır. Geliştirme veritabanlarında önceki sürümün yazdığı örnek kişiler durabilir (`masak-1`, `ofac-1`, `un-1`, `eu-1` gibi kimlikler); M-02 yüklemesi bunları listeden çıkarır.
 - **D-01 (ödeme hareketi):** Ödeme hareketleri dosyadan yüklenir (`veri-setleri.ts`, `ODEME`). Sözleşmesi sistemde olmayan satır incelemede ve yüklemede reddedilir. IBAN ve alacaklı kimliği şifreli saklanır; IBAN varsa sahipliğinin doğrulanıp doğrulanmadığı zorunludur. Yükleyen kişi şüpheli işlem sonucunu görmez, uyum ekibine kayıt ayrıntısı içermeyen bildirim gider. Şüpheli işlem taraması artık her sabah da çalışır; geç gelen dosyada bir önceki son ödemeden başlar.
 - **Ekran adları (kullanıcı isteği, 24.12.2026):** Sayfanın adı, simgesi ve açıklaması yalnızca `frontend/lib/navigation.ts` içinde yazılır. Sol menü, üst çubuk, sayfa sekmeleri, geri bağlantısı ve tarayıcı sekmesi aynı tanımı okur; `PageHeader` kaldırıldı, sayfa kendi adını yazamaz. Kayıt sayfasında alt satıra `useKayitBasligi` ile kaydın numarası ve adı gelir. `ekranlar.spec.ts` tanımsız sayfayı, 60 karakteri geçen ya da abartılı açıklamayı ve aynı adlı iki sayfayı reddeder. Yaptırım listeleri menüde tek başlıkta toplandı, listeler sekme oldu.
+
+## M-02 Yaptırım listeleri ve tarama
+
+- **Listeler:** MASAK, BM, OFAC ve AB listeleri resmî dosyalarından yüklenir; dosyanın hangi liste olduğu içeriğinden anlaşılır. Yüklemeden önce eklenecek, çıkacak ve değişecek kayıtlar gösterilir. Kayıtların onda birinden fazlası çıkacaksa ya da dosya yüklü olandan eskiyse onay istenir. Yarım inmiş dosya kabul edilmez.
+- **Listeleri alma yolları:** Ekrandan dosya yükleme; sunucudaki klasör (`YAPTIRIM_KLASORU`, her gece okunur); "Listeleri kaynağından al" ayarı açıksa yayımlandığı adresten indirme. Ayar kapalı gelir, sunucunun internete çıkışı gerekir.
+- **Tarama:** Her gece bütün müşteriler; liste yenilenince yalnızca yeni ve değişen kayıtlar; veri yüklenince yalnızca yeni müşteriler taranır. Yanlış bulunan eşleşme, listedeki kimlik bilgisi değişmedikçe yeniden açılmaz.
+- **Karşılaştırma:** Kimlik numarası, ad, diğer adlar, farklı çevrim yazımları ve benzer adlar; doğum tarihi puanı artırır ya da düşürür. Rakam ayırt edicidir ("Depo 1" ile "Depo 2" eşleşmez).
+- **Gerçek listelerle ölçüm (24.12.2026):** MASAK 2.300, BM 1.008, OFAC 19.635, AB 8.009 kayıt. MASAK tablosundaki 2.301 satırdan biri birebir yinelenendir. 20.000 örnek müşteri yaklaşık 4 saniyede tarandı.
+- **Siyasi nüfuz sahibi kişiler:** Eski ekrandaki seçenek aynı yaptırım listelerine baktığı için kaldırıldı. Resmî bir liste yayımlanmadığından bu kontrol, müşteri beyanı ya da satın alınacak bir liste ile yapılabilir; liste alınırsa aynı yükleme altyapısına yeni kaynak olarak eklenir.
+
+## A-10 Elle yazılmış parçaların dökümü (24.12.2026)
+
+238 ekran dosyası tarandı. Merkezi olmayan parçalar ve sayıları:
+
+| Parça | Yer | Dosya |
+|---|---|---|
+| Elle yazılmış arama metni | 57 | 55 |
+| Elle yazılmış filtre alanı | 93 | 45 |
+| Elle verilmiş renk | 125 | 10 |
+| Ortak başlık yerine elle başlık | 61 | 29 |
+| Elle etiket | 13 | 7 |
+| Elle tarih biçimi | 11 | 10 |
+| Renk geçişi | 8 | 5 |
+| Ham düğme, giriş, tablo | 29 | 14 |
+| Tarayıcı ipucu | 8 | 8 |
+
+Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `backend/src/common/merkezilik.spec.ts` ile sınırlanır; test yalnızca azalmaya izin verir.

@@ -1,52 +1,54 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ZamanlanmisGorev } from '../common/request-context';
-import { MasakService } from './masak.service';
-import { SanctionService } from './sanction.service';
 import { NotificationService } from '../common/notification/notification.service';
+import { MasakService } from './masak.service';
+import { YaptirimListesiService } from './yaptirim-listesi.service';
+import { YaptirimTaramaService } from './yaptirim-tarama.service';
 
 @Injectable()
 export class SanctionCronService {
     private readonly logger = new Logger(SanctionCronService.name);
-    private isRunning = false;
+    private suruyor = false;
 
-    constructor(
-        private readonly sanctionService: SanctionService,
-        private readonly notificationService: NotificationService,
-        private readonly masak: MasakService,
-    ) {}
+    constructor(private readonly listeler: YaptirimListesiService, private readonly tarama: YaptirimTaramaService, private readonly bildirimler: NotificationService, private readonly masak: MasakService) { }
 
-    @ZamanlanmisGorev('0 6 * * *', 'Günlük yaptırım taraması')
-    async handleDailySanctionCron(): Promise<any> {
-        if (this.isRunning) {
-            this.logger.warn('Yaptırım cron taraması zaten devam ediyor, çakışma engellendi.');
-            return { status: 'SKIPPED_IN_FLIGHT' };
-        }
-        this.isRunning = true;
+    /** Listeler yenilenir, sonra bütün müşteriler ve işlemler taranır. Bir adım yapılamazsa ötekiler yine çalışır. */
+    @ZamanlanmisGorev('0 4 * * *', 'Günlük yaptırım ve şüpheli işlem taraması')
+    async gunlukTarama(): Promise<void> {
+        if (this.suruyor) return;
+        this.suruyor = true;
         try {
-            const bosListeler = (await this.sanctionService.getLists()).filter((l) => l.durum === 'AKTIF' && l.kod !== 'INTERNAL_BLACK_LIST' && l.kayitSayisi === 0);
-            if (bosListeler.length > 0) {
-                await this.notificationService.notifyByPermission('SANCTION:LIST_UPDATE', {
-                    title: 'Boş yaptırım listesi var',
-                    description: `Günlük tarama şu listeleri kapsamıyor: ${bosListeler.map((l) => l.ad).join(', ')}.`,
-                    type: 'error',
-                    module: 'sanction',
-                    link: '/sanction/lists',
+            await this.dene('Listeler yenilenemedi', () => this.listeler.otomatikAl());
+            await this.dene('Liste durumu bildirilemedi', () => this.listeDurumunuBildir());
+            if (!await this.dene('Şüpheli işlem taraması tamamlanamadı', () => this.masak.scanForSuspiciousTransactions({ persist: true }))) await this.masak.taramaHatasiniBildir();
+            if (!await this.dene('Yaptırım taraması tamamlanamadı', () => this.tarama.tara('Zamanlanmış görev', 'PERIYODIK'))) {
+                await this.bildirimler.notifyByPermission('SANCTION:SCREEN', {
+                    title: 'Günlük yaptırım taraması yapılamadı', type: 'error', module: 'sanction', link: '/sanction/scan', description: 'Müşteriler bugün yaptırım listelerinde taranmadı. Taramayı ekrandan başlatın.',
                 });
             }
-
-            // Yaptırım taraması yapılamasa da şüpheli işlem taraması çalışır.
-            try {
-                await this.masak.scanForSuspiciousTransactions({ persist: true });
-            } catch (e) {
-                this.logger.error('Günlük şüpheli işlem taraması tamamlanamadı', e as Error);
-                await this.masak.taramaHatasiniBildir();
-            }
-
-            const scanResult = await this.sanctionService.screenAllPortfolios('Zamanlanmış görev');
-            this.logger.log(`Günlük tarama tamamlandı: ${scanResult.tarananKayitSayisi} müşteri, ${scanResult.eslesmeSayisi} eşleşme.`);
-            return { status: 'SUCCESS', scanResult, tarih: new Date() };
         } finally {
-            this.isRunning = false;
+            this.suruyor = false;
         }
+    }
+
+    private async dene(sorun: string, is: () => Promise<unknown>): Promise<boolean> {
+        try {
+            await is();
+            return true;
+        } catch (e) {
+            this.logger.error(sorun, e as Error);
+            return false;
+        }
+    }
+
+    private async listeDurumunuBildir() {
+        const listeler = (await this.listeler.listeler()).filter(l => l.aktif && l.resmi);
+        const adlar = (durum: string) => listeler.filter(l => l.durum === durum).map(l => l.ad).join(', ');
+        const [yok, eski] = [adlar('YUKLENMEDI'), adlar('ESKI')];
+        if (!yok && !eski) return;
+        await this.bildirimler.notifyByPermission('SANCTION:LIST_UPDATE', {
+            title: yok ? 'Yüklenmemiş yaptırım listesi var' : 'Yaptırım listesi yenilenmedi', type: yok ? 'error' : 'warning', module: 'sanction', link: '/sanction/lists',
+            description: [yok && `Taramalar şu listeleri kapsamıyor: ${yok}.`, eski && `Süresi içinde yenilenmeyen listeler: ${eski}.`].filter(Boolean).join(' '),
+        });
     }
 }

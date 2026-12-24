@@ -8,7 +8,7 @@ import { PrismaService } from '../common/prisma.service';
 import { sablonYaz, tabloSatirlariniOku } from '../common/spreadsheet.util';
 import { yuklenenDosyaAdi } from '../common/yuklenen-dosya';
 import { MasakService } from '../sanction/masak.service';
-import { SanctionService } from '../sanction/sanction.service';
+import { YaptirimTaramaService } from '../sanction/yaptirim-tarama.service';
 import { FinansalVeriService, gunBasi } from './finansal-veri.service';
 import { GostergeService } from './gosterge.service';
 import { baslikPuani, CIKIS_TURLERI, Cozum, DosyaRaporu, dosyayiCozumle, Satir, satirlariEle, VERI_SETLERI } from './veri-setleri';
@@ -38,7 +38,7 @@ export class VeriYuklemeService implements OnModuleInit {
 
     constructor(
         private prisma: PrismaService, private finansal: FinansalVeriService, private gostergeler: GostergeService, private kayitlar: AuditLogService,
-        private isler: JobProgressService, private yaptirim: SanctionService, private masak: MasakService,
+        private isler: JobProgressService, private yaptirim: YaptirimTaramaService, private masak: MasakService,
     ) { }
 
     /** Eskiden açık yazılmış kimlik numaraları şifrelenir. */
@@ -119,7 +119,7 @@ export class VeriYuklemeService implements OnModuleInit {
                 adim(68, 'Müşteriler yaptırım listelerinde taranıyor');
                 // İki tarama birbirinden bağımsızdır; biri yapılamazsa öteki yine çalışır.
                 try {
-                    const t = await this.yaptirim.screenCustomersBatch(musteriler, kullanici.displayName, 'VERI_YUKLEME_OTOMATIK');
+                    const t = await this.yaptirim.tara(kullanici.displayName, 'VERI_YUKLEME', { musteriler });
                     tarama = { musteri: t.tarananKayitSayisi, eslesme: t.eslesmeSayisi };
                 } catch (e) {
                     this.logger.error('Yükleme sonrası yaptırım taraması tamamlanamadı', e as Error);

@@ -1,188 +1,99 @@
 'use client';
-import FormInput from '@/components/ui/FormInput';
 
-
-import { useState } from 'react';
-import PageToolbar from '@/components/ui/PageToolbar';
-import Button from '@/components/ui/Button';
-import CustomSelect from '@/components/ui/CustomSelect';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { Search } from 'lucide-react';
+import React, { useState } from 'react';
+import { Search, ShieldCheck } from 'lucide-react';
+import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/Toast';
+import Alert from '@/components/ui/Alert';
+import Button from '@/components/ui/Button';
 import DataTable from '@/components/ui/DataTable';
-import StatusBadge from '@/components/ui/StatusBadge';
+import DatePicker from '@/components/ui/DatePicker';
+import FormInput from '@/components/ui/FormInput';
+import SectionCard from '@/components/ui/SectionCard';
+import { useAuth } from '@/context/AuthContext';
+import { useBackgroundTasks } from '@/context/BackgroundTaskContext';
+import { getUserErrorMessage } from '@/lib/error-utils';
 import { sanctionApi } from '@/lib/sanction-api';
-import TableActions from '@/components/ui/TableActions';
-import { useRouter } from 'next/navigation';
+import { dogumYaz, ESLESME_TURU, KAYIT_TURU, type SorguKaydi } from '@/lib/yaptirim';
 
-function SanctionScanPageContent() {
-    const router = useRouter();
+const adet = (n: number) => n.toLocaleString('tr-TR');
+
+export default function MusteriTarama() {
     const { showToast } = useToast();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [scanType, setScanType] = useState('ANLIK');
-    const [scoreFilter, setScoreFilter] = useState<string[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [results, setResults] = useState<any[]>([]);
-    const [hasScanned, setHasScanned] = useState(false);
+    const { yetkili } = useAuth();
+    const { runTrackedJob } = useBackgroundTasks();
+    const [aranan, setAranan] = useState('');
+    const [dogum, setDogum] = useState('');
+    const [sorgu, setSorgu] = useState<{ aranan: string; kayitSayisi: number; sonuclar: SorguKaydi[] } | null>(null);
+    const [sorgulaniyor, setSorgulaniyor] = useState(false);
+    const [onay, setOnay] = useState(false);
+    const [taraniyor, setTaraniyor] = useState(false);
 
-    const handleRunScan = async () => {
-        if (scanType !== 'PORTFOLIO' && !searchTerm.trim()) {
-            showToast('Anlık veya PEP taraması için müşteri adı veya TCKN/VKN girin.', 'warning');
-            return;
-        }
-        setLoading(true);
-        showToast('MASAK, OFAC, BM ve AB listeleri üzerinde canlı yaptırım taraması yürütülüyor...', 'info');
+    const sorgula = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const metin = aranan.trim();
+        if (metin.length < 3) return showToast('Ad ya da kimlik numarası girin.', 'warning');
+        setSorgulaniyor(true);
         try {
-            let resData: any;
-            if (scanType === 'PORTFOLIO') {
-                resData = await sanctionApi.screenPortfolio();
-                showToast(`Portföy taraması tamamlandı! ${resData.eslesmeSayisi || 0} yeni eşleşme kaydedildi.`, 'success');
-                const latest = await sanctionApi.getMatches({ page: 1, pageSize: 50 });
-                resData = latest;
-            } else {
-                resData = await sanctionApi.runScan({ query: searchTerm.trim(), mode: scanType });
-                const hitCount = (resData?.matches || []).length;
-                if (hitCount > 0) {
-                    showToast(`Tarama tamamlandı! ${hitCount} potansiyel eşleşme bulundu.`, 'warning');
-                } else {
-                    showToast('Tarama tamamlandı. Herhangi bir yaptırım eşleşmesine rastlanmadı.', 'success');
-                }
-            }
-
-            const rawList = Array.isArray(resData) ? resData : (resData?.matches || resData?.items || []);
-            const formatted = rawList.map((m: any) => ({
-                id: m.id,
-                musteriId: m.musteriId || m.musteri?.musteri_id || '-',
-                adSoyad: m.musteriAd || m.musteri?.ad_soyad || '-',
-                tckn: m.tckn || (m.musteri?.tckn ? `***${String(m.musteri.tckn).slice(-4)}` : '-'),
-                skor: m.skor ?? 0,
-                eslesmeTuru: m.eslesmeTuru || 'BULANIK',
-                liste: m.liste || m.entity?.list?.ad || 'Yaptırım Listesi',
-                durum: m.durum || 'ACIK'
-            }));
-
-            setResults(formatted);
-            setHasScanned(true);
-        } catch (e: any) {
-            showToast(e?.message || 'Canlı yaptırım taraması yürütülürken hata oluştu', 'error');
+            setSorgu({ aranan: metin, ...(await sanctionApi.query(metin, dogum)) });
+        } catch (hata) {
+            showToast(getUserErrorMessage(hata, 'Sorgu yapılamadı.'), 'error');
         } finally {
-            setLoading(false);
+            setSorgulaniyor(false);
         }
     };
 
-    const filteredResults = results.filter(r => {
-        const riskLevel = r.skor >= 95 ? 'KRİTİK' : 'ORTA';
-        if (scoreFilter.length > 0 && !scoreFilter.includes(riskLevel)) return false;
-        return true;
-    });
+    const tumunuTara = async () => {
+        setOnay(false);
+        setTaraniyor(true);
+        await runTrackedJob({
+            title: 'Müşteri taraması', initialStage: 'Müşteriler listelerle karşılaştırılıyor',
+            execute: () => sanctionApi.screenPortfolio(),
+            onSuccess: s => showToast(s.eslesmeSayisi ? `${adet(s.tarananKayitSayisi)} müşteri tarandı, ${adet(s.eslesmeSayisi)} yeni eşleşme bulundu.` : `${adet(s.tarananKayitSayisi)} müşteri tarandı, yeni eşleşme yok.`, s.eslesmeSayisi ? 'warning' : 'success'),
+        });
+        setTaraniyor(false);
+    };
 
     return (
         <div className="space-y-6">
-            <div className="p-6 bg-white border border-slate-100 shadow-sm space-y-6 rounded-2xl">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="md:col-span-2">
-                        <FormInput label="Müşteri Ad Soyad veya TCKN / Vergi No"
-                            type="text"
-                            leftIcon={<Search size={18} />}
-                            placeholder="Örn: Ahmet Yılmaz veya 10928374652"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
+            <SectionCard title="Ad ya da Kimlik Sorgusu" compact>
+                <form onSubmit={sorgula} className="flex flex-col gap-4 md:flex-row md:items-end">
+                    <div className="flex-1"><FormInput label="Ad, ünvan ya da kimlik no" required maxLength={200} leftIcon={<Search size={16} />} value={aranan} onChange={e => setAranan(e.target.value)} /></div>
+                    <div className="md:w-56"><DatePicker label="Doğum tarihi" value={dogum} onChange={setDogum} /></div>
+                    <Button type="submit" yetki="SANCTION:SCREEN" isLoading={sorgulaniyor} leftIcon={<Search size={16} />}>Sorgula</Button>
+                </form>
+            </SectionCard>
 
-                    <div>
-                        <CustomSelect label="Tarama Modu"
-                            options={[
-                                { value: 'ANLIK', label: 'Anlık Canlı Müşteri Taraması' },
-                                { value: 'PORTFOLIO', label: 'Tüm Portföyü Yeniden Tara (Cron)' },
-                                { value: 'PEP', label: 'Siyasi Nüfuzlu Kişi (PEP) Kontrolü' },
-                            ]}
-                            value={scanType}
-                            onChange={(val) => setScanType(val as string)}
-                        />
-                    </div>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
-                    <Button variant="secondary" onClick={() => { setSearchTerm(''); setResults([]); setHasScanned(false); }}>Temizle</Button>
-                    <Button yetki="SANCTION:SCREEN" variant="primary" isLoading={loading} leftIcon={<Search size={18} />} onClick={handleRunScan}>
-                        Yaptırım Taramasını Başlat
-                    </Button>
-                </div>
-            </div>
-
-            {hasScanned && (
+            {sorgu && (
                 <div className="space-y-4">
-                    <PageToolbar
-                        searchPlaceholder="Sonuçlarda filtrele..."
-                        filters={
-                            <DataFilterPanel
-                                data={results}
-                                onClear={() => setScoreFilter([])}
-                                fields={[
-                                    {
-                                        id: 'skor',
-                                        label: 'Eşleşme Riski',
-                                        accessor: (r) => (r.skor >= 95 ? 'KRİTİK' : 'ORTA'),
-                                        value: scoreFilter,
-                                        onChange: setScoreFilter,
-                                        baseOptions: [
-                                            { value: 'KRİTİK', label: 'Kritik (%95+)' },
-                                            { value: 'ORTA', label: 'Orta (%85–%94)' },
-                                        ],
-                                        labelMap: {
-                                            'KRİTİK': 'Kritik (%95+)',
-                                            'ORTA': 'Orta (%85–%94)',
-                                        },
-                                    },
-                                ]}
-                            />
-                        }
+                    <Alert
+                        variant={sorgu.sonuclar.length ? 'warning' : 'success'}
+                        title={sorgu.sonuclar.length ? `${sorgu.aranan} için ${adet(sorgu.sonuclar.length)} benzer kayıt bulundu` : `${sorgu.aranan} için benzer kayıt yok`}
+                        description={`${adet(sorgu.kayitSayisi)} liste kaydına bakıldı.`}
                     />
-
-                    <DataTable
-                        columns={[
-                            { key: 'musteriId', header: 'Müşteri No', width: '120px' },
-                            { key: 'adSoyad', header: 'Müşteri Ad Soyad', sortable: true },
-                            { key: 'tckn', header: 'TCKN / Kimlik', width: '130px' },
-                            { key: 'liste', header: 'Hedef Yaptırım Listesi' },
-                            {
-                                key: 'skor',
-                                header: 'Eşleşme Skoru',
-                                width: '130px',
-                                render: (item: any) => (
-                                    <StatusBadge value={item.skor >= 95 ? 'KRİTİK' : 'ORTA'} type="risk"/>
-                                )
-                            },
-                            {
-                                key: 'actions',
-                                header: 'İşlemler',
-                                width: '160px',
-                                align: 'center',
-                                render: (item: any) => (
-                                <TableActions items={[
-                                    { islem: 'incele', onClick: () => router.push('/sanction/results') },
-                                ]} />
-                            )
-                            }
-                        ]}
-                        data={filteredResults}
-                        searchTerm={searchTerm}
-                        onClearFilters={() => setScoreFilter([])}
-                        rowKey="id"
-                        paginated
-                        itemsPerPage={10}
-                    />
+                    {sorgu.sonuclar.length > 0 && (
+                        <DataTable<SorguKaydi>
+                            data={sorgu.sonuclar} rowKey="id" paginated itemsPerPage={20} itemUnit="kayıt" emptyIcon={ShieldCheck}
+                            columns={[
+                                { key: 'ad', header: 'Listedeki Ad', sortable: true, width: '260px', align: 'left', render: k => <div className="min-w-[200px] text-sm"><span className="font-semibold text-slate-900">{k.ad}</span>{k.eslesenAd !== k.ad && <span className="block text-xs text-slate-500">Diğer adı: {k.eslesenAd}</span>}<span className="block text-xs text-slate-500">{k.liste}</span></div> },
+                                { key: 'tur', header: 'Tür', sortable: true, width: '130px', render: k => <span className="whitespace-nowrap text-sm text-slate-600">{KAYIT_TURU[k.tur] ?? k.tur}</span> },
+                                { key: 'dogumTarihleri', header: 'Doğum Tarihi', sortable: false, width: '140px', render: k => <span className="text-sm tabular-nums text-slate-600">{dogumYaz(k.dogumTarihleri.slice(0, 2)) || '-'}{k.dogumTarihleri.length > 2 && ` (+${k.dogumTarihleri.length - 2})`}</span> },
+                                { key: 'uyruk', header: 'Uyruk', sortable: false, width: '130px', render: k => <span className="text-sm text-slate-600">{k.uyruk || '-'}</span> },
+                                { key: 'aciklama', header: 'Açıklama', sortable: false, grow: true, align: 'left', render: k => <span className="line-clamp-2 text-sm text-slate-600">{k.aciklama || '-'}</span> },
+                                { key: 'eslesmeTuru', header: 'Eşleşen Bilgi', sortable: true, width: '150px', render: k => <span className="whitespace-nowrap text-sm text-slate-600">{ESLESME_TURU[k.eslesmeTuru] ?? k.eslesmeTuru}</span> },
+                                { key: 'skor', header: 'Benzerlik', sortable: true, width: '110px', align: 'right', render: k => <span className="text-sm tabular-nums text-slate-700">{k.skor}</span> },
+                            ]}
+                        />
+                    )}
                 </div>
             )}
+
+            {yetkili('SANCTION:SCREEN') && (
+                <SectionCard title="Bütün Müşteriler" subtitle="Müşteriler her gece kendiliğinden taranır" compact actions={<Button variant="secondary" isLoading={taraniyor} onClick={() => setOnay(true)}>Şimdi Tara</Button>}>
+                    <p className="text-sm text-slate-600">Bulunan eşleşmeler Tarama Sonuçları ekranına düşer. Yanlış olduğuna karar verilen eşleşme, listedeki kayıt değişmedikçe yeniden açılmaz.</p>
+                </SectionCard>
+            )}
+            <ConfirmModal isOpen={onay} onClose={() => setOnay(false)} onConfirm={tumunuTara} title="Bütün Müşterileri Tara" message="Bütün müşteriler yüklü listelerle karşılaştırılacak. Tarama arka planda sürer." confirmText="Taramayı Başlat" variant="primary" />
         </div>
-    );
-}
-
-
-export default function SanctionScanPage() {
-    const router = useRouter();
-    return (
-        <SanctionScanPageContent />
     );
 }

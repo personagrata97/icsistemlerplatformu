@@ -18,6 +18,7 @@ import { ShieldAlert, AlertOctagon, Calendar, ShieldCheck, Activity } from 'luci
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
+import EslesmeListesi from '@/components/sanction/EslesmeListesi';
 import { sanctionApi } from '@/lib/sanction-api';
 import { formatDate } from '@/lib/audit-utils';
 import Pagination from '@/components/ui/Pagination';
@@ -28,19 +29,8 @@ import TableActions from '@/components/ui/TableActions';
 function SanctionResultsPageContent() {
     const { showToast } = useToast();
     const { yetkili } = useAuth();
-    const onaylayabilir = yetkili('SANCTION:MATCH_APPROVE');
 
-    const [activeTab, setActiveTab] = useUrlTab(['matches', 'masak', 'whitelist'] as const, 'matches');
-    const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<string[]>([]);
-    const [selectedMatch, setSelectedMatch] = useState<any>(null);
-    const [reason, setReason] = useState('');
-    const [matches, setMatches] = useState<any[]>([]);
-    const [page, setPage] = useState(1);
-    const [pageSize] = useState(10);
-    const [total, setTotal] = useState(0);
-
+    const [activeTab, setActiveTab] = useUrlTab(['matches', 'masak'] as const, 'matches');
     // MASAK ŞİB Kuyruğu state
     const [masakLoading, setMasakLoading] = useState(false);
     const [masakScanning, setMasakScanning] = useState(false);
@@ -52,40 +42,6 @@ function SanctionResultsPageContent() {
     const [selectedMasakCase, setSelectedMasakCase] = useState<any>(null);
     const [masakDecisionStatus, setMasakDecisionStatus] = useState<'MASAK_Bildirildi' | 'Kapatildi_Suphesiz' | 'İncelemede'>('MASAK_Bildirildi');
     const [masakReason, setMasakReason] = useState('');
-
-    // Beyaz Liste state
-    const [whitelistLoading, setWhitelistLoading] = useState(false);
-    const [whitelistItems, setWhitelistItems] = useState<any[]>([]);
-    const [whitelistTotal, setWhitelistTotal] = useState(0);
-    const [whitelistPage, setWhitelistPage] = useState(1);
-    const [selectedWhitelistItem, setSelectedWhitelistItem] = useState<any>(null);
-    const [reopenReason, setReopenReason] = useState('');
-
-    const loadData = async () => {
-        setLoading(true);
-        try {
-            const apiStatus = statusFilter.length === 1 ? statusFilter[0] : 'ALL';
-            const data = await sanctionApi.getMatches({ search: searchTerm, status: apiStatus, page, pageSize });
-            const items = data?.items || (Array.isArray(data) ? data : []);
-            setTotal(data?.total || items.length || 0);
-            setMatches(items.map((m: any) => ({
-                id: m.id,
-                musteriAd: m.musteriAd || m.musteri?.ad_soyad || 'Müşteri Kaydı',
-                tckn: m.tckn || (m.musteri?.tckn ? `***${String(m.musteri.tckn).slice(-4)}` : '-'),
-                liste: m.liste || m.entity?.list?.ad || 'MASAK / OFAC Listesi',
-                skor: m.skor ?? 0,
-                eslesmeTuru: m.eslesmeTuru || 'BULANIK',
-                durum: m.durum || 'ACIK',
-                tarih: m.tarih || (m.created_at ? new Date(m.created_at).toISOString().split('T')[0] : formatDate(new Date()))
-            })));
-        } catch (e: any) {
-            showToast(e?.message || 'Eşleşmeler yüklenirken hata oluştu', 'error');
-            setMatches([]);
-            setTotal(0);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     const loadMasakCases = async () => {
         setMasakLoading(true);
@@ -107,37 +63,9 @@ function SanctionResultsPageContent() {
         }
     };
 
-    const loadWhitelist = async () => {
-        setWhitelistLoading(true);
-        try {
-            const res = await sanctionApi.getWhitelist({ page: whitelistPage, pageSize: 10 });
-            const items = res?.items || (Array.isArray(res) ? res : []);
-            setWhitelistItems(items);
-            setWhitelistTotal(res?.total ?? items.length ?? 0);
-        } catch (e: any) {
-            showToast(e?.message || 'Beyaz liste kayıtları alınamadı.', 'error');
-            setWhitelistItems([]);
-            setWhitelistTotal(0);
-        } finally {
-            setWhitelistLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        loadData();
-    }, [searchTerm, statusFilter, page]);
-
     useEffect(() => {
         if (activeTab === 'masak') loadMasakCases();
     }, [activeTab, masakPage, masakSearch, masakStatusFilter]);
-
-    useEffect(() => {
-        if (activeTab === 'whitelist') loadWhitelist();
-    }, [activeTab, whitelistPage]);
-
-    useEffect(() => {
-        setPage(1);
-    }, [searchTerm, statusFilter]);
 
     const handleRunMasakScan = async () => {
         setMasakScanning(true);
@@ -172,72 +100,6 @@ function SanctionResultsPageContent() {
         }
     };
 
-    const handleReopenWhitelist = async () => {
-        if (!selectedWhitelistItem) return;
-        if (!reopenReason.trim()) {
-            showToast('Beyaz liste muafiyetini kaldırmak için gerekçe yazılması zorunludur.', 'warning');
-            return;
-        }
-        try {
-            await sanctionApi.reopenWhitelist(selectedWhitelistItem.id, reopenReason.trim());
-            showToast('Kayıt beyaz listeden çıkarıldı ve yeniden incelemeye alındı.', 'success');
-            setSelectedWhitelistItem(null);
-            setReopenReason('');
-            await Promise.all([loadWhitelist(), loadData()]);
-        } catch (e: any) {
-            showToast(e?.message || 'Muafiyet kaldırılamadı.', 'error');
-        }
-    };
-
-    const handleDecide = async (status: 'YANLIS_ESLESME' | 'DOGRULANDI') => {
-        if (!selectedMatch) return;
-        if (!reason.trim()) {
-            showToast('Karar gerekçesi yazılması zorunludur.', 'warning');
-            return;
-        }
-        try {
-            await sanctionApi.decideMatch(selectedMatch.id, status, reason.trim());
-            showToast(
-                `Karar başarıyla kaydedildi: ${status === 'DOGRULANDI' ? 'Eşleşme Doğrulandı (Malvarlığı Dondurma Süreci Başlatıldı)' : 'Yanlış Eşleşme Olarak Kapatıldı'}`,
-                status === 'DOGRULANDI' ? 'error' : 'success'
-            );
-            setSelectedMatch(null);
-            setReason('');
-            loadData();
-        } catch (e: any) {
-            showToast(e?.message || 'Karar kaydedilemedi', 'error');
-        }
-    };
-
-    const filteredMatches = matches.filter(m => {
-        if (statusFilter.length > 0 && !statusFilter.includes(m.durum)) return false;
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        if (q && !(m.musteriAd || '').toLocaleLowerCase('tr-TR').includes(q)) return false;
-        return true;
-    });
-
-    const handleCreateFinding = async (item: any) => {
-        try {
-            await sanctionApi.createFindingFromMatch(item.id);
-            showToast('Uyum eksikliği kaydı oluşturuldu ve Teftiş Kuruluna bildirim iletildi.', 'success');
-        } catch (error: any) {
-            showToast(error?.message || 'Uyum kaydı oluşturulurken hata oluştu.', 'error');
-        }
-    };
-
-    const handleClearAll = () => {
-        setSearchTerm('');
-        setStatusFilter([]);
-    };
-
-    const eslesmeTuruLabel = (t?: string) => {
-        if (t === 'KIMLIK') return 'Kimlik (TCKN/Pasaport)';
-        if (t === 'TAM') return 'Tam Ad';
-        if (t === 'TAKMA_AD') return 'Takma Ad';
-        if (t === 'FONETIK') return 'Fonetik / Transliterasyon';
-        return 'Bulanık';
-    };
-
     const overdueMasakCount = masakCases.filter((c) => c.slaStatus === 'GECIKTI').length;
     const criticalMasakCount = masakCases.filter((c) => c.slaStatus === 'KRITIK').length;
 
@@ -245,124 +107,14 @@ function SanctionResultsPageContent() {
         <div className="space-y-6">
             <SegmentedTabs
                 activeTab={activeTab}
-                onChange={(id) => setActiveTab(id as 'matches' | 'masak' | 'whitelist')}
+                onChange={(id) => setActiveTab(id as 'matches' | 'masak')}
                 tabs={[
-                    { id: 'matches', label: 'Yaptırım Eşleşmeleri', icon: ShieldAlert, count: total },
+                    { id: 'matches', label: 'Yaptırım Eşleşmeleri', icon: ShieldAlert },
                     { id: 'masak', label: 'Şüpheli İşlem Bildirimleri', icon: Activity, count: masakTotal || undefined },
-                    { id: 'whitelist', label: 'Muafiyetler', icon: ShieldCheck, count: whitelistTotal || undefined },
                 ]}
             />
 
-            {activeTab === 'matches' && (
-                <>
-                    <PageToolbar
-                        searchPlaceholder="Müşteri adına göre ara..."
-                        searchValue={searchTerm}
-                        onSearchChange={setSearchTerm}
-                        onRefresh={loadData}
-                        filters={
-                            <DataFilterPanel
-                                data={matches}
-                                onClear={handleClearAll}
-                                fields={[
-                                    {
-                                        id: 'durum',
-                                        label: 'Karar Durumu',
-                                        accessor: 'durum',
-                                        value: statusFilter,
-                                        onChange: setStatusFilter,
-                                        labelMap: {
-                                            ACIK: 'Kritik Uyarular',
-                                            INCELEMEDE: 'İncelemedekiler',
-                                            YANLIS_ESLESME: 'Yanlış Eşleşme (Kapatılan)',
-                                            DOGRULANDI: 'Doğrulandı (Dondurulan)',
-                                        },
-                                    },
-                                ]}
-                            />
-                        }
-                    />
-
-                    <DataTable
-                        columns={[
-                            { key: 'musteriAd', header: 'Müşteri Ad Soyad', sortable: true },
-                            { key: 'tckn', header: 'TCKN / Kimlik', width: '120px' },
-                            { key: 'liste', header: 'Tespit Edilen Yaptırım Listesi' },
-                            {
-                                key: 'eslesmeTuru',
-                                header: 'Eşleşme Türü',
-                                width: '175px',
-                                render: (item: any) => (
-                                    <Badge variant={item.eslesmeTuru === 'KIMLIK' ? 'danger' : item.eslesmeTuru === 'FONETIK' ? 'warning' : 'info'} size="sm">
-                                        {eslesmeTuruLabel(item.eslesmeTuru)}
-                                    </Badge>
-                                )
-                            },
-                            {
-                                key: 'skor',
-                                header: 'Skor',
-                                width: '110px',
-                                render: (item: any) => (
-                                    <StatusBadge value={item.skor >= 95 ? 'KRİTİK' : 'ORTA'} type="risk" />
-                                )
-                            },
-                            {
-                                key: 'durum',
-                                header: 'Durum',
-                                width: '140px',
-                                render: (item: any) => (
-                                    <StatusBadge
-                                        value={
-                                            item.durum === 'ACIK'
-                                                ? 'Kritik'
-                                                : item.durum === 'DOGRULANDI'
-                                                    ? 'Doğrulandı'
-                                                    : item.durum === 'INCELEMEDE'
-                                                        ? 'İnceleniyor'
-                                                        : 'Yanlış Eşleşme'
-                                        }
-                                        type={item.durum === 'ACIK' || item.durum === 'DOGRULANDI' ? 'risk' : 'status'}
-                                    />
-                                )
-                            },
-                            {
-                                key: 'tarih',
-                                header: 'Tarih',
-                                width: '120px',
-                                render: (item: any) => (
-                                    <div className="flex items-center gap-1.5 text-xs text-slate-600 tabular-nums">
-                                        <span>{formatDate(item.tarih)}</span>
-                                    </div>
-                                )
-                            },
-                            {
-                                key: 'actions',
-                                header: 'İşlemler',
-                                width: '180px',
-                                align: 'center',
-                                render: (item: any) => (
-                                <TableActions items={[
-                                    { islem: 'kararVer', hidden: item.durum !== 'ACIK' && item.durum !== 'INCELEMEDE', onClick: () => setSelectedMatch(item) },
-                                    { islem: 'uyumKaydi', hidden: item.durum !== 'DOGRULANDI', onClick: () => handleCreateFinding(item) },
-                                ]} />
-                            )
-                            }
-                        ]}
-                        data={filteredMatches}
-                        loading={loading}
-                        paginated={false}
-                        searchTerm={searchTerm}
-                        onClearFilters={handleClearAll}
-                        rowKey="id"
-                    />
-                    <Pagination
-                        currentPage={page}
-                        totalItems={total}
-                        itemsPerPage={pageSize}
-                        onPageChange={setPage}
-                    />
-                </>
-            )}
+            {activeTab === 'matches' && <EslesmeListesi />}
 
             {activeTab === 'masak' && (
                 <div className="space-y-4">
@@ -487,54 +239,6 @@ function SanctionResultsPageContent() {
                 </div>
             )}
 
-            {activeTab === 'whitelist' && (
-                <div className="space-y-4">
-                    <Alert
-                        variant="info"
-                        title="Muafiyet Listesi"
-                        description="Yanlış eşleşme kararı verilen müşteri, liste kaydı değişmedikçe yeniden uyarı oluşturmaz. Muafiyeti uyum yöneticisi gerekçe yazarak kaldırır."
-                    />
-                    <DataTable
-                        loading={whitelistLoading}
-                        paginated={false}
-                        data={whitelistItems}
-                        rowKey="id"
-                        columns={[
-                            { key: 'musteriAd', header: 'Müşteri Ad Soyad', sortable: true },
-                            { key: 'entityAd', header: 'Liste Kaydı' },
-                            { key: 'liste', header: 'Yaptırım Listesi' },
-                            {
-                                key: 'skor',
-                                header: 'Skor',
-                                width: '90px',
-                                align: 'center',
-                                render: (item: any) => <Badge variant="gray" size="sm">%{item.skor}</Badge>
-                            },
-                            { key: 'karariVeren', header: 'Muafiyet Onaylayan', width: '150px' },
-                            { key: 'kararTarihi', header: 'Karar Tarihi', width: '115px' },
-                            { key: 'gerekce', header: 'Muafiyet Gerekçesi' },
-                            {
-                                key: 'actions',
-                                header: 'İşlemler',
-                                width: '150px',
-                                align: 'center',
-                                render: (item: any) => (
-                                <TableActions items={[
-                                    { islem: 'muafiyetiKaldir', hidden: !onaylayabilir, onClick: () => { setSelectedWhitelistItem(item); setReopenReason(''); } },
-                                ]} />
-                            )
-                            }
-                        ]}
-                    />
-                    <Pagination
-                        currentPage={whitelistPage}
-                        totalItems={whitelistTotal}
-                        itemsPerPage={10}
-                        onPageChange={setWhitelistPage}
-                    />
-                </div>
-            )}
-
             {selectedMasakCase && (
                 <Modal
                     isOpen={!!selectedMasakCase}
@@ -572,66 +276,6 @@ function SanctionResultsPageContent() {
                 </Modal>
             )}
 
-            {selectedWhitelistItem && (
-                <Modal
-                    isOpen={!!selectedWhitelistItem}
-                    onClose={() => setSelectedWhitelistItem(null)}
-                    title="Muafiyeti Kaldır"
-                altBaslik={selectedWhitelistItem.musteriAd}
-                    size="md"
-                    footer={<ModalFooter onCancel={() => setSelectedWhitelistItem(null)} onSubmit={handleReopenWhitelist} submitText="Muafiyeti Kaldır" submitVariant="danger" />}
-                >
-                    <div className="space-y-4 text-xs text-slate-700">
-                        <Alert
-                            variant="warning"
-                            title="Eşleşme yeniden incelemeye alınır"
-                            description="Müşteri sonraki taramalarda da uyarı oluşturur."
-                        />
-                        <FormTextarea
-                            label="Muafiyet Kaldırma Gerekçesi"
-                            required
-                            rows={3}
-                            placeholder="Yeni istihbarat veya kimlik bilgisini yazın..."
-                            value={reopenReason}
-                            onChange={(e) => setReopenReason(e.target.value)}
-                        />
-                    </div>
-                </Modal>
-            )}
-
-            {selectedMatch && (
-                <Modal
-                    isOpen={!!selectedMatch}
-                    onClose={() => setSelectedMatch(null)}
-                    title="Eşleşme Kararı"
-                altBaslik={selectedMatch.musteriAd}
-                    size="md"
-                    footer={
-                        <ModalFooter onCancel={() => setSelectedMatch(null)} submitVariant="danger" submitText="Doğrula ve Dondurma Sürecini Başlat" onSubmit={() => handleDecide('DOGRULANDI')}>
-                            <Button variant="secondary" onClick={() => handleDecide('YANLIS_ESLESME')}>Yanlış Eşleşme</Button>
-                        </ModalFooter>
-                    }
-                >
-                    <div className="space-y-4 text-sm text-slate-700">
-
-                        <div className="grid grid-cols-2 gap-2 text-xs">
-                            <div><strong>Müşteri:</strong> {selectedMatch.musteriAd}</div>
-                            <div><strong>Hedef Liste:</strong> {selectedMatch.liste}</div>
-                            <div><strong>Skor:</strong> %{selectedMatch.skor}</div>
-                            <div><strong>Tarih:</strong> {formatDate(selectedMatch.tarih)}</div>
-                        </div>
-
-                        <div>
-                            <FormTextarea label="Karar Gerekçesi (Zorunlu)" className="text-xs"
-                                rows={3}
-                                placeholder="Eşleşmenin doğrulama veya yanlış eşleşme gerekçesini girin..."
-                                value={reason}
-                                onChange={(e) => setReason(e.target.value)}
-                            ></FormTextarea>
-                        </div>
-                    </div>
-                </Modal>
-            )}
         </div>
     );
 }

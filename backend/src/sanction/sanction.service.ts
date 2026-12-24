@@ -1,711 +1,63 @@
-import { sifreCoz, SIFRE_COZULEMEDI } from '../common/field-crypto';
+import { Prisma } from '@prisma/client';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
-import * as crypto from 'crypto';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { maskele } from './yaptirim-tarama.service';
+
+/** Tarama ayarlarının adı, sınırları ve ilk değeri. Birimi EVET_HAYIR olan ayar 1 ya da 0 tutar. */
+const TARAMA_AYARLARI = [
+    { kod: 'eslesmeKesinEsigi', ad: 'Yüksek benzerlik eşiği', varsayilan: '95', birim: 'PUAN', minVal: 50, maxVal: 100, aciklama: 'Bu puan ve üstündeki eşleşmeler listenin başında, kırmızı gösterilir.' },
+    { kod: 'eslesmeSupheliEsigi', ad: 'İnceleme eşiği', varsayilan: '85', birim: 'PUAN', minVal: 50, maxVal: 100, aciklama: 'Bu puanın altındaki benzerlikler eşleşme sayılmaz.' },
+    { kod: 'listeEskimeUyariGun', ad: 'Liste yenileme süresi', varsayilan: '7', birim: 'GUN', minVal: 1, maxVal: 30, aciklama: 'Liste bu süre içinde yenilenmezse uyum ekibine bildirim gider.' },
+    { kod: 'listeOtomatikAl', ad: 'Listeleri kaynağından al', varsayilan: '0', birim: 'EVET_HAYIR', minVal: 0, maxVal: 1, aciklama: 'Açıkken sunucu listeleri her gece yayımlandığı adresten indirir. Sunucunun bu adreslere erişimi gerekir.' },
+    { kod: 'yuksekTutarEsigi', ad: 'Yüksek tutar eşiği', varsayilan: '500000', birim: 'TL', minVal: 10000, maxVal: 100000000, aciklama: 'Şüpheli işlem taramasında yüksek tutarlı sayılan işlemlerin alt sınırı.' },
+];
 
 const ALLOWED_MATCH_SORT_FIELDS = ['created_at', 'skor', 'durum', 'eslesmeTuru'];
-const ALLOWED_ENTITY_SORT_FIELDS = ['created_at', 'adSoyad', 'tur', 'listeyeGirisTarihi'];
 const ALLOWED_HISTORY_SORT_FIELDS = ['baslangic', 'bitis', 'tarananKayitSayisi', 'eslesmeSayisi', 'tetikleyici'];
 const ALLOWED_MATCH_DECISIONS = ['YANLIS_ESLESME', 'DOGRULANDI'] as const;
 const HIGH_RISK_COUNTRIES = new Set(['IR', 'KP', 'MM', 'SY', 'AF', 'YE', 'LY', 'SO', 'SS', 'VE', 'RU', 'BY', 'LB', 'IQ', 'SD']);
 
 @Injectable()
 export class SanctionService {
-    private readonly logger = new Logger(SanctionService.name);
-
     constructor(
         private prisma: PrismaService,
         private notificationService: NotificationService,
         private auditLogService: AuditLogService,
     ) {}
 
-    private decryptPlainOrNull(raw: string | null | undefined): string | null {
-        if (!raw) return null;
-        const val = sifreCoz(raw);
-        if (!val || val === SIFRE_COZULEMEDI) return null;
-        return val.trim();
-    }
-
-    private maskIdentity(raw: string | null | undefined): string {
-        const plain = this.decryptPlainOrNull(raw);
-        if (!plain) return '-';
-        if (plain.length < 4) return '***';
-        return `***${plain.slice(-4)}`;
-    }
-
-    // ============================================================
-    // TÜRKÇE VE MEVZUAT UYUMLU İSİM NORMALİZASYONU
-    // ============================================================
-    public normalizeName(name: string): string {
-        if (!name) return '';
-        let str = name.toLocaleUpperCase('tr-TR');
-
-        // 1. Önce Türkçe karakter dönüşümü
-        const trMap: Record<string, string> = {
-            'Ş': 'S', 'Ç': 'C', 'İ': 'I', 'I': 'I', 'Ğ': 'G', 'Ö': 'O', 'Ü': 'U'
-        };
-        str = str.replace(/[ŞÇİIĞÖÜ]/g, (char) => trMap[char] || char);
-
-        // 2. Noktalı şirket kısaltmalarını ve noktalama işaretlerini temizle
-        str = str.replace(/\bA\.\s*S\.?/g, ' ').replace(/\bS\.\s*A\.?/g, ' ');
-        str = str.replace(/[^A-Z0-9\s]/g, ' ');
-
-        // 3. Ünvan / Şirket Ekleri Temizliği (tamamen ASCII sınırlar)
-        const titles = [
-            /\bDR\b/g, /\bAV\b/g, /\bPROF\b/g, /\bDOC\b/g, /\bLTD\b/g, /\bSTI\b/g,
-            /\bAS\b/g, /\bINC\b/g, /\bLLC\b/g, /\bCORP\b/g
-        ];
-        titles.forEach(t => { str = str.replace(t, ' '); });
-
-        return str.replace(/\s+/g, ' ').trim();
-    }
-
-    // Arapça/Latin/Türkçe Transliterasyon ve Fonetik Normalizasyon
-    public normalizePhonetic(name: string): string {
-        let s = this.normalizeName(name);
-        if (!s) return '';
-
-        const wordAliases: Array<[RegExp, string]> = [
-            [/\b(MUHAMMAD|MOHAMMED|MOHAMAD|MOHAMMAD|MUHAMMED|MEHMET|MEHMED)\b/g, 'MUHAMED'],
-            [/\b(AHMAD|AHMED|AHMET)\b/g, 'AHMED'],
-            [/\b(HASSAN|HASAN)\b/g, 'HASAN'],
-            [/\b(HUSSAIN|HUSSEIN|HUSEYIN|HUSAYN)\b/g, 'HUSEYIN'],
-            [/\b(YOUSSEF|YUSUF|YOUSEF)\b/g, 'YUSUF'],
-            [/\b(ABDALLAH|ABDULLAH)\b/g, 'ABDULAH'],
-        ];
-        for (const [rx, rep] of wordAliases) {
-            s = s.replace(rx, rep);
-        }
-
-        s = s
-            .replace(/PH/g, 'F')
-            .replace(/KH/g, 'H')
-            .replace(/GH/g, 'G')
-            .replace(/SH/g, 'S')
-            .replace(/CH/g, 'C')
-            .replace(/ZH/g, 'Z')
-            .replace(/Q/g, 'K')
-            .replace(/W/g, 'V')
-            .replace(/X/g, 'KS')
-            .replace(/OU|OO/g, 'U')
-            .replace(/EE|IE/g, 'I')
-            .replace(/([A-Z])\1+/g, '$1');
-
-        return s.replace(/\s+/g, ' ').trim();
-    }
-
-    private calculateLevenshteinNormalized(s1: string, s2: string): number {
-        if (s1 === s2) return 100;
-        if (!s1 || !s2) return 0;
-
-        const track = Array(s2.length + 1).fill(null).map(() => Array(s1.length + 1).fill(null));
-        for (let i = 0; i <= s1.length; i += 1) track[0][i] = i;
-        for (let j = 0; j <= s2.length; j += 1) track[j][0] = j;
-
-        for (let j = 1; j <= s2.length; j += 1) {
-            for (let i = 1; i <= s1.length; i += 1) {
-                const indicator = s1[i - 1] === s2[j - 1] ? 0 : 1;
-                track[j][i] = Math.min(
-                    track[j][i - 1] + 1,
-                    track[j - 1][i] + 1,
-                    track[j - 1][i - 1] + indicator
-                );
-            }
-        }
-
-        const distance = track[s2.length][s1.length];
-        const maxLength = Math.max(s1.length, s2.length);
-        return Math.round(((maxLength - distance) / maxLength) * 100);
-    }
-
-    // Jaro-Winkler Benzerlik Skoru (%0 - 100)
-    public calculateJaroWinkler(raw1: string, raw2: string): number {
-        const s1 = this.normalizeName(raw1);
-        const s2 = this.normalizeName(raw2);
-        return this.calculateJaroWinklerNormalized(s1, s2);
-    }
-
-    private calculateJaroWinklerNormalized(s1: string, s2: string): number {
-        if (s1 === s2) return 100;
-        if (!s1 || !s2) return 0;
-
-        const matchDistance = Math.max(0, Math.floor(Math.max(s1.length, s2.length) / 2) - 1);
-        const s1Matches = new Array<boolean>(s1.length).fill(false);
-        const s2Matches = new Array<boolean>(s2.length).fill(false);
-
-        let matches = 0;
-        for (let i = 0; i < s1.length; i++) {
-            const start = Math.max(0, i - matchDistance);
-            const end = Math.min(i + matchDistance + 1, s2.length);
-            for (let j = start; j < end; j++) {
-                if (s2Matches[j] || s1[i] !== s2[j]) continue;
-                s1Matches[i] = true;
-                s2Matches[j] = true;
-                matches++;
-                break;
-            }
-        }
-
-        if (matches === 0) return 0;
-
-        let transpositions = 0;
-        let k = 0;
-        for (let i = 0; i < s1.length; i++) {
-            if (!s1Matches[i]) continue;
-            while (!s2Matches[k]) k++;
-            if (s1[i] !== s2[k]) transpositions++;
-            k++;
-        }
-
-        const jaro = ((matches / s1.length) + (matches / s2.length) + ((matches - transpositions / 2) / matches)) / 3;
-        let prefix = 0;
-        for (let i = 0; i < Math.min(4, s1.length, s2.length); i++) {
-            if (s1[i] === s2[i]) prefix++;
-            else break;
-        }
-        const jw = jaro + prefix * 0.1 * (1 - jaro);
-        return Math.round(Math.min(1, jw) * 100);
-    }
-
-    // Kelime Sırasından Bağımsız Token-Set Benzerliği (%0 - 100)
-    public calculateTokenSetSimilarity(raw1: string, raw2: string): number {
-        const s1 = this.normalizeName(raw1);
-        const s2 = this.normalizeName(raw2);
-        if (!s1 || !s2) return 0;
-        if (s1 === s2) return 100;
-
-        const tokens1 = s1.split(' ').filter(Boolean);
-        const tokens2 = s2.split(' ').filter(Boolean);
-        if (tokens1.length === 0 || tokens2.length === 0) return 0;
-
-        const [shorter, longer] = tokens1.length <= tokens2.length ? [tokens1, tokens2] : [tokens2, tokens1];
-        const usedLonger = new Set<number>();
-        let totalPairScore = 0;
-
-        for (const t1 of shorter) {
-            let bestIdx = -1;
-            let bestScore = -1;
-            const p1 = this.normalizePhonetic(t1);
-            for (let j = 0; j < longer.length; j++) {
-                if (usedLonger.has(j)) continue;
-                const t2 = longer[j];
-                const p2 = this.normalizePhonetic(t2);
-                const pairScore = p1 === p2
-                    ? (t1 === t2 ? 100 : 96)
-                    : Math.max(
-                        this.calculateLevenshteinNormalized(t1, t2),
-                        this.calculateJaroWinklerNormalized(t1, t2),
-                        this.calculateLevenshteinNormalized(p1, p2)
-                    );
-                if (pairScore > bestScore) {
-                    bestScore = pairScore;
-                    bestIdx = j;
-                }
-            }
-            if (bestIdx >= 0) {
-                usedLonger.add(bestIdx);
-                totalPairScore += bestScore;
-            }
-        }
-
-        const extraTokens = longer.length - shorter.length;
-        const effectiveDenom = shorter.length + extraTokens * 0.25;
-        return Math.round(Math.min(100, totalPairScore / effectiveDenom));
-    }
-
-    private parseAliases(raw?: string | null): string[] {
-        if (!raw) return [];
-        const trimmed = String(raw).trim();
-        if (!trimmed) return [];
-        if (trimmed.startsWith('[')) {
-            try {
-                const parsed = JSON.parse(trimmed);
-                if (Array.isArray(parsed)) {
-                    return parsed.map((v) => String(v || '').trim()).filter(Boolean);
-                }
-            } catch {
-                // JSON parse başarısızsa ayırıcılarla böl
-            }
-        }
-        return trimmed.split(/[;|,]/).map((v) => v.trim()).filter(Boolean);
-    }
-
-    public computeCompositeNameMatch(
-        customerName: string,
-        entity: { adSoyad?: string; normalizedAd?: string; takmaAdlar?: string | null }
-    ): { score: number; eslesmeTuru: 'TAM' | 'TAKMA_AD' | 'FONETIK' | 'BULANIK' } {
-        const custNorm = this.normalizeName(customerName);
-        if (!custNorm) return { score: 0, eslesmeTuru: 'BULANIK' };
-
-        const targetPrimary = entity.normalizedAd || this.normalizeName(entity.adSoyad || '');
-        if (!targetPrimary) return { score: 0, eslesmeTuru: 'BULANIK' };
-
-        if (custNorm === targetPrimary) {
-            return { score: 95, eslesmeTuru: 'TAM' };
-        }
-
-        const custPhon = this.normalizePhonetic(custNorm);
-        const targetPhon = this.normalizePhonetic(targetPrimary);
-
-        if (custPhon && targetPhon && custPhon === targetPhon) {
-            return { score: 93, eslesmeTuru: 'FONETIK' };
-        }
-
-        const rawPrimaryScore = Math.max(
-            this.calculateLevenshteinNormalized(custNorm, targetPrimary),
-            this.calculateJaroWinklerNormalized(custNorm, targetPrimary),
-            this.calculateTokenSetSimilarity(custNorm, targetPrimary),
-        );
-        const phonPrimaryScore = Math.max(
-            this.calculateLevenshteinNormalized(custPhon, targetPhon),
-            this.calculateJaroWinklerNormalized(custPhon, targetPhon),
-            this.calculateTokenSetSimilarity(custPhon, targetPhon),
-        );
-
-        let bestScore = Math.max(rawPrimaryScore, phonPrimaryScore);
-        let bestType: 'TAM' | 'TAKMA_AD' | 'FONETIK' | 'BULANIK' =
-            phonPrimaryScore > rawPrimaryScore ? 'FONETIK' : 'BULANIK';
-
-        for (const alias of this.parseAliases(entity.takmaAdlar)) {
-            const aliasNorm = this.normalizeName(alias);
-            if (!aliasNorm) continue;
-            if (custNorm === aliasNorm) {
-                return { score: 93, eslesmeTuru: 'TAKMA_AD' };
-            }
-            const aliasPhon = this.normalizePhonetic(aliasNorm);
-            const aliasScore = Math.max(
-                this.calculateLevenshteinNormalized(custNorm, aliasNorm),
-                this.calculateJaroWinklerNormalized(custNorm, aliasNorm),
-                this.calculateTokenSetSimilarity(custNorm, aliasNorm),
-                aliasPhon === custPhon ? 92 : this.calculateTokenSetSimilarity(custPhon, aliasPhon)
-            );
-            if (aliasScore > bestScore) {
-                bestScore = aliasScore;
-                bestType = 'TAKMA_AD';
-            }
-        }
-
-        return { score: bestScore, eslesmeTuru: bestType };
-    }
-
-    // Birleşik Benzerlik Oranı (Levenshtein + Jaro-Winkler + Kelime Sırası Bağımsız Token-Set)
-    public calculateSimilarity(str1: string, str2: string): number {
-        const s1 = this.normalizeName(str1);
-        const s2 = this.normalizeName(str2);
-        if (s1 === s2) return 100;
-        if (!s1 || !s2) return 0;
-
-        return Math.max(
-            this.calculateLevenshteinNormalized(s1, s2),
-            this.calculateJaroWinklerNormalized(s1, s2),
-            this.calculateTokenSetSimilarity(s1, s2),
-        );
-    }
-
-    private async getThresholds(): Promise<{ kesinEsigi: number; supheliEsigi: number }> {
-        let kesinEsigi = 95;
-        let supheliEsigi = 85;
-        if (typeof this.prisma.sanctionParameter?.findMany === 'function') {
-            try {
-                const params = await this.prisma.sanctionParameter.findMany({
-                    where: { kod: { in: ['eslesmeKesinEsigi', 'eslesmeSupheliEsigi'] } },
-                });
-                for (const p of params) {
-                    const num = Number(p.deger);
-                    if (!Number.isFinite(num)) continue;
-                    if (p.kod === 'eslesmeKesinEsigi') kesinEsigi = num;
-                    if (p.kod === 'eslesmeSupheliEsigi') supheliEsigi = num;
-                }
-            } catch {
-                // Varsayılan eşikler kullanılır
-            }
-        }
-        return { kesinEsigi, supheliEsigi };
-    }
-
-    /** Liste boşken yapılan tarama herkesi temiz gösterir; bu yüzden tarama hiç başlatılmaz. */
-    private async taranacakKayitlar() {
-        const kayitlar = await this.prisma.sanctionEntity.findMany({
-            where: { list: { aktif: true } },
-            include: { list: true },
-        });
-        if (kayitlar.length === 0) throw new BadRequestException('Yaptırım listelerinde kayıt yok, tarama yapılmadı. Önce listeleri yükleyin.');
-        return kayitlar;
-    }
-
-    // ============================================================
-    // MÜŞTERİ / PORTFÖY TARAMA MOTORU (GELİŞMİŞ EŞLEŞTİRME + BEYAZ LİSTE)
-    // ============================================================
-    async screenCustomer(musteriId: string, preloadedEntities?: any[], screeningId?: string): Promise<any[]> {
-        const musteri = await this.prisma.musteri.findUnique({
-            where: { musteri_id: musteriId }
-        });
-        if (!musteri) throw new NotFoundException('Müşteri bulunamadı');
-
-        const [{ kesinEsigi, supheliEsigi }, entities, existingMatches] = await Promise.all([
-            this.getThresholds(),
-            preloadedEntities
-                ? Promise.resolve(preloadedEntities)
-                : this.taranacakKayitlar(),
-            this.prisma.sanctionMatch.findMany({
-                where: {
-                    musteriId: musteri.musteri_id,
-                    durum: { in: ['ACIK', 'INCELEMEDE', 'YANLIS_ESLESME'] },
-                },
-                select: { entityId: true, durum: true, kararTarihi: true }
-            }),
-        ]);
-
-        const activeEntityIds = new Set(
-            existingMatches
-                .filter((m) => m.durum === 'ACIK' || m.durum === 'INCELEMEDE')
-                .map((m) => m.entityId)
-        );
-        const whitelistByEntity = new Map<string, Date | null>();
-        for (const m of existingMatches) {
-            if (m.durum === 'YANLIS_ESLESME') {
-                whitelistByEntity.set(m.entityId, m.kararTarihi ?? null);
-            }
-        }
-
-        const plainTckn = this.decryptPlainOrNull(musteri.tckn);
-        const plainPasaport = this.decryptPlainOrNull(musteri.pasaportNo);
-        const matches: any[] = [];
-
-        for (const entity of entities) {
-            if (activeEntityIds.has(entity.id)) continue;
-
-            // Beyaz Liste (Yanlış Eşleşme Muafiyeti): liste kaydı karardan sonra güncellenmemişse atla
-            if (whitelistByEntity.has(entity.id)) {
-                const decidedAt = whitelistByEntity.get(entity.id);
-                const entityUpdatedAt = entity.updated_at || entity.created_at;
-                if (!decidedAt || !entityUpdatedAt || decidedAt >= new Date(entityUpdatedAt)) {
-                    continue;
-                }
-            }
-
-            let score = 0;
-            let eslesmeTuru = 'BULANIK';
-            const entityKimlik = this.decryptPlainOrNull(entity.kimlikNo);
-            const entityPasaport = this.decryptPlainOrNull(entity.pasaportNo);
-
-            // 1. Kimlik Eşleşmesi (Deşifre edilmiş TCKN veya Pasaport -> Skor 100)
-            if (plainTckn && entityKimlik && plainTckn === entityKimlik) {
-                score = 100;
-                eslesmeTuru = 'KIMLIK';
-            } else if (plainPasaport && entityPasaport && plainPasaport === entityPasaport) {
-                score = 100;
-                eslesmeTuru = 'KIMLIK';
-            } else {
-                // 2. Birleşik İsim / Takma Ad / Fonetik / Jaro-Winkler / Token-Set Eşleşmesi
-                const composite = this.computeCompositeNameMatch(musteri.ad_soyad, entity);
-                if (composite.score >= supheliEsigi) {
-                    score = composite.score;
-                    eslesmeTuru = composite.eslesmeTuru;
-                }
-            }
-
-            // 3. Doğum Tarihi Teyidi (Skor Ayarlama)
-            if (score >= supheliEsigi && musteri.dogumTarihi && entity.dogumTarihi) {
-                const d1 = new Date(musteri.dogumTarihi).toDateString();
-                const d2 = new Date(entity.dogumTarihi).toDateString();
-                if (d1 === d2) score = Math.min(100, score + 10);
-                else score = Math.max(0, score - 15);
-            }
-
-            // 4. Kayıt Oluşturma (Skor >= şüpheli eşiği ise Eşleşme Kaydedilir)
-            if (score >= supheliEsigi) {
-                const match = await this.prisma.sanctionMatch.create({
-                    data: {
-                        screeningId: screeningId || null,
-                        musteriId: musteri.musteri_id,
-                        entityId: entity.id,
-                        skor: score,
-                        eslesmeTuru,
-                        durum: score >= kesinEsigi ? 'ACIK' : 'INCELEMEDE',
-                    }
-                });
-                activeEntityIds.add(entity.id);
-                matches.push(match);
-
-                if (score >= kesinEsigi) {
-                    await this.notificationService.notifyByPermission('SANCTION:MATCH_DECIDE', {
-                        title: 'Kesin Eşleşme Tespit Edildi',
-                        description: `Müşteri taramasında (Skor: ${score}) kesin eşleşme bulundu. İvedilikle inceleme gereklidir.`,
-                        type: 'error',
-                        module: 'sanction',
-                        link: `/sanction/results`
-                    });
-                } else {
-                    await this.notificationService.notifyByPermission('SANCTION:MATCH_DECIDE', {
-                        title: 'Yeni Eşleşme Bulundu',
-                        description: `Müşteri taramasında (Skor: ${score}) yeni eşleşme saptandı. İnceleme bekliyor.`,
-                        type: 'warning',
-                        module: 'sanction',
-                        link: `/sanction/results`
-                    });
-                }
-            }
-        }
-
-        return matches;
-    }
-
-    // ============================================================
-    // ANLIK / PEP CANLI SORGU TARAMASI
-    // ============================================================
-    async runInstantScan(query: string, mode: string = 'ANLIK', calistiran: string = 'Sistem'): Promise<any> {
-        const cleanQuery = (query || '').trim();
-        if (!cleanQuery) {
-            throw new BadRequestException('Anlık tarama için müşteri adı veya TCKN/VKN girin.');
-        }
-
-        const start = new Date();
-        const normQuery = this.normalizeName(cleanQuery);
-        const entities = await this.taranacakKayitlar();
-
-        const hits: any[] = [];
-        for (const entity of entities) {
-            let score = 0;
-            let eslesmeTuru = 'BULANIK';
-            const entityKimlik = this.decryptPlainOrNull(entity.kimlikNo);
-            const entityPasaport = this.decryptPlainOrNull(entity.pasaportNo);
-
-            if (entityKimlik && entityKimlik === cleanQuery) {
-                score = 100;
-                eslesmeTuru = 'KIMLIK';
-            } else if (entityPasaport && entityPasaport.toUpperCase() === cleanQuery.toUpperCase()) {
-                score = 100;
-                eslesmeTuru = 'KIMLIK';
-            } else if (normQuery && normQuery === entity.normalizedAd) {
-                score = 98;
-                eslesmeTuru = 'TAM';
-            } else if (normQuery) {
-                const composite = this.computeCompositeNameMatch(cleanQuery, entity);
-                const partial = entity.normalizedAd.includes(normQuery) || normQuery.includes(entity.normalizedAd);
-                if (composite.score >= 75) {
-                    score = composite.score;
-                    eslesmeTuru = composite.eslesmeTuru;
-                } else if (partial && normQuery.length >= 4) {
-                    score = 85;
-                    eslesmeTuru = 'BULANIK';
-                }
-            }
-
-            if (score >= 75) {
-                hits.push({
-                    id: entity.id,
-                    musteriId: '-',
-                    musteriAd: entity.adSoyad,
-                    tckn: this.maskIdentity(entity.kimlikNo || entity.pasaportNo),
-                    liste: entity.list?.ad || 'Yaptırım Listesi',
-                    listeKod: entity.list?.kod || '-',
-                    skor: score,
-                    eslesmeTuru,
-                    durum: score >= 95 ? 'ACIK' : 'INCELEMEDE',
-                    kararNo: entity.kararNo || '-',
-                });
-            }
-        }
-
-        hits.sort((a, b) => b.skor - a.skor);
-
-        const screening = await this.prisma.sanctionScreening.create({
-            data: {
-                tetikleyici: mode === 'PEP' ? 'PEP_KONTROL' : 'MANUEL',
-                calistiran,
-                tarananKayitSayisi: entities.length,
-                eslesmeSayisi: hits.length,
-                bitis: new Date(),
-            }
-        });
-
-        await this.auditLogService.createLog({
-            user: calistiran,
-            action: mode === 'PEP' ? 'Siyasi nüfuz sorgusu yapıldı' : 'Yaptırım sorgusu yapıldı',
-            details: `${entities.length} liste kaydı tarandı, ${hits.length} eşleşme bulundu.`,
-            targetType: 'SanctionScan',
-            targetId: screening.id,
-        });
-
-        return {
-            screeningId: screening.id,
-            tarananKayitSayisi: entities.length,
-            eslesmeSayisi: hits.length,
-            sure: `${((Date.now() - start.getTime()) / 1000).toFixed(2)} saniye`,
-            matches: hits,
-        };
-    }
-
-    // ============================================================
-    // PORTFÖY TOPLU TARAMA (N+1 GİDERİLMİŞ)
-    // ============================================================
-    async screenAllPortfolios(calistiran: string = 'Sistem', tetikleyici: string = 'PERIYODIK'): Promise<any> {
-        const start = new Date();
-        const [musteriler, activeEntities] = await Promise.all([
-            this.prisma.musteri.findMany({ select: { musteri_id: true } }),
-            this.taranacakKayitlar(),
-        ]);
-
-        const screening = await this.prisma.sanctionScreening.create({
-            data: {
-                tetikleyici,
-                calistiran,
-                tarananKayitSayisi: musteriler.length,
-            }
-        });
-
-        const allMatches: any[] = [];
-        for (const m of musteriler) {
-            const matches = await this.screenCustomer(m.musteri_id, activeEntities, screening.id);
-            allMatches.push(...matches);
-        }
-
-        await this.prisma.sanctionScreening.update({
-            where: { id: screening.id },
-            data: {
-                bitis: new Date(),
-                eslesmeSayisi: allMatches.length,
-            }
-        });
-
-        return {
-            screeningId: screening.id,
-            tarananKayitSayisi: musteriler.length,
-            eslesmeSayisi: allMatches.length,
-            matches: allMatches,
-            sure: `${((Date.now() - start.getTime()) / 1000).toFixed(2)} saniye`
-        };
-    }
-
-    // ============================================================
-    // VERİ YÜKLEME SONRASI TOPLU MÜŞTERİ TARAMA KANCASI
-    // ============================================================
-    async screenCustomersBatch(
-        musteriIds: string[],
-        calistiran: string = 'Otomatik Veri Yükleme',
-        tetikleyici: string = 'VERI_YUKLEME_OTOMATIK'
-    ): Promise<any> {
-        const uniqueIds = Array.from(new Set((musteriIds || []).filter(Boolean)));
-        if (uniqueIds.length === 0) {
-            return { screeningId: null, tarananKayitSayisi: 0, eslesmeSayisi: 0, matches: [] };
-        }
-
-        const start = new Date();
-        const activeEntities = await this.taranacakKayitlar();
-
-        const screening = await this.prisma.sanctionScreening.create({
-            data: {
-                tetikleyici,
-                calistiran,
-                tarananKayitSayisi: uniqueIds.length,
-            }
-        });
-
-        const allMatches: any[] = [];
-        for (const id of uniqueIds) {
-            try {
-                const matches = await this.screenCustomer(id, activeEntities, screening.id);
-                allMatches.push(...matches);
-            } catch (err) {
-                this.logger.warn(`Toplu taramada müşteri atlandı (${id}): ${(err as Error).message}`);
-            }
-        }
-
-        await this.prisma.sanctionScreening.update({
-            where: { id: screening.id },
-            data: {
-                bitis: new Date(),
-                eslesmeSayisi: allMatches.length,
-            }
-        });
-
-        await this.auditLogService.createLog({
-            user: calistiran,
-            action: 'Müşteriler yaptırım listelerinde tarandı',
-            targetType: 'SanctionScan',
-            details: `Veri yükleme sonrası ${uniqueIds.length} müşteri yaptırım listelerinde tarandı; ${allMatches.length} eşleşme üretildi.`,
-        });
-
-        return {
-            screeningId: screening.id,
-            tarananKayitSayisi: uniqueIds.length,
-            eslesmeSayisi: allMatches.length,
-            matches: allMatches,
-            sure: `${((Date.now() - start.getTime()) / 1000).toFixed(2)} saniye`,
-        };
-    }
-
-    // ============================================================
-    // BEYAZ LİSTE (YANLIŞ EŞLEŞME MUAFİYETİ) & YENİDEN AÇMA
-    // ============================================================
-    async getWhitelist(query?: PaginationParams) {
-        const { page, pageSize, skip, take } = parsePaginationParams(query);
-        const where = { durum: 'YANLIS_ESLESME' };
-        const [total, rows] = await Promise.all([
-            this.prisma.sanctionMatch.count({ where }),
-            this.prisma.sanctionMatch.findMany({
-                where,
-                include: {
-                    musteri: true,
-                    entity: { include: { list: true } },
-                },
-                orderBy: { kararTarihi: 'desc' },
-                skip,
-                take,
-            }),
-        ]);
-
-        const formatted = rows.map((m) => ({
-            id: m.id,
-            musteriId: m.musteriId,
-            musteriAd: m.musteri?.ad_soyad || 'Bilinmeyen Müşteri',
-            tckn: this.maskIdentity(m.musteri?.tckn),
-            entityAd: m.entity?.adSoyad || '-',
-            liste: m.entity?.list?.ad || 'Yaptırım Listesi',
-            skor: m.skor,
-            eslesmeTuru: m.eslesmeTuru,
-            karariVeren: m.karariVeren || '-',
-            kararTarihi: m.kararTarihi ? m.kararTarihi.toISOString().split('T')[0] : '-',
-            gerekce: m.gerekce || '-',
-        }));
-
-        return buildPaginatedResponse(formatted, total, page, pageSize);
-    }
-
-    async reopenWhitelistEntry(matchId: string, reason: string, username: string = 'Sistem') {
+    async yenidenIncele(matchId: string, reason: string, username: string = 'Sistem') {
         if (!reason?.trim()) {
-            throw new BadRequestException('Beyaz liste muafiyetini kaldırmak için gerekçe yazılması zorunludur.');
+            throw new BadRequestException('Gerekçe yazın.');
         }
 
         const existing = await this.prisma.sanctionMatch.findUnique({ where: { id: matchId } });
-        if (!existing) throw new NotFoundException('Beyaz liste kaydı bulunamadı.');
+        if (!existing) throw new NotFoundException('Eşleşme kaydı bulunamadı.');
         if (existing.durum !== 'YANLIS_ESLESME') {
-            throw new BadRequestException('Yalnızca Yanlış Eşleşme (Beyaz Liste) statüsündeki kayıtlar yeniden incelemeye alınabilir.');
+            throw new BadRequestException('Yalnızca yanlış bulunan eşleşmeler yeniden incelemeye alınır.');
         }
 
         const cleanReason = reason.trim();
         const updatedGerekce = existing.gerekce
-            ? `${existing.gerekce}\n[Muafiyet Kaldırıldı — ${username}]: ${cleanReason}`
-            : `[Muafiyet Kaldırıldı — ${username}]: ${cleanReason}`;
+            ? `${existing.gerekce}\nYeniden incelemeye alındı (${username}): ${cleanReason}`
+            : `Yeniden incelemeye alındı (${username}): ${cleanReason}`;
 
         const updated = await this.prisma.sanctionMatch.update({
             where: { id: matchId },
             data: {
                 durum: 'INCELEMEDE',
                 karar: null,
-                karariVeren: username,
-                kararTarihi: new Date(),
+                karariVeren: null,
+                kararTarihi: null,
                 gerekce: updatedGerekce,
             },
         });
 
         await this.auditLogService.createLog({
             user: username,
-            action: 'Muafiyet kaldırıldı, eşleşme yeniden açıldı',
+            action: 'Yanlış bulunan eşleşme yeniden incelemeye alındı',
             details: `Gerekçe: ${cleanReason}`,
             targetType: 'SanctionMatch',
             targetId: matchId,
@@ -842,7 +194,7 @@ export class SanctionService {
             items.push({
                 musteriId: m.musteri_id,
                 musteriAd: m.ad_soyad,
-                tckn: this.maskIdentity(m.vergiNo || m.tckn),
+                tckn: maskele(m.vergiNo || m.tckn),
                 musteriTuru: m.musteriTuru,
                 uyruk,
                 toplamPortfoy,
@@ -869,75 +221,34 @@ export class SanctionService {
     }
 
     async getDashboardStats() {
-        const [totalCustomers, criticalMatches, inReviewMatches, activeLists] = await Promise.all([
-            this.prisma.musteri.count(),
-            this.prisma.sanctionMatch.count({ where: { durum: 'ACIK' } }),
-            this.prisma.sanctionMatch.count({ where: { durum: 'INCELEMEDE' } }),
-            this.prisma.sanctionList.count({ where: { aktif: true } }),
-        ]);
-
-        return {
-            totalCustomers,
-            criticalMatches,
-            inReviewMatches,
-            activeLists,
-        };
+        const sayi = (durum: string) => this.prisma.sanctionMatch.count({ where: { durum } });
+        const [musteri, yuksek, bekleyen, dogrulanan] = await Promise.all([this.prisma.musteri.count(), sayi('ACIK'), sayi('INCELEMEDE'), sayi('DOGRULANDI')]);
+        return { musteri, yuksek, bekleyen, dogrulanan };
     }
 
-    async getMatches(params?: { search?: string; status?: string; list?: string }, query?: PaginationParams) {
-        const { page, pageSize, skip, take } = parsePaginationParams(query);
-        const where: any = {};
-        if (params?.status && params.status !== 'ALL') {
-            where.durum = params.status;
-        }
-        if (params?.search) {
-            where.musteri = {
-                ad_soyad: { contains: params.search }
-            };
-        }
-        if (params?.list && params.list !== 'ALL') {
-            where.entity = {
-                list: {
-                    OR: [
-                        { kod: { contains: params.list } },
-                        { ad: { contains: params.list } },
-                    ]
-                }
-            };
-        }
-
-        const sortBy = query?.sortBy && ALLOWED_MATCH_SORT_FIELDS.includes(query.sortBy) ? query.sortBy : 'created_at';
-        const sortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
-
-        const total = await this.prisma.sanctionMatch.count({ where });
-        const matches = await this.prisma.sanctionMatch.findMany({
-            where,
-            include: {
-                musteri: true,
-                entity: { include: { list: true } }
+    /** Müşteri ile listedeki kaydın karşılaştırılacak bilgileri birlikte döner. */
+    async getMatches(sorgu: PaginationParams & { ara?: string; durum?: string; liste?: string }) {
+        const { page, pageSize, skip, take } = parsePaginationParams(sorgu);
+        const ara = sorgu.ara?.trim();
+        const where: Prisma.SanctionMatchWhereInput = {
+            ...(sorgu.durum ? { durum: { in: String(sorgu.durum).split(',') } } : {}),
+            ...(sorgu.liste ? { entity: { list: { kod: { in: String(sorgu.liste).split(',') } } } } : {}),
+            ...(ara ? { OR: [{ musteri: { ad_soyad: { contains: ara } } }, { eslesenAd: { contains: ara } }] } : {}),
+        };
+        const alan = ALLOWED_MATCH_SORT_FIELDS.includes(sorgu.sortBy ?? '') ? sorgu.sortBy! : 'skor';
+        const [toplam, satirlar] = await Promise.all([
+            this.prisma.sanctionMatch.count({ where }),
+            this.prisma.sanctionMatch.findMany({ where, include: { musteri: true, entity: { include: { list: true } } }, orderBy: [{ [alan]: sorgu.sortDir === 'asc' ? 'asc' : 'desc' }, { id: 'asc' }], skip, take }),
+        ]);
+        const dizi = (json: string | null) => (json ? JSON.parse(json) : []);
+        return buildPaginatedResponse(satirlar.map(m => ({
+            id: m.id, skor: m.skor, eslesmeTuru: m.eslesmeTuru, durum: m.durum, created_at: m.created_at, karariVeren: m.karariVeren, kararTarihi: m.kararTarihi, gerekce: m.gerekce, eslesenAd: m.eslesenAd,
+            musteri: { ad: m.musteri.ad_soyad, kimlik: maskele(m.musteri.tckn || m.musteri.vergiNo || m.musteri.pasaportNo), dogumTarihi: m.musteri.dogumTarihi, uyruk: m.musteri.uyruk, tur: m.musteri.musteriTuru },
+            kayit: {
+                ad: m.entity.adSoyad, digerAdlar: dizi(m.entity.takmaAdlar).map((a: { ad: string }) => a.ad), dogumTarihleri: dizi(m.entity.dogumTarihleri), uyruk: m.entity.uyruk, kararNo: m.entity.kararNo,
+                aciklama: m.entity.aciklama, tur: m.entity.tur, liste: m.entity.list.ad, listedenCikti: !!m.entity.cikarilmaTarihi,
             },
-            orderBy: { [sortBy]: sortDir },
-            skip,
-            take,
-        });
-
-        const formatted = matches.map(m => ({
-            id: m.id,
-            musteriId: m.musteriId,
-            musteriAd: m.musteri?.ad_soyad || 'Bilinmeyen Müşteri',
-            tckn: this.maskIdentity(m.musteri?.tckn),
-            liste: m.entity?.list?.ad || 'MASAK Yaptırım Listesi',
-            listeKod: m.entity?.list?.kod || '-',
-            skor: m.skor,
-            eslesmeTuru: m.eslesmeTuru,
-            durum: m.durum,
-            karar: m.karar,
-            karariVeren: m.karariVeren,
-            gerekce: m.gerekce,
-            tarih: m.created_at.toISOString().split('T')[0],
-        }));
-
-        return buildPaginatedResponse(formatted, total, page, pageSize);
+        })), toplam, page, pageSize);
     }
 
     async decideMatch(id: string, decision: 'YANLIS_ESLESME' | 'DOGRULANDI', reason?: string, username: string = 'Sistem') {
@@ -1041,151 +352,18 @@ export class SanctionService {
         return deficiency;
     }
 
-    private formatListRow(l: any) {
-        return {
-            id: l.id,
-            kod: l.kod,
-            ad: l.ad,
-            kaynak: l.kaynakUrl || null,
-            kayitSayisi: l._count.entities,
-            sonGuncelleme: l._count.entities > 0 ? l.sonGuncelleme : null,
-            durum: l.aktif ? 'AKTIF' : 'PASIF',
+    async getHistory(sorgu: PaginationParams & { ara?: string; neden?: string }) {
+        const { page, pageSize, skip, take } = parsePaginationParams(sorgu);
+        const where: Prisma.SanctionScreeningWhereInput = {
+            ...(sorgu.neden ? { tetikleyici: { in: String(sorgu.neden).split(',') } } : {}),
+            ...(sorgu.ara?.trim() ? { calistiran: { contains: sorgu.ara.trim() } } : {}),
         };
-    }
-
-    async getLists() {
-        let lists = await this.prisma.sanctionList.findMany({
-            include: { _count: { select: { entities: true } } }
-        });
-
-        if (lists.length === 0) {
-            await this.seedInitialLists();
-            lists = await this.prisma.sanctionList.findMany({
-                include: { _count: { select: { entities: true } } }
-            });
-        }
-
-        return lists.map((l) => this.formatListRow(l));
-    }
-
-    private async seedInitialLists() {
-        const defaults = [
-            { kod: 'MASAK_6415_7262', ad: 'MASAK Listesi', kaynakUrl: 'Resmî Gazete, MASAK', kayitSayisi: 0 },
-            { kod: 'OFAC_SDN', ad: 'OFAC Listesi', kaynakUrl: 'ABD Hazine Bakanlığı', kayitSayisi: 0 },
-            { kod: 'UN_SECURITY_COUNCIL', ad: 'BM Güvenlik Konseyi Listesi', kaynakUrl: 'Birleşmiş Milletler', kayitSayisi: 0 },
-            { kod: 'EU_CONSOLIDATED', ad: 'Avrupa Birliği Listesi', kaynakUrl: 'Avrupa Komisyonu', kayitSayisi: 0 },
-            { kod: 'INTERNAL_BLACK_LIST', ad: 'Kurum İçi Liste', kaynakUrl: 'Kurum', kayitSayisi: 0 },
-        ];
-
-        for (const item of defaults) {
-            await this.prisma.sanctionList.upsert({
-                where: { kod: item.kod },
-                create: item,
-                update: {},
-            });
-        }
-    }
-
-    async createCustomEntity(data: { adSoyad: string; tckn?: string; gerekce?: string }, username: string = 'Sistem') {
-        if (!data?.adSoyad?.trim()) {
-            throw new BadRequestException('Kişi veya kurum adı zorunludur.');
-        }
-
-        let list = await this.prisma.sanctionList.findUnique({ where: { kod: 'INTERNAL_BLACK_LIST' } });
-        if (!list) {
-            await this.seedInitialLists();
-            list = await this.prisma.sanctionList.findUnique({ where: { kod: 'INTERNAL_BLACK_LIST' } });
-        }
-
-        const entity = await this.prisma.sanctionEntity.create({
-            data: {
-                listId: list!.id,
-                adSoyad: data.adSoyad.trim(),
-                normalizedAd: this.normalizeName(data.adSoyad),
-                kimlikNo: data.tckn?.trim() || null,
-                tur: data.tckn && data.tckn.trim().length === 11 ? 'GERCEK' : 'TUZEL',
-                aciklama: data.gerekce?.trim() || 'İç Kontrol ve Uyum Müdürlüğü / Uyum Birimi Kararı',
-            }
-        });
-
-        await this.prisma.sanctionList.update({ where: { id: list!.id }, data: { sonGuncelleme: new Date() } });
-        await this.auditLogService.createLog({
-            user: username,
-            action: 'Kurum içi listeye kayıt eklendi',
-            targetType: 'SanctionEntity',
-            targetId: entity.id,
-            details: `${data.adSoyad.trim()} (${this.maskIdentity(data.tckn)})`
-        });
-
-        return entity;
-    }
-
-    async getListEntities(kod: string, search?: string, query?: PaginationParams, tur?: string) {
-        const { page, pageSize, skip, take } = parsePaginationParams(query);
-        const canonicalKod = kod === 'MASAK_5549_6415_7262' ? 'MASAK_6415_7262' : kod;
-        const list = await this.prisma.sanctionList.findUnique({ where: { kod: canonicalKod } });
-        if (!list) return buildPaginatedResponse([], 0, page, pageSize);
-
-        const where: any = { listId: list.id };
-        if (tur === 'GERCEK' || tur === 'TUZEL') where.tur = tur;
-        if (search) {
-            where.OR = [
-                { adSoyad: { contains: search } },
-                { kararNo: { contains: search } },
-                { kimlikNo: { contains: search } },
-                { aciklama: { contains: search } },
-            ];
-        }
-
-        const sortBy = query?.sortBy && ALLOWED_ENTITY_SORT_FIELDS.includes(query.sortBy) ? query.sortBy : 'created_at';
-        const sortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
-
-        const total = await this.prisma.sanctionEntity.count({ where });
-        const items = await this.prisma.sanctionEntity.findMany({
-            where,
-            orderBy: { [sortBy]: sortDir },
-            skip,
-            take,
-        });
-
-        return buildPaginatedResponse(items, total, page, pageSize);
-    }
-
-    async getHistory(query?: PaginationParams, filters?: { search?: string; trigger?: string }) {
-        const { page, pageSize, skip, take } = parsePaginationParams(query);
-        const where: any = {};
-        if (filters?.trigger && filters.trigger !== 'ALL') {
-            where.tetikleyici = { contains: filters.trigger };
-        }
-        if (filters?.search) {
-            where.OR = [
-                { tetikleyici: { contains: filters.search } },
-                { calistiran: { contains: filters.search } },
-            ];
-        }
-
-        const sortBy = query?.sortBy && ALLOWED_HISTORY_SORT_FIELDS.includes(query.sortBy) ? query.sortBy : 'baslangic';
-        const sortDir = query?.sortDir === 'asc' ? 'asc' : 'desc';
-
-        const total = await this.prisma.sanctionScreening.count({ where });
-        const screenings = await this.prisma.sanctionScreening.findMany({
-            where,
-            orderBy: { [sortBy]: sortDir },
-            skip,
-            take,
-        });
-
-        const formatted = screenings.map(s => ({
-            id: s.id,
-            tetikleyici: s.tetikleyici,
-            taranan: s.tarananKayitSayisi,
-            eslesme: s.eslesmeSayisi,
-            baslangic: s.baslangic.toISOString().replace('T', ' ').slice(0, 16),
-            sure: s.bitis ? `${((s.bitis.getTime() - s.baslangic.getTime()) / 1000).toFixed(2)}s` : 'Çalışıyor',
-            calistiran: s.calistiran,
-        }));
-
-        return buildPaginatedResponse(formatted, total, page, pageSize);
+        const alan = ALLOWED_HISTORY_SORT_FIELDS.includes(sorgu.sortBy ?? '') ? sorgu.sortBy! : 'baslangic';
+        const [toplam, satirlar] = await Promise.all([
+            this.prisma.sanctionScreening.count({ where }),
+            this.prisma.sanctionScreening.findMany({ where, orderBy: [{ [alan]: sorgu.sortDir === 'asc' ? 'asc' : 'desc' }, { id: 'asc' }], skip, take }),
+        ]);
+        return buildPaginatedResponse(satirlar, toplam, page, pageSize);
     }
 
     async getReports() {
@@ -1235,29 +413,12 @@ export class SanctionService {
     }
 
     async getParameters() {
-        const existing = await this.prisma.sanctionParameter.findMany({
-            orderBy: { created_at: 'asc' }
-        });
-
-        if (existing.length === 0) {
-            const defaults = [
-                { kod: 'eslesmeKesinEsigi', ad: 'Kesin Eşleşme Skoru', deger: '95', birim: 'PUAN', minVal: 50, maxVal: 100, varsayilan: '95', aciklama: 'Yaptırım listelerinde otomatik dondurma sürecini tetikleyen skor', guncelleyen: 'Sistem Yöneticisi' },
-                { kod: 'eslesmeSupheliEsigi', ad: 'Şüpheli Eşleşme Alt Eşiği', deger: '85', birim: 'PUAN', minVal: 50, maxVal: 100, varsayilan: '85', aciklama: 'İnceleme kuyruğuna düşen minimum bulanık eşleşme skoru', guncelleyen: 'Sistem Yöneticisi' },
-                { kod: 'yuksekTutarEsigi', ad: 'Yüksek Tutar Fesih Eşiği', deger: '500000', birim: 'TL', minVal: 10000, maxVal: 100000000, varsayilan: '500000', aciklama: 'Erken fesih ve yüksek tutarlı işlemlerde uyarı tetikleme eşiği', guncelleyen: 'Sistem Yöneticisi' },
-                { kod: 'listeEskimeUyariGun', ad: 'Liste Güncellik Uyarı Süresi', deger: '7', birim: 'GUN', minVal: 1, maxVal: 30, varsayilan: '7', aciklama: 'Yaptırım listesi güncellenmediğinde uyarı üretilecek maksimum gün', guncelleyen: 'Sistem Yöneticisi' },
-            ];
-
-            for (const item of defaults) {
-                await this.prisma.sanctionParameter.upsert({
-                    where: { kod: item.kod },
-                    create: item,
-                    update: {}
-                });
-            }
-            return this.prisma.sanctionParameter.findMany({ orderBy: { created_at: 'asc' } });
+        const kayitli = new Map((await this.prisma.sanctionParameter.findMany()).map(p => [p.kod, p]));
+        for (const p of TARAMA_AYARLARI) {
+            if (!kayitli.has(p.kod)) kayitli.set(p.kod, await this.prisma.sanctionParameter.upsert({ where: { kod: p.kod }, create: { ...p, deger: p.varsayilan, guncelleyen: '' }, update: {} }));
         }
-
-        return existing;
+        // Ad ve açıklama tek yerden, koddan gelir; veritabanındaki değer korunur.
+        return TARAMA_AYARLARI.map(p => ({ ...kayitli.get(p.kod)!, ...p }));
     }
 
     async updateParameter(id: string, newDeger: string, username: string = 'Sistem Yöneticisi') {
@@ -1266,21 +427,27 @@ export class SanctionService {
         });
         if (!param) throw new NotFoundException('Parametre bulunamadı');
 
-        const numVal = parseFloat(newDeger);
+        const numVal = Number(String(newDeger).trim().replace(',', '.'));
         if (isNaN(numVal)) {
             throw new BadRequestException('Parametre için sayı girin.');
         }
         if (param.minVal !== null && numVal < param.minVal) {
-            throw new BadRequestException(`Parametre değeri minimum sınır olan ${param.minVal} değerinden küçük olamaz.`);
+            throw new BadRequestException(`En az ${param.minVal} girin.`);
         }
         if (param.maxVal !== null && numVal > param.maxVal) {
-            throw new BadRequestException(`Parametre değeri maksimum sınır olan ${param.maxVal} değerinden büyük olamaz.`);
+            throw new BadRequestException(`En çok ${param.maxVal} girin.`);
+        }
+
+        if (param.kod === 'eslesmeKesinEsigi' || param.kod === 'eslesmeSupheliEsigi') {
+            const digerKod = param.kod === 'eslesmeKesinEsigi' ? 'eslesmeSupheliEsigi' : 'eslesmeKesinEsigi';
+            const diger = Number((await this.prisma.sanctionParameter.findUnique({ where: { kod: digerKod } }))?.deger);
+            if (diger && (param.kod === 'eslesmeKesinEsigi' ? numVal < diger : numVal > diger)) throw new BadRequestException('İnceleme eşiği, yüksek benzerlik eşiğinden büyük olamaz.');
         }
 
         const updated = await this.prisma.sanctionParameter.update({
             where: { id: param.id },
             data: {
-                deger: String(newDeger).trim(),
+                deger: String(numVal),
                 guncelleyen: username,
             }
         });
@@ -1290,7 +457,7 @@ export class SanctionService {
             action: 'Tarama parametresi güncellendi',
             targetType: 'SanctionParameter',
             targetId: param.id,
-            details: `${param.ad}: ${param.deger} -> ${newDeger}`
+            details: `${param.ad}: ${param.deger} yerine ${numVal}`
         });
 
         return updated;

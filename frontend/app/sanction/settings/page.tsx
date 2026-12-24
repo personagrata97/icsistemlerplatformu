@@ -1,205 +1,76 @@
 'use client';
-import FormInput from '@/components/ui/FormInput';
 
-
-import React, { useState } from 'react';
-import PageToolbar from '@/components/ui/PageToolbar';
+import React, { useCallback, useEffect, useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
+import { useToast } from '@/components/Toast';
+import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
-import SectionCard from '@/components/ui/SectionCard';
 import { DateDisplay } from '@/components/ui/DateDisplay';
+import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import ConfirmModal from '@/components/ConfirmModal';
-import { Sliders } from 'lucide-react';
-import { useToast } from '@/components/Toast';
-
-import { useEffect } from 'react';
-import { sanctionApi } from '@/lib/sanction-api';
-import { getUserErrorMessage } from '@/lib/error-utils';
 import TableActions from '@/components/ui/TableActions';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { sanctionApi } from '@/lib/sanction-api';
+import type { TaramaAyari } from '@/lib/yaptirim';
 
-function SanctionSettingsPageContent() {
+const BIRIM: Record<string, string> = { PUAN: 'puan', GUN: 'gün', TL: 'TL' };
+const degerYaz = (a: TaramaAyari, deger = a.deger) => (a.birim === 'EVET_HAYIR' ? (deger === '1' ? 'Açık' : 'Kapalı') : `${Number(deger).toLocaleString('tr-TR')} ${BIRIM[a.birim] ?? ''}`);
+
+export default function TaramaAyarlari() {
     const { showToast } = useToast();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [selectedParam, setSelectedParam] = useState<any>(null);
-    const [newValue, setNewValue] = useState('');
-    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
-    const [parameters, setParameters] = useState<any[]>([]);
+    const [ayarlar, setAyarlar] = useState<TaramaAyari[] | null>(null);
+    const [secili, setSecili] = useState<TaramaAyari | null>(null);
+    const [deger, setDeger] = useState('');
+    const [kaydediliyor, setKaydediliyor] = useState(false);
 
-    const loadData = async () => {
-        setLoading(true);
+    const oku = useCallback(async () => {
         try {
-            const data = await sanctionApi.getParameters();
-            setParameters(Array.isArray(data) ? data : []);
+            setAyarlar(await sanctionApi.getParameters());
         } catch (e) {
-            showToast(getUserErrorMessage(e, 'Parametreler yüklenemedi'), 'error');
-            setParameters([]);
-        } finally {
-            setLoading(false);
+            setAyarlar([]);
+            showToast(getUserErrorMessage(e, 'Tarama ayarları okunamadı.'), 'error');
         }
-    };
+    }, [showToast]);
+    useEffect(() => { oku(); }, [oku]);
 
-    useEffect(() => {
-        loadData();
-    }, []);
-
-    const handleEditParam = (param: any) => {
-        setSelectedParam(param);
-        setNewValue(param.deger);
-    };
-
-    const handleSaveConfirm = async () => {
-        if (!selectedParam) return;
-        setSubmitting(true);
+    const kaydet = async () => {
+        if (!secili) return;
+        setKaydediliyor(true);
         try {
-            await sanctionApi.updateParameter(selectedParam.id || selectedParam.kod, newValue);
-            showToast('Parametre değeri güncellendi ve tarama kurallarına uygulandı.', 'success');
-            await loadData();
-            setIsConfirmOpen(false);
-            setSelectedParam(null);
-        } catch (e: any) {
-            showToast(e.message || 'Parametre güncellenirken hata oluştu', 'error');
+            await sanctionApi.updateParameter(secili.kod, deger);
+            showToast('Ayar kaydedildi.', 'success');
+            setSecili(null);
+            await oku();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Ayar kaydedilemedi.'), 'error');
         } finally {
-            setSubmitting(false);
+            setKaydediliyor(false);
         }
     };
-
-    const filteredParams = parameters.filter(p => {
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        return String(p.ad || '').toLocaleLowerCase('tr-TR').includes(q) ||
-            String(p.kod || '').toLocaleLowerCase('tr-TR').includes(q);
-    });
+    const duzenle = (a: TaramaAyari) => { setSecili(a); setDeger(a.deger); };
 
     return (
         <div className="space-y-6">
-            <SectionCard
-                title="Tarama Ayarları"
-                subtitle="Tarama ve itibar riski eşikleri"
-                icon={<Sliders size={16} />}
-                compact
-                actions={
-                    <span className="px-3 py-1.5 bg-blue-50 text-blue-800 rounded-lg text-xs font-semibold border border-blue-200">
-                        Parametre Ayarları
-                    </span>
-                }
-            />
-
-            <PageToolbar
-                searchPlaceholder="Parametre adı veya kodu ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-            />
-
-            <DataTable
+            <DataTable<TaramaAyari>
+                data={ayarlar ?? []} rowKey="kod" loading={!ayarlar} emptyIcon={SlidersHorizontal} onRowClick={duzenle}
                 columns={[
-                    {
-                        key: 'kod',
-                        header: 'Parametre Kodu',
-                        width: '200px',
-                        render: (item: any) => (
-                            <code className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded">
-                                {item.kod}
-                            </code>
-                        )
-                    },
-                    {
-                        key: 'ad',
-                        header: 'Parametre Tanımı & Açıklama',
-                        sortable: true,
-                        render: (item: any) => (
-                            <div>
-                                <div className="font-bold text-slate-900">{item.ad}</div>
-                                <div className="text-2xs text-slate-500 mt-0.5">{item.aciklama}</div>
-                            </div>
-                        )
-                    },
-                    {
-                        key: 'deger',
-                        header: 'Mevcut Değer',
-                        width: '140px',
-                        render: (item: any) => (
-                            <span className="tabular-nums text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
-                                {item.deger} {item.birim}
-                            </span>
-                        )
-                    },
-                    {
-                        key: 'updated_at',
-                        header: 'Son Güncelleme',
-                        width: '150px',
-                        render: (item: any) => (
-                            <div className="text-xs text-slate-600 tabular-nums">
-                                <DateDisplay date={item.updated_at || item.created_at}/>
-                                <div className="text-2xs text-slate-400">{item.guncelleyen}</div>
-                            </div>
-                        )
-                    },
-                    {
-                        key: 'actions',
-                        header: 'İşlemler',
-                        width: '110px',
-                        align: 'center',
-                        render: (item: any) => (
-                                <TableActions items={[
-                                    { islem: 'duzenle', yetki: 'SANCTION:PARAM_EDIT', onClick: () => handleEditParam(item) },
-                                ]} />
-                            )
-                    }
+                    { key: 'ad', header: 'Ayar', sortable: false, grow: true, align: 'left', render: a => <div className="text-sm"><span className="font-semibold text-slate-900">{a.ad}</span><span className="block text-slate-600">{a.aciklama}</span></div> },
+                    { key: 'deger', header: 'Değer', sortable: false, width: '150px', align: 'right', render: a => <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-slate-800">{degerYaz(a)}</span> },
+                    { key: 'updated_at', header: 'Son Değişiklik', sortable: false, width: '190px', align: 'left', render: a => (a.guncelleyen ? <div className="text-sm text-slate-600"><DateDisplay date={a.updated_at} /><span className="block whitespace-nowrap text-xs text-slate-500">{a.guncelleyen}</span></div> : <span className="text-sm text-slate-400">-</span>) },
+                    { key: 'actions', header: 'İşlemler', width: '90px', render: a => <TableActions items={[{ islem: 'duzenle', yetki: 'SANCTION:PARAM_EDIT', onClick: () => duzenle(a) }]} /> },
                 ]}
-                data={filteredParams}
-                searchTerm={searchTerm}
-                onClearFilters={() => setSearchTerm('')}
-                rowKey="kod"
-                paginated
-                itemsPerPage={10}
             />
-
-            {selectedParam && (
-                <Modal
-                    isOpen={!!selectedParam}
-                    onClose={() => setSelectedParam(null)}
-                    title="Parametreyi Düzenle"
-                altBaslik={selectedParam.ad}
-                    size="md"
-                    footer={<ModalFooter onCancel={() => setSelectedParam(null)} onSubmit={() => setIsConfirmOpen(true)} submitText="Kaydet" />}
-                >
-                    <div className="space-y-4 text-xs text-slate-700">
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-                            <div className="font-bold text-slate-900 text-sm">{selectedParam.ad}</div>
-                            <div>{selectedParam.aciklama}</div>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold leading-5 text-slate-700 mb-1.5">Yeni Değer ({selectedParam.birim})</label>
-                            <FormInput
-                                type="text" className="text-xs tabular-nums font-bold"
-                                value={newValue}
-                                onChange={e => setNewValue(e.target.value)}
-                            />
-                        </div>
+            {secili && (
+                <Modal isOpen onClose={() => setSecili(null)} title="Ayarı Düzenle" altBaslik={secili.ad} size="sm" isBusy={kaydediliyor} footer={<ModalFooter onCancel={() => setSecili(null)} onSubmit={kaydet} submitYetki="SANCTION:PARAM_EDIT" loading={kaydediliyor} disabled={!deger.trim() || deger === secili.deger} />}>
+                    <div className="space-y-4">
+                        <p className="text-sm text-slate-600">{secili.aciklama}</p>
+                        {secili.birim === 'EVET_HAYIR'
+                            ? <CustomSelect label="Değer" value={deger} onChange={v => setDeger(v as string)} options={[{ value: '1', label: 'Açık' }, { value: '0', label: 'Kapalı' }]} />
+                            : <FormInput label={`Değer (${BIRIM[secili.birim] ?? ''})`} type="number" min={secili.minVal} max={secili.maxVal} value={deger} onChange={e => setDeger(e.target.value)} helperText={`${secili.minVal.toLocaleString('tr-TR')} ile ${secili.maxVal.toLocaleString('tr-TR')} arası. İlk değer: ${degerYaz(secili, secili.varsayilan)}`} />}
                     </div>
                 </Modal>
             )}
-
-            <ConfirmModal
-                isOpen={isConfirmOpen}
-                onClose={() => setIsConfirmOpen(false)}
-                onConfirm={handleSaveConfirm}
-                title="Parametre Değişikliğini Onayla"
-                message="Bu parametre değişikliği yaptırım ve itibar riski taramalarına anında uygulanacaktır. Onaylıyor musunuz?"
-                confirmText="Değişikliği Uygula"
-                variant="primary"
-                isLoading={submitting}
-            />
         </div>
-    );
-}
-
-
-export default function SanctionSettingsPage() {
-    return (
-        <SanctionSettingsPageContent />
     );
 }

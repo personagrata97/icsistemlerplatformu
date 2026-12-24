@@ -1,216 +1,55 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import StatusBadge from '@/components/ui/StatusBadge';
-import PageToolbar from '@/components/ui/PageToolbar';
-import StatCard from '@/components/ui/StatCard';
-import DataTable from '@/components/ui/DataTable';
-import Button from '@/components/ui/Button';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { Shield, Search, AlertTriangle, Database } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, Search, ShieldAlert, Users } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import EslesmeListesi from '@/components/sanction/EslesmeListesi';
+import ActionLink from '@/components/ui/ActionLink';
+import Alert from '@/components/ui/Alert';
+import StatCard from '@/components/ui/StatCard';
+import { getUserErrorMessage } from '@/lib/error-utils';
 import { sanctionApi } from '@/lib/sanction-api';
-import Link from 'next/link';
-import Pagination from '@/components/ui/Pagination';
-import TableActions from '@/components/ui/TableActions';
-import { useRouter } from 'next/navigation';
+import type { YaptirimListesi } from '@/lib/yaptirim';
 
-function getMatchStatusBadge(durum: string): { value: string; type: 'risk' | 'status' } {
-    if (durum === 'ACIK') return { value: 'Kritik', type: 'risk' };
-    if (durum === 'DOGRULANDI') return { value: 'Kritik', type: 'risk' };
-    if (durum === 'INCELEMEDE') return { value: 'İnceleniyor', type: 'status' };
-    if (durum === 'YANLIS_ESLESME') return { value: 'Yanlış Eşleşme', type: 'status' };
-    return { value: durum || '-', type: 'status' };
-}
+type Sayilar = Awaited<ReturnType<typeof sanctionApi.getDashboardStats>>;
+const BEKLEYENLER = ['ACIK', 'INCELEMEDE'];
 
-function SanctionDashboardPageContent() {
-    const router = useRouter();
+export default function MasakUyumAnaPaneli() {
     const { showToast } = useToast();
-    const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState('ALL');
-    const [listFilter, setListFilter] = useState('ALL');
-    const [stats, setStats] = useState<any>({ totalCustomers: 0, criticalMatches: 0, inReviewMatches: 0, activeLists: 0 });
-    const [matches, setMatches] = useState<any[]>([]);
-    const [page, setPage] = useState(1);
-    const [pageSize] = useState(10);
-    const [total, setTotal] = useState(0);
+    const [sayilar, setSayilar] = useState<Sayilar | null>(null);
+    const [sorunlu, setSorunlu] = useState<YaptirimListesi[]>([]);
+    const [durum, setDurum] = useState(BEKLEYENLER);
 
-    const loadData = async () => {
-        setLoading(true);
+    const oku = useCallback(async () => {
         try {
-            const [statsRes, matchesRes] = await Promise.all([
-                sanctionApi.getDashboardStats(),
-                sanctionApi.getMatches({ search: searchTerm, status: statusFilter, list: listFilter, page, pageSize })
-            ]);
-            if (statsRes) setStats(statsRes);
-            const items = matchesRes?.items || (Array.isArray(matchesRes) ? matchesRes : []);
-            setTotal(matchesRes?.total ?? items.length ?? 0);
-            setMatches(items);
-        } catch (e: any) {
-            showToast(e?.message || 'Veriler yüklenirken hata oluştu', 'error');
-            setMatches([]);
-            setTotal(0);
-        } finally {
-            setLoading(false);
+            const [s, l] = await Promise.all([sanctionApi.getDashboardStats(), sanctionApi.getLists()]);
+            setSayilar(s);
+            setSorunlu(l.filter(x => x.durum !== 'GUNCEL'));
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Ana panel okunamadı.'), 'error');
         }
-    };
+    }, [showToast]);
+    useEffect(() => { oku(); }, [oku]);
 
-    useEffect(() => {
-        loadData();
-    }, [searchTerm, statusFilter, listFilter, page]);
-
-    useEffect(() => {
-        setPage(1);
-    }, [searchTerm, statusFilter, listFilter]);
+    const kart = (kod: string) => ({ active: durum.length === 1 && durum[0] === kod, onClick: () => setDurum(d => (d.length === 1 && d[0] === kod ? BEKLEYENLER : [kod])) });
+    const adet = (n?: number) => (n ?? 0).toLocaleString('tr-TR');
+    const eksik = sorunlu.some(l => l.durum === 'YUKLENMEDI');
 
     return (
         <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard
-                    title="Toplam Taranan Portföy"
-                    value={(stats.totalCustomers ?? 0).toLocaleString('tr-TR')}
-                    icon={<Shield size={20} />}
-                    active={statusFilter === 'ALL' && listFilter === 'ALL'}
-                    onClick={() => { setStatusFilter('ALL'); setListFilter('ALL'); }}
+            {sorunlu.length > 0 && (
+                <Alert
+                    variant={eksik ? 'error' : 'warning'} title={eksik ? 'Yüklenmemiş yaptırım listesi var' : 'Yenilenmesi gereken yaptırım listesi var'} description={`${sorunlu.map(l => l.ad).join(', ')}.`}
+                    action={<ActionLink href="/sanction/lists">Listelere Git</ActionLink>}
                 />
-                <StatCard
-                    title="Kritik Eşleşme Uyarısı"
-                    value={stats.criticalMatches ?? 0}
-                    tone="danger"
-                    icon={<AlertTriangle size={20} />}
-                    active={statusFilter === 'ACIK'}
-                    onClick={() => setStatusFilter(statusFilter === 'ACIK' ? 'ALL' : 'ACIK')}
-                />
-                <StatCard
-                    title="İncelemedeki Kayıtlar"
-                    value={stats.inReviewMatches ?? 0}
-                    tone="warning"
-                    icon={<Search size={20} />}
-                    active={statusFilter === 'INCELEMEDE'}
-                    onClick={() => setStatusFilter(statusFilter === 'INCELEMEDE' ? 'ALL' : 'INCELEMEDE')}
-                />
-                <StatCard
-                    title="Aktif Yaptırım Listeleri"
-                    value={stats.activeLists ?? 0}
-                    icon={<Database size={20} />}
-                    href="/sanction/lists"
-                />
+            )}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <StatCard title="Taranan Müşteri" value={adet(sayilar?.musteri)} icon={Users} href="/sanction/history" />
+                <StatCard title="Yüksek Benzerlik" value={adet(sayilar?.yuksek)} tone="danger" icon={AlertTriangle} {...kart('ACIK')} />
+                <StatCard title="İnceleme Bekleyen" value={adet(sayilar?.bekleyen)} tone="warning" icon={Search} {...kart('INCELEMEDE')} />
+                <StatCard title="Doğrulanan Eşleşme" value={adet(sayilar?.dogrulanan)} tone="danger" icon={ShieldAlert} {...kart('DOGRULANDI')} />
             </div>
-
-            <PageToolbar
-                searchPlaceholder="Müşteri adı veya TCKN ile ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadData}
-                filters={
-                    <DataFilterPanel
-                        data={matches}
-                        onClear={() => { setStatusFilter('ALL'); setListFilter('ALL'); }}
-                        fields={[
-                            {
-                                id: 'durum',
-                                label: 'Durum',
-                                accessor: 'durum',
-                                value: statusFilter !== 'ALL' ? [statusFilter] : [],
-                                onChange: (vals) => setStatusFilter(vals[vals.length - 1] || 'ALL'),
-                                isMulti: false,
-                                baseOptions: [
-                                    { value: 'ACIK', label: 'Açık / Kritik Uyarılar' },
-                                    { value: 'INCELEMEDE', label: 'İncelemedekiler' },
-                                    { value: 'DOGRULANDI', label: 'Doğrulandı (Dondurulan)' },
-                                    { value: 'YANLIS_ESLESME', label: 'Yanlış Eşleşme (Kapatılan)' },
-                                ],
-                                labelMap: {
-                                    ACIK: 'Açık / Kritik Uyarılar',
-                                    INCELEMEDE: 'İncelemedekiler',
-                                    DOGRULANDI: 'Doğrulandı (Dondurulan)',
-                                    YANLIS_ESLESME: 'Yanlış Eşleşme (Kapatılan)',
-                                },
-                            },
-                            {
-                                id: 'liste',
-                                label: 'Yaptırım Listesi',
-                                accessor: 'liste',
-                                value: listFilter !== 'ALL' ? [listFilter] : [],
-                                onChange: (vals) => setListFilter(vals[vals.length - 1] || 'ALL'),
-                                isMulti: false,
-                                baseOptions: [
-                                    { value: 'MASAK', label: 'MASAK' },
-                                    { value: 'OFAC', label: 'OFAC SDN' },
-                                    { value: 'UN', label: 'BM Güvenlik Konseyi' },
-                                    { value: 'EU', label: 'Avrupa Birliği' },
-                                    { value: 'INTERNAL', label: 'Kurum İçi Kara Liste' },
-                                ],
-                            },
-                        ]}
-                    />
-                }
-                rightActions={
-                    <div className="flex gap-2">
-                        <Link href="/sanction/scan">
-                            <Button variant="primary" leftIcon={<Search size={16} />}>Anlık Sorgula</Button>
-                        </Link>
-                    </div>
-                }
-            />
-
-            <DataTable
-                loading={loading}
-                paginated={false}
-                columns={[
-                    { key: 'musteriAd', header: 'Müşteri Ad Soyad', sortable: true },
-                    { key: 'tckn', header: 'TCKN / Kimlik', width: '110px' },
-                    { key: 'liste', header: 'Yaptırım Listesi' },
-                    {
-                        key: 'skor',
-                        header: 'Skor',
-                        width: '96px',
-                        align: 'center',
-                        render: (item: any) => (
-                            <StatusBadge value={item.skor >= 95 ? 'KRİTİK' : 'ORTA'} type="risk" />
-                        )
-                    },
-                    {
-                        key: 'durum',
-                        header: 'Durum',
-                        width: '140px',
-                        render: (item: any) => {
-                            const badge = getMatchStatusBadge(item.durum);
-                            return <StatusBadge value={item.durum === 'DOGRULANDI' ? 'Doğrulandı' : badge.value} type={badge.type} />;
-                        }
-                    },
-                    { key: 'tarih', header: 'Tarih', type: 'date', width: '105px' },
-                    {
-                        key: 'actions',
-                        header: 'İşlemler',
-                        width: '100px',
-                        align: 'center',
-                        render: () => (
-                                <TableActions items={[
-                                    { islem: 'incele', onClick: () => router.push('/sanction/results') },
-                                ]} />
-                            )
-                    }
-                ]}
-                data={matches}
-                searchTerm={searchTerm}
-                onClearFilters={() => { setSearchTerm(''); setStatusFilter('ALL'); setListFilter('ALL'); }}
-                rowKey="id"
-            />
-            <Pagination
-                currentPage={page}
-                totalItems={total}
-                itemsPerPage={pageSize}
-                onPageChange={setPage}
-            />
+            <EslesmeListesi durum={durum} onDegisti={oku} />
         </div>
-    );
-}
-
-export default function SanctionDashboardPage() {
-    const router = useRouter();
-    return (
-        <SanctionDashboardPageContent />
     );
 }

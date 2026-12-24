@@ -203,17 +203,17 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ad: 'Tarama İşlemleri',
                 ogeler: [
                     { href: '/sanction/scan', ad: 'Müşteri Tarama', simge: Search, aciklama: 'Kişi ve kuruluşların listelerde sorgulanması' },
-                    { href: '/sanction/results', ad: 'Tarama Sonuçları', simge: AlertTriangle, aciklama: 'Eşleşmeler, şüpheli işlemler ve muafiyetler' },
+                    { href: '/sanction/results', ad: 'Tarama Sonuçları', simge: AlertTriangle, aciklama: 'Yaptırım eşleşmeleri ve şüpheli işlemler' },
                     { href: '/sanction/edd', ad: 'Müşteri İncelemeleri', simge: FileSearch, aciklama: 'Yüksek riskli müşterilerin incelemeleri' },
                     { href: '/sanction/lists', ad: 'Yaptırım Listeleri', simge: ListChecks, aciklama: 'Taramada kullanılan listeler ve kayıt sayıları' },
-                    { href: '/sanction/history', ad: 'Tarama Geçmişi', simge: Clock, aciklama: 'Yapılan tekil ve toplu sorgular' },
+                    { href: '/sanction/history', ad: 'Tarama Geçmişi', simge: Clock, aciklama: 'Yapılan taramalar ve sorgular' },
                 ],
             },
             {
                 ad: 'Raporlama ve Ayarlar',
                 ogeler: [
                     { href: '/sanction/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'Bildirim belgeleri ve dönem raporları' },
-                    { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal, aciklama: 'Ad benzerliği eşikleri ve tarama sıklığı', yetki: ['SANCTION:PARAM_EDIT'] },
+                    { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal, aciklama: 'Benzerlik eşikleri, liste yenileme ve tutar sınırı', yetki: ['SANCTION:PARAM_EDIT'] },
                 ],
             },
         ],

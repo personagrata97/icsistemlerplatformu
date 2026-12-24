@@ -65,12 +65,15 @@ services:
       BDDK_KURUM_KODU: ${BDDK_KURUM_KODU:-}
       BDDK_LYO_RAPOR_KODU: ${BDDK_LYO_RAPOR_KODU:-}
       BDDK_NPL_RAPOR_KODU: ${BDDK_NPL_RAPOR_KODU:-}
+      YAPTIRIM_KLASORU: /app/yaptirim-listeleri
     # Kullanıcılar arka uca yalnızca arayüz üzerinden ulaşır; bu kapı sunucunun kendisine açıktır (sağlık denetimi).
     ports:
       - "127.0.0.1:3001:3001"
     volumes:
       - uploads_data:/app/uploads
       - private_uploads_data:/app/private_uploads
+      # Yaptırım listesi dosyalarının bırakıldığı klasör; içindekiler her gece yüklenir
+      - ${YAPTIRIM_LISTELERI_KLASORU:-./yaptirim-listeleri}:/app/yaptirim-listeleri:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:3001/api/v1/health"]
       interval: 15s
