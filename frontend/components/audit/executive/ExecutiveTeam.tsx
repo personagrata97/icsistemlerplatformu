@@ -88,7 +88,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
     const handleReassignTask = () => reassignAuditData && selectedNewStaffIds[0] && ekipDegistir(async () => {
         const { auditId, currentStaffId, role } = reassignAuditData;
         const [yeni] = selectedNewStaffIds;
-        if (role === 'Gözetmen') return cakisma.calistir(kabul => auditApi.updateAudit(auditId, { supervisorId: yeni, ...kabul }));
+        if (role === 'Gözetim Sorumlusu') return cakisma.calistir(kabul => auditApi.updateAudit(auditId, { supervisorId: yeni, ...kabul }));
         const { members } = await auditApi.getAuditTeam(auditId);
         const auditors = members.filter((m: any) => m.rol !== 'GOZETIM').map((m: any) => (m.userId === currentStaffId ? yeni : m.userId));
         return cakisma.calistir(kabul => auditApi.updateAudit(auditId, { auditors: [...new Set(auditors)], ...kabul }));
@@ -178,10 +178,10 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                     return (
                                         <CapacityCard 
                                             key={idx}
-                                            name={staff.displayName || staff.user?.displayName || staff.firstName || 'Personel'}
+                                            name={staff.displayName}
                                             title={staff.title || 'Müfettiş'}
-                                            activeCount={staff.activeAssignmentsCount || 0}
-                                            activeAssignments={staff.activeAssignmentsList || []}
+                                            activeCount={staff.gorevler.length}
+                                            activeAssignments={staff.gorevler}
                                             maxCapacity={4}
                                             onClick={() => setSelectedStaffForTimeline(staff)}
                                         />
@@ -574,7 +574,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     <div className="space-y-4">
                         {(() => {
                             // Çakışma Analizi Mantığı
-                            const assignments = selectedStaffForTimeline.activeAssignmentsList || [];
+                            const assignments = selectedStaffForTimeline.gorevler;
                             let hasConflict = false;
                             
                             // Tarih çakışmasını kabaca kontrol edelim (Statüleri 'Devam Ediyor' saydığımız için)
@@ -614,7 +614,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                             <EmptyState variant="minimal" icon={Calendar} title="Aktif Görev Yok" description="Personelin devam eden bir ataması bulunmuyor." />
                                         ) : (
                                             assignments.map((assignment: any, idx: number) => {
-                                                const currentAuditId = assignment.id || assignment.auditId;
+                                                const currentAuditId = assignment.auditId;
                                                 const hasValidDates = assignment.startDate && assignment.endDate;
                                                 const sDate = hasValidDates ? formatDate(assignment.startDate).slice(0, 5) : null;
                                                 const eDate = hasValidDates ? formatDate(assignment.endDate) : null;
@@ -646,7 +646,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                                                 <TableActions 
                                                                     items={[
                                                                         { islem: 'devret', onClick: () => setReassignAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) },
-                                                                        { islem: 'cikar', hidden: assignment.role === 'Gözetmen', onClick: () => setRemoveAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) }
+                                                                        { islem: 'cikar', hidden: assignment.role === 'Gözetim Sorumlusu', onClick: () => setRemoveAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) }
                                                                     ]}
                                                                 />
                                                             </div>
@@ -688,7 +688,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                         <strong>"{reassignAuditData?.auditTitle}"</strong> denetimindeki görevi devralacak kişiyi seçin. Dörtten az görevi olan personel listelenir.
                     </p>
                     <CustomSelect
-                        label={reassignAuditData?.role === 'Gözetmen' ? 'Yeni Gözetim Sorumlusu' : 'Görevi Devralacak Müfettiş'}
+                        label={reassignAuditData?.role === 'Gözetim Sorumlusu' ? 'Yeni Gözetim Sorumlusu' : 'Görevi Devralacak Müfettiş'}
                         value={selectedNewStaffIds[0] || ""}
                         onChange={(val) => {
                             setSelectedNewStaffIds([val as string]);
@@ -698,12 +698,12 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                         placeholder="Kişi seçin"
                         options={staffs
                             .filter(s => s.id !== reassignAuditData?.currentStaffId)
-                            .filter(s => (s.activeAssignmentsCount || 0) < 4)
-                            .sort((a, b) => (a.activeAssignmentsCount || 0) - (b.activeAssignmentsCount || 0))
+                            .filter(s => s.gorevler.length < 4)
+                            .sort((a, b) => a.gorevler.length - b.gorevler.length)
                             .map(s => ({
                                 value: String(s.id),
                                 label: `${s.displayName || s.firstName} (${s.title || 'Müfettiş'})`,
-                                subtitle: `${s.activeAssignmentsCount || 0} görevi var`
+                                subtitle: `${s.gorevler.length} görevi var`
                             }))
                         }
                     />

@@ -68,3 +68,12 @@ export function gorulebilirBulgu(user: any): Prisma.FindingWhereInput {
     }
     return { AND: kosullar };
 }
+
+/** Gerçekleşen ya da planlanan tarihi döneme değen denetimler; tarihi yoksa açılış günü esas alınır. */
+export const doneminDenetimi = (bas: Date, son: Date) => ({
+    OR: [
+        { actualStartDate: { lte: son }, OR: [{ actualEndDate: null }, { actualEndDate: { gte: bas } }] },
+        { actualStartDate: null, plannedStartDate: { lte: son }, plannedEndDate: { gte: bas } },
+        { actualStartDate: null, plannedStartDate: null, created_at: { gte: bas, lte: son } },
+    ],
+});

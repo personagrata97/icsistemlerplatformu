@@ -14,6 +14,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { Layers, CheckCircle2, Sliders, Activity, Plus, BookOpen } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -22,6 +23,7 @@ import { secenekler } from '@/lib/alanlar';
 
 function ControlInventoryPageContent() {
     const { showToast } = useToast();
+    const testAcilisi = useSearchParams().get('test');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -177,6 +179,7 @@ function ControlInventoryPageContent() {
         ara: { kontrolKodu: k => k.kod ?? k.code, kontrol: k => k.ad ?? k.baslik ?? k.title, surec: k => k.surec, risk: k => k.risk },
         suzgec: {
             durum: { deger: k => (k.durum === 'Aktif' || k.durum === 'ETKİN' ? 'Aktif' : 'Pasif'), secenekler: secenekler(['Aktif', 'Pasif']) },
+            test: { deger: k => (k.durum !== 'Aktif' ? null : k.sonTestTarihi?.startsWith(String(new Date().getFullYear())) ? 'Yapılan' : 'Bekleyen'), secenekler: secenekler(['Bekleyen', 'Yapılan']), acilis: testAcilisi ? [testAcilisi] : undefined },
             kontrolTuru: { deger: k => k.tur, secenekler: secenekler(['Önleyici', 'Tespit Edici', 'Düzeltici']) },
         },
         yenile: () => loadControls(),

@@ -9,9 +9,9 @@ export function useExecutiveCalculations(stats: any) {
         const pendingDeclarations: any[] = [];
         const now = new Date();
         
-        if (stats?.staffs) {
-            stats.staffs.forEach((staff: any) => {
-                const name = staff.displayName || staff.user?.displayName || staff.firstName || 'Personel';
+        if (stats?.personel) {
+            stats.personel.forEach((staff: any) => {
+                const name = staff.displayName;
                 if (staff.leaves) {
                     staff.leaves.forEach((leave: any) => {
                         if (leave.status === 'İptal Edildi') return;

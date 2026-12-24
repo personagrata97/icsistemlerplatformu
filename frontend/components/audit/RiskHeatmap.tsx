@@ -1,102 +1,61 @@
-import React, { useMemo } from 'react';
-import { AuditableUnit } from '@/lib/audit-api';
-import { Activity, Info } from 'lucide-react';
+import React, { useState } from 'react';
+import DashboardListItem from '@/components/ui/DashboardListItem';
 import DashboardWidget from '@/components/ui/DashboardWidget';
+import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import type { AuditableUnit } from '@/lib/audit-api';
 import { RISK_PALETTE, type RiskLevel } from '@/lib/risk-colors';
 
-interface RiskHeatmapProps {
-    units: AuditableUnit[];
-    onCellClick?: (inherentRisk: string, controlEffectiveness: string) => void;
-}
-
-/** Hücrenin rengi ve adı aynı tablodan gelir. */
-const HUCRE_SEVIYESI: Record<string, Record<string, RiskLevel>> = {
+const RISKLER = ['Yüksek', 'Orta', 'Düşük'] as const;
+const KONTROLLER = ['Zayıf', 'Orta', 'Güçlü'] as const;
+/** Doğal risk ile kontrol etkinliğinin birlikte verdiği artık risk */
+const ARTIK_RISK: Record<string, Record<string, RiskLevel>> = {
     'Yüksek': { 'Zayıf': 'Kritik', 'Orta': 'Yüksek', 'Güçlü': 'Orta' },
     'Orta': { 'Zayıf': 'Yüksek', 'Orta': 'Orta', 'Güçlü': 'Düşük' },
     'Düşük': { 'Zayıf': 'Orta', 'Orta': 'Düşük', 'Güçlü': 'Düşük' },
 };
 
-export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
-    // 3x3 Matrix Data Calculation
-    const matrix = useMemo(() => {
-        const data: Record<string, Record<string, number>> = {
-            'Yüksek': { 'Zayıf': 0, 'Orta': 0, 'Güçlü': 0 },
-            'Orta': { 'Zayıf': 0, 'Orta': 0, 'Güçlü': 0 },
-            'Düşük': { 'Zayıf': 0, 'Orta': 0, 'Güçlü': 0 }
-        };
-
-        units.forEach(unit => {
-            const inherent = (unit.inherentRisk || 'Orta') as string;
-            const control = (unit.controlEffectiveness || 'Orta') as string;
-
-            if (data[inherent] && data[inherent][control] !== undefined) {
-                data[inherent][control]++;
-            }
-        });
-
-        return data;
-    }, [units]);
+/** Birimlerin doğal risk ve kontrol etkinliğine göre dağılımı; dolu hücre birimlerini listeler. */
+export default function RiskHeatmap({ units, yol }: { units: AuditableUnit[]; yol?: string }) {
+    const [secilen, setSecilen] = useState<{ dogal: string; kontrol: string } | null>(null);
+    const birimler = (dogal: string, kontrol: string) => units.filter(u => u.inherentRisk === dogal && u.controlEffectiveness === kontrol);
+    const eksik = units.filter(u => !ARTIK_RISK[u.inherentRisk ?? '']?.[u.controlEffectiveness ?? '']).length;
+    const liste = secilen ? birimler(secilen.dogal, secilen.kontrol) : [];
 
     return (
-        <DashboardWidget 
-            widgetType="heatmap" 
-            title="Risk Isı Haritası"
-            infoTooltip="Birimlerin doğal risk ve kontrol etkinliğine göre dağılımı"
-        >
-            <div className="flex flex-col items-center">
-                {/* Y-Axis Label */}
-                <div className="flex w-full">
-                    <div className="w-8 flex items-center justify-center -rotate-90 font-bold text-slate-500 text-xs tracking-wider whitespace-nowrap h-[300px]">
-                        DOĞAL RİSK
-                    </div>
-
-                    <div className="flex-1">
-                        <div className="grid grid-cols-3 gap-2 mb-2">
-                            {/* Izgara satırları */}
-                            {['Yüksek', 'Orta', 'Düşük'].map((inherent) => (
-                                <React.Fragment key={inherent}>
-                                    {['Zayıf', 'Orta', 'Güçlü'].map((control) => (
-                                        <div
-                                            key={`${inherent}-${control}`}
-                                            className={`
-                                                h-24 rounded-lg flex flex-col items-center justify-center cursor-pointer
-                                                transition-all hover:scale-[1.02] hover:shadow-md
-                                                ${RISK_PALETTE[HUCRE_SEVIYESI[inherent][control]].solidBadge}
-                                            `}
-                                            onClick={() => onCellClick && onCellClick(inherent, control)}
-                                        >
-                                            <span className="text-2xl font-bold">{matrix[inherent] && matrix[inherent][control]}</span>
-                                            <span className="text-xs font-semibold mt-1">
-                                                {HUCRE_SEVIYESI[inherent][control]}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </React.Fragment>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-
-                {/* X-Axis Label */}
-                <div className="w-full pl-8">
-                    <div className="grid grid-cols-3 text-center text-xs font-bold text-slate-500 mb-1">
-                        <div>Zayıf</div>
-                        <div>Orta</div>
-                        <div>Güçlü</div>
-                    </div>
-                    <div className="text-center text-xs font-bold text-slate-500 tracking-wider">
-                        KONTROL ETKİNLİĞİ
-                    </div>
-                </div>
-
-                <div className="mt-6 flex items-start gap-2 text-xs text-slate-500 bg-slate-50 p-3 rounded-lg w-full">
-                    <Info size={16} className="text-primary shrink-0 mt-0.5" />
-                    <p>
-                        Bu matris, denetim evrenindeki birimlerin <strong>Doğal Risk</strong> ve <strong>Kontrol Etkinliği</strong> seviyelerine göre dağılımını gösterir.
-                        Kırmızı alanlar (sol üst) en yüksek riskli ve öncelikli denetlenmesi gereken alanları temsil eder.
-                    </p>
-                </div>
+        <DashboardWidget widgetType="heatmap" infoTooltip="Hücrenin rengi, doğal risk ile kontrol etkinliğinden çıkan artık riski gösterir" actionHref={yol} actionLabel={yol && 'Denetim Evreni'}>
+            <div className="grid flex-1 grid-cols-[auto_repeat(3,minmax(0,1fr))] grid-rows-[repeat(3,minmax(72px,1fr))_auto_auto] gap-2 text-xs font-medium text-slate-500">
+                {RISKLER.map(dogal => (
+                    <React.Fragment key={dogal}>
+                        <span className="self-center pr-1 text-right">{dogal}</span>
+                        {KONTROLLER.map(kontrol => {
+                            const sayi = birimler(dogal, kontrol).length, artik = ARTIK_RISK[dogal][kontrol];
+                            return (
+                                <button
+                                    key={kontrol} type="button" disabled={!sayi} onClick={() => setSecilen({ dogal, kontrol })} aria-label={`Doğal risk ${dogal}, kontrol etkinliği ${kontrol}: ${sayi} birim`}
+                                    className={`flex flex-col items-center justify-center rounded-lg border outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-primary ${RISK_PALETTE[artik].softBadge} ${sayi ? 'hover:shadow-md' : 'cursor-default opacity-60'}`}
+                                >
+                                    <span className="text-2xl font-bold tabular-nums">{sayi}</span>
+                                    <span>{artik}</span>
+                                </button>
+                            );
+                        })}
+                    </React.Fragment>
+                ))}
+                <span />
+                {KONTROLLER.map(k => <span key={k} className="text-center">{k}</span>)}
+                <span className="col-span-4 text-center text-slate-600">Satırlar doğal riski, sütunlar kontrol etkinliğini gösterir.{eksik > 0 && ` Değerlendirilmeyen birim: ${eksik}.`}</span>
             </div>
+
+            <Modal
+                isOpen={!!secilen} onClose={() => setSecilen(null)} size="md" title="Hücredeki Birimler"
+                altBaslik={secilen ? `Doğal risk ${secilen.dogal} · Kontrol etkinliği ${secilen.kontrol}` : undefined}
+                footer={<ModalFooter onCancel={() => setSecilen(null)} />}
+            >
+                <div className="space-y-2">
+                    {liste.map(u => <DashboardListItem key={u.id} href={`/audit/universe/${u.id}`} code={u.code} title={u.name} subtitle={u.type} />)}
+                </div>
+            </Modal>
         </DashboardWidget>
     );
 }

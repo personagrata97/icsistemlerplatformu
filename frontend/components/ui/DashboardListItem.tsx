@@ -27,46 +27,33 @@ export default function DashboardListItem({
     rightContent,
     className = ''
 }: DashboardListItemProps) {
-    const hasLeftSlot = Boolean(code || icon);
-    const Content = (
+    const satir = (
         <div
             onClick={onClick}
-            className={`flex items-center justify-between p-3 bg-white border border-slate-100 rounded-lg hover:border-emerald-300 hover:shadow-sm transition-all group ${onClick ? 'cursor-pointer' : ''} ${className}`}
+            className={`group flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-white p-3 transition-all ${href || onClick ? 'cursor-pointer hover:border-primary/40 hover:shadow-sm' : ''} ${className}`}
         >
-            <div className="flex items-center gap-4 min-w-0 flex-1">
-                {code ? (
-                    <div className="w-[110px] shrink-0 overflow-hidden">
-                        <CodeBadge code={code} className="w-full text-center truncate" />
-                    </div>
-                ) : icon ? (
-                    <div className="w-[110px] shrink-0 flex items-center justify-center">
-                        {icon}
-                    </div>
-                ) : null}
-                <div className={`flex flex-col min-w-0 flex-1 py-0.5 ${hasLeftSlot ? 'border-l border-slate-100 pl-4' : 'pl-1'}`}>
-                    <OverflowTooltip content={title} className="text-sm text-slate-700 font-medium group-hover:text-emerald-600 transition-colors">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+                {icon && <div className="shrink-0">{icon}</div>}
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <OverflowTooltip content={title} className={`text-sm font-medium text-slate-700 transition-colors ${href || onClick ? 'group-hover:text-primary' : ''}`}>
                         {title}
                     </OverflowTooltip>
-                    {subtitle && (
-                        <OverflowTooltip content={subtitle} className="text-xs text-slate-500 mt-0.5">
-                            {subtitle}
-                        </OverflowTooltip>
+                    {(code || subtitle) && (
+                        <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500">
+                            {code && <span className="shrink-0"><CodeBadge code={code} size="sm" /></span>}
+                            {subtitle && <OverflowTooltip content={subtitle} className="min-w-0">{subtitle}</OverflowTooltip>}
+                        </div>
                     )}
                 </div>
             </div>
-            <div
-                className="flex items-center gap-3 shrink-0 ml-3"
-                onClick={onClick ? (e) => e.stopPropagation() : undefined}
-            >
-                {rightContent}
-                {status && <StatusBadge value={status} />}
-            </div>
+            {(rightContent || status) && (
+                <div className="flex shrink-0 items-center gap-3" onClick={onClick ? e => e.stopPropagation() : undefined}>
+                    {rightContent}
+                    {status && <StatusBadge value={status} />}
+                </div>
+            )}
         </div>
     );
 
-    if (href) {
-        return <Link href={href} className="block w-full">{Content}</Link>;
-    }
-    
-    return Content;
+    return href ? <Link href={href} className="block w-full">{satir}</Link> : satir;
 }

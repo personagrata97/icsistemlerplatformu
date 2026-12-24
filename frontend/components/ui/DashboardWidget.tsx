@@ -6,7 +6,7 @@ import Tooltip from '@/components/ui/Tooltip';
 import { Info } from 'lucide-react';
 
 // Widget türleri Entity türleriyle örtüşüyor, ancak dashboarda özel isimlendirmeler için bir mapper:
-export type WidgetType = 'audits' | 'findings' | 'status' | 'risk' | 'actions' | 'activities' | 'metrics' | 'heatmap' | 'trend' | 'reports' | 'skills';
+export type WidgetType = 'audits' | 'findings' | 'status' | 'risk' | 'actions' | 'activities' | 'metrics' | 'heatmap' | 'trend' | 'reports' | 'skills' | 'tasks';
 
 export interface DashboardWidgetProps {
     widgetType?: WidgetType;
@@ -18,6 +18,8 @@ export interface DashboardWidgetProps {
     variant?: 'card' | 'transparent';
     infoTooltip?: string;
     
+    /** Başlığın sağındaki seçim ya da düğme */
+    sag?: React.ReactNode;
     actionHref?: string;
     actionLabel?: string;
     children: React.ReactNode;
@@ -35,7 +37,8 @@ const widgetTypeToEntityMap: Record<WidgetType, EntityType> = {
     heatmap: 'HEATMAP',
     trend: 'TREND',
     reports: 'REPORT',
-    skills: 'USER'
+    skills: 'USER',
+    tasks: 'ACTION'
 };
 
 const widgetTypeTitles: Record<WidgetType, string> = {
@@ -44,12 +47,13 @@ const widgetTypeTitles: Record<WidgetType, string> = {
     status: 'Denetim Durumu',
     risk: 'Bulgu Risk Dağılımı',
     actions: 'Bekleyen Aksiyonlar',
-    activities: 'Son Denetim İzleri',
-    metrics: 'Kalite Metrikleri',
+    activities: 'Son İşlemler',
+    metrics: 'Göstergeler',
     heatmap: 'Risk Isı Haritası',
-    trend: 'Trend Analizi',
+    trend: 'Aylık Dağılım',
     reports: 'Raporlar',
-    skills: 'Yetkinlik Matrisi'
+    skills: 'Yetkinlik Matrisi',
+    tasks: 'İşlerim'
 };
 
 export default function DashboardWidget({
@@ -59,6 +63,7 @@ export default function DashboardWidget({
     icon: CustomIcon,
     variant = 'card',
     infoTooltip,
+    sag,
     actionHref,
     actionLabel,
     children,
@@ -67,7 +72,7 @@ export default function DashboardWidget({
     const entityType = widgetType ? widgetTypeToEntityMap[widgetType] : 'DASHBOARD';
     const displayTitle = title || (widgetType ? widgetTypeTitles[widgetType] : 'Widget');
     
-    const containerClass = variant === 'card' ? `card h-full flex flex-col ${className}` : `mb-8 ${className}`;
+    const containerClass = variant === 'card' ? `card h-full flex flex-col ${className}` : className;
 
     return (
         <div className={containerClass}>
@@ -92,6 +97,7 @@ export default function DashboardWidget({
                         <p className="text-xs text-slate-400 mt-1 font-medium leading-snug">{subtitle}</p>
                     )}
                 </div>
+                {sag}
                 {actionHref && actionLabel && (
                     <div className="shrink-0 whitespace-nowrap pt-1">
                         <ActionLink href={actionHref} variant="primary">{actionLabel}</ActionLink>

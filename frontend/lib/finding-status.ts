@@ -25,10 +25,13 @@ export const ACIK_SAYILMAYAN: string[] = [...SONUCLANMIS, BULGU.TASLAK, BULGU.SI
 export const ONAY_BEKLEYEN: string[] = [BULGU.GOZETIMDE, BULGU.MUDURDE];
 export const TAKIPTEKI: string[] = [BULGU.TAKIPTE, BULGU.TARIHI_GECMIS, BULGU.DOGRULAMADA];
 
+/** Açık sayılan bütün durumlar */
+export const acikDurumlar: string[] = Object.values(BULGU).filter(d => !ACIK_SAYILMAYAN.includes(d));
 export const acikBulguMu = (b: { status: string }) => !ACIK_SAYILMAYAN.includes(b.status);
 
 /** Bulgu listesini verilen durumlarla açan adres */
-export const bulguListesi = (durumlar: string[]) => `/audit/findings?status=${encodeURIComponent(durumlar.join(','))}`;
+export const bulguListesi = (durumlar: string[], { risk = [], yil }: { risk?: string[]; yil?: number } = {}) =>
+    `/audit/findings?${new URLSearchParams({ ...(durumlar.length && { status: durumlar.join(',') }), ...(risk.length && { risk: risk.join(',') }), ...(yil && { yil: String(yil) }) })}`;
 
 /** Süzgeçlerde sunulan durumlar, akış sırasıyla */
 export const BULGU_DURUM_SECENEKLERI = Object.values(BULGU).filter(d => d !== BULGU.SILINDI).map(d => ({ value: d, label: d }));

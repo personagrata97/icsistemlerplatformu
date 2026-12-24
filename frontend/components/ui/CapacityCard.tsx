@@ -38,7 +38,7 @@ export default function CapacityCard({ name, title, activeCount = 0, activeAssig
                     </Tooltip>
                     <span className="font-semibold tabular-nums text-slate-700">%{oran}</span>
                 </div>
-                <ProgressBar value={oran} anlam={anlam} />
+                <ProgressBar value={oran} anlam={anlam} showLabel={false} />
             </div>
         </button>
     );

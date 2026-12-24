@@ -1188,12 +1188,6 @@ export const auditApi = {
     },
 
     // REPORTS
-    getExecutiveStats: async (year?: number | string) => {
-        const params = year ? `?year=${year}` : '';
-        const res = await istek(`${API_BASE_URL}/audit/executive/stats${params}`);
-        return handleResponse(res);
-    },
-
     getActivityReportStats: async (period: string = '2024') => {
         const res = await istek(`${API_BASE_URL}/audit/reports/activity-stats?period=${period}`);
         return handleResponse(res);

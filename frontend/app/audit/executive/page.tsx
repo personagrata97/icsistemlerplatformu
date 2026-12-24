@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Briefcase, CheckCircle, Users } from 'lucide-react';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { useRouter } from 'next/navigation';
+import { panelApi } from '@/lib/panel';
 import { auditApi } from '@/lib/audit-api';
 import LoadingState from '@/components/ui/LoadingState';
 import { formatDateTime } from '@/lib/audit-utils';
@@ -13,7 +14,6 @@ import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import PendingDeletionsModal from '@/components/audit/PendingDeletionsModal';
 import PageToolbar from '@/components/ui/PageToolbar';
-import CustomSelect from '@/components/ui/CustomSelect';
 import QualityMetrics from '@/components/audit/QualityMetrics';
 import ExecutiveOverview from '@/components/audit/executive/ExecutiveOverview';
 import ExecutiveTeam from '@/components/audit/executive/ExecutiveTeam';
@@ -32,22 +32,16 @@ function ExecutiveDashboardContent() {
     const [showPendingModal, setShowPendingModal] = useState(false);
     const [lastUpdate, setLastUpdate] = useState<string>('');
 
-    const [selectedYear, setSelectedYear] = useState<string>('Tümü');
-    const availableYears = [
-        { value: 'Tümü', label: 'Tüm Yıllar' },
-        ...Array.from({ length: 5 }, (_, i) => String(new Date().getFullYear() - i)).map(y => ({ value: y, label: y }))
-    ];
-
     useEffect(() => {
         loadData();
-    }, [selectedYear]);
+    }, []);
 
     const loadData = async (showOverlay = true) => {
         if (showOverlay) setLoading(true);
         try {
-            const data = await auditApi.getExecutiveStats(selectedYear);
+            const data = await panelApi.yonetici();
             setStats(data);
-            setPendingItems(data.pendingItems || []);
+            setPendingItems(data.silmeTalepleri);
             setLastUpdate(formatDateTime(new Date()));
         } catch (error) {
             console.error('Yönetici paneli veri yükleme hatası:', error);
@@ -99,7 +93,7 @@ function ExecutiveDashboardContent() {
     if (loading) {
         return (
             <div className="flex items-center justify-center h-full min-h-[600px]">
-                <LoadingState message="Yönetici özeti oluşturuluyor..." />
+                <LoadingState message="Yükleniyor..." />
             </div>
         );
     }
@@ -111,7 +105,7 @@ function ExecutiveDashboardContent() {
                     <Alert 
                         variant="warning"
                         title={`Silinme Onayı Bekleyen ${pendingItems.length} Kayıt Var`}
-                        description="Müfettiş veya uzmanlar tarafından silinmek istenen kayıtlar onayınızı bekliyor."
+                        description="Silinmesi istenen kayıtlar kararınızı bekliyor."
                         action={<Button variant="secondary" onClick={() => setShowPendingModal(true)}>İncele</Button>}
                     />
                 </div>
@@ -134,15 +128,6 @@ function ExecutiveDashboardContent() {
                         {lastUpdate && <p className="text-sm text-slate-500 font-medium hidden md:block border-l pl-4 border-slate-200">Son güncelleme: {lastUpdate}</p>}
                     </div>
                 }
-                filters={
-                    <div className="w-[160px]">
-                        <CustomSelect 
-                            value={selectedYear}
-                            onChange={(val) => setSelectedYear(val as string)}
-                            options={availableYears}
-                        />
-                    </div>
-                }
             />
 
             {activeTab === 'quality' ? (
@@ -153,12 +138,12 @@ function ExecutiveDashboardContent() {
                     activeLeaves={activeLeaves}
                     upcomingLeaves={upcomingLeaves}
                     pendingDeclarations={pendingDeclarations}
-                    staffs={stats?.staffs || []}
+                    staffs={stats?.personel || []}
                     onDataChange={() => loadData(false)}
                 />
             ) : (
                 <ExecutiveOverview
-                    stats={stats}
+                    panel={stats}
                 />
             )}
 

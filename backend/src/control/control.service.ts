@@ -53,7 +53,7 @@ export class ControlService {
             take,
             skip,
             include: {
-                tests: { orderBy: { testDate: 'desc' }, take: 1 },
+                tests: { where: { isDeleted: false }, orderBy: { testDate: 'desc' }, take: 1 },
                 deficiencies: { where: { isDeleted: false } }
             }
         });

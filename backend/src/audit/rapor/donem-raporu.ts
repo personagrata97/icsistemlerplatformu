@@ -1,6 +1,7 @@
 import type { PrismaService } from '../../common/prisma.service';
 import { durumRengi, riskRengi, type Kolon, type Renk } from '../../common/belge/belge';
 import type { BelgeYazici } from '../../common/belge/word';
+import { doneminDenetimi } from '../audit-access.util';
 import { DENETIM } from '../denetim-durumu';
 import { PLAN, PLAN_TURU } from '../plan/plan-akisi';
 import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS } from '../finding-workflow';
@@ -18,17 +19,11 @@ const yuzde = (pay: number, payda: number) => (payda ? `%${Math.round((pay / pay
 const say = <T>(l: T[], anahtar: (x: T) => string | null | undefined) => { const m = new Map<string, number>(); for (const x of l) { const k = anahtar(x) || 'Belirtilmedi'; m.set(k, (m.get(k) ?? 0) + 1); } return m; };
 
 async function veriler(prisma: PrismaService, { bas, son, bilgiSistemleri }: RaporAraligi) {
-    const aralik = { gte: bas, lte: son };
     const denetimler = await prisma.audit.findMany({
         where: {
             isDeleted: false, status: { notIn: [DENETIM.TASLAK, DENETIM.IPTAL] },
             ...(bilgiSistemleri && { type: { contains: 'Bilgi' } }),
-            // Denetim, gerçekleşen ya da planlanan tarihi döneme değiyorsa rapora girer.
-            OR: [
-                { actualStartDate: { lte: son }, OR: [{ actualEndDate: null }, { actualEndDate: { gte: bas } }] },
-                { actualStartDate: null, plannedStartDate: { lte: son }, plannedEndDate: { gte: bas } },
-                { actualStartDate: null, plannedStartDate: null, created_at: aralik },
-            ],
+            ...doneminDenetimi(bas, son),
         },
         include: { AuditableUnit: { select: { name: true } }, findings: { where: { isDeleted: false, status: { not: BULGU.TASLAK } }, orderBy: { created_at: 'asc' } } },
         orderBy: [{ plannedStartDate: 'asc' }, { auditCode: 'asc' }],

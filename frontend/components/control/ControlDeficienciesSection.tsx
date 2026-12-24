@@ -2,6 +2,7 @@
 import FormTextarea from '@/components/ui/FormTextarea';
 
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -18,10 +19,22 @@ import { controlApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import TableActions from '@/components/ui/TableActions';
 import useListe from '@/hooks/useListe';
-import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
+import { gunu, RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
+
+const BITEN = ['Kapalı', 'Kapatıldı', 'İptal'];
+const SUREN = ['Taslak', 'Açık', 'Mutabakata Gönderildi', 'Uzlaşıldı', 'Uyuşmazlık', 'Üst Yönetim Değerlendirmesinde', 'Tebliğ Edildi', 'Aksiyonda', 'Gecikmiş'];
+const YAKLASAN_GUN = 15;
+const terminDurumu = (e: any) => {
+    if (!e.dueDate || BITEN.includes(e.status)) return null;
+    const bugun = gunu(new Date()), termin = gunu(e.dueDate);
+    return termin < bugun ? 'Geciken' : termin <= gunu(Date.now() + YAKLASAN_GUN * 86_400_000) ? 'Yaklaşan' : null;
+};
 
 export default function ControlDeficienciesSection() {
     const { showToast } = useToast();
+    const adres = useSearchParams();
+    const adresten = (ad: string) => adres.get(ad)?.split(',').filter(Boolean) ?? [];
+    const istenen = adres.get('id');
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [deficienciesList, setDeficienciesList] = useState<any[]>([]);
@@ -63,9 +76,15 @@ export default function ControlDeficienciesSection() {
         }
     };
 
+    // Bildirimden gelinen eksiklik bir kez açılır
+    useEffect(() => {
+        const kayit = istenen && deficienciesList.find(e => e.id === istenen);
+        if (kayit) { setSelectedDeficiency(kayit); setActionPlanInput(kayit.actionPlan || ''); }
+    }, [istenen, deficienciesList]);
+
     const liste = useListe(deficienciesList, {
         ara: { eksiklikNo: e => e.code, eksiklik: e => e.title || e.description, birim: e => e.responsibleUnit || e.control?.department },
-        suzgec: { durum: { deger: e => (e.status === 'Kapalı' ? 'Kapalı' : 'Süren'), secenekler: secenekler(['Süren', 'Kapalı']) }, riskSeviyesi: { deger: e => e.severity, secenekler: secenekler(RISK_DUZEYLERI) } },
+        suzgec: { durum: { deger: e => e.status, secenekler: secenekler([...SUREN, ...BITEN]), acilis: adresten('durum') }, riskSeviyesi: { deger: e => e.severity, secenekler: secenekler(RISK_DUZEYLERI), acilis: adresten('risk') }, termin: { deger: terminDurumu, secenekler: secenekler(['Geciken', 'Yaklaşan']), acilis: adresten('termin') }, kanit: { deger: e => (e.evidences?.some((k: any) => k.approvalStatus === 'BEKLEMEDE') ? 'İnceleme Bekleyen' : null), secenekler: secenekler(['İnceleme Bekleyen']), acilis: adresten('kanit') } },
         yenile: () => loadDeficiencies(),
     });
 
@@ -80,16 +99,16 @@ export default function ControlDeficienciesSection() {
                 />
                 <StatCard
                     title="Süren Eksiklikler"
-                    value={liste.say('durum', ['Süren'])}
+                    value={liste.say('durum', SUREN)}
                     icon={Clock}
-                    {...liste.kart('durum', ['Süren'])}
+                    {...liste.kart('durum', SUREN)}
                 />
                 <StatCard
                     title="Kapatılan Eksiklikler"
-                    value={liste.say('durum', ['Kapalı'])}
+                    value={liste.say('durum', BITEN)}
                     icon={CheckCircle2}
                     tone="success"
-                    {...liste.kart('durum', ['Kapalı'])}
+                    {...liste.kart('durum', BITEN)}
                 />
                 <StatCard
                     title="Kritik ve Yüksek"

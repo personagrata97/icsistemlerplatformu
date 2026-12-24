@@ -45,13 +45,6 @@ export class AuditController {
         return this.auditService.getAllAudits(req.user, secim);
     }
 
-    // REPORTS & EXECUTIVE SUMMARY
-    @Get('executive/stats')
-    @RequirePermissions('AUDIT:VIEW')
-    async getExecutiveStats(@Request() req: any, @Query('year') year?: string) {
-        return this.auditService.getExecutiveStats(req.user, year);
-    }
-
     @Get('audits/:id')
     @GoruntulemeKaydi('Audit')
     @RequirePermissions('AUDIT:VIEW')

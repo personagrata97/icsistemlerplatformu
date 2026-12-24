@@ -84,7 +84,6 @@ export class RaporlarService {
         await yaz(pdf); await yaz(word);
         const [filePath, wordFilePath] = [await belgeyiSakla(await pdf.bitir(), KLASOR, '.pdf'), await belgeyiSakla(await word.bitir(), KLASOR, '.docx')];
         const r = await this.prisma.generatedReport.create({ data: { ...kayit, filePath, wordFilePath, generatedById: user.id, generatedBy: ayar.hazirlayan! } });
-        await this.kayitlar.createLog({ action: 'RAPOR_HAZIRLANDI', details: this.dosyaAdi(r), targetType: 'GeneratedReport', targetId: r.id });
         return { id: r.id };
     }
 

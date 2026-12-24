@@ -21,6 +21,8 @@ import { PlanController } from './plan/plan.controller';
 import { PlanService } from './plan/plan.service';
 import { ProgramController } from './program/program.controller';
 import { ProgramService } from './program/program.service';
+import { PanelController } from './panel/panel.controller';
+import { PanelService } from './panel/panel.service';
 import { RaporlarController } from './rapor/raporlar.controller';
 import { RaporlarService } from './rapor/raporlar.service';
 import { DenetimBelgeleriController } from './belge/belge.controller';
@@ -62,6 +64,7 @@ import { CompanyDocumentService } from './company-document.service';
     controllers: [
         DenetimBelgeleriController,
         RaporlarController,
+        PanelController,
         AuditController,
         TimesheetController,
         WorkpaperController,
@@ -92,6 +95,7 @@ import { CompanyDocumentService } from './company-document.service';
         BulguAdayiService,
         ProgramService,
         RaporlarService,
+        PanelService,
         DenetimBelgeleriService,
         WorkpaperTemplateService,
         EthicsService,

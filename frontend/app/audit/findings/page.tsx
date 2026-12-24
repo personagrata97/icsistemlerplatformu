@@ -12,14 +12,13 @@ import StatCard from '@/components/ui/StatCard';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
-import { secenekler } from '@/lib/alanlar';
+import { RISK_DUZEYLERI, secenekler } from '@/lib/alanlar';
 import { auditApi, Finding } from '@/lib/audit-api';
 import { formatDate } from '@/lib/audit-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import type { FilterOption } from '@/lib/filter-utils';
 import { BULGU, BULGU_DURUM_SECENEKLERI, ONAY_BEKLEYEN, SONUCLANMIS, TAKIPTEKI } from '@/lib/finding-status';
 
-const RISKLER = ['Kritik', 'Yüksek', 'Orta', 'Düşük'];
 
 function FindingsPageInner() {
     const { user, yetkili } = useAuth();
@@ -28,6 +27,7 @@ function FindingsPageInner() {
     const linkedId = searchParams.get('id');
     const linkedStatus = searchParams.get('status');
     const linkedRisk = searchParams.get('risk');
+    const linkedYil = searchParams.get('yil');
 
     // Süzgeç seçenekleri sunucudan gelen özetten dolar
     const [ozet, setOzet] = useState<{ durum: Record<string, number>; risk: Record<string, number>; denetimler: FilterOption[]; mufettisler: FilterOption[]; yillar: string[] } | null>(null);
@@ -41,10 +41,10 @@ function FindingsPageInner() {
             ara: ['bulguNo', 'baslik', 'aciklama', 'birim'], sira: { sutun: 'created_at', yon: 'desc' }, sayfaBoyu: 10, hata: 'Bulgular okunamadı.',
             suzgec: {
                 denetim: { secenekler: ozet?.denetimler ?? [] },
-                riskSeviyesi: { secenekler: secenekler(RISKLER), acilis: linkedRisk?.split(',') },
+                riskSeviyesi: { secenekler: secenekler(RISK_DUZEYLERI), acilis: linkedRisk?.split(',') },
                 durum: { secenekler: BULGU_DURUM_SECENEKLERI, acilis: linkedStatus?.split(',') },
                 mufettis: { secenekler: ozet?.mufettisler ?? [] },
-                yil: { secenekler: secenekler(ozet?.yillar ?? []) },
+                yil: { secenekler: secenekler(ozet?.yillar ?? []), acilis: linkedYil?.split(',') },
             },
         },
     );

@@ -88,7 +88,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/ethics/query | Herkese açık |  |
 | GET /audit/ethics/stats | ETHICS:VIEW_ALL |  |
 | GET /audit/evidence/chain/:bulguId | AUDIT:VIEW |  |
-| GET /audit/executive/stats | AUDIT:VIEW |  |
 | GET /audit/extension-requests | AUDIT:VIEW |  |
 | GET /audit/finding-candidates | AUDIT:CREATE |  |
 | GET /audit/findings | AUDIT:VIEW |  |
@@ -108,6 +107,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
 | GET /audit/kvkk/data-subject-requests/stats | ADMIN:PARAM_EDIT |  |
 | GET /audit/kvkk/retention-policies | ADMIN:PARAM_EDIT |  |
+| GET /audit/panel | AUDIT:VIEW |  |
+| GET /audit/panel/yonetici | AUDIT:EXECUTIVE_VIEW |  |
 | GET /audit/plans | AUDIT:VIEW |  |
 | GET /audit/plans/:id | AUDIT:VIEW |  |
 | GET /audit/plans/:id/comparison | AUDIT:VIEW |  |
