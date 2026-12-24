@@ -46,7 +46,8 @@ export default function UnitScorecardModal({ isOpen, onClose, unitName }: UnitSc
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={`${unitName} - Birim Karnesi (SLA Performansı)`}
+            title="Birim Karnesi"
+                altBaslik={unitName}
             size="lg"
             footer={<ModalFooter onCancel={onClose} />}
         >

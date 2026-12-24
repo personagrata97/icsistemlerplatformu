@@ -327,7 +327,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                         { islem: 'indir', onClick: () => fetchWorkpaperBlob(wp.fileUrl, wp.title, 'download').catch((e) => showToast(e?.message || 'Dosya indirilemedi', 'error')) },
                         { islem: 'gecmis', onClick: () => handleViewHistory(wp) },
                         ...(Array.isArray(wp.notes) && wp.notes.length > 0 ? [{ islem: 'revizyonNotlari' as const, onClick: () => setNotesModal({ isOpen: true, workpaper: wp }) }] : []),
-                        ...(['Revizyon Bekliyor', 'Revizyon Gerekli', 'Revize İste'].includes(wp.status) ? [{
+                        ...(['Revizyon Bekliyor', 'Revizyon Gerekli', 'Revizyon İste'].includes(wp.status) ? [{
                             yetki: 'AUDIT:EDIT' as const, islem: 'surumYukle' as const,
                             onClick: () => {
                                 setPendingWpFile(null);
@@ -402,7 +402,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             <Modal
                 isOpen={showTemplatesModal}
                 onClose={() => setShowTemplatesModal(false)}
-                title="Şablon Seçiniz"
+                title="Şablon Seç"
                 size="lg"
                 footer={<ModalFooter onCancel={() => setShowTemplatesModal(false)} />}
             >
@@ -463,7 +463,8 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             <Modal
                 isOpen={historyModal.isOpen}
                 onClose={() => setHistoryModal({ ...historyModal, isOpen: false })}
-                title={`Versiyon Geçmişi - ${historyModal.workpaper?.title || ''}`}
+                title="Versiyon Geçmişi"
+                altBaslik={historyModal.workpaper?.title}
                 size="lg"
                 footer={
                     <ModalFooter
@@ -491,7 +492,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                                 leftIcon={<Download size={16} />}
                                 className="gap-2"
                             >
-                                İndir / Görüntüle
+                                İndir
                             </Button>
                         </div>
 
@@ -538,7 +539,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                     setReuploadWpId(null);
                     setPendingWpFile(null);
                 }}
-                title={reuploadWpId ? 'Revize Çalışma Kâğıdı Yükle' : 'Yeni Çalışma Kâğıdı Yükle'}
+                title={reuploadWpId ? 'Çalışma Kâğıdını Yenile' : 'Yeni Çalışma Kâğıdı'}
                 size="md"
                 footer={
                     <ModalFooter
@@ -573,7 +574,8 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             <Modal
                 isOpen={revisionModal.isOpen}
                 onClose={() => setRevisionModal({ isOpen: false, workpaper: null, note: '', submitting: false })}
-                title={`Revizyon Talebi: ${revisionModal.workpaper?.title || ''}`}
+                title="Revizyon İste"
+                altBaslik={revisionModal.workpaper?.title}
                 size="md"
                 footer={
                     <ModalFooter
@@ -603,7 +605,8 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             <Modal
                 isOpen={notesModal.isOpen}
                 onClose={() => setNotesModal({ isOpen: false, workpaper: null })}
-                title={`Gözden Geçirme ve Revizyon Notları: ${notesModal.workpaper?.title || ''}`}
+                title="Gözden Geçirme Notları"
+                altBaslik={notesModal.workpaper?.title}
                 size="md"
                 footer={
                     <ModalFooter

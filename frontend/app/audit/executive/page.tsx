@@ -124,7 +124,7 @@ function ExecutiveDashboardContent() {
                         variant="warning"
                         title={`Silinme Onayı Bekleyen ${pendingItems.length} Kayıt Var`}
                         description="Müfettiş veya uzmanlar tarafından silinmek istenen kayıtlar onayınızı bekliyor."
-                        action={<Button variant="secondary" onClick={() => setShowPendingModal(true)}>İncele ve Yönet</Button>}
+                        action={<Button variant="secondary" onClick={() => setShowPendingModal(true)}>İncele</Button>}
                     />
                 </div>
             )}

@@ -124,7 +124,7 @@ function CustomListPageContent() {
                 showAddButton={true}
                 addYetki="SANCTION:LIST_UPDATE"
                 onAddClick={() => setIsAddModalOpen(true)}
-                addButtonText="Yeni Kayıt Ekle"
+                addButtonText="Yeni Kayıt"
             />
 
             <DataTable
@@ -205,7 +205,8 @@ function CustomListPageContent() {
                 <Modal
                     isOpen={isAddModalOpen}
                     onClose={() => setIsAddModalOpen(false)}
-                    title="Yeni Dahili Yasaklı Kaydı Ekle"
+                    title="Yeni Kayıt"
+                altBaslik={'Kurum içi yasaklı listesi'}
                     size="md"
                     footer={<ModalFooter onCancel={() => setIsAddModalOpen(false)} onSubmit={handleAddRecord} submitText="Listeye Ekle" />}
                 >

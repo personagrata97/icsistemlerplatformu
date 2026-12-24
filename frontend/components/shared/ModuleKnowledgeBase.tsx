@@ -234,7 +234,7 @@ export default function ModuleKnowledgeBase({
                 onRefresh={() => loadDocuments(false)}
                 showAddButton={canManageDocs}
                 onAddClick={handleUploadClick}
-                addButtonText="Doküman Ekle"
+                addButtonText="Yeni Doküman"
                 filters={
                     <DataFilterPanel
                         data={documents}
@@ -414,7 +414,7 @@ export default function ModuleKnowledgeBase({
                     setPendingDocFile(null);
                     setPendingDocTitle('');
                 }}
-                title="Bilgi Bankası Dokümanı Yükle"
+                title="Yeni Doküman"
                 size="md"
                 footer={<ModalFooter onCancel={() => {
                                 setShowUploadModal(false);

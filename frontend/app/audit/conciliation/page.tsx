@@ -243,7 +243,8 @@ function ConciliationPageContent() {
                 <Modal
                     isOpen={!!selectedObjection}
                     onClose={() => setSelectedObjection(null)}
-                    title={`Bulgu İtirazı Değerlendirme - ${selectedObjection.id}`}
+                    title="İtiraz Değerlendirmesi"
+                altBaslik={selectedObjection.finding?.title}
                     size="lg"
                     footer={
                         ['BEKLEMEDE', 'INCELEMEDE'].includes(selectedObjection.durum) ? (

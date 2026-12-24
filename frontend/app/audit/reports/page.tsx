@@ -215,11 +215,11 @@ function ReportsPageContent() {
                 onRefresh={loadData}
                 showAddButton={true}
                 onAddClick={() => setIsGenerateModalOpen(true)}
-                addButtonText="Yeni Rapor Oluştur"
+                addButtonText="Yeni Rapor"
                 rightActions={
                     <div className="flex gap-2">
                         <Button variant="secondary" leftIcon={<Layers size={18} />} onClick={() => setIsPartialModalOpen(true)}>
-                            Kısmi Nüsha Dağıtımı
+                            Kısmi Nüsha
                         </Button>
                         <Button variant="secondary" leftIcon={<FileBarChart size={18} />} onClick={() => {
                             setIsGenerateModalOpen(true);

@@ -35,7 +35,7 @@ const AuditFindingsTab: React.FC<AuditFindingsTabProps> = ({
                 rightContent={
                     canAddFinding ? (
                         <Button size="sm" onClick={onAddFinding} className="gap-2">
-                            <Plus size={16} /> Yeni Bulgu Ekle
+                            <Plus size={16} /> Yeni Bulgu
                         </Button>
                     ) : null
                 }

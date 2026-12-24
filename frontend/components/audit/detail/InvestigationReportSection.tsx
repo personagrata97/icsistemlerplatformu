@@ -227,7 +227,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                             className="gap-1.5 shadow-sm text-xs font-semibold"
                             leftIcon={isLocked ? <Lock size={14} /> : <Save size={14} />}
                         >
-                            {isLocked ? 'Mühürlendi (Salt Okunur)' : (isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet')}
+                            {isLocked ? 'Mühürlendi (Salt Okunur)' : (isSaving ? 'Kaydediliyor...' : 'Kaydet')}
                         </Button>
                     </div>
                 }
@@ -502,7 +502,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                     className="gap-2 px-8 py-3 text-sm font-bold shadow-lg shadow-rose-500/20 bg-rose-600 hover:bg-rose-700 border-none rounded-xl"
                                 >
                                     <Printer size={18} />
-                                    PDF Raporu Üret & Yazdır
+                                    PDF İndir
                                 </Button>
                             </div>
                         </div>

@@ -1055,7 +1055,7 @@ function QualityAssurancePageContent() {
             {/* ==================== MODALS ==================== */}
 
             {/* Metrik Modal */}
-            <Modal isOpen={showMetricModal} onClose={() => setShowMetricModal(false)} title={editingMetric ? 'Metrik Güncelle' : 'Yeni Metrik Ekle'}
+            <Modal isOpen={showMetricModal} onClose={() => setShowMetricModal(false)} title={editingMetric ? 'Metriği Düzenle' : 'Yeni Metrik'}
                 footer={<ModalFooter onCancel={() => setShowMetricModal(false)} onSubmit={handleSaveMetric} submitText="Kaydet" />}>
                 <div className="space-y-4">
                     <FormInput label="Metrik Adı" type="text" value={metricForm.name} onChange={e => setMetricForm({ ...metricForm, name: e.target.value })} placeholder="Örn: Denetim Planına Uyum" />
@@ -1071,7 +1071,7 @@ function QualityAssurancePageContent() {
             </Modal>
 
             {/* Değerlendirme Modal */}
-            <Modal isOpen={showAssessmentModal} onClose={() => setShowAssessmentModal(false)} title={editingAssessment ? 'Değerlendirme Güncelle' : 'Yeni Değerlendirme Ekle'}
+            <Modal isOpen={showAssessmentModal} onClose={() => setShowAssessmentModal(false)} title={editingAssessment ? 'Değerlendirmeyi Düzenle' : 'Yeni Değerlendirme'}
                 footer={<ModalFooter onCancel={() => setShowAssessmentModal(false)} onSubmit={handleSaveAssessment} submitText="Kaydet" />}>
                 <div className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1104,7 +1104,7 @@ function QualityAssurancePageContent() {
             </Modal>
 
             {/* Aksiyon Modal */}
-            <Modal isOpen={showActionModal} onClose={() => setShowActionModal(false)} title={editingAction ? 'Aksiyon Güncelle' : 'Yeni İyileştirme Aksiyonu'}
+            <Modal isOpen={showActionModal} onClose={() => setShowActionModal(false)} title={editingAction ? 'Aksiyonu Düzenle' : 'Yeni İyileştirme Aksiyonu'}
                 footer={<ModalFooter onCancel={() => setShowActionModal(false)} onSubmit={handleSaveAction} submitText="Kaydet" />}>
                 <div className="space-y-4">
                     <FormInput label="Aksiyon Başlığı" type="text" value={actionForm.title} onChange={e => setActionForm({ ...actionForm, title: e.target.value })} placeholder="Örn: Denetim prosedürlerini güncelle" />

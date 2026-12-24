@@ -264,10 +264,10 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
                     canManageTimesheet ? (
                         <div className="flex gap-2">
                             <Button size="sm" variant="secondary" onClick={handleAddEntry} leftIcon={<Plus size={15} />}>
-                                Yeni Efor Ekle
+                                Yeni Efor Kaydı
                             </Button>
                             <Button size="sm" variant="primary" onClick={handleSave} isLoading={saving} leftIcon={<Save size={15} />}>
-                                Değişiklikleri Kaydet
+                                Kaydet
                             </Button>
                         </div>
                     ) : undefined

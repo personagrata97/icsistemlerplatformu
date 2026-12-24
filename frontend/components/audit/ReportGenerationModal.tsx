@@ -77,7 +77,7 @@ export default function ReportGenerationModal({ isOpen, onClose, onGenerate }: R
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Yeni Denetim Raporu Oluştur"
+            title="Yeni Rapor"
             footer={<ModalFooter onCancel={onClose} submitText="Rapor Oluştur" onSubmit={handleSubmit} loading={loading} />}
             size="md"
         >

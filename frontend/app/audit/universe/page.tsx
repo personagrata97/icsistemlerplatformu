@@ -266,12 +266,12 @@ const TreeNode = ({ node, units, level, canManage, onEdit, onDelete, onViewRCM, 
 
                 {canManage && (
                     <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                        <Tooltip content="Birim Ekle">
+                        <Tooltip content="Yeni Birim">
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                aria-label="Birim Ekle"
+                                aria-label="Yeni Birim"
                                 onClick={onAdd}
                                 className="h-7 w-7 !p-0 text-emerald-600 hover:bg-emerald-50"
                             >
@@ -936,7 +936,7 @@ function AuditUniversePageContent() {
                 onExportClick={handleExport}
                 showAddButton={canManage}
                 onAddClick={handleOpenAddModal}
-                addButtonText="Yeni Birim Ekle"
+                addButtonText="Yeni Birim"
                 rightActions={
                     <Button
                         variant="secondary"
@@ -1470,7 +1470,7 @@ function AuditUniversePageContent() {
             <Modal
                 isOpen={showAddModal}
                 onClose={handleCloseModal}
-                title={editingUnit ? 'Birimi Düzenle' : 'Yeni Birim Ekle'}
+                title={editingUnit ? 'Birimi Düzenle' : 'Yeni Birim'}
                 size="2xl"
                 footer={<ModalFooter onCancel={handleCloseModal} submitType="submit" submitForm="unit-form" submitText="Kaydet" loading={saving} />}
             >

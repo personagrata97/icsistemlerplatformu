@@ -274,7 +274,7 @@ function ControlInventoryPageContent() {
                             6361 SK TFŞ Kontrol Kütüphanesi Yükle
                         </Button>
                         <Button yetki="CONTROL:CREATE" variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsAddModalOpen(true)}>
-                            Yeni Kontrol Tanımla
+                            Yeni Kontrol
                         </Button>
                     </div>
                 }
@@ -361,11 +361,11 @@ function ControlInventoryPageContent() {
                 />
             )}
 
-            {/* Modal: Yeni Kontrol Tanımla */}
+            {/* Modal: Yeni Kontrol */}
             <Modal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
-                title="Yeni Kontrol Tanımı Ekle"
+                title="Yeni Kontrol"
                 size="lg"
                 footer={
                     <ModalFooter
@@ -452,7 +452,8 @@ function ControlInventoryPageContent() {
             <Modal
                 isOpen={!!cosoModalTarget}
                 onClose={() => setCosoModalTarget(null)}
-                title={`COSO 2013 & KCI / RCSA Profili — ${cosoModalTarget?.kod || ''}`}
+                title="Kontrol Profilini Düzenle"
+                altBaslik={cosoModalTarget?.kod}
                 size="lg"
                 footer={
                     <ModalFooter

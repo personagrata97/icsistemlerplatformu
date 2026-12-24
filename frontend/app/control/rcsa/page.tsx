@@ -411,7 +411,7 @@ function ControlRCSAPageContent() {
             <Modal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
-                title="Yeni Birim Öz Değerlendirme (RCSA) Kaydı"
+                title="Yeni Öz Değerlendirme"
                 size="lg"
                 footer={
                     <ModalFooter
@@ -481,7 +481,7 @@ function ControlRCSAPageContent() {
             <Modal
                 isOpen={!!verifyTarget}
                 onClose={() => setVerifyTarget(null)}
-                title="İç Kontrol Doğrulama Kararı"
+                title="Öz Değerlendirme Doğrulaması"
                 size="md"
                 footer={
                     verifyTarget ? (
@@ -489,7 +489,7 @@ function ControlRCSAPageContent() {
                             {verifyTarget.verificationResult !== 'Onaylandı' ? (
                                 <>
                                     <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="danger" leftIcon={<XCircle size={14} />} disabled={submitting} onClick={() => handleVerify('Reddedildi')}>Reddet</Button>
-                                    <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="secondary" leftIcon={<RotateCcw size={14} />} disabled={submitting} onClick={() => handleVerify('Revize İste')}>Revize İste</Button>
+                                    <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="secondary" leftIcon={<RotateCcw size={14} />} disabled={submitting} onClick={() => handleVerify('Revize İste')}>Revizyon İste</Button>
                                     <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="primary" leftIcon={<CheckCircle2 size={14} />} disabled={submitting} onClick={() => handleVerify('Onaylandı')}>Onayla</Button>
                                 </>
                             ) : (

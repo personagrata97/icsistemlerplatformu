@@ -61,7 +61,8 @@ const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onSave, initia
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={initialData ? (isViewMode ? 'İzin ve Görevlendirme Detayı' : 'İzin / Geçici Görevlendirme Düzenle') : 'Yeni İzin veya Geçici Görevlendirme Ekle'}
+            title={initialData ? (isViewMode ? 'İzin Detayı' : 'İzni Düzenle') : 'Yeni İzin'}
+                altBaslik={'İzin ve geçici görevlendirme'}
             size="2xl"
             footer={isViewMode
                 ? <ModalFooter onCancel={onClose} />

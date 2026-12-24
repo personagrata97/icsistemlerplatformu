@@ -68,7 +68,7 @@ export default function ResumeReasonModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Özgeçmiş Oluşturma Nedeni"
+            title="Özgeçmiş Oluştur"
             size="md"
             footer={<ModalFooter onCancel={onClose} onSubmit={() => handleSubmit()} submitText="Özgeçmişi Hazırla" />}
         >

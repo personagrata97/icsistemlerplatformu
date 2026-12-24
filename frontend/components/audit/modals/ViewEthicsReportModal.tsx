@@ -322,26 +322,13 @@ export default function ViewEthicsReportModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={
-                <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                        <div className="p-2 bg-primary/10 text-primary rounded-xl shadow-sm">
-                            <MessageSquare size={20} />
-                        </div>
-                        <span className="text-xl font-bold text-gray-800">
-                            {{
+            title="Bildirim Detayı"
+                altBaslik={[({
  'Cikar': 'Çıkar Çatışması',
  'Soruşturma': 'Soruşturma',
  'Inceleme': 'İnceleme',
  'Diger': 'Diğer'
-                            }[report.type] || report.type}
-                        </span>
-                    </div>
-                    {report.recordNo && (
-                        <span className="text-xs text-gray-400 tabular-nums pl-11">Kayıt No: {report.recordNo}</span>
-                    )}
-                </div>
-            }
+                            } as Record<string, string>)[report.type] || report.type, report.recordNo && `Kayıt No: ${report.recordNo}`].filter(Boolean).join(' · ')}
             size="xl"
             footer={
                 activeTab === 'close' ? (

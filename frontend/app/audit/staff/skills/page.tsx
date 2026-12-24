@@ -5,7 +5,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 
 import React, { useState, useEffect } from 'react';
 import { auditApi, AuditStaff } from '@/lib/audit-api';
-import { Edit2, Lock, TrendingUp, History } from 'lucide-react';
+import { Lock, TrendingUp } from 'lucide-react';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
 import LoadingState from '@/components/ui/LoadingState';
@@ -546,12 +546,8 @@ function SkillsMatrixPageContent() {
             <Modal
                 isOpen={!!selectedStaff}
                 onClose={() => setSelectedStaff(null)}
-                title={
-                    <div className="flex items-center gap-2">
-                        <Edit2 className="text-indigo-500" size={22} />
-                        <span>{selectedStaff?.name || ''} - Yetkinlik {canEditStaff ? 'Profilini Düzenle' : 'Profili'}</span>
-                    </div>
-                }
+                title={canEditStaff ? 'Yetkinlik Profilini Düzenle' : 'Yetkinlik Profili'}
+                altBaslik={selectedStaff?.name}
                 size="lg"
                 footer={
                     <ModalFooter
@@ -644,17 +640,8 @@ function SkillsMatrixPageContent() {
             <Modal
                 isOpen={historyModalOpen}
                 onClose={() => { setHistoryModalOpen(false); setHistoryStaff(null); }}
-                title={
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 border border-indigo-100">
-                            <History size={20} />
-                        </div>
-                        <div>
-                            <div className="font-bold text-gray-900">Yetkinlik Güncelleme Tarihçesi</div>
-                            <div className="text-sm font-medium text-gray-500 mt-0.5">{historyStaff?.name}</div>
-                        </div>
-                    </div>
-                }
+                title="Yetkinlik Geçmişi"
+                altBaslik={historyStaff?.name}
                 size="lg"
                 footer={
                     <ModalFooter

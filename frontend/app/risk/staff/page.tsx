@@ -260,7 +260,7 @@ function RiskStaffPageContent() {
                 rightActions={
                     isManager ? (
                         <Button variant="primary" leftIcon={<UserPlus size={16} />} onClick={handleOpenAdd}>
-                            Yeni Personel Ekle
+                            Yeni Personel
                         </Button>
                     ) : undefined
                 }
@@ -311,7 +311,8 @@ function RiskStaffPageContent() {
             <Modal
                 isOpen={!!detailStaff}
                 onClose={() => setDetailStaff(null)}
-                title={detailStaff ? `Personel Detayı - ${detailStaff.displayName}` : ''}
+                title="Personel Detayı"
+                altBaslik={detailStaff?.displayName}
                 size="md"
                 footer={<ModalFooter onCancel={() => setDetailStaff(null)} />}
             >
@@ -333,7 +334,7 @@ function RiskStaffPageContent() {
             <Modal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
-                title={isEditing ? 'Personel Bilgilerini Düzenle' : 'Yeni Risk Yönetimi Personeli'}
+                title={isEditing ? 'Personeli Düzenle' : 'Yeni Personel'}
                 size="lg"
                 footer={
                     <ModalFooter

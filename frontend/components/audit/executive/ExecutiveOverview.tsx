@@ -34,7 +34,7 @@ const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                     widgetType="findings"
                     infoTooltip="Sisteme yakın zamanda işlenmiş olan güncel bulguları içerir."
                     actionHref="/audit/findings" 
-                    actionLabel="Tüm Bulguları Görüntüle"
+                    actionLabel="Tümünü Gör"
                 >
                     {!stats?.recentFindings || stats.recentFindings.length === 0 ? (
                         <div className="flex-1 flex items-center justify-center py-8 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
@@ -63,7 +63,7 @@ const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                     widgetType="audits"
                     infoTooltip="Durumu 'Devam Ediyor' olan denetimlerin anlık özet listesidir."
                     actionHref="/audit/audits?status=Devam%20Ediyor" 
-                    actionLabel="Tüm Denetimleri Görüntüle"
+                    actionLabel="Tümünü Gör"
                 >
                     {!stats?.recentAudits || stats.recentAudits.length === 0 ? (
                         <div className="flex-1 flex items-center justify-center py-8 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">

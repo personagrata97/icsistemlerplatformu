@@ -64,7 +64,7 @@ export function PortalEvidenceModal({ kayit, onClose, onSaved }: Props) {
     const [aksiyonId, setAksiyonId] = useState(aksiyonlar.length === 1 ? aksiyonlar[0].id ?? '' : '');
     return (
         <Modal
-            isOpen onClose={onClose} title="Belge Ekle" isBusy={bekliyor}
+            isOpen onClose={onClose} title="Kanıt Ekle" isBusy={bekliyor}
             footer={<ModalFooter onCancel={onClose} submitText="Ekle" loading={bekliyor} disabled={!dosya || (aksiyonlar.length > 0 && !aksiyonId)}
                 onSubmit={() => dosya && gonder(() => portalApi.addEvidence(kayit.kaynak, kayit.id, dosya, aciklama, aksiyonId || undefined), 'Belge eklendi.')} />}
         >

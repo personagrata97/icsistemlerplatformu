@@ -11,7 +11,10 @@ const ODAKLANABILIR = 'a[href], button:not(:disabled), input:not(:disabled):not(
 interface ModalProps {
     isOpen: boolean;
     onClose: () => void;
-    title: React.ReactNode;
+    /** Pencerenin ne olduğu: "Yeni Bulgu", "Bulguyu Düzenle", "Bulgu Detayı". Süs simgesi konmaz. */
+    title: string;
+    /** Hangi kayıt olduğu: ad, kod ya da kısa açıklama. */
+    altBaslik?: React.ReactNode;
     children: React.ReactNode;
     footer?: React.ReactNode;
     size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full';
@@ -26,6 +29,7 @@ export default function Modal({
     isOpen,
     onClose,
     title,
+    altBaslik,
     children,
     footer,
     size = 'md',
@@ -134,9 +138,10 @@ export default function Modal({
             >
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
-                    <h3 id={`${kimlik}-baslik`} className="text-xl font-bold text-gray-800 truncate pr-4">
-                        {title}
-                    </h3>
+                    <div className="min-w-0 pr-4">
+                        <h3 id={`${kimlik}-baslik`} className="text-xl font-bold text-gray-800 truncate">{title}</h3>
+                        {altBaslik && <div className="text-sm text-gray-500 mt-0.5 break-words">{altBaslik}</div>}
+                    </div>
                     {!hideCloseButton && (
                         <Tooltip content={canDismiss ? (isBusy ? 'Arka Plana Al' : 'Kapat') : 'İşlem devam ediyor'} position="top">
                             <button

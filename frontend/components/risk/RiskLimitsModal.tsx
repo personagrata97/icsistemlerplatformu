@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ShieldAlert, X, Info, Check } from 'lucide-react';
+import { X, Info, Check } from 'lucide-react';
 import FormInput from '@/components/ui/FormInput';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
@@ -93,17 +93,7 @@ export default function RiskLimitsModal({ isOpen, onClose, onSuccess }: RiskLimi
             isOpen={isOpen}
             onClose={onClose}
             size="xl"
-            title={
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-amber-100 text-amber-600 rounded-lg">
-                        <ShieldAlert className="w-5 h-5" />
-                    </div>
-                    <div>
-                        <h2 className="text-lg font-bold text-gray-900">Risk İştahı ve Limit Yönetimi</h2>
-                        <p className="text-xs text-gray-500 font-normal">Şirket içi risk limit eşik değerleri düzenleme paneli</p>
-                    </div>
-                </div>
-            }
+            title="Risk Limitleri"
             footer={<ModalFooter onCancel={onClose} />}
         >
             <div className="space-y-4">

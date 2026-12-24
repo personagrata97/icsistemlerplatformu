@@ -159,7 +159,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                 rightElement={
                     canManageTeam ? (
                         <Button size="sm" onClick={() => { setErrorMsg(null); setShowAddModal(true); }} leftIcon={<Plus size={15} />}>
-                            Ekip Üyesi Ata
+                            Ekip Üyesi Ekle
                         </Button>
                     ) : undefined
                 }
@@ -248,11 +248,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
             <Modal
                 isOpen={showAddModal}
                 onClose={() => setShowAddModal(false)}
-                title={
-                    <span className="flex items-center gap-2 text-base font-bold text-slate-800">
-                        <Users size={18} className="text-primary" /> Denetime Ekip Üyesi Ekle
-                    </span>
-                }
+                title="Ekip Üyesi Ekle"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowAddModal(false)} onSubmit={handleAddMember} submitText="Ekibe Ekle" loading={isSubmitting} />}
             >
@@ -303,11 +299,8 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
             <Modal
                 isOpen={!!editingMember}
                 onClose={() => setEditingMember(null)}
-                title={
-                    <span className="text-base font-bold text-slate-800">
-                        Ekip Üyesi Düzenle: {editingMember?.user?.displayName || editingMember?.name}
-                    </span>
-                }
+                title="Ekip Üyesini Düzenle"
+                altBaslik={editingMember?.user?.displayName || editingMember?.name}
                 size="md"
                 footer={<ModalFooter onCancel={() => setEditingMember(null)} onSubmit={handleUpdateMember} submitText="Kaydet" disabled={isSubmitting} />}
             >

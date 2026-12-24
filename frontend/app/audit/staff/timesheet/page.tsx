@@ -271,12 +271,8 @@ function TimesheetPageContent() {
             <Modal
                 isOpen={modalOpen}
                 onClose={() => setModalOpen(false)}
-                title={
-                    <div className="flex items-center gap-2">
-                        <Clock className="text-indigo-500" size={22} />
-                        <span>{selectedStaff?.name || ''} - Çizelge Detayı</span>
-                    </div>
-                }
+                title="Zaman Çizelgesi Detayı"
+                altBaslik={selectedStaff?.name}
                 size="md"
                 footer={<ModalFooter onCancel={() => setModalOpen(false)} />}
             >

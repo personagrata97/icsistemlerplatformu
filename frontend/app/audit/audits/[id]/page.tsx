@@ -1388,7 +1388,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             <Modal
                 isOpen={showAttachmentModal}
                 onClose={() => setShowAttachmentModal(false)}
-                title="Yeni Ek Ekle"
+                title="Yeni Ek"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowAttachmentModal(false)} onSubmit={() => handleAddAttachment()} submitText="Yükle" disabled={!newAttachment.file} />}
             >
@@ -1425,7 +1425,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             <Modal
                 isOpen={showReportAttachmentModal}
                 onClose={() => setShowReportAttachmentModal(false)}
-                title="Yeni Rapor Eki Ekle"
+                title="Yeni Rapor Eki"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowReportAttachmentModal(false)} onSubmit={() => handleAddReportAttachment()} submitText="Yükle" disabled={!newReportAttachment.file} />}
             >
@@ -1544,7 +1544,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     setPendingStatusReturn(null);
                     setStatusJustificationInput('');
                 }}
-                title="Aşama İade / Revizyon Gerekçesi"
+                title="Revizyona İade Et"
                 size="md"
                 footer={<ModalFooter onCancel={() => {
                                 setPendingStatusReturn(null);

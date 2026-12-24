@@ -202,7 +202,7 @@ export default function CommunicationTimeline({
                         size="sm"
                         leftIcon={<Calendar size={15} />}
                     >
-                        Toplantı Ekle
+                        Yeni Toplantı
                     </Button>
                     <Button
                         type="button"
@@ -211,7 +211,7 @@ export default function CommunicationTimeline({
                         size="sm"
                         leftIcon={<Mail size={15} />}
                     >
-                        Resmi Yazı / Mail
+                        Yeni Resmî Yazı
                     </Button>
                 </div>
             }

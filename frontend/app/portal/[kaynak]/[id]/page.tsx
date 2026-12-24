@@ -154,7 +154,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                 <SectionCard
                     title="Belgeler"
                     icon={<Upload />}
-                    actions={islemler.kanitYukle && <Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} onClick={() => setPencere('belge')}>Belge Ekle</Button>}
+                    actions={islemler.kanitYukle && <Button size="sm" variant="secondary" leftIcon={<Plus size={14} />} onClick={() => setPencere('belge')}>Kanıt Ekle</Button>}
                 >
                     {kayit.kanitlar.length === 0 && <p className="text-sm text-slate-500">Henüz belge eklenmedi.</p>}
                     <ul className="divide-y divide-slate-100">

@@ -218,7 +218,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
             <Modal
                 isOpen={showAddModal}
                 onClose={() => setShowAddModal(false)}
-                title="Yeni Kanıt"
+                title="Kanıt Ekle"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowAddModal(false)} onSubmit={handleAttachEvidence} submitText="Kaydet" loading={isSubmitting} disabled={!dosya} />}
             >
@@ -288,7 +288,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
             <Modal
                 isOpen={showLinkDocModal}
                 onClose={() => setShowLinkDocModal(false)}
-                title="Şirket Dokümanı ve Mevzuat Atfı Ekle"
+                title="Doküman Atfı Ekle"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowLinkDocModal(false)} onSubmit={handleLinkDoc} submitText="Atıf Ekle" loading={isSubmitting} />}
             >

@@ -16,7 +16,6 @@ import { useAuth } from '@/context/AuthContext';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
 import CodeBadge from '@/components/ui/CodeBadge';
-import StatusBadge from '@/components/ui/StatusBadge';
 import { useAuditTitle } from '@/context/AuditTitleContext';
 import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
@@ -551,16 +550,8 @@ function TrashPageContent() {
                 onClose={() => setShowViewModal(false)}
                 size="lg"
                 footer={<ModalFooter onCancel={() => setShowViewModal(false)} />}
-                title={
-                    selectedItem && (
-                        <div>
-                            <h3 className="text-xl font-bold text-gray-800">{selectedItem.title}</h3>
-                            <div className="flex gap-2 mt-1">
-                                <StatusBadge type="status" value={selectedItem.typeLabel || selectedItem.sourceType} size="sm" />
-                            </div>
-                        </div>
-                    )
-                }
+                title="Silinen Kayıt Detayı"
+                altBaslik={selectedItem?.title}
             >
                 {selectedItem && (
                     <div className="space-y-6">

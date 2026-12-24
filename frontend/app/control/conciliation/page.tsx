@@ -452,12 +452,8 @@ function ControlConciliationPageContent() {
                 <Modal
                     isOpen={showDetailModal}
                     onClose={() => setShowDetailModal(false)}
-                    title={
-                        <div className="flex items-center gap-3">
-                            <CodeBadge code={selectedDeficiency.code || selectedDeficiency.id} />
-                            <span className="font-bold text-slate-800">{selectedDeficiency.title}</span>
-                        </div>
-                    }
+                    title="Kontrol Eksikliği Detayı"
+                altBaslik={`${selectedDeficiency.code || selectedDeficiency.id} · ${selectedDeficiency.title}`}
                     size="lg"
                     footer={
                         <ModalFooter onCancel={() => setShowDetailModal(false)}>
@@ -481,7 +477,7 @@ function ControlConciliationPageContent() {
 
                             {duzenleyebilir && selectedDeficiency.status !== 'Kapalı' && (
                                 <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                    Kanıt Yükle
+                                    Kanıt Ekle
                                 </Button>
                             )}
                         </ModalFooter>
@@ -581,7 +577,7 @@ function ControlConciliationPageContent() {
                 <Modal
                     isOpen={showDecisionModal}
                     onClose={() => setShowDecisionModal(false)}
-                    title="İç Kontrol Mutabakat Kararı"
+                    title="Mutabakat Kararı"
                     size="md"
                     footer={
                         <ModalFooter
@@ -621,7 +617,7 @@ function ControlConciliationPageContent() {
                 <Modal
                     isOpen={showUploadModal}
                     onClose={() => setShowUploadModal(false)}
-                    title="Aksiyon / Test Kanıtı Yükle"
+                    title="Kanıt Ekle"
                     size="md"
                     footer={
                         <ModalFooter
@@ -667,7 +663,7 @@ function ControlConciliationPageContent() {
                 <Modal
                     isOpen={showApprovalModal}
                     onClose={() => setShowApprovalModal(false)}
-                    title="Kanıt Değerlendirme Kararı"
+                    title="Kanıt Değerlendirmesi"
                     size="md"
                     footer={
                         <ModalFooter

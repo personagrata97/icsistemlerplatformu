@@ -382,7 +382,7 @@ function AuditPlanPageContent() {
                 }}
                 showAddButton={canManage}
                 onAddClick={() => setShowAddModal(true)}
-                addButtonText={hasAnnualPlan ? 'Revizyon Ekle' : 'Yıllık Plan Oluştur'}
+                addButtonText={hasAnnualPlan ? 'Yeni Plan Revizyonu' : 'Yeni Yıllık Plan'}
                 filters={
                     <DataFilterPanel
                         data={plans}
@@ -419,7 +419,7 @@ function AuditPlanPageContent() {
                     <div className="flex items-center gap-2">
                         <Link href="/audit/plan/multi-year">
                             <Button variant="secondary" leftIcon={<PieChart size={18} />}>
-                                Çok Yıllı Plan
+                                Çok Yıllık Plan
                             </Button>
                         </Link>
                     </div>
@@ -533,12 +533,7 @@ function AuditPlanPageContent() {
             <Modal
                 isOpen={showAddModal}
                 onClose={resetForm}
-                title={
-                    <div className="flex items-center gap-2">
-                        <Calendar size={20} className="text-gray-500" />
-                        <span>{editingPlan ? 'Planı Düzenle' : (hasAnnualPlan ? 'Revizyon Ekle' : 'Yıllık Plan Oluştur')}</span>
-                    </div>
-                }
+                title={editingPlan ? 'Planı Düzenle' : hasAnnualPlan ? 'Yeni Plan Revizyonu' : 'Yeni Yıllık Plan'}
                 size="2xl"
                 footer={<ModalFooter onCancel={resetForm} submitType="submit" submitForm="plan-form" submitText="Kaydet" loading={loading} />}
             >
@@ -600,7 +595,7 @@ function AuditPlanPageContent() {
             <Modal
                 isOpen={!!uploadPlanId}
                 onClose={() => { if (!uploading) setUploadPlanId(null); }}
-                title="Onaylı Plan Belgesi Yükle"
+                title="Onaylı Plan Belgesi"
                 size="md"
                 footer={<ModalFooter onCancel={() => setUploadPlanId(null)} />}
             >

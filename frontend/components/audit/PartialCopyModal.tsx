@@ -103,7 +103,7 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Kısmi Nüsha ve Rapor Dağıtım Sihirbazı"
+            title="Kısmi Rapor Nüshası"
             size="md"
             footer={<ModalFooter onCancel={onClose} onSubmit={handleGenerate} submitText="Nüsha Oluştur ve İndir" loading={loading} />}
         >

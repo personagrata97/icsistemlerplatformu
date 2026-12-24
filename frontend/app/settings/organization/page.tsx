@@ -288,7 +288,7 @@ function OrganizationSettingsPageContent() {
                 actions={
                     <div className="flex items-center gap-3">
                         <Button onClick={handleCreateRoot} variant="primary" leftIcon={<Plus size={18} />}>
-                            Ana Birim Ekle
+                            Yeni Ana Birim
                         </Button>
                     </div>
                 }
@@ -323,7 +323,7 @@ function OrganizationSettingsPageContent() {
             <Modal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
-                title={modalMode === 'create' ? (parentNodeId ? 'Alt Birim Ekle' : 'Ana Birim Ekle') : 'Birim Düzenle'}
+                title={modalMode === 'create' ? (parentNodeId ? 'Yeni Alt Birim' : 'Yeni Ana Birim') : 'Birimi Düzenle'}
                 footer={
                     <ModalFooter
                         onCancel={() => setIsModalOpen(false)}

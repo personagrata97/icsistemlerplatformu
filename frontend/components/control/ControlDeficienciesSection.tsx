@@ -180,7 +180,8 @@ export default function ControlDeficienciesSection() {
                 <Modal
                     isOpen={!!selectedDeficiency}
                     onClose={() => setSelectedDeficiency(null)}
-                    title={`Kontrol Eksikliği Detayı - ${selectedDeficiency.code || selectedDeficiency.id}`}
+                    title="Kontrol Eksikliği Detayı"
+                altBaslik={selectedDeficiency.code || selectedDeficiency.id}
                     size="lg"
                     footer={
                         <ModalFooter onCancel={() => setSelectedDeficiency(null)} submitYetki="CONTROL:DEFICIENCY_DECIDE" submitText="Eksikliği Kapat" onSubmit={() => handleUpdateStatus('Kapalı')} loading={submitting}>

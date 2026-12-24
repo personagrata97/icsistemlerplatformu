@@ -36,7 +36,7 @@ export default function EducationModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={isEditing ? "Eğitim Düzenle" : "Eğitim Ekle"}
+            title={isEditing ? 'Öğrenimi Düzenle' : 'Yeni Öğrenim'}
             size="md"
             footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="education-form" submitText="Kaydet" loading={loading} />}
         >

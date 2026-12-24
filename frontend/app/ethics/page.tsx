@@ -35,14 +35,7 @@ const AnonymousModal = ({ isOpen, onConfirm, onCancel }: { isOpen: boolean, onCo
             isOpen={isOpen}
             onClose={onCancel}
             hideCloseButton
-            title={
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-orange-50 rounded-xl flex items-center justify-center text-orange-500">
-                        <AlertTriangle size={20} />
-                    </div>
-                    <span>Anonim Bildirim</span>
-                </div>
-            }
+            title="Anonim Bildirim"
             footer={<ModalFooter onCancel={onCancel} onSubmit={onConfirm} submitText="Onayla ve Devam Et" />}
         >
             <div className="p-2 font-poppins">
@@ -313,7 +306,7 @@ export default function PublicEthicsPortalPage() {
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <Button type="button" onClick={startNewReport} variant="primary" size="md" className="w-full">
-                                Yeni Bildirim Yap
+                                Yeni Bildirim
                             </Button>
                             <Button type="button" onClick={returnToLanding} variant="secondary" size="md" className="w-full">
                                 Ana Ekrana Dön
@@ -775,7 +768,7 @@ export default function PublicEthicsPortalPage() {
                 <Modal
                     isOpen={isChatUploadModalOpen}
                     onClose={() => setIsChatUploadModalOpen(false)}
-                    title="Kanıt / Belge Ekle"
+                    title="Belge Ekle"
                     size="md"
                     footer={<ModalFooter onCancel={() => setIsChatUploadModalOpen(false)} onSubmit={() => setIsChatUploadModalOpen(false)} submitText="Seçimi Onayla" />}
                 >

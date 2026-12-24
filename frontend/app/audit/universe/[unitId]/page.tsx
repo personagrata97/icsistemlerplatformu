@@ -535,7 +535,7 @@ function UnitRcmPageContent() {
                             onClick={() => openProcessModal()}
                             leftIcon={<Plus size={22} />}
                         >
-                            Yeni Süreç Ekle
+                            Yeni Süreç
                         </Button>
                     </div>
                 )}
@@ -549,7 +549,7 @@ function UnitRcmPageContent() {
                         <p className="text-gray-500 mb-4">Henüz tanımlanmış bir süreç yok.</p>
                         {canManage && (
                             <Button onClick={() => openProcessModal()} leftIcon={<Plus size={20} />}>
-                                İlk Süreci Ekle
+                                Yeni Süreç
                             </Button>
                         )}
                     </div>
@@ -843,7 +843,7 @@ function UnitRcmPageContent() {
             <Modal
                 isOpen={showControlModal}
                 onClose={() => setShowControlModal(false)}
-                title={isEditing ? 'Kontrol Kartını Düzenle' : 'Yeni Kontrol Kartı'}
+                title={isEditing ? 'Kontrolü Düzenle' : 'Yeni Kontrol'}
                 size="lg"
                 footer={<ModalFooter onCancel={() => setShowControlModal(false)} onSubmit={handleSaveControl} submitText="Kaydet" loading={saving} />}
             >
@@ -944,7 +944,8 @@ function UnitRcmPageContent() {
             <Modal
                 isOpen={showTemplateModal}
                 onClose={() => setShowTemplateModal(false)}
-                title="Şablondan Süreç & Risk & Kontrol Yükle"
+                title="Şablondan Yükle"
+                altBaslik={'Süreç, risk ve kontroller'}
                 size="lg"
                 footer={<ModalFooter onCancel={() => setShowTemplateModal(false)} />}
             >

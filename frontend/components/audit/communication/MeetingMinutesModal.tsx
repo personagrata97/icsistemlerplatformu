@@ -97,7 +97,7 @@ export default function MeetingMinutesModal({ isOpen, onClose, onSubmit, auditDe
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Saha Görevi Toplantısı / Tutanak"
+            title="Yeni Toplantı Tutanağı"
             size="lg"
             footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="meetingMinutesForm" submitText="Kaydet" loading={loading} />}
         >

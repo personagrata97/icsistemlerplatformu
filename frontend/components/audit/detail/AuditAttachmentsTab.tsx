@@ -143,7 +143,7 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
                 rightElement={
                     canEditOrDelete ? (
                         <Button size="sm" onClick={onAddAttachment} leftIcon={<Plus size={16}/>} variant="primary">
-                            {isReportTab ? 'Yeni Rapor Eki Ekle' : 'Yeni Çalışma Kâğıdı Ekle'}
+                            {isReportTab ? 'Yeni Rapor Eki' : 'Yeni Çalışma Kâğıdı'}
                         </Button>
                     ) : undefined
                 }

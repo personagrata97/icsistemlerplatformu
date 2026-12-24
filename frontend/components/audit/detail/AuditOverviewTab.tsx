@@ -134,7 +134,7 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
                         icon={Clock}
                         rightContent={
                             <ActionLink onClick={() => router.push('/audit/staff')} className="text-xs">
-                                Tüm Eforları Gör
+                                Tümünü Gör
                             </ActionLink>
                         }
                     />

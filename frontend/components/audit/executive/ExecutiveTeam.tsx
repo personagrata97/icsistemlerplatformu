@@ -455,7 +455,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     color="indigo"
                     infoTooltip="Önümüzdeki 30 gün içerisinde başlayacak onaylı izin planları."
                     actionHref="/audit/staff/calendar"
-                    actionLabel="Tüm İzinleri Gör"
+                    actionLabel="Tümünü Gör"
                 >
                     <div className="space-y-2">
                         {upcomingLeaves.length === 0 ? (
@@ -695,7 +695,8 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
             <Modal
                 isOpen={!!selectedStaffForTimeline}
                 onClose={() => setSelectedStaffForTimeline(null)}
-                title={selectedStaffForTimeline ? `${selectedStaffForTimeline.displayName || selectedStaffForTimeline.firstName} - Aktif Görev Takvimi` : 'Görev Takvimi'}
+                title="Görev Takvimi"
+                altBaslik={selectedStaffForTimeline?.displayName || selectedStaffForTimeline?.firstName}
                 size="xl"
                 footer={<ModalFooter onCancel={() => setSelectedStaffForTimeline(null)} />}
             >

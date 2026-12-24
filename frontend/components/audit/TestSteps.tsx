@@ -301,7 +301,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                         size="sm"
                         leftIcon={<Plus size={15} />}
                     >
-                        Test Adımı Ekle (RCM)
+                        Test Adımı Ekle
                     </Button>
                 }
             />
@@ -598,7 +598,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             <Modal
                 isOpen={showAddModal}
                 onClose={() => setShowAddModal(false)}
-                title="Test Adımı Ekle (RCM)"
+                title="Test Adımı Ekle"
                 size="lg"
                 footer={<ModalFooter onCancel={() => setShowAddModal(false)} onSubmit={handleAddSelectedControls} submitText={`Seçilenleri Ekle (${selectedControls.length})`} disabled={selectedControls.length === 0} />}
             >
@@ -689,7 +689,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             <Modal
                 isOpen={showReviewModal}
                 onClose={() => { setShowReviewModal(false); setReviewNote(''); setReviewTargetTest(null); }}
-                title="Test İnceleme - Gözetim "
+                title="Test İncelemesi"
                 size="lg"
                 footer={
                     <ModalFooter onCancel={() => { setShowReviewModal(false); setReviewNote(''); setReviewTargetTest(null); }} submitText="Onayla" onSubmit={() => { setReviewAction('approve'); handleSupervisorReview('approve'); }}>
@@ -736,7 +736,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
             <Modal
                 isOpen={showUnitWarning}
                 onClose={() => setShowUnitWarning(false)}
-                title="Eksik Bilgi Uyarısı"
+                title="Birim ya da Süreç Seçilmemiş"
                 size="sm"
                 footer={<ModalFooter onCancel={() => setShowUnitWarning(false)} />}
             >

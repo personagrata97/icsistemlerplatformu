@@ -291,7 +291,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                                                                 onClick={() => handleSaveItem(item.id)}
                                                                 leftIcon={<Save size={14} />}
                                                             >
-                                                                Maddeyi Kaydet
+                                                                Kaydet
                                                             </Button>
                                                         </div>
                                                     )}
@@ -384,7 +384,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
             <Modal
                 isOpen={showCreateModal}
                 onClose={() => setShowCreateModal(false)}
-                title="Şablondan Kalite Gözden Geçirmesi Başlat"
+                title="Yeni Gözden Geçirme"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowCreateModal(false)} onSubmit={handleStartFromChecklist} submitText="Gözden Geçirme Başlat" loading={isCreating} />}
             >
@@ -423,7 +423,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
             <Modal
                 isOpen={showCompleteModal}
                 onClose={() => setShowCompleteModal(false)}
-                title="Kalite Gözden Geçirmesini Tamamla"
+                title="Gözden Geçirmeyi Tamamla"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowCompleteModal(false)} onSubmit={handleCompleteReview} submitText="Tamamla" />}
             >

@@ -325,17 +325,14 @@ function RiskActionsContent() {
                 <Modal
                     isOpen={showDetailModal}
                     onClose={() => setShowDetailModal(false)}
-                    title={
-                        <div className="flex items-center gap-3">
-                            <span className="font-bold text-slate-800">{selectedAction.aksiyonTanimi}</span>
-                        </div>
-                    }
+                    title="Aksiyon Detayı"
+                altBaslik={selectedAction.aksiyonTanimi}
                     size="lg"
                     footer={
                         <ModalFooter onCancel={() => setShowDetailModal(false)}>
                             {duzenleyebilir && (
                                 <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                    Kanıt Yükle
+                                    Kanıt Ekle
                                 </Button>
                             )}
                         </ModalFooter>
@@ -390,7 +387,7 @@ function RiskActionsContent() {
                 <Modal
                     isOpen={showUploadModal}
                     onClose={() => setShowUploadModal(false)}
-                    title="Aksiyon Kanıt Belgesi Yükle"
+                    title="Kanıt Ekle"
                     size="md"
                     footer={
                         <ModalFooter
@@ -436,7 +433,7 @@ function RiskActionsContent() {
                 <Modal
                     isOpen={showApprovalModal}
                     onClose={() => setShowApprovalModal(false)}
-                    title="Kanıt Değerlendirme Kararı"
+                    title="Kanıt Değerlendirmesi"
                     size="md"
                     footer={
                         <ModalFooter

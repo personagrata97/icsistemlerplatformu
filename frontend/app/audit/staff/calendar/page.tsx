@@ -299,12 +299,8 @@ function CalendarPageContent() {
             <Modal
                 isOpen={calendarModalOpen}
                 onClose={() => setCalendarModalOpen(false)}
-                title={
-                    <div className="flex items-center gap-2">
-                        <Calendar className="text-emerald-500" size={22} />
-                        <span>{selectedStaffName} - Çalışma Takvimi</span>
-                    </div>
-                }
+                title="Çalışma Takvimi"
+                altBaslik={selectedStaffName}
                 size="md"
                 footer={<ModalFooter onCancel={() => setCalendarModalOpen(false)} />}
             >

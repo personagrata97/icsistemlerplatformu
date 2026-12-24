@@ -171,7 +171,7 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
             <Modal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
-                title={editingMeeting ? "Toplantıyı Düzenle" : "Yeni Toplantı Planla"}
+                title={editingMeeting ? 'Toplantıyı Düzenle' : 'Yeni Toplantı'}
                 size="md"
                 footer={
                     <ModalFooter

@@ -52,7 +52,7 @@ export default function BulkTrainingModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Toplu Eğitim Tanımla"
+            title="Yeni Toplu Eğitim"
             size="lg"
             footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="bulk-training-form" submitText="Kaydet" loading={loading} />}
         >

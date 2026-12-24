@@ -262,7 +262,7 @@ function RiskCockpitPageContent() {
                                     </Button>
                                     <Link href="/risk/liquidity">
                                         <Button variant="secondary" leftIcon={<BarChart3 size={16} />}>
-                                            Haftalık LYO & Veri Rehberi
+                                            Veri Rehberi
                                         </Button>
                                     </Link>
                                 </div>
@@ -300,7 +300,7 @@ function RiskCockpitPageContent() {
                     description="Öz Kaynak Yeterliliği (%3), Finansman Limiti (%200) ve Dış Mali Yükümlülük (%30) oranları geçici likidite yedeği üzerinden hesaplanmaktadır. Kurumsal doğruluk için gerçek bilanço öz kaynağını giriniz."
                     action={
                         <Link href="/risk/liquidity">
-                            <Button variant="secondary" size="sm">Bilanço & Öz Kaynak Gir</Button>
+                            <Button variant="secondary" size="sm">Bilanço Girişi</Button>
                         </Link>
                     }
                 />
@@ -325,7 +325,7 @@ function RiskCockpitPageContent() {
 
                 <div className="flex flex-wrap items-center gap-2">
                     <Link href="/risk/liquidity">
-                        <Button variant="secondary" leftIcon={<BarChart3 size={16} />} className="bg-white">LYO Girişi & Rehber</Button>
+                        <Button variant="secondary" leftIcon={<BarChart3 size={16} />} className="bg-white">Likidite Girişi</Button>
                     </Link>
                     <Tooltip content="Likidite Yeterlilik Oranı haftalık raporunu Excel olarak indirir" position="bottom">
                         <Button variant="secondary" onClick={() => handleExportBddk('lyo')} leftIcon={<Download size={16} />} className="bg-white">Likidite Raporu</Button>
@@ -334,7 +334,7 @@ function RiskCockpitPageContent() {
                         <Button variant="secondary" onClick={() => handleExportBddk('npl')} leftIcon={<Download size={16} />} className="bg-white">Takip Raporu</Button>
                     </Tooltip>
                     <Button variant="secondary" onClick={() => setIsLimitsModalOpen(true)} leftIcon={<ShieldCheck size={16} />} className="bg-white">
-                        Risk Limitleri (İştahı)
+                        Risk Limitleri
                     </Button>
                     <Button variant="primary" onClick={() => setIsUploadModalOpen(true)} leftIcon={<Upload size={16} />}>
                         Veri Yükle
@@ -479,7 +479,8 @@ function RiskCockpitPageContent() {
                 <Modal
                     isOpen={!!selectedKpiGuide}
                     onClose={() => setSelectedKpiGuide(null)}
-                    title={selectedKpiGuide.guide?.label || KPI_LABELS[selectedKpiGuide.kpi.kpi_kodu] || selectedKpiGuide.kpi.kpi_kodu}
+                    title="Gösterge Detayı"
+                altBaslik={selectedKpiGuide.guide?.label || KPI_LABELS[selectedKpiGuide.kpi.kpi_kodu] || selectedKpiGuide.kpi.kpi_kodu}
                     size="lg"
                     footer={<ModalFooter onCancel={() => setSelectedKpiGuide(null)} />}
                 >

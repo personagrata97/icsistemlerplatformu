@@ -544,7 +544,8 @@ function SanctionResultsPageContent() {
                 <Modal
                     isOpen={!!selectedMasakCase}
                     onClose={() => setSelectedMasakCase(null)}
-                    title={`MASAK ŞİB Değerlendirme - ${selectedMasakCase.trackingCode}`}
+                    title="Şüpheli İşlem Değerlendirmesi"
+                altBaslik={selectedMasakCase.trackingCode}
                     size="md"
                     footer={<ModalFooter onCancel={() => setSelectedMasakCase(null)} onSubmit={handleMasakDecision} submitText="Kararı Kaydet" />}
                 >
@@ -580,7 +581,8 @@ function SanctionResultsPageContent() {
                 <Modal
                     isOpen={!!selectedWhitelistItem}
                     onClose={() => setSelectedWhitelistItem(null)}
-                    title={`Beyaz Liste Muafiyetini Kaldır - ${selectedWhitelistItem.musteriAd}`}
+                    title="Muafiyeti Kaldır"
+                altBaslik={selectedWhitelistItem.musteriAd}
                     size="md"
                     footer={<ModalFooter onCancel={() => setSelectedWhitelistItem(null)} onSubmit={handleReopenWhitelist} submitText="Muafiyeti Kaldır" submitVariant="danger" />}
                 >
@@ -606,7 +608,8 @@ function SanctionResultsPageContent() {
                 <Modal
                     isOpen={!!selectedMatch}
                     onClose={() => setSelectedMatch(null)}
-                    title={`Yaptırım Eşleşme Karar Ekranı - ${selectedMatch.musteriAd}`}
+                    title="Eşleşme Kararı"
+                altBaslik={selectedMatch.musteriAd}
                     size="md"
                     footer={
                         <ModalFooter onCancel={() => setSelectedMatch(null)} submitVariant="danger" submitText="Doğrula ve Dondurma Sürecini Başlat" onSubmit={() => handleDecide('DOGRULANDI')}>

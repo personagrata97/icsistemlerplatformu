@@ -147,7 +147,8 @@ function ControlStaffTimesheetPageContent() {
                 <Modal
                     isOpen={!!selectedStaff}
                     onClose={() => setSelectedStaff(null)}
-                    title={`Efor & Zaman Detayı - ${selectedStaff.name}`}
+                    title="Zaman Çizelgesi Detayı"
+                altBaslik={selectedStaff.name}
                     size="lg"
                     footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
                 >

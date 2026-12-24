@@ -47,7 +47,7 @@ export default function ExperienceModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={isEditing ? "Deneyim Düzenle" : "Deneyim Ekle"}
+            title={isEditing ? 'Deneyimi Düzenle' : 'Yeni Deneyim'}
             size="md"
             footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="experience-form" submitText="Kaydet" loading={loading} />}
         >

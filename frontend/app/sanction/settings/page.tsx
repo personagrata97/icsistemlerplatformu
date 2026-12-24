@@ -162,7 +162,8 @@ function SanctionSettingsPageContent() {
                 <Modal
                     isOpen={!!selectedParam}
                     onClose={() => setSelectedParam(null)}
-                    title={`Parametre Düzenle - ${selectedParam.ad}`}
+                    title="Parametreyi Düzenle"
+                altBaslik={selectedParam.ad}
                     size="md"
                     footer={<ModalFooter onCancel={() => setSelectedParam(null)} onSubmit={() => setIsConfirmOpen(true)} submitText="Kaydet" />}
                 >

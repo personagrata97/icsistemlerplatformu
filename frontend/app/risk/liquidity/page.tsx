@@ -598,7 +598,7 @@ function RiskLiquidityPageContent() {
                                     LYO Şablonu
                                 </Button>
                                 <Button yetki="RISK:DATA_UPLOAD" variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={openNewEntry}>
-                                    Pozisyon Gir
+                                    Yeni Pozisyon
                                 </Button>
                             </div>
                         }
@@ -654,7 +654,7 @@ function RiskLiquidityPageContent() {
                                     BDDK BVTS LYO Raporu
                                 </Button>
                                 <Button yetki="RISK:DATA_UPLOAD" variant="primary" leftIcon={<Plus size={16} />} onClick={openNewEntry}>
-                                    Günlük Pozisyon Gir
+                                    Yeni Pozisyon
                                 </Button>
                             </div>
                         }
@@ -738,7 +738,7 @@ function RiskLiquidityPageContent() {
                                     Bilanço Excel Şablonu
                                 </Button>
                                 <Button yetki="RISK:DATA_UPLOAD" variant="secondary" size="sm" leftIcon={<Upload size={14} />} onClick={() => setIsUploadModalOpen(true)}>
-                                    Excel İle Yükle
+                                    Excel ile Yükle
                                 </Button>
                             </div>
                         }
@@ -949,7 +949,7 @@ function RiskLiquidityPageContent() {
             <Modal
                 isOpen={isEntryModalOpen}
                 onClose={() => setIsEntryModalOpen(false)}
-                title="Günlük Likidite (LYO) Pozisyonu Girişi"
+                title="Yeni Likidite Pozisyonu"
                 size="lg"
                 isBusy={saving}
                 footer={

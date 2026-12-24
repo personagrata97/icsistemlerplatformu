@@ -179,7 +179,8 @@ function ControlStaffIndependencePageContent() {
                 <Modal
                     isOpen={!!selectedStaff}
                     onClose={() => setSelectedStaff(null)}
-                    title={`Bağımsızlık & Etik Beyan Detayı - ${selectedStaff.name}`}
+                    title="Bağımsızlık Beyanı Detayı"
+                altBaslik={selectedStaff.name}
                     size="lg"
                     footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
                 >

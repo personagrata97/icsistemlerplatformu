@@ -436,12 +436,8 @@ function RiskAlertsContent() {
                 <Modal
                     isOpen={showDetailModal}
                     onClose={() => setShowDetailModal(false)}
-                    title={
-                        <div className="flex items-center gap-3">
-                            <CodeBadge code={selectedAlert.kpi_kodu || selectedAlert.uyari_id} />
-                            <span className="font-bold text-slate-800">{selectedAlert.mesaj || `${selectedAlert.kpi_kodu} Limit İhlali`}</span>
-                        </div>
-                    }
+                    title="Uyarı Detayı"
+                altBaslik={`${selectedAlert.kpi_kodu || selectedAlert.uyari_id} · ${selectedAlert.mesaj || 'Limit aşımı'}`}
                     size="lg"
                     footer={
                         <ModalFooter onCancel={() => setShowDetailModal(false)}>
@@ -461,7 +457,7 @@ function RiskAlertsContent() {
 
                                     {duzenleyebilir && (
                                         <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                            Kanıt Yükle
+                                            Kanıt Ekle
                                         </Button>
                                     )}
                                 </>
@@ -546,7 +542,7 @@ function RiskAlertsContent() {
                 <Modal
                     isOpen={showAssignModal}
                     onClose={() => setShowAssignModal(false)}
-                    title="Risk Uyarısını Birime Ata"
+                    title="Uyarıyı Birime Ata"
                     size="md"
                     footer={
                         <ModalFooter
@@ -587,7 +583,7 @@ function RiskAlertsContent() {
                 <Modal
                     isOpen={showCloseModal}
                     onClose={() => setShowCloseModal(false)}
-                    title="Risk Uyarısını Kapat"
+                    title="Uyarıyı Kapat"
                     size="md"
                     footer={
                         <ModalFooter
@@ -614,7 +610,7 @@ function RiskAlertsContent() {
                 <Modal
                     isOpen={showUploadModal}
                     onClose={() => setShowUploadModal(false)}
-                    title="Aksiyon Kanıt Belgesi Yükle"
+                    title="Kanıt Ekle"
                     size="md"
                     footer={
                         <ModalFooter
@@ -660,7 +656,7 @@ function RiskAlertsContent() {
                 <Modal
                     isOpen={showApprovalModal}
                     onClose={() => setShowApprovalModal(false)}
-                    title="Kanıt Değerlendirme Kararı"
+                    title="Kanıt Değerlendirmesi"
                     size="md"
                     footer={
                         <ModalFooter

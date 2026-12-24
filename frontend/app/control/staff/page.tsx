@@ -277,7 +277,7 @@ function ControlStaffPageContent() {
                 }
                 rightActions={
                     <Button yetki="CONTROL:STAFF_MANAGE" variant="primary" leftIcon={<Plus size={16} />} onClick={openAdd}>
-                        Yeni Personel Ekle
+                        Yeni Personel
                     </Button>
                 }
             />
@@ -319,7 +319,8 @@ function ControlStaffPageContent() {
             <Modal
                 isOpen={!!selectedStaff}
                 onClose={() => setSelectedStaff(null)}
-                title={selectedStaff ? `Personel Profili - ${selectedStaff.displayName}` : ''}
+                title="Personel Detayı"
+                altBaslik={selectedStaff?.displayName}
                 size="md"
                 footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
             >
@@ -353,7 +354,7 @@ function ControlStaffPageContent() {
             <Modal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
-                title={editingStaff ? 'Personel Bilgilerini Düzenle' : 'Yeni İç Kontrol Personeli'}
+                title={editingStaff ? 'Personeli Düzenle' : 'Yeni Personel'}
                 size="lg"
                 footer={
                     <ModalFooter

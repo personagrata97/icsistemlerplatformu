@@ -736,7 +736,7 @@ function SettingsPageContent() {
                 <Modal
                     isOpen={showNewRoleModal}
                     onClose={() => setShowNewRoleModal(false)}
-                    title="Yeni Rol Ekle"
+                    title="Yeni Rol"
                     size="md"
                     footer={<ModalFooter onCancel={() => setShowNewRoleModal(false)} onSubmit={handleCreateRole} submitText="Kaydet" loading={saving} />}
                 >

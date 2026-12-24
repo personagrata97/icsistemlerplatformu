@@ -304,7 +304,7 @@ export function ProfileCvSecurityTab({
 
                     <div className="flex justify-end">
                         <Button type="submit" variant="primary" size="sm" leftIcon={<Save size={14} />} isLoading={savingProfile}>
-                            Bilgilerimi Kaydet
+                            Kaydet
                         </Button>
                     </div>
                 </form>
@@ -319,7 +319,7 @@ export function ProfileCvSecurityTab({
                         icon={Briefcase}
                         rightContent={
                             <Button type="button" variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowExpModal(true)}>
-                                Deneyim Ekle
+                                Yeni Deneyim
                             </Button>
                         }
                     />
@@ -360,7 +360,7 @@ export function ProfileCvSecurityTab({
                         icon={GraduationCap}
                         rightContent={
                             <Button type="button" variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowEduModal(true)}>
-                                Öğrenim Ekle
+                                Yeni Öğrenim
                             </Button>
                         }
                     />
@@ -420,7 +420,7 @@ export function ProfileCvSecurityTab({
                     icon={ShieldCheck}
                     rightElement={
                         <Button type="button" variant="primary" size="sm" leftIcon={<Plus size={14}/>} onClick={() => setShowIndModal(true)}>
-                            Yeni Beyan İmzala
+                            Yeni Beyan
                         </Button>
                     }
                     data={workspace.declarations}
@@ -483,7 +483,7 @@ export function ProfileCvSecurityTab({
             <Modal
                 isOpen={showExpModal}
                 onClose={() => setShowExpModal(false)}
-                title="Yeni İş Deneyimi Ekle"
+                title="Yeni Deneyim"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowExpModal(false)} submitType="submit" submitForm="profile-exp-form" submitText="Kaydet" loading={submitting} />}
             >
@@ -535,7 +535,7 @@ export function ProfileCvSecurityTab({
             <Modal
                 isOpen={showEduModal}
                 onClose={() => setShowEduModal(false)}
-                title="Yeni Öğrenim Bilgisi Ekle"
+                title="Yeni Öğrenim"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowEduModal(false)} submitType="submit" submitForm="profile-edu-form" submitText="Kaydet" loading={submitting} />}
             >
@@ -582,7 +582,7 @@ export function ProfileCvSecurityTab({
             <Modal
                 isOpen={showIndModal}
                 onClose={() => setShowIndModal(false)}
-                title="Bağımsızlık ve Tarafsızlık Beyanı İmzala"
+                title="Bağımsızlık ve Tarafsızlık Beyanı"
                 size="lg"
                 footer={<ModalFooter onCancel={() => setShowIndModal(false)} submitType="submit" submitForm="profile-ind-form" submitText="Beyanı Onayla ve İmzala" loading={submitting} />}
             >

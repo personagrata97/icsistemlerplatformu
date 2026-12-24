@@ -6,7 +6,7 @@ import CodeBadge from '@/components/ui/CodeBadge';
 import DataTable from '@/components/ui/DataTable';
 import Button from '@/components/ui/Button';
 import { auditApi } from '@/lib/audit-api';
-import { Shield, Plus, Check } from 'lucide-react';
+import { Shield, Plus } from 'lucide-react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { SearchInput } from '@/components/ui/SearchInput';
 
@@ -54,13 +54,13 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls }: C
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Merkezi Kütüphaneden Kontrol Ekle"
+            title="Kontrol Kütüphanesinden Ekle"
             size="2xl"
             footer={
                 <ModalFooter
                     extraLeft={
                         <Button variant="secondary" onClick={() => { onClose(); router.push('/audit/controls'); }} leftIcon={<Plus size={16} />}>
-                            Kütüphanede Yok Mu? Yeni Oluştur
+                            Yeni Kontrol
                         </Button>
                     }
                     onCancel={onClose}

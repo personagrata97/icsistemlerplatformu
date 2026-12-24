@@ -238,7 +238,7 @@ function PharosControlDashboardContent() {
                     subtitle="İç Kontrol ekibi tarafından yürütülen son etkinlik testleri"
                     widgetType="audits"
                     actionHref="/control/testing"
-                    actionLabel="Tüm Testlere Git"
+                    actionLabel="Tümünü Gör"
                 >
                     {recentTests.length === 0 ? (
                         <p className="text-xs text-slate-400 py-6 text-center">Seçili dönem için kayıtlı kontrol testi bulunmuyor.</p>
@@ -262,7 +262,7 @@ function PharosControlDashboardContent() {
                     subtitle="Düzeltici aksiyon planı yürürlükte olan açık kayıtlar"
                     widgetType="findings"
                     actionHref="/control/deficiencies"
-                    actionLabel="Tüm Eksikliklere Git"
+                    actionLabel="Tümünü Gör"
                 >
                     {recentDeficiencies.length === 0 ? (
                         <p className="text-xs text-slate-400 py-6 text-center">Açık kontrol eksikliği bulunmuyor.</p>

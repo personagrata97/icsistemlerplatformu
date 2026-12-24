@@ -58,7 +58,7 @@ export default function IndependenceExceptionModal({ isOpen, onClose, onSubmit }
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="İstisna / Çıkar Çatışması Bildirimi"
+            title="Çıkar Çatışması Bildirimi"
             size="lg"
             footer={<ModalFooter onCancel={onClose} onSubmit={handleSubmit} submitText="Bildirimi Gönder" loading={loading} />}
         >

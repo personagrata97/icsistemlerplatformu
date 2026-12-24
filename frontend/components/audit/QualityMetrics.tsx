@@ -166,7 +166,7 @@ export default function QualityMetrics() {
                     widgetType="metrics"
                     title="Performans Metrikleri"
                     actionHref="/audit/quality"
-                    actionLabel="Tüm Metrikleri Görüntüle"
+                    actionLabel="Tümünü Gör"
                 >
 
                     {metrics.length === 0 ? (
@@ -233,7 +233,7 @@ export default function QualityMetrics() {
                         widgetType="activities"
                         title="Son Değerlendirmeler"
                         actionHref="/audit/quality"
-                        actionLabel="Tüm Değerlendirmeleri Gör"
+                        actionLabel="Tümünü Gör"
                     >
 
                         {assessments.length === 0 ? (
@@ -286,7 +286,7 @@ export default function QualityMetrics() {
                             icon={Clock}
                             className="border-l-4 border-l-red-500"
                             actionHref="/audit/quality"
-                            actionLabel="Tüm Aksiyonları Gör"
+                            actionLabel="Tümünü Gör"
                         >
                             <div className="space-y-2">
                                 {actions
@@ -307,7 +307,7 @@ export default function QualityMetrics() {
                                     ))}
                             </div>
                             <div className="mt-3">
-                                <ActionLink href="/audit/quality" variant="primary">Tüm Aksiyonları Görüntüle</ActionLink>
+                                <ActionLink href="/audit/quality" variant="primary">Tümünü Gör</ActionLink>
                             </div>
                         </DashboardWidget>
                     )}

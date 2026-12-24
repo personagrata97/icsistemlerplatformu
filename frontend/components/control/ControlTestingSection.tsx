@@ -177,7 +177,7 @@ export default function ControlTestingSection() {
                         leftIcon={<Plus size={18} />}
                         onClick={() => setIsAddModalOpen(true)}
                     >
-                        Yeni Kontrol Testi Kaydet
+                        Yeni Kontrol Testi
                     </Button>
                 }
             />
@@ -226,7 +226,7 @@ export default function ControlTestingSection() {
             <Modal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
-                title="Yeni Kontrol Testi Kaydet"
+                title="Yeni Kontrol Testi"
                 size="lg"
                 footer={
                     <ModalFooter
@@ -316,7 +316,8 @@ export default function ControlTestingSection() {
                 <Modal
                     isOpen={!!selectedTest}
                     onClose={() => setSelectedTest(null)}
-                    title={`Kontrol Testi Detayı - ${selectedTest.control?.code || ''}`}
+                    title="Kontrol Testi Detayı"
+                altBaslik={selectedTest.control?.code}
                     size="md"
                     footer={<ModalFooter onCancel={() => setSelectedTest(null)} />}
                 >

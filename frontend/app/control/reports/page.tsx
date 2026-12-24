@@ -318,7 +318,7 @@ function ControlReportsPageContent() {
                 showAddButton
                 addYetki="DOCUMENT:MANAGE"
                 onAddClick={() => setIsAddModalOpen(true)}
-                addButtonText="Yeni Rapor Oluştur"
+                addButtonText="Yeni Rapor"
             />
 
             {loading ? (
@@ -377,7 +377,8 @@ function ControlReportsPageContent() {
                 <Modal
                     isOpen={!!selectedReport}
                     onClose={() => setSelectedReport(null)}
-                    title={`Rapor Detayı - ${selectedReport.code}`}
+                    title="Rapor Detayı"
+                altBaslik={selectedReport.code}
                     size="lg"
                     footer={
                         <ModalFooter onCancel={() => setSelectedReport(null)}>
@@ -427,7 +428,7 @@ function ControlReportsPageContent() {
             <Modal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
-                title="Yeni İç Kontrol Dönem Raporu Oluştur"
+                title="Yeni Rapor"
                 size="lg"
                 footer={
                     <ModalFooter

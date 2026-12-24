@@ -191,7 +191,7 @@ function JobTitlesPageContent() {
                 />
 
                 <Button onClick={handleOpenCreate} leftIcon={<Plus size={16} />} className="whitespace-nowrap shrink-0">
-                    Yeni Ünvan / Kadro Ekle
+                    Yeni Unvan
                 </Button>
             </div>
 
@@ -301,7 +301,7 @@ function JobTitlesPageContent() {
             <Modal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
-                title={modalMode === 'create' ? 'Yeni Kadro Ünvanı Ekle' : 'Kadro Ünvanı Düzenle'}
+                title={modalMode === 'create' ? 'Yeni Unvan' : 'Unvanı Düzenle'}
                 footer={
                     <ModalFooter
                         onCancel={() => setIsModalOpen(false)}

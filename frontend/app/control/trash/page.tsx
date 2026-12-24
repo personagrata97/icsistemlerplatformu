@@ -224,7 +224,8 @@ function ControlTrashPageContent() {
                 <Modal
                     isOpen={!!selectedItem}
                     onClose={() => setSelectedItem(null)}
-                    title={`Silinen Kayıt Detayı - ${selectedItem.code}`}
+                    title="Silinen Kayıt Detayı"
+                altBaslik={selectedItem.code}
                     size="lg"
                     footer={
                         <ModalFooter

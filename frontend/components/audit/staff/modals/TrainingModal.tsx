@@ -41,7 +41,7 @@ export default function TrainingModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={isEditing ? "Eğitim Düzenle" : "Yeni Eğitim Girişi"}
+            title={isEditing ? 'Eğitimi Düzenle' : 'Yeni Eğitim'}
             size="md"
             footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="training-form" submitText="Kaydet" loading={loading} />}
         >

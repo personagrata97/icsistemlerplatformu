@@ -288,12 +288,8 @@ function IndependencePageContent() {
             <Modal
                 isOpen={modalOpen}
                 onClose={() => setModalOpen(false)}
-                title={
-                    <div className="flex items-center gap-2">
-                        <Shield className="text-rose-500" size={22} />
-                        <span>{selectedStaff?.name || ''} - Bağımsızlık ve Etik Beyanı</span>
-                    </div>
-                }
+                title="Bağımsızlık Beyanı Detayı"
+                altBaslik={selectedStaff?.name}
                 size="md"
                 footer={<ModalFooter onCancel={() => setModalOpen(false)} />}
             >

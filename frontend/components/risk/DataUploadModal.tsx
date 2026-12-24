@@ -1,9 +1,8 @@
 'use client';
-import FormInput from '@/components/ui/FormInput';
 import { FileUpload } from '@/components/ui/FileUpload';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Upload, AlertTriangle, CheckCircle, Download, Clock } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Download, Clock } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -172,18 +171,6 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
         setSubmitting(false);
     };
 
-    const modalTitle = (
-        <span className="flex items-center gap-3 font-normal">
-            <span className="p-2 bg-indigo-100 text-indigo-600 rounded-lg shrink-0 flex items-center justify-center">
-                <DatabaseUploadIcon className="w-5 h-5" />
-            </span>
-            <span className="flex flex-col text-left">
-                <span className="text-lg font-bold text-gray-900 block leading-tight">Veri Entegrasyonu</span>
-                <span className="text-xs text-gray-500 font-medium block mt-0.5">Excel / CSV Veri Yükleme</span>
-            </span>
-        </span>
-    );
-
     const modalFooter = (
         <ModalFooter
             onCancel={onClose}
@@ -225,7 +212,7 @@ export default function DataUploadModal({ isOpen, onClose, onSuccess }: DataUplo
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={modalTitle}
+            title="Excel ile Yükle"
             footer={modalFooter}
             size="lg"
             isBusy={loading}

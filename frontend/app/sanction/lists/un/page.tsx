@@ -121,7 +121,7 @@ function UnListPageContent() {
                 }
                 rightActions={
                     <Button yetki="SANCTION:LIST_UPDATE" variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
-                        UNSC XML Senkronize Et
+                        Listeyi Güncelle
                     </Button>
                 }
             />

@@ -464,7 +464,8 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={editFindingId ? `Bulguyu Düzenle${initialFinding?.code ? ` (${initialFinding.code})` : ''}` : 'Yeni Bulgu'}
+            title={editFindingId ? 'Bulguyu Düzenle' : 'Yeni Bulgu'}
+                altBaslik={editFindingId && initialFinding?.code}
             size="2xl"
             isBusy={loading}
             footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="createFindingForm" submitText="Kaydet" loading={loading} />}
@@ -524,7 +525,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         value={form.inspectorRecommendation} onChange={e => setForm({ ...form, inspectorRecommendation: e.target.value })}
                     />
                     <FileUpload
-                        label={editFindingId ? 'Yeni Kanıt Ekle' : 'Kanıtlar'}
+                        label={editFindingId ? 'Yeni Kanıtlar' : 'Kanıtlar'}
                         description="Kanıt dosyalarını buraya bırakın veya tıklayarak seçin"
                         onFileSelect={files => setInspectorFiles(Array.from(files ?? []))}
                     />

@@ -257,7 +257,8 @@ function RiskTrashPageContent() {
                 <Modal
                     isOpen={!!selectedItem}
                     onClose={() => setSelectedItem(null)}
-                    title={`Silinen Risk Kaydı Detayı - ${selectedItem.id}`}
+                    title="Silinen Kayıt Detayı"
+                altBaslik={selectedItem.id}
                     size="lg"
                     footer={
                         <ModalFooter onCancel={() => setSelectedItem(null)}>

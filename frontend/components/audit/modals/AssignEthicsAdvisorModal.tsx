@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
-import { UserPlus, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 
@@ -79,14 +79,7 @@ export default function AssignEthicsAdvisorModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={
-                <div className="flex items-center gap-2">
-                    <div className="p-2 bg-primary/10 text-primary rounded-xl shadow-sm">
-                        <UserPlus size={20} />
-                    </div>
-                    <span>İnceleme Sorumlusu Atama</span>
-                </div>
-            }
+            title="İnceleme Sorumlusu Ata"
             size="md"
             footer={<ModalFooter onCancel={onClose} onSubmit={handleAssign} submitText="Ata" loading={loading} disabled={assigneeIds.length === 0} />}
         >

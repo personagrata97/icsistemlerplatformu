@@ -240,7 +240,8 @@ function ControlSkillsPageContent() {
             <Modal
                 isOpen={!!selectedStaff}
                 onClose={() => setSelectedStaff(null)}
-                title={selectedStaff ? `Yetkinlik Değerlendirmesi - ${selectedStaff.ad}` : ''}
+                title="Yetkinlik Profili"
+                altBaslik={selectedStaff?.ad}
                 size="lg"
                 footer={
                     <ModalFooter

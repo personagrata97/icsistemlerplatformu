@@ -150,7 +150,7 @@ export default function ComposeLetterModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Resmi Yazı / Bildirim Oluştur"
+            title="Yeni Resmî Yazı"
             size="lg"
             footer={
                 <ModalFooter

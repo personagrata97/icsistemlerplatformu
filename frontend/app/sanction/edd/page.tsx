@@ -597,7 +597,8 @@ function EnhancedDueDiligencePageContent() {
                 <Modal
                     isOpen={!!selectedSignal}
                     onClose={() => setSelectedSignal(null)}
-                    title={`Genişletilmiş Durum Tespiti (EDD) İnceleme Kartı - ${selectedSignal.musteriAd}`}
+                    title="Genişletilmiş Durum Tespiti"
+                altBaslik={selectedSignal.musteriAd}
                     size="xl"
                     footer={<ModalFooter onCancel={() => setSelectedSignal(null)} onSubmit={handleSaveEDD} submitText="Onaya Gönder" submitVariant="danger" />}
                 >
@@ -721,7 +722,8 @@ function EnhancedDueDiligencePageContent() {
                 <Modal
                     isOpen={!!selectedEddForApproval}
                     onClose={() => setSelectedEddForApproval(null)}
-                    title={`EDD Üst Onay Kararı - ${selectedEddForApproval.musteriAd || selectedEddForApproval.musteriId}`}
+                    title="Üst Onay Kararı"
+                altBaslik={selectedEddForApproval.musteriAd || selectedEddForApproval.musteriId}
                     size="md"
                     footer={
                         <ModalFooter onCancel={() => setSelectedEddForApproval(null)} submitText="Onayla" onSubmit={() => handleApproveEdd('ONAYLANDI')} loading={submitting}>

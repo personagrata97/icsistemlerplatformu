@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import { formatDateTime } from '@/lib/audit-utils';
@@ -87,12 +87,8 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={
-                <div className="flex items-center gap-2">
-                    <Clock size={20} className="text-primary" />
-                    <span>Versiyon Geçmişi</span>
-                </div>
-            }
+            title="Versiyon Geçmişi"
+                altBaslik={docName}
             size="md"
             footer={<ModalFooter onCancel={onClose} />}
         >

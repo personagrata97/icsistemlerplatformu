@@ -232,7 +232,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                     rightContent={
                         canEdit ? (
                             <Button size="sm" onClick={() => setShowAddProgramModal(true)} leftIcon={<Plus size={15} />}>
-                                Yeni Program Başlığı Ekle
+                                Yeni Program
                             </Button>
                         ) : undefined
                     }
@@ -434,7 +434,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
             <Modal
                 isOpen={showAddProgramModal}
                 onClose={() => setShowAddProgramModal(false)}
-                title="Yeni Denetim Programı Başlığı"
+                title="Yeni Denetim Programı"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowAddProgramModal(false)} onSubmit={handleCreateProgram} submitText="Kaydet" />}
             >
@@ -511,7 +511,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
             <Modal
                 isOpen={!!editingStep}
                 onClose={() => setEditingStep(null)}
-                title="Test Sonucu ve Değerlendirme"
+                title="Test Sonucu"
                 size="md"
                 footer={<ModalFooter onCancel={() => setEditingStep(null)} onSubmit={handleUpdateStep} submitText="Kaydet" />}
             >
@@ -547,7 +547,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                     setRevisionModalProgram(null);
                     setRevisionNote('');
                 }}
-                title="Program İçin Revizyon İste"
+                title="Revizyona İade Et"
                 size="md"
                 footer={<ModalFooter onCancel={() => {
                                 setRevisionModalProgram(null);

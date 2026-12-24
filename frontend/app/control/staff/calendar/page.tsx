@@ -190,7 +190,8 @@ function ControlStaffCalendarPageContent() {
                 <Modal
                     isOpen={!!selectedStaff}
                     onClose={() => setSelectedStaff(null)}
-                    title={`Kapasite & İzin Takvimi - ${selectedStaff.name}`}
+                    title="Çalışma Takvimi"
+                altBaslik={selectedStaff.name}
                     size="lg"
                     footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
                 >

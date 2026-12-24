@@ -240,7 +240,7 @@ function UnitAuditsPageContent() {
             <Modal
                 isOpen={Boolean(selectedAudit)}
                 onClose={() => setSelectedAudit(null)}
-                title="Denetim Özeti ve Tebliğ Edilen Bulgular"
+                title="Denetim Detayı"
                 size="lg"
                 footer={
                     <ModalFooter onCancel={() => setSelectedAudit(null)} cancelText="Kapat">

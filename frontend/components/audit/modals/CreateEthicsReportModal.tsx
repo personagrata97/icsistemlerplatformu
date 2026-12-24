@@ -3,7 +3,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { ETHICS_CATEGORIES } from '@/lib/audit-utils';
-import { Plus, Check, AlertCircle } from 'lucide-react';
+import { Check, AlertCircle } from 'lucide-react';
 import { FileUpload } from '@/components/ui/FileUpload';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -70,14 +70,7 @@ export default function CreateEthicsReportModal({
         <Modal
             isOpen={isOpen}
             onClose={handleClose}
-            title={
-                <div className="flex items-center gap-2 text-primary text-lg font-bold">
-                    <div className="p-2 bg-primary/10 rounded-xl">
-                        <Plus size={20} />
-                    </div>
-                    <span>{successData ? 'Bildirim Başarıyla Eklendi' : 'Manuel Etik Bildirimi Ekle'}</span>
-                </div>
-            }
+            title={successData ? 'Bildirim Kaydedildi' : 'Yeni Bildirim'}
             size="lg"
             footer={successData
                 ? <ModalFooter onCancel={handleClose} />

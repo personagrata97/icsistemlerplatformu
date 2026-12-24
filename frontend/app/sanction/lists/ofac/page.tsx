@@ -123,7 +123,7 @@ function OfacListPageContent() {
                 }
                 rightActions={
                     <Button yetki="SANCTION:LIST_UPDATE" variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
-                        OFAC XML Senkronize Et
+                        Listeyi Güncelle
                     </Button>
                 }
             />

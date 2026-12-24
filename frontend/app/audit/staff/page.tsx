@@ -1133,7 +1133,7 @@ function AuditStaffPageContent() {
                     setEditingStaff(null);
                     setIsModalOpen(true);
                 }}
-                addButtonText="Yeni Personel Ekle"
+                addButtonText="Yeni Personel"
                 filters={
                     <DataFilterPanel
                         data={staffList}
@@ -1182,7 +1182,7 @@ function AuditStaffPageContent() {
                     <div className="flex gap-2">
                         {canManage && (
                             <Button variant="secondary" onClick={() => { setBulkTrainingForm({ name: '', provider: '', hours: undefined, startDate: new Date().toISOString().split('T')[0], endDate: new Date().toISOString().split('T')[0], status: 'Tamamlandı', participantIds: [] as string[] }); setIsBulkTrainingModalOpen(true); }} className="border-primary/20 text-primary hover:bg-primary/5" leftIcon={<ShieldCheck size={18} />}>
-                                Toplu Eğitim
+                                Yeni Toplu Eğitim
                             </Button>
                         )}
                     </div>
@@ -1291,20 +1291,8 @@ function AuditStaffPageContent() {
             <Modal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
-                title={(
-                    <div className="flex items-center gap-3">
-                        {editingStaff && (
-                            <div className="w-8 h-8 rounded-full overflow-hidden border border-primary/20 bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-                                {getPhotoUrl(editingStaff.photoUrl) ? (
-                                    <img src={getPhotoUrl(editingStaff.photoUrl)!} alt="" className="w-full h-full object-cover" />
-                                ) : (
-                                    String(editingStaff.firstName || '?').substring(0, 1)
-                                )}
-                            </div>
-                        )}
-                        <span>{isViewMode ? 'Personel Detayı' : (editingStaff ? 'Personel Düzenle' : 'Yeni Personel Ekle')}</span>
-                    </div>
-                )}
+                title={isViewMode ? 'Personel Detayı' : editingStaff ? 'Personeli Düzenle' : 'Yeni Personel'}
+                altBaslik={editingStaff && [editingStaff.firstName, editingStaff.lastName].filter(Boolean).join(' ')}
                 size="xl"
                 footer={isViewMode ? (
                     <ModalFooter
@@ -1652,7 +1640,7 @@ function AuditStaffPageContent() {
                                         size="sm"
                                         onClick={() => openPromotionModal()}
                                     >
-                                        <Plus size={14} className="mr-1.5" /> Kariyer Kaydı Ekle
+                                        <Plus size={14} className="mr-1.5" /> Yeni Terfi / Atama
                                     </Button>
                                 )}
                             </div>
@@ -1772,7 +1760,7 @@ function AuditStaffPageContent() {
                                 </div>
                                 {canManage && (
                                     <Button type="button" size="sm" onClick={() => openLeaveModal()} leftIcon={<Plus size={16} />}>
-                                        İzin Planla
+                                        Yeni İzin
                                     </Button>
                                 )}
                             </div>
@@ -1869,7 +1857,7 @@ function AuditStaffPageContent() {
                                         size="sm"
                                         onClick={() => setIsDeclaring(true)}
                                     >
-                                        <Plus size={14} className="mr-1.5" /> Yeni Beyan Doldur
+                                        <Plus size={14} className="mr-1.5" /> Yeni Beyan
                                     </Button>
                                 )}
                             </div>
@@ -2164,7 +2152,7 @@ function AuditStaffPageContent() {
                                                                     size="sm"
                                                                     onClick={() => setIsDeclaring(true)}
                                                                 >
-                                                                    Şimdi Beyan Oluştur
+                                                                    Yeni Beyan
                                                                 </Button>
                                                             ) : undefined
                                                         }
@@ -2289,7 +2277,7 @@ function AuditStaffPageContent() {
                                         size="sm"
                                         onClick={() => openExperienceModal()}
                                     >
-                                        <Plus size={14} className="mr-1.5" /> Deneyim Ekle
+                                        <Plus size={14} className="mr-1.5" /> Yeni Deneyim
                                     </Button>
                                 )}
                             </div>
@@ -2348,7 +2336,7 @@ function AuditStaffPageContent() {
                                         leftIcon={<Plus size={16} />}
                                         onClick={() => openEducationModal()}
                                     >
-                                        Eğitim Ekle
+                                        Yeni Öğrenim
                                     </Button>
                                 )}
                             </div>
@@ -2411,7 +2399,7 @@ function AuditStaffPageContent() {
                                         leftIcon={<Plus size={16} />}
                                         onClick={() => openTrainingModal()}
                                     >
-                                        Eğitim Girişi
+                                        Yeni Eğitim
                                     </Button>
                                 )}
                             </div>
@@ -2530,7 +2518,7 @@ function AuditStaffPageContent() {
             <Modal
                 isOpen={!!rejectLeaveId}
                 onClose={() => { setRejectLeaveId(null); setRejectReason(''); }}
-                title="İzin Talebini Reddet / İptal Et"
+                title="İzin Talebini Reddet"
                 size="md"
                 footer={<ModalFooter onCancel={() => { setRejectLeaveId(null); setRejectReason(''); }} onSubmit={handleRejectLeaveSubmit} submitText="Reddet" submitVariant="danger" disabled={!rejectReason.trim()} />}
             >

@@ -181,7 +181,8 @@ export function ProfileLeavesTab({
             <Modal
                 isOpen={isModalOpen}
                 onClose={closeModal}
-                title="Yeni İzin veya Geçici Görevlendirme Talebi"
+                title="Yeni İzin Talebi"
+                altBaslik={'İzin ve geçici görevlendirme'}
                 size="md"
                 footer={<ModalFooter onCancel={closeModal} submitType="submit" submitForm="profile-leave-form" submitText="Talebi Gönder" loading={submitting} />}
             >
@@ -376,7 +377,7 @@ export function ProfileTrainingTab({
                 icon={GraduationCap}
                 rightElement={
                     <Button type="button" variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowTrainingModal(true)}>
-                        {isAudit ? 'Eğitim / CPE Ekle' : 'Eğitim Ekle'}
+                        {'Yeni Eğitim'}
                     </Button>
                 }
                 data={ts.trainings}
@@ -422,7 +423,7 @@ export function ProfileTrainingTab({
                     icon={Award}
                     rightContent={
                         <Button type="button" variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowCertModal(true)}>
-                            Sertifika Ekle
+                            Yeni Sertifika
                         </Button>
                     }
                 />
@@ -459,7 +460,7 @@ export function ProfileTrainingTab({
             <Modal
                 isOpen={showTrainingModal}
                 onClose={() => setShowTrainingModal(false)}
-                title={isAudit ? 'Yeni Eğitim / CPE Kaydı Ekle' : 'Yeni Eğitim Kaydı Ekle'}
+                title="Yeni Eğitim"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowTrainingModal(false)} submitType="submit" submitForm="profile-training-form" submitText="Kaydet" loading={submitting} />}
             >
@@ -525,7 +526,7 @@ export function ProfileTrainingTab({
             <Modal
                 isOpen={showCertModal}
                 onClose={() => setShowCertModal(false)}
-                title="Yeni Mesleki Sertifika Ekle"
+                title="Yeni Sertifika"
                 size="sm"
                 footer={<ModalFooter onCancel={() => setShowCertModal(false)} submitType="submit" submitForm="profile-cert-form" submitText="Ekle" loading={submitting} />}
             >

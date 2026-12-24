@@ -342,7 +342,7 @@ function EthicsPageContent() {
                         onRefresh={() => loadData(false)}
                         showAddButton={true}
                         onAddClick={() => setShowAddModal(true)}
-                        addButtonText="Manuel Bildirim Ekle"
+                        addButtonText="Yeni Bildirim"
                         showExportButton={true}
                         onExportClick={() => {
                             const rows = items.map((item) => ({

@@ -129,7 +129,7 @@ function MasakListPageContent() {
                 }
                 rightActions={
                     <Button yetki="SANCTION:LIST_UPDATE" variant="primary" isLoading={loading} leftIcon={<RefreshCw size={16} />} onClick={handleRefresh}>
-                        Resmî Gazete API Güncelle
+                        Listeyi Güncelle
                     </Button>
                 }
             />

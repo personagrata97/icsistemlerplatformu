@@ -504,7 +504,7 @@ function AuditDashboardContent() {
                     subtitle="Sisteme eklenen son bulgu kayıtları"
                     infoTooltip="Sisteme yakın zamanda eklenen ve henüz kapanmamış veya yeni kapanmış güncel bulguları listeler."
                     actionHref="/audit/findings" 
-                    actionLabel="Tüm Bulguları Görüntüle"
+                    actionLabel="Tümünü Gör"
                 >
 
                     {!stats?.recentFindings || stats.recentFindings.length === 0 ? (
@@ -550,7 +550,7 @@ function AuditDashboardContent() {
                     subtitle="Sisteme eklenen son denetim izleri"
                     infoTooltip="Sistem içerisinde kullanıcılar tarafından gerçekleştirilen son kritik eylemlerin (giriş, düzenleme vb.) denetim izi kayıtlarıdır."
                     actionHref="/audit/logs" 
-                    actionLabel="Tüm Aktiviteleri Görüntüle"
+                    actionLabel="Tümünü Gör"
                     className="flex flex-col justify-between"
                 >
 

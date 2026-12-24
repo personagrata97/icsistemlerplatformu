@@ -370,12 +370,8 @@ function CpePageContent() {
             <Modal
                 isOpen={!!selectedStaff}
                 onClose={() => setSelectedStaff(null)}
-                title={
-                    <div className="flex items-center gap-2">
-                        <BookOpen className="text-primary" size={22} />
-                        <span>{selectedStaff?.name || ''} - {selectedYear} Yılı Eğitim Detayları</span>
-                    </div>
-                }
+                title={`${selectedYear} Yılı Eğitimleri`}
+                altBaslik={selectedStaff?.name}
                 size="lg"
                 footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
             >

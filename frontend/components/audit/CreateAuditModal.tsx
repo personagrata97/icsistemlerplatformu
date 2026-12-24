@@ -321,7 +321,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={isEditMode ? 'Denetimi Düzenle' : 'Yeni Denetim Planla'}
+            title={isEditMode ? 'Denetimi Düzenle' : 'Yeni Denetim'}
             size="xl"
             footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="createAuditForm" submitText="Kaydet" loading={loading} />}
         >

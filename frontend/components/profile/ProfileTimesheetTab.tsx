@@ -111,7 +111,7 @@ export function ProfileTimesheetTab({
                         icon={Clock}
                         rightElement={
                             <Button type="button" variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowModal(true)}>
-                                Efor Girişi Yap
+                                Yeni Efor Kaydı
                             </Button>
                         }
                         data={entries}
@@ -197,7 +197,7 @@ export function ProfileTimesheetTab({
             <Modal
                 isOpen={showModal}
                 onClose={() => setShowModal(false)}
-                title="Yeni Efor Kaydı Ekle"
+                title="Yeni Efor Kaydı"
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowModal(false)} submitType="submit" submitForm="profile-ts-form" submitText="Kaydet" loading={submitting} />}
             >

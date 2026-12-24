@@ -226,7 +226,7 @@ function ControlTrainingPageContent() {
                 ) : undefined}
                 rightActions={
                     <Button yetki="CONTROL:STAFF_MANAGE" variant="primary" leftIcon={<Plus size={18} />} onClick={() => setIsAddModalOpen(true)}>
-                        Yeni Eğitim Kaydet
+                        Yeni Eğitim
                     </Button>
                 }
             />
@@ -301,7 +301,7 @@ function ControlTrainingPageContent() {
             <Modal
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
-                title="Yeni Mesleki Eğitim Kaydı Ekle"
+                title="Yeni Eğitim"
                 size="lg"
                 footer={
                     <ModalFooter
@@ -333,7 +333,8 @@ function ControlTrainingPageContent() {
             <Modal
                 isOpen={!!selectedTraining}
                 onClose={() => setSelectedTraining(null)}
-                title={selectedTraining ? `Eğitim Detayı - ${selectedTraining.code}` : ''}
+                title="Eğitim Detayı"
+                altBaslik={selectedTraining?.code}
                 size="md"
                 footer={<ModalFooter onCancel={() => setSelectedTraining(null)} />}
             >
@@ -352,7 +353,8 @@ function ControlTrainingPageContent() {
             <Modal
                 isOpen={!!selectedPerson}
                 onClose={() => setSelectedPerson(null)}
-                title={selectedPerson ? `Eğitim Özeti - ${selectedPerson.ad}` : ''}
+                title="Eğitim Özeti"
+                altBaslik={selectedPerson?.ad}
                 size="md"
                 footer={<ModalFooter onCancel={() => setSelectedPerson(null)} />}
             >

@@ -414,7 +414,7 @@ function CompanyDocumentManagementPage() {
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         <Button yetki="DOCUMENT:MANAGE" variant="primary" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>
-                            Yeni Doküman / Mevzuat Ekle
+                            Yeni Doküman
                         </Button>
                     </div>
                 }
@@ -508,7 +508,7 @@ function CompanyDocumentManagementPage() {
                     title="Şirket Dokümanı Bulunamadı"
                     description="Sistemde henüz kayıtlı şirket içi mevzuat dokümanı bulunmuyor."
                     action={{
-                        label: 'Yeni Doküman Ekle',
+                        label: 'Yeni Doküman',
                         onClick: () => setShowCreateModal(true)
                     }}
                 />
@@ -530,7 +530,7 @@ function CompanyDocumentManagementPage() {
             <Modal
                 isOpen={showCreateModal}
                 onClose={() => setShowCreateModal(false)}
-                title="Yeni Şirket Dokümanı ve Mevzuat Kaydı"
+                title="Yeni Doküman"
                 size="lg"
                 footer={<ModalFooter onCancel={() => setShowCreateModal(false)} onSubmit={handleCreateDocument} submitText="Kaydet" loading={isSubmitting} />}
             >
@@ -612,7 +612,8 @@ function CompanyDocumentManagementPage() {
             <Modal
                 isOpen={Boolean(showVersionModal && selectedDoc)}
                 onClose={() => setShowVersionModal(false)}
-                title={selectedDoc ? `Versiyon ve Durum Güncelle: ${selectedDoc.kod}` : 'Versiyon ve Durum Güncelle'}
+                title="Versiyon ve Durum"
+                altBaslik={selectedDoc && `${selectedDoc.kod} · ${selectedDoc.ad}`}
                 size="md"
                 footer={<ModalFooter onCancel={() => setShowVersionModal(false)} onSubmit={handleUpdateVersion} submitText="Kaydet" loading={isSubmitting} />}
             >
@@ -666,7 +667,8 @@ function CompanyDocumentManagementPage() {
             <Modal
                 isOpen={Boolean(showDetailModal && selectedDoc)}
                 onClose={() => setShowDetailModal(false)}
-                title={selectedDoc ? `${selectedDoc.kod} - ${selectedDoc.ad}` : 'Doküman Detayı'}
+                title="Doküman Detayı"
+                altBaslik={selectedDoc && `${selectedDoc.kod} · ${selectedDoc.ad}`}
                 size="xl"
                 footer={<ModalFooter onCancel={() => setShowDetailModal(false)} />}
             >
@@ -714,7 +716,8 @@ function CompanyDocumentManagementPage() {
             <Modal
                 isOpen={!!diffPreviewData}
                 onClose={() => setDiffPreviewData(null)}
-                title={diffPreviewData ? `Çevrimdışı Mevzuat Kural Analizi: ${diffPreviewData.document?.kod || ''}` : 'Kural Analizi'}
+                title="Kural Analizi"
+                altBaslik={diffPreviewData?.document?.kod}
                 size="xl"
                 footer={
                     <ModalFooter

@@ -425,7 +425,7 @@ function KurumParametreleri() {
                                     setUploadModalType('logo');
                                 }}
                             >
-                                {uploadingLogo ? 'Yükleniyor...' : 'Yeni Şirket Logosu Yükle (.png / .jpg)'}
+                                {uploadingLogo ? 'Yükleniyor...' : 'Kurum Logosu Yükle (.png / .jpg)'}
                             </Button>
                         </div>
                     </SectionCard>
@@ -913,7 +913,7 @@ function KurumParametreleri() {
                     setUploadModalType(null);
                     setPendingUploadFile(null);
                 }}
-                title={uploadModalType === 'bundle' ? 'Parametre Dosyası Yükle' : 'Yeni Şirket Logosu Yükle (.png / .jpg)'}
+                title={uploadModalType === 'bundle' ? 'Parametre Dosyası Yükle' : 'Kurum Logosu Yükle'}
                 size="md"
                 footer={<ModalFooter onCancel={() => {
                                 setUploadModalType(null);

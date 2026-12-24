@@ -198,7 +198,7 @@ export default function ThreeLinesSignalsPanel({ combinedAssurance, onImported }
             <Modal
                 isOpen={!!importTarget}
                 onClose={() => setImportTarget(null)}
-                title="2. Hat Sinyalini Denetim Bulgusu Taslağına Aktar"
+                title="Bulgu Taslağına Aktar"
                 size="md"
                 footer={
                     <ModalFooter

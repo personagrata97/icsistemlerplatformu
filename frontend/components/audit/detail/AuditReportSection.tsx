@@ -89,7 +89,7 @@ const AuditReportSection: React.FC<AuditReportSectionProps> = ({
                         <div className="flex gap-2">
                             <Tooltip content="Word formatında rapor oluştur ve indir">
                                 <Button variant="ghost" size="sm" className="flex-1 text-gray-600 hover:text-primary hover:bg-primary/5" onClick={onGenerateWord}>
-                                    <Download size={14} /> Oluştur & İndir
+                                    <Download size={14} /> Rapor Oluştur
                                 </Button>
                             </Tooltip>
                         </div>

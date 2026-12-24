@@ -184,7 +184,7 @@ function StaffProfilePageContent() {
                             leftIcon={<Printer size={18} />}
                             disabled={!creationReason.trim()}
                         >
-                            Yazdır / PDF
+                            PDF İndir
                         </Button>
                     </div>
                 </div>

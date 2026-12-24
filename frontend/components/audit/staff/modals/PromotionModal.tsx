@@ -52,7 +52,7 @@ export default function PromotionModal({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Yeni Terfi/Atama Ekle"
+            title="Yeni Terfi / Atama"
             size="md"
             footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="promotion-form" submitText="Kaydet" loading={loading} />}
         >
