@@ -154,6 +154,12 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - **Kurallar:** Gönderilen yazı değişmez ve silinmez. Gerçekleşen toplantı ileri tarihli olamaz, görüşülenler yazılmadan kaydedilemez.
 - **Yapılacak:** "Gönderildi" şu an yalnızca kayıt durumudur. Yazının birim portalında görünmesi ve e-postayla iletilmesi T-16 altyapısıyla yapılacak; o zamana kadar ekran yazıyı kendisi iletmez.
 
+## Eski uygulama dosyalarının silinmesi (24.12.2026)
+
+- `frontend/public/apps` (103 dosya, 60 MB) ve `frontend/public/mock_report.html` kullanıcının onayıyla silindi. Eski, bağımsız teftiş ve yaptırım uygulamasıydı; hiçbir ekran kullanmıyordu ve giriş yapmadan açılabiliyordu.
+- İçindeki 11 haneli numaralar MASAK'ın yayımladığı malvarlığı dondurma listelerindendi (Aralık 2025 öncesi). Tarama için güncel liste, sistemin kendi yükleme ekranından alınmalıdır.
+- Dosyalar git geçmişinde ve `main` dalında durur. Teslimde geçmişsiz temiz bir depo verilmesi önerilir.
+
 ## Ekran kontrol listesi
 
 Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran bitmiş sayılmaz. Açık ve koyu temada, 1280, 1440, 1920 ve telefon genişliğinde bakılır.

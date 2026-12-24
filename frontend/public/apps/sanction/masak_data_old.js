@@ -1,1 +1,0 @@
-window.MASAK_DATA = [];
