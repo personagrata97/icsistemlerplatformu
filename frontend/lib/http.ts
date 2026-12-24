@@ -42,3 +42,8 @@ export async function istek(adres: string, { timeout, arkaPlan, kimliksiz, heade
         clearTimeout(sayac);
     }
 }
+
+/** Boş olmayan alanlardan sorgu metni üretir. */
+export function sorguMetni(alanlar: Record<string, unknown>): string {
+    return new URLSearchParams(Object.entries(alanlar).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString();
+}

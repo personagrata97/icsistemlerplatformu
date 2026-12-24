@@ -160,6 +160,18 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - İçindeki 11 haneli numaralar MASAK'ın yayımladığı malvarlığı dondurma listelerindendi (Aralık 2025 öncesi). Tarama için güncel liste, sistemin kendi yükleme ekranından alınmalıdır.
 - Dosyalar git geçmişinde ve `main` dalında durur. Teslimde geçmişsiz temiz bir depo verilmesi önerilir.
 
+## Ortak kanıt, ortak aksiyon takibi ve risk uyarı akışı (A-06g, G-07)
+
+- **Kanıt tek yerde:** Kanıtın saklanması, indirilmesi, doğrulanması, geçersiz kılınması ve silinmesi `backend/src/common/kanit` içindedir. Modül yalnızca kendi kayıt türünü tanımlar (kim görür, kim karar verir, karar neyi değiştirir). Adresler `/kanit/...` altında; ekran `components/shared/kanit`.
+- **Aksiyon tek yerde:** Kodlar ve süzgeçler `backend/src/common/aksiyon.ts`, ekran `components/shared/aksiyon`. Teftiş ve Risk aynı Aksiyon Takibi ekranını kullanır.
+- **Uyarı akışı** `backend/src/alert-system/uyari-akisi.ts` tablosundadır: Yeni, Birim Yanıtı Bekleniyor, Birim Yanıtladı, Aksiyon Sürüyor, Kapandı. Birim yalnızca portaldan yanıt verir; risk ekibi birim adına yanıt veremez.
+- **Uyarının doğması:** Önceden ekrandan ya da Excel yüklemesiyle yapılan hesaplama uyarı üretmiyordu. Artık her hesaplamanın sonunda limitler denetlenir. Bir göstergenin tek açık uyarısı olur; aşım sürerse güncellenir. Uyarı yalnızca gerçekleşen (baz) değerden doğar, stres senaryosundan doğmaz. Verisi girilmemiş likidite ve öz kaynak göstergesi aşım sayılmaz.
+- **Kapatma:** Bitmemiş aksiyon varken kapatılamaz; ayrıca en az bir aksiyon tamamlanmış ya da gösterge limitin içine dönmüş olmalıdır. Aşım sürerken kapatılan uyarı, gösterge limitin içine dönmedikçe ya da aşım ağırlaşmadıkça yeniden açılmaz.
+- **Teftişe bildirim:** Kritik aşımda Teftiş Kurulu Müdürüne bildirim gider; bulguya dönüştürüp dönüştürmeyeceğine teftiş karar verir. Plan önerilerindeki risk uyarısı sayısı yanlış alana baktığı için hep 0 çıkıyordu, düzeltildi.
+- **Limit birimleri:** Üç göstergenin limiti oran (1,2) olarak, değeri yüzde (120) olarak tutuluyordu; limitler sistemin öteki yerlerindeki yüzde değerlerine çevrildi. Sayılar değişmedi.
+- Risk'in geri dönüşüm kutusu kaldırıldı: hiçbir işlem oraya kayıt düşürmüyordu. Likidite pozisyonunu silmek artık `RISK:DELETE` yetkisi ister.
+- Göstergeler ekranlarda koduyla değil adıyla görünür.
+
 ## Ekran kontrol listesi
 
 Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran bitmiş sayılmaz. Açık ve koyu temada, 1280, 1440, 1920 ve telefon genişliğinde bakılır.

@@ -779,7 +779,7 @@ function QualityAssurancePageContent() {
                                 <p className="text-sm text-gray-500">
                                     {eqaInfo.status === 'NOT_FOUND' ? 'Henüz dış değerlendirme kaydı bulunmamaktadır.' :
                                      eqaInfo.status === 'OVERDUE' ? `KRİTİK: Süre doldu! (Hedef: ${formatDate(eqaInfo.nextDate)})` :
-                                     `Sonraki dış değerlendirme: ${formatDate(eqaInfo.nextDate)} (${eqaInfo.daysLeft} Gün Kaldı)`}
+                                     `Sonraki dış değerlendirme: ${formatDate(eqaInfo.nextDate)} (${eqaInfo.daysLeft} gün kaldı)`}
                                 </p>
                             </div>
                         </div>

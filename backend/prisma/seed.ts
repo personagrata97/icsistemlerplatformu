@@ -165,8 +165,8 @@ async function main() {
     await prisma.riskKpi.createMany({
         data: [
             { kpi_kodu: 'NPL', aciklama: 'Takipteki Sözleşme Oranı', birim: 'YUZDE' },
-            { kpi_kodu: 'LCR', aciklama: 'Likidite Oranı', birim: 'ORAN' },
-            { kpi_kodu: 'TESLIMAT_BASKI', aciklama: 'Teslimat Baskısı', birim: 'ORAN' },
+            { kpi_kodu: 'LCR', aciklama: 'Likidite Oranı', birim: 'YUZDE' },
+            { kpi_kodu: 'TESLIMAT_BASKI', aciklama: 'Teslimat Baskısı', birim: 'YUZDE' },
             { kpi_kodu: 'KONSANTRASYON_BOLGE', aciklama: 'Bölge Konsantrasyonu', birim: 'YUZDE' },
             { kpi_kodu: 'KONSANTRASYON_VADE', aciklama: 'Vade Konsantrasyonu', birim: 'YUZDE' },
             { kpi_kodu: 'DPD_DAGILIM', aciklama: 'Gecikme Dağılımı (90+ Gün Oranı)', birim: 'YUZDE' },
@@ -180,20 +180,20 @@ async function main() {
     await prisma.riskLimit.createMany({
         data: [
             // NPL limitleri
-            { kpi_kodu: 'NPL', esik_deger: 0.05, karsilastirma: 'GT', seviye: 'YELLOW' },
-            { kpi_kodu: 'NPL', esik_deger: 0.10, karsilastirma: 'GT', seviye: 'RED' },
+            { kpi_kodu: 'NPL', esik_deger: 3, karsilastirma: 'GT', seviye: 'YELLOW' },
+            { kpi_kodu: 'NPL', esik_deger: 5, karsilastirma: 'GT', seviye: 'RED' },
 
             // LCR limitleri
-            { kpi_kodu: 'LCR', esik_deger: 1.0, karsilastirma: 'LT', seviye: 'YELLOW' },
-            { kpi_kodu: 'LCR', esik_deger: 0.8, karsilastirma: 'LT', seviye: 'RED' },
+            { kpi_kodu: 'LCR', esik_deger: 120, karsilastirma: 'LT', seviye: 'YELLOW' },
+            { kpi_kodu: 'LCR', esik_deger: 100, karsilastirma: 'LT', seviye: 'RED' },
 
             // Teslimat Baskısı limitleri
-            { kpi_kodu: 'TESLIMAT_BASKI', esik_deger: 1.0, karsilastirma: 'GT', seviye: 'YELLOW' },
-            { kpi_kodu: 'TESLIMAT_BASKI', esik_deger: 1.5, karsilastirma: 'GT', seviye: 'RED' },
+            { kpi_kodu: 'TESLIMAT_BASKI', esik_deger: 60, karsilastirma: 'GT', seviye: 'YELLOW' },
+            { kpi_kodu: 'TESLIMAT_BASKI', esik_deger: 80, karsilastirma: 'GT', seviye: 'RED' },
 
             // DPD limitleri
-            { kpi_kodu: 'DPD_DAGILIM', esik_deger: 0.10, karsilastirma: 'GT', seviye: 'YELLOW' },
-            { kpi_kodu: 'DPD_DAGILIM', esik_deger: 0.20, karsilastirma: 'GT', seviye: 'RED' },
+            { kpi_kodu: 'DPD_DAGILIM', esik_deger: 3, karsilastirma: 'GT', seviye: 'YELLOW' },
+            { kpi_kodu: 'DPD_DAGILIM', esik_deger: 5, karsilastirma: 'GT', seviye: 'RED' },
 
             // Teslimat Yükümlülüğü limitleri
             { kpi_kodu: 'TESLIMAT_YUKUMLULUGU', esik_deger: 5000000, karsilastirma: 'GT', seviye: 'YELLOW' },

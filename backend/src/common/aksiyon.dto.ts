@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
-import { AKSIYON } from '../finding-action';
+import { AKSIYON } from './aksiyon';
 
 export class AksiyonListesiDto {
     @IsOptional() @Type(() => Number) @IsInt() @Min(1)

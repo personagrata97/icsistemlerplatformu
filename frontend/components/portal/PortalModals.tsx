@@ -11,7 +11,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { AKSIYON_BITTI } from '@/lib/finding-status';
+import { AKSIYON_BITTI } from '@/lib/aksiyon';
 import { portalApi, PortalDetayi } from '@/lib/portal-api';
 
 interface Props {
@@ -59,8 +59,8 @@ export function PortalEvidenceModal({ kayit, onClose, onSaved }: Props) {
     const { bekliyor, gonder } = useGonder(onSaved);
     const [dosya, setDosya] = useState<File | null>(null);
     const [aciklama, setAciklama] = useState('');
-    const aksiyonlar = kayit.kaynak === 'RISK' ? kayit.aksiyonlar
-        : kayit.kaynak === 'TEFTIS' && kayit.asama === 'AKSIYONDA' ? kayit.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum ?? '')) : [];
+    const aksiyonlar = kayit.kaynak === 'RISK' || (kayit.kaynak === 'TEFTIS' && kayit.asama === 'AKSIYONDA')
+        ? kayit.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum ?? '')) : [];
     const [aksiyonId, setAksiyonId] = useState(aksiyonlar.length === 1 ? aksiyonlar[0].id ?? '' : '');
     return (
         <Modal

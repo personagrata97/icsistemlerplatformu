@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Body, Patch, Delete, Param, Request } from '@nestjs/common';
 import { AdminService } from './admin.service';
+import { KullaniciRolleriDto, RolOlusturDto, RolSilDto, RolYetkileriDto } from './dto/admin.dto';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('admin')
@@ -15,7 +16,7 @@ export class AdminController {
     @Post('roles')
     @RequirePermissions('ADMIN:ROLE_MANAGE')
     createRole(
-        @Body() data: { code: string; name: string; description?: string },
+        @Body() data: RolOlusturDto,
         @Request() req: any
     ) {
         return this.adminService.createRole(data, req.user);
@@ -31,10 +32,10 @@ export class AdminController {
     @RequirePermissions('ADMIN:ROLE_MANAGE')
     deleteRole(
         @Param('id') id: string,
-        @Body() body: { reason?: string },
+        @Body() body: RolSilDto,
         @Request() req: any
     ) {
-        return this.adminService.deleteRole(id, req.user, body?.reason);
+        return this.adminService.deleteRole(id, req.user, body.reason);
     }
 
     @Post('roles/:id/restore')
@@ -50,7 +51,7 @@ export class AdminController {
     @RequirePermissions('ADMIN:ROLE_MANAGE')
     updateRolePermissions(
         @Param('id') id: string,
-        @Body() body: { permissions: { permissionId: string; scope: string }[] },
+        @Body() body: RolYetkileriDto,
         @Request() req: any
     ) {
         return this.adminService.updateRolePermissions(id, body.permissions, req.user);
@@ -72,7 +73,7 @@ export class AdminController {
     @RequirePermissions('ADMIN:USER_MANAGE')
     updateUserRoles(
         @Param('id') id: string,
-        @Body() body: { roleIds: string[] },
+        @Body() body: KullaniciRolleriDto,
         @Request() req: any
     ) {
         return this.adminService.updateUserRoles(id, body.roleIds, req.user);

@@ -1,3 +1,4 @@
+import { AlertService, GERCEKLESEN } from '../alert-system/alert.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
@@ -10,6 +11,7 @@ export class ScenarioEngineService {
         private prisma: PrismaService,
         private riskEngine: RiskEngineService,
         private auditLogService: AuditLogService,
+        private alertService: AlertService,
     ) { }
 
     private readonly logger = new Logger(ScenarioEngineService.name);
@@ -77,10 +79,9 @@ export class ScenarioEngineService {
                     },
                 });
 
-                // Senaryo sonuçları teftiş kayıtlarına yazılmaz; teftiş bunları yalnızca okur.
-                if (result.risk_seviyesi === 'RED') {
-                    this.logger.warn(`[Risk Senaryosu RED] Senaryo=${senaryo.senaryo_kodu} KPI=${result.kpi_kodu} Değer=${result.deger}`);
-                }
+                // Uyarı yalnızca gerçekleşen değer için doğar; stres senaryoları kendi ekranında değerlendirilir.
+                // Verisi girilmediği için sıfır görünen gösterge de limit aşımı sayılmaz.
+                if (senaryo.senaryo_kodu === GERCEKLESEN && !result.veriYok) await this.alertService.degerlendir(result.kpi_kodu, Number(result.deger));
             }
         }
 

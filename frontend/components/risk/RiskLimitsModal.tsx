@@ -118,10 +118,7 @@ export default function RiskLimitsModal({ isOpen, onClose, onSuccess }: RiskLimi
                             header: 'Gösterge (KPI)',
                             sortable: true,
                             render: (limit: RiskLimit) => (
-                                <div>
-                                    <div className="font-bold text-slate-900">{limit.kpi?.aciklama || limit.kpi_kodu}</div>
-                                    <div className="text-[10px] tabular-nums text-slate-400 font-bold uppercase mt-0.5">{limit.kpi_kodu}</div>
-                                </div>
+                                <span className="font-semibold text-slate-900">{limit.kpi?.aciklama || limit.kpi_kodu}</span>
                             )
                         },
                         {

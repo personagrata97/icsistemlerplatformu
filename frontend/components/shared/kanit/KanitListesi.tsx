@@ -10,17 +10,20 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { auditApi, type Kanit } from '@/lib/audit-api';
-import { formatDate } from '@/lib/audit-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { formatDate } from '@/lib/format-utils';
+import { kanitApi, type Kanit } from '@/lib/kanit-api';
+import type { YetkiKodu } from '@/lib/permission-codes';
 
 const TUR_SIMGESI: Record<string, LucideIcon> = {
     'Ekran Görüntüsü': ImageIcon, 'Sistem Çıktısı': FileSpreadsheet, 'Mülakat Notu': MessageSquare, 'Fotoğraf': Camera, 'Video': Video,
 };
 
-/** Kanıtlar ve teftişin kanıt hakkındaki kararı. Bulgu ekranı ile Aksiyon Takibi aynı listeyi kullanır. */
-export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararVerilebilir = true, silinebilir = false }: {
-    kanitlar: Kanit[]; bosMetin: string; onDegisti: () => void; kararVerilebilir?: boolean;
+/** Kanıtlar ve yetkilinin kanıt hakkındaki kararı. Kanıt gösterilen bütün ekranlar bu listeyi kullanır. */
+export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararYetkisi, kararVerilebilir = true, silinebilir = false }: {
+    kanitlar: Kanit[]; bosMetin: string; onDegisti: () => void;
+    /** Kanıtı doğrulayıp geçersiz kılabilen yetki */
+    kararYetkisi: YetkiKodu; kararVerilebilir?: boolean;
     /** Yükleyen kişi, hakkında karar verilmemiş kanıtı silebilir */
     silinebilir?: boolean;
 }) {
@@ -30,7 +33,7 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararVeril
     const [reddedilen, setReddedilen] = useState<Kanit | null>(null);
     const [silinen, setSilinen] = useState<Kanit | null>(null);
     const [gerekce, setGerekce] = useState('');
-    const degerlendirebilir = kararVerilebilir && yetkili('AUDIT:FINDING_SUPERVISE');
+    const degerlendirebilir = kararVerilebilir && yetkili(kararYetkisi);
     const kapat = () => { setReddedilen(null); setSilinen(null); setGerekce(''); };
 
     const yap = async (islem: () => Promise<unknown>, mesaj: string) => {
@@ -48,7 +51,7 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararVeril
     };
     const indir = async (k: Kanit) => {
         try {
-            await auditApi.downloadEvidence(k.id, k.ad);
+            await kanitApi.indir(k.id, k.ad);
         } catch (e) {
             showToast(getUserErrorMessage(e, 'Dosya indirilemedi.'), 'error');
         }
@@ -85,7 +88,7 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararVeril
                                 {degerlendirebilir && !k.gecersizMi && !kendi && (
                                     <>
                                         {!k.dogrulandiMi && (
-                                            <Button size="sm" leftIcon={<CheckCircle size={14} />} disabled={bekliyor} onClick={() => yap(() => auditApi.verifyEvidence(k.id), 'Kanıt doğrulandı.')}>Doğrula</Button>
+                                            <Button size="sm" leftIcon={<CheckCircle size={14} />} disabled={bekliyor} onClick={() => yap(() => kanitApi.dogrula(k.id), 'Kanıt doğrulandı.')}>Doğrula</Button>
                                         )}
                                         <Button size="sm" variant="secondary" disabled={bekliyor} onClick={() => setReddedilen(k)}>Geçersiz Kıl</Button>
                                     </>
@@ -103,13 +106,13 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararVeril
             <ConfirmModal
                 isOpen={silinen !== null} type="danger" title="Kanıtı Sil" confirmText="Sil" isLoading={bekliyor} onClose={kapat}
                 message={`${silinen?.ad ?? ''} silinecek. Bu işlem geri alınamaz.`}
-                onConfirm={() => silinen && yap(() => auditApi.deleteEvidence(silinen.id), 'Kanıt silindi.')}
+                onConfirm={() => silinen && yap(() => kanitApi.sil(silinen.id), 'Kanıt silindi.')}
             />
             {reddedilen && (
                 <Modal
                     isOpen size="md" isBusy={bekliyor} onClose={kapat} title="Kanıtı Geçersiz Kıl"
                     footer={<ModalFooter onCancel={kapat} loading={bekliyor} disabled={!gerekce.trim()} submitText="Geçersiz Kıl" submitVariant="danger"
-                        onSubmit={() => yap(() => auditApi.invalidateEvidence(reddedilen.id, gerekce.trim()), 'Kanıt geçersiz kılındı, yükleyene bildirildi.')} />}
+                        onSubmit={() => yap(() => kanitApi.gecersizKil(reddedilen.id, gerekce.trim()), 'Kanıt geçersiz kılındı, yükleyene bildirildi.')} />}
                 >
                     <div className="space-y-4">
                         <p className="text-sm text-slate-600"><b>{reddedilen.ad}</b> silinmez; gerekçesiyle birlikte geçersiz olarak işaretlenir ve yükleyen kişiye bildirilir.</p>

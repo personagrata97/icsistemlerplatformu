@@ -1,712 +1,92 @@
 'use client';
-import RefreshButton from '@/components/ui/RefreshButton';
 
-import React, { useState, useEffect } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
-import StatCard from '@/components/ui/StatCard';
-import PageToolbar from '@/components/ui/PageToolbar';
-import Pagination from '@/components/ui/Pagination';
-import DataTable, { Column } from '@/components/ui/DataTable';
-import StatusBadge from '@/components/ui/StatusBadge';
-import CodeBadge from '@/components/ui/CodeBadge';
-import Button from '@/components/ui/Button';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
-import WorkflowStepper from '@/components/ui/WorkflowStepper';
-import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
-import FormInput from '@/components/ui/FormInput';
-import FormTextarea from '@/components/ui/FormTextarea';
-import CustomSelect from '@/components/ui/CustomSelect';
-import TableActions from '@/components/ui/TableActions';
-import PersonCell from '@/components/ui/PersonCell';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import React from 'react';
+import { useRouter } from 'next/navigation';
+import { AlertTriangle, CheckCircle2, Clock, ListChecks, MessageSquare } from 'lucide-react';
+import Badge from '@/components/ui/Badge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { MODULE_TERMS } from '@/lib/terminology';
-import { useToast } from '@/components/Toast';
-import { useAuth } from '@/context/AuthContext';
+import DataTable from '@/components/ui/DataTable';
+import PageHeader from '@/components/ui/PageHeader';
+import PageToolbar from '@/components/ui/PageToolbar';
+import RefreshButton from '@/components/ui/RefreshButton';
+import StatCard from '@/components/ui/StatCard';
+import StatusBadge from '@/components/ui/StatusBadge';
+import TableActions from '@/components/ui/TableActions';
+import useSunucuListesi from '@/hooks/useSunucuListesi';
+import { formatDate } from '@/lib/format-utils';
 import { riskApi } from '@/lib/risk-api';
-import { AlertTriangle, ShieldCheck, Clock, CheckCircle2 } from 'lucide-react';
-import { getUserErrorMessage } from '@/lib/error-utils';
+import { UYARI_DURUMU, UYARI_SEVIYESI, type RiskUyarisi } from '@/lib/risk-uyari';
+
+const secenekler = (sozluk: Record<string, string>) => Object.entries(sozluk).map(([value, label]) => ({ value, label }));
 
 export default function RiskAlertsPage() {
-    return (
-        <RiskAlertsContent />
+    const router = useRouter();
+    const liste = useSunucuListesi(
+        ({ suzgec, ...i }) => riskApi.getAlerts({ ...i, durum: suzgec.durum.join(','), seviye: suzgec.seviye.join(',') }),
+        { sira: { sutun: 'tarih', yon: 'desc' }, suzgec: { durum: [] as string[], seviye: [] as string[] }, hata: 'Risk uyarıları okunamadı.' },
     );
-}
-
-function RiskAlertsContent() {
-    const { showToast } = useToast();
-    const { user, yetkili } = useAuth();
-    const duzenleyebilir = yetkili('RISK:EDIT');
-    const kapatabilir = yetkili('RISK:ALERT_CLOSE');
-
-    // State
-    const [searchTerm, setSearchTerm] = useState('');
-    const [selectedStatus, setSelectedStatus] = useState<string[]>([]);
-    const [selectedRisk, setSelectedRisk] = useState<string[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
-    const [alertsList, setAlertsList] = useState<any[]>([]);
-    const [selectedAlert, setSelectedAlert] = useState<any>(null);
-
-    // Modals
-    const [showDetailModal, setShowDetailModal] = useState(false);
-    const [showAssignModal, setShowAssignModal] = useState(false);
-    const [showCloseModal, setShowCloseModal] = useState(false);
-    const [showUploadModal, setShowUploadModal] = useState(false);
-    const [showApprovalModal, setShowApprovalModal] = useState(false);
-    const [selectedEvidence, setSelectedEvidence] = useState<any>(null);
-
-    // Form inputs
-    const [assignUnitId, setAssignUnitId] = useState('');
-    const [assignUserId, setAssignUserId] = useState('');
-    const [closeReason, setCloseReason] = useState('');
-    const [evidenceFileName, setEvidenceFileName] = useState('');
-    const [evidenceDesc, setEvidenceDesc] = useState('');
-    const [evidenceFilePath, setEvidenceFilePath] = useState('');
-    const [approvalStatus, setApprovalStatus] = useState<'ONAYLANDI' | 'REDDEDILDI'>('ONAYLANDI');
-    const [rejectionReason, setRejectionReason] = useState('');
-
-    // Pagination
-    const [currentPage, setCurrentPage] = useState(1);
-    const [pageSize] = useState(25);
-
-    const loadAlerts = async () => {
-        setLoading(true);
-        try {
-            const data = await riskApi.getAlerts({ page: 1, pageSize: 500 });
-            setAlertsList(Array.isArray(data) ? data : (data?.items || []));
-        } catch (error) {
-            console.error('Risk uyarıları yükleme hatası:', error);
-            showToast(getUserErrorMessage(error, 'Risk uyarı verileri yüklenirken hata oluştu.'), 'error');
-            setAlertsList([]);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        loadAlerts();
-    }, []);
-
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [searchTerm, selectedStatus, selectedRisk]);
-
-    // Handlers
-    const handleAssignAlert = async () => {
-        if (!selectedAlert || !assignUnitId.trim()) {
-            showToast('Lütfen atanacak birimi seçiniz.', 'warning');
-            return;
-        }
-        setSubmitting(true);
-        try {
-            await riskApi.assignAlert(selectedAlert.uyari_id, assignUnitId, assignUserId || undefined);
-            showToast('Uyarı sorumlu birime başarıyla atandı.', 'success');
-            setShowAssignModal(false);
-            setShowDetailModal(false);
-            setAssignUnitId('');
-            setAssignUserId('');
-            await loadAlerts();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Atama işlemi başarısız.'), 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleCloseAlertWithEvidence = async () => {
-        if (!selectedAlert || !closeReason.trim()) {
-            showToast('Uyarı kapatılırken gerekçe yazılması zorunludur.', 'warning');
-            return;
-        }
-        setSubmitting(true);
-        try {
-            await riskApi.closeAlertWithEvidence(selectedAlert.uyari_id, closeReason);
-            showToast('Risk uyarısı başarıyla kapatıldı.', 'success');
-            setShowCloseModal(false);
-            setShowDetailModal(false);
-            setCloseReason('');
-            await loadAlerts();
-        } catch (error: any) {
-            showToast(error.message || 'Uyarı kapatılamadı.', 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleUploadEvidence = async () => {
-        if (!selectedAlert || !evidenceFileName.trim() || !evidenceDesc.trim()) {
-            showToast('Lütfen dosya adı ve açıklama alanlarını doldurunuz.', 'warning');
-            return;
-        }
-        setSubmitting(true);
-        try {
-            let actionId = selectedAlert.actions?.[0]?.id;
-            if (!actionId) {
-                const newAction = await riskApi.createAction(selectedAlert.uyari_id, 'Önlem Aksiyonu', user?.id, user?.department || undefined);
-                actionId = newAction.id;
-            }
-            await riskApi.uploadActionEvidence(actionId, evidenceFileName.trim(), evidenceDesc.trim(), evidenceFilePath);
-            showToast('Aksiyon kanıt belgesi yüklendi.', 'success');
-            setShowUploadModal(false);
-            setEvidenceFileName('');
-            setEvidenceDesc('');
-            setEvidenceFilePath('');
-            await loadAlerts();
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Kanıt yüklenemedi.'), 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleApproveEvidence = async () => {
-        if (!selectedEvidence) return;
-        if (selectedEvidence.yukleyenId === user?.id) {
-            showToast('Kanıtı yükleyen kişi kendi kanıtını onaylayamaz.', 'error');
-            return;
-        }
-        if (approvalStatus === 'REDDEDILDI' && !rejectionReason.trim()) {
-            showToast('Red Kararı için gerekçe yazılması zorunludur.', 'warning');
-            return;
-        }
-        setSubmitting(true);
-        try {
-            await riskApi.approveActionEvidence(selectedEvidence.id, approvalStatus, rejectionReason);
-            showToast(`Kanıt kararı başarıyla kaydedildi (${approvalStatus === 'ONAYLANDI' ? 'Onaylandı & Aksiyon Tamamlandı' : 'Reddedildi'}).`, 'success');
-            setShowApprovalModal(false);
-            setShowDetailModal(false);
-            setSelectedEvidence(null);
-            setRejectionReason('');
-            await loadAlerts();
-        } catch (error: any) {
-            showToast(error.message || 'Değerlendirme kararı verilemedi.', 'error');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    // Filters
-    const clearFilters = () => {
-        setSearchTerm('');
-        setSelectedStatus([]);
-        setSelectedRisk([]);
-    };
-
-    const filtered = alertsList.filter((a: any) => {
-        const msg = a.mesaj || '';
-        const kpi = a.kpi_kodu || '';
-        const unit = a.birimId || '';
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-
-        const matchesSearch = msg.toLocaleLowerCase('tr-TR').includes(q) || kpi.toLocaleLowerCase('tr-TR').includes(q) || unit.toLocaleLowerCase('tr-TR').includes(q);
-        const matchesStatus = selectedStatus.length === 0 || selectedStatus.includes(a.durum);
-        const matchesRisk = selectedRisk.length === 0 || selectedRisk.includes(a.risk_seviyesi);
-
-        return matchesSearch && matchesStatus && matchesRisk;
-    });
-
-    const isFiltered = searchTerm !== '' || selectedStatus.length > 0 || selectedRisk.length > 0;
-    const paginatedItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-
-    // Stage progression tracker helper
-    const getStageStep = (a: any) => {
-        if (a.durum === 'CLOSED') return 4;
-        if (a.durum === 'IN_ACTION' || (a.actions && a.actions.length > 0)) return 3;
-        if (a.durum === 'RESPONSE_SUBMITTED' || a.birimYaniti) return 2;
-        if (a.durum === 'ASSIGNED' || a.birimId) return 1;
-        return 0; // OPEN / Oluşturuldu
-    };
-
-    const columns: Column<any>[] = [
-        {
-            key: 'uyari_id',
-            header: `${MODULE_TERMS.risk.tespitAdi} & Gösterge Kodu`,
-            render: (row: any) => (
-                <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                        <CodeBadge code={row.kpi_kodu || row.uyari_id} />
-                        <span
-                            className="font-semibold text-sm text-slate-800 hover:text-teal-700 cursor-pointer"
-                            onClick={() => { setSelectedAlert(row); setShowDetailModal(true); }}
-                        >
-                            {row.mesaj || `${row.kpi_kodu} Limit İhlali`}
-                        </span>
-                    </div>
-                    <div className="text-xs text-slate-500 flex items-center gap-2">
-                        <span>Gerçekleşen: {row.gerceklesen_deger}</span>
-                        <span>• Eşik: {row.esik_deger}</span>
-                    </div>
-                </div>
-            )
-        },
-        {
-            key: 'birimId',
-            header: 'Sorumlu Birim',
-            sortable: true,
-            render: (row: any) => (
-                <span className="text-xs font-medium text-slate-700">{row.birimId || 'Atanmadı'}</span>
-            )
-        },
-        {
-            key: 'risk_seviyesi',
-            header: 'Risk Seviyesi',
-            sortable: true,
-            render: (row: any) => <StatusBadge type="risk" value={row.risk_seviyesi} />
-        },
-        {
-            key: 'durum',
-            header: 'İş Akış Durumu',
-            sortable: true,
-            render: (row: any) => <StatusBadge type="status" value={row.durum} />
-        },
-        {
-            key: 'birimYaniti',
-            header: 'Birim Yanıtı',
-            sortable: true,
-            render: (row: any) => <StatusBadge type="status" value={row.birimYaniti || 'BEKLEMEDE'} />
-        },
-        {
-            key: 'actions',
-            header: 'İşlemler',
-            sortable: true,
-            render: (row: any) => (
-                <TableActions
-                    items={[
-                        {
-                            islem: 'incele',
-                            onClick: () => { setSelectedAlert(row); setShowDetailModal(true); }
-                        },
-                        ...(duzenleyebilir && row.durum !== 'CLOSED' ? [{
-                            islem: 'ata' as const,
-                            onClick: () => { setSelectedAlert(row); setShowAssignModal(true); }
-                        }] : []),
-                        ...(duzenleyebilir && row.durum !== 'CLOSED' ? [{
-                            islem: 'kanitYukle' as const,
-                            onClick: () => { setSelectedAlert(row); setShowUploadModal(true); }
-                        }] : [])
-                    ]}
-                />
-            )
-        }
-    ];
+    const { veri } = liste;
+    const ozet = veri?.ozet;
+    const ac = (u: RiskUyarisi) => router.push(`/risk/alerts/${u.uyari_id}`);
 
     return (
-        <div className="space-y-6 pb-12">
-            <PageHeader
-                title="Limit Aşımları ve Uyarılar"
-                subtitle={`Risk göstergelerinde oluşan limit aşımlarının birimlere atanması, mutabakat yanıtları, aksiyon ve kanıt takibi (${MODULE_TERMS.risk.birimKisa}).`}
-                actions={
-                    <RefreshButton onClick={loadAlerts} />
-                }
-            />
+        <div className="space-y-6">
+            <PageHeader title="Limit Aşımları ve Uyarılar" subtitle="Risk göstergelerindeki limit aşımları, birimlerin yanıtları ve aksiyonları" />
 
-            {/* Scorecard Summary */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard
-                    title="Açık Limit Aşımları"
-                    value={alertsList.filter(a => a.durum === 'OPEN' || a.durum === 'ASSIGNED').length}
-                    icon={AlertTriangle}
-                    color="amber"
-                    active={selectedStatus.length === 2 && selectedStatus.includes('OPEN') && selectedStatus.includes('ASSIGNED')}
-                    onClick={() => setSelectedStatus(
-                        selectedStatus.length === 2 && selectedStatus.includes('OPEN') && selectedStatus.includes('ASSIGNED')
-                            ? []
-                            : ['OPEN', 'ASSIGNED']
-                    )}
-                />
-                <StatCard
-                    title="Birim Yanıtı Verilen"
-                    value={alertsList.filter(a => a.durum === 'RESPONSE_SUBMITTED').length}
-                    icon={Clock}
-                    color="blue"
-                    active={selectedStatus.length === 1 && selectedStatus[0] === 'RESPONSE_SUBMITTED'}
-                    onClick={() => setSelectedStatus(
-                        selectedStatus.length === 1 && selectedStatus[0] === 'RESPONSE_SUBMITTED' ? [] : ['RESPONSE_SUBMITTED']
-                    )}
-                />
-                <StatCard
-                    title="Aksiyondaki Limitler"
-                    value={alertsList.filter(a => a.durum === 'IN_ACTION').length}
-                    icon={ShieldCheck}
-                    tone="planned"
-                    active={selectedStatus.length === 1 && selectedStatus[0] === 'IN_ACTION'}
-                    onClick={() => setSelectedStatus(
-                        selectedStatus.length === 1 && selectedStatus[0] === 'IN_ACTION' ? [] : ['IN_ACTION']
-                    )}
-                />
-                <StatCard
-                    title="Kapanan Limitler"
-                    value={alertsList.filter(a => a.durum === 'CLOSED').length}
-                    icon={CheckCircle2}
-                    color="emerald"
-                    active={selectedStatus.length === 1 && selectedStatus[0] === 'CLOSED'}
-                    onClick={() => setSelectedStatus(
-                        selectedStatus.length === 1 && selectedStatus[0] === 'CLOSED' ? [] : ['CLOSED']
-                    )}
-                />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="Birime Atanacaklar" value={ozet?.yeni ?? '-'} icon={AlertTriangle} color="red" infoTooltip="Yeni oluşan, henüz bir birime atanmamış uyarılar" {...liste.kart('durum', ['OPEN'])} />
+                <StatCard title="Yanıtı Beklenenler" value={ozet?.yanitBekleyen ?? '-'} icon={Clock} color="amber" infoTooltip="Birime atanmış, birimin yanıtı beklenen uyarılar" {...liste.kart('durum', ['ASSIGNED'])} />
+                <StatCard title="Yanıtlananlar" value={ozet?.yanitlanan ?? '-'} icon={MessageSquare} color="blue" infoTooltip="Birimin yanıtladığı, değerlendirmenizi bekleyen uyarılar" {...liste.kart('durum', ['RESPONSE_SUBMITTED'])} />
+                <StatCard title="Aksiyonu Sürenler" value={ozet?.aksiyonda ?? '-'} icon={ListChecks} color="purple" infoTooltip="Aksiyonları takip edilen uyarılar" {...liste.kart('durum', ['IN_ACTION'])} />
             </div>
 
-            {/* Toolbar */}
             <PageToolbar
-                searchPlaceholder="Gösterge kodu, mesaj veya birim arayınız..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadAlerts}
+                searchPlaceholder="Gösterge, birim ya da sorumlu ara..."
+                searchValue={liste.arama}
+                onSearchChange={liste.setArama}
                 filters={
                     <DataFilterPanel
-                        data={alertsList}
-                        label="Filtrele"
-                        onClear={clearFilters}
+                        data={[]} onClear={liste.temizle}
                         fields={[
-                            {
-                                id: 'durum',
-                                label: 'İş Akış Durumu',
-                                accessor: 'durum',
-                                value: selectedStatus,
-                                onChange: setSelectedStatus,
-                                baseOptions: [
-                                    { value: 'OPEN', label: 'Açık' },
-                                    { value: 'ASSIGNED', label: 'Birime Atandı' },
-                                    { value: 'RESPONSE_SUBMITTED', label: 'Birim Yanıtı Verildi' },
-                                    { value: 'IN_ACTION', label: 'Aksiyonda' },
-                                    { value: 'CLOSED', label: 'Kapalı' },
-                                ],
-                                labelMap: {
-                                    OPEN: 'Açık',
-                                    ASSIGNED: 'Birime Atandı',
-                                    RESPONSE_SUBMITTED: 'Birim Yanıtı Verildi',
-                                    IN_ACTION: 'Aksiyonda',
-                                    CLOSED: 'Kapalı',
-                                },
-                            },
-                            {
-                                id: 'risk_seviyesi',
-                                label: 'Risk Seviyesi',
-                                accessor: 'risk_seviyesi',
-                                value: selectedRisk,
-                                onChange: setSelectedRisk,
-                                baseOptions: [
-                                    { value: 'DUSUK', label: 'Düşük' },
-                                    { value: 'ORTA', label: 'Orta' },
-                                    { value: 'YUKSEK', label: 'Yüksek' },
-                                    { value: 'KRITIK', label: 'Kritik' },
-                                ],
-                                labelMap: {
-                                    DUSUK: 'Düşük',
-                                    ORTA: 'Orta',
-                                    YUKSEK: 'Yüksek',
-                                    KRITIK: 'Kritik',
-                                },
-                            },
+                            { id: 'durum', label: 'Durum', accessor: () => null, value: liste.suzgec.durum, onChange: v => liste.suz('durum', v), staticOptions: secenekler(UYARI_DURUMU) },
+                            { id: 'seviye', label: 'Risk Seviyesi', accessor: () => null, value: liste.suzgec.seviye, onChange: v => liste.suz('seviye', v), staticOptions: secenekler(UYARI_SEVIYESI) },
                         ]}
                     />
                 }
+                rightActions={<RefreshButton onClick={liste.yenile} />}
             />
 
-            {/* Content Table */}
-            <div className="space-y-4">
-                <DataTable
-                    data={paginatedItems}
-                    columns={columns}
-                    loading={loading}
-                    paginated={false}
-                    rowKey="uyari_id"
-                    searchTerm={searchTerm}
-                    hasActiveFilters={isFiltered}
-                    onClearFilters={clearFilters}
-                    emptyIcon={AlertTriangle}
-                    emptyTitle="Risk Limit Aşımı Bulunamadı"
-                    emptyDescription="Sistemde henüz kayıtlı risk limit aşımı veya uyarı bulunmuyor."
-                    onRowClick={(row) => { setSelectedAlert(row); setShowDetailModal(true); }}
-                />
-                {filtered.length > 0 && (
-                    <Pagination
-                        currentPage={currentPage}
-                        totalItems={filtered.length}
-                        itemsPerPage={pageSize}
-                        onPageChange={setCurrentPage}
-                    />
-                )}
-            </div>
-
-            {/* Detail & Stage Progression Modal */}
-            {showDetailModal && selectedAlert && (
-                <Modal
-                    isOpen={showDetailModal}
-                    onClose={() => setShowDetailModal(false)}
-                    title="Uyarı Detayı"
-                altBaslik={`${selectedAlert.kpi_kodu || selectedAlert.uyari_id} · ${selectedAlert.mesaj || 'Limit aşımı'}`}
-                    size="lg"
-                    footer={
-                        <ModalFooter onCancel={() => setShowDetailModal(false)}>
-                            {selectedAlert.durum !== 'CLOSED' && (
-                                <>
-                                    {duzenleyebilir && selectedAlert.durum === 'OPEN' && (
-                                        <Button variant="primary" size="sm" onClick={() => setShowAssignModal(true)}>
-                                            Birime Ata
-                                        </Button>
-                                    )}
-
-                                    {kapatabilir && (
-                                        <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)}>
-                                            Uyarıyı Kapat
-                                        </Button>
-                                    )}
-
-                                    {duzenleyebilir && (
-                                        <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
-                                            Kanıt Ekle
-                                        </Button>
-                                    )}
-                                </>
-                            )}
-                        </ModalFooter>
-                    }
-                >
-                    <div className="space-y-6">
-                        {/* Visual Stage Stepper */}
-                        <WorkflowStepper
-                            variant="cards"
-                            title="İş Akış Aşamaları ve İzlenebilirlik"
-                            currentIndex={getStageStep(selectedAlert)}
-                            steps={[
-                                { label: 'Tespit', detail: selectedAlert.tarih ? <DateDisplay date={selectedAlert.tarih} /> : '-' },
-                                { label: 'Birime Atandı', detail: selectedAlert.birimId || 'Bekliyor' },
-                                { label: 'Birim Yanıtı', detail: selectedAlert.birimYaniti || 'Bekliyor' },
-                                { label: 'Aksiyonda', detail: selectedAlert.durum === 'IN_ACTION' ? 'Aksiyon Sürüyor' : '-' },
-                                { label: 'Kapalı', detail: selectedAlert.durum === 'CLOSED' ? 'Kapatıldı' : '-' }
-                            ]}
-                        />
-
-                        {/* Details */}
-                        <DetailMetaGrid
-                            columns={2}
-                            items={[
-                                { label: 'Sorumlu Birim', value: selectedAlert.birimId || 'Atanmadı' },
-                                { label: 'Risk Seviyesi', value: <StatusBadge type="risk" value={selectedAlert.risk_seviyesi} /> },
-                                { label: 'Durum', value: <StatusBadge type="status" value={selectedAlert.durum} /> },
-                                { label: 'Birim Yanıtı', value: <StatusBadge type="status" value={selectedAlert.birimYaniti || 'BEKLEMEDE'} /> },
-                            ]}
-                        />
-
-                        {/* Unit Rationale */}
-                        {selectedAlert.yanitGerekcesi && (
-                            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-1 text-xs">
-                                <strong>Birim Yanıt Gerekçesi:</strong>
-                                <p className="text-slate-700 italic">{selectedAlert.yanitGerekcesi}</p>
+            <DataTable<RiskUyarisi>
+                data={veri?.items ?? []}
+                rowKey="uyari_id"
+                onRowClick={ac}
+                columns={[
+                    {
+                        key: 'gosterge', header: 'Uyarı', grow: true, align: 'left', sortable: false, render: u => (
+                            <div>
+                                <div className="text-sm font-semibold text-slate-900 line-clamp-2">{u.mesaj ?? `${u.kpi.aciklama} limit aşımı`}</div>
+                                {u.normaleDonme && u.durum !== 'CLOSED' && <Badge size="sm" variant="success" className="mt-1">Limitin içine döndü</Badge>}
                             </div>
-                        )}
-
-                        {/* Action List in Alert Detail */}
-                        {selectedAlert.actions && selectedAlert.actions.length > 0 && (
-                            <div className="space-y-3 pt-4 border-t">
-                                <h4 className="text-xs font-bold text-slate-700">Tanımlı Risk Aksiyonları & Kanıtlar</h4>
-                                <div className="space-y-2">
-                                    {selectedAlert.actions.map((act: any) => (
-                                        <div key={act.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-2">
-                                            <div className="flex justify-between items-center">
-                                                <span className="font-bold text-slate-800">{act.aksiyonTanimi}</span>
-                                                <StatusBadge type="status" value={act.durum} />
-                                            </div>
-                                            {act.evidences && act.evidences.length > 0 && (
-                                                <div className="pl-3 border-l-2 border-slate-300 space-y-1 text-[11px]">
-                                                    <span className="font-semibold text-slate-600">Kanıt Belgeleri:</span>
-                                                    {act.evidences.map((ev: any) => (
-                                                        <div key={ev.id} className="flex justify-between items-center text-slate-700">
-                                                            <span>{ev.dosyaId} - {ev.aciklama}</span>
-                                                            <div className="flex items-center gap-2">
-                                                                <StatusBadge type="status" value={ev.onayDurumu} />
-                                                                {kapatabilir && ev.onayDurumu === 'BEKLEMEDE' && selectedAlert.durum !== 'CLOSED' && (
-                                                                    <Button size="sm" variant="secondary" onClick={() => { setSelectedEvidence(ev); setShowApprovalModal(true); }}>
-                                                                        Değerlendir
-                                                                    </Button>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
+                        ),
+                    },
+                    {
+                        key: 'birimId', header: 'Birim', width: '180px', align: 'left', sortable: true, render: u => (u.birimId ? (
+                            <div>
+                                <div className="text-sm text-slate-700">{u.birimId}</div>
+                                {u.atanan && <div className="text-xs text-slate-500">{u.atanan.displayName}</div>}
                             </div>
-                        )}
-                    </div>
-                </Modal>
-            )}
-
-            {/* Assign Modal */}
-            {showAssignModal && selectedAlert && (
-                <Modal
-                    isOpen={showAssignModal}
-                    onClose={() => setShowAssignModal(false)}
-                    title="Uyarıyı Birime Ata"
-                    size="md"
-                    footer={
-                        <ModalFooter
-                            onCancel={() => setShowAssignModal(false)}
-                            onSubmit={handleAssignAlert}
-                            submitText="Kaydet"
-                            loading={submitting}
-                        />
-                    }
-                >
-                    <div className="space-y-4">
-                        <CustomSelect
-                            label="Sorumlu Birim"
-                            required
-                            value={assignUnitId}
-                            onChange={(val) => setAssignUnitId(val as string)}
-                            options={[
-                                { value: 'Hazine ve Finansman', label: 'Hazine ve Finansman Müdürlüğü' },
-                                { value: 'Tahsisat ve Teslimat', label: 'Tahsisat ve Teslimat Müdürlüğü' },
-                                { value: 'Operasyon', label: 'Operasyon Müdürlüğü' },
-                                { value: 'Bilgi Teknolojileri', label: 'Bilgi Teknolojileri Müdürlüğü' }
-                            ]}
-                        />
-
-                        <FormInput
-                            label="Atanan Sorumlu Kullanıcı ID"
-                            type="text"
-                            value={assignUserId}
-                            onChange={(e) => setAssignUserId(e.target.value)}
-                            placeholder="Örn: USR-102"
-                        />
-                    </div>
-                </Modal>
-            )}
-
-            {/* Close Modal (closeAlertWithEvidence with mandatory rationale) */}
-            {showCloseModal && selectedAlert && (
-                <Modal
-                    isOpen={showCloseModal}
-                    onClose={() => setShowCloseModal(false)}
-                    title="Uyarıyı Kapat"
-                    size="md"
-                    footer={
-                        <ModalFooter
-                            onCancel={() => setShowCloseModal(false)}
-                            onSubmit={handleCloseAlertWithEvidence}
-                            submitText="Uyarıyı Kapat"
-                            loading={submitting}
-                        />
-                    }
-                >
-                    <FormTextarea
-                        label="Kapanış Gerekçesi"
-                        required
-                        value={closeReason}
-                        onChange={(e) => setCloseReason(e.target.value)}
-                        placeholder="Risk limit aşımının giderildiğine ve aksiyonların tamamlandığına dair açıklama..."
-                        rows={4}
-                    />
-                </Modal>
-            )}
-
-            {/* Upload Modal */}
-            {showUploadModal && selectedAlert && (
-                <Modal
-                    isOpen={showUploadModal}
-                    onClose={() => setShowUploadModal(false)}
-                    title="Kanıt Ekle"
-                    size="md"
-                    footer={
-                        <ModalFooter
-                            onCancel={() => setShowUploadModal(false)}
-                            onSubmit={handleUploadEvidence}
-                            submitText="Yükle"
-                            loading={submitting}
-                        />
-                    }
-                >
-                    <div className="space-y-4">
-                        <FormInput
-                            label="Dosya Adı / Kodu"
-                            required
-                            type="text"
-                            value={evidenceFileName}
-                            onChange={(e) => setEvidenceFileName(e.target.value)}
-                            placeholder="Örn: Rasyo_Duzeltme_Raporu.pdf"
-                        />
-
-                        <FormTextarea
-                            label="Açıklama"
-                            required
-                            value={evidenceDesc}
-                            onChange={(e) => setEvidenceDesc(e.target.value)}
-                            placeholder="Kanıt belgesi ve tamamlanan aksiyon detayları..."
-                            rows={3}
-                        />
-
-                        <FormInput
-                            label="Dosya Yolu"
-                            type="text"
-                            value={evidenceFilePath}
-                            onChange={(e) => setEvidenceFilePath(e.target.value)}
-                            placeholder="/uploads/risk/evidence.pdf"
-                        />
-                    </div>
-                </Modal>
-            )}
-
-            {/* Approval Modal */}
-            {showApprovalModal && selectedEvidence && (
-                <Modal
-                    isOpen={showApprovalModal}
-                    onClose={() => setShowApprovalModal(false)}
-                    title="Kanıt Değerlendirmesi"
-                    size="md"
-                    footer={
-                        <ModalFooter
-                            onCancel={() => setShowApprovalModal(false)}
-                            onSubmit={handleApproveEvidence}
-                            submitText="Kararı Kaydet"
-                            loading={submitting}
-                            disabled={selectedEvidence.yukleyenId === user?.id}
-                        />
-                    }
-                >
-                    <div className="space-y-4">
-                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
-                            <div><strong>Dosya:</strong> {selectedEvidence.dosyaId}</div>
-                            <div className="flex items-center gap-1">
-                                <strong>Yükleyen:</strong> <PersonCell name={selectedEvidence.yukleyenId || 'Kullanıcı'} />
-                            </div>
-                        </div>
-
-                        {selectedEvidence.yukleyenId === user?.id && (
-                            <div className="p-3 bg-slate-100 border border-slate-300 text-slate-800 rounded-xl text-xs flex items-center gap-2 font-medium">
-                                <AlertTriangle size={16} className="text-amber-600 shrink-0" />
-                                <span>Kendi yüklediğiniz kanıtı onaylayamazsınız. Başka bir risk yöneticisinin incelemesi gerekmektedir.</span>
-                            </div>
-                        )}
-
-                        <CustomSelect
-                            label="Değerlendirme Kararı"
-                            required
-                            value={approvalStatus}
-                            onChange={(val) => setApprovalStatus(val as any)}
-                            options={[
-                                { value: 'ONAYLANDI', label: 'Onayla & Aksiyonu Tamamla' },
-                                { value: 'REDDEDILDI', label: 'Reddet (Yetersiz Kanıt)' }
-                            ]}
-                        />
-
-                        {approvalStatus === 'REDDEDILDI' && (
-                            <FormTextarea
-                                label="Red Gerekçesi"
-                                required
-                                value={rejectionReason}
-                                onChange={(e) => setRejectionReason(e.target.value)}
-                                placeholder="Kanıtın neden yetersiz olduğunu yazınız..."
-                                rows={3}
-                            />
-                        )}
-                    </div>
-                </Modal>
-            )}
+                        ) : <span className="text-sm text-slate-400">Atanmadı</span>),
+                    },
+                    { key: 'risk_seviyesi', header: 'Risk Seviyesi', width: '130px', sortable: true, render: u => <StatusBadge type="risk" value={u.risk_seviyesi} /> },
+                    { key: 'durum', header: 'Durum', width: '190px', sortable: true, render: u => <StatusBadge value={UYARI_DURUMU[u.durum] ?? u.durum} /> },
+                    { key: 'tarih', header: 'Oluşma Tarihi', width: '130px', sortable: true, render: u => <span className="text-xs text-slate-700 tabular-nums">{formatDate(u.tarih)}</span> },
+                    { key: 'actions', header: 'İşlemler', width: '100px', align: 'center', render: u => <TableActions items={[{ islem: 'incele', onClick: () => ac(u) }]} /> },
+                ]}
+                emptyIcon={CheckCircle2}
+                emptyTitle="Uyarı bulunamadı"
+                emptyDescription={liste.suzulu ? 'Seçtiğiniz süzgece uyan uyarı yok.' : 'Hesaplanan bir gösterge limitini aştığında uyarı burada listelenir.'}
+                {...liste.tablo} totalItems={veri?.total ?? 0} itemUnit="uyarı"
+            />
         </div>
     );
 }

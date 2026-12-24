@@ -1,7 +1,6 @@
 import { Controller, Get, Post, Put, Delete, Param, Query, UploadedFile, UseInterceptors, Body, Request, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ScenarioEngineService } from '../scenario-engine/scenario-engine.service';
-import { AlertService } from '../alert-system/alert.service';
 import * as xlsx from 'xlsx';
 import { PrismaService } from '../common/prisma.service';
 import { BddkExportService } from '../risk-engine/bddk-export.service';
@@ -30,7 +29,6 @@ const ALLOWED_LIMIT_SORT_FIELDS = new Set(['kpi_kodu', 'seviye', 'esik_deger', '
 export class RiskController {
     constructor(
         private scenarioEngine: ScenarioEngineService,
-        private alertService: AlertService,
         private prisma: PrismaService,
         private bddkService: BddkExportService,
         private dataIngestionService: DataIngestionService,
@@ -53,34 +51,6 @@ export class RiskController {
             senaryo_kodu: senaryo,
             ozet,
         };
-    }
-
-    /**
-     * GET /risk/run
-     * Tüm senaryoları çalıştırır ve sonuçları kaydeder
-     */
-    @Get('run')
-    @RequirePermissions('RISK:CALCULATE')
-    async runAllScenarios() {
-        const result = await this.scenarioEngine.runAllScenarios();
-
-        // Her senaryo için uyarıları kontrol et
-        const senaryolar = await this.scenarioEngine['prisma'].senaryo.findMany();
-
-        for (const senaryo of senaryolar) {
-            const ozetler = await this.scenarioEngine.getScenarioSummary(senaryo.senaryo_kodu);
-
-            for (const ozet of ozetler) {
-                await this.alertService.checkLimitsAndCreateAlerts(
-                    ozet.kpi_kodu,
-                    Number(ozet.deger),
-                    senaryo.senaryo_kodu,
-                    ozet.risk_seviyesi,
-                );
-            }
-        }
-
-        return result;
     }
 
     /**
@@ -416,8 +386,6 @@ export class RiskController {
 
         try {
             await this.scenarioEngine.runAllScenarios();
-            const lyoEnriched = this.enrichLiquidityPosition(saved);
-            await this.alertService.checkLimitsAndCreateAlerts('LCR', lyoEnriched.gunluk_lyo, 'BAZ', lyoEnriched.risk_seviyesi);
         } catch {
             // Hesaplama motorunda uyarı hatası olsa dahi pozisyon kaydı korunur
         }
@@ -443,7 +411,7 @@ export class RiskController {
     }
 
     @Delete('liquidity-positions/:id')
-    @RequirePermissions('RISK:DATA_UPLOAD')
+    @RequirePermissions('RISK:DELETE')
     async deleteLiquidityPosition(@Param('id') id: string, @Request() req?: any) {
         const existing = await this.prisma.likiditePozisyonu.findUnique({ where: { id } });
         if (!existing) throw new NotFoundException('Likidite pozisyonu bulunamadı.');
@@ -592,14 +560,6 @@ export class RiskController {
 
         try {
             await this.scenarioEngine.runAllScenarios();
-            if (this.riskEngine) {
-                for (const kpiCode of ['OZKAYNAK_YETERLILIK', 'FINANSMAN_LIMITI', 'MALI_YUKUMLULUK_OZKAYNAK']) {
-                    const res = await this.riskEngine.calculateSingleKpi(kpiCode);
-                    if (res) {
-                        await this.alertService.checkLimitsAndCreateAlerts(kpiCode, Number(res.deger), 'BAZ', res.risk_seviyesi);
-                    }
-                }
-            }
         } catch {
             // Hesaplama motorundaki ikincil uyarı hatası bilanço kaydını bozmaz
         }
@@ -852,78 +812,5 @@ export class RiskController {
             targetId: id,
         });
         return updated;
-    }
-
-    // ─── RİSK ÇÖP KUTUSU (GERÇEK ARŞİV / KAPALI KAYITLAR) ─────────────
-    @Get('trash')
-    @RequirePermissions('RISK:DELETE')
-    async getRiskTrash() {
-        const archivedAlerts = await this.prisma.uyari.findMany({
-            where: { durum: 'ARCHIVED' },
-            orderBy: { tarih: 'desc' },
-            take: 100,
-        });
-        return archivedAlerts.map((a) => ({
-            id: a.uyari_id,
-            entityType: 'alert',
-            type: 'Risk Uyarısı',
-            code: a.kpi_kodu,
-            title: a.mesaj,
-            deletedBy: 'Risk Yöneticisi',
-            deletedAt: a.tarih,
-            reason: a.kapanisGerekcesi || 'Arşivlendi',
-        }));
-    }
-
-    @Post('trash/:entityType/:id/restore')
-    @RequirePermissions('RISK:DELETE')
-    async restoreRiskTrash(@Param('entityType') entityType: string, @Param('id') id: string, @Request() req?: any) {
-        if (entityType === 'alert') {
-            await this.prisma.uyari.update({ where: { uyari_id: id }, data: { durum: 'OPEN' } });
-        } else {
-            throw new BadRequestException('Geçersiz kayıt türü.');
-        }
-        await this.auditLogService.createLog({
-            user: req?.user?.displayName || req?.user?.id || 'Risk Yöneticisi',
-            action: 'RISK_KAYIT_GERI_YUKLENDI',
-            details: `Risk çöp kutusundan geri yüklendi (${entityType}:${id})`,
-            targetType: 'RiskTrash',
-            targetId: id,
-        });
-        return { restored: true };
-    }
-
-    @Delete('trash/empty')
-    @RequirePermissions('RISK:DELETE')
-    async emptyRiskTrash(@Request() req?: any) {
-        const res = await this.prisma.uyari.deleteMany({ where: { durum: 'ARCHIVED' } });
-        await this.auditLogService.createLog({
-            user: req?.user?.displayName || req?.user?.id || 'Risk Yöneticisi',
-            action: 'RISK_COP_KUTUSU_BOSALTILDI',
-            details: `Risk çöp kutusu boşaltıldı (${res.count} kayıt).`,
-            targetType: 'RiskTrash',
-            targetId: 'EMPTY',
-        });
-        return { totalDeleted: res.count };
-    }
-
-    @Delete('trash/:entityType/:id/permanent')
-    @RequirePermissions('RISK:DELETE')
-    async permanentDeleteRiskTrash(@Param('entityType') entityType: string, @Param('id') id: string, @Request() req?: any) {
-        if (entityType === 'alert') {
-            const rec = await this.prisma.uyari.findFirst({ where: { uyari_id: id, durum: 'ARCHIVED' } });
-            if (!rec) throw new NotFoundException('Arşivlenmiş uyarı bulunamadı.');
-            await this.prisma.uyari.delete({ where: { uyari_id: id } });
-        } else {
-            throw new BadRequestException('Geçersiz kayıt türü.');
-        }
-        await this.auditLogService.createLog({
-            user: req?.user?.displayName || req?.user?.id || 'Risk Yöneticisi',
-            action: 'RISK_KAYIT_KALICI_SILINDI',
-            details: `Risk çöp kutusundan kalıcı silindi (${entityType}:${id})`,
-            targetType: 'RiskTrash',
-            targetId: id,
-        });
-        return { deleted: true };
     }
 }

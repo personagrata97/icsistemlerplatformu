@@ -1,260 +1,94 @@
 'use client';
-import { formatDate } from '@/lib/format-utils';
-import PageHeader from '@/components/ui/PageHeader';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import StatCard from '@/components/ui/StatCard';
-import PageToolbar from '@/components/ui/PageToolbar';
-import DataTable from '@/components/ui/DataTable';
-import SectionCard from '@/components/ui/SectionCard';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import StatusBadge from '@/components/ui/StatusBadge';
-import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { AlertTriangle, ShieldAlert, TrendingUp, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, CalendarClock, Gauge, ListChecks } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import { TERMS } from '@/lib/terminology';
+import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import DataTable from '@/components/ui/DataTable';
+import PageHeader from '@/components/ui/PageHeader';
+import PageToolbar from '@/components/ui/PageToolbar';
+import RefreshButton from '@/components/ui/RefreshButton';
+import StatCard from '@/components/ui/StatCard';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { formatDate } from '@/lib/format-utils';
 import { riskApi } from '@/lib/risk-api';
+import { gostergeDegeri } from '@/lib/risk-uyari';
 
-interface RiskKpiRow {
-    id: string;
-    kod: string;
-    ad: string;
-    seviye: 'KIRMIZI' | 'SARI' | 'YESIL';
-    mevcutDeger: string;
-    esikDeger: string;
-    birim: string;
-    sonYukleme: string;
-}
+interface Gosterge { kpi_kodu: string; kpi_adi: string; birim: string; deger: number | string | null; esik_deger?: number; risk_seviyesi: string; tarih?: string }
 
-function normalizeLevel(raw: string | undefined): 'KIRMIZI' | 'SARI' | 'YESIL' {
-    const up = String(raw || '').toUpperCase();
-    if (up === 'RED' || up === 'KIRMIZI' || up === 'KRITIK') return 'KIRMIZI';
-    if (up === 'YELLOW' || up === 'SARI' || up === 'YUKSEK' || up === 'ORTA') return 'SARI';
-    return 'YESIL';
-}
+const SEVIYELER = [{ value: 'RED', label: 'Kritik' }, { value: 'YELLOW', label: 'Orta' }, { value: 'GREEN', label: 'Düşük' }];
+const AGIRLIK: Record<string, number> = { RED: 0, YELLOW: 1, GREEN: 2 };
 
-function RiskDashboardPageContent() {
+export default function RiskDashboardPage() {
     const { showToast } = useToast();
-    const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [levelFilter, setLevelFilter] = useState<string[]>([]);
-    const [kpiAlerts, setKpiAlerts] = useState<RiskKpiRow[]>([]);
-    const [openAlertCount, setOpenAlertCount] = useState(0);
-    const [lastUpdated, setLastUpdated] = useState<string>('-');
+    const [yukleniyor, setYukleniyor] = useState(true);
+    const [gostergeler, setGostergeler] = useState<Gosterge[]>([]);
+    const [acikUyari, setAcikUyari] = useState<number | null>(null);
+    const [arama, setArama] = useState('');
+    const [seviye, setSeviye] = useState<string[]>([]);
 
-    const loadDashboard = useCallback(async () => {
-        setLoading(true);
+    const yukle = useCallback(async () => {
+        setYukleniyor(true);
         try {
-            const [kpisRaw, alertsRaw] = await Promise.all([
-                riskApi.getKpis(),
-                riskApi.getAlerts({ page: 1, pageSize: 100 }),
-            ]);
-
-            const kpis = Array.isArray(kpisRaw) ? kpisRaw : [];
-            const alerts = Array.isArray(alertsRaw) ? alertsRaw : (alertsRaw?.items || []);
-
-            const mapped: RiskKpiRow[] = kpis.map((k: any, idx: number) => ({
-                id: k.kpi_kodu || `KPI-${idx}`,
-                kod: k.kpi_kodu || '-',
-                ad: k.kpi_adi || k.kpi_kodu || 'Risk Göstergesi',
-                seviye: normalizeLevel(k.risk_seviyesi),
-                mevcutDeger: k.deger !== undefined && k.deger !== null ? String(k.deger) : '-',
-                esikDeger: k.esik_deger || '-',
-                birim: k.sorumlu_birim || 'Risk Yönetimi Müdürlüğü',
-                sonYukleme: k.tarih || new Date().toISOString(),
-            }));
-
-            setKpiAlerts(mapped);
-            setOpenAlertCount(alerts.filter((a: any) => a.durum !== 'CLOSED').length);
-
-            const latestDate = mapped
-                .map((m) => m.sonYukleme)
-                .filter(Boolean)
-                .sort()
-                .pop();
-            if (latestDate) {
-                const d = new Date(latestDate);
-                setLastUpdated(formatDate(d));
-            } else {
-                setLastUpdated('-');
-            }
-        } catch (error: any) {
-            showToast(error?.message || 'Risk göstergeleri yüklenemedi.', 'error');
-            setKpiAlerts([]);
+            const [kpiler, uyarilar] = await Promise.all([riskApi.getKpis(), riskApi.getAlerts({ page: 1, pageSize: 1 })]);
+            setGostergeler([...kpiler].sort((a, b) => (AGIRLIK[a.risk_seviyesi] ?? 3) - (AGIRLIK[b.risk_seviyesi] ?? 3) || a.kpi_adi.localeCompare(b.kpi_adi, 'tr')));
+            setAcikUyari(Object.values(uyarilar.ozet).reduce((t, n) => t + n, 0));
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Risk göstergeleri okunamadı.'), 'error');
         } finally {
-            setLoading(false);
+            setYukleniyor(false);
         }
     }, [showToast]);
+    useEffect(() => { yukle(); }, [yukle]);
 
-    useEffect(() => {
-        loadDashboard();
-    }, [loadDashboard]);
-
-    const filteredKpis = kpiAlerts.filter((k) => {
-        if (levelFilter.length > 0 && !levelFilter.includes(k.seviye)) return false;
-        const q = searchTerm.toLocaleLowerCase('tr-TR');
-        if (q && !k.ad.toLocaleLowerCase('tr-TR').includes(q) && !k.kod.toLocaleLowerCase('tr-TR').includes(q)) return false;
-        return true;
-    });
-
-    const redCount = kpiAlerts.filter((k) => k.seviye === 'KIRMIZI').length;
-    const yellowCount = kpiAlerts.filter((k) => k.seviye === 'SARI').length;
+    const say = (s: string) => gostergeler.filter(g => g.risk_seviyesi === s).length;
+    const kart = (s: string) => {
+        const secili = seviye.length === 1 && seviye[0] === s;
+        return { active: secili, onClick: () => setSeviye(secili ? [] : [s]) };
+    };
+    const sonHesap = gostergeler.flatMap(g => g.tarih ?? []).sort().pop();
+    const aranan = arama.trim().toLocaleLowerCase('tr-TR');
+    const gorunen = gostergeler.filter(g => (!seviye.length || seviye.includes(g.risk_seviyesi)) && g.kpi_adi.toLocaleLowerCase('tr-TR').includes(aranan));
+    const temizle = () => { setArama(''); setSeviye([]); };
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Ana Panel" subtitle="Genel risk ısı haritası, yasal rasyolar, KRI izleme ve stres testleri" />
-            <SectionCard
-                title="Risk İzleme Paneli"
-                subtitle={TERMS.riskModuleDescription}
-                icon={<ShieldAlert size={16} />}
-                compact
-                actions={
-                    <span className="px-3 py-1.5 bg-blue-50 text-blue-800 rounded-lg text-xs font-semibold border border-blue-200">
-                        Mevzuat Uyumlu Risk Paneli
-                    </span>
-                }
-            />
+            <PageHeader title="Ana Panel" subtitle="Risk göstergelerinin son değerleri, limitleri ve açık uyarılar" />
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard
-                    title="Kırmızı KPI Sayısı (Aşım)"
-                    value={redCount}
-                    icon={AlertTriangle}
-                    color="red"
-                    infoTooltip="Kritik risk eşiğini aşmış mevzuat ve operasyonel uyarılardır"
-                    active={levelFilter.length === 1 && levelFilter[0] === 'KIRMIZI'}
-                    onClick={() => setLevelFilter(levelFilter.length === 1 && levelFilter[0] === 'KIRMIZI' ? [] : ['KIRMIZI'])}
-                />
-                <StatCard
-                    title="Sarı KPI Sayısı (Erken Uyarı)"
-                    value={yellowCount}
-                    icon={ShieldAlert}
-                    color="amber"
-                    infoTooltip="Kritik eşiğe yaklaşan izleme uyarısı verilen metrikler"
-                    active={levelFilter.length === 1 && levelFilter[0] === 'SARI'}
-                    onClick={() => setLevelFilter(levelFilter.length === 1 && levelFilter[0] === 'SARI' ? [] : ['SARI'])}
-                />
-                <StatCard
-                    title="Açık Limit Aşımı Uyarıları"
-                    value={openAlertCount}
-                    icon={TrendingUp}
-                    color="purple"
-                    infoTooltip="Aktif takip ve aksiyon sürecindeki risk limit ihlalleri"
-                    href="/risk/alerts"
-                />
-                <StatCard
-                    title="Son Hesaplama Tarihi"
-                    value={lastUpdated}
-                    icon={RefreshCw}
-                    color="emerald"
-                    infoTooltip="Risk göstergelerinin en son hesaplama zamanı"
-                    active={levelFilter.length === 0}
-                    onClick={() => setLevelFilter([])}
-                />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard title="Kritik Göstergeler" value={say('RED')} icon={AlertTriangle} color="red" infoTooltip="Limitini aşan göstergeler" {...kart('RED')} />
+                <StatCard title="Erken Uyarıdakiler" value={say('YELLOW')} icon={Gauge} color="amber" infoTooltip="Erken uyarı eşiğini geçen, limitini henüz aşmayan göstergeler" {...kart('YELLOW')} />
+                <StatCard title="Açık Uyarılar" value={acikUyari ?? '-'} icon={ListChecks} color="purple" infoTooltip="Kapatılmamış limit aşımı uyarıları" href="/risk/alerts" />
+                <StatCard title="Son Hesaplama" value={sonHesap ? formatDate(sonHesap) : '-'} icon={CalendarClock} color="emerald" infoTooltip="Göstergelerin en son hesaplandığı gün" />
             </div>
 
             <PageToolbar
-                searchPlaceholder="KPI kodu veya adı ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={loadDashboard}
-                filters={
-                    <DataFilterPanel
-                        data={kpiAlerts}
-                        onClear={() => setLevelFilter([])}
-                        fields={[
-                            {
-                                id: 'seviye',
-                                label: 'KPI Risk Seviyesi',
-                                accessor: 'seviye',
-                                value: levelFilter,
-                                onChange: setLevelFilter,
-                                baseOptions: [
-                                    { value: 'KIRMIZI', label: 'Kırmızı Seviye (Aşım)' },
-                                    { value: 'SARI', label: 'Sarı Seviye (Erken Uyarı)' },
-                                    { value: 'YESIL', label: 'Yeşil Seviye (Sağlıklı)' },
-                                ],
-                                labelMap: {
-                                    KIRMIZI: 'Kırmızı Seviye (Aşım)',
-                                    SARI: 'Sarı Seviye (Erken Uyarı)',
-                                    YESIL: 'Yeşil Seviye (Sağlıklı)',
-                                },
-                            },
-                        ]}
-                    />
-                }
+                searchPlaceholder="Gösterge ara..."
+                searchValue={arama}
+                onSearchChange={setArama}
+                filters={<DataFilterPanel data={[]} onClear={temizle} fields={[{ id: 'seviye', label: 'Risk Seviyesi', accessor: () => null, value: seviye, onChange: setSeviye, staticOptions: SEVIYELER }]} />}
+                rightActions={<RefreshButton onClick={yukle} />}
             />
 
-            <DataTable
-                loading={loading}
+            <DataTable<Gosterge>
+                loading={yukleniyor && gostergeler.length === 0}
+                data={gorunen}
+                rowKey="kpi_kodu"
                 columns={[
-                    {
-                        key: 'kod',
-                        header: 'KPI Kodu',
-                        width: '160px',
-                        render: (item: RiskKpiRow) => (
-                            <code className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-1 rounded">
-                                {item.kod}
-                            </code>
-                        ),
-                    },
-                    {
-                        key: 'ad',
-                        header: 'Risk Göstergesi ve Birim',
-                        sortable: true,
-                        render: (item: RiskKpiRow) => (
-                            <div>
-                                <div className="font-bold text-gray-900">{item.ad}</div>
-                                <div className="text-[11px] text-gray-500 mt-0.5">Sorumlu Birim: {item.birim}</div>
-                            </div>
-                        ),
-                    },
-                    {
-                        key: 'mevcutDeger',
-                        header: 'Mevcut / Eşik',
-                        width: '180px',
-                        render: (item: RiskKpiRow) => (
-                            <div className="text-xs tabular-nums">
-                                <span className={`font-bold ${item.seviye === 'KIRMIZI' ? 'text-red-700' : item.seviye === 'SARI' ? 'text-amber-700' : 'text-emerald-700'}`}>
-                                    {item.mevcutDeger}
-                                </span>{' '}
-                                / <span className="text-gray-400">{item.esikDeger}</span>
-                            </div>
-                        ),
-                    },
-                    {
-                        key: 'seviye',
-                        header: 'Seviye',
-                        width: '130px',
-                        render: (item: RiskKpiRow) => (
-                            <StatusBadge
-                                value={item.seviye === 'KIRMIZI' ? 'Kritik' : item.seviye === 'SARI' ? 'Yüksek' : 'Düşük'}
-                                type="risk"
-/>
-                        ),
-                    },
-                    {
-                        key: 'sonYukleme',
-                        header: 'Son Veri',
-                        width: '130px',
-                        render: (item: RiskKpiRow) => (
-                            <DateDisplay date={item.sonYukleme} className="text-xs text-gray-500" />
-                        ),
-                    },
+                    { key: 'kpi_adi', header: 'Gösterge', grow: true, align: 'left', sortable: true, render: g => <span className="text-sm font-semibold text-slate-900">{g.kpi_adi}</span> },
+                    { key: 'deger', header: 'Değer', width: '150px', sortable: false, render: g => <span className="text-sm font-semibold text-slate-900 tabular-nums">{g.deger === null ? '-' : gostergeDegeri(g.deger, g.birim)}</span> },
+                    { key: 'esik_deger', header: 'Limit', width: '150px', sortable: false, render: g => <span className="text-sm text-slate-600 tabular-nums">{g.esik_deger === undefined ? '-' : gostergeDegeri(g.esik_deger, g.birim)}</span> },
+                    { key: 'risk_seviyesi', header: 'Risk Seviyesi', width: '140px', sortable: false, render: g => <StatusBadge type="risk" value={g.risk_seviyesi} /> },
+                    { key: 'tarih', header: 'Hesaplama', width: '130px', sortable: false, render: g => <span className="text-xs text-slate-700 tabular-nums">{formatDate(g.tarih)}</span> },
                 ]}
-                data={filteredKpis}
-                searchTerm={searchTerm}
-                onClearFilters={() => { setSearchTerm(''); setLevelFilter([]); }}
-                rowKey="id"
-                paginated
-                itemsPerPage={10}
+                emptyIcon={Gauge}
+                emptyTitle="Gösterge bulunamadı"
+                emptyDescription={aranan || seviye.length ? 'Seçtiğiniz süzgece uyan gösterge yok.' : 'Risk verisi yüklenip hesaplama yapıldığında göstergeler burada listelenir.'}
+                hasActiveFilters={Boolean(aranan) || seviye.length > 0}
+                onClearFilters={temizle}
+                paginated itemsPerPage={20} itemUnit="gösterge"
             />
         </div>
-    );
-}
-
-export default function RiskDashboardPage() {
-    return (
-        <RiskDashboardPageContent />
     );
 }

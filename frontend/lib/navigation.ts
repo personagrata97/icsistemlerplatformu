@@ -124,7 +124,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     risk: {
         ad: 'Risk Yönetimi',
         yetki: ['RISK:VIEW'],
-        digerSayfalar: { '/risk/knowledge-base': BILGI_BANKASI, '/risk/logs': ['RISK:LOG_VIEW'], '/risk/trash': ['RISK:DELETE'] },
+        digerSayfalar: { '/risk/knowledge-base': BILGI_BANKASI, '/risk/logs': ['RISK:LOG_VIEW'] },
         menu: [
             ortak('risk', [{ href: '/risk/staff', ad: 'Risk Ekibi', simge: Users }], { href: '/risk/cockpit', altYollar: ['/risk'] }),
             {

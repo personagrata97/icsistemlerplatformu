@@ -3,6 +3,8 @@ export interface RiskCalculationResult {
     deger: number;
     risk_seviyesi: 'GREEN' | 'YELLOW' | 'RED';
     detay?: any;
+    /** Göstergenin dayandığı veri hiç girilmemiş */
+    veriYok?: boolean;
 }
 
 export interface ScenarioParameters {

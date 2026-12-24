@@ -1,6 +1,6 @@
 'use client';
 
-import { AKSIYON_DURUMU } from '@/lib/finding-status';
+import { AKSIYON_DURUMU } from '@/lib/aksiyon';
 import { SONUCLANMIS } from '@/lib/finding-status';
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';

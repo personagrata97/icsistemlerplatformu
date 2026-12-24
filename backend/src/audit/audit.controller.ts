@@ -1,11 +1,12 @@
 import { GoruntulemeKaydi } from '../common/interceptors/access-log.interceptor';
+import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
 import { Controller, Get, Post, Body, Param, Put, Delete, UseGuards, Request, UseInterceptors, UploadedFile, Res, NotFoundException, Req, ParseFilePipeBuilder, HttpStatus, Query } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AuditService } from './audit.service';
 import { AuditStaffService } from './audit-staff.service';
 import { ReportGeneratorService } from './report-generator.service';
-import { KANIT_YUKLEME } from './evidence.service';
+import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
 import { FindingService } from './finding.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { AuditTeamService } from './audit-team.service';
@@ -19,7 +20,7 @@ import { OturumYeterli, RequirePermissions } from '../auth/decorators/permission
 import { Public } from '../auth/decorators/public.decorator';
 import { Throttle } from '@nestjs/throttler';
 import { CreateAuditDto, DenetimIslemDto, DenetimListesiDto, DenetimSureUzatDto, EkipUyesiEkleDto, EkipUyesiGuncelleDto, UpdateAuditDto } from './dto/audit.dto';
-import { BirimeMesajDto, BulguIslemDto, BulguKanitiDto, CreateFindingDto, SureUzatmaKarariDto, SureUzatmaTalebiDto, UpdateFindingDto } from './dto/finding.dto';
+import { BirimeMesajDto, BulguIslemDto, CreateFindingDto, SureUzatmaKarariDto, SureUzatmaTalebiDto, UpdateFindingDto } from './dto/finding.dto';
 
 import { PartialReportService } from './partial-report.service';
 import { buildContentDisposition } from '../common/file-disposition.util';
@@ -472,7 +473,7 @@ export class AuditController {
     @Post('findings/:id/evidence')
     @RequirePermissions('AUDIT:EDIT')
     @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))
-    async uploadFindingEvidence(@Param('id') id: string, @Body() bilgi: BulguKanitiDto, @UploadedFile() file: Express.Multer.File, @Request() req: any) {
+    async uploadFindingEvidence(@Param('id') id: string, @Body() bilgi: KanitBilgisiDto, @UploadedFile() file: Express.Multer.File, @Request() req: any) {
         return this.findingService.uploadEvidence(id, file, bilgi, req.user);
     }
 

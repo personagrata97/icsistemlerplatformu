@@ -23,18 +23,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     const upperVal = normalizedValue.toLocaleUpperCase('tr-TR');
     let badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
 
-    // Türkçe karakter bozulması için düzeltme
-    let displayValue = normalizedValue
-        .replace(/d.s.k/gi, 'Düşük')
-        .replace(/y.ksek/gi, 'Yüksek')
-        .replace(/.ikayet/gi, 'Şikayet')
-        .replace(/usuls.z/gi, 'Usulsüz')
-        .replace(/.nceleniyor/gi, 'İnceleniyor');
-
-    if (displayValue.includes('?') && (type === 'risk' || type === 'priority' || type === 'severity')) {
-        if (displayValue.toLocaleLowerCase('tr-TR').startsWith('d')) displayValue = 'Düşük';
-        if (displayValue.toLocaleLowerCase('tr-TR').startsWith('y')) displayValue = 'Yüksek';
-    }
+    let displayValue = normalizedValue;
 
     const isRiskType = type === 'risk' || type === 'priority' || type === 'severity' || type === 'control';
     const trafficMappedRisk =
@@ -66,7 +55,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
         } else if (upperVal === 'RED') {
             badgeClass = getRiskSoftBadgeClass('Kritik');
         } else if (upperVal === 'YELLOW') {
-            badgeClass = getRiskSoftBadgeClass('Düşük');
+            badgeClass = getRiskSoftBadgeClass('Orta');
         } else if (upperVal === 'GREEN' || upperVal === 'ONAYLANDI' || upperVal === 'TAMAMLANDI' || upperVal === 'KAPALI') {
             badgeClass = 'bg-emerald-100 text-emerald-700 border-emerald-200';
         } else if (upperVal === 'BEKLEMEDE' || upperVal === 'ONAY BEKLİYOR') {
@@ -96,6 +85,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                 case 'Beklemede':
                 case 'Bekliyor':
                 case 'Doğrulama Bekliyor':
+                case 'Birim Yanıtı Bekleniyor':
                 case 'Risk Kabul Edildi':
                 case 'Kısmen Mutabık':
                 case 'Kısmen Başarılı':
@@ -109,6 +99,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                     break;
                 case 'Tamamlandı':
                 case 'Kapalı':
+                case 'Kapandı':
                 case 'Denetim Esnasında Giderildi':
                 case 'Kapalı (Mutabık Değil)':
                 case 'Onaylandı':
@@ -128,6 +119,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                 case 'Yönetici Onayında':
                 case 'Takip Ediliyor':
                 case 'Birim Yanıtladı':
+                case 'Aksiyon Sürüyor':
                     badgeClass = 'bg-blue-100 text-blue-700 border-blue-200';
                     break;
                 case 'Red':

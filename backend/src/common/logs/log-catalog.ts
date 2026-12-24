@@ -86,12 +86,13 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     RiskLimit: h('Risk limiti', 'risk'),
     Uyari: h('Risk uyarısı', 'risk'),
     RiskAction: h('Risk aksiyonu', 'risk'),
+    // Eski kayıtlar için; belgeler artık ortak kanıt tablosunda
     RiskActionEvidence: h('Risk aksiyonu kanıtı', 'risk'),
     LikiditePozisyonu: h('Likidite pozisyonu', 'risk'),
     BalanceSheet: h('Bilanço ve öz kaynak', 'risk'),
     Senaryo: h('Risk senaryosu', 'risk'),
     RiskStaff: h('Risk personeli', 'risk'),
-    RiskTrash: h('Risk çöp kutusu', 'risk'),
+    RiskTrash: h('Risk çöp kutusu', 'risk'), // eski kayıtlar için
     DataImport: h('Veri yükleme', 'risk'),
     // MASAK uyum
     SanctionList: h('Yaptırım listesi', 'sanction'),
@@ -125,13 +126,16 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     System: h('Sistem', 'settings'),
 };
 
-/** Satır satır kaydı tutulmayan tablolar: kendisi zaten geçmiş kaydı olanlar, hesap sonuçları ve toplu yüklenen kaynak veriler. */
+/**
+ * Satır satır kaydı tutulmayan tablolar: kendisi zaten geçmiş kaydı olanlar, hesap sonuçları ve toplu yüklenen kaynak veriler.
+ * Kanıt her modülde ortaktır; ekleme, karar ve silme işlemleri bağlı olduğu kaydın geçmişine yazılır (KanitService).
+ */
 export const KAYDI_TUTULMAYANLAR = new Set([
     'AuditLog', 'Notification', 'UserSession', 'EthicsIpLog',
     'DocumentHistory', 'AuditWorkpaperHistory',
     'DocumentChunk', 'GunlukRiskOzet', 'LikiditeStresSonucu',
     'Musteri', 'Sozlesme', 'OdemeHareketi', 'Teslimat',
-    'SanctionScreening', 'SanctionScanResult',
+    'SanctionScreening', 'SanctionScanResult', 'Evidence',
 ]);
 
 /** İçeriği işlem kaydına yazılmayan tablolar; yalnızca hangi alanların değiştiği yazılır. */

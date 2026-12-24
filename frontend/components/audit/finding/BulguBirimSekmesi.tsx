@@ -15,7 +15,8 @@ import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi, type BirimMesaji, type ExtensionRequest, type Finding } from '@/lib/audit-api';
 import { exportMutabakatFormuPDF, formatDate, formatDateTime } from '@/lib/audit-utils';
-import { AKSIYON_DURUMU, ITIRAZ_DURUMU, SONUCLANMIS } from '@/lib/finding-status';
+import { AKSIYON_DURUMU } from '@/lib/aksiyon';
+import { ITIRAZ_DURUMU, SONUCLANMIS } from '@/lib/finding-status';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface Props {

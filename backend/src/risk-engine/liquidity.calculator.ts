@@ -25,6 +25,7 @@ export class LiquidityCalculator {
                 kpi_kodu: 'LCR',
                 deger: 0,
                 risk_seviyesi: 'RED',
+                veriYok: true,
                 detay: { mesaj: 'Likidite verisi bulunamadı' },
             };
         }

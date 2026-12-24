@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
-import KanitEkleModal from '@/components/audit/finding/KanitEkleModal';
-import KanitListesi from '@/components/audit/finding/KanitListesi';
+import KanitEkleModal from '@/components/shared/kanit/KanitEkleModal';
+import KanitListesi from '@/components/shared/kanit/KanitListesi';
 import AkisIslemleri from '@/components/ui/AkisIslemleri';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
@@ -16,7 +16,8 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/Toast';
-import { auditApi, type Kanit } from '@/lib/audit-api';
+import { auditApi } from '@/lib/audit-api';
+import type { Kanit } from '@/lib/kanit-api';
 import { ADIM, ETKINLIK, programApi, TEST_SONUCU, type AdimIslemi, type AdimSonucu, type ProgramAdimi } from '@/lib/calisma-programi';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
@@ -195,7 +196,7 @@ export default function AdimPenceresi({ auditId, no, adim, onClose, onDegisti, o
                         sag={acik && <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setKanitEkleniyor(true)}>Kanıt Ekle</Button>}
                     >
                         {adim.status === ADIM.ONAYDA && kanitlar?.length === 0 && <Alert variant="warning" size="sm" title="Bu adıma kanıt eklenmeden onaya gönderilmiş." />}
-                        {kanitlar && <KanitListesi kanitlar={kanitlar} bosMetin="Bu adıma henüz kanıt eklenmedi." silinebilir={acik} onDegisti={() => { kanitlariOku(); onDegisti(); }} />}
+                        {kanitlar && <KanitListesi kararYetkisi="AUDIT:FINDING_SUPERVISE" kanitlar={kanitlar} bosMetin="Bu adıma henüz kanıt eklenmedi." silinebilir={acik} onDegisti={() => { kanitlariOku(); onDegisti(); }} />}
                     </Bolum>
 
                     {(sorunlu || adim.findings.length > 0) && (

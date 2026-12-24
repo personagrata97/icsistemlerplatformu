@@ -15,7 +15,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import SectionCard from '@/components/ui/SectionCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { getUserErrorMessage } from '@/lib/error-utils';
-import { AKSIYON_DURUMU } from '@/lib/finding-status';
+import { AKSIYON_DURUMU } from '@/lib/aksiyon';
 import { formatDate, formatDateTime } from '@/lib/format-utils';
 import { ASAMA, Kaynak, KAYNAK_ADI, portalApi, PortalDetayi } from '@/lib/portal-api';
 

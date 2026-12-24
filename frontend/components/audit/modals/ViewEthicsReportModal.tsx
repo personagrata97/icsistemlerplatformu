@@ -310,9 +310,9 @@ export default function ViewEthicsReportModal({
         const now = new Date();
         const diffDays = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
-        if (diffDays < 0) return { text: `${Math.abs(diffDays)} Gün Gecikti`, color: 'text-red-600 bg-red-50' };
-        if (diffDays <= 3) return { text: `${diffDays} Gün Kaldı`, color: 'text-amber-600 bg-amber-50' };
-        return { text: `${diffDays} Gün Kaldı`, color: 'text-green-600 bg-green-50' };
+        if (diffDays < 0) return { text: `${Math.abs(diffDays)} gün gecikti`, color: 'text-red-600 bg-red-50' };
+        if (diffDays <= 3) return { text: `${diffDays} gün kaldı`, color: 'text-amber-600 bg-amber-50' };
+        return { text: `${diffDays} gün kaldı`, color: 'text-green-600 bg-green-50' };
     };
 
     const slaStatus = getSlaStatus();

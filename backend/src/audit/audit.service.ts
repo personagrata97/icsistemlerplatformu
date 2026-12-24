@@ -1,10 +1,11 @@
+import { gostergeDegeri, UYARI_ADI, UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { Prisma } from '@prisma/client';
 import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS, gozetimGerekli } from './finding-workflow';
 import { ayniKisiMi, farkliKisiOlmali } from '../common/four-eyes.util';
 import { islemAdi, kayitTuruAdi, moduldekiTurler } from '../common/logs/log-catalog';
 import { etkinYetkili, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
 import { ZamanlanmisGorev } from '../common/request-context';
-import { gecikmis, yaklasan } from './finding-action';
+import { gecikmis, yaklasan } from '../common/aksiyon';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { Injectable, ForbiddenException, ConflictException, Logger, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
@@ -1227,12 +1228,12 @@ export class AuditService {
             }),
             this.prisma.uyari.findMany({
                 where: {
-                    durum: { notIn: ['CLOSED', 'ARCHIVED'] },
-                    risk_seviyesi: { in: ['RED', 'YELLOW', 'KRITIK', 'YUKSEK'] },
+                    durum: { notIn: UYARI_BITTI },
+                    risk_seviyesi: { in: ['RED', 'YELLOW'] },
                 },
                 select: {
                     uyari_id: true,
-                    kpi_kodu: true,
+                    kpi: { select: { aciklama: true } },
                     mesaj: true,
                     risk_seviyesi: true,
                     durum: true,
@@ -1325,10 +1326,10 @@ export class AuditService {
                 id: a.uyari_id,
                 sourceType: 'RISK_ALERT' as const,
                 source: 'Risk Yönetimi Müdürlüğü',
-                code: a.kpi_kodu,
-                title: a.mesaj || `${a.kpi_kodu} Limit Aşımı`,
-                severity: a.risk_seviyesi === 'RED' || a.risk_seviyesi === 'KRITIK' ? 'Kritik' : 'Yüksek',
-                status: a.durum,
+                code: '',
+                title: a.mesaj || `${a.kpi.aciklama} limit aşımı`,
+                severity: a.risk_seviyesi === 'RED' ? 'Kritik' : 'Orta',
+                status: UYARI_ADI[a.durum] ?? a.durum,
                 department: a.birimId || 'Risk Yönetimi Müdürlüğü',
                 date: a.tarih,
             })),
@@ -1374,11 +1375,11 @@ export class AuditService {
             criteria = 'COSO İç Kontrol Çerçevesi ve Kurumsal Kontrol Envanteri Standartları';
             if (def.responsibleUnit) department = def.responsibleUnit;
         } else if (sourceType === 'RISK_ALERT') {
-            const alert = await this.prisma.uyari.findUnique({ where: { uyari_id: sourceId } });
+            const alert = await this.prisma.uyari.findUnique({ where: { uyari_id: sourceId }, include: { kpi: true } });
             if (!alert) throw new NotFoundException('Risk uyarısı bulunamadı.');
-            title = `[2. Hat Aktarım • ${alert.kpi_kodu}] Eşik Aşımı İncelemesi`;
-            description = `${alert.mesaj || ''}\n\nGerçekleşen: ${Number(alert.gerceklesen_deger)} | Eşik: ${Number(alert.esik_deger)} | Senaryo: ${alert.senaryo_kodu}`;
-            risk = alert.risk_seviyesi === 'RED' || alert.risk_seviyesi === 'KRITIK' ? 'Kritik' : 'Yüksek';
+            title = `${alert.kpi.aciklama} limit aşımı`;
+            description = `${alert.mesaj || ''}\n\nKaynak: Risk Yönetimi uyarısı. Gerçekleşen: ${gostergeDegeri(Number(alert.gerceklesen_deger), alert.kpi.birim)}, limit: ${gostergeDegeri(Number(alert.esik_deger), alert.kpi.birim)}.`;
+            risk = alert.risk_seviyesi === 'RED' ? 'Kritik' : 'Orta';
             category = 'Risk ve Likidite';
             criteria = '28.11.2025 RG 33091 Tebliği & 6361 SK Risk Sınırları';
             if (alert.birimId) department = alert.birimId;

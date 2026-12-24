@@ -2,7 +2,7 @@ import { ROL } from '../auth/permission-catalog';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { FindingService } from './finding.service';
-import { EvidenceService } from './evidence.service';
+import { KanitService } from '../common/kanit/kanit.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { PrismaService } from '../common/prisma.service';
 import { PharosService } from '../pharos/pharos.service';
@@ -75,7 +75,7 @@ describe('FindingService', () => {
                 { provide: EmailService, useValue: mockEmail },
                 { provide: PdfReportService, useValue: mockPdfReport },
                 { provide: FindingWorkflowService, useValue: mockWorkflow },
-                { provide: EvidenceService, useValue: mockKanit },
+                { provide: KanitService, useValue: mockKanit },
             ],
         }).compile();
 

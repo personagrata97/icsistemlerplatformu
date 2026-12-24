@@ -1,31 +1,5 @@
 import { Prisma } from '@prisma/client';
-
-/** Bulgu aksiyonu durumları. Birim bildirir, belgesini ekler; teftiş belgeyi kabul edince tamamlanır. */
-export const AKSIYON = {
-    ACIK: 'ACIK',
-    /** Birim belge ekledi, karar bekleniyor */
-    KANIT_INCELEMEDE: 'KANIT_BEKLENIYOR',
-    TAMAMLANDI: 'TAMAMLANDI',
-    /** Yapılmadan kapandı: bulgu risk kabulüyle sonuçlandı ya da birim yeni plan bildirdi */
-    KAPATILDI: 'KAPATILDI',
-} as const;
-
-export const AKSIYON_BITTI: string[] = [AKSIYON.TAMAMLANDI, AKSIYON.KAPATILDI];
-/** Ana panelde "vadesi yaklaşan" sayılan süre */
-export const YAKLASAN_GUN = 15;
-
-export const bitmemis = (): Prisma.FindingActionWhereInput => ({ durum: { notIn: AKSIYON_BITTI } });
-
-/** Termin günü dolmadan gecikme sayılmaz. */
-export function terminSiniri(ekGun = 0): Date {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() + ekGun);
-    return d;
-}
-
-export const gecikmis = (): Prisma.FindingActionWhereInput => ({ ...bitmemis(), terminTarihi: { lt: terminSiniri() } });
-export const yaklasan = (): Prisma.FindingActionWhereInput => ({ ...bitmemis(), terminTarihi: { gte: terminSiniri(), lt: terminSiniri(YAKLASAN_GUN + 1) } });
+import { AKSIYON } from '../common/aksiyon';
 
 export interface BildirilenAksiyon { tanim: string; termin: Date; sorumlu?: string | null }
 

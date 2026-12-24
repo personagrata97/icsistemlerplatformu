@@ -9,23 +9,26 @@ import { GovernanceConfigService } from './governance-config.service';
 import { GovernanceController } from './governance.controller';
 import { JobProgressService } from './job-progress.service';
 import { JobProgressController } from './job-progress.controller';
+import { KanitController } from './kanit/kanit.controller';
+import { KanitService } from './kanit/kanit.service';
 import { TakvimController } from './takvim/takvim.controller';
 import { TakvimService } from './takvim/takvim.service';
 
 @Global()
 @Module({
-    controllers: [LogsController, SecureFileController, GovernanceController, JobProgressController, TakvimController],
+    controllers: [LogsController, SecureFileController, GovernanceController, JobProgressController, KanitController, TakvimController],
     providers: [
         PrismaService,
         AuditLogService,
         GovernanceConfigService,
         JobProgressService,
+        KanitService,
         TakvimService,
         {
             provide: APP_INTERCEPTOR,
             useClass: AccessLogInterceptor,
         },
     ],
-    exports: [PrismaService, AuditLogService, GovernanceConfigService, JobProgressService],
+    exports: [PrismaService, AuditLogService, GovernanceConfigService, JobProgressService, KanitService],
 })
 export class CommonModule { }

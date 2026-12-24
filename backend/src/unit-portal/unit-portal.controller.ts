@@ -1,5 +1,5 @@
 import {
-    BadRequestException, Body, Controller, ForbiddenException, Get, Param, ParseEnumPipe, Post, Request, Res, StreamableFile, UploadedFile, UseInterceptors,
+    Body, Controller, ForbiddenException, Get, Param, ParseEnumPipe, Post, Request, Res, StreamableFile, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
@@ -7,13 +7,12 @@ import { createReadStream } from 'fs';
 import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
 import { yetkiliMi } from '../auth/permission.util';
 import { buildContentDisposition } from '../common/file-disposition.util';
-import { validateUploadedFileSecurity } from '../common/file-security.validator';
+import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
 import { AksiyonDto, KanitDto, SureUzatmaDto, TamamlaDto, YanitDto } from './dto/unit-portal.dto';
 import { UnitPortalService } from './unit-portal.service';
 import { Kaynak, KAYNAK_YETKISI, KAYNAKLAR } from './unit-portal.types';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
-const BELGE_UZANTILARI = ['.pdf', '.docx', '.doc', '.xlsx', '.xls', '.png', '.jpg', '.jpeg', '.txt', '.csv', '.zip'];
 const kaynakPipe = new ParseEnumPipe(Object.fromEntries(KAYNAKLAR.map(k => [k, k])));
 
 /** Birim kullanıcısının kendi birimine iletilen kayıtlar. Yetki, birim rolü ve kullanıcının birimiyle sınırlıdır. */
@@ -53,15 +52,12 @@ export class UnitPortalController {
 
     @Post('items/:kaynak/:id/evidence')
     @RequirePermissions('AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND')
-    @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 25 * 1024 * 1024 } }))
+    @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))
     addEvidence(
         @Param('kaynak', kaynakPipe) kaynak: Kaynak, @Param('id') id: string,
         @UploadedFile() file: Express.Multer.File, @Body() dto: KanitDto, @Request() req: any,
     ) {
-        const birim = this.birim(req);
-        if (!file) throw new BadRequestException('Belge seçin.');
-        validateUploadedFileSecurity(file, BELGE_UZANTILARI);
-        return this.portal.addEvidence(kaynak, id, file, dto, birim);
+        return this.portal.addEvidence(kaynak, id, file, dto, this.birim(req));
     }
 
     @Get('items/:kaynak/:id/evidence/:kanitId')

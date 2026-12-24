@@ -8,14 +8,14 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
-import type { BulguKanitiBilgisi } from '@/lib/audit-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import type { KanitBilgisi } from '@/lib/kanit-api';
 
 const TURLER = ['Belge', 'Ekran Görüntüsü', 'Sistem Çıktısı', 'Mülakat Notu', 'Fotoğraf', 'Video'].map(t => ({ value: t, label: t }));
 
-/** Bulguya ve test adımına kanıt ekleme penceresi */
+/** Bulguya, aksiyona ve test adımına kanıt ekleme penceresi */
 export default function KanitEkleModal({ altBaslik, onClose, yukle, onEklendi }: {
-    altBaslik?: string; onClose: () => void; yukle: (dosya: File, bilgi: BulguKanitiBilgisi) => Promise<unknown>; onEklendi: () => void;
+    altBaslik?: string; onClose: () => void; yukle: (dosya: File, bilgi: KanitBilgisi) => Promise<unknown>; onEklendi: () => void;
 }) {
     const { showToast } = useToast();
     const [dosya, setDosya] = useState<File | null>(null);
@@ -45,8 +45,8 @@ export default function KanitEkleModal({ altBaslik, onClose, yukle, onEklendi }:
         >
             <div className="space-y-4">
                 <FileUpload
-                    label="Dosya *" description="PDF, Word, Excel, görsel, metin ya da ZIP; en fazla 10 MB"
-                    accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.zip" multiple={false} onFileSelect={d => setDosya(d?.[0] || null)}
+                    label="Dosya *" description="PDF, Word, Excel, görsel, metin ya da ZIP; en fazla 25 MB"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.zip" maxSizeMB={25} multiple={false} onFileSelect={d => setDosya(d?.[0] || null)}
                 />
                 <FormInput label="Kanıt Adı" helperText="Boş bırakılırsa dosya adı kullanılır" maxLength={200} {...alan('ad')} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -1,3 +1,6 @@
+import type { Aksiyon, AksiyonListesi, AksiyonSuzgeci } from './aksiyon';
+import { sorguMetni } from './http';
+import { kanitFormu, type Kanit, type KanitBilgisi } from './kanit-api';
 import { yanitiIndir } from './dosya-indir';
 import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 import type { IslemKaydi } from './logs-api';
@@ -261,14 +264,6 @@ export interface BulguAkisi {
     islemler: SunulanIslem[];
 }
 
-export interface BulguKanitiBilgisi {
-    ad?: string;
-    aciklama?: string;
-    kanitTuru?: string;
-    eldeEdilmeYontemi?: string;
-    kaynagi?: string;
-}
-
 export interface BirimMesaji {
     id: string;
     senderId: string;
@@ -278,42 +273,9 @@ export interface BirimMesaji {
     created_at: string;
 }
 
-export interface Kanit {
-    id: string;
-    ad: string;
-    aciklama: string | null;
-    kanitTuru: string;
-    kaynagi: string | null;
-    eldeEdilmeYontemi: string | null;
-    dosyaId: string | null;
-    yukleyenId: string;
-    yukleyen?: { displayName: string };
-    dogrulandiMi: boolean;
-    dogrulayan?: { displayName: string } | null;
-    dogrulamaTarihi: string | null;
-    gecersizMi: boolean;
-    gecersizlikGerekcesi: string | null;
-    createdAt: string;
-    /** Aksiyon belgesiyse bağlı olduğu aksiyon */
-    aksiyon?: string;
-}
-
-export interface BulguAksiyonu {
-    id: string;
+export interface BulguAksiyonu extends Aksiyon {
     findingId: string;
-    aksiyonTanimi: string;
-    sorumlu: string | null;
-    terminTarihi: string;
-    durum: string;
-    tamamlanmaTarihi: string | null;
     finding: { id: string; code: string | null; title: string; risk: string; status: string; department: string | null };
-    evidences: Kanit[];
-}
-
-export interface AksiyonListesi {
-    items: BulguAksiyonu[];
-    total: number;
-    ozet: { acik: number; incelemede: number; geciken: number; tamamlanan: number };
 }
 
 export interface ExtensionRequest {
@@ -1113,12 +1075,8 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    uploadFindingEvidence: async (findingId: string, file: File, bilgi: BulguKanitiBilgisi = {}) => {
-        const formData = new FormData();
-        Object.entries(bilgi).forEach(([alan, deger]) => { if (deger) formData.append(alan, deger); });
-        formData.append('file', file);
-
-        const res = await istek(`${API_BASE_URL}/audit/findings/${findingId}/evidence`, { method: 'POST', body: formData });
+    uploadFindingEvidence: async (findingId: string, file: File, bilgi: KanitBilgisi = {}) => {
+        const res = await istek(`${API_BASE_URL}/audit/findings/${findingId}/evidence`, { method: 'POST', body: kanitFormu(file, bilgi) });
         return handleResponse(res);
     },
 
@@ -1710,11 +1668,6 @@ export const auditApi = {
         const blob = await res.blob();
         return window.URL.createObjectURL(blob);
     },
-    downloadEvidence: async (id: string, ad: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/evidence/${id}/file`);
-        if (!res.ok) await handleResponse(res);
-        await yanitiIndir(res, ad);
-    },
     downloadDocument: async (id: string, fallbackName = 'Doküman') => {
         const res = await istek(`${API_BASE_URL}/documents/download/${id}`);
         if (!res.ok) {
@@ -1954,9 +1907,8 @@ export const auditApi = {
     },
 
     // FOLLOW-UP & CONCILIATION (ADIM 1)
-    getFollowUpActions: async (filtre: { page: number; pageSize: number; durum?: string; ara?: string; sortBy?: string; sortDir?: string }): Promise<AksiyonListesi> => {
-        const dolu = Object.entries(filtre).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]);
-        const res = await istek(`${API_BASE_URL}/audit/follow-up?${new URLSearchParams(dolu)}`);
+    getFollowUpActions: async (suzgec: AksiyonSuzgeci): Promise<AksiyonListesi<BulguAksiyonu>> => {
+        const res = await istek(`${API_BASE_URL}/audit/follow-up?${sorguMetni({ ...suzgec })}`);
         return handleResponse(res);
     },
     updateFollowUpStatus: async (id: string, durum: 'TAMAMLANDI' | 'ACIK', aciklama: string) => {
@@ -1988,24 +1940,6 @@ export const auditApi = {
     },
 
     // Evidence API
-    verifyEvidence: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/evidence/${id}/verify`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-    invalidateEvidence: async (id: string, gerekce: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/evidence/${id}/invalidate`, {
-            method: 'POST',
-            body: JSON.stringify({ gerekce })
-        });
-        return handleResponse(res);
-    },
-    deleteEvidence: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/evidence/${id}`, { method: 'DELETE' });
-        return handleResponse(res);
-    },
-
     getEvidenceChain: async (bulguId: string) => {
         const res = await istek(`${API_BASE_URL}/audit/evidence/chain/${bulguId}`);
         return handleResponse(res);

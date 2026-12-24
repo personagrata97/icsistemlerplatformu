@@ -5,10 +5,10 @@ import { AuditLogService } from '../common/logs/audit-log.service';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { buildPaginatedResponse, parsePaginationParams } from '../common/pagination.util';
 import { gorulebilirBulgu } from './audit-access.util';
-import { AKSIYON, AKSIYON_BITTI, bitmemis, gecikmis, yaklasan } from './finding-action';
+import { AKSIYON, AKSIYON_BITTI, bitmemis, durumKosullari, gecikmis } from '../common/aksiyon';
 import { BULGU, SONUCLANMIS } from './finding-workflow';
 import { FindingWorkflowService } from './finding-workflow.service';
-import { AksiyonDurumuDto, AksiyonListesiDto } from './dto/follow-up.dto';
+import { AksiyonDurumuDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 
 const KANIT_ALANLARI = {
     yukleyen: { select: { id: true, displayName: true, title: true } },
@@ -27,8 +27,7 @@ export class FollowUpService {
     async list(filtre: AksiyonListesiDto, user: any) {
         const { page, pageSize, skip, take } = parsePaginationParams(filtre);
         const gorunur: Prisma.FindingActionWhereInput = { finding: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } };
-        const durumlar = (filtre.durum ?? '').split(',').filter(Boolean);
-        const kosullar = durumlar.map((d): Prisma.FindingActionWhereInput => (d === 'GECIKMIS' ? gecikmis() : d === 'YAKLASAN' ? yaklasan() : { durum: d }));
+        const kosullar = durumKosullari(filtre.durum);
         const ara = filtre.ara?.trim();
         const where: Prisma.FindingActionWhereInput = {
             AND: [

@@ -1,4 +1,6 @@
-import { bitmemis } from '../audit/finding-action';
+import { RISK_KANITI } from '../alert-system/alert.service';
+import { UYARI, UYARI_ADI, UYARI_BITTI } from '../alert-system/uyari-akisi';
+import { AKSIYON_ADI, AKSIYON_BITTI, bitmemis, terminSiniri } from '../common/aksiyon';
 import { DENETIM } from '../audit/denetim-durumu';
 import { BULGU, SONUCLANMIS } from '../audit/finding-workflow';
 import { birimeAcikKosulu } from '../audit/finding-visibility';
@@ -765,92 +767,49 @@ export class ProfileService {
     // MODÜL 3: PHAROS RISK (RİSK YÖNETİMİ MÜDÜRLÜĞÜ)
     // =========================================================================
     private async buildRiskModuleData(user: any, _roleCodes: string[]) {
-        const userId = user.id;
-
-        const [myAlerts, myActions, pendingEvidences] = await Promise.all([
+        const [siradakiler, aksiyonlarim, belgeler, kapattiklarim] = await Promise.all([
+            // Sıra Risk Yönetiminde: birime atanacak, yanıtı değerlendirilecek ya da limitin içine döndüğü için kapatılabilecek uyarılar
             this.prisma.uyari.findMany({
-                where: { atananId: userId },
+                where: { OR: [{ durum: { in: [UYARI.ACIK, UYARI.YANITLANDI] } }, { durum: { notIn: UYARI_BITTI }, normaleDonme: { not: null } }] },
                 include: { kpi: { select: { aciklama: true } } },
-                orderBy: { tarih: 'desc' },
-                take: 80,
+                orderBy: { tarih: 'desc' }, take: 80,
             }),
             this.prisma.riskAction.findMany({
-                where: { OR: [{ sorumluId: userId }, { olusturanId: userId }] },
-                orderBy: { terminTarihi: 'asc' },
-                take: 80,
+                where: { olusturanId: user.id, uyari: { durum: { not: UYARI.ARSIV } } }, include: { uyari: { select: { birimId: true, risk_seviyesi: true, kpi: { select: { aciklama: true } } } } },
+                orderBy: { terminTarihi: 'asc' }, take: 80,
             }),
-            this.prisma.riskActionEvidence.findMany({
-                where: { onayDurumu: 'BEKLEMEDE' },
-                include: { action: { select: { id: true, aksiyonTanimi: true, durum: true } } },
-                orderBy: { yuklemeTarihi: 'desc' },
-                take: 30,
+            this.prisma.evidence.findMany({
+                where: { kaynakTuru: RISK_KANITI, dogrulandiMi: false, gecersizMi: false, yukleyenId: { not: user.id } }, orderBy: { createdAt: 'desc' }, take: 30,
             }),
+            this.prisma.uyari.count({ where: { kapatanId: user.id } }),
         ]);
-
-        const avgAlertResponseDays = calcAverage(
-            myAlerts.map((a) => daysBetween(a.created_at, a.yanitTarihi)),
-        );
-        const closedActions = myActions.filter((a) => ['Tamamlandı', 'Kapalı'].includes(a.durum));
-        const avgActionCloseDays = calcAverage(
-            closedActions.map((a) => daysBetween(a.created_at, a.tamamlanmaTarihi || a.updated_at)),
-        );
-        const actionsWithDue = myActions.filter((a) => a.terminTarihi);
-        const onTimeActions = actionsWithDue.filter((a) => {
-            if (['Tamamlandı', 'Kapalı'].includes(a.durum)) {
-                return new Date(a.tamamlanmaTarihi || a.updated_at) <= new Date(a.terminTarihi!);
-            }
-            return new Date() <= new Date(a.terminTarihi!);
+        const belgeAksiyonlari = new Map((await this.prisma.riskAction.findMany({
+            where: { id: { in: belgeler.map(b => b.kaynakId) } }, select: { id: true, alertId: true, aksiyonTanimi: true, uyari: { select: { risk_seviyesi: true } } },
+        })).map(a => [a.id, a]));
+        const acikAksiyonlar = aksiyonlarim.filter(a => !AKSIYON_BITTI.includes(a.durum));
+        const geciken = acikAksiyonlar.filter(a => a.terminTarihi < terminSiniri()).length;
+        const seviye = (r?: string) => (r === 'RED' ? 'Kritik' : r === 'YELLOW' ? 'Orta' : 'Düşük');
+        const approvals = belgeler.flatMap(b => {
+            const a = belgeAksiyonlari.get(b.kaynakId);
+            return a ? [{ id: b.id, type: 'Belge İncelemesi', code: '', title: `${a.aksiyonTanimi}: ${b.ad}`, status: 'Doğrulama Bekliyor', risk: seviye(a.uyari.risk_seviyesi), href: `/risk/alerts/${a.alertId}` }] : [];
         });
-        const onTimeRate = actionsWithDue.length > 0 ? Math.round((onTimeActions.length / actionsWithDue.length) * 100) : null;
-
-        const mapRiskLevel = (r: string) =>
-            r === 'RED' ? 'Kritik' : r === 'YELLOW' ? 'Orta' : r === 'GREEN' ? 'Düşük' : r;
 
         return {
             kpis: [
-                { key: 'alerts', label: 'Üzerimdeki Uyarılar', value: myAlerts.filter((a) => a.durum !== 'KAPALI').length, unit: 'açık uyarı', color: 'amber', tooltip: 'Tarafınıza atanan açık risk limit aşımı uyarıları' },
-                { key: 'actions', label: 'Risk Aksiyonlarım', value: myActions.filter((a) => !['Tamamlandı', 'Kapalı'].includes(a.durum)).length, unit: 'aktif aksiyon', color: 'emerald', tooltip: 'Sorumlu veya oluşturucu olduğunuz aktif risk aksiyonları' },
-                { key: 'avgResponse', label: 'Ort. Uyarı / Aksiyon Sürem', value: avgAlertResponseDays !== null ? `${avgAlertResponseDays} gün` : (avgActionCloseDays !== null ? `${avgActionCloseDays} gün` : '-'), unit: avgActionCloseDays !== null && avgAlertResponseDays !== null ? `Aksiyon: ${avgActionCloseDays} gün` : 'ortalama', color: 'blue', tooltip: 'Risk uyarılarına ortalama yanıt ve aksiyon kapatma süreniz' },
-                { key: 'onTime', label: 'Zamanında Tamamlama', value: onTimeRate !== null ? `%${onTimeRate}` : '-', unit: `${pendingEvidences.length} onay bekleyen kanıt`, color: 'indigo', tooltip: 'Termin tarihine uygun tamamlanan aksiyon oranınız' },
+                { key: 'alerts', label: 'Sırası Bizde Olan Uyarılar', value: siradakiler.length, unit: 'uyarı', color: 'amber', tooltip: 'Birime atanacak, yanıtı değerlendirilecek ya da kapatılabilecek uyarılar' },
+                { key: 'approvals', label: 'İncelenecek Belgeler', value: approvals.length, unit: 'belge', color: 'blue', tooltip: 'Birimlerin aksiyonlar için eklediği, karar bekleyen belgeler' },
+                { key: 'actions', label: 'Eklediğim Aksiyonlar', value: acikAksiyonlar.length, unit: geciken ? `${geciken} aksiyonun termini geçti` : 'açık aksiyon', color: 'emerald', tooltip: 'Uyarılara eklediğiniz, henüz tamamlanmamış aksiyonlar' },
+                { key: 'closed', label: 'Kapattığım Uyarılar', value: kapattiklarim, unit: 'uyarı', color: 'indigo', tooltip: 'Değerlendirip kapattığınız uyarılar' },
             ],
-            metrics: { avgAlertResponseDays, avgActionCloseDays, onTimeRate },
-            queue: {
-                assignedCount: myAlerts.filter((a) => a.durum !== 'KAPALI').length,
-                revisionCount: 0,
-                approvalCount: pendingEvidences.length,
-                revisions: [],
-                approvals: pendingEvidences.map((ev) => ({
-                    id: ev.id,
-                    type: 'Kanıt Onayı',
-                    code: ev.actionId.slice(-6).toUpperCase(),
-                    title: `${ev.action?.aksiyonTanimi || 'Risk Aksiyonu'} — ${ev.aciklama}`,
-                    status: ev.onayDurumu,
-                    risk: 'Yüksek',
-                    href: '/risk/actions',
-                })),
-            },
-            tasks: myAlerts.map((a) => ({
-                id: a.uyari_id,
-                code: a.kpi_kodu,
-                title: a.mesaj || a.kpi?.aciklama || a.kpi_kodu,
-                type: `Senaryo: ${a.senaryo_kodu}`,
-                department: 'Risk Yönetimi Müdürlüğü',
-                status: a.durum,
-                riskLevel: mapRiskLevel(a.risk_seviyesi),
-                myRole: 'Risk Uzmanı',
-                plannedEndDate: a.tarih,
-                href: '/risk/alerts',
+            metrics: {},
+            queue: { assignedCount: siradakiler.length, revisionCount: 0, approvalCount: approvals.length, revisions: [], approvals },
+            tasks: siradakiler.map(a => ({
+                id: a.uyari_id, code: '', title: a.mesaj || a.kpi.aciklama, type: 'Limit Aşımı', department: a.birimId ?? 'Atanmadı', status: UYARI_ADI[a.durum] ?? a.durum,
+                riskLevel: seviye(a.risk_seviyesi), myRole: 'Risk Yönetimi', plannedEndDate: null, href: `/risk/alerts/${a.uyari_id}`,
             })),
-            findings: myActions.map((act) => ({
-                id: act.id,
-                code: act.id.slice(-6).toUpperCase(),
-                title: act.aksiyonTanimi,
-                risk: 'Yüksek',
-                status: act.durum,
-                dueDate: act.terminTarihi,
-                department: 'Risk Yönetimi Müdürlüğü',
-                auditTitle: `Uyarı #${act.alertId.slice(-6).toUpperCase()}`,
-                href: '/risk/actions',
+            findings: aksiyonlarim.map(a => ({
+                id: a.id, code: '', title: a.aksiyonTanimi, risk: seviye(a.uyari.risk_seviyesi), status: AKSIYON_ADI[a.durum] ?? a.durum, dueDate: a.terminTarihi,
+                department: a.uyari.birimId ?? '-', auditTitle: a.uyari.kpi.aciklama, href: `/risk/alerts/${a.alertId}`,
             })),
             actions: [],
             availableAudits: [],

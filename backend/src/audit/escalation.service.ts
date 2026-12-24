@@ -3,7 +3,7 @@ import { ZamanlanmisGorev } from '../common/request-context';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../email/email.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
-import { gecikmis } from './finding-action';
+import { gecikmis } from '../common/aksiyon';
 import { SONUCLANMIS } from './finding-workflow';
 import { etkinYetkili } from '../auth/permission.util';
 

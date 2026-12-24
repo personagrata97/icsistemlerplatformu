@@ -246,60 +246,59 @@ model GunlukRiskOzet {
 }
 
 model Uyari {
-  uyari_id          String   @id @default(cuid())
-  tarih             DateTime @default(now())
+  uyari_id          String    @id @default(cuid())
+  tarih             DateTime  @default(now())
   kpi_kodu          String
   senaryo_kodu      String
   esik_deger        Decimal
   gerceklesen_deger Decimal
   risk_seviyesi     String
-  durum             String
+  durum             String    // OPEN, ASSIGNED, RESPONSE_SUBMITTED, IN_ACTION, CLOSED, ARCHIVED
   mesaj             String?
-  birimId          String?
-  atananId         String?
-  birimYaniti      String?
-  yanitGerekcesi   String?
-  yanitTarihi      DateTime?
-  kapanisGerekcesi String?
-  created_at        DateTime @default(now())
-  senaryo           Senaryo  @relation(fields: [senaryo_kodu], references: [senaryo_kodu])
-  kpi               RiskKpi  @relation(fields: [kpi_kodu], references: [kpi_kodu])
+  sonOlcumTarihi    DateTime  @default(now()) // gerceklesen_deger bu tarihteki hesaplamadan
+  normaleDonme      DateTime? // göstergenin limit içine döndüğü hesaplama; yeniden aşılırsa boşalır
+  birimId           String?
+  atananId          String?
+  atanmaTarihi      DateTime?
+  iadeGerekcesi     String?   // birimin yanıtı yetersiz bulunduysa
+  birimYaniti       String?
+  yanitGerekcesi    String?
+  yanitTarihi       DateTime?
+  kapanisGerekcesi  String?
+  kapatanId         String?
+  kapanisTarihi     DateTime?
+  created_at        DateTime  @default(now())
+  senaryo           Senaryo   @relation(fields: [senaryo_kodu], references: [senaryo_kodu])
+  kpi               RiskKpi   @relation(fields: [kpi_kodu], references: [kpi_kodu])
+  atanan            User?     @relation("RiskUyarisiAtanan", fields: [atananId], references: [id])
+  kapatan           User?     @relation("RiskUyarisiKapatan", fields: [kapatanId], references: [id])
+  aksiyonlar        RiskAction[]
 
+  @@index([kpi_kodu, senaryo_kodu, durum])
+  @@index([birimId])
+  @@index([atananId])
+  @@index([kapatanId])
   @@map("uyari")
 }
 
 model RiskAction {
-  id               String               @id @default(cuid())
+  id               String    @id @default(cuid())
   alertId          String
   aksiyonTanimi    String
-  sorumluId        String?
-  sorumluBirimId   String?
-  terminTarihi     DateTime?
-  durum            String               @default("Planlandı")
+  sorumlu          String?   // Birimin bildirdiği kişi ya da görev
+  terminTarihi     DateTime
+  durum            String    @default("ACIK") // common/aksiyon.ts
   tamamlanmaTarihi DateTime?
-  olusturanId      String?
-  created_at       DateTime             @default(now())
-  updated_at       DateTime             @updatedAt
-  evidences        RiskActionEvidence[]
+  olusturanId      String
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
+  uyari            Uyari     @relation(fields: [alertId], references: [uyari_id], onDelete: Cascade)
+  olusturan        User      @relation("RiskAksiyonuOlusturan", fields: [olusturanId], references: [id])
 
+  @@index([alertId])
+  @@index([durum, terminTarihi])
+  @@index([olusturanId])
   @@map("risk_action")
-}
-
-model RiskActionEvidence {
-  id              String     @id @default(cuid())
-  actionId        String
-  action          RiskAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
-  dosyaId         String?
-  aciklama        String
-  yukleyenId      String
-  yuklemeTarihi   DateTime   @default(now())
-  onayDurumu      String     @default("BEKLEMEDE")
-  onaylayanId     String?
-  onayTarihi      DateTime?
-  rejectionReason String?
-  created_at      DateTime   @default(now())
-
-  @@map("risk_action_evidence")
 }
 
 
@@ -619,7 +618,7 @@ model QualityChecklist {
 
 model Evidence {
   id                  String    @id @default(cuid())
-  kaynakTuru          String    // BULGU, CALISMA_KAGIDI, PROGRAM_ADIMI, AKSIYON
+  kaynakTuru          String    // BULGU, AKSIYON, PROGRAM_ADIMI, CALISMA_KAGIDI, RISK_AKSIYONU
   kaynakId            String
   dosyaId             String?
   ad                  String
@@ -1140,6 +1139,9 @@ model User {
   assignedQualityReviewItems QualityReviewItem[]       @relation("ReviewItemSorumlu")
   uploadedAuditEvidences    Evidence[]             @relation("AuditEvidenceUploader")
   verifiedAuditEvidences    Evidence[]             @relation("AuditEvidenceVerifier")
+  atananRiskUyarilari       Uyari[]                @relation("RiskUyarisiAtanan")
+  kapatilanRiskUyarilari    Uyari[]                @relation("RiskUyarisiKapatan")
+  riskAksiyonlari           RiskAction[]           @relation("RiskAksiyonuOlusturan")
   declarations       IndependenceDeclaration[] @relation("UserDeclarations")
   reportedEthics     EthicsReport[]            @relation("ReportedEthics")
   assignedEthics     EthicsReport[]            @relation("AssignedEthics")

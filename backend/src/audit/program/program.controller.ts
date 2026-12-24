@@ -1,10 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Request, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { KanitBilgisiDto } from '../../common/kanit/kanit.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { RequirePermissions } from '../../auth/decorators/permissions.decorator';
 import { IndependenceGuard } from '../../auth/guards/independence.guard';
-import { BulguKanitiDto } from '../dto/finding.dto';
 import { AdimGuncelleDto, AdimIslemDto, AdimlarEkleDto, AdimSonucuDto, ProgramDto, ProgramGuncelleDto, ProgramIslemDto } from '../dto/program.dto';
-import { KANIT_YUKLEME } from '../evidence.service';
+import { KANIT_YUKLEME } from '../../common/kanit/kanit.service';
 import { ProgramService } from './program.service';
 
 /** İşlemin gerektirdiği yetki ve dört göz denetimi akış tablosundadır (program-akisi.ts). */
@@ -56,7 +56,7 @@ export class ProgramController {
     @Post('program-steps/:stepId/evidence')
     @RequirePermissions('AUDIT:EDIT')
     @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))
-    kanitEkle(@Param('stepId') id: string, @UploadedFile() dosya: Express.Multer.File, @Body() dto: BulguKanitiDto, @Request() req: any) {
+    kanitEkle(@Param('stepId') id: string, @UploadedFile() dosya: Express.Multer.File, @Body() dto: KanitBilgisiDto, @Request() req: any) {
         return this.programlar.kanitEkle(id, dosya, dto, req.user);
     }
 }

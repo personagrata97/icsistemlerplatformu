@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Put, Query, Request } from '@nestjs/common';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
-import { AksiyonDurumuDto, AksiyonListesiDto } from './dto/follow-up.dto';
+import { AksiyonDurumuDto, AksiyonListesiDto } from '../common/aksiyon.dto';
 import { FollowUpService } from './follow-up.service';
 
 /** Bulgu aksiyonlarının takibi. Aksiyonu ve belgesini birim, portaldan bildirir. */

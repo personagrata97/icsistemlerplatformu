@@ -11,29 +11,29 @@ export const DurationText: React.FC<DurationTextProps> = ({ days, mode = 'plain'
     if (days === undefined || days === null) return <span className="text-gray-400">-</span>;
 
     if (mode === 'plain') {
-        return <span className={`text-slate-700 ${className}`}>{days} Gün</span>;
+        return <span className={`text-slate-700 ${className}`}>{days} gün</span>;
     }
 
     if (mode === 'remaining') {
         if (days < 0) {
             return (
                 <Badge variant="danger" className={`font-medium ${className}`}>
-                    {Math.abs(days)} Gün Gecikti
+                    {Math.abs(days)} gün gecikti
                 </Badge>
             );
         }
         if (days <= 7) {
             return (
                 <Badge variant="warning" className={`font-medium ${className}`}>
-                    {days} Gün Kaldı
+                    {days} gün kaldı
                 </Badge>
             );
         }
-        return <span className={`text-slate-600 ${className}`}>{days} Gün Kaldı</span>;
+        return <span className={`text-slate-600 ${className}`}>{days} gün kaldı</span>;
     }
 
     if (mode === 'elapsed') {
-        return <span className={`text-slate-600 ${className}`}>{days} Gün Geçti</span>;
+        return <span className={`text-slate-600 ${className}`}>{days} gün geçti</span>;
     }
 
     return null;

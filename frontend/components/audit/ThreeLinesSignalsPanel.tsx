@@ -90,7 +90,7 @@ export default function ThreeLinesSignalsPanel({ combinedAssurance, onImported }
             key: 'code',
             header: 'Referans',
             sortable: true,
-            render: (row) => <CodeBadge code={row.code} size="sm" />,
+            render: (row) => (row.code ? <CodeBadge code={row.code} size="sm" /> : '-'),
         },
         {
             key: 'title',
@@ -214,7 +214,7 @@ export default function ThreeLinesSignalsPanel({ combinedAssurance, onImported }
                     <div className="space-y-4">
                         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                             <div className="flex items-center gap-2">
-                                <CodeBadge code={importTarget.code} size="sm" />
+                                {importTarget.code && <CodeBadge code={importTarget.code} size="sm" />}
                                 <StatusBadge value={importTarget.severity} type="risk" size="sm" />
                             </div>
                             <div className="font-semibold text-sm text-slate-800 mt-1">{importTarget.title}</div>

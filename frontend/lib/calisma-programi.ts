@@ -1,5 +1,5 @@
 import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
-import type { BulguKanitiBilgisi, Kanit } from './audit-api';
+import { kanitFormu, type Kanit, type KanitBilgisi } from './kanit-api';
 import { API_BASE_URL } from './config';
 import { parseApiError } from './error-utils';
 import { istek, type IstekAyari } from './http';
@@ -110,10 +110,5 @@ export const programApi = {
     sonucKaydet: (id: string, veri: AdimSonucu) => iste(`program-steps/${id}/result`, 'PUT', veri),
     adimIslemi: (id: string, islem: AdimIslemi, not?: string) => iste(`program-steps/${id}/workflow`, 'POST', { islem, not }),
     kanitlar: (id: string) => iste<Kanit[]>(`program-steps/${id}/evidence`),
-    kanitEkle: (id: string, dosya: File, bilgi: BulguKanitiBilgisi) => {
-        const form = new FormData();
-        Object.entries(bilgi).forEach(([alan, deger]) => { if (deger) form.append(alan, deger); });
-        form.append('file', dosya);
-        return iste(`program-steps/${id}/evidence`, 'POST', form);
-    },
+    kanitEkle: (id: string, dosya: File, bilgi: KanitBilgisi) => iste(`program-steps/${id}/evidence`, 'POST', kanitFormu(dosya, bilgi)),
 };

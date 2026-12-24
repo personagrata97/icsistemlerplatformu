@@ -1,20 +1,28 @@
 import { API_BASE_URL } from './config';
-import { istek } from './http';
+import { istek, sorguMetni } from './http';
 import { parseApiError } from './error-utils';
+import type { AksiyonSuzgeci } from './aksiyon';
+import { kanitFormu, type KanitBilgisi } from './kanit-api';
+import type { RiskAksiyonListesi, RiskUyarisiDetayi, UyariIslemi, UyariListesi, YanitBirimi } from './risk-uyari';
+
+async function cagir<T = unknown>(yol: string, hata: string, method = 'GET', govde?: object): Promise<T> {
+    const res = await istek(`${API_BASE_URL}/${yol}`, { method, ...(govde && { body: govde instanceof FormData ? govde : JSON.stringify(govde) }) });
+    if (!res.ok) throw await parseApiError(res, hata);
+    return res.json();
+}
 
 export const riskApi = {
-    async getAlerts(filters?: { durum?: string; risk_seviyesi?: string; birimId?: string; page?: number; pageSize?: number }) {
-        const params = new URLSearchParams();
-        if (filters?.durum) params.append('durum', filters.durum);
-        if (filters?.risk_seviyesi) params.append('risk_seviyesi', filters.risk_seviyesi);
-        if (filters?.birimId) params.append('birimId', filters.birimId);
-        if (filters?.page) params.append('page', String(filters.page));
-        if (filters?.pageSize) params.append('pageSize', String(filters.pageSize));
-
-        const res = await istek(`${API_BASE_URL}/alerts?${params.toString()}`);
-        if (!res.ok) throw await parseApiError(res, 'Risk uyarıları yüklenemedi.');
-        return res.json();
-    },
+    // Uyarılar
+    getAlerts: (suzgec: { page: number; pageSize: number; durum?: string; seviye?: string; ara?: string; sortBy?: string; sortDir?: string }) =>
+        cagir<UyariListesi>(`alerts?${sorguMetni(suzgec)}`, 'Risk uyarıları okunamadı.'),
+    getAlert: (id: string) => cagir<RiskUyarisiDetayi>(`alerts/${id}`, 'Risk uyarısı okunamadı.'),
+    getAlertUnits: () => cagir<YanitBirimi[]>('alerts/units', 'Birimler okunamadı.'),
+    applyAlertWorkflow: (id: string, islem: UyariIslemi, not?: string) => cagir(`alerts/${id}/workflow`, 'İşlem yapılamadı.', 'POST', { islem, not }),
+    assignAlert: (id: string, birim: string, atananId: string | null) => cagir(`alerts/${id}/assign`, 'Uyarı birime atanamadı.', 'POST', { birim, atananId }),
+    addAlertAction: (id: string, aksiyon: { tanim: string; termin: string; sorumlu: string }) => cagir(`alerts/${id}/actions`, 'Aksiyon eklenemedi.', 'POST', aksiyon),
+    getAlertActions: (suzgec: AksiyonSuzgeci) => cagir<RiskAksiyonListesi>(`alerts/actions?${sorguMetni({ ...suzgec })}`, 'Aksiyonlar okunamadı.'),
+    decideAlertAction: (id: string, durum: 'TAMAMLANDI' | 'ACIK', aciklama: string) => cagir(`alerts/actions/${id}/status`, 'Aksiyon güncellenemedi.', 'PUT', { durum, aciklama }),
+    addAlertActionEvidence: (id: string, dosya: File, bilgi: KanitBilgisi) => cagir(`alerts/actions/${id}/evidence`, 'Kanıt eklenemedi.', 'POST', kanitFormu(dosya, bilgi)),
 
     async getKpis(senaryo: string = 'BAZ') {
         const [summaryRes, limitsRes] = await Promise.all([
@@ -79,118 +87,6 @@ export const riskApi = {
             body: JSON.stringify(data),
         });
         if (!res.ok) throw await parseApiError(res, 'Risk personeli güncellenemedi.');
-        return res.json();
-    },
-
-    async getTrash() {
-        const res = await istek(`${API_BASE_URL}/risk/trash`);
-        if (!res.ok) throw await parseApiError(res, 'Geri dönüşüm kutusu verileri alınamadı.');
-        return res.json();
-    },
-
-    async restoreTrashItem(entityType: string, id: string) {
-        const res = await istek(`${API_BASE_URL}/risk/trash/${entityType}/${id}/restore`, {
-            method: 'POST',
-        });
-        if (!res.ok) throw await parseApiError(res, 'Kayıt geri yüklenemedi.');
-        return res.json();
-    },
-
-    async permanentDeleteTrashItem(entityType: string, id: string) {
-        const res = await istek(`${API_BASE_URL}/risk/trash/${entityType}/${id}/permanent`, {
-            method: 'DELETE',
-        });
-        if (!res.ok) throw await parseApiError(res, 'Kayıt kalıcı silinemedi.');
-        return res.json();
-    },
-
-    async emptyTrash() {
-        const res = await istek(`${API_BASE_URL}/risk/trash/empty`, {
-            method: 'DELETE',
-        });
-        if (!res.ok) throw await parseApiError(res, 'Geri dönüşüm kutusu boşaltılamadı.');
-        return res.json();
-    },
-
-    async getNotifications() {
-        const res = await istek(`${API_BASE_URL}/notifications`);
-        if (!res.ok) return [];
-        return res.json();
-    },
-
-    async assignAlert(alertId: string, birimId: string, atananId?: string) {
-        const res = await istek(`${API_BASE_URL}/alerts/${alertId}/assign`, {
-            method: 'POST',
-            body: JSON.stringify({ birimId, atananId })
-        });
-        if (!res.ok) throw await parseApiError(res, 'Uyarı ataması yapılamadı.');
-        return res.json();
-    },
-
-    async submitUnitResponse(alertId: string, birimYaniti: string, yanitGerekcesi?: string) {
-        const res = await istek(`${API_BASE_URL}/alerts/${alertId}/unit-response`, {
-            method: 'POST',
-            body: JSON.stringify({ birimYaniti, yanitGerekcesi })
-        });
-        if (!res.ok) throw await parseApiError(res, 'Birim yanıtı kaydedilemedi.');
-        return res.json();
-    },
-
-    async createAction(alertId: string, aksiyonTanimi: string, sorumluId?: string, sorumluBirimId?: string, terminTarihi?: string) {
-        const res = await istek(`${API_BASE_URL}/alerts/${alertId}/actions`, {
-            method: 'POST',
-            body: JSON.stringify({ aksiyonTanimi, sorumluId, sorumluBirimId, terminTarihi })
-        });
-        if (!res.ok) throw await parseApiError(res, 'Aksiyon oluşturulamadı.');
-        return res.json();
-    },
-
-    async getActions(filters?: { alertId?: string; durum?: string; sorumluBirimId?: string; page?: number; pageSize?: number }) {
-        const params = new URLSearchParams();
-        if (filters?.alertId) params.append('alertId', filters.alertId);
-        if (filters?.durum) params.append('durum', filters.durum);
-        if (filters?.sorumluBirimId) params.append('sorumluBirimId', filters.sorumluBirimId);
-        if (filters?.page) params.append('page', String(filters.page));
-        if (filters?.pageSize) params.append('pageSize', String(filters.pageSize));
-
-        const res = await istek(`${API_BASE_URL}/alerts/actions?${params.toString()}`);
-        if (!res.ok) throw await parseApiError(res, 'Aksiyonlar alınamadı.');
-        return res.json();
-    },
-
-    async updateActionStatus(actionId: string, durum: string, tamamlanmaTarihi?: string) {
-        const res = await istek(`${API_BASE_URL}/alerts/actions/${actionId}/status`, {
-            method: 'PUT',
-            body: JSON.stringify({ durum, tamamlanmaTarihi })
-        });
-        if (!res.ok) throw await parseApiError(res, 'Aksiyon durumu güncellenemedi.');
-        return res.json();
-    },
-
-    async uploadActionEvidence(actionId: string, dosyaId: string, aciklama: string, filePath?: string) {
-        const res = await istek(`${API_BASE_URL}/alerts/actions/${actionId}/evidence`, {
-            method: 'POST',
-            body: JSON.stringify({ dosyaId, aciklama, filePath })
-        });
-        if (!res.ok) throw await parseApiError(res, 'Kanıt yüklenemedi.');
-        return res.json();
-    },
-
-    async approveActionEvidence(evidenceId: string, onayDurumu: 'ONAYLANDI' | 'REDDEDILDI', rejectionReason?: string) {
-        const res = await istek(`${API_BASE_URL}/alerts/evidences/${evidenceId}/approval`, {
-            method: 'PUT',
-            body: JSON.stringify({ onayDurumu, rejectionReason })
-        });
-        if (!res.ok) throw await parseApiError(res, 'Kanıt kararı verilemedi.');
-        return res.json();
-    },
-
-    async closeAlertWithEvidence(alertId: string, kapanisGerekcesi: string) {
-        const res = await istek(`${API_BASE_URL}/alerts/${alertId}/close-with-evidence`, {
-            method: 'POST',
-            body: JSON.stringify({ kapanisGerekcesi })
-        });
-        if (!res.ok) throw await parseApiError(res, 'Uyarı kapatılamadı.');
         return res.json();
     },
 

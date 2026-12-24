@@ -10,7 +10,7 @@ export function yuklenenDosyaAdi(file: { originalname?: string }): string {
     const cozulen = Buffer.from(ham, 'latin1').toString('utf8');
     const ad = /[^\u0000-\u00ff]/.test(ham) || cozulen.includes('\uFFFD') ? ham : cozulen;
     // eslint-disable-next-line no-control-regex
-    return path.basename(ad.replace(/\\/g, '/')).replace(/[\u0000-\u001f/:*?"<>|]/g, '_').trim().slice(-180) || 'dosya';
+    return path.basename(ad.replace(/\\/g, '/')).replace(/[\u0000-\u001f/:*?"<>|]/g, '-').trim().slice(-180) || 'dosya';
 }
 
 /** Dosyayı denetleyip uploads/<klasor> altına tahmin edilemeyen bir adla yazar. */

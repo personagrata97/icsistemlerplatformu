@@ -1,3 +1,4 @@
+import { AlertService } from '../alert-system/alert.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ScenarioEngineService } from './scenario-engine.service';
@@ -28,6 +29,8 @@ describe('ScenarioEngineService', () => {
         },
     };
 
+    const mockAlert = { degerlendir: jest.fn() };
+
     const mockRiskEngine = {
         calculateAllKpis: jest.fn(),
     };
@@ -38,6 +41,7 @@ describe('ScenarioEngineService', () => {
                 ScenarioEngineService,
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: RiskEngineService, useValue: mockRiskEngine },
+                { provide: AlertService, useValue: mockAlert },
                 { provide: AuditLogService, useValue: { createLog: jest.fn() } },
             ],
         }).compile();
@@ -96,6 +100,13 @@ describe('ScenarioEngineService', () => {
             expect(result.message).toBe('Tüm senaryolar çalıştırıldı');
             expect(mockRiskEngine.calculateAllKpis).toHaveBeenCalledTimes(3);
             expect(mockPrisma.gunlukRiskOzet.upsert).toHaveBeenCalled();
+        });
+
+        it('uyarı yalnızca gerçekleşen değer için ve verisi olan gösterge için değerlendirilir', async () => {
+            mockPrisma.senaryo.findMany.mockResolvedValue([{ senaryo_kodu: 'BAZ', parametreler: {} }, { senaryo_kodu: 'OLUMSUZ', parametreler: {} }]);
+            mockRiskEngine.calculateAllKpis.mockResolvedValue([{ kpi_kodu: 'NPL', deger: 6, risk_seviyesi: 'RED' }, { kpi_kodu: 'LCR', deger: 0, risk_seviyesi: 'RED', veriYok: true }]);
+            await service.runAllScenarios();
+            expect(mockAlert.degerlendir.mock.calls).toEqual([['NPL', 6]]);
         });
 
         it('should preserve 3-Lines isolation and NOT directly write Audit/Finding records on RED scenario results', async () => {

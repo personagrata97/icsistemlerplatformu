@@ -1,11 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ControlDeficiency, Finding, Prisma } from '@prisma/client';
-import * as fs from 'fs';
-import * as path from 'path';
-import { AlertService } from '../alert-system/alert.service';
+import { ControlDeficiency, Evidence, Finding, Prisma } from '@prisma/client';
+import { AlertService, RISK_KANITI } from '../alert-system/alert.service';
+import { gostergeDegeri, UYARI, UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from '../audit/audit-risk.service';
-import { AKSIYON, AKSIYON_BITTI, aksiyonPlaniYaz } from '../audit/finding-action';
+import { AKSIYON, AKSIYON_BITTI, gelecekTermin } from '../common/aksiyon';
+import { KanitService } from '../common/kanit/kanit.service';
+import { dosyayiSakla, saklananDosya, saklananDosyayiSil } from '../common/yuklenen-dosya';
+import { aksiyonPlaniYaz } from '../audit/finding-action';
 import { BULGU } from '../audit/finding-workflow';
 import { validateFindingDueDate } from '../audit/finding-policy.validator';
 import { FindingService } from '../audit/finding.service';
@@ -17,11 +19,12 @@ import { AksiyonDto, KanitDto, SureUzatmaDto, TamamlaDto, YanitDto } from './dto
 import { Asama, Kaynak, PortalDetayi, PortalKaydi } from './unit-portal.types';
 
 const GUN_MS = 86400000;
-const KANIT_KLASORU: Record<Kaynak, string> = { TEFTIS: 'evidence', KONTROL: 'control-evidence', RISK: 'risk-evidence' };
+const KONTROL_KLASORU = 'control-evidence';
+const BELGE_UZANTILARI = ['.pdf', '.docx', '.doc', '.xlsx', '.xls', '.png', '.jpg', '.jpeg', '.txt', '.csv', '.zip'];
 const GORUS_ETIKETI = { KATILIYOR: 'Katılıyor', KISMEN_KATILIYOR: 'Kısmen katılıyor', KATILMIYOR: 'Katılmıyor' } as const;
 const RISK_SEVIYESI: Record<string, string> = { RED: 'Kritik', YELLOW: 'Orta', GREEN: 'Düşük' };
 
-type RiskUyarisi = Prisma.UyariGetPayload<{ include: { kpi: true } }>;
+type RiskUyarisi = Prisma.UyariGetPayload<{ include: { kpi: true; aksiyonlar: true } }>;
 type Eksiklik = ControlDeficiency & { control: { department: string | null } };
 interface Birim { id: string; ad: string; birim: string; kaynaklar: Kaynak[] }
 
@@ -47,10 +50,12 @@ function eksiklikAsamasi(durum: string): Asama {
     return ['Kapalı', 'Kapatıldı', 'İptal'].includes(durum) ? 'KAPANDI' : 'AKSIYONDA';
 }
 
-function uyariAsamasi(durum: string): Asama {
-    if (durum === 'RESPONSE_SUBMITTED') return 'INCELEMEDE';
-    if (durum === 'IN_ACTION') return 'AKSIYONDA';
-    return durum === 'CLOSED' || durum === 'Kapalı' ? 'KAPANDI' : 'YANIT_BEKLIYOR';
+function uyariAsamasi(x: RiskUyarisi): Asama {
+    if (UYARI_BITTI.includes(x.durum)) return 'KAPANDI';
+    if (x.durum === UYARI.YANITLANDI) return 'INCELEMEDE';
+    if (x.durum !== UYARI.AKSIYONDA) return 'YANIT_BEKLIYOR';
+    // Birimin yapacağı iş kalmadıysa sıra Risk Yönetimindedir.
+    return x.aksiyonlar.every(a => a.durum !== AKSIYON.ACIK) ? 'INCELEMEDE' : 'AKSIYONDA';
 }
 
 function gecikmis(sonTarih: Date | null, asama: Asama): boolean {
@@ -68,6 +73,7 @@ export class UnitPortalService {
         private readonly auditRiskService: AuditRiskService,
         private readonly auditLogService: AuditLogService,
         private readonly notificationService: NotificationService,
+        private readonly kanitServisi: KanitService,
     ) { }
 
     /** Birime iletilmiş bütün kayıtlar; yanıt bekleyenler ve süresi yakın olanlar önce. */
@@ -83,17 +89,13 @@ export class UnitPortalService {
                 },
                 include: { control: { select: { department: true } } },
             }),
-            this.prisma.uyari.findMany({ where: { birimId: b.birim }, include: { kpi: true } }),
+            this.prisma.uyari.findMany({ where: { birimId: b.birim, durum: { not: UYARI.ARSIV } }, include: { kpi: true, aksiyonlar: true } }),
         ]);
-        const aksiyonlar = await this.prisma.riskAction.groupBy({
-            by: ['alertId'], where: { alertId: { in: uyarilar.map(u => u.uyari_id) }, durum: { not: 'Tamamlandı' } }, _min: { terminTarihi: true },
-        });
-        const terminler = new Map(aksiyonlar.map(a => [a.alertId, a._min.terminTarihi]));
         const oncelik: Record<Asama, number> = { YANIT_BEKLIYOR: 0, AKSIYONDA: 1, INCELEMEDE: 2, KAPANDI: 3 };
         return [
             ...bulgular.map(x => this.bulguKaydi(x)),
             ...eksiklikler.map(x => this.eksiklikKaydi(x)),
-            ...uyarilar.map(x => this.uyariKaydi(x, terminler.get(x.uyari_id) ?? null)),
+            ...uyarilar.map(x => this.uyariKaydi(x)),
         ].filter(k => b.kaynaklar.includes(k.kaynak)).sort((x, y) => Number(y.gecikti) - Number(x.gecikti) || oncelik[x.asama] - oncelik[y.asama]
             || (x.sonTarih?.getTime() ?? Infinity) - (y.sonTarih?.getTime() ?? Infinity));
     }
@@ -114,10 +116,7 @@ export class UnitPortalService {
         } else if (kaynak === 'KONTROL') {
             await this.controlService.submitUnitResponse(id, dto.gorus, dto.aciklama, b.id, b.birim);
         } else {
-            await this.alertService.submitUnitResponse(id, dto.gorus, dto.aciklama, b.id, b.birim);
-            await this.notificationService.notifyByPermission('RISK:EDIT', {
-                title: 'Risk Uyarısına Birim Yanıtı', description: `${b.birim}: ${detay.baslik}`, type: 'info', module: 'risk', link: '/risk/alerts',
-            });
+            await this.alertService.birimYaniti(id, dto, b.birim, b.id);
         }
         return this.detail(kaynak, id, b);
     }
@@ -138,13 +137,12 @@ export class UnitPortalService {
             await this.denetcilereBildir(bulgu, 'Bulguya Aksiyon Eklendi', `${b.birim}, ${bulgu.code ?? bulgu.title} için yeni aksiyon bildirdi.`);
             return this.detail(kaynak, id, b);
         }
-        const termin = this.gelecekTarih(dto.termin);
         if (kaynak === 'KONTROL') {
+            const termin = gelecekTermin(dto.termin);
             const metin = dto.sorumlu ? `${dto.tanim}\nSorumlu: ${dto.sorumlu}` : dto.tanim;
             await this.controlService.submitUnitActionPlan(id, metin, termin.toISOString(), b.id, b.birim);
         } else {
-            const metin = dto.sorumlu ? `${dto.tanim} (Sorumlu: ${dto.sorumlu})` : dto.tanim;
-            await this.alertService.createAction(id, metin, undefined, b.birim, termin, b.id, b.birim);
+            await this.alertService.birimAksiyonu(id, dto, b.birim, b.id);
         }
         return this.detail(kaynak, id, b);
     }
@@ -153,37 +151,26 @@ export class UnitPortalService {
         const detay = await this.detail(kaynak, id, b);
         if (!detay.islemler.kanitYukle) throw new ConflictException('Bu kayda şu anda belge eklenemez.');
         // Teftişte takipteki aksiyonun belgesi aksiyona, öteki aşamalarda bulguya bağlanır.
-        const secilebilir = kaynak === 'RISK' ? detay.aksiyonlar
-            : kaynak === 'TEFTIS' && detay.asama === 'AKSIYONDA' ? detay.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum ?? '')) : [];
+        const secilebilir = kaynak === 'RISK' || (kaynak === 'TEFTIS' && detay.asama === 'AKSIYONDA') ? detay.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum ?? '')) : [];
         if ((kaynak === 'RISK' || secilebilir.length > 0) && !secilebilir.some(a => a.id === dto.aksiyonId)) {
             throw new BadRequestException('Belgenin ait olduğu aksiyonu seçin.');
         }
-        const ad = path.basename(Buffer.from(dosya.originalname, 'latin1').toString('utf8')).replace(/[\\/:*?"<>|]/g, '_');
-        const saklanan = `${id}_${Date.now()}_${ad}`;
-        const klasor = path.join(process.cwd(), 'uploads', KANIT_KLASORU[kaynak]);
-        await fs.promises.mkdir(klasor, { recursive: true });
-        const yol = path.join(klasor, saklanan);
-        await fs.promises.writeFile(yol, dosya.buffer);
-        const aciklama = dto.aciklama || ad;
-        try {
-            if (kaynak === 'TEFTIS') {
-                const aksiyonId = secilebilir.length > 0 ? (dto.aksiyonId as string) : null;
-                await this.prisma.evidence.create({
-                    data: {
-                        kaynakTuru: aksiyonId ? 'AKSIYON' : 'BULGU', kaynakId: aksiyonId ?? id, dosyaId: saklanan, ad, aciklama, kanitTuru: 'Belge',
-                        eldeEdilmeYontemi: 'Birim tarafından iletildi', kaynagi: b.birim, yukleyenId: b.id,
-                    },
-                });
-                if (aksiyonId) await this.prisma.findingAction.update({ where: { id: aksiyonId }, data: { durum: AKSIYON.KANIT_INCELEMEDE } });
-                await this.logla(b, 'Birim Belge Ekledi', `"${ad}" belgesi eklendi.`, id);
-            } else if (kaynak === 'KONTROL') {
-                await this.controlService.uploadEvidence(id, ad, aciklama, b.id, saklanan, b.birim);
-            } else {
-                await this.alertService.uploadActionEvidence(dto.aksiyonId as string, saklanan, aciklama, b.id, b.birim);
+        const bilgi = { aciklama: dto.aciklama, kanitTuru: 'Belge', eldeEdilmeYontemi: 'Birim tarafından iletildi', kaynagi: b.birim };
+        if (kaynak === 'RISK') {
+            await this.alertService.kanitEkle(dto.aksiyonId as string, dosya, bilgi, b);
+        } else if (kaynak === 'TEFTIS') {
+            const aksiyonId = secilebilir.length > 0 ? (dto.aksiyonId as string) : null;
+            const kanit = await this.kanitServisi.ekle(aksiyonId ? 'AKSIYON' : 'BULGU', aksiyonId ?? id, dosya, bilgi, b);
+            if (aksiyonId) await this.prisma.findingAction.update({ where: { id: aksiyonId }, data: { durum: AKSIYON.KANIT_INCELEMEDE } });
+            await this.logla(b, 'Birim belge ekledi', `"${kanit.ad}" belgesi eklendi.`, id);
+        } else {
+            const { dosya: saklanan, ad } = dosyayiSakla(dosya, KONTROL_KLASORU, BELGE_UZANTILARI);
+            try {
+                await this.controlService.uploadEvidence(id, ad, dto.aciklama || ad, b.id, saklanan, b.birim);
+            } catch (hata) {
+                saklananDosyayiSil(KONTROL_KLASORU, saklanan);
+                throw hata;
             }
-        } catch (hata) {
-            await fs.promises.unlink(yol).catch(() => undefined);
-            throw hata;
         }
         return this.detail(kaynak, id, b);
     }
@@ -193,14 +180,12 @@ export class UnitPortalService {
         const detay = await this.detail(kaynak, id, b);
         const kanit = detay.kanitlar.find(k => k.id === kanitId && k.indirilebilir);
         if (!kanit) throw new NotFoundException('Belge bulunamadı.');
-        const saklanan = kaynak === 'TEFTIS'
-            ? (await this.prisma.evidence.findUnique({ where: { id: kanitId } }))?.dosyaId
-            : kaynak === 'KONTROL'
-                ? (await this.prisma.controlActionEvidence.findUnique({ where: { id: kanitId } }))?.filePath
-                : (await this.prisma.riskActionEvidence.findUnique({ where: { id: kanitId } }))?.dosyaId;
-        const yol = path.join(process.cwd(), 'uploads', KANIT_KLASORU[kaynak], path.basename(saklanan ?? ''));
-        if (!saklanan || !fs.existsSync(yol)) throw new NotFoundException('Belge dosyası sunucuda bulunamadı.');
-        return { yol, ad: kanit.ad };
+        if (kaynak === 'KONTROL') {
+            const yol = saklananDosya(KONTROL_KLASORU, (await this.prisma.controlActionEvidence.findUnique({ where: { id: kanitId } }))?.filePath);
+            if (!yol) throw new NotFoundException('Belge dosyası sunucuda bulunamadı.');
+            return { yol, ad: kanit.ad };
+        }
+        return this.kanitServisi.dosyaYolu(await this.prisma.evidence.findUniqueOrThrow({ where: { id: kanitId } }));
     }
 
     async complete(id: string, dto: TamamlaDto, b: Birim): Promise<PortalDetayi> {
@@ -223,7 +208,7 @@ export class UnitPortalService {
         const bulgu = await this.bulgu(id, b);
         const detay = await this.bulguDetayi(bulgu);
         if (!detay.islemler.sureUzat || !bulgu.dueDate) throw new ConflictException('Bu bulgu için şu anda süre uzatma istenemez.');
-        const yeni = this.gelecekTarih(dto.yeniTarih);
+        const yeni = gelecekTermin(dto.yeniTarih);
         await this.findingService.createExtensionRequest(
             { findingId: id, requestedDeadline: yeni.toISOString(), reason: dto.gerekce, gmyOnayi: dto.gmyOnayi }, { id: b.id, displayName: b.ad },
         );
@@ -274,11 +259,7 @@ export class UnitPortalService {
             ]),
             yanit: gorus && x.responseDate ? { gorus: GORUS_ETIKETI[gorus], aciklama: x.departmentResponse ?? '', tarih: x.responseDate } : null,
             aksiyonlar: aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
-            kanitlar: belgeler.map(k => ({
-                id: k.id, ad: k.ad, aciklama: k.aciklama, tarih: k.createdAt, durum: k.gecersizMi ? 'RED' : k.dogrulandiMi ? 'KABUL' : 'BEKLIYOR',
-                redGerekcesi: k.gecersizlikGerekcesi, indirilebilir: Boolean(k.dosyaId),
-                aksiyon: aksiyonlar.find(a => a.id === k.kaynakId)?.aksiyonTanimi ?? null,
-            })),
+            kanitlar: belgeler.map(k => this.belge(k, aksiyonlar)),
             sureUzatmalar: uzatmalar.map(u => ({ id: u.id, yeniTarih: u.requestedDeadline, gerekce: u.reason, durum: u.status, not: u.notes, tarih: u.createdAt })),
             yazismalar: yazismalar.map(m => ({ id: m.id, gonderen: m.senderName, mesaj: m.message, tarih: m.created_at })),
             islemler: {
@@ -391,49 +372,54 @@ export class UnitPortalService {
     // ---------------------------------------------------------------- Risk
 
     private async uyari(id: string, b: Birim): Promise<RiskUyarisi> {
-        const x = await this.prisma.uyari.findUnique({ where: { uyari_id: id }, include: { kpi: true } });
-        if (!x) throw new NotFoundException('Risk uyarısı bulunamadı.');
+        const x = await this.prisma.uyari.findUnique({ where: { uyari_id: id }, include: { kpi: true, aksiyonlar: { orderBy: { created_at: 'asc' } } } });
+        if (!x || x.durum === UYARI.ARSIV) throw new NotFoundException('Risk uyarısı bulunamadı.');
         if (x.birimId !== b.birim) throw new ForbiddenException('Bu risk uyarısı biriminize atanmamış.');
         return x;
     }
 
-    private uyariKaydi(x: RiskUyarisi, sonTarih: Date | null): PortalKaydi {
-        const asama = uyariAsamasi(x.durum);
+    private uyariKaydi(x: RiskUyarisi): PortalKaydi {
+        const asama = uyariAsamasi(x);
+        const terminler = x.aksiyonlar.filter(a => !AKSIYON_BITTI.includes(a.durum)).map(a => a.terminTarihi.getTime());
+        const sonTarih = terminler.length ? new Date(Math.min(...terminler)) : null;
         return {
             kaynak: 'RISK', id: x.uyari_id, kod: null, baslik: `${x.kpi.aciklama} limit aşımı`,
-            seviye: RISK_SEVIYESI[x.risk_seviyesi] ?? x.risk_seviyesi, asama, tebligTarihi: x.tarih, sonTarih, gecikti: gecikmis(sonTarih, asama),
+            seviye: RISK_SEVIYESI[x.risk_seviyesi] ?? x.risk_seviyesi, asama, tebligTarihi: x.atanmaTarihi ?? x.tarih, sonTarih, gecikti: gecikmis(sonTarih, asama),
         };
     }
 
     private async uyariDetayi(x: RiskUyarisi): Promise<PortalDetayi> {
-        const aksiyonlar = await this.prisma.riskAction.findMany({ where: { alertId: x.uyari_id }, include: { evidences: true }, orderBy: { created_at: 'asc' } });
-        const terminler = aksiyonlar.filter(a => a.durum !== 'Tamamlandı' && a.terminTarihi).map(a => (a.terminTarihi as Date).getTime());
-        const kayit = this.uyariKaydi(x, terminler.length > 0 ? new Date(Math.min(...terminler)) : null);
-        const acik = kayit.asama !== 'KAPANDI';
-        const gorus = x.birimYaniti as keyof typeof GORUS_ETIKETI | null;
-        const sayi = (d: Prisma.Decimal) => Number(d).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+        const kayit = this.uyariKaydi(x);
+        const kanitlar = await this.kanitServisi.kaynaginKanitlari(RISK_KANITI, x.aksiyonlar.map(a => a.id));
+        const surecAcik = x.durum === UYARI.YANITLANDI || x.durum === UYARI.AKSIYONDA;
+        const deger = (d: Prisma.Decimal) => gostergeDegeri(Number(d), x.kpi.birim);
         return {
             ...kayit,
             denetim: null,
             bolumler: this.bolumler([
-                ['Uyarı', x.mesaj], ['Ölçüm', `Gerçekleşen değer: ${sayi(x.gerceklesen_deger)}\nLimit: ${sayi(x.esik_deger)}`], ['Kapanış Gerekçesi', x.kapanisGerekcesi],
+                ['Yanıtınızın İade Gerekçesi', x.durum === UYARI.ATANDI ? x.iadeGerekcesi : null], ['Uyarı', x.mesaj],
+                ['Son Ölçüm', `${deger(x.gerceklesen_deger)} (limit ${deger(x.esik_deger)}), ${x.sonOlcumTarihi.toLocaleDateString('tr-TR')}`], ['Kapatma Gerekçesi', x.kapanisGerekcesi],
             ]),
-            yanit: gorus ? { gorus: GORUS_ETIKETI[gorus] ?? gorus, aciklama: x.yanitGerekcesi ?? '', tarih: x.yanitTarihi } : null,
-            aksiyonlar: aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: null, durum: a.durum })),
-            kanitlar: aksiyonlar.flatMap(a => a.evidences).map(k => ({
-                id: k.id, ad: (k.dosyaId ?? k.aciklama).replace(new RegExp(`^${x.uyari_id}_\\d+_`), ''), aciklama: k.aciklama, tarih: k.yuklemeTarihi,
-                durum: this.kanitDurumu(k.onayDurumu), redGerekcesi: k.rejectionReason, indirilebilir: Boolean(k.dosyaId),
-            })),
+            yanit: x.birimYaniti ? { gorus: GORUS_ETIKETI[x.birimYaniti as keyof typeof GORUS_ETIKETI] ?? x.birimYaniti, aciklama: x.yanitGerekcesi ?? '', tarih: x.yanitTarihi } : null,
+            aksiyonlar: x.aksiyonlar.map(a => ({ id: a.id, tanim: a.aksiyonTanimi, termin: a.terminTarihi, sorumlu: a.sorumlu, durum: a.durum })),
+            kanitlar: kanitlar.map(k => this.belge(k, x.aksiyonlar)),
             sureUzatmalar: [],
             yazismalar: [],
             islemler: {
-                yanitla: kayit.asama === 'YANIT_BEKLIYOR', aksiyonEkle: acik && Boolean(x.birimYaniti), kanitYukle: acik && aksiyonlar.length > 0,
+                yanitla: kayit.asama === 'YANIT_BEKLIYOR', aksiyonEkle: surecAcik, kanitYukle: surecAcik && x.aksiyonlar.some(a => !AKSIYON_BITTI.includes(a.durum)),
                 tamamla: false, sureUzat: false,
             },
         };
     }
 
     // ---------------------------------------------------------------- Ortak
+
+    private belge(k: Evidence, aksiyonlar: { id: string; aksiyonTanimi: string }[]): PortalDetayi['kanitlar'][number] {
+        return {
+            id: k.id, ad: k.ad, aciklama: k.aciklama, tarih: k.createdAt, durum: k.gecersizMi ? 'RED' : k.dogrulandiMi ? 'KABUL' : 'BEKLIYOR',
+            redGerekcesi: k.gecersizlikGerekcesi, indirilebilir: Boolean(k.dosyaId), aksiyon: aksiyonlar.find(a => a.id === k.kaynakId)?.aksiyonTanimi ?? null,
+        };
+    }
 
     private kanitDurumu(durum: string): 'BEKLIYOR' | 'KABUL' | 'RED' {
         return durum === 'ONAYLANDI' ? 'KABUL' : durum === 'REDDEDILDI' ? 'RED' : 'BEKLIYOR';
@@ -444,19 +430,12 @@ export class UnitPortalService {
     }
 
     private terminiDenetle(bulgu: Finding, termin: string): Date {
-        const dueDate = this.gelecekTarih(termin);
+        const dueDate = gelecekTermin(termin);
         validateFindingDueDate({
             dueDate, notificationDate: bulgu.notificationDate, risk: bulgu.risk, category: bulgu.category,
             isBranch: (bulgu.department ?? '').toLocaleLowerCase('tr-TR').includes('şube'),
         });
         return dueDate;
-    }
-
-    private gelecekTarih(deger: string): Date {
-        const d = new Date(deger);
-        const bugun = new Date(new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10));
-        if (d < bugun) throw new BadRequestException('Termin tarihi geçmiş bir gün olamaz.');
-        return d;
     }
 
     private logla(b: Birim, action: string, details: string, targetId: string) {

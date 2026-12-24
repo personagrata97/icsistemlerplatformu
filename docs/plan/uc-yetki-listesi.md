@@ -10,7 +10,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
 | DELETE /audit/controls/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/educations/:id | AUDIT:STAFF_MANAGE |  |
-| DELETE /audit/evidence/:id | AUDIT:EDIT |  |
 | DELETE /audit/independence/:id | AUDIT:EDIT |  |
 | DELETE /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
 | DELETE /audit/processes/:id | AUDIT:UNIVERSE_MANAGE |  |
@@ -37,6 +36,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /control/trash/:entityType/:id/permanent | CONTROL:DELETE |  |
 | DELETE /control/trash/empty | CONTROL:DELETE |  |
 | DELETE /documents/:id | DOCUMENT:DELETE |  |
+| DELETE /kanit/:id | AUDIT:EDIT veya CONTROL:EDIT veya RISK:EDIT |  |
 | DELETE /organization/:id | ADMIN:ORG_MANAGE |  |
 | DELETE /organization/titles/:id | ADMIN:ORG_MANAGE |  |
 | DELETE /profile/me/certificates/:id | Oturum yeterli | Evet |
@@ -45,17 +45,16 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /profile/me/leaves/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/timesheets/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/trainings/:id | Oturum yeterli | Evet |
-| DELETE /risk/liquidity-positions/:id | RISK:DATA_UPLOAD |  |
-| DELETE /risk/trash/:entityType/:id/permanent | RISK:DELETE |  |
-| DELETE /risk/trash/empty | RISK:DELETE |  |
+| DELETE /risk/liquidity-positions/:id | RISK:DELETE |  |
 | DELETE /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |
 | GET /admin/permissions | ADMIN:ROLE_MANAGE |  |
 | GET /admin/roles | ADMIN:ROLE_MANAGE veya ADMIN:USER_MANAGE |  |
 | GET /admin/roles/deleted | ADMIN:ROLE_MANAGE |  |
 | GET /admin/users | ADMIN:USER_MANAGE |  |
 | GET /alerts | RISK:VIEW |  |
+| GET /alerts/:id | RISK:VIEW |  |
 | GET /alerts/actions | RISK:VIEW |  |
-| GET /alerts/open | RISK:VIEW |  |
+| GET /alerts/units | RISK:EDIT |  |
 | GET /audit/:auditId/communications | AUDIT:VIEW |  |
 | GET /audit/:auditId/meetings | AUDIT:VIEW |  |
 | GET /audit/audits | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
@@ -80,7 +79,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/ethics/:id/history | ETHICS:VIEW_ALL veya ETHICS:VIEW_ASSIGNED |  |
 | GET /audit/ethics/query | Herkese açık |  |
 | GET /audit/ethics/stats | ETHICS:VIEW_ALL |  |
-| GET /audit/evidence/:id/file | AUDIT:VIEW |  |
 | GET /audit/evidence/chain/:bulguId | AUDIT:VIEW |  |
 | GET /audit/executive/stats | AUDIT:VIEW |  |
 | GET /audit/extension-requests | AUDIT:VIEW |  |
@@ -174,6 +172,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /health | Herkese açık |  |
 | GET /health/ready | Herkese açık |  |
 | GET /jobs/:jobId | Oturum yeterli |  |
+| GET /kanit/:id/file | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW |  |
 | GET /logs | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /logs/verify | AUDIT:LOG_VIEW veya CONTROL:LOG_VIEW veya RISK:LOG_VIEW veya SANCTION:LOG_VIEW veya ADMIN:LOG_VIEW |  |
 | GET /notifications | Oturum yeterli | Evet |
@@ -194,11 +193,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /risk/limits | RISK:VIEW |  |
 | GET /risk/liquidity-positions | RISK:VIEW |  |
 | GET /risk/liquidity-stress | RISK:VIEW |  |
-| GET /risk/run | RISK:CALCULATE |  |
 | GET /risk/scenarios/compare | RISK:VIEW |  |
 | GET /risk/staff | RISK:VIEW |  |
 | GET /risk/summary | RISK:VIEW |  |
-| GET /risk/trash | RISK:DELETE |  |
 | GET /sanction/dashboard | SANCTION:VIEW |  |
 | GET /sanction/edd | SANCTION:VIEW |  |
 | GET /sanction/history | SANCTION:VIEW |  |
@@ -237,9 +234,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /admin/roles/:id/restore | ADMIN:ROLE_MANAGE |  |
 | POST /alerts/:id/actions | RISK:EDIT |  |
 | POST /alerts/:id/assign | RISK:EDIT |  |
-| POST /alerts/:id/close | RISK:ALERT_CLOSE |  |
-| POST /alerts/:id/close-with-evidence | RISK:ALERT_CLOSE |  |
-| POST /alerts/:id/unit-response | RISK:EDIT |  |
+| POST /alerts/:id/workflow | RISK:EDIT veya RISK:ALERT_CLOSE |  |
 | POST /alerts/actions/:id/evidence | RISK:EDIT |  |
 | POST /api/audit/bilgi-notu/generate | AUDIT:EXPORT |  |
 | POST /audit/:auditId/communications | AUDIT:EDIT |  |
@@ -267,8 +262,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/ethics/:id/status | ETHICS:INVESTIGATE |  |
 | POST /audit/ethics/query/evidence | Herkese açık |  |
 | POST /audit/ethics/query/message | Herkese açık |  |
-| POST /audit/evidence/:id/invalidate | AUDIT:FINDING_SUPERVISE |  |
-| POST /audit/evidence/:id/verify | AUDIT:FINDING_SUPERVISE |  |
 | POST /audit/extension-requests | AUDIT:EDIT |  |
 | POST /audit/findings | AUDIT:CREATE |  |
 | POST /audit/findings/:findingId/conciliation-messages | AUDIT:EDIT |  |
@@ -355,6 +348,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /governance/upload-logo | ADMIN:PARAM_EDIT veya AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /governance/versions/:id/publish | AUDIT:GOVERNANCE_PUBLISH |  |
 | POST /governance/versions/:id/rollback | AUDIT:GOVERNANCE_PUBLISH |  |
+| POST /kanit/:id/invalidate | AUDIT:FINDING_SUPERVISE veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
+| POST /kanit/:id/verify | AUDIT:FINDING_SUPERVISE veya CONTROL:DEFICIENCY_DECIDE veya RISK:ALERT_CLOSE |  |
 | POST /organization | ADMIN:ORG_MANAGE |  |
 | POST /organization/titles | ADMIN:ORG_MANAGE |  |
 | POST /pharos/analyze-finding | AUDIT:VIEW veya CONTROL:VIEW |  |
@@ -381,7 +376,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /risk/limits | RISK:LIMIT_EDIT |  |
 | POST /risk/liquidity-positions | RISK:DATA_UPLOAD |  |
 | POST /risk/staff | RISK:STAFF_MANAGE |  |
-| POST /risk/trash/:entityType/:id/restore | RISK:DELETE |  |
 | POST /risk/upload-excel | RISK:DATA_UPLOAD |  |
 | POST /sanction/cron/run | SANCTION:LIST_UPDATE |  |
 | POST /sanction/edd | SANCTION:MATCH_DECIDE |  |
@@ -402,8 +396,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /scenario-engine/run | RISK:CALCULATE |  |
 | POST /takvim/tatiller | ADMIN:PARAM_EDIT |  |
 | POST /takvim/tatiller/onay/:yil | ADMIN:PARAM_EDIT |  |
-| PUT /alerts/actions/:id/status | RISK:EDIT |  |
-| PUT /alerts/evidences/:id/approval | RISK:ALERT_CLOSE |  |
+| PUT /alerts/actions/:id/status | RISK:ALERT_CLOSE |  |
 | PUT /audit/:auditId/communications/:id | AUDIT:EDIT |  |
 | PUT /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
 | PUT /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |

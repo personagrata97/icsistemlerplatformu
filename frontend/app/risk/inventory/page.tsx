@@ -8,7 +8,6 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
-import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { DateDisplay } from '@/components/ui/DateDisplay';
@@ -88,14 +87,11 @@ function RiskInventoryContent() {
     const columns: Column<any>[] = [
         {
             key: 'kpi_kodu',
-            header: 'Gösterge Kodu & Tanımı',
+            header: 'Gösterge',
             sortable: true,
             render: (row: any) => (
                 <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                        <CodeBadge code={row.kpi_kodu || row.code} />
-                        <span className="font-semibold text-sm text-slate-800">{row.kpi_adi || row.name}</span>
-                    </div>
+                    <span className="font-semibold text-sm text-slate-800">{row.kpi_adi || row.name}</span>
                     <p className="text-xs text-slate-500 line-clamp-1">{row.aciklama || row.description || 'Risk gösterge açıklaması'}</p>
                 </div>
             )

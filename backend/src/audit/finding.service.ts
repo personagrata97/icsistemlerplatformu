@@ -1,4 +1,5 @@
 import { Injectable, ForbiddenException, BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
 import { PrismaService } from '../common/prisma.service';
 import { PharosService } from '../pharos/pharos.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -16,13 +17,14 @@ import { isYearEndBlackout, validateExtensionRequest, validateFindingDueDate } f
 import { etkinYetkili } from '../auth/permission.util';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
-import { aksiyonPlaniYaz, bitmemis } from './finding-action';
+import { bitmemis } from '../common/aksiyon';
+import { aksiyonPlaniYaz } from './finding-action';
 import { birimeAcikMi } from './finding-visibility';
 import { BULGU, icerikDuzenlenebilir } from './finding-workflow';
 import { yuklenenDosyaAdi } from '../common/yuklenen-dosya';
-import { EvidenceService } from './evidence.service';
+import { KanitService } from '../common/kanit/kanit.service';
 import { FindingWorkflowService } from './finding-workflow.service';
-import { BulguKanitiDto, SureUzatmaTalebiDto } from './dto/finding.dto';
+import { SureUzatmaTalebiDto } from './dto/finding.dto';
 import { denetimKapali } from './denetim-durumu';
 
 /** Yalnızca taslak ve revizyon aşamasında değişebilen alanlar */
@@ -59,7 +61,7 @@ export class FindingService {
         private emailService: EmailService,
         private pdfReportService: PdfReportService,
         private workflow: FindingWorkflowService,
-        private kanitServisi: EvidenceService,
+        private kanitServisi: KanitService,
     ) { }
 
     async getAllFindings(user: any, options?: PaginationParams & { search?: string; status?: string; risk?: string }) {
@@ -333,7 +335,7 @@ export class FindingService {
     }
 
     /** Bulgu kanıtı: dosya sunucuya, kaydı ortak kanıt tablosuna yazılır. */
-    async uploadEvidence(findingId: string, file: any, bilgi: BulguKanitiDto, user: any) {
+    async uploadEvidence(findingId: string, file: any, bilgi: KanitBilgisiDto, user: any) {
         const bulgu = await this.gorulebilirOlmali(findingId, user);
         const kanit = await this.kanitServisi.ekle('BULGU', findingId, file, bilgi, user);
         const ad = yuklenenDosyaAdi(file);

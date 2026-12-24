@@ -5,7 +5,8 @@ import { parseApiError } from './error-utils';
 
 export type Kaynak = 'TEFTIS' | 'KONTROL' | 'RISK';
 export type Asama = 'YANIT_BEKLIYOR' | 'AKSIYONDA' | 'INCELEMEDE' | 'KAPANDI';
-export type Gorus = 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR';
+export const GORUS_ADI = { KATILIYOR: 'Katılıyor', KISMEN_KATILIYOR: 'Kısmen katılıyor', KATILMIYOR: 'Katılmıyor' } as const;
+export type Gorus = keyof typeof GORUS_ADI;
 
 export interface PortalKaydi {
     kaynak: Kaynak;

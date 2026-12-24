@@ -476,7 +476,7 @@ function RiskLiquidityPageContent() {
                 <TableActions
                     items={[
                         { yetki: 'RISK:DATA_UPLOAD', islem: 'duzenle', onClick: () => openEditEntry(row) },
-                        { yetki: 'RISK:DATA_UPLOAD', islem: 'sil', onClick: () => setDeleteTarget(row) },
+                        { yetki: 'RISK:DELETE', islem: 'sil', onClick: () => setDeleteTarget(row) },
                     ]}
                 />
             ),

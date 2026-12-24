@@ -69,6 +69,7 @@ export class EquityRatioCalculator {
             kpi_kodu: 'OZKAYNAK_YETERLILIK',
             deger: ozkaynakOrani,
             risk_seviyesi: riskSeviyesi,
+            veriYok: equityRes.kaynak !== 'GERCEK_BILANCO' && !pozisyon,
             detay: {
                 ozkaynak: ozkaynak,
                 ozkaynak_kaynagi: equityRes.kaynak,

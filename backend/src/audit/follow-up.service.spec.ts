@@ -1,6 +1,7 @@
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { ROL } from '../auth/permission-catalog';
-import { aksiyonPlaniYaz, gecikmis, yaklasan } from './finding-action';
+import { gecikmis, yaklasan } from '../common/aksiyon';
+import { aksiyonPlaniYaz } from './finding-action';
 import { FollowUpService } from './follow-up.service';
 
 const GOZETIM = rolKullanicisi(ROL.GOZETIM, { id: 'gozetim' });

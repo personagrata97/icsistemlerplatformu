@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { FileCheck, Link, ListChecks, Plus, ShieldCheck } from 'lucide-react';
-import KanitEkleModal from '@/components/audit/finding/KanitEkleModal';
-import KanitListesi from '@/components/audit/finding/KanitListesi';
+import KanitEkleModal from '@/components/shared/kanit/KanitEkleModal';
+import KanitListesi from '@/components/shared/kanit/KanitListesi';
 import Button from '@/components/ui/Button';
 import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -161,16 +161,16 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
             )}
 
             <SectionCard title={`Bulgu Kanıtları (${directEvidences.length})`} icon={<ShieldCheck />}>
-                <KanitListesi kanitlar={directEvidences} bosMetin="Bu bulguya henüz kanıt eklenmedi." onDegisti={loadEvidences} />
+                <KanitListesi kararYetkisi="AUDIT:FINDING_SUPERVISE" kanitlar={directEvidences} bosMetin="Bu bulguya henüz kanıt eklenmedi." onDegisti={loadEvidences} />
             </SectionCard>
             {actionEvidences.length > 0 && (
                 <SectionCard title={`Aksiyon Belgeleri (${actionEvidences.length})`} subtitle="Birimin aksiyonları için eklediği belgeler" icon={<ListChecks />}>
-                    <KanitListesi kanitlar={actionEvidences} bosMetin="" onDegisti={loadEvidences} />
+                    <KanitListesi kararYetkisi="AUDIT:FINDING_SUPERVISE" kanitlar={actionEvidences} bosMetin="" onDegisti={loadEvidences} />
                 </SectionCard>
             )}
             {programStepEvidences.length > 0 && (
                 <SectionCard title={`Test Adımı Kanıtları (${programStepEvidences.length})`} subtitle="Bulgunun çıktığı test adımına eklenen kanıtlar" icon={<FileCheck />}>
-                    <KanitListesi kanitlar={programStepEvidences} bosMetin="" onDegisti={loadEvidences} />
+                    <KanitListesi kararYetkisi="AUDIT:FINDING_SUPERVISE" kanitlar={programStepEvidences} bosMetin="" onDegisti={loadEvidences} />
                 </SectionCard>
             )}
 

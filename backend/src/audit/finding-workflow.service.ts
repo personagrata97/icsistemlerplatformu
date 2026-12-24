@@ -6,7 +6,7 @@ import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { etkinYetkili } from '../auth/permission.util';
 import { AuditRiskService } from './audit-risk.service';
 import { gorulebilirBulgu } from './audit-access.util';
-import { AKSIYON, bitmemis } from './finding-action';
+import { AKSIYON, bitmemis } from '../common/aksiyon';
 import {
     BULGU, BULGU_AKISI, BULGU_ISLEMLERI, BulguBaglami, BulguIslemi, icerikDuzenlenebilir,
 } from './finding-workflow';

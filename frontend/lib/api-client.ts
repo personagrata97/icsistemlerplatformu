@@ -19,26 +19,6 @@ export const apiClient = {
         return res.json();
     },
 
-    async getAlerts(filters?: { durum?: string; risk_seviyesi?: string; page?: number; pageSize?: number }) {
-        const params = new URLSearchParams();
-        if (filters?.durum) params.append('durum', filters.durum);
-        if (filters?.risk_seviyesi) params.append('risk_seviyesi', filters.risk_seviyesi);
-        if (filters?.page) params.append('page', String(filters.page));
-        if (filters?.pageSize) params.append('pageSize', String(filters.pageSize));
-
-        const res = await istek(`${API_BASE_URL}/alerts?${params.toString()}`);
-        if (!res.ok) throw await parseApiError(res, 'Risk uyarıları yüklenemedi.');
-        return res.json();
-    },
-
-    async closeAlert(alertId: string) {
-        const res = await istek(`${API_BASE_URL}/alerts/${alertId}/close`, {
-            method: 'POST',
-        });
-        if (!res.ok) throw await parseApiError(res, 'Uyarı kapatılamadı.');
-        return res.json();
-    },
-
     async getKpiProjections(kpiCode: string) {
         const res = await istek(`${API_BASE_URL}/projections/kpi?kod=${kpiCode}`);
         if (!res.ok) throw await parseApiError(res, 'KPI projeksiyonları yüklenemedi.');

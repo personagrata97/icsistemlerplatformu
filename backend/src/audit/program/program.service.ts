@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { KanitBilgisiDto } from '../../common/kanit/kanit.dto';
 import { AuditProgram, AuditTest, Prisma } from '@prisma/client';
 import { etkinYetkili } from '../../auth/permission.util';
 import { getActiveGovernanceConfig } from '../../common/governance-config.types';
@@ -8,9 +9,8 @@ import { gorulebilirDenetim } from '../audit-access.util';
 import { AuditWorkflowService } from '../audit-workflow.service';
 import { icerikDegisebilir } from '../denetim-akisi';
 import { EKIP_ROLU } from '../denetim-ekibi';
-import { BulguKanitiDto } from '../dto/finding.dto';
 import { AdimDto, AdimGuncelleDto, AdimSonucuDto, ProgramDto, ProgramGuncelleDto } from '../dto/program.dto';
-import { EvidenceService } from '../evidence.service';
+import { KanitService } from '../../common/kanit/kanit.service';
 import {
     ADIM, ADIM_AKISI, ADIM_ISLEMLERI, AdimBaglami, AdimIslemi, calisabilir, PROGRAM, PROGRAM_AKISI, PROGRAM_ISLEMLERI, ProgramBaglami, ProgramIslemi,
     programDuzenlenebilir, SAHA_DONEMI, SONUCA_ACIK, sonucCeliskisi,
@@ -44,7 +44,7 @@ export class ProgramService {
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
         private denetimAkisi: AuditWorkflowService,
-        private kanitServisi: EvidenceService,
+        private kanitServisi: KanitService,
     ) { }
 
     async listele(auditId: string, user: any) {
@@ -242,7 +242,7 @@ export class ProgramService {
         return { success: true, durum: veri[islem].status };
     }
 
-    async kanitEkle(id: string, dosya: Express.Multer.File | undefined, bilgi: BulguKanitiDto, user: any) {
+    async kanitEkle(id: string, dosya: Express.Multer.File | undefined, bilgi: KanitBilgisiDto, user: any) {
         const { adim, denetim } = await this.calisilacakAdim(id, user);
         const kanit = await this.kanitServisi.ekle('PROGRAM_ADIMI', id, dosya, bilgi, user);
         if (adim.status === ADIM.PLANLANDI) await this.adimYaz(adim, { status: ADIM.SURUYOR, testedById: user.id });

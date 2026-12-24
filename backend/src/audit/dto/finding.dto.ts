@@ -280,29 +280,6 @@ export class BulguIslemDto {
     not?: string;
 }
 
-export class BulguKanitiDto {
-    @IsString()
-    @IsOptional()
-    @MaxLength(200, { message: 'Kanıt adı en fazla 200 karakter olabilir.' })
-    ad?: string;
-
-    @IsString()
-    @IsOptional()
-    aciklama?: string;
-
-    @IsIn(['Belge', 'Ekran Görüntüsü', 'Sistem Çıktısı', 'Mülakat Notu', 'Fotoğraf', 'Video'], { message: 'Geçersiz kanıt türü.' })
-    @IsOptional()
-    kanitTuru?: string;
-
-    @IsString()
-    @IsOptional()
-    eldeEdilmeYontemi?: string;
-
-    @IsString()
-    @IsOptional()
-    kaynagi?: string;
-}
-
 export class SureUzatmaTalebiDto {
     @IsString()
     findingId: string;
@@ -333,9 +310,4 @@ export class BirimeMesajDto {
     @IsNotEmpty({ message: 'Mesaj boş olamaz.' })
     @MaxLength(4000, { message: 'Mesaj en fazla 4000 karakter olabilir.' })
     message: string;
-}
-
-export class KanitGecersizDto {
-    @Metin('Gerekçe', { zorunlu: true, enFazla: 2000 })
-    gerekce: string;
 }

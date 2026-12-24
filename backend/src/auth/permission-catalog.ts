@@ -55,7 +55,7 @@ export const YETKI_KATALOGU = {
             DATA_UPLOAD: 'Risk verisi yükleme ve girme',
             CALCULATE: 'Risk hesaplamasını çalıştırma',
             EDIT: 'Uyarı ve aksiyonları düzenleme',
-            DELETE: 'Silinen risk kayıtlarını yönetme',
+            DELETE: 'Girilen risk verisini silme',
             EXPORT: 'Resmi risk raporlarını dışa aktarma',
             LIMIT_EDIT: 'Limit ve eşikleri değiştirme',
             ALERT_CLOSE: 'Kanıtı onaylama ve uyarıyı kapatma',

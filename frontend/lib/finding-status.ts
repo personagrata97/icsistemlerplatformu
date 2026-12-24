@@ -47,16 +47,6 @@ export function bulguAdimlari(b: { status: string; previousStatus?: string | nul
     return { adimlar, sira: Math.max(0, adimlar.indexOf(durum as any)) };
 }
 
-/** Aksiyon kayıtlarının kodları ve ekrandaki adları */
-export const AKSIYON_DURUMU: Record<string, string> = {
-    ACIK: 'Açık',
-    KANIT_BEKLENIYOR: 'Kanıt İncelemede',
-    TAMAMLANDI: 'Tamamlandı',
-    KAPATILDI: 'Yapılmadan Kapandı',
-};
-
-export const AKSIYON_BITTI = ['TAMAMLANDI', 'KAPATILDI'];
-
 export const ITIRAZ_DURUMU: Record<string, string> = {
     BEKLEMEDE: 'Beklemede',
     INCELEMEDE: 'İncelemede',

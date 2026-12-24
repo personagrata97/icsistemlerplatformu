@@ -1,212 +1,55 @@
-import { Controller, Get, Post, Put, Param, Query, Body, Request, ForbiddenException } from '@nestjs/common';
-import { AlertService } from './alert.service';
-import { yalnizBirimMi } from '../auth/permission.util';
+import { Body, Controller, Get, Param, Post, Put, Query, Request, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { AksiyonDurumuDto, AksiyonListesiDto } from '../common/aksiyon.dto';
+import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
+import { KANIT_YUKLEME } from '../common/kanit/kanit.service';
+import { RiskAksiyonuDto, UyariAtaDto, UyariIslemDto, UyariListesiDto } from './alert.dto';
+import { AlertService } from './alert.service';
 
+/** Risk Yönetiminin uyarı ve aksiyon uçları. Birim, kendisine iletilen uyarıyı Birim Portalı'ndan yanıtlar. */
 @Controller('alerts')
 export class AlertController {
-    constructor(private alertService: AlertService) { }
-
-    private isUnitOnlyUser(user: any): boolean {
-        return yalnizBirimMi(user);
-    }
+    constructor(private readonly alertService: AlertService) { }
 
     @Get()
     @RequirePermissions('RISK:VIEW')
-    async getAlerts(
-        @Query('durum') durum?: string,
-        @Query('risk_seviyesi') riskSeviyesi?: string,
-        @Query('birimId') birimId?: string,
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-        @Request() req?: any
-    ) {
-        let dept = birimId;
-        if (this.isUnitOnlyUser(req?.user)) {
-            if (!req?.user?.department) {
-                throw new ForbiddenException('Birim bilginiz tanımlı olmadığı için uyarılara erişemezsiniz.');
-            }
-            dept = req.user.department;
-        }
-
-        return this.alertService.getAllAlerts(
-            { durum, risk_seviyesi: riskSeviyesi, birimId: dept },
-            { page: page ? parseInt(page) : undefined, pageSize: pageSize ? parseInt(pageSize) : undefined, sortBy, sortDir }
-        );
-    }
-
-    @Get('open')
-    @RequirePermissions('RISK:VIEW')
-    async getOpenAlerts(
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-        @Request() req?: any
-    ) {
-        if (this.isUnitOnlyUser(req?.user)) {
-            if (!req?.user?.department) {
-                throw new ForbiddenException('Birim bilginiz tanımlı olmadığı için açık uyarılara erişemezsiniz.');
-            }
-            return this.alertService.getAllAlerts(
-                { durum: 'OPEN', birimId: req.user.department },
-                { page: page ? parseInt(page) : undefined, pageSize: pageSize ? parseInt(pageSize) : undefined, sortBy, sortDir }
-            );
-        }
-        return this.alertService.getOpenAlerts({
-            page: page ? parseInt(page) : undefined,
-            pageSize: pageSize ? parseInt(pageSize) : undefined,
-            sortBy,
-            sortDir,
-        });
-    }
-
-    @Post(':id/assign')
-    @RequirePermissions('RISK:EDIT')
-    async assignAlert(
-        @Param('id') id: string,
-        @Body() body: { birimId: string; atananId?: string },
-        @Request() req?: any
-    ) {
-        return this.alertService.assignAlert(id, body.birimId, body.atananId, req?.user?.id || req?.user?.sub);
-    }
-
-    @Post(':id/unit-response')
-    @RequirePermissions('RISK:EDIT')
-    async submitUnitResponse(
-        @Param('id') id: string,
-        @Body() body: { birimYaniti: string; yanitGerekcesi?: string },
-        @Request() req?: any
-    ) {
-        const unitOnly = this.isUnitOnlyUser(req?.user);
-        if (unitOnly && !req?.user?.department) {
-            throw new ForbiddenException('Birim bilginiz tanımlı değil.');
-        }
-        return this.alertService.submitUnitResponse(
-            id,
-            body.birimYaniti,
-            body.yanitGerekcesi,
-            req?.user?.id || req?.user?.sub,
-            unitOnly ? req.user.department : undefined
-        );
-    }
-
-    @Post(':id/actions')
-    @RequirePermissions('RISK:EDIT')
-    async createAction(
-        @Param('id') alertId: string,
-        @Body() body: { aksiyonTanimi: string; sorumluId?: string; sorumluBirimId?: string; terminTarihi?: string },
-        @Request() req?: any
-    ) {
-        const unitOnly = this.isUnitOnlyUser(req?.user);
-        if (unitOnly && !req?.user?.department) {
-            throw new ForbiddenException('Birim bilginiz tanımlı değil.');
-        }
-        const termin = body.terminTarihi ? new Date(body.terminTarihi) : undefined;
-        return this.alertService.createAction(
-            alertId,
-            body.aksiyonTanimi,
-            body.sorumluId,
-            unitOnly ? req.user.department : body.sorumluBirimId,
-            termin,
-            req?.user?.id || req?.user?.sub,
-            unitOnly ? req.user.department : undefined
-        );
-    }
+    listele(@Query() filtre: UyariListesiDto) { return this.alertService.listele(filtre); }
 
     @Get('actions')
     @RequirePermissions('RISK:VIEW')
-    async getActions(
-        @Query('alertId') alertId?: string,
-        @Query('durum') durum?: string,
-        @Query('sorumluBirimId') sorumluBirimId?: string,
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Request() req?: any
-    ) {
-        let dept = sorumluBirimId;
-        if (this.isUnitOnlyUser(req?.user)) {
-            if (!req?.user?.department) {
-                throw new ForbiddenException('Birim bilginiz tanımlı olmadığı için aksiyonlara erişemezsiniz.');
-            }
-            dept = req.user.department;
-        }
-        return this.alertService.getActions(
-            { alertId, durum, sorumluBirimId: dept },
-            { page: page ? parseInt(page) : undefined, pageSize: pageSize ? parseInt(pageSize) : undefined }
-        );
-    }
+    aksiyonlar(@Query() filtre: AksiyonListesiDto) { return this.alertService.aksiyonlar(filtre); }
+
+    /** Uyarı atanabilecek birimler ve yanıt verebilecek kişileri */
+    @Get('units')
+    @RequirePermissions('RISK:EDIT')
+    birimler() { return this.alertService.birimler(); }
+
+    @Get(':id')
+    @RequirePermissions('RISK:VIEW')
+    getir(@Param('id') id: string, @Request() req: any) { return this.alertService.getir(id, req.user); }
+
+    /** Hangi işlemi kimin yapabileceği uyari-akisi.ts içindedir. */
+    @Post(':id/workflow')
+    @RequirePermissions('RISK:EDIT', 'RISK:ALERT_CLOSE')
+    islem(@Param('id') id: string, @Body() dto: UyariIslemDto, @Request() req: any) { return this.alertService.islem(id, dto, req.user); }
+
+    @Post(':id/assign')
+    @RequirePermissions('RISK:EDIT')
+    ata(@Param('id') id: string, @Body() dto: UyariAtaDto, @Request() req: any) { return this.alertService.ata(id, dto, req.user); }
+
+    @Post(':id/actions')
+    @RequirePermissions('RISK:EDIT')
+    aksiyonEkle(@Param('id') id: string, @Body() dto: RiskAksiyonuDto, @Request() req: any) { return this.alertService.aksiyonEkle(id, dto, req.user); }
 
     @Put('actions/:id/status')
-    @RequirePermissions('RISK:EDIT')
-    async updateActionStatus(
-        @Param('id') actionId: string,
-        @Body() body: { durum: string; tamamlanmaTarihi?: string },
-        @Request() req?: any
-    ) {
-        const unitOnly = this.isUnitOnlyUser(req?.user);
-        if (unitOnly && !req?.user?.department) {
-            throw new ForbiddenException('Birim bilginiz tanımlı değil.');
-        }
-        const tDate = body.tamamlanmaTarihi ? new Date(body.tamamlanmaTarihi) : undefined;
-        return this.alertService.updateActionStatus(
-            actionId,
-            body.durum,
-            tDate,
-            req?.user?.id || req?.user?.sub,
-            unitOnly ? req.user.department : undefined
-        );
-    }
+    @RequirePermissions('RISK:ALERT_CLOSE')
+    aksiyonDurumu(@Param('id') id: string, @Body() dto: AksiyonDurumuDto, @Request() req: any) { return this.alertService.aksiyonDurumu(id, dto, req.user); }
 
     @Post('actions/:id/evidence')
     @RequirePermissions('RISK:EDIT')
-    async uploadActionEvidence(
-        @Param('id') actionId: string,
-        @Body() body: { dosyaId: string; aciklama: string },
-        @Request() req?: any
-    ) {
-        const userId = req?.user?.id || req?.user?.sub;
-        if (!userId) throw new ForbiddenException('Kimlik doğrulanamadı.');
-        const unitOnly = this.isUnitOnlyUser(req?.user);
-        if (unitOnly && !req?.user?.department) {
-            throw new ForbiddenException('Birim bilginiz tanımlı değil.');
-        }
-        return this.alertService.uploadActionEvidence(
-            actionId,
-            body.dosyaId,
-            body.aciklama,
-            userId,
-            unitOnly ? req.user.department : undefined
-        );
-    }
-
-    @Put('evidences/:id/approval')
-    @RequirePermissions('RISK:ALERT_CLOSE')
-    async approveActionEvidence(
-        @Param('id') evidenceId: string,
-        @Body() body: { onayDurumu: 'ONAYLANDI' | 'REDDEDILDI'; rejectionReason?: string },
-        @Request() req?: any
-    ) {
-        const userId = req?.user?.id || req?.user?.sub;
-        if (!userId) throw new ForbiddenException('Kimlik doğrulanamadı.');
-        return this.alertService.approveActionEvidence(evidenceId, body.onayDurumu, body.rejectionReason, userId);
-    }
-
-    @Post(':id/close-with-evidence')
-    @RequirePermissions('RISK:ALERT_CLOSE')
-    async closeAlertWithEvidence(
-        @Param('id') alertId: string,
-        @Body() body: { kapanisGerekcesi: string },
-        @Request() req?: any
-    ) {
-        return this.alertService.closeAlertWithEvidence(alertId, body.kapanisGerekcesi, req?.user?.id || req?.user?.sub);
-    }
-
-    @Post(':id/close')
-    @RequirePermissions('RISK:ALERT_CLOSE')
-    async closeAlert(@Param('id') id: string, @Body() body?: { kapanisGerekcesi?: string }, @Request() req?: any) {
-        return this.alertService.closeAlert(id, body?.kapanisGerekcesi, req?.user?.id || req?.user?.sub);
+    @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))
+    kanitEkle(@Param('id') id: string, @UploadedFile() dosya: Express.Multer.File, @Body() dto: KanitBilgisiDto, @Request() req: any) {
+        return this.alertService.kanitEkle(id, dosya, dto, req.user);
     }
 }
