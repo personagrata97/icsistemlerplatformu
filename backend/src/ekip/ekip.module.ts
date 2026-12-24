@@ -6,6 +6,8 @@ import { EforController } from './efor.controller';
 import { EforService } from './efor.service';
 import { IzinController } from './izin.controller';
 import { IzinService } from './izin.service';
+import { OzlukController } from './ozluk.controller';
+import { OzlukService } from './ozluk.service';
 
-@Module({ imports: [AuthModule], controllers: [RiskEkibiController, DenetimEkibiController, KontrolEkibiController, IzinController, EforController], providers: [EkipService, IzinService, EforService], exports: [EkipService] })
+@Module({ imports: [AuthModule], controllers: [RiskEkibiController, DenetimEkibiController, KontrolEkibiController, IzinController, EforController, OzlukController], providers: [EkipService, IzinService, EforService, OzlukService], exports: [EkipService] })
 export class EkipModule { }

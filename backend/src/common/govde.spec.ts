@@ -21,7 +21,7 @@ const denetimsiz = dosyalar(path.join(__dirname, '..')).flatMap(f => Object.valu
 const KALAN: string[] = [
     'AuditController', 'CompanyDocumentController',
     'ConciliationNewController', 'ControlController', 'DocumentsController', 'EthicsController', 'GovernanceController', 'KvkkController',
-    'OrganizationController', 'PharosController', 'ProfileController', 'QualityController', 'SamplingController',
+    'OrganizationController', 'PharosController', 'QualityController', 'SamplingController',
     'SanctionController', 'WorkpaperController', 'WorkpaperTemplateController',
 ];
 

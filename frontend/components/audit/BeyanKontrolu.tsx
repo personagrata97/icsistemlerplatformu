@@ -55,7 +55,7 @@ export default function BeyanKontrolu({ children }: { children: React.ReactNode 
                 : kisitli
                     ? `Kısıt kalkmadan denetim kayıtlarını göremezsiniz.${durum.not ? ` Yönetici notu: ${durum.not}` : ''}`
                     : 'İnceleme tamamlanınca denetim kayıtlarını görebilirsiniz.'}
-            action={{ label: durum.durum ? 'Beyanımı Gör' : 'Beyan Ver', onClick: () => router.push('/audit/profile?tab=cv') }}
+            action={{ label: durum.durum ? 'Beyanımı Gör' : 'Beyan Ver', onClick: () => router.push('/audit/profile?tab=independence') }}
         />
     );
 }

@@ -5,14 +5,20 @@ import EmptyState from '@/components/ui/EmptyState';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import type { DenetimPaneli, IsSekmesi } from '@/lib/panel';
 
-const SEKMELER: { id: IsSekmesi; label: string; bos: string }[] = [
-    { id: 'onay', label: 'Onayımı Bekleyenler', bos: 'Onayınızı bekleyen kayıt yok' },
-    { id: 'calisma', label: 'Tamamlayacaklarım', bos: 'Düzeltmeniz ya da değerlendirmeniz beklenen kayıt yok' },
-    { id: 'gorev', label: 'Denetimlerim', bos: 'Görevli olduğunuz süren denetim yok' },
-];
+const GOREV = {
+    audit: { label: 'Denetimlerim', bos: 'Görevli olduğunuz süren denetim yok' },
+    control: { label: 'Eksikliklerim', bos: 'İzlediğiniz açık eksiklik yok' },
+    risk: { label: 'Aksiyonlarım', bos: 'İzlediğiniz açık aksiyon yok' },
+    sanction: { label: 'Onaya Gönderdiklerim', bos: 'Onaya gönderdiğiniz bekleyen inceleme yok' },
+};
 
 /** Kullanıcının üzerindeki işler; en uzun bekleyen en üsttedir. */
-export default function IslerimKarti({ isler }: { isler: DenetimPaneli['isler'] }) {
+export default function IslerimKarti({ isler, modul }: { isler: DenetimPaneli['isler']; modul: keyof typeof GOREV }) {
+    const SEKMELER: { id: IsSekmesi; label: string; bos: string }[] = [
+        { id: 'onay', label: 'Onayımı Bekleyenler', bos: 'Onayınızı bekleyen kayıt yok' },
+        { id: 'calisma', label: 'Tamamlayacaklarım', bos: 'Düzeltmeniz ya da değerlendirmeniz beklenen kayıt yok' },
+        { id: 'gorev', ...GOREV[modul] },
+    ];
     const [secilen, setSecilen] = useState<IsSekmesi | null>(null);
     const sekme = SEKMELER.find(s => s.id === secilen) ?? SEKMELER.find(s => isler[s.id].toplam) ?? SEKMELER[0];
     const { toplam, kayitlar } = isler[sekme.id];

@@ -1,7 +1,5 @@
-'use client';
+import CalismaAlanim from '@/components/profile/CalismaAlanim';
 
-import ModuleProfileWorkspace from '@/components/profile/ModuleProfileWorkspace';
-
-export default function ControlProfilePage() {
-    return <ModuleProfileWorkspace module="control" />;
+export default function CalismaAlanimSayfasi() {
+    return <CalismaAlanim modul="control" />;
 }

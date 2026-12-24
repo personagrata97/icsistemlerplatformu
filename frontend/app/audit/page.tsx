@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Activity } from 'lucide-react';
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip as GrafikImleci, XAxis, YAxis } from 'recharts';
 import AuditActionCards from '@/components/audit/AuditActionCards';
-import IslerimKarti from '@/components/audit/IslerimKarti';
+import IslerimKarti from '@/components/shared/IslerimKarti';
 import RiskHeatmap from '@/components/audit/RiskHeatmap';
 import PanelListesi from '@/components/panel/PanelListesi';
 import RiskDagilimi from '@/components/panel/RiskDagilimi';
@@ -60,7 +60,7 @@ export default function AuditDashboard() {
 
             <DashboardWidget widgetType="actions" variant="transparent"><AuditActionCards sayilar={panel.aksiyonlar} /></DashboardWidget>
 
-            <IslerimKarti isler={panel.isler} />
+            <IslerimKarti modul="audit" isler={panel.isler} />
 
             <DashboardWidget
                 widgetType="metrics" variant="transparent"

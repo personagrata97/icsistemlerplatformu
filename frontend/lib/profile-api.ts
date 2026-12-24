@@ -1,205 +1,45 @@
+import { gunu } from './alanlar';
 import { API_BASE_URL } from './config';
-import { istek } from './http';
 import { parseApiError } from './error-utils';
+import { istek } from './http';
+import type { Izin } from './izin-api';
+import type { IsSekmesi, PanelIsi } from './panel';
 
-export type ProfileModuleKey = 'audit' | 'control' | 'risk' | 'sanction' | 'portal';
-
-export interface ProfileWorkspaceKpi {
-    key: string;
-    label: string;
-    value: string | number;
-    unit?: string;
-    tone?: 'warning';
-    tooltip?: string;
+export type CalismaModulu = 'audit' | 'control' | 'risk' | 'sanction';
+export interface Bilgilerim {
+    id: string; displayName: string; email: string | null; department: string | null; title: string | null; registerNumber: string | null; phoneNumber: string | null;
+    jobStartDate: string | null; photoUrl: string | null; summary: string | null; skills: string[]; roller: string[]; kidem: string | null;
 }
-
-export interface ProfileWorkspaceData {
-    module: ProfileModuleKey;
-    profile: {
-        id: string;
-        username: string;
-        displayName: string;
-        email?: string | null;
-        department?: string | null;
-        title?: string | null;
-        registerNumber?: string | null;
-        phoneNumber?: string | null;
-        jobStartDate?: string | null;
-        photoUrl?: string | null;
-        summary?: string | null;
-        jobDescription?: string | null;
-        skills: string[];
-        lastLoginAt?: string | null;
-        isAdUser: boolean;
-        roles: string[];
-        roleNames: string[];
-        seniorityLabel: string | null;
-    };
-    leaveSummary: {
-        year: number;
-        approvedDays: number;
-        pendingDays: number;
-        leaves: any[];
-        proxyAssignments: any[];
-    };
-    trainingSummary: {
-        year: number;
-        cpeTargetHours: number;
-        cpeCompletedHours: number;
-        cpePlannedHours: number;
-        cpeProgressPercent: number;
-        trainings: any[];
-        certificates: any[];
-    };
-    cv: {
-        experiences: any[];
-        education: any[];
-        promotions: any[];
-        certificates: any[];
-    };
-    declarations: any[];
-    colleagues: Array<{ id: string; displayName: string; title?: string | null; department?: string | null }>;
-    moduleData: {
-        kpis: ProfileWorkspaceKpi[];
-        metrics: Record<string, any>;
-        queue: {
-            assignedCount: number;
-            revisionCount: number;
-            approvalCount: number;
-            revisions: any[];
-            approvals: any[];
-        };
-        tasks: any[];
-        findings: any[];
-        actions?: any[];
-        workpapers?: any[];
-        ethicsCases?: any[];
-        extensions?: any[];
-        availableAudits?: Array<{ id: string; title: string }>;
-    };
+/** Kişinin sorumlu olduğu ya da işlem yaptığı kayıt */
+export interface Kaydim { id: string; tur: string; kod: string | null; baslik: string; birim: string | null; risk: string | null; durum: string; termin: string | null; bitti: boolean; yol: string }
+export type TerminDurumu = 'Termini Geçen' | '30 Gün İçinde Dolacak';
+export const terminDurumu = ({ bitti, termin }: Kaydim): TerminDurumu | null => {
+    if (bitti || !termin) return null;
+    const gun = gunu(termin);
+    return gun < gunu(new Date()) ? 'Termini Geçen' : gun <= gunu(Date.now() + 30 * 864e5) ? '30 Gün İçinde Dolacak' : null;
+};
+export interface Beyanim {
+    id: string; year: number | null; declarationType: string; hasConflict: boolean; conflictDetails: string | null; status: string; declaredAt: string | null; reviewNotes: string | null;
+    audit: { id: string; title: string; auditCode: string | null } | null;
 }
-
-async function handleJson<T>(res: Response, fallback: string): Promise<T> {
-    if (!res.ok) throw await parseApiError(res, fallback);
-    const txt = await res.text();
-    return (txt ? JSON.parse(txt) : {}) as T;
+type Kisi = { id: string; displayName: string; title: string | null };
+export interface CalismaAlani {
+    profil: Bilgilerim;
+    isler: Record<IsSekmesi, { toplam: number; kayitlar: PanelIsi[] }>;
+    kayitlar: Kaydim[];
+    izin: { yil: number; onayli: number; bekleyen: number; kayitlar: Izin[]; vekaletler: { id: string; startDate: string; endDate: string; workdays: number; user: Kisi }[]; vekiller: Kisi[] };
+    beyanlar: Beyanim[];
 }
+export interface BeyanGirisi { declarationType: 'Yıllık'; year: number; hasConflict: boolean; conflictDetails?: string }
 
+async function cagir<T>(yol: string, hata: string, method = 'GET', govde?: object): Promise<T> {
+    const res = await istek(`${API_BASE_URL}/profile/me${yol}`, { method, ...(govde && { body: JSON.stringify(govde) }) });
+    if (!res.ok) throw await parseApiError(res, hata);
+    return res.json();
+}
 export const profileApi = {
-    async getWorkspace(moduleKey: ProfileModuleKey): Promise<ProfileWorkspaceData> {
-        const res = await istek(`${API_BASE_URL}/profile/me/workspace?module=${encodeURIComponent(moduleKey)}`);
-        return handleJson<ProfileWorkspaceData>(res, 'Çalışma alanı verileri yüklenemedi.');
-    },
-
-    async updateProfile(data: {
-        phoneNumber?: string;
-        summary?: string;
-        skills?: string[] | string;
-        jobDescription?: string;
-    }) {
-        const res = await istek(`${API_BASE_URL}/profile/me`, {
-            method: 'PATCH',
-            body: JSON.stringify(data),
-        });
-        return handleJson(res, 'Profil bilgileri güncellenemedi.');
-    },
-
-    async createTraining(data: {
-        name: string;
-        provider?: string;
-        startDate: string;
-        endDate?: string;
-        hours?: number;
-        status?: string;
-        description?: string;
-    }) {
-        const res = await istek(`${API_BASE_URL}/profile/me/trainings`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleJson(res, 'Eğitim kaydı eklenemedi.');
-    },
-
-    async deleteTraining(id: string) {
-        const res = await istek(`${API_BASE_URL}/profile/me/trainings/${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-        });
-        return handleJson(res, 'Eğitim kaydı silinemedi.');
-    },
-
-    async createCertificate(data: { name: string; provider?: string; date?: string }) {
-        const res = await istek(`${API_BASE_URL}/profile/me/certificates`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleJson(res, 'Sertifika eklenemedi.');
-    },
-
-    async deleteCertificate(id: string) {
-        const res = await istek(`${API_BASE_URL}/profile/me/certificates/${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-        });
-        return handleJson(res, 'Sertifika silinemedi.');
-    },
-
-    async createExperience(data: {
-        companyName: string;
-        position: string;
-        department?: string;
-        startDate: string;
-        endDate?: string;
-        isCurrent?: boolean;
-        description?: string;
-    }) {
-        const res = await istek(`${API_BASE_URL}/profile/me/experiences`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleJson(res, 'İş deneyimi eklenemedi.');
-    },
-
-    async deleteExperience(id: string) {
-        const res = await istek(`${API_BASE_URL}/profile/me/experiences/${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-        });
-        return handleJson(res, 'İş deneyimi silinemedi.');
-    },
-
-    async createEducation(data: {
-        schoolName: string;
-        faculty?: string;
-        department: string;
-        degree?: string;
-        graduationYear?: number;
-    }) {
-        const res = await istek(`${API_BASE_URL}/profile/me/education`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleJson(res, 'Öğrenim bilgisi eklenemedi.');
-    },
-
-    async deleteEducation(id: string) {
-        const res = await istek(`${API_BASE_URL}/profile/me/education/${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-        });
-        return handleJson(res, 'Öğrenim bilgisi silinemedi.');
-    },
-
-    async createIndependence(data: {
-        declarationType: string;
-        year?: number;
-        auditId?: string;
-        hasConflict?: boolean;
-        conflictDetails?: string;
-        hasFinancialLink?: boolean;
-        hasFamilyLink?: boolean;
-        hasPreviousRole?: boolean;
-    }) {
-        const res = await istek(`${API_BASE_URL}/profile/me/independence`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleJson(res, 'Bağımsızlık beyanı kaydedilemedi.');
-    },
+    bilgilerim: () => cagir<Bilgilerim>('', 'Bilgileriniz okunamadı.'),
+    calismaAlani: (modul: CalismaModulu) => cagir<CalismaAlani>(`/workspace/${modul}`, 'Çalışma alanınız okunamadı.'),
+    guncelle: (bilgi: { phoneNumber: string; summary?: string; skills?: string[] }) => cagir('', 'Bilgileriniz kaydedilemedi.', 'PATCH', bilgi),
+    beyanVer: (beyan: BeyanGirisi) => cagir('/independence', 'Beyan kaydedilemedi.', 'POST', beyan),
 };

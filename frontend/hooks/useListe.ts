@@ -58,8 +58,8 @@ export default function useListe<T, K extends Alan = never>(kayitlar: readonly T
         tarih: tarih && { alan: tarih.alan, ...aralik, sec: setAralik },
         suzgecler: alanlar.map(alan => {
             const t = tanimlar[alan];
-            return { alan, secili: suzgec[alan], sec: secim => suz(alan, secim), tek: t.tek, secenekler: t.secenekler ?? buildFilterOptions(kayitlar as T[], k => degerleri(t.deger(k)), [], t.adlar) };
-        }),
+            return { alan, secili: suzgec[alan], sec: (secim: string[]) => suz(alan, secim), tek: t.tek, secenekler: t.secenekler ?? buildFilterOptions(kayitlar as T[], k => degerleri(t.deger(k)), [], t.adlar) };
+        }).filter(s => s.secenekler.length || !kayitlar.length), // seçeneği olmayan süzgeç gösterilmez
     };
 
     return {

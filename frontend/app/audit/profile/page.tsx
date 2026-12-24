@@ -1,7 +1,5 @@
-'use client';
+import CalismaAlanim from '@/components/profile/CalismaAlanim';
 
-import ModuleProfileWorkspace from '@/components/profile/ModuleProfileWorkspace';
-
-export default function AuditProfilePage() {
-    return <ModuleProfileWorkspace module="audit" />;
+export default function CalismaAlanimSayfasi() {
+    return <CalismaAlanim modul="audit" />;
 }

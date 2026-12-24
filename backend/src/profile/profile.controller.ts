@@ -1,92 +1,26 @@
-import {
-    Controller,
-    Get,
-    Post,
-    Patch,
-    Delete,
-    Body,
-    Param,
-    Query,
-    Request,
-    } from '@nestjs/common';
-import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
-import { ProfileService } from './profile.service';
+import { Body, Controller, Get, Param, Patch, Post, Request } from '@nestjs/common';
 import { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { OturumYeterli } from '../auth/decorators/permissions.decorator';
+import { BirimeAcik } from '../auth/decorators/unit-access.decorator';
+import type { IsModulu } from './islerim.service';
+import { ProfilimDto } from './profile.dto';
+import { ProfileService } from './profile.service';
 
-/**
- * Pharos İç Sistemler Platformu — Kişisel Çalışma Alanı (Self-Service) API
- * Tüm uçlar yalnızca oturum açmış kullanıcının JWT kimliği (req.user.id) üzerinden çalışır.
- * Path parametresinde userId bulunmadığından IDOR erişimi mümkün değildir.
- */
+/** Kişinin kendi bilgileri. Kimlik oturumdan alınır; adreste kullanıcı kimliği bulunmaz. */
 @BirimeAcik()
 @Controller('profile/me')
 export class ProfileController {
-    constructor(private readonly profileService: ProfileService) {}
+    constructor(private readonly profil: ProfileService) { }
 
-    @Get('workspace')
-    @OturumYeterli()
-    getWorkspace(@Request() req: any, @Query('module') module?: string) {
-        return this.profileService.getWorkspace(req.user, module);
-    }
+    @Get() @OturumYeterli()
+    bilgilerim(@Request() req: any) { return this.profil.bilgilerim(req.user); }
 
-    @Patch()
-    @OturumYeterli()
-    updateMyProfile(@Request() req: any, @Body() body: any) {
-        return this.profileService.updateMyProfile(req.user, body);
-    }
+    @Patch() @OturumYeterli()
+    guncelle(@Request() req: any, @Body() dto: ProfilimDto) { return this.profil.guncelle(req.user, dto); }
 
-    @Post('trainings')
-    @OturumYeterli()
-    createMyTraining(@Request() req: any, @Body() body: any) {
-        return this.profileService.createMyTraining(req.user, body);
-    }
+    @Get('workspace/:modul') @OturumYeterli()
+    calismaAlani(@Request() req: any, @Param('modul') modul: IsModulu) { return this.profil.calismaAlani(req.user, modul); }
 
-    @Delete('trainings/:id')
-    @OturumYeterli()
-    deleteMyTraining(@Request() req: any, @Param('id') id: string) {
-        return this.profileService.deleteMyTraining(req.user, id);
-    }
-
-    @Post('certificates')
-    @OturumYeterli()
-    createMyCertificate(@Request() req: any, @Body() body: any) {
-        return this.profileService.createMyCertificate(req.user, body);
-    }
-
-    @Delete('certificates/:id')
-    @OturumYeterli()
-    deleteMyCertificate(@Request() req: any, @Param('id') id: string) {
-        return this.profileService.deleteMyCertificate(req.user, id);
-    }
-
-    @Post('experiences')
-    @OturumYeterli()
-    createMyExperience(@Request() req: any, @Body() body: any) {
-        return this.profileService.createMyExperience(req.user, body);
-    }
-
-    @Delete('experiences/:id')
-    @OturumYeterli()
-    deleteMyExperience(@Request() req: any, @Param('id') id: string) {
-        return this.profileService.deleteMyExperience(req.user, id);
-    }
-
-    @Post('education')
-    @OturumYeterli()
-    createMyEducation(@Request() req: any, @Body() body: any) {
-        return this.profileService.createMyEducation(req.user, body);
-    }
-
-    @Delete('education/:id')
-    @OturumYeterli()
-    deleteMyEducation(@Request() req: any, @Param('id') id: string) {
-        return this.profileService.deleteMyEducation(req.user, id);
-    }
-
-    @Post('independence')
-    @OturumYeterli()
-    createMyIndependence(@Request() req: any, @Body() body: BeyanOlusturDto) {
-        return this.profileService.createMyIndependence(req.user, body);
-    }
+    @Post('independence') @OturumYeterli()
+    beyanVer(@Request() req: any, @Body() dto: BeyanOlusturDto) { return this.profil.beyanVer(req.user, dto); }
 }

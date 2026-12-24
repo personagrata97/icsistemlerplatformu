@@ -1,12 +1,9 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module';
+import { ImzaModule } from '../imza/imza.module';
+import { IslerimService } from './islerim.service';
 import { ProfileController } from './profile.controller';
 import { ProfileService } from './profile.service';
-import { AuditModule } from '../audit/audit.module';
 
-@Module({
-    imports: [AuditModule],
-    controllers: [ProfileController],
-    providers: [ProfileService],
-    exports: [ProfileService],
-})
-export class ProfileModule {}
+@Module({ imports: [AuditModule, ImzaModule], controllers: [ProfileController], providers: [ProfileService, IslerimService] })
+export class ProfileModule { }

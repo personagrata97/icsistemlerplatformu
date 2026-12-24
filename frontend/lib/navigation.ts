@@ -252,7 +252,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
             ogeler: [
                 { href: '/portal', ad: 'Birime İletilenler', simge: Inbox, aciklama: 'Biriminize iletilen bulgu, eksiklik ve risk uyarıları', altYollar: ['/portal/TEFTIS', '/portal/KONTROL', '/portal/RISK'] },
                 { href: '/portal/audits', ad: 'Birim Denetimleri', simge: ClipboardCheck, aciklama: 'Biriminizde yapılan denetimler', yetki: ['AUDIT:UNIT_RESPOND'] },
-                { href: '/portal/profile', ad: 'Çalışma Alanım', simge: UserCircle, aciklama: 'Görevleriniz, izinleriniz ve özgeçmişiniz' },
+                { href: '/portal/profile', ad: 'Bilgilerim', simge: UserCircle, aciklama: 'İletişim bilgileriniz' },
             ],
         }],
     },

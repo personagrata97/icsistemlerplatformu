@@ -2,7 +2,7 @@ import { API_BASE_URL } from './config';
 import { parseApiError } from './error-utils';
 import { gunu } from './alanlar';
 import { istek } from './http';
-import type { ProfileModuleKey } from './profile-api';
+import type { CalismaModulu } from './profile-api';
 
 export const IZIN = { BEKLEMEDE: 'Beklemede', ONAYLI: 'Onaylandı', RET: 'Reddedildi', IPTAL: 'İptal Edildi' } as const;
 export const IZIN_TURLERI = ['Yıllık İzin', 'Geçici Görevlendirme', 'Eğitim Görevlendirmesi', 'Sağlık Raporu', 'Mazeret İzni', 'Doğum ya da Babalık İzni', 'Evlilik İzni', 'Ölüm İzni', 'Ücretsiz İzin', 'İdari İzin'];
@@ -11,7 +11,7 @@ export const izinBekliyor = (durum: string) => durum === IZIN.BEKLEMEDE || durum
 /** Onaylı izin bugünü kapsıyor mu; son gün de izinlidir. */
 export const bugunIzinde = (i: Pick<Izin, 'status' | 'startDate' | 'endDate'>) => i.status === IZIN.ONAYLI && i.startDate.slice(0, 10) <= gunu(new Date()) && i.endDate.slice(0, 10) >= gunu(new Date());
 
-export type IzinModulu = Exclude<ProfileModuleKey, 'portal'>;
+export type IzinModulu = CalismaModulu;
 /** Modül ekibinin izinlerini karara bağlayan yetki */
 export const IZIN_YONETICISI = { audit: 'AUDIT:STAFF_MANAGE', control: 'CONTROL:STAFF_MANAGE', risk: 'RISK:STAFF_MANAGE', sanction: 'SANCTION:MATCH_APPROVE' } as const;
 

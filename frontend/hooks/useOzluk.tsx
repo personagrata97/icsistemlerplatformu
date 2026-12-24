@@ -1,0 +1,64 @@
+import { useCallback, useEffect, useState } from 'react';
+import ConfirmModal from '@/components/ConfirmModal';
+import { useToast } from '@/components/Toast';
+import OzlukPenceresi from '@/components/shared/ozluk/OzlukPenceresi';
+import type { TableActionsItem } from '@/components/ui/TableActions';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { ozlukApi, type Ozluk, type OzlukKaydi, type OzlukTuru } from '@/lib/ozluk-api';
+
+export const OZLUK_ADI: Record<OzlukTuru, string> = { egitimler: 'Eğitim', sertifikalar: 'Sertifika', deneyimler: 'Deneyim', ogrenimler: 'Öğrenim' };
+type Acik = { [T in OzlukTuru]: { tur: T; kayit?: OzlukKaydi[T] } }[OzlukTuru];
+
+/** Kişinin özlük kayıtları ve bunları ekleme, düzenleme, silme pencereleri. Kendi ekranında kisi "ben", yöneticinin ekranında personelin kimliğidir. */
+export default function useOzluk(kisi: string, kisiAdi?: string) {
+    const { showToast } = useToast();
+    const [ozluk, setOzluk] = useState<Ozluk | null>(null);
+    const [acik, setAcik] = useState<Acik | null>(null);
+    const [silinen, setSilinen] = useState<{ tur: OzlukTuru; id: string; ad: string } | null>(null);
+    const [gerekce, setGerekce] = useState('');
+    const [mesgul, setMesgul] = useState(false);
+    const kendisi = kisi === 'ben';
+
+    const yukle = useCallback(async () => {
+        try { setOzluk(await ozlukApi.oku(kisi)); } catch (e) { showToast(getUserErrorMessage(e, 'Özlük kayıtları okunamadı.'), 'error'); }
+    }, [kisi, showToast]);
+    useEffect(() => { yukle(); }, [yukle]);
+
+    const sil = async () => {
+        if (!silinen) return;
+        setMesgul(true);
+        try {
+            await ozlukApi.sil(kisi, silinen.tur, silinen.id, gerekce.trim() || undefined);
+            showToast(`${OZLUK_ADI[silinen.tur]} kaydı silindi.`, 'success');
+            setSilinen(null);
+            await yukle();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Kayıt silinemedi.'), 'error');
+        } finally {
+            setMesgul(false);
+        }
+    };
+
+    return {
+        ozluk, yukle, yeni: (tur: OzlukTuru) => setAcik({ tur }),
+        islemler: <T extends OzlukTuru>(tur: T, kayit: OzlukKaydi[T], ad: string): TableActionsItem[] => [
+            { islem: 'duzenle', onClick: () => setAcik({ tur, kayit } as Acik) },
+            { islem: 'sil', onClick: () => { setGerekce(''); setSilinen({ tur, id: kayit.id, ad }); } },
+        ],
+        pencereler: (
+            <>
+                {acik && (
+                    <OzlukPenceresi
+                        tur={acik.tur} kayit={acik.kayit} kisi={kisiAdi} onKapat={() => setAcik(null)}
+                        kaydet={async veri => { await ozlukApi.kaydet(kisi, acik.tur, veri, acik.kayit?.id); showToast(`${OZLUK_ADI[acik.tur]} kaydedildi.`, 'success'); await yukle(); }}
+                    />
+                )}
+                <ConfirmModal
+                    isOpen={!!silinen} onClose={() => setSilinen(null)} onConfirm={sil} isLoading={mesgul} confirmText="Sil" type="danger"
+                    title={silinen ? `${OZLUK_ADI[silinen.tur]} Kaydını Sil` : ''} message={`"${silinen?.ad}" kaydı silinecek.`} requireReason={!kendisi} onReasonChange={setGerekce}
+                />
+            </>
+        ),
+    };
+}
+export type OzlukKancasi = ReturnType<typeof useOzluk>;

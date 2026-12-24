@@ -18,11 +18,13 @@ export type CatismaBildirimi = Partial<Record<Neden, boolean>> & { conflictDetai
 
 interface IndependenceExceptionModalProps {
     bekliyor: boolean;
+    /** Bildirim gönderilince ne olacağı */
+    sonuc?: string;
     onClose: () => void;
     onSubmit: (bildirim: CatismaBildirimi) => void;
 }
 
-export default function IndependenceExceptionModal({ bekliyor, onClose, onSubmit }: IndependenceExceptionModalProps) {
+export default function IndependenceExceptionModal({ bekliyor, sonuc = 'Gönderdiğiniz anda denetim size kapanır; inceleme olumlu sonuçlanırsa yeniden açılır.', onClose, onSubmit }: IndependenceExceptionModalProps) {
     const [secilen, setSecilen] = useState<Partial<Record<Neden, boolean>>>({});
     const [aciklama, setAciklama] = useState('');
     return (
@@ -37,7 +39,7 @@ export default function IndependenceExceptionModal({ bekliyor, onClose, onSubmit
             )}
         >
             <div className="space-y-4">
-                <p className="text-sm text-slate-600">Bildiriminizi müdür inceler. Gönderdiğiniz anda denetim size kapanır; inceleme olumlu sonuçlanırsa yeniden açılır.</p>
+                <p className="text-sm text-slate-600">Bildiriminizi müdür inceler. {sonuc}</p>
                 <div className="space-y-2.5">
                     <FieldLabel label="Neden" required />
                     {(Object.keys(NEDENLER) as Neden[]).map(n => (

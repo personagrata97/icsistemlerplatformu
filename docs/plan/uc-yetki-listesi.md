@@ -38,10 +38,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /leaves/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | DELETE /organization/:id | ADMIN:ORG_MANAGE |  |
 | DELETE /organization/titles/:id | ADMIN:ORG_MANAGE |  |
-| DELETE /profile/me/certificates/:id | Oturum yeterli | Evet |
-| DELETE /profile/me/education/:id | Oturum yeterli | Evet |
-| DELETE /profile/me/experiences/:id | Oturum yeterli | Evet |
-| DELETE /profile/me/trainings/:id | Oturum yeterli | Evet |
+| DELETE /ozluk/:kisi/:tur/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | DELETE /risk/balance-sheets/:id | RISK:DELETE |  |
 | DELETE /risk/liquidity/:id | RISK:DELETE |  |
 | DELETE /risk/scenarios/:kod | RISK:LIMIT_EDIT |  |
@@ -191,12 +188,14 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /organization/titles | Oturum yeterli |  |
 | GET /organization/tree | Oturum yeterli |  |
 | GET /organization/units | Oturum yeterli |  |
+| GET /ozluk/:kisi | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | GET /pharos/knowledge-base/stats | DOCUMENT:VIEW |  |
 | GET /pharos/status | Oturum yeterli |  |
 | GET /portal/items | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id/evidence/:kanitId | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
-| GET /profile/me/workspace | Oturum yeterli | Evet |
+| GET /profile/me | Oturum yeterli | Evet |
+| GET /profile/me/workspace/:modul | Oturum yeterli | Evet |
 | GET /risk/balance-sheets | RISK:VIEW |  |
 | GET /risk/data-status | RISK:VIEW |  |
 | GET /risk/import | RISK:DATA_UPLOAD |  |
@@ -367,6 +366,10 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /leaves/team/:userId | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | POST /organization | ADMIN:ORG_MANAGE |  |
 | POST /organization/titles | ADMIN:ORG_MANAGE |  |
+| POST /ozluk/:kisi/deneyimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| POST /ozluk/:kisi/egitimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| POST /ozluk/:kisi/ogrenimler | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| POST /ozluk/:kisi/sertifikalar | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /pharos/analyze-finding | AUDIT:VIEW veya CONTROL:VIEW |  |
 | POST /pharos/chat | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | POST /pharos/enhance | AUDIT:VIEW veya CONTROL:VIEW |  |
@@ -379,11 +382,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /portal/items/:kaynak/:id/actions | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/evidence | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/response | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
-| POST /profile/me/certificates | Oturum yeterli | Evet |
-| POST /profile/me/education | Oturum yeterli | Evet |
-| POST /profile/me/experiences | Oturum yeterli | Evet |
 | POST /profile/me/independence | Oturum yeterli | Evet |
-| POST /profile/me/trainings | Oturum yeterli | Evet |
 | POST /risk/balance-sheets | RISK:DATA_UPLOAD |  |
 | POST /risk/import | RISK:DATA_UPLOAD |  |
 | POST /risk/import/check | RISK:DATA_UPLOAD |  |
@@ -464,6 +463,10 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /leaves/team/:id/decision | AUDIT:STAFF_MANAGE veya CONTROL:STAFF_MANAGE veya RISK:STAFF_MANAGE veya SANCTION:MATCH_APPROVE |  |
 | PUT /organization/:id | ADMIN:ORG_MANAGE |  |
 | PUT /organization/titles/:id | ADMIN:ORG_MANAGE |  |
+| PUT /ozluk/:kisi/deneyimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| PUT /ozluk/:kisi/egitimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| PUT /ozluk/:kisi/ogrenimler/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
+| PUT /ozluk/:kisi/sertifikalar/:id | AUDIT:VIEW veya CONTROL:VIEW veya RISK:VIEW veya SANCTION:VIEW |  |
 | PUT /risk/indicators/:kod/limits | RISK:LIMIT_EDIT |  |
 | PUT /risk/scenarios/:kod | RISK:LIMIT_EDIT |  |
 | PUT /risk/team/:id | RISK:STAFF_MANAGE |  |

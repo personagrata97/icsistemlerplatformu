@@ -1,69 +1,20 @@
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { ROL } from '../auth/permission-catalog';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { IslerimService } from './islerim.service';
 import { ProfileService, kidem } from './profile.service';
 
+const KISI = { id: 'u1', displayName: 'Ayşe Yılmaz', department: 'Teftiş Kurulu Müdürlüğü', skills: 'Kredi, Veri Analizi', jobStartDate: null, roles: [{ role: { name: 'Müfettiş' } }] };
+
 describe('ProfileService', () => {
-    let service: ProfileService;
-    let prisma: any;
-    let auditLogService: any;
-    let notificationService: any;
-
-    const mockUser = {
-        id: 'user-1',
-        username: 'mufettis',
-        displayName: 'Kıdemli Müfettiş',
-        department: 'Teftiş Kurulu Müdürlüğü',
-        email: 'mufettis@emlakkatilimtfs.com.tr',
-        title: 'Müfettiş',
-        registerNumber: '1002',
-        jobStartDate: '2020-01-01',
-        skills: JSON.stringify(['İç Denetim', 'CISA']),
-        roles: [{ role: { code: 'AUDIT_INSPECTOR', name: 'Müfettiş' } }],
-        promotions: [],
-        experiences: [],
-        education: [],
-        certificates: [],
-        trainings: [{ id: 'tr-1', name: 'IIA 2024', hours: 16, status: 'Tamamlandı', startDate: new Date() }],
-        leaves: [],
-        proxyLeaves: [],
-        declarations: [],
-        timesheets: [],
-    };
-
+    const islerim = { oku: jest.fn().mockResolvedValue({ isler: {}, kayitlar: [] }) };
+    let prisma: any, servis: ProfileService;
     beforeEach(() => {
+        jest.clearAllMocks();
         prisma = {
-            user: {
-                findUnique: jest.fn().mockResolvedValue(mockUser),
-                findMany: jest.fn().mockResolvedValue([]),
-                update: jest.fn().mockResolvedValue(mockUser),
-            },
-            auditTeamMember: { findMany: jest.fn().mockResolvedValue([]) },
-            audit: { findMany: jest.fn().mockResolvedValue([]) },
-            finding: { findMany: jest.fn().mockResolvedValue([]) },
-            auditWorkpaper: { findMany: jest.fn().mockResolvedValue([]) },
-            auditProgram: { findMany: jest.fn().mockResolvedValue([]) },
-            findingAction: { findMany: jest.fn().mockResolvedValue([]) },
-            ethicsReport: { findMany: jest.fn().mockResolvedValue([]) },
-            auditExtensionRequest: { findMany: jest.fn().mockResolvedValue([]) },
-            controlItem: { findMany: jest.fn().mockResolvedValue([]) },
-            controlTest: { findMany: jest.fn().mockResolvedValue([]) },
-            controlDeficiency: { findMany: jest.fn().mockResolvedValue([]) },
-            controlActionEvidence: { findMany: jest.fn().mockResolvedValue([]) },
-            uyari: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
-            riskAction: { findMany: jest.fn().mockResolvedValue([]) },
-            sanctionMatch: { findMany: jest.fn().mockResolvedValue([]) },
-            enhancedDueDiligence: { findMany: jest.fn().mockResolvedValue([]) },
-            sanctionScreening: { findMany: jest.fn().mockResolvedValue([]) },
-            userLeave: {
-                create: jest.fn(),
-                findFirst: jest.fn(),
-                update: jest.fn(),
-            },
+            user: { findUnique: jest.fn().mockResolvedValue(KISI), findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
+            userLeave: { findMany: jest.fn().mockResolvedValue([]) }, independenceDeclaration: { findMany: jest.fn().mockResolvedValue([]) },
         };
-        auditLogService = { createLog: jest.fn().mockResolvedValue(undefined) };
-        notificationService = { create: jest.fn().mockResolvedValue(undefined) };
-        service = new ProfileService(prisma, auditLogService, notificationService, { create: jest.fn() } as any);
+        servis = new ProfileService(prisma, { create: jest.fn() } as any, islerim as any);
     });
 
     it('kıdemi tamamlanan aya göre hesaplar, tarih yoksa uydurmaz', () => {
@@ -75,21 +26,55 @@ describe('ProfileService', () => {
         expect(kidem(null, bugun)).toBeNull();
     });
 
-    it('modülü görmeyen kişiye o modülün iş kuyruğu verilmez', async () => {
-        for (const [rol, modul] of [[ROL.MUFETTIS, 'sanction'], [ROL.MUFETTIS, 'risk'], [ROL.RISK_YONETICISI, 'audit'], [ROL.MUFETTIS, 'portal']]) {
-            await expect(service.getWorkspace({ ...rolKullanicisi(rol), id: 'user-1' }, modul)).rejects.toThrow('görme yetkiniz yok');
+    it('modülü görmeyen kişiye o modülün iş listesi verilmez', async () => {
+        for (const [rol, modul] of [[ROL.MUFETTIS, 'sanction'], [ROL.MUFETTIS, 'risk'], [ROL.RISK_YONETICISI, 'audit'], [ROL.BIRIM, 'audit'], [ROL.MUFETTIS, 'portal'], [ROL.MUFETTIS, 'constructor']]) {
+            await expect(servis.calismaAlani(rolKullanicisi(rol, { id: 'u1' }), modul as any)).rejects.toThrow('görme yetkiniz yok');
         }
+        expect(islerim.oku).not.toHaveBeenCalled();
     });
 
-    it('modül izolasyonunu korur: control workspace çağrısında audit sorgulanmaz', async () => {
-        const res = await service.getWorkspace({ ...rolKullanicisi(ROL.IC_KONTROL_YONETICISI), id: 'user-1' }, 'control');
-        expect(res.module).toBe('control');
-        expect(prisma.controlItem.findMany).toHaveBeenCalled();
-        expect(prisma.auditTeamMember.findMany).not.toHaveBeenCalled();
-        expect(prisma.sanctionMatch.findMany).not.toHaveBeenCalled();
+    it('beyanı yalnızca beyan verilen modüllerde okur', async () => {
+        await servis.calismaAlani(rolKullanicisi(ROL.RISK_YONETICISI, { id: 'u1' }), 'risk');
+        expect(prisma.independenceDeclaration.findMany).not.toHaveBeenCalled();
+        const alan = await servis.calismaAlani(rolKullanicisi(ROL.MUFETTIS, { id: 'u1' }), 'audit');
+        expect(prisma.independenceDeclaration.findMany).toHaveBeenCalled();
+        expect(alan.profil.skills).toEqual(['Kredi', 'Veri Analizi']);
     });
 
-    it('oturum kimliği olmadan workspace erişimini reddeder', async () => {
-        await expect(service.getWorkspace({}, 'audit')).rejects.toThrow(ForbiddenException);
+    it('vekilliği gösterirken iznin türünü okumaz', async () => {
+        await servis.calismaAlani(rolKullanicisi(ROL.MUFETTIS, { id: 'u1' }), 'audit');
+        const vekalet = prisma.userLeave.findMany.mock.calls.map((c: any) => c[0]).find((s: any) => s.where.proxyUserId);
+        expect(vekalet.select).not.toHaveProperty('type');
+        expect(vekalet.select).not.toHaveProperty('description');
+    });
+});
+
+describe('IslerimService', () => {
+    const bos = () => new Proxy({}, { get: (_t, ad) => ({ findMany: jest.fn().mockResolvedValue([]), ad }) }) as any;
+
+    it('MASAK uzmanına yöneticinin onayında bekleyen dosyayı onay işi olarak göstermez', async () => {
+        const dosya = { id: 'd1', iddiaTuru: 'Olumsuz haber', kaynakAd: 'Gazete', ustOnayGerekli: true, ustOnayDurumu: 'BEKLIYOR', inceleyenUser: 'Ali', created_at: new Date() };
+        const edd = { findMany: jest.fn().mockResolvedValue([dosya]) };
+        const prisma = { sanctionMatch: { findMany: jest.fn().mockResolvedValue([]) }, enhancedDueDiligence: edd } as any;
+        const { isler, kayitlar } = await new IslerimService(prisma, {} as any, {} as any).oku('sanction', { ...rolKullanicisi(ROL.UYUM_UZMANI, { id: 'u1' }), displayName: 'Ali', username: 'ali' });
+        expect(isler.onay.toplam).toBe(0);
+        expect(isler.gorev.kayitlar).toMatchObject([{ id: 'd1', durum: 'Onay Bekliyor' }]);
+        expect(kayitlar[0].bitti).toBe(false);
+    });
+
+    it('denetimin iş listesi panelle aynı kaynaktan gelir', async () => {
+        const isler = { onay: { toplam: 3, kayitlar: [] } }, panel = { islerim: jest.fn().mockResolvedValue(isler) };
+        const sonuc = await new IslerimService(bos(), panel as any, {} as any).oku('audit', rolKullanicisi(ROL.MUFETTIS, { id: 'u1' }));
+        expect(sonuc.isler).toBe(isler);
+    });
+
+    it('en uzun bekleyen iş en üsttedir ve sekmede en çok sekiz iş gösterilir', async () => {
+        const uyari = (n: number) => ({ uyari_id: `r${n}`, kpi: { aciklama: `Gösterge ${n}` }, mesaj: null, birimId: 'Finans', durum: 'OPEN', tarih: new Date(2026, 0, 20 - n) });
+        const prisma = bos(); const asil = { findMany: jest.fn().mockResolvedValueOnce(Array.from({ length: 10 }, (_, n) => uyari(n))).mockResolvedValue([]) };
+        const servis = new IslerimService(new Proxy(prisma, { get: (t, ad) => (ad === 'uyari' ? asil : t[ad]) }), {} as any, {} as any);
+        const { isler } = await servis.oku('risk', rolKullanicisi(ROL.RISK_YONETICISI, { id: 'u1' }));
+        expect(isler.calisma.toplam).toBe(10);
+        expect(isler.calisma.kayitlar).toHaveLength(8);
+        expect(isler.calisma.kayitlar[0].id).toBe('r9');
     });
 });

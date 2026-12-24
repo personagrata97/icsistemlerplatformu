@@ -155,6 +155,11 @@ export class PanelService {
     }
 
     /** Kullanıcının kararını, düzeltmesini ya da çalışmasını bekleyen kayıtlar. Kendi hazırladığı kayıt onayına düşmez. */
+    /** Çalışma Alanım ekranı aynı iş listesini gösterir. */
+    islerim(user: any) {
+        return this.isler(user, { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] }, { AND: [{ isDeleted: false }, gorulebilirDenetim(user)] });
+    }
+
     private async isler(user: any, bulgu: Prisma.FindingWhereInput, denetim: Prisma.AuditWhereInput) {
         const id = String(user?.id ?? '');
         const [gozetim, bulguOnay, programKontrol, programOnay, denetimOnay, planOnay] = [
