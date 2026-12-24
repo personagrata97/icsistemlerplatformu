@@ -1,17 +1,10 @@
 import React from 'react';
-import StatCard from '@/components/ui/StatCard';
+import { AlertCircle, CheckCircle2, FileText, Gavel, ShieldAlert, Users } from 'lucide-react';
 import SectionCard from '@/components/ui/SectionCard';
-import { useTheme } from '@/context/ThemeContext';
-import {
-    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-    PieChart, Pie, Cell, AreaChart, Area
-} from 'recharts';
-import { Gavel, FileText, Users, AlertCircle, TrendingUp, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import StatCard from '@/components/ui/StatCard';
+import DagilimListesi from '@/components/shared/DagilimListesi';
 
 interface EthicsStats {
-    totalReports: number;
-    openReports: number;
-    investigating: number;
     closedReports: number;
     overdueReports: number;
     disciplinaryCount?: number;
@@ -21,152 +14,23 @@ interface EthicsStats {
     outcomeBreakdown?: { outcome: string; count: number }[];
 }
 
-interface EthicsDashboardProps {
-    stats: EthicsStats;
-}
-
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
-const OUTCOME_COLORS = {
-    'Disiplin İşlemi Uygulandı': '#DC2626', // Red
-    'Soruşturma Raporu Yazıldı': '#F59E0B', // Amber
-    'Asılsız Bulundu': '#10B981', // Green
-    'İK\'ya Devredildi': '#3B82F6', // Blue
-    'İlgili Birime Aktarıldı': '#3B82F6', // Blue
-    'Diğer': '#9CA3AF' // Gray
-};
-
-export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
-    const { isDark } = useTheme();
-    const gridStroke = isDark ? '#1e293b' : '#e5e7eb';
-    const axisTickColor = isDark ? '#cbd5e1' : '#374151';
-    const tooltipStyle = isDark
-        ? { backgroundColor: '#1e293b', border: '1px solid #334155', color: '#f1f5f9', borderRadius: '8px' }
-        : { borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' };
-
-    // Prepare chart data
-    const categoryData = stats.categoryBreakdown || [];
-    const outcomeData = stats.outcomeBreakdown || [];
-
+/** Etik bildirimlerin sonuç ve konu dağılımı */
+export default function EthicsDashboard({ stats }: { stats: EthicsStats }) {
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-
-            {/* 1. KPI Cards Row */}
+        <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard
-                    title="Disiplin İşlemi"
-                    value={stats.disciplinaryCount || 0}
-                    icon={<Gavel size={20} />}
-                    tone="danger"
-                    subtext="Sonuçlanan dosyalardan"
-                />
-
-                <StatCard
-                    title="Rapora Dönüşen"
-                    value={stats.convertedToReport || 0}
-                    icon={<FileText size={20} />}
-                    subtext="Resmi rapora bağlanan"
-                />
-
-                <StatCard
-                    title="Birim Devri (İK vb.)"
-                    value={stats.referrals || 0}
-                    icon={<Users size={20} />}
-                    subtext="İlgili birimlere iletilen"
-                />
-
-                <StatCard
-                    title="SLA Aşımı"
-                    value={stats.overdueReports || 0}
-                    icon={<AlertCircle size={20} />}
-                    tone="danger"
-                    subtext="Süresi geçen dosyalar"
-                    infoTooltip="İnceleme süresi dolmuş, sonuçlanmamış bildirimler"
-                />
+                <StatCard title="Geciken" value={stats.overdueReports} icon={<AlertCircle size={20} />} tone="danger" infoTooltip="İnceleme süresi dolmuş, kapatılmamış bildirimler" />
+                <StatCard title="Disiplin Süreci" value={stats.disciplinaryCount || 0} icon={<Gavel size={20} />} />
+                <StatCard title="Soruşturma ya da Bulguya Dönüşen" value={stats.convertedToReport || 0} icon={<FileText size={20} />} />
+                <StatCard title="Birime Aktarılan" value={stats.referrals || 0} icon={<Users size={20} />} />
             </div>
-
-            {/* 2. Charts Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-                {/* Outcome Analysis */}
-                <SectionCard
-                    title="Kapanış ve Sonuç Analizi"
-                    icon={<CheckCircle2 size={16} />}
-                    className="lg:col-span-2"
-                    actions={
-                        <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-md border border-emerald-100 text-xs font-semibold">
-                            Kapatılan: {stats.closedReports}
-                        </span>
-                    }
-                >
-                    <div className="h-64 w-full">
-                        {outcomeData.length > 0 ? (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={outcomeData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke={gridStroke} />
-                                    <XAxis type="number" hide />
-                                    <YAxis dataKey="outcome" type="category" width={150} tick={{ fontSize: 11, fill: axisTickColor }} />
-                                    <Tooltip
-                                        cursor={{ fill: isDark ? 'rgba(148,163,184,0.12)' : '#f4f4f5' }}
-                                        contentStyle={tooltipStyle}
-                                        itemStyle={{ color: isDark ? '#e2e8f0' : '#111827' }}
-                                        formatter={(value, name) => [value, name === 'count' ? 'Sayı' : name]}
-                                    />
-                                    <Bar dataKey="count" name="Sayı" fill="#4F46E5" radius={[0, 4, 4, 0]} barSize={20}>
-                                        {
-                                            outcomeData.map((entry, index) => (
-                                                <Cell key={`cell-${index}`} fill={OUTCOME_COLORS[entry.outcome as keyof typeof OUTCOME_COLORS] || '#6366F1'} />
-                                            ))
-                                        }
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        ) : (
-                            <div className="h-full flex flex-col items-center justify-center text-slate-400">
-                                <TrendingUp size={32} className="mb-2 opacity-50" />
-                                <p className="text-sm">Henüz kapanmış dosya verisi yok.</p>
-                            </div>
-                        )}
-                    </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <SectionCard title="Kapanış Sonuçları" subtitle={`${stats.closedReports} kapatılmış bildirim`} icon={<CheckCircle2 size={16} />}>
+                    <DagilimListesi satirlar={(stats.outcomeBreakdown ?? []).map(s => ({ ad: s.outcome, adet: s.count }))} bos="Kapatılmış bildirim yok" />
                 </SectionCard>
-
-                {/* Category Breakdown */}
-                <SectionCard
-                    title="Kategori Dağılımı"
-                    icon={<ShieldAlert size={16} />}
-                >
-                    <div className="h-64 w-full">
-                        {categoryData.length > 0 ? (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={categoryData}
-                                        cx="50%"
-                                        cy="50%"
-                                        innerRadius={60}
-                                        outerRadius={80}
-                                        paddingAngle={5}
-                                        dataKey="count"
-                                    >
-                                        {categoryData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip
-                                        contentStyle={tooltipStyle}
-                                        itemStyle={{ color: isDark ? '#e2e8f0' : '#111827' }}
-                                        formatter={(value, name) => [value, name === 'count' ? 'Sayı' : name]}
-                                    />
-                                    <Legend iconSize={8} wrapperStyle={{ fontSize: '11px', color: axisTickColor }} />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        ) : (
-                            <div className="h-full flex flex-col items-center justify-center text-slate-400">
-                                <p className="text-sm">Veri yok.</p>
-                            </div>
-                        )}
-                    </div>
+                <SectionCard title="Konulara Göre Bildirimler" icon={<ShieldAlert size={16} />}>
+                    <DagilimListesi satirlar={(stats.categoryBreakdown ?? []).map(k => ({ ad: k.category, adet: k.count }))} bos="Bildirim yok" />
                 </SectionCard>
-
             </div>
         </div>
     );

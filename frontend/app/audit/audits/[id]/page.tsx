@@ -147,19 +147,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [showEditAuditModal, setShowEditAuditModal] = useState(false);
     // Load data from API
     useEffect(() => {
-        const handleOpenFindingModal = (e: any) => {
-            if (e.detail?.auditId === id) {
-                setSelectedFinding(null);
-                setShowFindingModal(true);
-                setActiveTab('findings'); // Bulgu sekmesine geçir
-            }
-        };
-        window.addEventListener('openFindingModalFromInvestigation', handleOpenFindingModal);
-
         loadData();
-        return () => {
-            window.removeEventListener('openFindingModalFromInvestigation', handleOpenFindingModal);
-        };
     }, [id, user?.id]);
 
     const loadData = async (tamEkran = true) => {
@@ -558,7 +546,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                      duzenlenebilir={!!akis?.icerikDuzenlenebilir}
                                      auditId={id}
                                      auditData={auditData}
-                                     allStaff={allStaff}
+                                     onBulguEkle={() => { setSelectedFinding(null); setShowFindingModal(true); setActiveTab('findings'); }}
+                                     onKaydedildi={() => loadData(false)}
                                  />
                              ) : RAPOR_ASAMALARI.includes(auditData.status) ? (
                                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

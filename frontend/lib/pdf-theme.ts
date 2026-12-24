@@ -7,6 +7,7 @@
 // ============================================================
 
 import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { ORG } from './org-config';
 import { getFrontendGovernanceConfig } from './governance-runtime';
 
@@ -433,5 +434,38 @@ export function getCorporateAutoTableTheme(doc: jsPDF) {
             textColor: PDF_COLORS.text,
         },
         alternateRowStyles: { fillColor: PDF_COLORS.bgLight },
+    };
+}
+
+/** Belge gövdesini yukarıdan aşağı yazar: numaralı başlık, paragraf ve tablo; sayfa dolunca yenisine geçer */
+export function pdfAkisi(doc: jsPDF, font: string) {
+    const [genislik, yukseklik] = [doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight()];
+    let y = PDF_CONTENT_START_Y;
+    let bolum = 0;
+    const sigmazsa = (pay: number) => {
+        if (y > yukseklik - PDF_SAFE_BOTTOM - pay) { doc.addPage(); y = PDF_CONTENT_START_Y; }
+    };
+    const temizle = (satirlar: any): any => satirlar?.map((s: any) => s.map((h: any) => (typeof h === 'string' ? sanitizePdfText(h) : h)));
+    return {
+        baslik(ad: string) {
+            sigmazsa(100);
+            y = drawPdfSectionHeader(doc, `${++bolum}. ${ad}`, y);
+        },
+        paragraf(metin: string) {
+            doc.setFont(font, 'normal');
+            doc.setFontSize(10);
+            doc.setTextColor(...PDF_COLORS.text);
+            for (const satir of doc.splitTextToSize(sanitizePdfText(metin), genislik - 72)) {
+                sigmazsa(14);
+                doc.text(satir, 36, y);
+                y += 14;
+            }
+            y += 16;
+        },
+        tablo(ayar: Parameters<typeof autoTable>[1]) {
+            const tema = getCorporateAutoTableTheme(doc);
+            autoTable(doc, { ...tema, ...ayar, styles: { ...tema.styles, ...ayar.styles }, head: temizle(ayar.head), body: temizle(ayar.body), startY: y });
+            y = (doc as any).lastAutoTable.finalY + 24;
+        },
     };
 }

@@ -20,7 +20,8 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { useAuth } from '@/context/AuthContext';
-import { useTheme } from '@/context/ThemeContext';
+import GrafikIpucu from '@/components/shared/GrafikIpucu';
+import { useGrafik } from '@/lib/grafik';
 import SectionHeader from '@/components/ui/SectionHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DashboardListItem from '@/components/ui/DashboardListItem';
@@ -29,7 +30,7 @@ import Badge from '@/components/ui/Badge';
 
 import EmptyState from '@/components/ui/EmptyState';
 
-import { BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, Legend, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { SONUCLANMIS } from '@/lib/finding-status';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
@@ -65,7 +66,7 @@ function AuditDashboardContent() {
     const router = useRouter();
     const { showToast } = useToast();
     const { user } = useAuth();
-    const { isDark } = useTheme();
+    const grafik = useGrafik();
     const [loading, setLoading] = useState(true);
     const [audits, setAudits] = useState<any[]>([]);
     const [findings, setFindings] = useState<any[]>([]);
@@ -461,20 +462,16 @@ function AuditDashboardContent() {
                     {stats?.monthlyChartData && stats.monthlyChartData.some((d: any) => d.open > 0 || d.closed > 0) ? (
                         <div className="flex-1 min-h-[200px] flex flex-col justify-end">
                             <ResponsiveContainer width="100%" height={200}>
-                                <BarChart data={stats.monthlyChartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
-                                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: isDark ? '#94a3b8' : '#9ca3af' }} />
-                                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: isDark ? '#94a3b8' : '#9ca3af' }} />
+                                <BarChart data={stats.monthlyChartData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }} barGap={2}>
+                                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={grafik.eksenYazisi} />
+                                    <YAxis axisLine={false} tickLine={false} tick={grafik.eksenYazisi} allowDecimals={false} />
                                     <RechartsTooltip
-                                        cursor={{ fill: isDark ? 'rgba(148,163,184,0.08)' : 'transparent' }}
-                                        contentStyle={
-                                            isDark
-                                                ? { backgroundColor: '#1e293b', border: '1px solid #334155', color: '#f1f5f9', borderRadius: '8px' }
-                                                : { borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }
-                                        }
-                                        itemStyle={{ color: isDark ? '#e2e8f0' : '#111827' }}
+                                        cursor={{ fill: grafik.imlec }}
+                                        content={({ active, payload, label }) => (active && payload?.length ? <GrafikIpucu baslik={label} satirlar={payload.map(p => ({ ad: String(p.name), deger: String(p.value) }))} /> : null)}
                                     />
-                                    <Bar dataKey="open" name="Açık" stackId="a" fill="#ef4444" radius={[0, 0, 4, 4]} barSize={12} onClick={() => router.push(bulguListesi(Object.values(BULGU).filter(d => !ACIK_SAYILMAYAN.includes(d))))} style={{ cursor: 'pointer' }} />
-                                    <Bar dataKey="closed" name="Kapalı" stackId="a" fill="#10b981" radius={[4, 4, 0, 0]} barSize={12} onClick={() => router.push(bulguListesi(SONUCLANMIS))} style={{ cursor: 'pointer' }} />
+                                    <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+                                    <Bar dataKey="open" name="Açılan" fill={grafik.info} radius={[4, 4, 0, 0]} maxBarSize={12} onClick={() => router.push(bulguListesi(Object.values(BULGU)))} style={{ cursor: 'pointer' }} />
+                                    <Bar dataKey="closed" name="Sonuçlanan" fill={grafik.success} radius={[4, 4, 0, 0]} maxBarSize={12} onClick={() => router.push(bulguListesi(SONUCLANMIS))} style={{ cursor: 'pointer' }} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>

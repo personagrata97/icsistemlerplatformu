@@ -255,3 +255,7 @@ Maddeler: `10-faz9-ayarlar-yonetisim-akis.md`. Birim ve ünvan listesi artık he
 Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `backend/src/common/merkezilik.spec.ts` ile sınırlanır; test yalnızca azalmaya izin verir.
 
 **1. adım, arama ve filtreler (24.12.2026):** Aranan alanlar ekranda bir kez tanımlanır; kutudaki yazı, arama, filtre adları ve seçenekleri bu tanımdan çıkar (`frontend/lib/alanlar.ts`, `hooks/useListe.ts`, `hooks/useSunucuListesi.ts`). Sunucuda arama `backend/src/common/arama.ts` ile Türkçe büyük ve küçük harfe duyarsızdır. Elle arama metni 57'den 1'e, filtre alanı 93'ten 6'ya indi; kalanlar baştan yazılacak kalite ekranındadır.
+
+**2. adım, renkler (24.12.2026):** Grafik renkleri `frontend/lib/grafik.ts` dosyasından gelir, ekranda grafik rengi seçilmez. Dağılımlar `DagilimListesi`, grafik ipuçları `GrafikIpucu` ile gösterilir. Elle renk 125'ten 53'e indi; kalanlar hızlı onay sayfası (G-11), İç Kontrol raporları, özgeçmiş çıktısı ve hata sayfasıdır.
+- Soruşturma raporu ortak PDF şablonundan üretilir. Bildirimde bulunan kişi rapora ve kişi rolleri listesine girmez; eski kayıtta varsa belgeye yazılmaz.
+- Ana paneldeki aylık grafikte ayın son günü sayılmıyor, bir bulgu iki ayda birden sayılabiliyordu; düzeltildi. Sonuçlanma ayı doğrulama ya da risk kabulü tarihinden alınır.

@@ -839,31 +839,17 @@ export class AuditService {
 
         // 8. Monthly Trend (for charts)
         const targetYearForChart = year && year !== 'Tümü' ? parseInt(year) : new Date().getFullYear();
-        const monthlyChartData = [];
-        for (let i = 0; i < 12; i++) {
-            const monthStart = new Date(targetYearForChart, i, 1);
-            const monthEnd = new Date(targetYearForChart, i + 1, 0);
-            const monthName = monthStart.toLocaleString('tr-TR', { month: 'short' });
-
-            const mOpen = await this.prisma.finding.count({
-                where: {
-                    isDeleted: false,
-                    created_at: { gte: monthStart, lte: monthEnd },
-                    status: { notIn: ACIK_SAYILMAYAN }
-                }
-            });
-            const mClosed = await this.prisma.finding.count({
-                where: {
-                    isDeleted: false,
-                    OR: [
-                        { responseDate: { gte: monthStart, lte: monthEnd } },
-                        { updated_at: { gte: monthStart, lte: monthEnd } }
-                    ],
-                    status: { in: SONUCLANMIS }
-                }
-            });
-            monthlyChartData.push({ month: monthName, open: mOpen, closed: mClosed });
-        }
+        const yilinBulgulari = await this.prisma.finding.findMany({
+            where: { isDeleted: false, OR: [{ created_at: { gte: new Date(targetYearForChart, 0, 1), lt: new Date(targetYearForChart + 1, 0, 1) } }, { status: { in: SONUCLANMIS } }] },
+            select: { status: true, created_at: true, verifiedAt: true, riskAcceptedAt: true, updated_at: true },
+        });
+        // Sonuçlanma günü: doğrulama, risk kabulü, ikisi de yoksa son değişiklik
+        const ayinda = (t: Date, ay: number) => t.getFullYear() === targetYearForChart && t.getMonth() === ay;
+        const monthlyChartData = Array.from({ length: 12 }, (_, i) => ({
+            month: new Date(targetYearForChart, i, 1).toLocaleString('tr-TR', { month: 'short' }),
+            open: yilinBulgulari.filter(b => ayinda(b.created_at, i)).length,
+            closed: yilinBulgulari.filter(b => SONUCLANMIS.includes(b.status) && ayinda(b.verifiedAt ?? b.riskAcceptedAt ?? b.updated_at, i)).length,
+        }));
 
         // 9. Average Audit Duration
         const completedAuditsWithDates = await this.prisma.audit.findMany({
