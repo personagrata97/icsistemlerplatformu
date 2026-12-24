@@ -180,16 +180,18 @@ export function NoDataState({
 }
 
 export function ErrorState({
+    title = 'Hata',
     message = 'Bir hata oluştu',
     onRetry
 }: {
+    title?: string;
     message?: string;
     onRetry?: () => void;
 }) {
     return (
         <EmptyState
             icon={AlertCircle}
-            title="Hata"
+            title={title}
             description={message}
             variant="error"
             action={onRetry ? { label: 'Tekrar Dene', onClick: onRetry } : undefined}
