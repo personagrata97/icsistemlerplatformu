@@ -1,6 +1,5 @@
 import FormTextarea from '@/components/ui/FormTextarea';
 import React, { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -10,6 +9,7 @@ interface DeleteRequestModalProps {
     onClose: () => void;
     onConfirm: (reason: string, comment: string) => void;
     title: string;
+    altBaslik?: string;
     description: string;
 }
 
@@ -21,7 +21,7 @@ const REASON_OPTIONS = [
     { value: 'Diğer', label: 'Diğer' }
 ];
 
-export default function DeleteRequestModal({ isOpen, onClose, onConfirm, title, description }: DeleteRequestModalProps) {
+export default function DeleteRequestModal({ isOpen, onClose, onConfirm, title, altBaslik, description }: DeleteRequestModalProps) {
     const [reason, setReason] = useState('');
     const [comment, setComment] = useState('');
 
@@ -38,14 +38,12 @@ export default function DeleteRequestModal({ isOpen, onClose, onConfirm, title, 
             isOpen={isOpen}
             onClose={onClose}
             title={title}
+            altBaslik={altBaslik}
             size="sm"
             footer={<ModalFooter onCancel={onClose} onSubmit={handleSubmit} submitText="Talebi Gönder" submitVariant="danger" disabled={!reason} />}
         >
             <div className="space-y-4">
-                <div className="flex items-start gap-3 p-3 bg-red-50 text-red-700 rounded-lg text-sm">
-                    <AlertTriangle className="shrink-0 mt-0.5" size={18} />
-                    <p>{description}</p>
-                </div>
+                <p className="text-sm text-slate-600">{description}</p>
 
                 <div>
                     <CustomSelect

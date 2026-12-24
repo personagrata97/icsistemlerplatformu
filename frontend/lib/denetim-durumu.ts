@@ -1,4 +1,18 @@
-/** İçeriği artık değişmeyen denetimler: bulgu, belge, ekip ve yazışma eklenemez. backend/src/audit/denetim-durumu.ts ile aynı tutulur. */
-const KAPALI_DURUMLAR = ['Tamamlandı', 'Raporlandı', 'Kapalı', 'Kapatıldı', 'İptal', 'İptal Edildi'];
+/** Denetim durumları. Durum adı kullanan her yer buradan okur; backend/src/audit/denetim-durumu.ts ile aynı tutulur. */
+export const DENETIM = {
+    TASLAK: 'Taslak',
+    PLANLANDI: 'Planlandı',
+    SAHADA: 'Devam Ediyor',
+    INCELEMEDE: 'Gözden Geçirme',
+    MUDURDE: 'Müdür Onayında',
+    TAMAMLANDI: 'Tamamlandı',
+    IPTAL: 'İptal',
+    SILME_ONAYINDA: 'Silinme Onayı Bekliyor',
+    SILINDI: 'Silindi',
+} as const;
 
-export const denetimKapali = (durum?: string | null) => KAPALI_DURUMLAR.includes(durum ?? '');
+/** Planlanmış ya da yürüyen, henüz sonuçlanmamış denetimler */
+export const DENETIM_ETKIN: string[] = [DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE];
+
+/** İçeriği artık değişmeyen denetimler: bulgu, belge, ekip ve yazışma eklenemez. */
+export const denetimKapali = (durum?: string | null) => durum === DENETIM.TAMAMLANDI || durum === DENETIM.IPTAL;

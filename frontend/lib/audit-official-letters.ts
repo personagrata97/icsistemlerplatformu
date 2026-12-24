@@ -16,81 +16,9 @@ export interface OfficialLetterAuditor {
     role?: string;
 }
 
-/**
- * Denetim kaydından görevli müfettiş listesini (ad + unvan) çıkarır.
- * Gözetim Sorumlusu ayrı rolde tutulur; yalnızca görevli müfettişler listelenir (yoksa tüm ekip kullanılır).
- */
+/** Denetimde görevli müfettişler (ad ve unvan); gözetim sorumlusu ekip listesinde yer almaz. */
 export function extractAssignedAuditors(audit: any, staffList: any[] = []): OfficialLetterAuditor[] {
-    const rawList: OfficialLetterAuditor[] = [];
-
-    // 1. İlişkisel teamMembers öncelikli
-    if (Array.isArray(audit?.teamMembers) && audit.teamMembers.length > 0) {
-        for (const tm of audit.teamMembers) {
-            const u = tm?.user || tm;
-            const name = u?.displayName || u?.name || tm?.name || '';
-            if (!name) continue;
-            const role = tm?.rol || tm?.role || '';
-            const staffMatch = staffList.find(
-                (s) => s.id === (u?.id || tm?.userId) || s.name === name || s.displayName === name,
-            );
-            rawList.push({
-                id: u?.id || tm?.userId,
-                name,
-                title: u?.title || staffMatch?.title || tm?.title || '',
-                role,
-            });
-        }
-    }
-
-    // 2. JSON team alanı (fallback)
-    if (rawList.length === 0 && audit?.team) {
-        let parsed: any[] = [];
-        try {
-            parsed = typeof audit.team === 'string' ? JSON.parse(audit.team) : audit.team;
-        } catch {
-            parsed = [];
-        }
-        if (Array.isArray(parsed)) {
-            for (const item of parsed) {
-                if (typeof item === 'string') {
-                    const staffMatch = staffList.find((s) => s.id === item || s.name === item || s.displayName === item);
-                    rawList.push({
-                        id: staffMatch?.id || item,
-                        name: staffMatch?.name || staffMatch?.displayName || item,
-                        title: staffMatch?.title || '',
-                        role: 'Müfettiş',
-                    });
-                } else if (item && (item.name || item.displayName || item.id)) {
-                    const name = item.name || item.displayName || '';
-                    const staffMatch = staffList.find((s) => s.id === item.id || (name && (s.name === name || s.displayName === name)));
-                    rawList.push({
-                        id: item.id || staffMatch?.id,
-                        name: name || staffMatch?.name || staffMatch?.displayName || '',
-                        title: item.title || staffMatch?.title || '',
-                        role: item.role || item.rol || '',
-                    });
-                }
-            }
-        }
-    }
-
-    // Tekilleştir
-    const unique: OfficialLetterAuditor[] = [];
-    const seen = new Set<string>();
-    for (const a of rawList) {
-        const key = (a.name || '').trim().toLocaleLowerCase('tr-TR');
-        if (!key || seen.has(key)) continue;
-        seen.add(key);
-        unique.push(a);
-    }
-
-    // Görevli müfettişleri (Gözetim Sorumlusu hariç) ayır; hiç yoksa tümünü döndür
-    const inspectorsOnly = unique.filter((a) => {
-        const r = (a.role || '').toLocaleLowerCase('tr-TR');
-        return !r.includes('gözetim') && !r.includes('gözetmen') && !r.includes('supervisor');
-    });
-
-    return inspectorsOnly.length > 0 ? inspectorsOnly : unique;
+    return ((audit?.team ?? []) as OfficialLetterAuditor[]).map(u => ({ ...u, title: u.title || staffList.find(s => s.id === u.id)?.title || '' }));
 }
 
 /**

@@ -21,6 +21,7 @@ import { formatDate } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
+import useCakismaOnayi from '@/hooks/useCakismaOnayi';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 type ExecutiveTeamProps = {
@@ -52,6 +53,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
 }) => {
     const { user: currentUser } = useAuth();
     const { showToast } = useToast();
+    const cakisma = useCakismaOnayi();
     const [reviewLeave, setReviewLeave] = useState<any | null>(null);
     const [leaveManagerNote, setLeaveManagerNote] = useState('');
     const [reviewDeclaration, setReviewDeclaration] = useState<any | null>(null);
@@ -68,96 +70,38 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
     const [isProcessing, setIsProcessing] = useState(false);
 
     // --- Action Handlers ---
-    const handleRemoveFromTeam = async () => {
-        if (!removeAuditData) return;
+    const ekipDegistir = async (is: () => Promise<unknown>, mesaj: string) => {
         setIsProcessing(true);
         try {
-            const audit = await auditApi.getAuditById(removeAuditData.auditId);
-            let updatePayload: any = {};
-            
-            if (removeAuditData.role === 'Gözetmen') {
-                updatePayload.supervisorId = null;
-            } else {
-                let teamArray = typeof audit.team === 'string' ? JSON.parse(audit.team || '[]') : (audit.team || []);
-                teamArray = teamArray.filter((m: any) => {
-                    const mId = typeof m === 'string' ? m : m.id;
-                    return mId !== removeAuditData.currentStaffId;
-                });
-                updatePayload.team = teamArray;
-            }
-
-            await auditApi.updateAudit(removeAuditData.auditId, updatePayload);
-            showToast('Personel başarıyla ekipten çıkarıldı.', 'success');
+            if (!(await is())) return;
+            showToast(mesaj, 'success');
             setRemoveAuditData(null);
-            
-            // Eğer açılır takvim modalı açıksa, onu da kapat veya yenile
-            setSelectedStaffForTimeline(null); 
-            onDataChange();
-        } catch (error) {
-            console.error(error);
-            showToast(getUserErrorMessage(error, 'İşlem sırasında bir hata oluştu.'), 'error');
-        } finally {
-            setIsProcessing(false);
-        }
-    };
-
-    const handleReassignTask = async () => {
-        if (!reassignAuditData || selectedNewStaffIds.length === 0) return;
-        setIsProcessing(true);
-        try {
-            const audit = await auditApi.getAuditById(reassignAuditData.auditId);
-            let updatePayload: any = {};
-            
-            if (reassignAuditData.role === 'Gözetmen') {
-                updatePayload.supervisorId = selectedNewStaffIds[0];
-            } else {
-                let teamArray: any[] = [];
-                try {
-                    teamArray = typeof audit.team === 'string' ? JSON.parse(audit.team || '[]') : (Array.isArray(audit.team) ? [...audit.team] : []);
-                } catch {
-                    teamArray = [];
-                }
-                const usesObjectEntries = teamArray.some((m: any) => typeof m === 'object' && m !== null);
-                // Çıkar
-                teamArray = teamArray.filter((m: any) => {
-                    const mId = typeof m === 'string' ? m : m?.id;
-                    return String(mId) !== String(reassignAuditData.currentStaffId);
-                });
-                // Ekle (mükerrer kontrolü + veri yapısını koru)
-                for (const newId of selectedNewStaffIds) {
-                    const alreadyExists = teamArray.some((m: any) => String(typeof m === 'string' ? m : m?.id) === String(newId));
-                    if (!alreadyExists) {
-                        if (usesObjectEntries) {
-                            const staffObj = staffs.find((s: any) => String(s.id) === String(newId) || String(s.userId) === String(newId));
-                            teamArray.push({
-                                id: newId,
-                                name: staffObj?.name || staffObj?.displayName || String(newId),
-                                role: reassignAuditData.role || 'Müfettiş',
-                                email: staffObj?.email || '',
-                                phone: staffObj?.phone || ''
-                            });
-                        } else {
-                            teamArray.push(newId);
-                        }
-                    }
-                }
-                updatePayload.team = teamArray;
-            }
-
-            await auditApi.updateAudit(reassignAuditData.auditId, updatePayload);
-            showToast('Görev başarıyla devredildi.', 'success');
             setReassignAuditData(null);
             setSelectedNewStaffIds([]);
-            
             setSelectedStaffForTimeline(null);
             onDataChange();
         } catch (error) {
-            console.error(error);
-            showToast(getUserErrorMessage(error, 'İşlem sırasında bir hata oluştu.'), 'error');
+            showToast(getUserErrorMessage(error, 'Denetim ekibi değiştirilemedi.'), 'error');
         } finally {
             setIsProcessing(false);
         }
     };
+
+    const handleRemoveFromTeam = () => removeAuditData && ekipDegistir(async () => {
+        const { members } = await auditApi.getAuditTeam(removeAuditData.auditId);
+        const uye = members.find((m: any) => m.userId === removeAuditData.currentStaffId);
+        if (!uye) throw new Error('Bu kişi artık ekipte değil.');
+        return auditApi.removeTeamMember(removeAuditData.auditId, uye.id);
+    }, 'Personel denetim ekibinden çıkarıldı.');
+
+    const handleReassignTask = () => reassignAuditData && selectedNewStaffIds[0] && ekipDegistir(async () => {
+        const { auditId, currentStaffId, role } = reassignAuditData;
+        const [yeni] = selectedNewStaffIds;
+        if (role === 'Gözetmen') return cakisma.calistir(kabul => auditApi.updateAudit(auditId, { supervisorId: yeni, ...kabul }));
+        const { members } = await auditApi.getAuditTeam(auditId);
+        const auditors = members.filter((m: any) => m.rol !== 'GOZETIM').map((m: any) => (m.userId === currentStaffId ? yeni : m.userId));
+        return cakisma.calistir(kabul => auditApi.updateAudit(auditId, { auditors: [...new Set(auditors)], ...kabul }));
+    }, 'Görev devredildi.');
     // -----------------------
 
     const beyaniSonuclandir = async (status: 'Onaylandı' | 'Sorun Var') => {
@@ -776,7 +720,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                                                 <TableActions 
                                                                     items={[
                                                                         { islem: 'devret', onClick: () => setReassignAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) },
-                                                                        { islem: 'cikar', onClick: () => setRemoveAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) }
+                                                                        { islem: 'cikar', hidden: assignment.role === 'Gözetmen', onClick: () => setRemoveAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) }
                                                                     ]}
                                                                 />
                                                             </div>
@@ -798,10 +742,11 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 isOpen={!!removeAuditData}
                 onClose={() => setRemoveAuditData(null)}
                 onConfirm={handleRemoveFromTeam}
-                title="Ekipten Çıkarma İşlemi"
+                title="Ekipten Çıkar"
                 message={`Bu personeli "${removeAuditData?.auditTitle}" görevinden çıkarmak istediğinize emin misiniz?`}
                 type="danger"
-                confirmText={isProcessing ? "İşleniyor..." : "Ekipten Çıkar"}
+                confirmText="Çıkar"
+                isLoading={isProcessing}
             />
 
             {/* Görev Devretme Modalı */}
@@ -814,17 +759,17 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
             >
                 <div className="space-y-4">
                     <p className="text-sm text-gray-600">
-                        <strong>"{reassignAuditData?.auditTitle}"</strong> görevi için yeni bir sorumlu seçin. Sadece uygun kapasiteye sahip personel listelenmektedir.
+                        <strong>"{reassignAuditData?.auditTitle}"</strong> denetimindeki görevi devralacak kişiyi seçin. Dörtten az görevi olan personel listelenir.
                     </p>
                     <CustomSelect
-                        label={reassignAuditData?.role === 'Gözetmen' ? "Görevi Devralacak Gözetmen" : "Görevi Devralacak Personel (1'e 1 Değişim)"}
+                        label={reassignAuditData?.role === 'Gözetmen' ? 'Yeni Gözetim Sorumlusu' : 'Görevi Devralacak Müfettiş'}
                         value={selectedNewStaffIds[0] || ""}
                         onChange={(val) => {
                             setSelectedNewStaffIds([val as string]);
                         }}
                         isMulti={false}
                         disabled={isProcessing}
-                        placeholder="Lütfen seçiniz..."
+                        placeholder="Kişi seçin"
                         options={staffs
                             .filter(s => s.id !== reassignAuditData?.currentStaffId)
                             .filter(s => (s.activeAssignmentsCount || 0) < 4)
@@ -832,12 +777,13 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                             .map(s => ({
                                 value: String(s.id),
                                 label: `${s.displayName || s.firstName} (${s.title || 'Müfettiş'})`,
-                                subtitle: `Mevcut Yük: ${s.activeAssignmentsCount || 0} / 4`
+                                subtitle: `${s.activeAssignmentsCount || 0} görevi var`
                             }))
                         }
                     />
                 </div>
             </Modal>
+            {cakisma.pencere}
         </div>
     );
 };

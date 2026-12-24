@@ -2,6 +2,7 @@ import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { BRAND_COLORS } from '../common/brand-colors';
 import { ORG } from '../common/org-config';
+import { EKIBIYLE, ekipGorunumu } from './denetim-ekibi';
 import { PdfReportService } from './pdf-report.service';
 import { WordReportService } from './word-report.service';
 
@@ -25,28 +26,6 @@ export class PartialReportService {
         private wordReportService: WordReportService
     ) {}
 
-    private parseTeamNames(teamRaw: any, fallback: string): string {
-        if (!teamRaw) return fallback;
-        if (typeof teamRaw === 'string') {
-            const trimmed = teamRaw.trim();
-            if (trimmed.startsWith('[')) {
-                try {
-                    const parsed = JSON.parse(trimmed);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        return parsed
-                            .map((m: any) => typeof m === 'string' ? m : (m?.name || m?.displayName || ''))
-                            .filter(Boolean)
-                            .join(', ') || fallback;
-                    }
-                } catch {
-                    return fallback;
-                }
-            }
-            return trimmed || fallback;
-        }
-        return fallback;
-    }
-
     async createPartialCopy(options: PartialCopyOptions): Promise<{
         issueId: string;
         fileBuffer: Buffer;
@@ -65,7 +44,8 @@ export class PartialReportService {
                     { id: options.reportId },
                     { auditCode: options.reportId }
                 ]
-            }
+            },
+            include: EKIBIYLE,
         });
 
         const auditFindings = audit
@@ -177,10 +157,11 @@ export class PartialReportService {
             });
         }
 
+        const ekip = audit ? ekipGorunumu(audit) : null;
         const signatories = {
-            preparerName: this.parseTeamNames(audit?.team, options.requestedBy || 'Müfettiş'),
+            preparerName: ekip?.team.map(u => u.name).join(', ') || options.requestedBy || 'Müfettiş',
             preparerTitle: 'Müfettiş',
-            supervisorName: audit?.supervisor || 'Gözetim Sorumlusu',
+            supervisorName: ekip?.supervisor || 'Gözetim Sorumlusu',
             supervisorTitle: 'Gözetim Sorumlusu',
             headName: headOfAudit?.displayName || 'Teftiş Kurulu Başkanı',
             headTitle: headOfAudit?.title || ORG.headTitle

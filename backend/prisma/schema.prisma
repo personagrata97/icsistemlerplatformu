@@ -334,7 +334,7 @@ model Audit {
   progress            Int                       @default(0)
   startDate           String
   endDate             String?
-  team                String?
+  team                String?                   // Yalnızca kullanıcısı olmayan eski ekip adları; ekip AuditTeamMember tablosundadır
   supervisor          String?
   supervisorId        String?
   auditCode           String?
@@ -364,6 +364,7 @@ model Audit {
   deletionReason      String?
   previousStatus      String?
   deletionRequestedById String?
+  reviewedById        String?                   // Gözden geçirmeyi bitirip müdür onayına gönderen
   isConfidential      Boolean                   @default(false) // KVKK: Gizli soruşturma/denetim
   confidentialityNote String?                                    // Gizlilik gerekçesi
   linkedEthicsReports EthicsReport[]            @relation("AuditToEthics")
@@ -522,12 +523,13 @@ model AuditTeamMember {
   audit          Audit    @relation(fields: [auditId], references: [id], onDelete: Cascade)
   userId         String
   user           User     @relation("TeamMemberUser", fields: [userId], references: [id])
-  rol            String
+  rol            String   // EKIP_BASKANI, EKIP_UYESI, GOZETIM
   atanmaTarihi   DateTime @default(now())
   planlananGun   Int      @default(0)
   gerceklesenGun Int      @default(0)
   aktif          Boolean  @default(true)
 
+  @@unique([auditId, userId])
   @@index([auditId])
   @@index([userId])
   @@map("audit_team_member")

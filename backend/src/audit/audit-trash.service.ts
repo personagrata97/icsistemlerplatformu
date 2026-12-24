@@ -1,8 +1,11 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { DENETIM } from './denetim-durumu';
+import { SONUCLANMIS } from './finding-workflow';
 import { bulguKanitlariniSil, kanitDosyalariniSil } from './finding-cleanup';
 
 @Injectable()
@@ -90,15 +93,23 @@ export class AuditTrashService {
         return result;
     }
 
+    /** Tamamlanmış ya da sonuçlanmış bulgusu olan denetim, silinen kayıtlar boşaltılsa da korunur. */
+    private kaliciSilinebilir(): Prisma.AuditWhereInput {
+        return {
+            status: { not: DENETIM.TAMAMLANDI },
+            OR: [{ previousStatus: null }, { previousStatus: { not: DENETIM.TAMAMLANDI } }],
+            findings: { none: { OR: [{ status: { in: SONUCLANMIS } }, { previousStatus: { in: SONUCLANMIS } }] } },
+        };
+    }
+
     async permanentDeleteAudit(id: string, user: any) {
         const audit = await this.prisma.audit.findUnique({ where: { id } });
         if (!audit) throw new NotFoundException('Denetim kaydı bulunamadı.');
         if (!audit.isDeleted) {
             throw new BadRequestException('Yalnızca çöp kutusuna taşınmış (isDeleted=true) denetimler kalıcı olarak silinebilir.');
         }
-        if (['Tamamlandı', 'Raporlandı', 'Mühürlendi', 'Kapatıldı'].includes(audit.previousStatus || audit.status || '')) {
-            throw new ForbiddenException('Mühürlenmiş veya tamamlanmış denetim kayıtları mevzuat gereği kalıcı olarak silinemez.');
-        }
+        const korunan = await this.prisma.audit.count({ where: { id, AND: [this.kaliciSilinebilir()] } }) === 0;
+        if (korunan) throw new ForbiddenException('Tamamlanmış ya da sonuçlanmış bulgusu olan denetim kalıcı olarak silinemez.');
         const userName = user?.displayName || user?.username || 'Sistem';
 
         await this.auditLogService.createLog({
@@ -124,8 +135,8 @@ export class AuditTrashService {
         if (!finding.isDeleted) {
             throw new BadRequestException('Yalnızca çöp kutusuna taşınmış (isDeleted=true) bulgular kalıcı olarak silinebilir.');
         }
-        if (['Tamamlandı', 'Kapalı', 'Kapatıldı', 'Mühürlendi', 'Raporlandı'].includes(finding.previousStatus || finding.status || '')) {
-            throw new ForbiddenException('Kapatılmış veya mühürlenmiş bulgu kayıtları mevzuat gereği kalıcı olarak silinemez.');
+        if (SONUCLANMIS.includes(finding.previousStatus || finding.status)) {
+            throw new ForbiddenException('Sonuçlanmış bulgu kalıcı olarak silinemez.');
         }
         const userName = user?.displayName || user?.username || 'Sistem';
 
@@ -152,15 +163,13 @@ export class AuditTrashService {
 
     async emptyTrash(user: any) {
         const userName = user?.displayName || user?.username || user?.id || 'Sistem';
-        const sealedAuditStatuses = ['Tamamlandı', 'Raporlandı', 'Mühürlendi', 'Kapatıldı'];
-        const sealedFindingStatuses = ['Tamamlandı', 'Kapalı', 'Kapatıldı', 'Mühürlendi', 'Raporlandı'];
 
         const deletableFindings = await this.prisma.finding.findMany({
-            where: { isDeleted: true, status: { notIn: sealedFindingStatuses } },
+            where: { isDeleted: true, status: { notIn: SONUCLANMIS }, OR: [{ previousStatus: null }, { previousStatus: { notIn: SONUCLANMIS } }] },
             select: { id: true }
         });
         const deletableAudits = await this.prisma.audit.findMany({
-            where: { isDeleted: true, status: { notIn: sealedAuditStatuses } },
+            where: { isDeleted: true, AND: [this.kaliciSilinebilir()] },
             select: { id: true }
         });
 

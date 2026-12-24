@@ -1,353 +1,158 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Users, Plus, Calendar, Clock, AlertCircle } from 'lucide-react';
+import { Users, Plus } from 'lucide-react';
+import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import PersonCell from '@/components/ui/PersonCell';
 import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
-import StatCard from '@/components/ui/StatCard';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import TableActions from '@/components/ui/TableActions';
 import DataTable, { Column } from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import { auditApi } from '@/lib/audit-api';
+import StaffSelect from '@/components/audit/StaffSelect';
+import useCakismaOnayi from '@/hooks/useCakismaOnayi';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/Toast';
+import { auditApi } from '@/lib/audit-api';
+import { getUserErrorMessage } from '@/lib/error-utils';
+
+export interface EkipUyesi {
+    id: string;
+    userId: string;
+    rol: string;
+    planlananGun: number;
+    gerceklesenGun: number;
+    atanmaTarihi: string;
+    user: { displayName: string | null; title: string | null };
+}
 
 interface AuditTeamTabProps {
     auditId: string;
-    teamMembers: any[];
-    allStaff: any[];
-    onRefresh: () => void;
-    canManageTeam?: boolean;
+    uyeler: EkipUyesi[];
+    onDegisti: () => void;
+    duzenlenebilir: boolean;
 }
 
-const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
-    auditId,
-    teamMembers = [],
-    allStaff = [],
-    onRefresh,
-    canManageTeam = true
-}) => {
+const ROLLER = [
+    { value: 'EKIP_BASKANI', label: 'Ekip Başkanı', renk: 'primary' },
+    { value: 'EKIP_UYESI', label: 'Ekip Üyesi', renk: 'gray' },
+    { value: 'GOZETIM', label: 'Gözetim Sorumlusu', renk: 'success' },
+] as const;
+const rolu = (rol: string) => ROLLER.find(r => r.value === rol) ?? ROLLER[1];
+const BOS = { userId: '', rol: 'EKIP_UYESI', planlananGun: '', gerceklesenGun: '' };
+
+export default function AuditTeamTab({ auditId, uyeler, onDegisti, duzenlenebilir }: AuditTeamTabProps) {
     const { showToast } = useToast();
-    const [showAddModal, setShowAddModal] = useState(false);
-    const [selectedUserId, setSelectedUserId] = useState('');
-    const [selectedRole, setSelectedRole] = useState('EKIP_UYESI');
-    const [plannedDays, setPlannedDays] = useState(5);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const { user } = useAuth();
+    const cakisma = useCakismaOnayi();
+    /** null: pencere kapalı, 'yeni': ekleme, kayıt: düzenleme */
+    const [acik, setAcik] = useState<'yeni' | EkipUyesi | null>(null);
+    const [form, setForm] = useState(BOS);
+    const [cikarilacak, setCikarilacak] = useState<EkipUyesi | null>(null);
+    const [bekliyor, setBekliyor] = useState(false);
+    const duzenlenen = acik && acik !== 'yeni' ? acik : null;
+    const dolu = (rol: string) => uyeler.some(u => u.rol === rol && u.id !== duzenlenen?.id);
+    const planlanan = uyeler.reduce((t, u) => t + u.planlananGun, 0);
+    const gerceklesen = uyeler.reduce((t, u) => t + u.gerceklesenGun, 0);
 
-    // Edit Member State
-    const [editingMember, setEditingMember] = useState<any | null>(null);
-    const [editRole, setEditRole] = useState('');
-    const [editPlannedDays, setEditPlannedDays] = useState(0);
-    const [editActualDays, setEditActualDays] = useState(0);
-    const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
+    const ac = (uye?: EkipUyesi) => {
+        setForm(uye ? { userId: uye.userId, rol: uye.rol, planlananGun: String(uye.planlananGun), gerceklesenGun: String(uye.gerceklesenGun) } : BOS);
+        setAcik(uye ?? 'yeni');
+    };
 
-    const activeMembers = teamMembers.filter((m: any) => m.aktif !== false);
-    const totalPlanned = activeMembers.reduce((acc: number, m: any) => acc + (m.planlananGun || 0), 0);
-    const totalActual = activeMembers.reduce((acc: number, m: any) => acc + (m.gerceklesenGun || 0), 0);
-
-    const handleAddMember = async () => {
-        if (!selectedUserId) {
-            showToast('Lütfen bir personel seçiniz', 'warning');
-            return;
-        }
-        setIsSubmitting(true);
-        setErrorMsg(null);
+    const yap = async (is: () => Promise<unknown>, mesaj: string) => {
+        setBekliyor(true);
         try {
-            await auditApi.assignTeamMember(auditId, {
-                userId: selectedUserId,
-                rol: selectedRole,
-                planlananGun: Number(plannedDays) || 0
-            });
-            showToast('Ekip üyesi başarıyla atandı', 'success');
-            setShowAddModal(false);
-            setSelectedUserId('');
-            onRefresh();
-        } catch (err: any) {
-            console.error(err);
-            const msg = err.message || 'Ekip üyesi eklenirken hata oluştu.';
-            setErrorMsg(msg);
-            showToast(msg, 'error');
+            if (!(await is())) return;
+            showToast(mesaj, 'success');
+            setAcik(null);
+            setCikarilacak(null);
+            onDegisti();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Ekip değiştirilemedi.'), 'error');
         } finally {
-            setIsSubmitting(false);
+            setBekliyor(false);
         }
     };
 
-    const handleUpdateMember = async () => {
-        if (!editingMember) return;
-        setIsSubmitting(true);
-        try {
-            await auditApi.updateTeamMemberRole(auditId, editingMember.id, {
-                rol: editRole,
-                planlananGun: Number(editPlannedDays),
-                gerceklesenGun: Number(editActualDays)
-            });
-            showToast('Ekip üyesi güncellendi', 'success');
-            setEditingMember(null);
-            onRefresh();
-        } catch (err: any) {
-            console.error(err);
-            showToast(err.message || 'Güncelleme yapılamadı', 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
+    const kaydet = () => (duzenlenen
+        ? yap(() => auditApi.updateTeamMemberRole(auditId, duzenlenen.id, {
+            rol: form.rol, planlananGun: Number(form.planlananGun) || 0, gerceklesenGun: Number(form.gerceklesenGun) || 0,
+        }), 'Ekip üyesi güncellendi.')
+        : yap(() => cakisma.calistir(kabul => auditApi.assignTeamMember(auditId, {
+            userId: form.userId, rol: form.rol, planlananGun: Number(form.planlananGun) || 0, allowCapacityOverlap: kabul.allowCapacityOverlap,
+        })), 'Ekip üyesi eklendi.'));
 
-    const handleRemoveMember = (memberId: string, name: string) => {
-        setRemoveTarget({ id: memberId, name: name || 'Personel' });
-    };
-
-    const confirmRemoveMember = async () => {
-        if (!removeTarget) return;
-        try {
-            await auditApi.removeTeamMember(auditId, removeTarget.id);
-            showToast('Ekip üyesi ekipten çıkarıldı', 'info');
-            setRemoveTarget(null);
-            onRefresh();
-        } catch (err: any) {
-            showToast(err.message || 'Ekip üyesi çıkarıadı', 'error');
-        }
-    };
-
-    const getRoleBadge = (rol: string) => {
-        switch (rol) {
-            case 'EKIP_BASKANI':
-                return <span className="bg-purple-100 text-purple-800 border border-purple-200 px-2.5 py-0.5 rounded-full text-xs font-bold">Ekip Başkanı</span>;
-            case 'GOZETIM':
-                return <span className="bg-emerald-100 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-semibold">Gözetim Sorumlusu</span>;
-            default:
-                return <span className="bg-blue-100 text-blue-800 border border-blue-200 px-2.5 py-0.5 rounded-full text-xs font-medium">Ekip Üyesi</span>;
-        }
-    };
+    const sutunlar: Column<EkipUyesi>[] = [
+        { key: 'user', header: 'Ad Soyad', align: 'left', render: u => <PersonCell name={u.user.displayName || 'Kullanıcı'} title={u.user.title || undefined} className="!w-auto" /> },
+        { key: 'rol', header: 'Ekip Rolü', sortable: true, render: u => <Badge variant={rolu(u.rol).renk} size="sm">{rolu(u.rol).label}</Badge> },
+        { key: 'planlananGun', header: 'Planlanan Gün', type: 'number', align: 'center', sortable: true },
+        { key: 'gerceklesenGun', header: 'Gerçekleşen Gün', type: 'number', align: 'center', sortable: true },
+        { key: 'atanmaTarihi', header: 'Görevlendirme', type: 'date', sortable: true },
+        ...(duzenlenebilir ? [{
+            key: 'actions', header: 'İşlemler', align: 'center' as const, width: '110px',
+            render: (u: EkipUyesi) => (
+                <TableActions
+                    items={[
+                        { islem: 'duzenle', onClick: () => ac(u) },
+                        { islem: 'cikar', onClick: () => setCikarilacak(u) },
+                    ]}
+                />
+            ),
+        }] : []),
+    ];
 
     return (
-        <div className="space-y-5">
-            {/* Workload Summary Cards (Merkezi StatCard) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <StatCard
-                    title="Ekip Büyüklüğü"
-                    value={`${activeMembers.length} Personel`}
-                    icon={Users}
-                    color="blue"
-                    valueClassName="text-base font-bold text-slate-800 tracking-tight"
-                />
-                <StatCard
-                    title="Planlanan Toplam Gün"
-                    value={`${totalPlanned} Adam/Gün`}
-                    icon={Calendar}
-                    color="amber"
-                    valueClassName="text-base font-bold text-slate-800 tracking-tight"
-                />
-                <StatCard
-                    title="Gerçekleşen Gün"
-                    value={`${totalActual} Adam/Gün`}
-                    icon={Clock}
-                    color="emerald"
-                    valueClassName="text-base font-bold text-slate-800 tracking-tight"
-                />
-            </div>
-
-            {/* Centralized DataTable with built-in SectionHeader */}
+        <>
             <DataTable
-                title="Atanmış Denetim Ekibi Üyeleri"
-                description="Denetimde görevlendirilen müfettişler, roller ve planlanan/gerçekleşen eforlar"
+                title="Denetim Ekibi"
+                description={uyeler.length ? `${uyeler.length} kişi, ${planlanan} gün planlandı, ${gerceklesen} gün gerçekleşti` : 'Denetimde görevli kişiler ve gün sayıları'}
                 icon={Users}
-                rightElement={
-                    canManageTeam ? (
-                        <Button size="sm" onClick={() => { setErrorMsg(null); setShowAddModal(true); }} leftIcon={<Plus size={15} />}>
-                            Ekip Üyesi Ekle
-                        </Button>
-                    ) : undefined
-                }
+                rightElement={duzenlenebilir ? <Button size="sm" onClick={() => ac()} leftIcon={<Plus size={16} />}>Ekip Üyesi Ekle</Button> : undefined}
                 rowKey="id"
-                data={activeMembers}
+                data={uyeler}
                 paginated={false}
-                emptyTitle="Ekip Üyesi Bulunamadı"
-                emptyDescription="Henüz bu denetime ekip üyesi atanmamıştır."
-                columns={[
-                        {
-                            key: 'personel',
-                            header: 'Personel',
-                            sortable: true,
-                            render: (member: any) => (
-                                <PersonCell
-                                    name={member.user?.displayName || member.name || 'Personel'}
-                                    className="!w-auto"
-                                />
-                            )
-                        },
-                        {
-                            key: 'rol',
-                            header: 'Ekip Rolü',
-                            sortable: true,
-                            render: (member: any) => getRoleBadge(member.rol)
-                        },
-                        {
-                            key: 'planlananGun',
-                            header: 'Planlanan (Gün)',
-                            align: 'center',
-                            sortable: true,
-                            render: (member: any) => (
-                                <span className="font-semibold text-slate-700">{member.planlananGun || 0} Gün</span>
-                            )
-                        },
-                        {
-                            key: 'gerceklesenGun',
-                            header: 'Gerçekleşen (Gün)',
-                            align: 'center',
-                            sortable: true,
-                            render: (member: any) => (
-                                <span className="font-semibold text-slate-700">{member.gerceklesenGun || 0} Gün</span>
-                            )
-                        },
-                        {
-                            key: 'atanmaTarihi',
-                            header: 'Atanma Tarihi',
-                            align: 'center',
-                            sortable: true,
-                            render: (member: any) => (
-                                member.atanmaTarihi ? <DateDisplay date={member.atanmaTarihi} /> : <span className="text-slate-400">-</span>
-                            )
-                        },
-                        ...(canManageTeam ? [{
-                            key: 'actions',
-                            header: 'İşlemler',
-                            align: 'right' as const,
-                            width: '90px',
-                            render: (member: any) => (
-                                <div className="flex justify-end">
-                                    <TableActions
-                                        variant="ghost"
-                                        items={[
-                                            {
-                                                islem: 'duzenle',
-                                                onClick: () => {
-                                                    setEditingMember(member);
-                                                    setEditRole(member.rol);
-                                                    setEditPlannedDays(member.planlananGun || 0);
-                                                    setEditActualDays(member.gerceklesenGun || 0);
-                                                }
-                                            },
-                                            {
-                                                islem: 'cikar',
-                                                onClick: () => handleRemoveMember(member.id, member.user?.displayName || member.name)
-                                            }
-                                        ]}
-                                    />
-                                </div>
-                            )
-                        }] : [])
-                    ] as Column<any>[]}
-                />
+                emptyIcon={Users}
+                emptyTitle="Ekip Belirlenmedi"
+                emptyDescription="Bu denetimde görevlendirilen kimse yok."
+                columns={sutunlar}
+            />
 
-            {/* Add Member Modal (Merkezi Modal) */}
             <Modal
-                isOpen={showAddModal}
-                onClose={() => setShowAddModal(false)}
-                title="Ekip Üyesi Ekle"
-                size="md"
-                footer={<ModalFooter onCancel={() => setShowAddModal(false)} onSubmit={handleAddMember} submitText="Ekibe Ekle" loading={isSubmitting} />}
+                isOpen={!!acik} onClose={() => setAcik(null)} size="md" isBusy={bekliyor}
+                title={duzenlenen ? 'Ekip Üyesini Düzenle' : 'Ekip Üyesi Ekle'} altBaslik={duzenlenen?.user.displayName}
+                footer={<ModalFooter onCancel={() => setAcik(null)} onSubmit={kaydet} submitText={duzenlenen ? 'Kaydet' : 'Ekle'} loading={bekliyor} disabled={!form.userId} />}
             >
                 <div className="space-y-4">
-                    {errorMsg && (
-                        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-800 text-xs flex items-start gap-2">
-                            <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                            <span>{errorMsg}</span>
-                        </div>
+                    {!duzenlenen && (
+                        <StaffSelect
+                            label="Kişi" required value={form.userId} excludeIds={uyeler.map(u => u.userId)} placeholder="Kişi seçin"
+                            onChange={v => setForm(f => ({ ...f, userId: v as string }))}
+                        />
                     )}
-
-                    <div>
-                        <CustomSelect label="Personel Seçiniz"
-                            value={selectedUserId}
-                            onChange={(val) => setSelectedUserId(val as string)}
-                            options={allStaff.map(s => ({
-                                value: s.id,
-                                label: `${s.name || s.displayName} (${s.role || s.title || 'Müfettiş'})`
-                            }))}
-                            placeholder="Personel ara / seç..."
-                        />
+                    <CustomSelect
+                        label="Ekip Rolü" value={form.rol} onChange={v => setForm(f => ({ ...f, rol: v as string }))}
+                        disabled={duzenlenen?.rol === 'GOZETIM' || (!!duzenlenen && duzenlenen.userId === user?.id)}
+                        options={ROLLER.map(r => ({ value: r.value, label: r.label, ...(r.value !== 'EKIP_UYESI' && dolu(r.value) ? { disabled: true, subtitle: 'Bu görevde başka biri var' } : {}) }))}
+                    />
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormInput label="Planlanan Gün" type="number" min={0} value={form.planlananGun} onChange={e => setForm(f => ({ ...f, planlananGun: e.target.value }))} />
+                        {duzenlenen && <FormInput label="Gerçekleşen Gün" type="number" min={0} value={form.gerceklesenGun} onChange={e => setForm(f => ({ ...f, gerceklesenGun: e.target.value }))} />}
                     </div>
-
-                    <div>
-                        <CustomSelect label="Ekip Rolü"
-                            value={selectedRole}
-                            onChange={(val) => setSelectedRole(val as string)}
-                            options={[
-                                { value: 'EKIP_BASKANI', label: 'Ekip Başkanı (Tek kişi olabilir)' },
-                                { value: 'EKIP_UYESI', label: 'Ekip Üyesi' },
-                                { value: 'GOZETIM', label: 'Gözetim Sorumlusu' }
-                            ]}
-                        />
-                    </div>
-
-                    <div>
-                        <FormInput label="Planlanan İş Günü"
-                            type="number"
-                            min={0}
-                            value={plannedDays}
-                            onChange={e => setPlannedDays(Number(e.target.value))}
-                        />
-                    </div>
-                </div>
-            </Modal>
-
-            {/* Edit Member Modal (Merkezi Modal) */}
-            <Modal
-                isOpen={!!editingMember}
-                onClose={() => setEditingMember(null)}
-                title="Ekip Üyesini Düzenle"
-                altBaslik={editingMember?.user?.displayName || editingMember?.name}
-                size="md"
-                footer={<ModalFooter onCancel={() => setEditingMember(null)} onSubmit={handleUpdateMember} submitText="Kaydet" disabled={isSubmitting} />}
-            >
-                <div className="space-y-4">
-                    <div>
-                        <CustomSelect label="Ekip Rolü"
-                            value={editRole}
-                            onChange={(val) => setEditRole(val as string)}
-                            options={[
-                                { value: 'EKIP_BASKANI', label: 'Ekip Başkanı' },
-                                { value: 'EKIP_UYESI', label: 'Ekip Üyesi' },
-                                { value: 'GOZETIM', label: 'Gözetim Sorumlusu' }
-                            ]}
-                        />
-                    </div>
-
-                    <div>
-                        <FormInput label="Planlanan Adam/Gün"
-                            type="number"
-                            min={0}
-                            value={editPlannedDays}
-                            onChange={e => setEditPlannedDays(Number(e.target.value))}
-                        />
-                    </div>
-
-                    <div>
-                        <FormInput label="Gerçekleşen Adam/Gün"
-                            type="number"
-                            min={0}
-                            value={editActualDays}
-                            onChange={e => setEditActualDays(Number(e.target.value))}
-                        />
-                    </div>
+                    {!duzenlenen && <p className="text-xs text-slate-500">Eklenen kişiye bildirim gider ve bu denetim için bağımsızlık beyanı istenir.</p>}
                 </div>
             </Modal>
 
             <ConfirmModal
-                isOpen={!!removeTarget}
-                onClose={() => setRemoveTarget(null)}
-                onConfirm={confirmRemoveMember}
-                title="Ekip Üyesini Çıkar"
-                message={`${removeTarget?.name || 'Seçili'} isimli personeli denetim ekibinden çıkarmak istediğinize emin misiniz?`}
-                confirmText="Ekipten Çıkar"
-                variant="danger"
+                isOpen={!!cikarilacak} onClose={() => setCikarilacak(null)} isLoading={bekliyor}
+                onConfirm={() => cikarilacak && yap(() => auditApi.removeTeamMember(auditId, cikarilacak.id), 'Ekip üyesi çıkarıldı.')}
+                title="Ekipten Çıkar" confirmText="Çıkar" variant="danger"
+                message={`${cikarilacak?.user.displayName ?? ''} denetim ekibinden çıkarılacak ve bu denetime erişimi kapanacak.`}
             />
-        </div>
+            {cakisma.pencere}
+        </>
     );
-};
-
-export default AuditTeamTab;
+}

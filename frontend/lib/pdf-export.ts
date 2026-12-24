@@ -1,7 +1,7 @@
+import { DENETIM } from './denetim-durumu';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { formatDate } from './audit-utils';
-import { ORG } from './org-config';
 import {
     PDF_COLORS,
     applyPdfTemplate,
@@ -13,6 +13,12 @@ import {
     registerCorporateArialFont,
 } from './pdf-theme';
 
+/** Denetim sayfasından indirilen belge, denetimin aşamasına göre değişir. */
+export const denetimBelgesiAdi = (durum: string): string => {
+    if (durum === DENETIM.TASLAK || durum === DENETIM.PLANLANDI) return 'Denetim Bildirimi';
+    return durum === DENETIM.SAHADA || durum === DENETIM.INCELEMEDE ? 'Denetim Çalışma Planı' : 'Denetim Raporu';
+};
+
 export const exportAuditToPdf = async (auditData: any, findings: any[]) => {
     try {
         const doc = new jsPDF('p', 'pt', 'a4');
@@ -20,15 +26,7 @@ export const exportAuditToPdf = async (auditData: any, findings: any[]) => {
         const H = doc.internal.pageSize.getHeight();
         const marginX = 36;
 
-        let reportTitle = 'Denetim Raporu';
-
-        if (auditData.status === 'Taslak' || auditData.status === 'Planlandı') {
-            reportTitle = 'Denetim Bildirimi';
-        } else if (auditData.status === 'Devam Ediyor' || auditData.status === 'Gözden Geçirme') {
-            reportTitle = 'Denetim Çalışma Planı';
-        } else {
-            reportTitle = 'Denetim Raporu';
-        }
+        const reportTitle = denetimBelgesiAdi(auditData.status);
 
         // === PAGE 1: COVER (MERKEZİ SADE KURUMSAL KAPAK) ===
         drawPdfCoverPage(doc, {

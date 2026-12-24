@@ -2033,18 +2033,7 @@ function AuditUniversePageContent() {
             {/* Denetim Oluşturma Modalı */}
             {isCreateAuditModalOpen && (
                 <CreateAuditModal
-                    isOpen={isCreateAuditModalOpen}
-                    onClose={() => setIsCreateAuditModalOpen(false)}
-                    onSuccess={() => {
-                        setIsCreateAuditModalOpen(false);
-                        loadData();
-                        showToast('Denetim başarıyla planlandı', 'success');
-                    }}
-                    staffList={staffList}
-                    initialData={{
-                        // Birim ismini initialData'ya veriyoruz - CreateAuditModal bunu departman seçimi olarak dolduracak
-                        department: selectedUnitForAudit?.name || ''
-                    }}
+                    isOpen onClose={() => setIsCreateAuditModalOpen(false)} onSuccess={loadData} birimId={selectedUnitForAudit?.id}
                 />
             )}
 

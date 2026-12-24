@@ -1,641 +1,260 @@
-import React, { useState, useEffect } from 'react';
-import { Calendar, FileText, Target, Users, Sparkles } from 'lucide-react';
-import { auditApi, AuditStaff } from '@/lib/audit-api';
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Calendar, FileText, Target } from 'lucide-react';
+import { auditApi, type DenetimAkisi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
+import Alert from '@/components/ui/Alert';
+import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
+import DatePicker from '@/components/ui/DatePicker';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import StaffSelect from '@/components/audit/StaffSelect';
-import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import DatePicker from '@/components/ui/DatePicker';
-import SectionCard from '@/components/ui/SectionCard';
-import { calculateDynamicSkills, formatDate } from '@/lib/audit-utils';
+import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import StaffSelect from '@/components/audit/StaffSelect';
+import useCakismaOnayi from '@/hooks/useCakismaOnayi';
+import { formatDate } from '@/lib/audit-utils';
+import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
+import { getUserErrorMessage } from '@/lib/error-utils';
+
+type Sekme = 'genel' | 'kapsam' | 'takvim';
 
 interface CreateAuditModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onSuccess: (data?: any) => void;
-    staffList: AuditStaff[];
-    initialData?: any;
-    isEditMode?: boolean;
+    onSuccess: () => void;
+    /** Verilirse düzenleme */
+    denetim?: any;
+    /** Düzenlemede hangi bölümlerin değişebileceği; sunucu belirler */
+    izin?: Pick<DenetimAkisi, 'planDuzenlenebilir' | 'ekipDuzenlenebilir'>;
+    /** Yeni denetimde seçili gelen birim */
+    birimId?: string;
 }
 
-export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList, initialData, isEditMode = false }: CreateAuditModalProps) {
+const RISKLER = ['Düşük', 'Orta', 'Yüksek', 'Kritik'];
+const gun = (t: Date) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+const donemOku = (metin?: string | null) => {
+    const m = metin?.match(/(\d{2})\.(\d{2})\.(\d{4})\s*[-–]\s*(\d{2})\.(\d{2})\.(\d{4})/);
+    return m ? { ilk: `${m[3]}-${m[2]}-${m[1]}`, son: `${m[6]}-${m[5]}-${m[4]}` } : { ilk: '', son: '' };
+};
+
+const baslangic = (denetim: any, birimId?: string) => {
+    const bugun = new Date();
+    const donem = denetim ? donemOku(denetim.period) : { ilk: `${bugun.getFullYear()}-01-01`, son: gun(bugun) };
+    return {
+        auditCode: denetim?.auditCode ?? '', title: denetim?.title ?? '', type: denetim?.type ?? 'Süreç Denetimi',
+        auditableUnitId: denetim?.auditableUnitId ?? birimId ?? '', processId: denetim?.processId ?? '', riskLevel: denetim?.riskLevel ?? 'Orta',
+        donemIlk: donem.ilk, donemSon: donem.son,
+        objective: denetim?.objective ?? '', scope: denetim?.scope ?? '', methodology: denetim?.methodology ?? '', criteria: denetim?.criteria ?? '',
+        plannedStartDate: denetim?.plannedStartDate?.slice(0, 10) ?? '', plannedEndDate: denetim?.plannedEndDate?.slice(0, 10) ?? '',
+        supervisorId: denetim?.supervisorId ?? '', auditors: (denetim?.team ?? []).map((u: any) => u.id).filter(Boolean) as string[],
+    };
+};
+
+export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, izin, birimId }: CreateAuditModalProps) {
     const { showToast } = useToast();
-    const [activeTab, setActiveTab] = useState('general');
-    const [loading, setLoading] = useState(false);
-    const [selectedParentDept, setSelectedParentDept] = useState<string>('');
-    const [units, setUnits] = useState<any[]>([]);
-    const [processes, setProcesses] = useState<any[]>([]);
-    const [loadingProcesses, setLoadingProcesses] = useState(false);
-    const [hasSubUnits, setHasSubUnits] = useState(true);
+    const router = useRouter();
+    const cakisma = useCakismaOnayi();
+    const [sekme, setSekme] = useState<Sekme>('genel');
+    const [form, setForm] = useState(() => baslangic(denetim, birimId));
+    const [birimler, setBirimler] = useState<Array<{ id: string; name: string; type?: string }> | null>(null);
+    const [surecler, setSurecler] = useState<Array<{ id: string; name: string }>>([]);
+    const [eksikler, setEksikler] = useState<string[]>([]);
+    const [bekleyen, setBekleyen] = useState<'taslak' | 'kayit' | null>(null);
+    const duzenleme = !!denetim;
+    const planAcik = !duzenleme || !!izin?.planDuzenlenebilir;
+    const ekipAcik = !duzenleme || !!izin?.ekipDuzenlenebilir;
 
+    const yaz = (degisen: Partial<typeof form>) => { setForm(f => ({ ...f, ...degisen })); setEksikler([]); };
 
-    const parsePeriodRange = (periodStr?: string): { start: string; end: string } => {
-        if (!periodStr) return { start: '', end: '' };
-        const m = periodStr.match(/(\d{2})\.(\d{2})\.(\d{4})\s*[-–]\s*(\d{2})\.(\d{2})\.(\d{4})/);
-        if (!m) return { start: '', end: '' };
-        return { start: `${m[3]}-${m[2]}-${m[1]}`, end: `${m[6]}-${m[5]}-${m[4]}` };
+    useEffect(() => {
+        if (!isOpen) return;
+        setForm(baslangic(denetim, birimId));
+        setSekme('genel');
+        setEksikler([]);
+        auditApi.getAuditableUnits()
+            .then((d: any) => setBirimler(Array.isArray(d) ? d : d?.items ?? []))
+            .catch(e => { setBirimler([]); showToast(getUserErrorMessage(e, 'Birimler okunamadı.'), 'error'); });
+    }, [isOpen, denetim, birimId, showToast]);
+
+    const surecDenetimi = form.type === 'Süreç Denetimi';
+    useEffect(() => {
+        setSurecler([]);
+        if (!isOpen || !surecDenetimi || !form.auditableUnitId) return;
+        let guncel = true;
+        auditApi.getProcesses(form.auditableUnitId)
+            .then((d: any) => { if (guncel) setSurecler(Array.isArray(d) ? d : d?.items ?? []); })
+            .catch(e => showToast(getUserErrorMessage(e, 'Süreçler okunamadı.'), 'error'));
+        return () => { guncel = false; };
+    }, [isOpen, surecDenetimi, form.auditableUnitId, showToast]);
+
+    const birim = birimler?.find(b => b.id === form.auditableUnitId);
+    const eksikleriBul = (taslak: boolean): Array<[Sekme, string]> => {
+        const liste: Array<[Sekme, string | false]> = [
+            ['genel', !form.title.trim() && 'Denetim başlığı'],
+            ['genel', !form.auditableUnitId && !denetim?.department && 'Denetlenecek birim'],
+            ['genel', !!form.donemIlk !== !!form.donemSon && 'Denetim döneminin iki tarihi'],
+            ['genel', form.donemIlk > form.donemSon && 'Bitişi başlangıcından sonra olan bir denetim dönemi'],
+            ['takvim', !!form.plannedEndDate && form.plannedStartDate > form.plannedEndDate && 'Başlangıcından sonra olan bir planlanan bitiş tarihi'],
+            ...(taslak || denetim?.status === 'Taslak' ? [] : [
+                ['takvim', !form.plannedStartDate && 'Planlanan başlangıç'],
+                ['takvim', !form.plannedEndDate && 'Planlanan bitiş'],
+                ['takvim', !form.auditors.length && 'En az bir müfettiş'],
+            ] as Array<[Sekme, string | false]>),
+        ];
+        return liste.filter((x): x is [Sekme, string] => !!x[1]);
     };
 
-    const formatIsoToTr = (iso?: string): string => {
-        if (!iso) return '';
-        const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
-        return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
-    };
-
-    const [periodStart, setPeriodStart] = useState('');
-    const [periodEnd, setPeriodEnd] = useState('');
-
-    const [formData, setFormData] = useState({
-        code: '',
-        title: '',
-        type: 'Süreç Denetimi',
-        status: 'Planlandı',
-        period: '',
-        // Scope & Objectives
-        objective: '',
-        scope: '',
-        methodology: '',
-        criteria: '',
-        riskLevel: 'Orta',
-        plannedStartDate: '',
-        plannedEndDate: '',
-        supervisor: '',
-        auditors: [] as string[],
-        department: '',
-        processId: ''
-    });
-
-    // Reset or Populate form
-    useEffect(() => {
-        if (isOpen) {
-            if (isEditMode && initialData) {
-                // Determine supervisor and auditors from team array if exists
-                let supervisorId = initialData.supervisor || '';
-                let auditorIds = Array.isArray(initialData.auditors) ? initialData.auditors : [];
-
-                if (initialData.team) {
-                    let teamMembers: any[] = [];
-                    try {
-                        teamMembers = typeof initialData.team === 'string'
-                            ? JSON.parse(initialData.team)
-                            : initialData.team;
-                    } catch { teamMembers = []; }
-                    
-                    if (Array.isArray(teamMembers)) {
-                        const supervisor = teamMembers.find(m =>
-                            m?.role?.includes('Gözetim') || m?.role?.includes('Gözetmen') || m?.role?.includes('Yönetici')
-                        );
-                        if (supervisor) supervisorId = supervisor.id;
-
-                        const auditors = teamMembers.filter(m => m?.role?.includes('Müfettiş'));
-                        if (auditors.length > 0) auditorIds = auditors.map(m => m.id);
-                    }
-                }
-
-                const parsedPeriod = parsePeriodRange(initialData.period);
-                setPeriodStart(parsedPeriod.start);
-                setPeriodEnd(parsedPeriod.end);
-                setFormData({
-                    code: initialData.auditCode || initialData.code || '',
-                    title: initialData.title || '',
-                    type: initialData.type || 'Süreç Denetimi',
-                    status: initialData.status || 'Planlandı',
-                    period: initialData.period || '',
-                    objective: initialData.objective || '',
-                    scope: initialData.scope || '',
-                    methodology: initialData.methodology || '',
-                    criteria: initialData.criteria || '',
-                    riskLevel: initialData.riskLevel || 'Orta',
-                    plannedStartDate: initialData.plannedStartDate ? new Date(initialData.plannedStartDate).toISOString().split('T')[0] : (initialData.startDate ? new Date(initialData.startDate).toISOString().split('T')[0] : ''),
-                    plannedEndDate: initialData.plannedEndDate ? new Date(initialData.plannedEndDate).toISOString().split('T')[0] : (initialData.endDate ? new Date(initialData.endDate).toISOString().split('T')[0] : ''),
-                    supervisor: supervisorId,
-                    auditors: auditorIds,
-                    department: initialData.department || '',
-                    processId: initialData.processId || ''
-                });
-                // Set parent department for edit mode
-                if (initialData.department) {
-                    setSelectedParentDept(initialData.department);
-                }
-            } else {
-                const todayIso = new Date().toISOString().split('T')[0];
-                const yearStartIso = `${new Date().getFullYear()}-01-01`;
-                setPeriodStart(yearStartIso);
-                setPeriodEnd(todayIso);
-                setFormData({
-                    code: '',
-                    title: '',
-                    type: 'Süreç Denetimi',
-                    status: 'Planlandı',
-                    period: `${formatIsoToTr(yearStartIso)} - ${formatIsoToTr(todayIso)}`,
-                    objective: '',
-                    scope: '',
-                    methodology: '',
-                    criteria: '',
-                    riskLevel: 'Orta',
-                    plannedStartDate: todayIso,
-                    plannedEndDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                    supervisor: '',
-                    auditors: [],
-                    department: '',
-                    processId: ''
-                });
-                setSelectedParentDept('');
-            }
-            setActiveTab('general');
+    const kaydet = async (taslak: boolean) => {
+        const eksik = eksikleriBul(taslak);
+        if (eksik.length) {
+            setEksikler(eksik.map(x => x[1]));
+            setSekme(eksik[0][0]);
+            return;
         }
-    }, [isOpen, initialData, isEditMode]);
-
-    // Fetch units to map department names to IDs
-    useEffect(() => {
-        if (isOpen) {
-            auditApi.getAuditableUnits()
-                .then((d: any) => setUnits(Array.isArray(d) ? d : (d?.items || [])))
-                .catch(console.error);
-        }
-    }, [isOpen]);
-
-    // Check if selected parent department has sub-units
-    useEffect(() => {
-        if (selectedParentDept) {
-            // Simplified logic: treat department as terminal if no hierarchy data provided
-            setHasSubUnits(false);
-            setFormData(prev => ({ ...prev, department: selectedParentDept }));
-        } else {
-            setHasSubUnits(true);
-        }
-    }, [selectedParentDept]);
-
-    // Kaynak Planlama: İzin Kontrolü
-    const leaveWarnings = React.useMemo(() => {
-        if (!formData.plannedStartDate || !formData.plannedEndDate) return [];
-        const warnings: { name: string; dateStr: string; type: string }[] = [];
-        const selectedIds = [...formData.auditors];
-        if (formData.supervisor) selectedIds.push(formData.supervisor);
-
-        const sDate = new Date(formData.plannedStartDate);
-        const eDate = new Date(formData.plannedEndDate);
-
-        selectedIds.forEach(id => {
-            const staff = staffList.find(s => s.id === id);
-            if (staff && staff.leaves) {
-                const overlappingLeaves = staff.leaves.filter((leave: any) => {
-                    if (leave.status === 'İptal Edildi') return false;
-                    const lsDate = new Date(leave.startDate);
-                    const leDate = new Date(leave.endDate);
-                    // Overlap logic: Start A <= End B and End A >= Start B
-                    return sDate <= leDate && eDate >= lsDate;
-                });
-                
-                overlappingLeaves.forEach((leave: any) => {
-                    warnings.push({
-                        name: staff.name,
-                        dateStr: `${formatDate(leave.startDate)} - ${formatDate(leave.endDate)}`,
-                        type: leave.type
-                    });
-                });
-            }
-        });
-        return warnings;
-    }, [formData.auditors, formData.supervisor, formData.plannedStartDate, formData.plannedEndDate, staffList]);
-
-    // Fetch processes when department changes and type is 'Süreç Denetimi'
-    useEffect(() => {
-        const fetchProcesses = async () => {
-            if (formData.type === 'Süreç Denetimi' && formData.department) {
-                setLoadingProcesses(true);
-                try {
-                    // Find unit ID by name
-                    const unit = units.find(u => u.name === formData.department);
-                    // Fallback to searching in HIERARCHY if not in API units yet
-                    if (unit) {
-                        const data = await auditApi.getProcesses(unit.id);
-                        setProcesses(data);
-                    } else {
-                        // Attempt to find any unit that matches the name for demo/safety
-                        const anyUnit = units.find(u => u.name.includes(formData.department));
-                        if (anyUnit) {
-                            const data = await auditApi.getProcesses(anyUnit.id);
-                            setProcesses(data);
-                        } else {
-                            setProcesses([]);
-                        }
-                    }
-                } catch (error) {
-                    console.error('Fetch processes error:', error);
-                    setProcesses([]);
-                } finally {
-                    setLoadingProcesses(false);
-                }
-            } else {
-                setProcesses([]);
-            }
+        const icerik = { objective: form.objective, scope: form.scope, methodology: form.methodology, criteria: form.criteria };
+        const planlama = {
+            title: form.title, riskLevel: form.riskLevel, supervisorId: form.supervisorId || null, auditors: form.auditors,
+            period: form.donemIlk && form.donemSon ? `${formatDate(form.donemIlk)} - ${formatDate(form.donemSon)}` : '',
         };
-
-        fetchProcesses();
-    }, [formData.department, formData.type, units]);
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        setLoading(true);
-
-        const payload: any = { ...formData };
-        
-        // Transform team members into the unified 'team' field
-        const teamArray: any[] = [];
-        
-        if (formData.supervisor) {
-            const staff = staffList.find(s => s.id === formData.supervisor);
-            if (staff) {
-                payload.supervisorId = staff.id;
-                payload.supervisor = staff.name; // Save real name to DB
-
-                teamArray.push({
-                    id: staff.id,
-                    name: staff.name,
-                    title: staff.title || '',
-                    role: 'Gözetim Sorumlusu',
-                    email: staff.email,
-                    phone: staff.phone
-                });
-            } else {
-                payload.supervisorId = formData.supervisor; // Fallback
-            }
-        }
-
-        formData.auditors.forEach(id => {
-            const staff = staffList.find(s => s.id === id);
-            if (staff) {
-                teamArray.push({
-                    id: staff.id,
-                    name: staff.name,
-                    title: staff.title || '',
-                    role: 'Müfettiş',
-                    email: staff.email,
-                    phone: staff.phone
-                });
-            }
-        });
-        payload.team = teamArray;
-        if (periodStart && periodEnd) {
-            payload.period = `${formatIsoToTr(periodStart)} - ${formatIsoToTr(periodEnd)}`;
-        }
-
-        // Backend expects startDate (required)
-        payload.startDate = formData.plannedStartDate || new Date().toISOString();
-        payload.endDate = formData.plannedEndDate || payload.startDate;
-
-        // Ensure planned dates are valid strings, or delete them
-        if (!payload.plannedStartDate || payload.plannedStartDate === 'null' || payload.plannedStartDate === '') {
-            delete payload.plannedStartDate;
-        }
-        if (!payload.plannedEndDate || payload.plannedEndDate === 'null' || payload.plannedEndDate === '') {
-            delete payload.plannedEndDate;
-        }
-
+        const sabit = {
+            auditCode: form.auditCode, type: form.type, processId: surecDenetimi ? form.processId || null : null,
+            ...(form.auditableUnitId ? { auditableUnitId: form.auditableUnitId } : {}),
+            plannedStartDate: form.plannedStartDate || null, plannedEndDate: form.plannedEndDate || null,
+        };
+        setBekleyen(taslak ? 'taslak' : 'kayit');
         try {
-            if (isEditMode && initialData?.id) {
-                await auditApi.updateAudit(initialData.id, payload);
-                showToast('Denetim başarıyla güncellendi', 'success');
-            } else {
-                await auditApi.createAudit(payload);
-                showToast('Denetim başarıyla oluşturuldu', 'success');
-            }
-
-            onSuccess(payload);
+            const sonuc = await cakisma.calistir(kabul => (duzenleme
+                ? auditApi.updateAudit(denetim.id, { ...icerik, ...(ekipAcik ? planlama : {}), ...(planAcik ? sabit : {}), ...kabul })
+                : auditApi.createAudit({ ...icerik, ...planlama, ...sabit, taslak, ...kabul })));
+            if (!sonuc) return;
+            showToast(duzenleme ? 'Denetim güncellendi.' : taslak ? 'Denetim taslak olarak kaydedildi.' : 'Denetim plana alındı.', 'success');
+            onSuccess();
             onClose();
-        } catch (error: any) {
-            console.error('Save audit error:', error);
-            showToast(error?.message || 'İşlem başarısız oldu', 'error');
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Denetim kaydedilemedi.'), 'error');
         } finally {
-            setLoading(false);
+            setBekleyen(null);
         }
     };
 
     return (
         <Modal
-            isOpen={isOpen}
-            onClose={onClose}
-            title={isEditMode ? 'Denetimi Düzenle' : 'Yeni Denetim'}
-            size="xl"
-            footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="createAuditForm" submitText="Kaydet" loading={loading} />}
+            isOpen={isOpen} onClose={onClose} size="lg" isBusy={!!bekleyen}
+            title={duzenleme ? 'Denetimi Düzenle' : 'Yeni Denetim'}
+            altBaslik={duzenleme ? [denetim.auditCode, denetim.title].filter(Boolean).join(' · ') : undefined}
+            footer={
+                <ModalFooter onCancel={onClose} onSubmit={() => kaydet(false)} submitText="Kaydet" loading={bekleyen === 'kayit'} disabled={!!bekleyen}>
+                    {!duzenleme && (
+                        <Button variant="secondary" onClick={() => kaydet(true)} isLoading={bekleyen === 'taslak'} disabled={!!bekleyen}>Taslak Olarak Kaydet</Button>
+                    )}
+                </ModalFooter>
+            }
         >
-            {/* Tabs */}
-            <div className="mb-6">
+            <div className="space-y-5 min-h-[440px]">
                 <SegmentedTabs
                     tabs={[
-                        { id: 'general', label: 'Genel Bilgiler', icon: FileText },
-                        { id: 'scope', label: 'Amaç & Kapsam', icon: Target },
-                        { id: 'schedule', label: 'Takvim & Ekip', icon: Calendar }
+                        { id: 'genel', label: 'Genel Bilgiler', icon: FileText },
+                        { id: 'kapsam', label: 'Amaç ve Kapsam', icon: Target },
+                        { id: 'takvim', label: 'Takvim ve Ekip', icon: Calendar },
                     ]}
-                    activeTab={activeTab}
-                    onChange={setActiveTab}
+                    activeTab={sekme}
+                    onChange={id => setSekme(id as Sekme)}
                 />
-            </div>
+                {eksikler.length > 0 && <Alert variant="error" size="sm" title="Tamamlanması gereken alanlar" description={`${eksikler.join(', ')}.`} />}
 
-            <form id="createAuditForm" onSubmit={handleSubmit} className="space-y-6 min-h-[420px]">
-
-                {/* GENERAL TAB */}
-                {activeTab === 'general' && (
-                    <div className="space-y-4 animate-in fade-in slide-in-from-left-4 duration-300">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormInput
-                                label="Denetim No (Opsiyonel)"
-                                inputClassName="font-medium tabular-nums uppercase"
-                                placeholder="Boş bırakılırsa otomatik (Örn: SÜR-2026-01)"
-                                value={formData.code}
-                                onChange={e => setFormData({ ...formData, code: e.target.value })}
+                {sekme === 'genel' && (
+                    <div className="space-y-4">
+                        {!duzenleme && birimler?.length === 0 && (
+                            <Alert
+                                variant="warning" size="sm" title="Denetim evreninde birim yok"
+                                description="Denetim açabilmek için önce denetlenecek birimleri denetim evrenine ekleyin."
+                                action={<Button size="sm" variant="secondary" onClick={() => router.push('/audit/universe')}>Denetim Evreni</Button>}
                             />
-                            <CustomSelect
-                                label="Denetim Türü"
-                                value={formData.type}
-                                onChange={(val) => setFormData({ ...formData, type: val as string })}
-                                options={[
-                                    { value: 'Süreç Denetimi', label: 'Süreç Denetimi' },
-                                    { value: 'Şube Denetimi', label: 'Şube Denetimi' },
-                                    { value: 'Birim Denetimi', label: 'Birim Denetimi' },
-                                    { value: 'Bilgi Teknolojileri Denetimi', label: 'Bilgi Teknolojileri Denetimi' },
-                                    { value: 'Uyum Denetimi', label: 'Uyum Denetimi' },
-                                    { value: 'Danışmanlık Denetimi', label: 'Danışmanlık Denetimi' },
-                                    { value: 'Takip Denetimi', label: 'Takip Denetimi' },
-                                    { value: 'Soruşturma', label: 'Soruşturma' },
-                                    { value: 'İnceleme', label: 'İnceleme' }
-                                ]}
-                            />
-                            <CustomSelect
-                                label="Denetlenecek Birim / Süreç"
-                                value={formData.department}
-                                onChange={(val) => setFormData({ ...formData, department: val as string })}
-                                options={units.map(u => ({
-                                    value: u.name,
-                                    label: `${u.name} (${u.type || 'Birim'})`
-                                }))}
-                                placeholder="Birim seçiniz..."
-                            />
-
-                            {selectedParentDept && !hasSubUnits && (
-                                <div className="form-group flex items-end pb-1 text-sm text-gray-500 italic">
-                                    * Seçilen birimin alt birimi bulunmamaktadır.
-                                </div>
-                            )}
-
-                            {formData.type === 'Süreç Denetimi' && formData.department && (
-                                <div className="md:col-span-2 animate-in fade-in slide-in-from-top-2">
-                                    <CustomSelect
-                                        label="Denetlenecek Süreç"
-                                        value={formData.processId}
-                                        onChange={(val) => {
-                                            const selectedProcess = processes.find(p => p.id === val);
-                                            setFormData({
-                                                ...formData,
-                                                processId: val as string,
-                                                title: formData.title === '' || processes.some(p => formData.title.includes(p.name))
-                                                    ? `${formData.department} - ${selectedProcess?.name || 'Genel'} Denetimi`
-                                                    : formData.title
-                                            });
-                                        }}
-                                        options={processes.map(p => ({ value: p.id, label: p.name }))}
-                                        placeholder={loadingProcesses ? "Süreçler yükleniyor..." : (processes.length > 0 ? "Süreç seçiniz..." : "Seçili birim için süreç bulunamadı")}
-                                        disabled={loadingProcesses}
-                                    />
-                                </div>
-                            )}
-                        </div>
-
-                        <FormInput
-                            label="Denetim Başlığı"
-                            required
-                            className="text-lg font-medium"
-                            placeholder="Örn: Kadıköy Şubesi 2025 Yılı Olağan Denetimi"
-                            value={formData.title}
-                            onChange={e => setFormData({ ...formData, title: e.target.value })}
-                        />
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <DatePicker
-                                label="Denetim Dönemi - Başlangıç"
-                                value={periodStart}
-                                onChange={(val) => {
-                                    setPeriodStart(val);
-                                    if (val && periodEnd) {
-                                        setFormData(prev => ({ ...prev, period: `${formatIsoToTr(val)} - ${formatIsoToTr(periodEnd)}` }));
-                                    }
-                                }}
-                                placeholder="Örn: 30.01.2025"
-                            />
-                            <DatePicker
-                                label="Denetim Dönemi - Bitiş"
-                                value={periodEnd}
-                                onChange={(val) => {
-                                    setPeriodEnd(val);
-                                    if (periodStart && val) {
-                                        setFormData(prev => ({ ...prev, period: `${formatIsoToTr(periodStart)} - ${formatIsoToTr(val)}` }));
-                                    }
-                                }}
-                                placeholder="Örn: 23.11.2026"
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <CustomSelect
-                                label="Durum"
-                                value={formData.status}
-                                onChange={(val) => setFormData({ ...formData, status: val as string })}
-                                options={[
-                                    { value: 'Taslak', label: 'Taslak' },
-                                    { value: 'Planlandı', label: 'Planlandı' },
-                                    { value: 'Devam Ediyor', label: 'Devam Ediyor' }
-                                ]}
-                            />
-                            <CustomSelect
-                                label="Risk Seviyesi"
-                                value={formData.riskLevel}
-                                onChange={(val) => setFormData({ ...formData, riskLevel: val as string })}
-                                options={[
-                                    { value: 'Düşük', label: 'Düşük Risk' },
-                                    { value: 'Orta', label: 'Orta Risk' },
-                                    { value: 'Yüksek', label: 'Yüksek Risk' },
-                                    { value: 'Kritik', label: 'Kritik Risk' }
-                                ]}
-                            />
-                        </div>
-                    </div>
-                )}
-
-                {/* SCOPE TAB */}
-                {activeTab === 'scope' && (
-                    <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
-
-
-                        <FormTextarea
-                            label="Denetim Amacı"
-                            rows={3}
-                            placeholder="Denetimin temel amacı nedir? (Örn: İç kontrol sisteminin etkinliğinin değerlendirilmesi...)"
-                            value={formData.objective}
-                            onChange={e => setFormData({ ...formData, objective: e.target.value })}
-                        />
-                        <FormTextarea
-                            label="Denetim Kapsamı"
-                            rows={3}
-                            placeholder="Hangi süreçler, birimler veya dönemler kapsama dahildir? (Örn: Kredi tahsis süreci, 2024 yılı işlemleri...)"
-                            value={formData.scope}
-                            onChange={e => setFormData({ ...formData, scope: e.target.value })}
-                        />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormTextarea
-                                label="Yöntem"
-                                rows={2}
-                                placeholder="Örnekleme yöntemi, mülakatlar, veri analizi..."
-                                value={formData.methodology}
-                                onChange={e => setFormData({ ...formData, methodology: e.target.value })}
-                            />
-                            <FormTextarea
-                                label="Kriterler"
-                                rows={2}
-                                placeholder="İlgili mevzuat, kurum politikaları, ISO standartları..."
-                                value={formData.criteria}
-                                onChange={e => setFormData({ ...formData, criteria: e.target.value })}
-                            />
-                        </div>
-                    </div>
-                )}
-
-                {/* SCHEDULE TAB */}
-                {activeTab === 'schedule' && (
-                    <div className="space-y-4 min-h-[400px] animate-in fade-in slide-in-from-right-4 duration-300">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <DatePicker
-                                label="Planlanan Başlangıç"
-                                value={formData.plannedStartDate}
-                                onChange={(date) => setFormData({ ...formData, plannedStartDate: date })}
-                                required
-                            />
-                            <DatePicker
-                                label="Planlanan Bitiş"
-                                value={formData.plannedEndDate}
-                                onChange={(date) => setFormData({ ...formData, plannedEndDate: date })}
-                                required
-                            />
-                        </div>
-
-                        {leaveWarnings.length > 0 && (
-                            <div className="bg-red-50 p-4 rounded-xl border border-red-200 animate-in fade-in slide-in-from-top-2">
-                                <h4 className="text-sm font-bold text-red-800 mb-2 flex items-center gap-2">
-                                    <Target size={16} /> Kapasite / İzin Uyarısı
-                                </h4>
-                                <ul className="space-y-1.5">
-                                    {leaveWarnings.map((warn, idx) => (
-                                        <li key={idx} className="text-sm text-red-700 flex items-start gap-2">
-                                            <span className="mt-1">•</span>
-                                            <span>
-                                                <strong>{warn.name}</strong>, planlanan tarihler arasında ({warn.dateStr}) <strong>{warn.type}</strong> iznindedir. Lütfen planlamayı gözden geçirin.
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
                         )}
-
-                        <SectionCard
-                            title="Denetim Ekibi"
-                            subtitle="Gözetim sorumlusu ve görevli müfettiş atamaları"
-                            icon={<Users size={16} />}
-                            compact
-                        >
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <StaffSelect
-                                        label="Gözetim Sorumlusu / Yöneticisi"
-                                        value={formData.supervisor}
-                                        onChange={(val) => setFormData({ ...formData, supervisor: val as string })}
-                                        placeholder="Gözetim sorumlusu seçiniz..."
-                                        excludeIds={formData.auditors}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <CustomSelect
+                                label="Denetim Türü" required value={form.type} disabled={!planAcik}
+                                onChange={v => yaz({ type: v as string })}
+                                options={[...new Set([form.type, ...DENETIM_TURLERI])].map(t => ({ value: t, label: t }))}
+                            />
+                            <FormInput
+                                label="Denetim No" value={form.auditCode} maxLength={40} disabled={!planAcik}
+                                placeholder={duzenleme ? undefined : 'Boş bırakılırsa sistem verir'}
+                                onChange={e => yaz({ auditCode: e.target.value })}
+                            />
+                            <CustomSelect
+                                label="Denetlenecek Birim" required isSearchable value={form.auditableUnitId} disabled={!planAcik || !birimler?.length}
+                                onChange={v => yaz({ auditableUnitId: v as string, processId: '' })}
+                                options={(birimler ?? []).map(b => ({ value: b.id, label: b.name, subtitle: b.type }))}
+                                placeholder={birimler === null ? 'Birimler okunuyor...' : denetim?.department || 'Birim seçin'}
+                            />
+                            <CustomSelect
+                                label="Risk Düzeyi" value={form.riskLevel} disabled={!ekipAcik} onChange={v => yaz({ riskLevel: v as string })}
+                                options={RISKLER.map(r => ({ value: r, label: r }))}
+                            />
+                            {surecDenetimi && form.auditableUnitId && (
+                                <div className="md:col-span-2">
+                                    <CustomSelect
+                                        label="Denetlenecek Süreç" isSearchable value={form.processId} disabled={!planAcik || !surecler.length}
+                                        onChange={v => {
+                                            const surec = surecler.find(s => s.id === v);
+                                            const oneri = form.title === '' || surecler.some(s => form.title === `${birim?.name} ${s.name} Süreci Denetimi`);
+                                            yaz({ processId: v as string, ...(oneri && surec ? { title: `${birim?.name} ${surec.name} Süreci Denetimi` } : {}) });
+                                        }}
+                                        options={surecler.map(s => ({ value: s.id, label: s.name }))}
+                                        placeholder={surecler.length ? 'Süreç seçin' : 'Bu birimde tanımlı süreç yok'}
                                     />
                                 </div>
-                                <div>
-                                    <StaffSelect
-                                        label="Müfettişler"
-                                        value={formData.auditors}
-                                        onChange={(val) => setFormData({ ...formData, auditors: val as string[] })}
-                                        placeholder="Müfettiş seçiniz..."
-                                        isMulti
-                                        excludeIds={formData.supervisor ? [formData.supervisor] : []}
-                                    />
-                                    
-                                    {/* Smart Resource Allocation (Akıllı Kaynak Atama) */}
-                                    {(() => {
-                                        if (!staffList || staffList.length === 0) return null;
-                                        
-                                        let targetSkill: 'risk_assessment' | 'it_audit' | 'financial_audit' | 'data_analysis' | 'reporting_english' = 'risk_assessment';
-                                        
-                                        if (formData.type === 'Bilgi Teknolojileri Denetimi' || formData.department.includes('Bilgi Teknolojileri') || formData.department.includes('Sistem') || formData.department.includes('Yazılım')) {
-                                            targetSkill = 'it_audit';
-                                        } else if (formData.type === 'Soruşturma' || formData.title.toLowerCase().includes('veri')) {
-                                            targetSkill = 'data_analysis';
-                                        } else if (formData.type === 'Birim Denetimi' && (formData.department.includes('Finans') || formData.department.includes('Muhasebe'))) {
-                                            targetSkill = 'financial_audit';
-                                        } else if (formData.title.toLowerCase().includes('rapor')) {
-                                            targetSkill = 'reporting_english';
-                                        }
-
-                                        const skillNames = {
-                                            risk_assessment: 'Risk Yönetimi',
-                                            it_audit: 'BT ve Siber Güvenlik',
-                                            financial_audit: 'Finansal & Uyum',
-                                            data_analysis: 'Veri Analitiği',
-                                            reporting_english: 'Raporlama'
-                                        };
-
-                                        const ranked = staffList
-                                            .filter(s => {
-                                                const roleStr = Array.isArray(s.role) ? s.role.join(' ') : (s.role || '');
-                                                const combined = `${s.title || ''} ${roleStr}`.toLowerCase();
-                                                return combined.includes('müfettiş') || combined.includes('uzman');
-                                            })
-                                            .filter(s => !formData.auditors.includes(s.id) && formData.supervisor !== s.id)
-                                            .map(s => ({
-                                                id: s.id,
-                                                name: s.name,
-                                                score: calculateDynamicSkills(s as any)[targetSkill].total
-                                            }))
-                                            .sort((a, b) => b.score - a.score)
-                                            .slice(0, 3);
-
-                                        if (ranked.length === 0) return null;
-
-                                        return (
-                                            <div className="mt-3 bg-primary/5 p-3 rounded-lg border border-primary/15 animate-in fade-in slide-in-from-top-2 duration-300">
-                                                <div className="text-[11px] font-bold text-primary flex items-center gap-1.5 mb-2.5">
-                                                    <Sparkles size={13} className="text-primary" />
-                                                    Yetkinliğe Göre Öner (En Yüksek {skillNames[targetSkill]} Puanı)
-                                                </div>
-                                                <div className="flex flex-wrap gap-2">
-                                                    {ranked.map(rec => (
-                                                        <button
-                                                            key={rec.id}
-                                                            type="button"
-                                                            onClick={() => setFormData({...formData, auditors: [...formData.auditors, rec.id]})}
-                                                            className="group flex items-center gap-2 bg-white border border-primary/25 text-slate-700 pl-2.5 pr-1 py-1 rounded-full hover:bg-primary hover:text-white hover:border-primary transition-all shadow-xs"
-                                                        >
-                                                            <span className="text-[11px] font-medium">{rec.name}</span>
-                                                            <span className="text-[10px] font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded-full group-hover:bg-parlak/20 group-hover:text-white transition-colors">{rec.score}</span>
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        );
-                                    })()}
-                                </div>
-                            </div>
-                        </SectionCard>
+                            )}
+                        </div>
+                        <FormInput
+                            label="Denetim Başlığı" required maxLength={300} value={form.title} disabled={!ekipAcik}
+                            placeholder={`Örn: Kadıköy Şubesi ${new Date().getFullYear()} Yılı Denetimi`} onChange={e => yaz({ title: e.target.value })}
+                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <DatePicker label="İncelenen Dönem Başlangıcı" value={form.donemIlk} disabled={!ekipAcik} onChange={v => yaz({ donemIlk: v })} />
+                            <DatePicker label="İncelenen Dönem Bitişi" value={form.donemSon} disabled={!ekipAcik} onChange={v => yaz({ donemSon: v })} />
+                        </div>
                     </div>
                 )}
-            </form>
+
+                {sekme === 'kapsam' && (
+                    <div className="space-y-4">
+                        <FormTextarea label="Amaç" rows={3} maxLength={10000} placeholder="Denetimle hangi konuda güvence verilecek?" value={form.objective} onChange={e => yaz({ objective: e.target.value })} />
+                        <FormTextarea label="Kapsam" rows={3} maxLength={10000} placeholder="İncelenecek süreçler ve işlemler, varsa kapsam dışında kalanlar" value={form.scope} onChange={e => yaz({ scope: e.target.value })} />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormTextarea label="Yöntem" rows={3} maxLength={10000} placeholder="Örnekleme, görüşme, veri analizi, yerinde inceleme" value={form.methodology} onChange={e => yaz({ methodology: e.target.value })} />
+                            <FormTextarea label="Ölçütler" rows={3} maxLength={10000} placeholder="İlgili mevzuat, politika ve prosedürler" value={form.criteria} onChange={e => yaz({ criteria: e.target.value })} />
+                        </div>
+                    </div>
+                )}
+
+                {sekme === 'takvim' && (
+                    <div className="space-y-4">
+                        {duzenleme && ekipAcik && !planAcik && (
+                            <p className="text-sm text-slate-600">Saha çalışması başladığı için tarihler sabittir. Bitişi ileri almak için denetim sayfasında Süre Uzat işlemini kullanın.</p>
+                        )}
+                        {!ekipAcik && <p className="text-sm text-slate-600">Takvimi ve ekibi gözetim sorumlusu ya da müdür değiştirir.</p>}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <DatePicker label="Planlanan Başlangıç" required value={form.plannedStartDate} disabled={!planAcik} onChange={v => yaz({ plannedStartDate: v })} />
+                            <DatePicker label="Planlanan Bitiş" required value={form.plannedEndDate} disabled={!planAcik} onChange={v => yaz({ plannedEndDate: v })} />
+                            <StaffSelect
+                                label="Gözetim Sorumlusu" value={form.supervisorId} disabled={!ekipAcik} excludeIds={form.auditors}
+                                placeholder="Gözetim sorumlusu seçin" onChange={v => yaz({ supervisorId: v as string })}
+                            />
+                            <StaffSelect
+                                label="Müfettişler" required isMulti value={form.auditors} disabled={!ekipAcik} excludeIds={form.supervisorId ? [form.supervisorId] : []}
+                                placeholder="Müfettiş seçin" onChange={v => yaz({ auditors: v as string[] })}
+                            />
+                        </div>
+                    </div>
+                )}
+            </div>
+            {cakisma.pencere}
         </Modal>
     );
 }

@@ -53,7 +53,7 @@ const StaffSelect: React.FC<StaffSelectProps> = ({
     const options = useMemo(() => {
         return staffList
             .filter(staff => {
-                if (staff.status && staff.status !== 'Aktif') return false;
+                if ((staff as any).active === false || (staff.status && staff.status !== 'Aktif')) return false;
                 if (filterRole) {
                     const roles = Array.isArray(filterRole) ? filterRole : [filterRole];
                     const staffTitle = staff.title || '';

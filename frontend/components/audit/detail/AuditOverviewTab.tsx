@@ -3,27 +3,22 @@
 import { ONAY_BEKLEYEN, SONUCLANMIS } from '@/lib/finding-status';
 import React, { useState, useEffect } from 'react';
 import { FileText, AlertCircle, Clock, Users, ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { auditApi } from '@/lib/audit-api';
-import Button from '@/components/ui/Button';
 import ActionLink from '@/components/ui/ActionLink';
 import SectionHeader from '@/components/ui/SectionHeader';
 import AuditGanttChart from '../AuditGanttChart';
 import { RISK_PALETTE } from '@/lib/risk-colors';
 
-import { useAuth } from '@/context/AuthContext';
 
 interface AuditOverviewTabProps {
     auditData: any;
     findings: any[];
-    progress: number;
 }
 
 const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
     auditData,
     findings,
-    progress
 }) => {
     const router = useRouter();
     // Timesheet Özeti
@@ -39,41 +34,10 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
 
     return (
         <div className="space-y-5">
-            {/* Denetim Görev Detayları */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                <SectionHeader title="Denetim Detayları" icon={FileText} />
-                <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <h4 className="text-xs font-semibold text-slate-600 mb-1.5">Denetim Amacı</h4>
-                        <p className="text-sm text-gray-600 bg-gray-50 p-3 rounded-lg border border-gray-100 min-h-[56px]">
-                            {auditData.objective || <span className="text-gray-400 italic">Lütfen denetim amaç ve hedeflerini belirtiniz.</span>}
-                        </p>
-                    </div>
-                    <div>
-                        <h4 className="text-xs font-semibold text-slate-600 mb-1.5">Denetim Kapsamı</h4>
-                        <p className="text-sm text-gray-600 bg-gray-50 p-3 rounded-lg border border-gray-100 min-h-[56px]">
-                            {auditData.scope || <span className="text-gray-400 italic">Denetim kapsamını ve sınırlarını tanımlayınız.</span>}
-                        </p>
-                    </div>
-                    <div>
-                        <h4 className="text-xs font-semibold text-slate-600 mb-1.5">Yöntem</h4>
-                        <p className="text-sm text-gray-600 bg-gray-50 p-3 rounded-lg border border-gray-100 min-h-[56px]">
-                            {auditData.methodology || <span className="text-gray-400 italic">Denetim yöntemini belirtiniz (risk bazlı, süreç bazlı vb.)</span>}
-                        </p>
-                    </div>
-                    <div>
-                        <h4 className="text-xs font-semibold text-slate-600 mb-1.5">Kriterler</h4>
-                        <p className="text-sm text-gray-600 bg-gray-50 p-3 rounded-lg border border-gray-100 min-h-[56px]">
-                            {auditData.criteria || <span className="text-gray-400 italic">Referans aldığınız mevzuat ve standartları belirtiniz</span>}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 {/* Risk Dağılımı */}
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                    <SectionHeader title="Risk Dağılımı" icon={AlertCircle} />
+                    <SectionHeader title="Bulguların Risk Dağılımı" icon={AlertCircle} />
                     <div className="p-5">
                         <div className="grid grid-cols-4 gap-3">
                             {(['Kritik', 'Yüksek', 'Orta', 'Düşük'] as const).map((level) => {
@@ -87,11 +51,6 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
                                 );
                             })}
                         </div>
-                        {findings.filter(f => f.riskLevel === 'Kritik' || f.riskLevel === 'Yüksek').length > 0 && (
-                            <div className="mt-4 p-3 bg-red-50 rounded-lg border border-red-200 text-xs text-red-700">
-                                <strong>{findings.filter(f => f.riskLevel === 'Kritik' || f.riskLevel === 'Yüksek').length}</strong> adet yüksek öncelikli bulgu yönetim dikkatine sunulmalıdır.
-                            </div>
-                        )}
                     </div>
                 </div>
 
@@ -111,15 +70,6 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
                             <div className="bg-green-50 p-3 rounded-lg text-center border border-green-100">
                                 <div className="text-xl font-bold text-green-600 tabular-nums">{findings.filter(f => SONUCLANMIS.includes(f.status)).length}</div>
                                 <div className="text-xs text-green-600 mt-0.5">Sonuçlanan</div>
-                            </div>
-                        </div>
-                        <div className="mt-4">
-                            <div className="flex justify-between mb-1.5">
-                                <span className="text-xs font-medium text-gray-600">İlerleme</span>
-                                <span className="text-xs font-semibold text-primary tabular-nums">%{progress}</span>
-                            </div>
-                            <div className="w-full bg-gray-200 rounded-full h-2.5">
-                                <div className="bg-primary h-2.5 rounded-full transition-all" style={{ width: `${progress}%` }}></div>
                             </div>
                         </div>
                     </div>

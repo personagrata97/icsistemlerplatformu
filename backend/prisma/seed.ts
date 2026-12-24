@@ -101,7 +101,7 @@ async function main() {
         },
     });
 
-    await prisma.user.create({
+    const gozetmenUser = await prisma.user.create({
         data: {
             username: 'gozetmen',
             email: 'gozetmen@emlakkatilimtfs.com.tr',
@@ -364,16 +364,19 @@ async function main() {
     await prisma.finding.deleteMany();
     await prisma.audit.deleteMany();
 
+    const ekip = [{ userId: gozetmenUser.id, rol: 'GOZETIM' }, { userId: mufettisUser.id, rol: 'EKIP_BASKANI' }];
     const audit_1 = await prisma.audit.create({
         data: {
             auditCode: 'DEN-2024-001',
             title: 'Bilgi Teknolojileri Genel Kontrolleri',
-            type: 'IT',
+            type: 'Bilgi Teknolojileri Denetimi',
             status: 'Devam Ediyor',
             startDate: '2024-01-15',
             endDate: '2024-02-15',
-            team: 'Selim Kaya, Yasin Köktaş',
-            supervisor: 'Ahmet Yılmaz',
+            plannedStartDate: new Date('2024-01-15T00:00:00Z'),
+            plannedEndDate: new Date('2024-02-15T00:00:00Z'),
+            supervisorId: gozetmenUser.id,
+            teamMembers: { create: ekip },
             progress: 45,
             department: 'Bilgi Teknolojileri',
             creatorId: adminUser.id
@@ -384,12 +387,14 @@ async function main() {
         data: {
             auditCode: 'DEN-2024-002',
             title: 'Şube Operasyonları Denetimi - Kadıköy',
-            type: 'Şube',
+            type: 'Şube Denetimi',
             status: 'Planlandı',
             startDate: '2024-03-01',
             endDate: '2024-03-15',
-            team: 'Ayşe Demir',
-            supervisor: 'Ahmet Yılmaz',
+            plannedStartDate: new Date('2024-03-01T00:00:00Z'),
+            plannedEndDate: new Date('2024-03-15T00:00:00Z'),
+            supervisorId: gozetmenUser.id,
+            teamMembers: { create: ekip },
             progress: 0,
             department: 'Operasyon',
             creatorId: adminUser.id

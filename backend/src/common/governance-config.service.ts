@@ -636,60 +636,7 @@ export class GovernanceConfigService implements OnModuleInit {
             details: expiredDocIds.length > 0 ? `${expiredDocIds.length} dokümanın periyodik gözden geçirme tarihi geçmiş.` : 'Tüm yürürlükteki dokümanlar güncel.',
         });
 
-        // 3. Audit.team JSON ile AuditTeamMember tablosu senkronizasyonu (toplu sorgu, N+1 yok)
-        const audits = await this.prisma.audit.findMany({
-            where: { isDeleted: false },
-            include: { teamMembers: { where: { aktif: true } } },
-            take: 1000,
-        });
-        let teamMismatchCount = 0;
-        let syncedTeamCount = 0;
-        const missingPairs: Array<{ auditId: string; userId: string }> = [];
-        const candidateUserIds = new Set<string>();
-        for (const a of audits) {
-            let teamIds: string[] = [];
-            if (typeof a.team === 'string' && a.team.trim()) {
-                try {
-                    const parsed = JSON.parse(a.team);
-                    if (Array.isArray(parsed)) {
-                        teamIds = parsed.map((m: any) => (typeof m === 'string' ? m : m?.id)).filter(Boolean);
-                    }
-                } catch {}
-            }
-            const existingIds = new Set(a.teamMembers.map(tm => tm.userId));
-            const missingIds = teamIds.filter(uid => !existingIds.has(uid));
-            if (missingIds.length > 0) {
-                teamMismatchCount += missingIds.length;
-                for (const uid of missingIds) {
-                    candidateUserIds.add(uid);
-                    missingPairs.push({ auditId: a.id, userId: uid });
-                }
-            }
-        }
-        if (!dryRun && missingPairs.length > 0) {
-            const validUsers = await this.prisma.user.findMany({
-                where: { id: { in: Array.from(candidateUserIds) } },
-                select: { id: true },
-            });
-            const validUserSet = new Set(validUsers.map((u) => u.id));
-            const toInsert = missingPairs
-                .filter((p) => validUserSet.has(p.userId))
-                .map((p) => ({ auditId: p.auditId, userId: p.userId, rol: 'MUFETTIS', planlananGun: 0, aktif: true }));
-            if (toInsert.length > 0) {
-                const res = await this.prisma.auditTeamMember.createMany({ data: toInsert });
-                syncedTeamCount = res.count;
-            }
-        }
-        findings.push({
-            code: 'AUDIT_TEAM_SYNC',
-            severity: teamMismatchCount > 0 ? 'WARNING' : 'INFO',
-            title: 'Denetim Ekibi (JSON <-> İlişkisel Tablo) Senkronizasyonu',
-            affectedCount: teamMismatchCount,
-            repairedCount: syncedTeamCount,
-            details: teamMismatchCount > 0 ? `${teamMismatchCount} eksik ekip üyesi ilişkisi tespit edildi.` : 'Tüm denetim ekipleri senkronize.',
-        });
-
-        // 4. Termini geçen bulgular: durumlarını günlük takip görevi değiştirir, burada yalnızca sayılır
+        // 3. Termini geçen bulgular: durumlarını günlük takip görevi değiştirir, burada yalnızca sayılır
         const overdueFindings = await this.prisma.finding.findMany({
             where: {
                 isDeleted: false,

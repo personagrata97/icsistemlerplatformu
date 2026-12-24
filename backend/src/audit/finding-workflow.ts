@@ -1,5 +1,6 @@
 import { yetkiliMi } from '../auth/permission.util';
 import type { YetkiKodu } from '../auth/permission-catalog';
+import { AkisIslemi, akisKur, SunulanAkisIslemi } from '../common/akis';
 import { ayniKisiMi } from '../common/four-eyes.util';
 
 /** Bulgu durumları. Durum adı kullanan her yer buradan okur. */
@@ -66,22 +67,9 @@ export interface BulguAyarlari {
     criticalHighCloseMinRole: 'AUDIT_SUPERVISOR' | 'AUDIT_MANAGER';
 }
 
-interface IslemTanimi {
-    /** Düğmede görünen ad */
-    ad: string;
-    /** Geçmişte ve işlem kayıtlarında görünen ad */
-    kayit: string;
-    kaynak: string[];
-    yetki: YetkiKodu[];
-    /** Yetkisi olmasa da denetimin gözetim sorumlusu yapabilir */
-    gozetimSorumlusuYapabilir?: boolean;
-    gorunum: 'birincil' | 'ikincil' | 'tehlike';
-    not?: { etiket: string; zorunlu: boolean; enAz?: number };
-    /** Not dışında bilgi isteyen işlemler kendi penceresini ve ucunu kullanır */
-    pencere?: 'TEBLIG' | 'RISK_KABUL' | 'SURE_UZAT' | 'SIL';
-    kosul?: (b: BulguBaglami) => boolean;
-    engel?: (b: BulguBaglami, kullanici: any, ayar: BulguAyarlari) => string | null;
-}
+type BulguPenceresi = 'TEBLIG' | 'RISK_KABUL' | 'SURE_UZAT' | 'SIL';
+
+const gozetimSorumlusu = (b: BulguBaglami, kullanici: any) => b.gozetimSorumlulari.includes(kullanici?.id);
 
 /**
  * Gözetim aşaması gerekli mi? Gözetim sorumlusu yoksa, bulguyu kendisi hazırladıysa ya da
@@ -117,7 +105,7 @@ function kapatmaEngeli(b: BulguBaglami, kullanici: any, ayar: BulguAyarlari): st
 const itirazEngeli = (b: BulguBaglami) => (b.bekleyenItiraz ? 'Birimin itirazı karara bağlanmadan bu işlem yapılamaz.' : null);
 const ONAY_ICIN_HAZIR = [BULGU.TASLAK, BULGU.REVIZYON];
 
-export const BULGU_ISLEMLERI: Record<BulguIslemi, IslemTanimi> = {
+export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, BulguAyarlari, BulguPenceresi>> = {
     GOZETIME_GONDER: {
         ad: 'Gözetim Onayına Gönder', kayit: 'Bulgu gözetim onayına gönderildi', kaynak: ONAY_ICIN_HAZIR, yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
         kosul: b => !b.tebligEdildi && gozetimGerekli(b), engel: gondermeEngeli,
@@ -127,12 +115,12 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, IslemTanimi> = {
         kosul: b => !b.tebligEdildi && !gozetimGerekli(b), engel: gondermeEngeli,
     },
     GOZETIM_IADE: {
-        ad: 'Revizyon İste', kayit: 'Gözetim revizyon istedi', kaynak: [BULGU.GOZETIMDE], yetki: ['AUDIT:FINDING_SUPERVISE'], gozetimSorumlusuYapabilir: true, gorunum: 'tehlike',
+        ad: 'Revizyon İste', kayit: 'Gözetim revizyon istedi', kaynak: [BULGU.GOZETIMDE], yetki: ['AUDIT:FINDING_SUPERVISE'], gorevliYapabilir: gozetimSorumlusu, gorunum: 'tehlike',
         not: { etiket: 'Revizyon gerekçesi', zorunlu: true }, kosul: b => !b.tebligEdildi,
         engel: (b, k) => (ayniKisiMi(b.hazirlayanlar, k.id) ? 'Kendi hazırladığınız bulguya gözetim onayı veremezsiniz.' : null),
     },
     GOZETIM_ONAY: {
-        ad: 'Gözetim Onayı Ver', kayit: 'Gözetim onayı verildi', kaynak: [BULGU.GOZETIMDE], yetki: ['AUDIT:FINDING_SUPERVISE'], gozetimSorumlusuYapabilir: true, gorunum: 'birincil',
+        ad: 'Gözetim Onayı Ver', kayit: 'Gözetim onayı verildi', kaynak: [BULGU.GOZETIMDE], yetki: ['AUDIT:FINDING_SUPERVISE'], gorevliYapabilir: gozetimSorumlusu, gorunum: 'birincil',
         not: { etiket: 'Değerlendirme notu', zorunlu: false },
         engel: (b, k, ayar) => {
             if (ayniKisiMi(b.hazirlayanlar, k.id)) return 'Kendi hazırladığınız bulguya gözetim onayı veremezsiniz.';
@@ -205,35 +193,9 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, IslemTanimi> = {
     },
 };
 
-/** İşlem bu durumda bu kullanıcıya hiç sunulmuyorsa false */
-export function islemGecerli(islem: BulguIslemi, b: BulguBaglami, kullanici: any): boolean {
-    const t = BULGU_ISLEMLERI[islem];
-    const yetkili = yetkiliMi(kullanici, ...t.yetki) || Boolean(t.gozetimSorumlusuYapabilir && b.gozetimSorumlulari.includes(kullanici?.id));
-    return yetkili && t.kaynak.includes(b.durum) && (t.kosul?.(b) ?? true);
-}
-
-/** İşlem sunuluyor ama şu anda yapılamıyorsa nedeni */
-export const islemEngeli = (islem: BulguIslemi, b: BulguBaglami, kullanici: any, ayar: BulguAyarlari): string | null =>
-    BULGU_ISLEMLERI[islem].engel?.(b, kullanici, ayar) ?? null;
-
-export interface SunulanIslem {
-    islem: BulguIslemi;
-    ad: string;
-    gorunum: IslemTanimi['gorunum'];
-    pencere: IslemTanimi['pencere'] | null;
-    not: IslemTanimi['not'] | null;
-    engel: string | null;
-}
-
-/** Kullanıcının bulguda görebileceği işlemler; ekran düğmeleri yalnızca bu listeden çizilir. */
-export function sunulanIslemler(b: BulguBaglami, kullanici: any, ayar: BulguAyarlari): SunulanIslem[] {
-    return (Object.keys(BULGU_ISLEMLERI) as BulguIslemi[])
-        .filter(islem => islemGecerli(islem, b, kullanici))
-        .map(islem => {
-            const { ad, gorunum, pencere, not } = BULGU_ISLEMLERI[islem];
-            return { islem, ad, gorunum, pencere: pencere ?? null, not: not ?? null, engel: islemEngeli(islem, b, kullanici, ayar) };
-        });
-}
+export const BULGU_AKISI = akisKur(BULGU_ISLEMLERI);
+export type SunulanIslem = SunulanAkisIslemi<BulguIslemi, BulguPenceresi>;
+export const sunulanIslemler = BULGU_AKISI.sunulan;
 
 /** İçerik yalnızca onaya gönderilmeden önce ya da revizyon sırasında değişir; onaylanan ve tebliğ edilen metin sabittir. */
 export const icerikDuzenlenebilir = (b: { status: string; notificationDate: Date | string | null }): boolean =>

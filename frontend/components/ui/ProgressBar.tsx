@@ -12,7 +12,7 @@ export interface ProgressBarProps {
 
 export default function ProgressBar({
     value,
-    colorClass = 'bg-primary-500',
+    colorClass = 'bg-primary',
     trackClass = 'bg-slate-100',
     showLabel = true,
     labelFormat = (val) => `%${val}`,

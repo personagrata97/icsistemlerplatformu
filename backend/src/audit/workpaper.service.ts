@@ -1,3 +1,4 @@
+import { DENETIM, denetimKapali } from './denetim-durumu';
 import { Injectable, ForbiddenException, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
 import { PrismaService } from '../common/prisma.service';
@@ -18,7 +19,8 @@ export class WorkpaperService {
         private auditLogService: AuditLogService
     ) { }
 
-    private async assertAuditEditable(auditId: string): Promise<void> {
+    /** İmzalı nihai rapor denetim tamamlandıktan sonra yüklenir; diğer belgeler kapalı denetime eklenemez. */
+    private async assertAuditEditable(auditId: string, kategori?: string): Promise<void> {
         const audit = await this.prisma.audit.findUnique({
             where: { id: auditId },
             select: { id: true, status: true, isDeleted: true },
@@ -26,8 +28,9 @@ export class WorkpaperService {
         if (!audit || audit.isDeleted) {
             throw new NotFoundException('Denetim kaydı bulunamadı.');
         }
-        if (audit.status === 'Tamamlandı') {
-            throw new ForbiddenException('Mühürlenmiş veya tamamlanmış bir denetimin çalışma kağıtları değiştirilemez (IIA IPPF).');
+        if (audit.status === DENETIM.TAMAMLANDI && kategori === 'Nihai Rapor') return;
+        if (denetimKapali(audit.status)) {
+            throw new ForbiddenException('Sonuçlanmış denetimin çalışma kâğıtları değiştirilemez.');
         }
     }
 
@@ -111,7 +114,7 @@ export class WorkpaperService {
 
     async uploadAndCreateWorkpaper(auditId: string, userId: string, file: any, category: string) {
         if (!file) throw new BadRequestException('Dosya yüklenmedi');
-        await this.assertAuditEditable(auditId);
+        await this.assertAuditEditable(auditId, category);
 
         const safeAuditDir = path.basename(auditId.replace(/\\/g, '/'));
         const uploadDir = path.join(process.cwd(), 'uploads', 'workpapers', safeAuditDir);

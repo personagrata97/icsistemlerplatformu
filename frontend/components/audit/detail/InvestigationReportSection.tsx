@@ -31,7 +31,8 @@ const escapeHtml = (value: unknown): string =>
         .replace(/'/g, '&#39;');
 
 interface InvestigationReportSectionProps {
-    status: string;
+    /** Sunucunun verdiği içerik düzenleme izni */
+    duzenlenebilir: boolean;
     auditId: string;
     auditData: any;
     allStaff?: any[];
@@ -44,14 +45,14 @@ interface Subject {
 }
 
 const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
-    status,
+    duzenlenebilir,
     auditId,
     auditData,
     allStaff = []
 }) => {
     const { showToast } = useToast();
     const { yetkili } = useAuth();
-    const isLocked = !yetkili('AUDIT:EDIT') || ['Tamamlandı', 'Raporlandı', 'Onaylandı', 'Kapalı', 'Arşivlendi', 'İptal'].includes(status);
+    const isLocked = !duzenlenebilir || !yetkili('AUDIT:EDIT');
     const [activeTab, setActiveTab] = useState<'metadata' | 'editor' | 'preview'>('metadata');
     
     // Editor State (Drafts)
@@ -59,7 +60,6 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
     const [findings, setFindings] = useState('');
     const [opinion, setOpinion] = useState('');
     
-    // ACFE Structural Fields
     const [fraudType, setFraudType] = useState(auditData.fraudType || '');
     const [financialImpact, setFinancialImpact] = useState<number | ''>(auditData.financialImpact ? Number(auditData.financialImpact) : '');
     const [currency, setCurrency] = useState(auditData.currency || 'TRY');
@@ -93,7 +93,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
 
     const handleSave = async () => {
         if (isLocked) {
-            showToast('Mühürlenmiş veya salt okunur soruşturma raporunda değişiklik yapılamaz.', 'warning');
+            showToast('Bu aşamada soruşturma raporu değiştirilemez.', 'warning');
             return;
         }
         setIsSaving(true);
@@ -112,10 +112,10 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
             });
 
             setLastSaved(new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-            showToast('Değişiklikler veritabanına güvenle kaydedildi.', 'success');
+            showToast('Değişiklikler kaydedildi.', 'success');
         } catch (error) {
             console.error('Failed to save investigation metadata', error);
-            showToast(getUserErrorMessage(error, 'Veritabanına kaydetme sırasında bir hata oluştu.'), 'error');
+            showToast(getUserErrorMessage(error, 'Değişiklikler kaydedilemedi.'), 'error');
         } finally {
             setIsSaving(false);
         }

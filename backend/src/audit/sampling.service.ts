@@ -1,3 +1,4 @@
+import { DENETIM } from './denetim-durumu';
 import { BULGU } from './finding-workflow';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -19,7 +20,7 @@ import { SAVINGS_FINANCE_RULES } from './savings-finance-rules';
 import { WorkpaperService } from './workpaper.service';
 
 /** Örneklem oluşturma, sonuç girme ve bulguya dönüştürmenin serbest olduğu denetim durumları */
-const ACIK_DENETIM_DURUMLARI = ['Taslak', 'Planlandı', 'Devam Ediyor', 'Raporlanıyor'];
+const ACIK_DENETIM_DURUMLARI: string[] = [DENETIM.TASLAK, DENETIM.PLANLANDI, DENETIM.SAHADA];
 
 const DONEM_ETIKETLERI = {
     AUTO: 'sözleşme tarihine göre',

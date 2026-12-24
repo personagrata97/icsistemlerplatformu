@@ -81,6 +81,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
                 timestamp: new Date().toISOString(),
                 path: request.url,
                 message: message,
+                // Ekranın ayırt etmesi gereken durumlar (örneğin onayla geçilebilen çakışmalar)
+                ...(typeof (exceptionResponse as any)?.code === 'string' ? { code: (exceptionResponse as any).code } : {}),
             });
     }
 }

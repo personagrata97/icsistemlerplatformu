@@ -109,6 +109,19 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - **Tasarım birliği (kullanıcı isteği):** "Kaydı aç" işleminin 13 ayrı adı, işlem sütununun dört ayrı başlığı var. İşlem adı, simgesi, rengi ve sırası tek sözlükten gelecek; ardından her pencere (ilk olarak bulgu yazma) yerleşim, boyut ve içerik bakımından tek tek ele alınacak.
 - **Giriş ekranı:** Etik Hat'ın yeri kendi adresidir; giriş ekranında büyük kart yerine tek satırlık bağlantı kaldı. E-posta ile giriş desteklenmediği için alan adı "Kullanıcı Adı" oldu.
 
+## Ortak düzen ve denetim akışı (24.12.2026)
+
+- **İş günü takvimi:** Resmî tatiller platformun içinde hesaplanır; dinî bayramlar ve idari tatiller Ayarlar'daki takvimden yönetilir. Dış siteye çıkılmaz. Süre hesapları tek yerdedir (`backend/src/common/is-gunu.ts`).
+- **İşlem sözlüğü:** Tablo işlemlerinin adı, simgesi, rengi ve sırası `frontend/lib/islemler.ts` dosyasındadır. Yeni ekran bu kodları kullanır, kendi düğmesini yazmaz.
+- **Pencere kuralları:** Başlık yalnızca türü söyler (Yeni X, X'i Düzenle, X Detayı); kaydın adı alt başlıktadır. Alt bölüm `ModalFooter` ile kurulur: Vazgeç ya da Kapat, varsa ikincil düğme, en sağda asıl düğme. Yazılan bilgi yanlışlıkla kapanınca kaybolmaz.
+- **Denetim durumu gövdeyle değişmez:** Yeni denetim yalnızca Taslak ya da Planlandı açılır. Sonraki her adım `POST /audit/audits/:id/workflow` işlemidir. Hangi işlemi kimin, hangi durumda yapabileceği `backend/src/audit/denetim-akisi.ts` tablosundadır; ekrandaki düğmeler de bu tablodan gelir. Bulgu akışıyla aynı motoru (`common/akis.ts`) ve aynı düğme bileşenini (`AkisIslemleri`) kullanır.
+- **Dört göz:** Gözden geçirmeyi bitiren ya da ekipte görev alan kişi aynı denetimi müdür olarak tamamlayamaz. Silme talebini başka bir yetkili onaylar.
+- **Denetim ekibi tek yerde:** `audit_team_member` tablosu. Metin olarak yazılmış eski ekipler geçişte kullanıcılarla eşlenir; eşlenemeyen adlar kayıtta kalır.
+- **Çakışmalar:** Aynı birimde süren denetim, ekip üyesinin başka görevi ya da izni kullanıcıya sorulur; onaylarsa kaydedilir. Bağımsızlık engeli onayla geçilemez.
+- **Bu işte bulunup düzeltilen hatalar:** Müfettiş, beyanı onaylansa da denetimin çalışma sekmelerini açamıyordu. Çıkar çatışması bildirimi denetim sayfasından gönderilemiyordu. Bir müfettiş başkasının beyanını okuyabiliyordu. İmzalı rapor yükleniyor ama hiçbir yerde görünmüyordu. Denetim listesindeki sayılar ve süzgeçler yalnızca açık sayfadaki 10 kaydı görüyordu. İlerleme çubukları dolmuyordu. Örnek veri betiği boş veritabanında yarıda kalıyordu.
+- **Personel yetkinliği önerisi pencereden çıkarıldı:** Gerekli veri listeye hiç gelmediği için hiç çalışmamıştı. Kaynak planlaması ele alınırken sunucuda hesaplanıp ekip seçimine bağlanacak.
+- **G-07'ye eklenen:** Gövdesi `any` olan 136 uç var. Örnek: `POST /audit/units` eksik alanla 500 veriyor. Doğrulama iletilerinin bir kısmı İngilizce.
+
 ## Ekran kontrol listesi
 
 Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran bitmiş sayılmaz. Açık ve koyu temada, 1280, 1440, 1920 ve telefon genişliğinde bakılır.

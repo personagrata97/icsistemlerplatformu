@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Finding, Prisma } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -8,7 +8,7 @@ import { AuditRiskService } from './audit-risk.service';
 import { gorulebilirBulgu } from './audit-access.util';
 import { AKSIYON, bitmemis } from './finding-action';
 import {
-    BULGU, BULGU_ISLEMLERI, BulguBaglami, BulguIslemi, icerikDuzenlenebilir, islemEngeli, islemGecerli, sunulanIslemler,
+    BULGU, BULGU_AKISI, BULGU_ISLEMLERI, BulguBaglami, BulguIslemi, icerikDuzenlenebilir,
 } from './finding-workflow';
 
 type BulguKaydi = Finding & { audit: { supervisorId: string | null } | null };
@@ -33,7 +33,7 @@ export class FindingWorkflowService {
             duzenlenebilir: icerikDuzenlenebilir(bulgu),
             acikAksiyon: baglam.acikAksiyon,
             bekleyenItiraz: baglam.bekleyenItiraz,
-            islemler: sunulanIslemler(baglam, user, getActiveGovernanceConfig().workflow),
+            islemler: BULGU_AKISI.sunulan(baglam, user, getActiveGovernanceConfig().workflow),
         };
     }
 
@@ -70,19 +70,8 @@ export class FindingWorkflowService {
 
     /** İşlem yapılabilir mi? Yapılamıyorsa nedeniyle birlikte hata verir. */
     async denetle(id: string, islem: BulguIslemi, not: string | undefined, user: any) {
-        const tanim = BULGU_ISLEMLERI[islem];
-        if (!tanim) throw new BadRequestException('Tanımsız işlem.');
         const { bulgu, baglam } = await this.yukle(id, user);
-        if (!islemGecerli(islem, baglam, user)) {
-            throw new ForbiddenException(`Bu bulguda "${tanim.ad}" işlemini yapamazsınız. Bulgunun durumu: ${bulgu.status}.`);
-        }
-        const engel = islemEngeli(islem, baglam, user, getActiveGovernanceConfig().workflow);
-        if (engel) throw new ForbiddenException(engel);
-        const metin = not?.trim() || null;
-        const enAz = tanim.not?.enAz ?? 1;
-        if (tanim.not?.zorunlu && (metin?.length ?? 0) < enAz) {
-            throw new BadRequestException(enAz > 1 ? `${tanim.not.etiket} en az ${enAz} karakter olmalıdır.` : `${tanim.not.etiket} zorunludur.`);
-        }
+        const metin = BULGU_AKISI.denetle(islem, baglam, user, getActiveGovernanceConfig().workflow, not, 'Bulgunun');
         return { bulgu, baglam, metin };
     }
 

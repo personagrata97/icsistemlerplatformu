@@ -114,10 +114,12 @@ function normalizeRawMessage(raw: string, status?: number, fallback?: string): s
  */
 export async function parseApiError(res: Response, fallback?: string): Promise<ApiError> {
     let rawMessage = '';
+    let kod: string | undefined;
     try {
         const contentType = res.headers.get('content-type') || '';
         if (contentType.includes('application/json')) {
             const data = await res.json();
+            if (typeof data?.code === 'string') kod = data.code;
             if (Array.isArray(data?.message)) {
                 rawMessage = data.message.filter(Boolean).join(', ');
             } else if (typeof data?.message === 'string') {
@@ -136,7 +138,7 @@ export async function parseApiError(res: Response, fallback?: string): Promise<A
     }
 
     const message = normalizeRawMessage(rawMessage, res.status, fallback);
-    return new ApiError(message, res.status);
+    return new ApiError(message, res.status, kod);
 }
 
 /**

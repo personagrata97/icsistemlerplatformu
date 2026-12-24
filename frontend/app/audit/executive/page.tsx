@@ -2,16 +2,13 @@
 
 
 import React, { useState, useEffect } from 'react';
-import { Briefcase, CheckCircle, Users, CheckSquare, XCircle, Clock, Calendar, AlertTriangle } from 'lucide-react';
+import { Briefcase, CheckCircle, Users } from 'lucide-react';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { auditApi } from '@/lib/audit-api';
 import LoadingState from '@/components/ui/LoadingState';
-import RefreshButton from '@/components/ui/RefreshButton';
 import { formatDateTime } from '@/lib/audit-utils';
 import { useToast } from '@/components/Toast';
-import { useAuth } from '@/context/AuthContext';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import PageHeader from '@/components/ui/PageHeader';
@@ -21,7 +18,6 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import QualityMetrics from '@/components/audit/QualityMetrics';
 import ExecutiveOverview from '@/components/audit/executive/ExecutiveOverview';
 import ExecutiveTeam from '@/components/audit/executive/ExecutiveTeam';
-import EmptyState from '@/components/ui/EmptyState';
 import { useExecutiveCalculations } from '@/hooks/useExecutiveCalculations';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
@@ -65,7 +61,7 @@ function ExecutiveDashboardContent() {
     const handleApproveDelete = async (id: string, type: 'Audit' | 'Finding') => {
         try {
             if (type === 'Audit') {
-                await auditApi.approveDeleteAudit(id);
+                await auditApi.applyAuditWorkflow(id, 'SILME_ONAY');
             } else {
                 await auditApi.applyFindingWorkflow(id, 'SILME_ONAY');
             }
@@ -81,7 +77,7 @@ function ExecutiveDashboardContent() {
     const handleRejectDelete = async (id: string, type: 'Audit' | 'Finding') => {
         try {
             if (type === 'Audit') {
-                await auditApi.rejectDeleteAudit(id);
+                await auditApi.applyAuditWorkflow(id, 'SILME_RED');
             } else {
                 await auditApi.applyFindingWorkflow(id, 'SILME_RED');
             }

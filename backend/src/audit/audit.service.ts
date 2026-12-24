@@ -14,16 +14,24 @@ import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from './audit-risk.service';
 import { FindingService } from './finding.service';
 import { AuditTrashService } from './audit-trash.service';
-import { NotificationService } from '../common/notification/notification.service';
+import { AuditTeamService } from './audit-team.service';
+import { AuditWorkflowService } from './audit-workflow.service';
+import { calisabilir, DenetimBaglami, icerikDegisebilir, planDegisebilir, planlayabilir } from './denetim-akisi';
+import { EKIBIYLE, EKIP_ROLU, ekipGorunumu } from './denetim-ekibi';
+import { DENETIM_TURLERI, DENETIM_TURU_ONEKI } from './denetim-turleri';
+import type { CreateAuditDto, UpdateAuditDto } from './dto/audit.dto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { isGunuSayisi } from '../common/is-gunu';
-import { denetimKapali } from './denetim-durumu';
+import { DENETIM, DENETIM_ETKIN, denetimKapali } from './denetim-durumu';
 
 const programHazirlayanlari = (p: { createdById: string | null; submittedById: string | null; sorumluId: string | null }) =>
     [p.createdById, p.submittedById, p.sorumluId];
+
+/** Denetim listesinin sıralanabildiği alanlar */
+const DENETIM_SIRALAMA = ['auditCode', 'title', 'type', 'status', 'plannedStartDate', 'plannedEndDate', 'department', 'riskLevel', 'created_at'];
 
 @Injectable()
 export class AuditService {
@@ -36,38 +44,16 @@ export class AuditService {
         private auditRiskService: AuditRiskService,
         private findingService: FindingService,
         private trashService: AuditTrashService,
-        private notificationService: NotificationService
+        private ekipServisi: AuditTeamService,
+        private denetimAkisi: AuditWorkflowService,
     ) { }
 
-    private async isUserAssignedToAudit(audit: any, userId: string): Promise<boolean> {
-        if (!audit || !userId) return false;
-        if (audit.creatorId === userId || audit.supervisorId === userId) return true;
-        const teamArray = this.parseTeamSafe(audit.team);
-        if (teamArray.some((m: any) => m === userId || m?.id === userId)) return true;
-        const dbMember = await this.prisma.auditTeamMember.findFirst({
-            where: { auditId: audit.id, userId, aktif: true },
-            select: { id: true },
+    private async getAuditTeamUserIds(auditId: string): Promise<string[]> {
+        const audit = await this.prisma.audit.findUnique({
+            where: { id: auditId }, select: { supervisorId: true, creatorId: true, teamMembers: { where: { aktif: true }, select: { userId: true } } },
         });
-        return !!dbMember;
-    }
-
-    private async getAuditTeamUserIds(auditId: string, auditObj?: any): Promise<string[]> {
-        const audit = auditObj || await this.prisma.audit.findUnique({ where: { id: auditId }, select: { id: true, team: true, supervisorId: true, creatorId: true } });
         if (!audit) return [];
-        const ids = new Set<string>();
-        if (audit.supervisorId) ids.add(audit.supervisorId);
-        if (audit.creatorId) ids.add(audit.creatorId);
-        const parsed = this.parseTeamSafe(audit.team);
-        for (const m of parsed) {
-            const uid = typeof m === 'string' ? m : m?.id;
-            if (uid) ids.add(uid);
-        }
-        const members = await this.prisma.auditTeamMember.findMany({
-            where: { auditId, aktif: true },
-            select: { userId: true },
-        });
-        for (const m of members) ids.add(m.userId);
-        return Array.from(ids);
+        return [...new Set([audit.supervisorId, audit.creatorId, ...audit.teamMembers.map(m => m.userId)])].filter((x): x is string => Boolean(x));
     }
 
     private async notifyUsersInApp(userIds: string[], payload: { title: string; description: string; type?: string; category?: string; link?: string }) {
@@ -122,85 +108,41 @@ export class AuditService {
         return riskyUnits;
     }
 
-    async getAllAudits(user: any, options?: PaginationParams & { limit?: number; search?: string; status?: string }) {
-        try {
-            const uploadsDir = path.join(process.cwd(), 'uploads');
-            const workpapersDir = path.join(uploadsDir, 'workpapers');
-            const evidenceDir = path.join(uploadsDir, 'evidence');
-
-            if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir);
-            if (!fs.existsSync(workpapersDir)) fs.mkdirSync(workpapersDir);
-            if (!fs.existsSync(evidenceDir)) fs.mkdirSync(evidenceDir);
-
-            this.logger.log(`AuditService.getAllAudits: Starting... User: ${user?.id}`);
-            const andConditions: any[] = [{ isDeleted: false }];
-            const unitUser = yalnizBirimMi(user);
-            andConditions.push(gorulebilirDenetim(user));
-
-            if (options?.status) andConditions.push({ status: options.status });
-            if (options?.search) {
-                andConditions.push({
-                    OR: [
-                        { title: { contains: options.search } },
-                        { auditCode: { contains: options.search } },
-                        { department: { contains: options.search } }
-                    ]
-                });
-            }
-
-            const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams({
-                ...options,
-                pageSize: options?.pageSize || options?.limit
-            });
-
-            const fullWhere = { AND: andConditions };
-            const total = await this.prisma.audit.count({ where: fullWhere });
-
-            const results = await this.prisma.audit.findMany({
-                where: fullWhere,
-                orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'desc' },
-                take,
-                skip,
+    /** Süzme, sıralama ve sayım sunucudadır; ekrandaki kartlar bütün kayıtları sayar, yalnızca açık sayfayı değil. */
+    async getAllAudits(user: any, secim: PaginationParams & { search?: string; status?: string; type?: string; kisi?: string } = {}) {
+        const liste = (deger?: string) => (deger ? deger.split(',').map(x => x.trim()).filter(Boolean) : []);
+        const [durumlar, turler, kisiler] = [liste(secim.status), liste(secim.type), liste(secim.kisi)];
+        const kosul: Prisma.AuditWhereInput = {
+            AND: [
+                { isDeleted: false },
+                gorulebilirDenetim(user),
+                ...(turler.length ? [{ type: { in: turler } }] : []),
+                ...(kisiler.length ? [{ OR: [{ supervisorId: { in: kisiler } }, { teamMembers: { some: { userId: { in: kisiler }, aktif: true } } }] }] : []),
+                ...(secim.search ? [{
+                    OR: [{ title: { contains: secim.search } }, { auditCode: { contains: secim.search } }, { department: { contains: secim.search } }],
+                }] : []),
+            ],
+        };
+        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(secim);
+        const sirala = DENETIM_SIRALAMA.includes(sortBy ?? '') ? sortBy! : 'created_at';
+        const where = durumlar.length ? { AND: [kosul, { status: { in: durumlar } }] } : kosul;
+        const [kayitlar, total, sayilar] = await Promise.all([
+            this.prisma.audit.findMany({
+                where, skip, take, orderBy: { [sirala]: sortBy ? sortDir : 'desc' },
                 include: {
-                    AuditableUnit: true,
-                    findings: {
-                        where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] }
-                    },
-                    supervisorUser: {
-                        select: {
-                            id: true,
-                            displayName: true,
-                            email: true
-                        }
-                    },
-                    workpaperFiles: unitUser ? false : {
-                        where: { isDeleted: false }
-                    }
-                }
-            });
-
-            const mappedResults = results.map(audit => {
-                const auditObj: Record<string, any> = { ...audit };
-                if (audit.supervisorUser) {
-                    auditObj.supervisor = audit.supervisorUser.displayName;
-                }
-
-                auditObj.team = this.parseTeamSafe(auditObj.team);
-                auditObj.workpapers = unitUser ? [] : ((audit as any).workpaperFiles || []);
-                if (unitUser) {
-                    delete auditObj.workpaperFiles;
-                }
-
-                return auditObj;
-            });
-
-            this.logger.log(`AuditService.getAllAudits: Found ${results.length} audits (Total: ${total}).`);
-            return buildPaginatedResponse(mappedResults, total, page, pageSize);
-
-        } catch (error) {
-            this.logger.error('AuditService.getAllAudits CRITICAL ERROR:', error);
-            throw error;
-        }
+                    ...EKIBIYLE,
+                    AuditableUnit: { select: { id: true, name: true, type: true } },
+                    // Birim portalı, tebliğ edilen bulguları listeyle birlikte gösterir.
+                    findings: yalnizBirimMi(user) ? { where: { AND: [{ isDeleted: false }, gorulebilirBulgu(user)] } } : false,
+                },
+            }),
+            this.prisma.audit.count({ where }),
+            this.prisma.audit.groupBy({ by: ['status'], where: kosul, _count: true }),
+        ]);
+        return {
+            ...buildPaginatedResponse(kayitlar.map(({ teamMembers, ...kayit }) => ({ ...kayit, ...ekipGorunumu({ ...kayit, teamMembers }) })), total, page, pageSize),
+            durumSayilari: Object.fromEntries(sayilar.map(x => [x.status, x._count])),
+        };
     }
 
     async getAudit(id: string, user: any) {
@@ -215,9 +157,7 @@ export class AuditService {
                 workpaperFiles: {
                     where: { isDeleted: false }
                 },
-                supervisorUser: {
-                    select: { id: true, displayName: true }
-                }
+                ...EKIBIYLE,
             }
         });
 
@@ -228,193 +168,33 @@ export class AuditService {
         }
 
         // Parse JSON fields safely
+        const { teamMembers, ...kayit } = audit;
         return {
-            ...audit,
+            ...kayit,
+            ...ekipGorunumu(audit),
             findings: audit.findings.map(f => ({ ...f, riskLevel: f.risk, tags: f.tags?.split(', ') ?? [] })),
-            team: this.parseTeamSafe(audit.team),
             workpapers: (audit as any).workpaperFiles || [],
             workpaperFiles: (audit as any).workpaperFiles || []
         };
     }
 
-    private parseTeamSafe(teamValue: any): any[] {
-        if (!teamValue) return [];
-        if (Array.isArray(teamValue)) return teamValue;
-        if (typeof teamValue === 'string') {
-            const trimmed = teamValue.trim();
-            if (!trimmed) return [];
-            try {
-                const parsed = JSON.parse(trimmed);
-                return Array.isArray(parsed) ? parsed : [parsed];
-            } catch {
-                return trimmed.split(',').map(s => s.trim()).filter(Boolean);
-            }
-        }
-        return [];
-    }
-
-    private async validateIndependence(userId: string, department: string, auditId?: string) {
-        if (!userId) return;
-
-        // 0. Aktif inceleme bekleyen veya çıkar çatışması / kısıt kararı verilmiş bağımsızlık beyanı kontrolü
-        const currentYear = new Date().getFullYear();
-        const blockingDecl = await this.prisma.independenceDeclaration?.findFirst?.({
-            where: {
-                userId,
-                status: { in: ['İnceleme Bekliyor', 'Sorun Var', 'Reddedildi'] },
-                OR: [
-                    ...(auditId ? [{ auditId }] : []),
-                    { declarationType: 'Yıllık', year: currentYear },
-                    { hasConflict: true, auditId: null },
-                ],
-            },
+    /** Aynı birimde süren başka denetim varsa kullanıcı onaylamadan ikincisi açılmaz. */
+    private async birimdeSurenDenetim(auditableUnitId: string, haricId?: string) {
+        const suren = await this.prisma.audit.findFirst({
+            where: { auditableUnitId, isDeleted: false, status: { in: DENETIM_ETKIN }, ...(haricId ? { id: { not: haricId } } : {}) },
+            select: { auditCode: true, title: true, status: true },
         });
-
-        if (blockingDecl) {
-            if (blockingDecl.status === 'İnceleme Bekliyor') {
-                throw new ForbiddenException(
-                    'Bağımsızlık Engeli: Seçilen müfettişin yönetici incelemesi bekleyen çıkar çatışması beyanı bulunmaktadır. Yönetici onayı tamamlanmadan denetime atanamaz.'
-                );
-            }
-            throw new ForbiddenException(
-                `Bağımsızlık Engeli: Seçilen müfettiş hakkında onaylanmış çıkar çatışması / bağımsızlık kısıtı (${blockingDecl.status}) bulunmaktadır. Bu nedenle denetime atanamaz.`
-            );
-        }
-
-        if (!department) return;
-
-        const wf = getActiveGovernanceConfig().workflow;
-        const assignYears = wf.coolingOffAssignmentYears ?? 2;
-        const consultYears = wf.coolingOffConsultingYears ?? 1;
-
-        // Teftiş Kurulu Politikası Madde "Müfettişin Tarafsızlığı" uyarınca:
-        // 1. Müfettiş daha önce görev yaptığı birimlerde bağımsızlık bekleme süresi (varsayılan 2 YIL) geçmeden denetimde görev alamaz.
-        const assignmentCutoff = new Date();
-        assignmentCutoff.setFullYear(assignmentCutoff.getFullYear() - assignYears);
-
-        const conflicts = await this.prisma.userPromotion.findMany({
-            where: {
-                userId,
-                department: department,
-                type: { in: ['Geçici Görev', 'Atama'] }, // Sadece bu tipler bağımsızlığı etkiler
-                OR: [
-                    { endDate: null }, // Still active there or no end date recorded
-                    { endDate: { gt: assignmentCutoff } }
-                ]
-            }
-        });
-
-        if (conflicts.length > 0) {
-            const conflict = conflicts[0];
-            const dateStr = conflict.endDate ? conflict.endDate.toLocaleDateString('tr-TR') : 'Halen';
-            const typeLabel = conflict.type || 'Görev';
-            throw new ForbiddenException(
-                `Teftiş Kurulu Politikası Bağımsızlık İhlali: Seçilen müfettiş son ${assignYears} yıl içinde '${department}' biriminde ${typeLabel} olarak görev almıştır (${dateStr}). Bu birimde ${assignYears} yıl geçmeden denetim yapması mevzuata aykırıdır.`
-            );
-        }
-
-        // 2. Müfettiş danışmanlık faaliyeti yürüttüğü bir konuda bağımsızlık bekleme süresi (varsayılan 1 YIL) geçmeden güvence denetimi üstlenemez.
-        const consultingCutoff = new Date();
-        consultingCutoff.setFullYear(consultingCutoff.getFullYear() - consultYears);
-        const recentConsulting = await this.prisma.audit.findFirst({
-            where: {
-                type: { in: ['Danışmanlık', 'DANISMANLIK'] },
-                department: department,
-                team: { contains: userId },
-                endDate: { gt: consultingCutoff.toISOString().split('T')[0] },
-                isDeleted: false
-            }
-        });
-        if (recentConsulting) {
-            throw new ForbiddenException(
-                `Teftiş Kurulu Politikası Bağımsızlık İhlali: Seçilen müfettiş son ${consultYears} yıl içinde '${department}' biriminde danışmanlık görevi (${recentConsulting.auditCode || recentConsulting.title}) yürütmüştür. ${consultYears} yıl geçmeden güvence denetimi üstlenemez.`
-            );
-        }
-    }
-
-    /**
-     * Paralel denetim kontrolü: Aynı birimde eşzamanlı olarak "Devam Ediyor" durumunda
-     * başka bir denetim var mı kontrol eder.
-     */
-    private async checkParallelAudit(unitId: string | null, auditableUnitId: string | null, allowParallel?: boolean) {
-        if (allowParallel) return; // Kullanıcı açıkça override ettiyse geç
-        const targetUnitId = unitId || auditableUnitId;
-        if (!targetUnitId) return;
-
-        const existingActive = await this.prisma.audit.findFirst({
-            where: {
-                OR: [
-                    { unitId: targetUnitId },
-                    { auditableUnitId: targetUnitId }
-                ],
-                status: { in: ['Devam Ediyor', 'Planlandı'] },
-                isDeleted: false
-            },
-            select: { id: true, auditCode: true, title: true, status: true }
-        });
-
-        if (existingActive) {
-            throw new ConflictException(
-                `Paralel Denetim Uyarısı: Bu birim için zaten aktif bir denetim mevcut → "${existingActive.auditCode || existingActive.title}" (${existingActive.status}). Paralel denetim oluşturmak istiyorsanız 'allowParallel: true' parametresini gönderin.`
-            );
-        }
-    }
-
-    /**
-     * Kapasite ve Tarih Çakışması Kontrolü: Aynı tarihlerde (overlap) başka bir "Devam Ediyor"
-     * durumundaki denetime atanmış personeller varsa işlemi engeller.
-     */
-    private async checkCapacityOverlap(teamIds: string[], startDate: Date, endDate: Date, currentAuditId?: string, allowCapacityOverlap?: boolean) {
-        if (allowCapacityOverlap || !teamIds || teamIds.length === 0 || !startDate || !endDate) return;
-
-        const overlappingAudits = await this.prisma.audit.findMany({
-            where: {
-                id: currentAuditId ? { not: currentAuditId } : undefined,
-                status: 'Devam Ediyor',
-                isDeleted: false,
-                plannedStartDate: { lte: endDate },
-                plannedEndDate: { gte: startDate }
-            },
-            select: { id: true, title: true, team: true, supervisorId: true }
-        });
-
-        for (const audit of overlappingAudits) {
-            let conflictIds: string[] = [];
-            const existingTeam = this.parseTeamSafe(audit.team);
-            const existingMemberIds = existingTeam.map((m: any) => typeof m === 'string' ? m : m.id).filter(Boolean);
-            if (audit.supervisorId) existingMemberIds.push(audit.supervisorId);
-
-            for (const tId of teamIds) {
-                if (existingMemberIds.includes(tId)) {
-                    conflictIds.push(tId);
-                }
-            }
-
-            if (conflictIds.length > 0) {
-                const users = await this.prisma.user.findMany({ where: { id: { in: conflictIds } }, select: { displayName: true } });
-                const names = users.map(u => u.displayName).join(', ');
-                throw new ConflictException(
-                    `Seçilen personel (${names}), belirtilen tarihlerde "${audit.title}" görevine atanmış durumdadır. İşleme devam etmek için onay gereklidir.`
-                );
-            }
+        if (suren) {
+            throw new ConflictException({
+                code: 'PARALEL_DENETIM', message: `Bu birimde sonuçlanmamış bir denetim var: ${suren.auditCode || suren.title} (${suren.status}).`,
+            });
         }
     }
 
     /** Merkezi denetim kodu üretici: Denetim türüne göre kurumsal ön-ek (SÜR-2026-01, ŞUB-2026-01 vb.) */
     private async generateAuditCode(auditType?: string): Promise<string> {
         const year = new Date().getFullYear();
-        const t = String(auditType || '').toLocaleLowerCase('tr-TR');
-        const typePrefix =
-            t.includes('süreç') ? 'SÜR' :
-            t.includes('şube') ? 'ŞUB' :
-            t.includes('birim') ? 'BİR' :
-            t.includes('bilgi teknoloji') || t.startsWith('bt') ? 'BT' :
-            t.includes('uyum') ? 'UYM' :
-            t.includes('danışman') ? 'DAN' :
-            t.includes('takip') ? 'TAK' :
-            t.includes('soruşturma') ? 'SOR' :
-            t.includes('inceleme') ? 'İNC' :
-            'DEN';
+        const typePrefix = DENETIM_TURU_ONEKI[auditType ?? ''] ?? 'DEN';
         const prefix = `${typePrefix}-${year}-`;
         const existing = await this.prisma.audit.findMany({
             where: { auditCode: { startsWith: prefix } },
@@ -427,535 +207,166 @@ export class AuditService {
         return `${prefix}${String(maxSeq + 1).padStart(2, '0')}`;
     }
 
-    async createAudit(data: any, user: any) {
-        try {
-            this.logger.log('Creating audit with data');
+    async createAudit(data: CreateAuditDto, user: any) {
+        const birim = await this.denetlenecekBirim(data.auditableUnitId);
+        const { start, end } = this.takvim(data.plannedStartDate, data.plannedEndDate);
+        const surecId = await this.birimSureci(data.processId, birim.id);
+        const uyeler = [...new Set(data.auditors ?? [])].filter(id => id !== data.supervisorId);
+        if (!data.taslak && (!start || !end || !uyeler.length)) {
+            throw new BadRequestException('Planlanan tarihleri ve en az bir müfettişi seçin ya da denetimi taslak olarak kaydedin.');
+        }
+        if (!data.allowParallel) await this.birimdeSurenDenetim(birim.id);
+        const gorevliler = [...uyeler, ...(data.supervisorId ? [data.supervisorId] : [])];
+        await this.ekipServisi.atanabilir(gorevliler, {
+            tur: data.type, birim: birim.name, birimId: birim.id, baslangic: start, bitis: end,
+        }, data.allowCapacityOverlap);
+        const auditCode = await this.denetimNumarasi(data.auditCode, data.type);
 
-            // Validate Independence for Supervisor
-            if (data.supervisorId && data.department) {
-                await this.validateIndependence(data.supervisorId, data.department);
-            }
-
-            // Validate Independence for Team Members (New Audit)
-            if (data.auditors && Array.isArray(data.auditors) && data.department) {
-                for (const auditorId of data.auditors) {
-                    await this.validateIndependence(auditorId, data.department);
-                }
-            }
-
-            // Paralel denetim kontrolü
-            await this.checkParallelAudit(data.unitId || null, data.auditableUnitId || null, data.allowParallel);
-
-            // Kapasite Çakışma Kontrolü
-            const teamIdsForCapacity: string[] = [];
-            if (data.supervisorId) teamIdsForCapacity.push(data.supervisorId);
-            if (data.auditors && Array.isArray(data.auditors)) {
-                const memberIds = data.auditors.map((m: any) => typeof m === 'string' ? m : m.id).filter(Boolean);
-                teamIdsForCapacity.push(...memberIds);
-            }
-            
-            const startD = data.plannedStartDate ? new Date(data.plannedStartDate) : new Date();
-            const endD = data.plannedEndDate ? new Date(data.plannedEndDate) : new Date(startD.getTime() + 30 * 24 * 60 * 60 * 1000);
-            await this.checkCapacityOverlap(teamIdsForCapacity, startD, endD, undefined, data.allowCapacityOverlap);
-
-            const auditData = { ...data };
-
-            // Map 'code' to 'auditCode'
-            if (auditData.code) {
-                auditData.auditCode = auditData.code;
-                delete auditData.code;
-            }
-
-            // Denetim kodu verilmemişse merkezi formatta otomatik üret: SÜR-YYYY-NN / ŞUB-YYYY-NN / DEN-YYYY-NN
-            if (!auditData.auditCode || !String(auditData.auditCode).trim()) {
-                auditData.auditCode = await this.generateAuditCode(auditData.type);
-            }
-
-            // Map 'auditors' array or 'team' array to 'team' string
-            if (auditData.auditors) {
-                auditData.team = JSON.stringify(auditData.auditors);
-                delete auditData.auditors;
-            } else if (auditData.team && typeof auditData.team !== 'string') {
-                auditData.team = JSON.stringify(auditData.team);
-            }
-
-            // Map workpapers if exists
-            if (auditData.workpapers && typeof auditData.workpapers !== 'string') {
-                auditData.workpapers = JSON.stringify(auditData.workpapers);
-            }
-
-            // Ensure 'startDate' (required String) is present
-            if (!auditData.startDate) {
-                auditData.startDate = auditData.plannedStartDate || new Date().toISOString().split('T')[0];
-            }
-
-            // Map supervisor to supervisorId if it looks like an ID
-            if (auditData.supervisor) {
-                // If the supervisor field is a UUID (long string), assume it's the ID
-                if (auditData.supervisor.length > 20) {
-                    auditData.supervisorId = auditData.supervisor;
-                }
-            }
-
-            // Clean up fields not in schema
-            delete auditData.id;
-            delete auditData.createdAt;
-            delete auditData.updatedAt;
-            delete auditData.allowParallel; // Paralel denetim flag'i schema'da yok
-            delete auditData.allowCapacityOverlap; // Kapasite flag'i schema'da yok
-
-            // Date parsing
-            if (auditData.plannedStartDate) auditData.plannedStartDate = new Date(auditData.plannedStartDate);
-            if (auditData.plannedEndDate) auditData.plannedEndDate = new Date(auditData.plannedEndDate);
-            if (auditData.actualStartDate) auditData.actualStartDate = new Date(auditData.actualStartDate);
-            if (auditData.actualEndDate) auditData.actualEndDate = new Date(auditData.actualEndDate);
-
-            // Relation fields
-            if (auditData.unitId === '') auditData.unitId = null;
-
-            const result = await this.prisma.audit.create({
+        const denetim = await this.prisma.$transaction(async tx => {
+            const kayit = await tx.audit.create({
                 data: {
-                    ...auditData,
-                    creatorId: user.id,
-                    department: auditData.department || user.department || 'Genel'
+                    title: data.title.trim(), type: data.type, auditCode, creatorId: user.id,
+                    status: data.taslak ? DENETIM.TASLAK : DENETIM.PLANLANDI, progress: data.taslak ? 0 : 10,
+                    auditableUnitId: birim.id, department: birim.name, processId: surecId,
+                    objective: data.objective, scope: data.scope, methodology: data.methodology, criteria: data.criteria,
+                    period: data.period, riskLevel: data.riskLevel, supervisorId: data.supervisorId || null,
+                    isConfidential: data.isConfidential ?? false, confidentialityNote: data.confidentialityNote,
+                    plannedStartDate: start, plannedEndDate: end, startDate: this.gun(start ?? new Date()), endDate: end ? this.gun(end) : null,
                 },
             });
-
-            this.logger.log(`AuditService: Audit created successfully: ${result.id}`);
-
-            // K2: Denetim oluşturma log kaydı
-            await this.auditLogService.createLog({ 
-                user: user.displayName || user.username,
-                action: 'Denetim Oluşturuldu',
-                details: `Yeni denetim "${result.auditCode || result.title}" oluşturuldu.`,
-                targetType: 'Audit',
-                targetId: result.id
-            });
-
-            // K3: Atanan müfettişlere otomatik bildirim gönder
-            try {
-                const notifyIds: string[] = [];
-                // Supervisor
-                if (auditData.supervisorId) notifyIds.push(auditData.supervisorId);
-                // Team members
-                if (auditData.team) {
-                    try {
-                        const teamParsed = typeof auditData.team === 'string' ? JSON.parse(auditData.team) : auditData.team;
-                        if (Array.isArray(teamParsed)) {
-                            teamParsed.forEach((m: any) => {
-                                const memberId = typeof m === 'string' ? m : m?.id;
-                                if (memberId && !notifyIds.includes(memberId)) notifyIds.push(memberId);
-                            });
-                        }
-                    } catch { /* team parse failed, skip */ }
-                }
-
-                // Send notification to each unique team member (excluding creator)
-                for (const memberId of notifyIds) {
-                    if (memberId === user.id) continue; // Oluşturana bildirim gönderme
-                    await this.notificationService.create({
-                        userId: memberId,
-                        title: 'Yeni Denetim Görevi',
-                        description: `"${result.auditCode || result.title}" denetimine atandınız. Lütfen denetim detaylarını inceleyiniz.`,
-                        type: 'info',
-                        category: 'DENETİM',
-                        link: `/audit/audits/${result.id}`
-                    });
-                }
-                this.logger.log(`Notifications sent to ${notifyIds.length} team members for audit ${result.id}`);
-            } catch (notifyError) {
-                this.logger.error('Failed to send audit creation notifications (non-blocking):', notifyError);
-            }
-
-            return result;
-        } catch (error) {
-            this.logger.error('AuditService: Create Audit Error:', error);
-            if (error.code === 'P2002') {
-                throw new ConflictException('Bu koda sahip bir denetim zaten mevcut.');
-            }
-            throw error; // ForbiddenException ve ConflictException'ı olduğu gibi fırlat
-        }
-    }
-
-    async updateAudit(id: string, data: any, user: any) {
-        const audit = await this.prisma.audit.findUnique({ where: { id } });
-        if (!audit) throw new NotFoundException('Denetim bulunamadı');
-
-        const isAssigned = await this.isUserAssignedToAudit(audit, user.id);
-        if (!yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE', 'AUDIT:AUDIT_APPROVE') && !isAssigned) {
-            throw new ForbiddenException('Bu denetimi güncelleme yetkiniz yok. Yalnızca atanmış denetim ekibi, gözetmen veya kurul yöneticisi işlem yapabilir.');
-        }
-
-        const updateData = { ...data };
-
-        // Serialize JSON fields if they are objects
-        if (updateData.team && typeof updateData.team !== 'string') {
-            updateData.team = JSON.stringify(updateData.team);
-        }
-
-        if (updateData.plannedStartDate) updateData.plannedStartDate = new Date(updateData.plannedStartDate);
-        if (updateData.plannedEndDate) updateData.plannedEndDate = new Date(updateData.plannedEndDate);
-        if (updateData.actualStartDate) updateData.actualStartDate = new Date(updateData.actualStartDate);
-        if (updateData.actualEndDate) updateData.actualEndDate = new Date(updateData.actualEndDate);
-
-        // --- Y1: BİRLEŞTİRİLMİŞ DURUM GEÇİŞ DOĞRULAMASI (STATE MACHINE) ---
-        const VALID_TRANSITIONS: Record<string, string[]> = {
-            'Taslak': ['Planlandı', 'İptal'],
-            'Planlandı': ['Devam Ediyor', 'Taslak', 'İptal'],
-            'Devam Ediyor': ['Gözden Geçirme', 'Raporlanıyor', 'Planlandı', 'İptal'],
-            'Gözden Geçirme': ['Raporlanıyor', 'Raporlandı', 'CAE Onayı Bekliyor', 'Devam Ediyor'],
-            'Raporlanıyor': ['Gözden Geçirme', 'Raporlandı', 'CAE Onayı Bekliyor', 'Devam Ediyor'],
-            'Raporlandı': ['CAE Onayı Bekliyor', 'Tamamlandı', 'Raporlanıyor', 'Gözden Geçirme'],
-            'CAE Onayı Bekliyor': ['Tamamlandı', 'Gözden Geçirme', 'Raporlanıyor', 'Devam Ediyor'],
-            'Tamamlandı': ['Devam Ediyor'], // Sadece Admin/Müdür yeniden açabilir
-            'İptal': ['Taslak'], // Sadece Admin/Müdür yeniden etkinleştirebilir
-            'Silinme Onayı Bekliyor': [],
-        };
-
-        // İşlem kaydı ve bildirimler, aşağıdaki denetimlerin tamamı geçilip kayıt güncellendikten sonra yazılır.
-        const yapilacaklar: (() => Promise<unknown>)[] = [];
-        const diff: Record<string, any> = {};
-
-        const justificationText = updateData.statusJustification;
-        const isBackwardRevision =
-            updateData.status &&
-            updateData.status !== audit.status &&
-            (
-                (['Gözden Geçirme', 'Raporlanıyor', 'Raporlandı', 'CAE Onayı Bekliyor'].includes(audit.status) && updateData.status === 'Devam Ediyor') ||
-                (audit.status === 'CAE Onayı Bekliyor' && ['Gözden Geçirme', 'Raporlanıyor'].includes(updateData.status))
-            );
-
-        if (updateData.status && updateData.status !== audit.status) {
-            if ([updateData.status, audit.status].some(d => ['Silinme Onayı Bekliyor', 'Silindi'].includes(d))) {
-                throw new BadRequestException('Silme işlemi yalnızca silme talebi ve onayıyla yapılır.');
-            }
-            const wfConfig = getActiveGovernanceConfig().workflow;
-            if (isBackwardRevision && wfConfig.requireJustificationOnStatusReturn && !justificationText?.trim()) {
-                throw new BadRequestException('Denetimi revizyon amacıyla bir önceki aşamaya iade ederken gerekçe (statusJustification) yazılması zorunludur.');
-            }
-            if (!justificationText && !yetkiliMi(user, 'AUDIT:AUDIT_APPROVE')) {
-                throw new BadRequestException('Statü değişikliği yaparken gerekçe belirtilmesi (statusJustification) zorunludur.');
-            }
-
-            // Aşama Yetki Kapıları (Stage Authority Gates)
-            if (['Gözden Geçirme', 'Raporlanıyor'].includes(audit.status) && ['CAE Onayı Bekliyor', 'Raporlandı', 'Tamamlandı', 'Devam Ediyor'].includes(updateData.status)) {
-                const canSupervisorAct = yetkiliMi(user, 'AUDIT:FINDING_SUPERVISE', 'AUDIT:AUDIT_APPROVE') || audit.supervisorId === user.id;
-                if (!canSupervisorAct) {
-                    throw new ForbiddenException('Gözden Geçirme aşamasındaki denetimi onaylama veya saha çalışmasına iade etme yetkisi yalnızca Gözetim Sorumlusu (Başmüfettiş) veya Kurul Yöneticisine aittir.');
-                }
-            }
-            if (audit.status === 'CAE Onayı Bekliyor' && ['Tamamlandı', 'Gözden Geçirme', 'Raporlanıyor', 'Devam Ediyor'].includes(updateData.status)) {
-                if (!yetkiliMi(user, 'AUDIT:AUDIT_APPROVE')) {
-                    throw new ForbiddenException('Müdür onayı aşamasındaki denetimi yalnızca Teftiş Kurulu Müdürü onaylayabilir veya revizyona iade edebilir.');
-                }
-            }
-
-            const allowedTargets = VALID_TRANSITIONS[audit.status] || [];
-            if (!allowedTargets.includes(updateData.status) && !yetkiliMi(user, 'AUDIT:AUDIT_APPROVE')) {
-                throw new BadRequestException(`Geçersiz durum geçişi: "${audit.status}" → "${updateData.status}" geçişine izin verilmiyor. İzin verilen hedefler: ${allowedTargets.join(', ')}`);
-            }
-
-            yapilacaklar.push(async () => {
-                await this.auditLogService.createLog({
-                    action: isBackwardRevision ? 'Denetim revizyon için iade edildi' : 'Denetim durumu değiştirildi',
-                    details: `Denetim "${audit.status}" durumundan "${updateData.status}" durumuna alındı.${justificationText?.trim() ? ` Gerekçe: ${justificationText.trim()}` : ''}`,
-                    targetType: 'Audit',
-                    targetId: id,
-                    changeData: diff,
-                });
-                if (isBackwardRevision) {
-                    await this.notifyUsersInApp(await this.getAuditTeamUserIds(id, audit), {
-                        title: 'Denetim revizyon için iade edildi',
-                        description: `"${audit.auditCode || audit.title}" denetimi ${user.displayName || user.username} tarafından "${updateData.status}" aşamasına iade edildi. Not: ${justificationText || '-'}`,
-                        type: 'warning',
-                        category: 'Denetim Revizyonu',
-                        link: `/audit/audits/${id}`,
-                    });
-                } else if (updateData.status === 'Gözden Geçirme' && audit.supervisorId) {
-                    await this.notifyUsersInApp([audit.supervisorId], {
-                        title: 'Gözden geçirme bekleyen denetim',
-                        description: `"${audit.auditCode || audit.title}" denetimi incelemeniz için gözden geçirmeye gönderildi.`,
-                        type: 'info',
-                        category: 'Denetim Onayı',
-                        link: `/audit/audits/${id}`,
-                    });
-                }
-            });
-        }
-        delete updateData.statusJustification;
-
-        // --- BUSINESS LOGIC & FLOW VALIDATION ---
-        
-        // Rule 0: Denetim "Devam Ediyor" statüsünde ise tarihleri ancak Gerekçe ile değiştirilebilir
-        if (audit.status === 'Devam Ediyor' && updateData.status !== 'İptal') {
-            const startDateChanged = updateData.plannedStartDate && new Date(updateData.plannedStartDate).getTime() !== audit.plannedStartDate?.getTime();
-            const endDateChanged = updateData.plannedEndDate && new Date(updateData.plannedEndDate).getTime() !== audit.plannedEndDate?.getTime();
-            
-            if (startDateChanged || endDateChanged) {
-                if (!updateData.extensionJustification) {
-                    throw new BadRequestException('Devam eden bir denetimin saha tarihleri doğrudan değiştirilemez! Planlanan tarihlerden sapma varsa, lütfen sistem yöneticisinden resmi "Süre Uzatımı / Tarih Değişikliği (Gerekçe)" sürecini işletmesini talep ediniz.');
-                }
-                const gerekce = updateData.extensionJustification;
-                yapilacaklar.push(() => this.auditLogService.createLog({
-                    action: 'Denetim tarihleri değiştirildi',
-                    details: `Saha çalışması süren denetimin planlanan tarihleri değiştirildi. Gerekçe: ${gerekce}`,
-                    targetType: 'Audit',
-                    targetId: id,
-                    changeData: diff,
-                }));
-            }
-        }
-        delete updateData.extensionJustification;
-
-        // Rule 1: Cannot report or complete audit with Unapproved/Draft Findings
-        const wfClosingCfg = getActiveGovernanceConfig().workflow;
-        if ((updateData.status === 'Raporlandı' || updateData.status === 'Tamamlandı') && audit.status !== updateData.status) {
-            if (wfClosingCfg.closingRequiresAllFindingsApproved !== false) {
-                const pendingFindingsCount = await this.prisma.finding.count({
-                    where: {
-                        auditId: id,
-                        status: {
-                            in: [BULGU.TASLAK, BULGU.GOZETIMDE, BULGU.MUDURDE, BULGU.REVIZYON, BULGU.SILME_ONAYINDA]
-                        },
-                        // İtirazı reddedildiği için birimden yanıt beklenen bulgu onaylı bulgudur.
-                        NOT: { status: BULGU.REVIZYON, notificationDate: { not: null } },
-                        isDeleted: false
-                    }
-                });
-
-                if (pendingFindingsCount > 0) {
-                    throw new BadRequestException(`Denetimde onayı tamamlanmamış ${pendingFindingsCount} bulgu var. Raporlamadan önce bütün bulguların onaylanması gerekir.`);
-                }
-            }
-
-            // Auto-set Actual End Date if not provided
-            if (!updateData.actualEndDate) {
-                updateData.actualEndDate = new Date();
-            }
-        }
-
-        // Y3: Raporlandı geçişinde yeterlilik kontrolü
-        if (updateData.status === 'Raporlandı' && audit.status !== 'Raporlandı') {
-            const totalFindings = await this.prisma.finding.count({
-                where: { auditId: id, isDeleted: false }
-            });
-            const approvedOrNotifiedFindings = await this.prisma.finding.count({
-                where: {
-                    auditId: id,
-                    status: {
-                        notIn: [BULGU.TASLAK, BULGU.GOZETIMDE, BULGU.MUDURDE, BULGU.SILME_ONAYINDA]
-                    },
-                    isDeleted: false
-                }
-            });
-            if (totalFindings > 0 && approvedOrNotifiedFindings === 0) {
-                throw new BadRequestException('Raporlama için mevcut bulguların en az birinin onaylanmış veya tebliğe hazır olması gereklidir.');
-            }
-
-            // Tüm çalışma kağıtlarının gözden geçirilmiş olması gerekir (Yönetişim Motoru kapısına bağlı)
-            if (wfClosingCfg.requireWorkpaperSupervisorSignOff !== false) {
-                const unreviewedWorkpapers = await this.prisma.auditWorkpaper.count({
-                    where: { auditId: id, isDeleted: false, status: { in: ['Taslak', 'Hazırlanıyor'] } }
-                });
-                if (unreviewedWorkpapers > 0) {
-                    throw new BadRequestException(`Raporlama öncesi ${unreviewedWorkpapers} adet çalışma kağıdının gözden geçirilmesi gereklidir.`);
-                }
-            }
-        }
-
-        // Rule 2: If Audit is "Tamamlandı", it is locked (unless Admin re-opens)
-        if (audit.status === 'Tamamlandı' && !yetkiliMi(user, 'AUDIT:AUDIT_APPROVE')) {
-            throw new ForbiddenException('Tamamlanmış denetim üzerinde değişiklik yapılamaz veya tekrar açılamaz. Değişiklik için yönetici yetkisi gereklidir.');
-        }
-
-        // Saha Çalışması Ön Koşul Kontrolü: Bağımsızlık Beyanı & Çalışma Programı Onayı
-        if (updateData.status === 'Devam Ediyor' && audit.status !== 'Devam Ediyor') {
-            const wfCfg = getActiveGovernanceConfig().workflow;
-            if (wfCfg.requireIndependenceDeclaration) {
-                const currentTeam = this.parseTeamSafe(audit.team);
-                const newTeam = updateData.team ? this.parseTeamSafe(updateData.team) : null;
-
-                const activeTeam = newTeam || currentTeam;
-                const teamMemberIds = activeTeam.map((m: any) => typeof m === 'string' ? m : m.id).filter(Boolean);
-
-                const supervisorId = updateData.supervisorId || audit.supervisorId;
-                if (supervisorId) teamMemberIds.push(supervisorId);
-
-                for (const memberId of teamMemberIds) {
-                    const declaration = await this.prisma.independenceDeclaration.findFirst({
-                        where: {
-                            userId: memberId,
-                            auditId: id,
-                            status: 'Onaylandı'
-                        }
-                    });
-
-                    if (!declaration) {
-                        const memberUser = await this.prisma.user.findUnique({ where: { id: memberId }, select: { displayName: true } });
-                        throw new BadRequestException(`Saha çalışması başlatılamaz! Ekip üyesi "${memberUser?.displayName || memberId}" için bu denetim özelinde onaylanmış bir bağımsızlık beyanı bulunamadı.`);
-                    }
-                }
-            }
-
-            if (wfCfg.requireApprovedProgramForFieldwork) {
-                const programs = await this.prisma.auditProgram.findMany({ where: { auditId: id }, select: { id: true, baslik: true, onayDurumu: true } });
-                const unapproved = programs.filter(p => p.onayDurumu !== 'Onaylandı');
-                if (unapproved.length > 0) {
-                    throw new BadRequestException(`Saha çalışması başlatılamaz! Onaylanmamış ${unapproved.length} adet denetim programı var (ör: "${unapproved[0].baslik}" — ${unapproved[0].onayDurumu}). Prosedür uyarınca çalışma programı Başmüfettiş tarafından kontrol edilip Müdür tarafından onaylanmalıdır.`);
-                }
-            }
-        }
-
-        // --- Validate Independence on Update (Supervisor & Team) ---
-        const targetDepartment = updateData.department || audit.department;
-
-        if (updateData.supervisorId) {
-            await this.validateIndependence(updateData.supervisorId, targetDepartment, id);
-        }
-
-        if (updateData.team) {
-            let teamIds: string[] = [];
-            if (Array.isArray(updateData.team)) {
-                // If it's an array of objects (from frontend), extract IDs. 
-                // Assuming frontend sends [{id: '...'}, {id: '...'}] or just strings.
-                // Let's handle both safely.
-                teamIds = updateData.team.map((m: any) => typeof m === 'string' ? m : m.id);
-            } else if (typeof updateData.team === 'string') {
-                try {
-                    const parsed = JSON.parse(updateData.team);
-                    if (Array.isArray(parsed)) {
-                        teamIds = parsed.map((m: any) => typeof m === 'string' ? m : m.id);
-                    }
-                } catch (e) { /* ignore parse error */ }
-            }
-
-            for (const memberId of teamIds) {
-                if (memberId) await this.validateIndependence(memberId, targetDepartment, id);
-            }
-        }
-
-        // --- Kapasite (Tarih Çakışması) Kontrolü ---
-        const startD = updateData.plannedStartDate ? new Date(updateData.plannedStartDate) : audit.plannedStartDate;
-        const endD = updateData.plannedEndDate ? new Date(updateData.plannedEndDate) : audit.plannedEndDate;
-        
-        const teamIdsForCapacity: string[] = [];
-        const supervisorIdForCap = updateData.supervisorId !== undefined ? updateData.supervisorId : audit.supervisorId;
-        if (supervisorIdForCap) teamIdsForCapacity.push(supervisorIdForCap);
-        
-        let currentTeamArray = [];
-        if (updateData.team) {
-            currentTeamArray = this.parseTeamSafe(updateData.team);
-        } else {
-            currentTeamArray = this.parseTeamSafe(audit.team);
-        }
-        const memberIdsForCap = currentTeamArray.map((m: any) => typeof m === 'string' ? m : m.id).filter(Boolean);
-        teamIdsForCapacity.push(...memberIdsForCap);
-        
-        if (startD && endD && teamIdsForCapacity.length > 0) {
-             await this.checkCapacityOverlap(teamIdsForCapacity, startD, endD, id, updateData.allowCapacityOverlap);
-        }
-        delete updateData.allowCapacityOverlap; // Schema'da yok
-        delete updateData.allowParallel; // Schema'da yok
-
-        const auditRecord = audit as Record<string, any>;
-        Object.keys(updateData).forEach(key => {
-            if (JSON.stringify(updateData[key]) !== JSON.stringify(auditRecord[key])) {
-                diff[key] = {
-                    old: auditRecord[key],
-                    new: updateData[key]
-                };
-            }
-        });
-
-        const updatedAudit = await this.prisma.audit.update({
-            where: { id },
-            data: updateData,
-        });
-
-        for (const is of yapilacaklar) await is();
-        if (!yapilacaklar.length && Object.keys(diff).length > 0) {
-            await this.auditLogService.createLog({
-                action: 'Denetim güncellendi',
-                details: `"${audit.auditCode || audit.title}" güncellendi.`,
-                targetType: 'Audit',
-                targetId: id,
-                changeData: diff
-            });
-        }
-
-        return updatedAudit;
-    }
-
-    /** Denetim silme her zaman iki kişiliktir: biri ister, başka bir yetkili onaylar. */
-    async deleteAudit(id: string, user: any, reason?: string, comment?: string) {
-        const audit = await this.silinebilirDenetim(id);
-        const gerekce = [reason?.trim(), comment?.trim()].filter(Boolean).join(': ');
-        if (!gerekce) throw new BadRequestException('Silme gerekçesi zorunludur.');
-        if (audit.status === 'Silinme Onayı Bekliyor') throw new ConflictException('Bu denetim için bekleyen bir silme talebi var.');
-        if (['Raporlandı', 'Tamamlandı', 'Kapalı'].includes(audit.status)) {
-            throw new BadRequestException('Raporlanmış veya tamamlanmış denetim silinemez.');
-        }
-        const tebligli = await this.prisma.finding.count({ where: { auditId: id, isDeleted: false, notificationDate: { not: null } } });
-        if (tebligli > 0) throw new BadRequestException('Birime tebliğ edilmiş bulgusu olan denetim silinemez.');
-        const onaylayanlar = await this.prisma.user.findMany({
-            where: { AND: [etkinYetkili('AUDIT:DELETE_APPROVE'), { id: { not: user.id } }] }, select: { id: true },
-        });
-        if (!onaylayanlar.length) throw new ForbiddenException('Silme talebini onaylayabilecek başka yetkili bulunmuyor.');
-
-        await this.denetimDurumuYaz(id, audit.status, {
-            status: 'Silinme Onayı Bekliyor', previousStatus: audit.status, deletionRequestedById: user.id, deletionReason: gerekce, deletionComment: null,
+            await this.ekipServisi.yaz(tx, kayit.id, { uyeler, gozetimId: data.supervisorId || null });
+            return kayit;
         });
         await this.auditLogService.createLog({
-            action: 'Silme talebi oluşturuldu',
-            details: `"${audit.auditCode || audit.title}" denetimi için silme talebi oluşturuldu. Gerekçe: ${gerekce}`,
-            targetType: 'Audit',
-            targetId: id,
+            action: 'Denetim Oluşturuldu',
+            details: `"${denetim.auditCode} ${denetim.title}" denetimi ${data.taslak ? 'taslak olarak kaydedildi' : 'plana alındı'}.`,
+            targetType: 'Audit', targetId: denetim.id,
         });
-        await this.notifyUsersInApp(onaylayanlar.map(o => o.id), {
-            title: 'Onay Bekleyen Silme Talebi', description: `${audit.auditCode || audit.title}: ${gerekce}`, type: 'warning', category: 'Denetim', link: '/audit/executive',
+        if (!data.taslak) await this.ekipServisi.gorevlendirmeBildir(denetim, gorevliler, user);
+        return denetim;
+    }
+
+    /**
+     * Denetimin bilgilerini günceller; durumunu değiştirmez. İçerik alanlarını ekip, planlama alanlarını
+     * gözetim sorumlusu ve müdür değiştirir. Saha başladıktan sonra tür, birim ve takvim sabittir.
+     */
+    async updateAudit(id: string, data: UpdateAuditDto, user: any) {
+        const denetim = await this.prisma.audit.findFirst({
+            where: { AND: [{ id, isDeleted: false }, gorulebilirDenetim(user)] },
+            include: { teamMembers: { where: { aktif: true }, select: { userId: true, rol: true } } },
         });
-        return { success: true, message: 'Silme talebi onaya gönderildi.' };
-    }
+        if (!denetim) throw new NotFoundException('Denetim bulunamadı.');
+        const uyeler = denetim.teamMembers.filter(m => m.rol !== EKIP_ROLU.GOZETIM).map(m => m.userId);
+        const baglam = { durum: denetim.status, olusturanId: denetim.creatorId, gozetimSorumlusuId: denetim.supervisorId, ekip: uyeler } as DenetimBaglami;
+        if (!calisabilir(baglam, user)) throw new ForbiddenException('Bu denetimi yalnızca denetim ekibi, gözetim sorumlusu ve müdür değiştirebilir.');
+        if (!icerikDegisebilir(denetim.status)) throw new BadRequestException(`"${denetim.status}" durumundaki denetim değiştirilemez.`);
 
-    async approveDeleteAudit(id: string, user: any) {
-        const audit = await this.silinebilirDenetim(id);
-        if (audit.status !== 'Silinme Onayı Bekliyor') throw new ConflictException('Bu denetim için bekleyen silme talebi yok.');
-        farkliKisiOlmali([audit.deletionRequestedById], user.id, 'Kendi silme talebinizi onaylayamazsınız.');
-        await this.denetimDurumuYaz(id, audit.status, { status: 'Silindi', isDeleted: true, deletedAt: new Date(), deletedById: user.id });
-        await this.silmeKarariniKaydet(audit, 'Silme talebi onaylandı', 'Denetim silinen kayıtlara taşındı.', user);
-        return { success: true, message: 'Denetim silindi.' };
-    }
+        // Ekran yalnızca günü gönderir; aynı gün seçiliyse kayıttaki değer korunur.
+        const tarih = (yeni: string | null | undefined, eski: Date | null) =>
+            (yeni === undefined || (yeni && eski && yeni.slice(0, 10) === this.gun(eski)) ? eski : yeni);
+        const { start, end } = this.takvim(tarih(data.plannedStartDate, denetim.plannedStartDate), tarih(data.plannedEndDate, denetim.plannedEndDate));
+        const birim = data.auditableUnitId && data.auditableUnitId !== denetim.auditableUnitId ? await this.denetlenecekBirim(data.auditableUnitId) : null;
+        const birimId = birim?.id ?? denetim.auditableUnitId;
+        const surecId = data.processId === undefined || data.processId === denetim.processId ? denetim.processId : await this.birimSureci(data.processId, birimId);
+        const gozetimId = data.supervisorId === undefined ? denetim.supervisorId : data.supervisorId || null;
+        const yeniUyeler = [...new Set(data.auditors ?? uyeler)].filter(u => u !== gozetimId);
+        const kod = data.auditCode?.trim() || denetim.auditCode;
 
-    async rejectDeleteAudit(id: string, user: any) {
-        const audit = await this.silinebilirDenetim(id);
-        if (audit.status !== 'Silinme Onayı Bekliyor') throw new ConflictException('Bu denetim için bekleyen silme talebi yok.');
-        const status = audit.previousStatus || 'Planlandı';
-        await this.denetimDurumuYaz(id, audit.status, {
-            status, previousStatus: null, deletionRequestedById: null, deletionReason: null, deletionComment: null,
+        const sabitlenen = {
+            type: data.type ?? denetim.type, auditCode: kod, auditableUnitId: birimId, department: birim?.name ?? denetim.department, processId: surecId,
+            plannedStartDate: start, plannedEndDate: end,
+        };
+        const planlama = {
+            title: data.title?.trim() ?? denetim.title, period: data.period ?? denetim.period, riskLevel: data.riskLevel ?? denetim.riskLevel, supervisorId: gozetimId,
+            isConfidential: data.isConfidential ?? denetim.isConfidential, confidentialityNote: data.confidentialityNote ?? denetim.confidentialityNote,
+        };
+        const farkli = (alanlar: Record<string, unknown>) => Object.entries(alanlar)
+            .filter(([k, v]) => JSON.stringify(v ?? null) !== JSON.stringify((denetim as Record<string, unknown>)[k] ?? null)).map(([k]) => k);
+        const sabitDegisen = farkli(sabitlenen);
+        const ekipDegisti = gozetimId !== denetim.supervisorId || yeniUyeler.length !== uyeler.length || yeniUyeler.some(u => !uyeler.includes(u));
+
+        if ((sabitDegisen.length || farkli(planlama).length || ekipDegisti) && !planlayabilir(baglam, user)) {
+            throw new ForbiddenException('Denetimin planını ve ekibini yalnızca gözetim sorumlusu ya da müdür değiştirebilir.');
+        }
+        if (sabitDegisen.length && !planDegisebilir(denetim.status)) {
+            throw new BadRequestException('Saha çalışması başlayan denetimin türü, birimi, süreci ve takvimi değiştirilemez. Bitiş tarihi için süre uzatma talebi oluşturun.');
+        }
+        if (denetim.status !== DENETIM.TASLAK) {
+            if (!yeniUyeler.length) throw new BadRequestException('Ekipte en az bir müfettiş kalmalıdır.');
+            if (!start || !end) throw new BadRequestException('Planlanan başlangıç ve bitiş tarihi zorunludur.');
+            if (denetim.supervisorId && !gozetimId) throw new BadRequestException('Gözetim sorumlusu boş bırakılamaz; yerine geçecek kişiyi seçin.');
+        }
+        if (kod !== denetim.auditCode) await this.denetimNumarasi(kod ?? undefined, sabitlenen.type, id);
+        if (sabitlenen.type !== denetim.type && !DENETIM_TURLERI.includes(sabitlenen.type)) throw new BadRequestException('Denetim türü geçersiz.');
+        if (birim && !data.allowParallel) await this.birimdeSurenDenetim(birim.id, id);
+
+        const mevcutlar = [...uyeler, denetim.supervisorId];
+        const secilen = [...yeniUyeler, ...(gozetimId ? [gozetimId] : [])];
+        // Birim, tür ya da takvim değişince bütün ekip, yoksa yalnızca yeni atananlar denetlenir.
+        const denetlenecek = sabitDegisen.some(k => k !== 'auditCode' && k !== 'processId') ? secilen : secilen.filter(k => !mevcutlar.includes(k));
+        await this.ekipServisi.atanabilir(denetlenecek, {
+            auditId: id, tur: sabitlenen.type, birim: sabitlenen.department, birimId, baslangic: start, bitis: end,
+        }, data.allowCapacityOverlap);
+
+        const { objective, scope, methodology, criteria, opinion, fraudType, financialImpact, currency, disciplinaryAction, involvedParties,
+            investigationSummary, investigationFindings, investigationOpinion } = data;
+        const icerik = { objective, scope, methodology, criteria, opinion, fraudType, financialImpact, currency, disciplinaryAction, involvedParties,
+            investigationSummary, investigationFindings, investigationOpinion };
+
+        const yeniAtananlar = await this.prisma.$transaction(async tx => {
+            const { count } = await tx.audit.updateMany({
+                where: { id, status: denetim.status, isDeleted: false },
+                data: {
+                    ...sabitlenen, ...planlama, ...icerik,
+                    ...(gozetimId !== denetim.supervisorId ? { supervisor: null } : {}),
+                    ...(start ? { startDate: this.gun(start) } : {}), ...(end ? { endDate: this.gun(end) } : {}),
+                },
+            });
+            if (count === 0) throw new ConflictException('Denetim bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
+            return ekipDegisti ? this.ekipServisi.yaz(tx, id, { uyeler: yeniUyeler, gozetimId }) : [];
         });
-        await this.silmeKarariniKaydet(audit, 'Silme talebi reddedildi', `Denetim "${status}" durumuna döndü.`, user);
-        return { success: true, message: 'Silme talebi reddedildi.' };
-    }
-
-    private async silinebilirDenetim(id: string) {
-        const audit = await this.prisma.audit.findUnique({ where: { id } });
-        if (!audit || audit.isDeleted) throw new NotFoundException('Denetim bulunamadı.');
-        return audit;
-    }
-
-    private async denetimDurumuYaz(id: string, mevcut: string, data: Prisma.AuditUncheckedUpdateManyInput) {
-        const { count } = await this.prisma.audit.updateMany({ where: { id, status: mevcut, isDeleted: false }, data });
-        if (count === 0) throw new ConflictException('Denetim bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
-    }
-
-    private async silmeKarariniKaydet(audit: { id: string; auditCode: string | null; title: string; deletionRequestedById: string | null }, action: string, sonuc: string, user: any) {
-        const ad = audit.auditCode || audit.title;
-        await this.auditLogService.createLog({ action, details: `"${ad}": ${sonuc}`, targetType: 'Audit', targetId: audit.id });
-        if (audit.deletionRequestedById && audit.deletionRequestedById !== user.id) {
-            await this.notifyUsersInApp([audit.deletionRequestedById], {
-                title: action, description: `${ad}: ${sonuc}`, type: 'info', category: 'Denetim', link: '/audit/audits',
+        const degisen = [...sabitDegisen, ...farkli(planlama), ...farkli(Object.fromEntries(Object.entries(icerik).filter(([, v]) => v !== undefined)))];
+        if (degisen.length || ekipDegisti) {
+            const yeni: Record<string, unknown> = { ...sabitlenen, ...planlama, ...icerik };
+            await this.auditLogService.createLog({
+                action: 'Denetim güncellendi',
+                details: `"${denetim.auditCode || denetim.title}" güncellendi.${ekipDegisti ? ' Denetim ekibi değişti.' : ''}`,
+                targetType: 'Audit', targetId: id,
+                changeData: Object.fromEntries(degisen.map(k => [k, { old: (denetim as Record<string, unknown>)[k], new: yeni[k] }])),
             });
         }
+        if (denetim.status !== DENETIM.TASLAK) await this.ekipServisi.gorevlendirmeBildir({ id, auditCode: kod, title: planlama.title }, yeniAtananlar, user);
+        return this.getAudit(id, user);
+    }
+
+    private gun = (t: Date) => t.toISOString().slice(0, 10);
+
+    private takvim(baslangic?: Date | string | null, bitis?: Date | string | null) {
+        const start = baslangic ? new Date(baslangic) : null;
+        const end = bitis ? new Date(bitis) : null;
+        if (start && end && end < start) throw new BadRequestException('Planlanan bitiş, başlangıçtan önce olamaz.');
+        return { start, end };
+    }
+
+    private async denetlenecekBirim(id: string) {
+        const birim = await this.prisma.auditableUnit.findUnique({ where: { id }, select: { id: true, name: true } });
+        if (!birim) throw new BadRequestException('Denetlenecek birim denetim evreninde bulunamadı.');
+        return birim;
+    }
+
+    private async birimSureci(processId: string | null | undefined, birimId: string | null) {
+        if (!processId) return null;
+        const surec = await this.prisma.process.findFirst({ where: { id: processId, unitId: birimId ?? '' }, select: { id: true } });
+        if (!surec) throw new BadRequestException('Seçilen süreç bu birime ait değil.');
+        return surec.id;
+    }
+
+    private async denetimNumarasi(istenen: string | undefined, tur: string, haricId?: string) {
+        const kod = istenen?.trim().toLocaleUpperCase('tr-TR');
+        if (!kod) return this.generateAuditCode(tur);
+        const var_ = await this.prisma.audit.findFirst({ where: { auditCode: kod, ...(haricId ? { id: { not: haricId } } : {}) }, select: { id: true } });
+        if (var_) throw new ConflictException('Bu numarayla kayıtlı başka bir denetim var.');
+        return kod;
     }
 
     async uploadWorkpaper(auditId: string, file: any, category: string, user: any) {
@@ -1537,7 +948,7 @@ export class AuditService {
         // 7.1 Calculate Active Workload for each staff
         const allActiveAudits = await this.prisma.audit.findMany({ 
             where: { ...whereAudit, status: 'Devam Ediyor' }, 
-            select: { id: true, title: true, team: true, supervisor: true, startDate: true, endDate: true, plannedStartDate: true, plannedEndDate: true, supervisorUser: { select: { id: true, displayName: true } } } 
+            select: { id: true, title: true, supervisorId: true, startDate: true, endDate: true, plannedStartDate: true, plannedEndDate: true, teamMembers: { where: { aktif: true }, select: { userId: true } } } 
         });
 
         const staffs = staffsData.map(staff => {
@@ -1549,26 +960,12 @@ export class AuditService {
                 const eDate = audit.endDate || audit.plannedEndDate?.toISOString() || null;
                 
                 // Check supervisor
-                if (audit.supervisor === staff.displayName || audit.supervisorUser?.id === staff.id) {
+                if (audit.supervisorId === staff.id) {
                     activeCount++;
                     activeAssignmentsList.push({ id: audit.id, auditId: audit.id, title: audit.title, role: 'Gözetmen', startDate: sDate, endDate: eDate });
                     return;
                 }
-                // Check team array
-                let teamArray: any[] = [];
-                if (typeof audit.team === 'string') {
-                    try { teamArray = JSON.parse(audit.team); } catch(e) {}
-                } else if (Array.isArray(audit.team)) {
-                    teamArray = audit.team;
-                }
-                
-                const isInTeam = teamArray.some((member: any) => 
-                    member === staff.id || 
-                    member === staff.displayName || 
-                    member?.id === staff.id || 
-                    member?.displayName === staff.displayName
-                );
-                
+                const isInTeam = audit.teamMembers.some(m => m.userId === staff.id);
                 if (isInTeam) {
                     activeCount++;
                     activeAssignmentsList.push({ id: audit.id, auditId: audit.id, title: audit.title, role: 'Müfettiş', startDate: sDate, endDate: eDate });
@@ -1722,11 +1119,10 @@ export class AuditService {
                     this.prisma.audit.findMany({
                         where: {
                             isDeleted: false,
-                            status: { in: ['Planlandı', 'Devam Ediyor', 'Gözden Geçirme', 'Raporlanıyor', 'CAE Onayı Bekliyor'] },
+                            status: { in: DENETIM_ETKIN },
                             OR: [
                                 { supervisorId: currentUserId },
                                 { creatorId: currentUserId },
-                                { team: { contains: currentUserId } },
                                 { teamMembers: { some: { userId: currentUserId, aktif: true } } },
                             ],
                         },
@@ -1812,7 +1208,7 @@ export class AuditService {
                         ? this.prisma.audit.findMany({
                               where: {
                                   isDeleted: false,
-                                  status: { in: ['Gözden Geçirme', 'CAE Onayı Bekliyor'] },
+                                  status: { in: [DENETIM.INCELEMEDE, DENETIM.MUDURDE] },
                                   ...(isMgr ? {} : { supervisorId: currentUserId }),
                               },
                               take: 8,
@@ -1980,10 +1376,14 @@ export class AuditService {
         });
     }
     async createAuditTest(data: any) {
-        return this.prisma.auditTest.create({ data });
+        const adim = await this.prisma.auditTest.create({ data });
+        await this.denetimAkisi.ilerlemeyiGuncelle(adim.auditId);
+        return adim;
     }
     async updateAuditTest(id: string, data: any) {
-        return this.prisma.auditTest.update({ where: { id }, data });
+        const adim = await this.prisma.auditTest.update({ where: { id }, data });
+        await this.denetimAkisi.ilerlemeyiGuncelle(adim.auditId);
+        return adim;
     }
     async deleteAuditTest(id: string, user: any) {
         const test = await this.prisma.auditTest.findUnique({ where: { id } });
@@ -1999,6 +1399,7 @@ export class AuditService {
                 status: 'Silindi'
             }
         });
+        await this.denetimAkisi.ilerlemeyiGuncelle(test.auditId);
 
         return this.auditLogService.createLog({ 
             user: user.displayName || user.username,
@@ -2037,268 +1438,6 @@ export class AuditService {
     // ==========================================
     // HELPER METHODS (Logs & Counters)
     // ==========================================
-
-    // ==========================================
-    // DENETİM SÜRESİ UZATMA TALEPLERİ
-    // ==========================================
-
-    /**
-     * Tüm denetim süresi uzatma taleplerini listeler.
-     * Yönetici tüm talepleri, diğerleri kendi oluşturduklarını görür.
-     */
-    async getAuditExtensions(user: any, params?: PaginationParams) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        const where: any = {};
-        if (!yetkiliMi(user, 'AUDIT:PLAN_APPROVE')) {
-            where.requestedById = user.id;
-        }
-
-        const [items, total] = await Promise.all([
-            this.prisma.auditExtensionRequest.findMany({
-                where,
-                skip,
-                take,
-                orderBy: sortBy ? { [sortBy]: sortDir } : { createdAt: 'desc' },
-                include: {
-                    audit: { select: { id: true, title: true, auditCode: true } },
-                    requestedBy: { select: { id: true, displayName: true } },
-                    reviewedBy: { select: { id: true, displayName: true } }
-                }
-            }),
-            this.prisma.auditExtensionRequest.count({ where })
-        ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
-    }
-
-    /**
-     * Denetim süresi uzatma talebi oluşturur.
-     * Denetimin mevcut bitiş tarihi ve istenen yeni bitiş tarihi ile birlikte gerekçe belirtilir.
-     */
-    async requestAuditExtension(data: any, user: any) {
-        const audit = await this.prisma.audit.findUnique({ where: { id: data.auditId } });
-        if (!audit) throw new NotFoundException('Denetim bulunamadı.');
-
-        // Sadece aktif denetimler için uzatma talebi oluşturulabilir
-        if (denetimKapali(audit.status)) {
-            throw new ForbiddenException('Tamamlanmış veya iptal edilmiş denetim için süre uzatma talebi oluşturulamaz.');
-        }
-
-        const extension = await this.prisma.auditExtensionRequest.create({
-            data: {
-                auditId: data.auditId,
-                currentEndDate: new Date(data.currentEndDate),
-                requestedEndDate: new Date(data.requestedEndDate),
-                reason: data.reason,
-                notes: data.notes,
-                status: 'Beklemede',
-                requestedById: user.id
-            }
-        });
-
-        // Loglama
-        await this.auditLogService.createLog({ 
-            user: user.displayName || user.username,
-            action: 'Süre Uzatma Talebi',
-            details: `"${audit.auditCode || audit.title}" denetimi için süre uzatma talep edildi. Talep edilen yeni bitiş: ${data.requestedEndDate}. Gerekçe: ${data.reason}`,
-            targetType: 'Audit',
-            targetId: data.auditId
-        });
-
-        return extension;
-    }
-
-    /**
-     * Denetim süresi uzatma talebini onaylar veya reddeder.
-     * Onay durumunda denetimin bitiş tarihi otomatik güncellenir.
-     */
-    async handleAuditExtension(id: string, data: any, user: any) {
-        const extension = await this.prisma.auditExtensionRequest.findUnique({
-            where: { id },
-            include: { audit: true }
-        });
-
-        if (!extension) throw new NotFoundException('Süre uzatma talebi bulunamadı.');
-        farkliKisiOlmali([extension.requestedById], user.id, 'Kendi süre uzatma talebinize karar veremezsiniz.');
-
-        const { count } = await this.prisma.auditExtensionRequest.updateMany({
-            where: { id, status: 'Beklemede' },
-            data: { status: data.status, notes: data.notes, reviewedById: user.id, reviewedAt: new Date() }
-        });
-        if (count === 0) throw new ConflictException('Bu talep daha önce karara bağlanmış.');
-        const updated = await this.prisma.auditExtensionRequest.findUniqueOrThrow({ where: { id } });
-
-        // Onay durumunda denetimin bitiş tarihini güncelle
-        if (data.status === 'Onaylandı') {
-            await this.prisma.audit.update({
-                where: { id: extension.auditId },
-                data: {
-                    plannedEndDate: extension.requestedEndDate
-                }
-            });
-
-            await this.auditLogService.createLog({ 
-                user: user.displayName || user.username,
-                action: 'Süre Uzatma Onaylandı',
-                details: `"${extension.audit.auditCode || extension.audit.title}" denetiminin bitiş tarihi ${extension.requestedEndDate.toLocaleDateString('tr-TR')} olarak güncellendi.`,
-                targetType: 'Audit',
-                targetId: extension.auditId
-            });
-        } else {
-            await this.auditLogService.createLog({ 
-                user: user.displayName || user.username,
-                action: 'Süre Uzatma Reddedildi',
-                details: `"${extension.audit.auditCode || extension.audit.title}" denetimi için süre uzatma talebi reddedildi. Not: ${data.notes || '-'}`,
-                targetType: 'Audit',
-                targetId: extension.auditId
-            });
-        }
-
-        return updated;
-    }
-
-    // ==================== DENETİM EKİBİ METOTLARI ====================
-
-    async assignTeamMember(auditId: string, data: { userId: string, rol?: string, role?: string, planlananGun?: number }, currentUser: any) {
-        const audit = await this.prisma.audit.findUnique({
-            where: { id: auditId, isDeleted: false }
-        });
-        if (!audit) throw new NotFoundException('Denetim bulunamadı.');
-
-        const resolvedRol = data.rol || data.role || 'MUFETTIS';
-
-        // Bağımsızlık kontrolü
-        await this.validateIndependence(data.userId, audit.department || '', auditId);
-
-        // Tek Ekip Başkanı kuralı
-        if (resolvedRol === 'EKIP_BASKANI') {
-            const existingLeader = await this.prisma.auditTeamMember.findFirst({
-                where: { auditId, rol: 'EKIP_BASKANI', aktif: true }
-            });
-            if (existingLeader && existingLeader.userId !== data.userId) {
-                throw new ForbiddenException('Bir denetimde yalnızca bir Ekip Başkanı atanabilir.');
-            }
-        }
-
-        const existingMember = await this.prisma.auditTeamMember.findFirst({
-            where: { auditId, userId: data.userId }
-        });
-
-        let member;
-        if (existingMember) {
-            member = await this.prisma.auditTeamMember.update({
-                where: { id: existingMember.id },
-                data: {
-                    rol: resolvedRol,
-                    planlananGun: data.planlananGun ?? existingMember.planlananGun,
-                    aktif: true
-                },
-                include: { user: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } }
-            });
-        } else {
-            member = await this.prisma.auditTeamMember.create({
-                data: {
-                    auditId,
-                    userId: data.userId,
-                    rol: resolvedRol,
-                    planlananGun: data.planlananGun || 0,
-                    aktif: true
-                },
-                include: { user: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } }
-            });
-        }
-
-        await this.auditLogService.createLog({
-            user: currentUser.displayName || currentUser.username,
-            action: 'Denetim Ekip Üyesi Atandı',
-            details: `"${audit.title}" denetimine ${member.user?.displayName || data.userId} (${resolvedRol}) üye olarak atandı.`,
-            targetType: 'Audit',
-            targetId: auditId
-        });
-
-        await this.notifyUsersInApp([data.userId], {
-            title: 'Yeni Denetim Görevlendirmesi',
-            description: `"${audit.auditCode || audit.title}" denetimine "${resolvedRol}" rolüyle atandınız. Lütfen bağımsızlık beyanınızı ve çalışma programını kontrol ediniz.`,
-            type: 'info',
-            category: 'Görevlendirme',
-            link: `/audit/audits/${auditId}`,
-        });
-
-        return member;
-    }
-
-    async updateTeamMemberRole(auditId: string, memberId: string, data: { rol?: string, planlananGun?: number, gerceklesenGun?: number, aktif?: boolean }, currentUser: any) {
-        const member = await this.prisma.auditTeamMember.findUnique({
-            where: { id: memberId },
-            include: { user: true }
-        });
-        if (!member || member.auditId !== auditId) {
-            throw new NotFoundException('Ekip üyesi bulunamadı.');
-        }
-
-        // Ekip üyesi kendi rolünü değiştiremez
-        if (data.rol && data.rol !== member.rol && currentUser.id === member.userId) {
-            throw new ForbiddenException('Ekip üyesi kendi rolünü değiştiremez.');
-        }
-
-        // Tek Ekip Başkanı kuralı
-        if (data.rol === 'EKIP_BASKANI' && member.rol !== 'EKIP_BASKANI') {
-            const existingLeader = await this.prisma.auditTeamMember.findFirst({
-                where: { auditId, rol: 'EKIP_BASKANI', aktif: true, id: { not: memberId } }
-            });
-            if (existingLeader) {
-                throw new ForbiddenException('Bir denetimde yalnızca bir Ekip Başkanı atanabilir.');
-            }
-        }
-
-        const updated = await this.prisma.auditTeamMember.update({
-            where: { id: memberId },
-            data: {
-                ...(data.rol ? { rol: data.rol } : {}),
-                ...(data.planlananGun !== undefined ? { planlananGun: data.planlananGun } : {}),
-                ...(data.gerceklesenGun !== undefined ? { gerceklesenGun: data.gerceklesenGun } : {}),
-                ...(data.aktif !== undefined ? { aktif: data.aktif } : {})
-            },
-            include: { user: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } }
-        });
-
-        return updated;
-    }
-
-    async removeTeamMember(auditId: string, memberId: string, currentUser: any) {
-        const member = await this.prisma.auditTeamMember.findUnique({
-            where: { id: memberId }
-        });
-        if (!member || member.auditId !== auditId) {
-            throw new NotFoundException('Ekip üyesi bulunamadı.');
-        }
-
-        const updated = await this.prisma.auditTeamMember.update({
-            where: { id: memberId },
-            data: { aktif: false }
-        });
-
-        return { success: true, memberId };
-    }
-
-    async getTeamWorkload(auditId: string) {
-        const members = await this.prisma.auditTeamMember.findMany({
-            where: { auditId, aktif: true },
-            include: {
-                user: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true, email: true } }
-            },
-            orderBy: { atanmaTarihi: 'asc' }
-        });
-
-        const totalPlannedDays = members.reduce((sum, m) => sum + (m.planlananGun || 0), 0);
-        const totalActualDays = members.reduce((sum, m) => sum + (m.gerceklesenGun || 0), 0);
-
-        return {
-            members,
-            totalMembers: members.length,
-            totalPlannedDays,
-            totalActualDays
-        };
-    }
 
     // ==================== DENETİM PROGRAMI METOTLARI ====================
 
@@ -2544,7 +1683,7 @@ export class AuditService {
             targetId: programId,
         });
 
-        const teamIds = await this.getAuditTeamUserIds(program.auditId, program.audit);
+        const teamIds = await this.getAuditTeamUserIds(program.auditId);
         if (program.sorumluId) teamIds.push(program.sorumluId);
         await this.notifyUsersInApp(teamIds, {
             title: 'Çalışma Programı Onaylandı',
@@ -2584,7 +1723,7 @@ export class AuditService {
             targetId: programId,
         });
 
-        const teamIds = await this.getAuditTeamUserIds(program.auditId, program.audit);
+        const teamIds = await this.getAuditTeamUserIds(program.auditId);
         if (program.sorumluId) teamIds.push(program.sorumluId);
         await this.notifyUsersInApp(teamIds, {
             title: 'Çalışma Programı İçin Revizyon İstendi',

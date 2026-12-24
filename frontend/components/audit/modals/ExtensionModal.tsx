@@ -17,15 +17,16 @@ interface ExtensionModalProps {
     /** Başarılıysa pencereyi çağıran kapatır */
     onConfirm: (talep: SureUzatmaTalebi) => void | Promise<void>;
     termin?: string | null;
+    terminAdi?: string;
     /** Daha önce bir uzatma onaylandıysa Genel Müdür Yardımcısı onayı beyan edilir */
-    ikinciUzatma: boolean;
+    ikinciUzatma?: boolean;
     bekliyor: boolean;
 }
 
 const EN_AZ = 20;
 
-/** Süre uzatma talebi; müfettiş ekranı ve birim portalı aynı pencereyi kullanır. */
-export default function ExtensionModal({ onClose, onConfirm, termin, ikinciUzatma, bekliyor }: ExtensionModalProps) {
+/** Süre uzatma talebi; bulgu, denetim ve birim portalı aynı pencereyi kullanır. */
+export default function ExtensionModal({ onClose, onConfirm, termin, terminAdi = 'Mevcut termin', ikinciUzatma = false, bekliyor }: ExtensionModalProps) {
     const [yeniTarih, setYeniTarih] = useState('');
     const [gerekce, setGerekce] = useState('');
     const [gmyOnayi, setGmyOnayi] = useState(false);
@@ -41,7 +42,7 @@ export default function ExtensionModal({ onClose, onConfirm, termin, ikinciUzatm
             }
         >
             <div className="space-y-4">
-                <p className="text-sm text-slate-600">Mevcut termin: <b>{formatDate(termin ?? undefined)}</b></p>
+                <p className="text-sm text-slate-600">{terminAdi}: <b>{formatDate(termin ?? undefined)}</b></p>
                 <DatePicker label="İstenen yeni tarih" required value={yeniTarih} onChange={setYeniTarih} />
                 <FormTextarea
                     label="Gerekçe" helperText={`En az ${EN_AZ} karakter`} required rows={4} maxLength={2000}

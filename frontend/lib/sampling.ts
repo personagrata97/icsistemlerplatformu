@@ -1,3 +1,4 @@
+import { DENETIM } from './denetim-durumu';
 /** Örnekleme ekranlarının ortak tanımları. Hesap ve seçim sunucuda yapılır. */
 
 export const ORNEKLEME_YONTEMLERI = [
@@ -18,7 +19,7 @@ export const yontemBul = (yontem?: string) => {
 export const GUVEN_DUZEYLERI = [90, 95, 99].map(d => ({ value: String(d), label: `%${d}` }));
 
 /** Sunucunun örneklem işlemine izin verdiği denetim durumları */
-export const ORNEKLEME_ACIK_DURUMLAR = ['Taslak', 'Planlandı', 'Devam Ediyor', 'Raporlanıyor'];
+export const ORNEKLEME_ACIK_DURUMLAR: string[] = [DENETIM.TASLAK, DENETIM.PLANLANDI, DENETIM.SAHADA];
 
 export const KANAATLER = [
     { value: 'Kabul', label: 'Kontrole güvenilebilir' },

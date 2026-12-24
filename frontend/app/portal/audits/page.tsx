@@ -19,6 +19,7 @@ import { formatDate, getAuditCode } from '@/lib/audit-utils';
 import { auditApi, Audit } from '@/lib/audit-api';
 import { useAuth } from '@/context/AuthContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { DENETIM, DENETIM_ETKIN } from '@/lib/denetim-durumu';
 import TableActions from '@/components/ui/TableActions';
 
 function UnitAuditsPageContent() {
@@ -145,13 +146,7 @@ function UnitAuditsPageContent() {
                                 accessor: 'status',
                                 value: statusFilter,
                                 onChange: setStatusFilter,
-                                baseOptions: [
-                                    { value: 'Planlandı', label: 'Planlandı' },
-                                    { value: 'Devam Ediyor', label: 'Devam Ediyor' },
-                                    { value: 'Raporlanıyor', label: 'Raporlanıyor' },
-                                    { value: 'Raporlandı', label: 'Raporlandı' },
-                                    { value: 'Tamamlandı', label: 'Tamamlandı' },
-                                ],
+                                baseOptions: [...DENETIM_ETKIN, DENETIM.TAMAMLANDI].map(d => ({ value: d, label: d })),
                             },
                         ]}
                     />

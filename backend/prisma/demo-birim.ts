@@ -39,8 +39,10 @@ export async function demoBirimVerisi(prisma: PrismaClient) {
         ];
         for (const o of ornekler) {
             const b = await prisma.finding.upsert({ where: { code: o.code }, update: {}, create: { ...o, auditId: denetim.id, department: BIRIM } });
-            if (o.actionPlan && !(await prisma.auditFollowUp.findFirst({ where: { findingId: b.id } }))) {
-                await prisma.auditFollowUp.create({ data: { findingId: b.id, action: 'Sayım formuna ikinci imza alanı eklenmesi', deadline: (o.dueDate as Date).toISOString(), priority: o.risk, assignee: BIRIM } });
+            if (o.actionPlan && !(await prisma.findingAction.findFirst({ where: { findingId: b.id } }))) {
+                await prisma.findingAction.create({
+                    data: { findingId: b.id, aksiyonTanimi: 'Sayım formuna ikinci imza alanı eklenmesi', terminTarihi: o.dueDate as Date, sorumlu: BIRIM, olusturanId: birim.id },
+                });
             }
         }
     }

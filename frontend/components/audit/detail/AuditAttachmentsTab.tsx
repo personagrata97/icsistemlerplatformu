@@ -27,6 +27,8 @@ interface AuditAttachmentsTabProps {
     onAddAttachment: () => void;
     onDeleteAttachment: (att: Attachment) => void;
     onDownloadAttachment: (att: Attachment) => void;
+    /** Sonuçlanan denetimde belge eklenip silinemez */
+    kilitli?: boolean;
     title?: string;
     isReportTab?: boolean;
     emptyTitle?: string;
@@ -38,13 +40,14 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
     onAddAttachment,
     onDeleteAttachment,
     onDownloadAttachment,
+    kilitli = false,
     title,
     isReportTab = false,
     emptyTitle,
     emptyDescription
 }) => {
     const { yetkili } = useAuth();
-    const canEditOrDelete = yetkili('AUDIT:EDIT');
+    const canEditOrDelete = !kilitli && yetkili('AUDIT:EDIT');
 
     const [selectedAttachment, setSelectedAttachment] = useState<Attachment | null>(null);
 

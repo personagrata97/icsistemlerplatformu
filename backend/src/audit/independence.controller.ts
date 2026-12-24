@@ -10,7 +10,9 @@ import {
     Request,
     UseInterceptors,
     UploadedFile,
-BadRequestException } from '@nestjs/common';
+    BadRequestException,
+    NotFoundException,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { IndependenceService } from './independence.service';
@@ -98,8 +100,10 @@ export class IndependenceController {
     // Get single declaration
     @Get(':id')
     @RequirePermissions('AUDIT:VIEW')
-    getById(@Param('id') id: string) {
-        return this.independenceService.getById(id);
+    async getById(@Request() req: any, @Param('id') id: string) {
+        const beyan = await this.independenceService.getById(id);
+        if (beyan.userId !== req.user.id && !yetkiliMi(req.user, 'AUDIT:INDEPENDENCE_REVIEW')) throw new NotFoundException('Bağımsızlık beyanı bulunamadı.');
+        return beyan;
     }
 
     // Create new declaration

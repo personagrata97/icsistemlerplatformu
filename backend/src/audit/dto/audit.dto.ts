@@ -1,330 +1,190 @@
-import { IsString, IsNotEmpty, IsOptional, IsNumber, IsArray, IsBoolean, Min, Max, IsEnum } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+    ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, MaxLength, Min, ValidateIf,
+} from 'class-validator';
+import { DENETIM_ISLEMLERI, DenetimIslemi } from '../denetim-akisi';
+import { DENETIM_TURLERI } from '../denetim-turleri';
+import { EKIP_ROLU, EkipRolu } from '../denetim-ekibi';
 
-export enum AuditStatus {
-    TASLAK = 'Taslak',
-    PLANLANDI = 'Planlandı',
-    DEVAM_EDIYOR = 'Devam Ediyor',
-    RAPORLANIYOR = 'Raporlanıyor',
-    RAPORLANDI = 'Raporlandı',
-    CAE_ONAYI = 'CAE Onayı Bekliyor',
-    TAMAMLANDI = 'Tamamlandı',
-    IPTAL = 'İptal',
-    SILINME_ONAYI = 'Silinme Onayı Bekliyor',
-    SILINDI = 'Silindi'
-}
-/**
- * Denetim Oluşturma DTO'su
- * Frontend'den gelen verinin tip güvenliğini sağlar.
- */
-export class CreateAuditDto {
-    @IsString()
-    @IsNotEmpty({ message: 'Denetim başlığı zorunludur.' })
-    title: string;
+const METIN = 10000;
+const TARIH = { message: 'Tarih geçersiz.' };
+const UZUN = { message: `Metin en fazla ${METIN} karakter olabilir.` };
 
-    @IsString()
-    @IsNotEmpty({ message: 'Denetim türü zorunludur.' })
-    type: string;
-
-    @IsString()
-    @IsOptional()
+/** Denetim penceresindeki alanlar. Durum ve ilerleme buradan değişmez; onları denetim akışı yazar. */
+class DenetimAlanlari {
+    @IsString() @IsOptional() @MaxLength(40, { message: 'Denetim numarası en fazla 40 karakter olabilir.' })
     auditCode?: string;
 
-    @IsString()
-    @IsOptional()
-    code?: string;
+    @IsString() @IsOptional()
+    processId?: string | null;
 
-    @IsString()
-    @IsOptional()
-    status?: string;
-
-    @IsString()
-    @IsOptional()
-    startDate?: string;
-
-    @IsString()
-    @IsOptional()
-    endDate?: string;
-
-    @IsString()
-    @IsOptional()
-    department?: string;
-
-    @IsString()
-    @IsOptional()
-    supervisor?: string;
-
-    @IsString()
-    @IsOptional()
-    supervisorId?: string;
-
-    @IsOptional()
-    team?: any; // JSON array – string veya object array olabilir
-
-    @IsOptional()
-    auditors?: string[];
-
-    @IsString()
-    @IsOptional()
+    @IsString() @IsOptional() @MaxLength(METIN, UZUN)
     scope?: string;
 
-    @IsString()
-    @IsOptional()
+    @IsString() @IsOptional() @MaxLength(METIN, UZUN)
     objective?: string;
 
-    @IsString()
-    @IsOptional()
+    @IsString() @IsOptional() @MaxLength(METIN, UZUN)
     methodology?: string;
 
-    @IsString()
-    @IsOptional()
+    @IsString() @IsOptional() @MaxLength(METIN, UZUN)
     criteria?: string;
 
-    @IsString()
-    @IsOptional()
+    @IsOptional() @Matches(/^(\d{2}\.\d{2}\.\d{4} - \d{2}\.\d{2}\.\d{4})?$/, { message: 'Denetim dönemi geçersiz.' })
     period?: string;
 
-    @IsString()
-    @IsOptional()
+    @IsOptional() @IsIn(['Düşük', 'Orta', 'Yüksek', 'Kritik'], { message: 'Risk düzeyi geçersiz.' })
     riskLevel?: string;
 
-    @IsString()
-    @IsOptional()
-    opinion?: string;
+    @IsOptional() @ValidateIf((_o, d) => d !== '') @IsISO8601({}, TARIH)
+    plannedStartDate?: string | null;
 
-    @IsNumber()
-    @IsOptional()
-    @Min(0)
-    @Max(100)
-    progress?: number;
+    @IsOptional() @ValidateIf((_o, d) => d !== '') @IsISO8601({}, TARIH)
+    plannedEndDate?: string | null;
 
-    @IsString()
-    @IsOptional()
-    unitId?: string;
+    @IsString() @IsOptional()
+    supervisorId?: string | null;
 
-    @IsString()
-    @IsOptional()
-    auditableUnitId?: string;
+    @IsArray() @IsOptional() @ArrayMaxSize(50, { message: 'Ekipte en fazla 50 kişi olabilir.' }) @IsString({ each: true })
+    auditors?: string[];
 
-    @IsString()
-    @IsOptional()
-    plannedStartDate?: string;
-
-    @IsString()
-    @IsOptional()
-    plannedEndDate?: string;
-
-    @IsString()
-    @IsOptional()
-    actualStartDate?: string;
-
-    @IsString()
-    @IsOptional()
-    actualEndDate?: string;
-
-    @IsBoolean()
-    @IsOptional()
-    allowParallel?: boolean;
-
-    @IsBoolean()
-    @IsOptional()
-    allowCapacityOverlap?: boolean;
-
-    @IsBoolean()
-    @IsOptional()
+    @IsBoolean() @IsOptional()
     isConfidential?: boolean;
 
-    @IsString()
-    @IsOptional()
+    @IsString() @IsOptional() @MaxLength(1000, { message: 'Gizlilik gerekçesi en fazla 1000 karakter olabilir.' })
     confidentialityNote?: string;
 
-    // ACFE Investigation Fields
-    @IsString()
-    @IsOptional()
+    /** Aynı birimde süren başka denetim olduğu bilinerek kaydedildi */
+    @IsBoolean() @IsOptional()
+    allowParallel?: boolean;
+
+    /** Ekipteki kişilerin aynı tarihlerde başka görevi olduğu bilinerek kaydedildi */
+    @IsBoolean() @IsOptional()
+    allowCapacityOverlap?: boolean;
+}
+
+export class CreateAuditDto extends DenetimAlanlari {
+    @IsString() @IsNotEmpty({ message: 'Denetim başlığı zorunludur.' }) @MaxLength(300, { message: 'Denetim başlığı en fazla 300 karakter olabilir.' })
+    title: string;
+
+    @IsIn(DENETIM_TURLERI, { message: 'Denetim türü geçersiz.' })
+    type: string;
+
+    @IsString() @IsNotEmpty({ message: 'Denetlenecek birim zorunludur.' })
+    auditableUnitId: string;
+
+    /** Bilgileri tamamlanmadan taslak olarak kaydedilir */
+    @IsBoolean() @IsOptional()
+    taslak?: boolean;
+}
+
+export class UpdateAuditDto extends DenetimAlanlari {
+    @IsString() @IsOptional() @IsNotEmpty({ message: 'Denetim başlığı zorunludur.' }) @MaxLength(300, { message: 'Denetim başlığı en fazla 300 karakter olabilir.' })
+    title?: string;
+
+    @IsString() @IsOptional() @MaxLength(60)
+    type?: string;
+
+    @IsString() @IsOptional()
+    auditableUnitId?: string;
+
+    @IsString() @IsOptional() @MaxLength(200)
+    opinion?: string;
+
+    @IsString() @IsOptional() @MaxLength(200)
     fraudType?: string;
 
-    @IsNumber()
-    @IsOptional()
-    financialImpact?: number;
+    @IsNumber({}, { message: 'Tutar geçersiz.' }) @IsOptional() @Min(0, { message: 'Tutar sıfırdan küçük olamaz.' })
+    financialImpact?: number | null;
 
-    @IsString()
-    @IsOptional()
+    @IsOptional() @Matches(/^[A-Z]{3}$/, { message: 'Para birimi geçersiz.' })
     currency?: string;
 
-    @IsString()
-    @IsOptional()
+    @IsString() @IsOptional() @MaxLength(METIN, UZUN)
     disciplinaryAction?: string;
 
-    @IsOptional()
+    /** İfade verenler ve ilgililer (JSON) */
+    @IsString() @IsOptional() @MaxLength(100000)
     involvedParties?: string;
 
-    // İnceleme/Soruşturma Rapor Metinleri
-    @IsString()
-    @IsOptional()
+    @IsString() @IsOptional() @MaxLength(100000)
     investigationSummary?: string;
 
-    @IsString()
-    @IsOptional()
+    @IsString() @IsOptional() @MaxLength(100000)
     investigationFindings?: string;
 
-    @IsString()
-    @IsOptional()
+    @IsString() @IsOptional() @MaxLength(100000)
     investigationOpinion?: string;
 }
 
-/**
- * Denetim Güncelleme DTO'su – Tüm alanlar opsiyonel
- */
-export class UpdateAuditDto {
-    @IsString()
-    @IsOptional()
-    title?: string;
+/** Birden çok değer virgülle ayrılır. */
+export class DenetimListesiDto {
+    @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+    page?: number;
 
-    @IsString()
-    @IsOptional()
+    @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+    pageSize?: number;
+
+    @IsOptional() @IsString()
+    sortBy?: string;
+
+    @IsOptional() @IsIn(['asc', 'desc'])
+    sortDir?: 'asc' | 'desc';
+
+    @IsOptional() @IsString() @MaxLength(200)
+    search?: string;
+
+    @IsOptional() @IsString()
+    status?: string;
+
+    @IsOptional() @IsString()
     type?: string;
 
-    @IsEnum(AuditStatus, { message: 'Geçersiz denetim statüsü. Lütfen geçerli bir statü giriniz.' })
-    @IsOptional()
-    status?: AuditStatus;
+    /** Ekipte ya da gözetim sorumlusu olarak görevli kişi */
+    @IsOptional() @IsString()
+    kisi?: string;
+}
 
-    @IsString()
-    @IsOptional()
-    statusJustification?: string;
+export class DenetimIslemDto {
+    @IsIn(Object.keys(DENETIM_ISLEMLERI), { message: 'Tanımsız işlem.' })
+    islem: DenetimIslemi;
 
-    @IsString()
-    @IsOptional()
-    extensionJustification?: string;
+    @IsString() @IsOptional() @MaxLength(4000, { message: 'Not en fazla 4000 karakter olabilir.' })
+    not?: string;
+}
 
-    @IsBoolean()
-    @IsOptional()
-    allowParallel?: boolean;
+export class DenetimSureUzatDto {
+    @IsISO8601({}, TARIH)
+    yeniBitis: string;
 
-    @IsBoolean()
-    @IsOptional()
+    @IsString() @IsNotEmpty({ message: 'Gerekçe zorunludur.' }) @MaxLength(4000, { message: 'Gerekçe en fazla 4000 karakter olabilir.' })
+    gerekce: string;
+}
+
+const ROLLER = Object.values(EKIP_ROLU);
+const GUN = { message: 'Gün sayısı sıfırdan küçük olamaz.' };
+
+export class EkipUyesiEkleDto {
+    @IsString() @IsNotEmpty({ message: 'Kişi seçin.' })
+    userId: string;
+
+    @IsIn(ROLLER, { message: 'Ekip rolü geçersiz.' })
+    rol: EkipRolu;
+
+    @IsNumber() @IsOptional() @Min(0, GUN)
+    planlananGun?: number;
+
+    @IsBoolean() @IsOptional()
     allowCapacityOverlap?: boolean;
+}
 
-    @IsBoolean()
-    @IsOptional()
-    isConfidential?: boolean;
+export class EkipUyesiGuncelleDto {
+    @IsIn(ROLLER, { message: 'Ekip rolü geçersiz.' }) @IsOptional()
+    rol?: EkipRolu;
 
-    @IsString()
-    @IsOptional()
-    confidentialityNote?: string;
+    @IsNumber() @IsOptional() @Min(0, GUN)
+    planlananGun?: number;
 
-    @IsString()
-    @IsOptional()
-    startDate?: string;
-
-    @IsString()
-    @IsOptional()
-    endDate?: string;
-
-    @IsString()
-    @IsOptional()
-    department?: string;
-
-    @IsString()
-    @IsOptional()
-    supervisor?: string;
-
-    @IsString()
-    @IsOptional()
-    supervisorId?: string;
-
-    @IsOptional()
-    team?: any;
-
-    @IsString()
-    @IsOptional()
-    scope?: string;
-
-    @IsString()
-    @IsOptional()
-    objective?: string;
-
-    @IsString()
-    @IsOptional()
-    methodology?: string;
-
-    @IsString()
-    @IsOptional()
-    criteria?: string;
-
-    @IsString()
-    @IsOptional()
-    period?: string;
-
-    @IsString()
-    @IsOptional()
-    riskLevel?: string;
-
-    @IsString()
-    @IsOptional()
-    opinion?: string;
-
-    @IsNumber()
-    @IsOptional()
-    @Min(0)
-    @Max(100)
-    progress?: number;
-
-    @IsString()
-    @IsOptional()
-    unitId?: string;
-
-    @IsString()
-    @IsOptional()
-    auditableUnitId?: string;
-
-    @IsString()
-    @IsOptional()
-    plannedStartDate?: string;
-
-    @IsString()
-    @IsOptional()
-    plannedEndDate?: string;
-
-    @IsString()
-    @IsOptional()
-    actualStartDate?: string;
-
-    @IsString()
-    @IsOptional()
-    actualEndDate?: string;
-
-    @IsOptional()
-    workpapers?: any;
-
-    // ACFE Investigation Fields
-    @IsString()
-    @IsOptional()
-    fraudType?: string;
-
-    @IsNumber()
-    @IsOptional()
-    financialImpact?: number;
-
-    @IsString()
-    @IsOptional()
-    currency?: string;
-
-    @IsString()
-    @IsOptional()
-    disciplinaryAction?: string;
-
-    @IsOptional()
-    involvedParties?: string;
-
-    // İnceleme/Soruşturma Rapor Metinleri
-    @IsString()
-    @IsOptional()
-    investigationSummary?: string;
-
-    @IsString()
-    @IsOptional()
-    investigationFindings?: string;
-
-    @IsString()
-    @IsOptional()
-    investigationOpinion?: string;
+    @IsNumber() @IsOptional() @Min(0, GUN)
+    gerceklesenGun?: number;
 }

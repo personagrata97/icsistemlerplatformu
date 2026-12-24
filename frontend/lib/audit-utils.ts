@@ -1,6 +1,5 @@
 // PDF kütüphaneleri yalnızca dışa aktarma fonksiyonlarında dinamik olarak yüklenir
 import { acikBulguMu, BULGU } from './finding-status';
-import { ORG } from './org-config';
 import type { AuditStaff } from './audit-api';
 import {
     getRiskColorHex,
@@ -45,8 +44,8 @@ export const getStatusColor = (status: string): string => {
         case 'Planlandı': return '#8b5cf6';
         case 'Taslak': return '#94a3b8';
         case 'İptal Edildi': return '#ef4444';
-        case 'Raporlanıyor': return '#f59e0b';
         case 'Gözden Geçirme': return '#8b5cf6';
+        case 'Müdür Onayında': return '#f59e0b';
         case 'Açık': return '#ef4444';
         case 'Kapalı': return '#10b981';
         case 'Onaylandı': return '#10b981';
@@ -122,7 +121,6 @@ export const getStatusBadgeClass = (status: string): string => {
         // Denetim Durumları
         case 'Devam Ediyor': return 'bg-blue-100 text-blue-800 border-blue-200';
         case 'Planlandı': return 'bg-indigo-100 text-indigo-800 border-indigo-200';
-        case 'Raporlanıyor': return 'bg-amber-100 text-amber-800 border-amber-200';
 
         // İptal Durumları
         case 'İptal': return 'bg-red-100 text-red-800 border-red-200';

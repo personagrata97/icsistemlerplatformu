@@ -8,13 +8,10 @@ const HICBIRI = { id: { in: [] as string[] } };
 function gorevliOldugu(user: any): Prisma.AuditWhereInput[] {
     const id = String(user?.id || user?.userId || '');
     if (!id) return [HICBIRI];
-    const adlar = [user.displayName, user.username].filter(Boolean);
     return [
         { creatorId: id },
         { supervisorId: id },
-        { team: { contains: id } },
         { teamMembers: { some: { userId: id, aktif: true } } },
-        ...(adlar.length ? [{ supervisorId: null, supervisor: { in: adlar } }] : []),
     ];
 }
 

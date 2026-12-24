@@ -1,142 +1,48 @@
 'use client';
 
 import React from 'react';
-import { FileText, Eye, Download, FileType, PenTool, Upload } from 'lucide-react';
+import { FileText, Download, FileType, PenTool, Upload } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import Tooltip from '@/components/ui/Tooltip';
 import SectionHeader from '@/components/ui/SectionHeader';
-import { extractDownloadFileName } from '@/lib/export-utils';
-import { istek } from '@/lib/http';
-import { resolveAssetUrl } from '@/lib/config';
+import { useAuth } from '@/context/AuthContext';
 
 interface AuditReportSectionProps {
-    status: string;
-    auditData: any;
+    imzaliRaporlar: Array<{ id: string; name: string }>;
+    onDownload: (rapor: { id: string; name: string }) => void;
     onGeneratePDF: () => void;
     onGenerateWord: () => void;
     onShowUploadFinalModal: () => void;
 }
 
-const AuditReportSection: React.FC<AuditReportSectionProps> = ({
-    status,
-    auditData,
-    onGeneratePDF,
-    onGenerateWord,
-    onShowUploadFinalModal
-}) => {
-    const reportableStatuses = ['Tamamlandı', 'Raporlanıyor', 'Raporlandı', 'Gözden Geçirme', 'CAE Onayı Bekliyor', 'Onaylandı'];
-    if (!reportableStatuses.includes(status)) return null;
-
-    const handleFinalReportAction = async (mode: 'view' | 'download') => {
-        try {
-            let parsed: any = auditData.finalReport;
-            if (typeof parsed === 'string') {
-                try { parsed = JSON.parse(parsed); } catch {}
-            }
-            const fileUrl = parsed?.url || parsed?.path || '';
-            const fallbackName = parsed?.fileName || 'İmzalı Rapor.pdf';
-            const res = await istek(resolveAssetUrl(fileUrl) || '');
-            if (!res.ok) throw new Error('Rapor dosyasına erişilemedi.');
-            const fileName = extractDownloadFileName(res.headers.get('content-disposition'), fallbackName);
-            const blob = await res.blob();
-            const blobUrl = window.URL.createObjectURL(blob);
-            if (mode === 'view') {
-                window.open(blobUrl, '_blank', 'noopener,noreferrer');
-            } else {
-                const a = document.createElement('a');
-                a.href = blobUrl;
-                a.download = fileName;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-            }
-        } catch (err) {
-            console.error('Final report action error:', err);
-        }
-    };
-
+const AuditReportSection: React.FC<AuditReportSectionProps> = ({ imzaliRaporlar, onDownload, onGeneratePDF, onGenerateWord, onShowUploadFinalModal }) => {
+    const { yetkili } = useAuth();
+    const kartlar = [
+        { ad: 'PDF Rapor', simge: <FileText size={18} className="text-red-500" />, aciklama: 'Kurumsal şablonla hazırlanır', dugme: <Button variant="secondary" size="sm" className="w-full" leftIcon={<Download size={14} />} onClick={onGeneratePDF}>PDF İndir</Button> },
+        { ad: 'Word Rapor', simge: <FileType size={18} className="text-blue-500" />, aciklama: 'Üzerinde düzenleme yapılabilir', dugme: <Button variant="secondary" size="sm" className="w-full" leftIcon={<Download size={14} />} onClick={onGenerateWord}>Word İndir</Button> },
+    ];
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <SectionHeader title="Denetim Raporu" icon={FileText} />
             <div className="p-5">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {/* PDF Report */}
-                    <div className="bg-gray-50 rounded-lg p-4 border border-gray-100">
-                        <div className="flex items-center gap-2 mb-3">
-                            <FileText size={18} className="text-red-500" />
-                            <span className="font-semibold text-sm text-gray-800">PDF Rapor</span>
+                    {kartlar.map(k => (
+                        <div key={k.ad} className="bg-gray-50 rounded-lg p-4 border border-gray-100 flex flex-col gap-2">
+                            <div className="flex items-center gap-2">{k.simge}<span className="font-semibold text-sm text-gray-800">{k.ad}</span></div>
+                            <p className="text-xs text-gray-500 flex-1">{k.aciklama}</p>
+                            {k.dugme}
                         </div>
-                        <div className="flex gap-2">
-                            <Tooltip content="Raporu önizle">
-                                <Button variant="ghost" size="sm" className="text-gray-600 hover:text-primary hover:bg-primary/5" onClick={onGeneratePDF}>
-                                    <Eye size={16} /> İncele
+                    ))}
+                    <div className="bg-gray-50 rounded-lg p-4 border border-gray-100 flex flex-col gap-2">
+                        <div className="flex items-center gap-2"><PenTool size={18} className="text-gray-500" /><span className="font-semibold text-sm text-gray-800">İmzalı Rapor</span></div>
+                        <div className="flex-1 space-y-1">
+                            {imzaliRaporlar.length === 0 && <p className="text-xs text-gray-500">Henüz yüklenmedi</p>}
+                            {imzaliRaporlar.map(r => (
+                                <Button key={r.id} variant="ghost" size="sm" className="w-full !justify-start" leftIcon={<Download size={14} />} onClick={() => onDownload(r)}>
+                                    <span className="truncate">{r.name}</span>
                                 </Button>
-                            </Tooltip>
-                            <Tooltip content="Raporu indir">
-                                <Button variant="ghost" size="sm" className="flex-1 text-gray-600 hover:text-primary hover:bg-primary/5" onClick={onGeneratePDF}>
-                                    <Download size={14} /> İndir
-                                </Button>
-                            </Tooltip>
+                            ))}
                         </div>
-                    </div>
-
-                    {/* Word Report */}
-                    <div className="bg-gray-50 rounded-lg p-4 border border-gray-100">
-                        <div className="flex items-center gap-2 mb-3">
-                            <FileType size={18} className="text-blue-500" />
-                            <span className="font-semibold text-sm text-gray-800">Word Rapor</span>
-                        </div>
-                        <div className="flex gap-2">
-                            <Tooltip content="Word formatında rapor oluştur ve indir">
-                                <Button variant="ghost" size="sm" className="flex-1 text-gray-600 hover:text-primary hover:bg-primary/5" onClick={onGenerateWord}>
-                                    <Download size={14} /> Rapor Oluştur
-                                </Button>
-                            </Tooltip>
-                        </div>
-                    </div>
-
-                    {/* Signed Report */}
-                    <div className="bg-gray-50 rounded-lg p-4 border border-gray-100">
-                        <div className="flex items-center gap-2 mb-3">
-                            <PenTool size={18} className="text-gray-500" />
-                            <span className="font-semibold text-sm text-gray-800">İmzalı Rapor</span>
-                        </div>
-                        {auditData.finalReport ? (
-                            <>
-                                <p className="text-xs text-gray-500 mb-2 truncate">
-                                    {(() => {
-                                        try {
-                                            return typeof auditData.finalReport === 'string'
-                                                ? JSON.parse(auditData.finalReport).fileName
-                                                : auditData.finalReport.fileName;
-                                        } catch (e) {
-                                            return typeof auditData.finalReport === 'string' ? auditData.finalReport : 'Dosya';
-                                        }
-                                    })()}
-                                </p>
-                                <div className="flex gap-2">
-                                    <Button variant="secondary" size="sm" className="flex-1" leftIcon={<Eye size={16} />} onClick={() => handleFinalReportAction('view')}>
-                                        İncele
-                                    </Button>
-                                    <Button variant="secondary" size="sm" className="flex-1" leftIcon={<Download size={14} />} onClick={() => handleFinalReportAction('download')}>
-                                        İndir
-                                    </Button>
-                                </div>
-                            </>
-                        ) : (
-                            <>
-                                <p className="text-xs text-gray-500 mb-2">Henüz yüklenmedi</p>
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    className="w-full"
-                                    onClick={onShowUploadFinalModal}
-                                    leftIcon={<Upload size={14} />}
-                                >
-                                    Yükle
-                                </Button>
-                            </>
-                        )}
+                        {yetkili('AUDIT:EDIT') && <Button variant="secondary" size="sm" className="w-full" onClick={onShowUploadFinalModal} leftIcon={<Upload size={14} />}>Yükle</Button>}
                     </div>
                 </div>
             </div>

@@ -7,6 +7,8 @@ import { AuditStaffService } from './audit-staff.service';
 import { ReportGeneratorService } from './report-generator.service';
 import { FindingService } from './finding.service';
 import { FindingWorkflowService } from './finding-workflow.service';
+import { AuditTeamService } from './audit-team.service';
+import { AuditWorkflowService } from './audit-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { BeyanAranmaz } from '../auth/decorators/independence-exempt.decorator';
@@ -15,9 +17,8 @@ import { IndependenceGuard } from '../auth/guards/independence.guard';
 import { OturumYeterli, RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { Throttle } from '@nestjs/throttler';
-import { CreateAuditDto, UpdateAuditDto } from './dto/audit.dto';
+import { CreateAuditDto, DenetimIslemDto, DenetimListesiDto, DenetimSureUzatDto, EkipUyesiEkleDto, EkipUyesiGuncelleDto, UpdateAuditDto } from './dto/audit.dto';
 import { BirimeMesajDto, BulguIslemDto, BulguKanitiDto, CreateFindingDto, SureUzatmaKarariDto, SureUzatmaTalebiDto, UpdateFindingDto } from './dto/finding.dto';
-import { CreateAuditExtensionDto, HandleAuditExtensionDto } from './dto/audit-extension.dto';
 
 import { PartialReportService } from './partial-report.service';
 import { buildContentDisposition } from '../common/file-disposition.util';
@@ -34,6 +35,8 @@ export class AuditController {
         private readonly auditLogService: AuditLogService,
         private readonly partialReportService: PartialReportService,
         private readonly findingWorkflow: FindingWorkflowService,
+        private readonly auditTeam: AuditTeamService,
+        private readonly auditWorkflow: AuditWorkflowService,
     ) { }
 
     private readonly logger = new Logger(AuditController.name);
@@ -47,26 +50,8 @@ export class AuditController {
     @BirimeAcik()
     @Get('audits')
     @RequirePermissions('AUDIT:VIEW', 'AUDIT:UNIT_RESPOND')
-    async getAudits(
-        @Request() req: any,
-        @Query('page') page?: string,
-        @Query('pageSize') pageSize?: string,
-        @Query('limit') limit?: string,
-        @Query('sortBy') sortBy?: string,
-        @Query('sortDir') sortDir?: 'asc' | 'desc',
-        @Query('search') search?: string,
-        @Query('status') status?: string,
-    ) {
-        this.logger.log(`Denetim listesi istendi. Kullanıcı: ${req.user?.username}`);
-        const effectiveSize = pageSize || limit;
-        return this.auditService.getAllAudits(req.user, {
-            page: page ? parseInt(page, 10) : undefined,
-            pageSize: effectiveSize ? parseInt(effectiveSize, 10) : undefined,
-            sortBy,
-            sortDir,
-            search,
-            status,
-        });
+    async getAudits(@Query() secim: DenetimListesiDto, @Request() req: any) {
+        return this.auditService.getAllAudits(req.user, secim);
     }
 
     // REPORTS & EXECUTIVE SUMMARY
@@ -152,18 +137,18 @@ export class AuditController {
     // EKİP YÖNETİMİ ENDPOINT'LERİ
     @Get('audits/:auditId/team')
     @RequirePermissions('AUDIT:VIEW')
-    async getTeamWorkload(@Param('auditId') auditId: string) {
-        return this.auditService.getTeamWorkload(auditId);
+    async getTeamWorkload(@Param('auditId') auditId: string, @Request() req: any) {
+        return this.auditTeam.ekip(auditId, req.user);
     }
 
     @Post('audits/:auditId/team')
     @RequirePermissions('AUDIT:EDIT')
     async assignTeamMember(
         @Param('auditId') auditId: string,
-        @Body() body: { userId: string, rol: string, planlananGun?: number },
+        @Body() body: EkipUyesiEkleDto,
         @Request() req: any
     ) {
-        return this.auditService.assignTeamMember(auditId, body, req.user);
+        return this.auditTeam.ekle(auditId, body, req.user);
     }
 
     @Put('audits/:auditId/team/:memberId')
@@ -171,10 +156,10 @@ export class AuditController {
     async updateTeamMemberRole(
         @Param('auditId') auditId: string,
         @Param('memberId') memberId: string,
-        @Body() body: { rol?: string, planlananGun?: number, gerceklesenGun?: number, aktif?: boolean },
+        @Body() body: EkipUyesiGuncelleDto,
         @Request() req: any
     ) {
-        return this.auditService.updateTeamMemberRole(auditId, memberId, body, req.user);
+        return this.auditTeam.guncelle(auditId, memberId, body, req.user);
     }
 
     @Delete('audits/:auditId/team/:memberId')
@@ -184,7 +169,7 @@ export class AuditController {
         @Param('memberId') memberId: string,
         @Request() req: any
     ) {
-        return this.auditService.removeTeamMember(auditId, memberId, req.user);
+        return this.auditTeam.cikar(auditId, memberId, req.user);
     }
 
     // DENETİM PROGRAMI ENDPOINT'LERİ
@@ -266,25 +251,25 @@ export class AuditController {
         return this.auditService.updateAudit(id, data, req.user);
     }
 
-    @Delete('audits/:id')
-    @RequirePermissions('AUDIT:DELETE')
-    async deleteAudit(@Param('id') id: string, @Body() body: { reason?: string, comment?: string }, @Request() req: any) {
-        return this.auditService.deleteAudit(id, req.user, body?.reason, body?.comment);
+    /** Denetimde bu kullanıcının yapabileceği işlemler; ekran düğmeleri bu listeden çizilir. */
+    @Get('audits/:id/workflow')
+    @RequirePermissions('AUDIT:VIEW')
+    async denetimIslemleri(@Param('id') id: string, @Request() req: any) {
+        return this.auditWorkflow.sunulanlar(id, req.user);
     }
 
-    @Post('audits/:id/approve-delete')
-    @RequirePermissions('AUDIT:DELETE_APPROVE')
-    async approveDeleteAudit(@Param('id') id: string, @Request() req: any) {
-        return this.auditService.approveDeleteAudit(id, req.user);
+    /** İşlemin gerektirdiği yetki, ön koşul ve dört göz denetimi akış servisindedir. */
+    @Post('audits/:id/workflow')
+    @RequirePermissions('AUDIT:VIEW')
+    async denetimIslemiYap(@Param('id') id: string, @Body() body: DenetimIslemDto, @Request() req: any) {
+        return this.auditWorkflow.uygula(id, body.islem, body.not, req.user);
     }
 
-    @Post('audits/:id/reject-delete')
-    @RequirePermissions('AUDIT:DELETE_APPROVE')
-    async rejectDeleteAudit(@Param('id') id: string, @Request() req: any) {
-        return this.auditService.rejectDeleteAudit(id, req.user);
+    @Post('audits/:id/extension')
+    @RequirePermissions('AUDIT:EDIT')
+    async denetimSuresiUzat(@Param('id') id: string, @Body() body: DenetimSureUzatDto, @Request() req: any) {
+        return this.auditWorkflow.sureUzatmaIste(id, body, req.user);
     }
-
-
 
     // FINDINGS
     @Get('findings')
@@ -415,8 +400,8 @@ export class AuditController {
     @BeyanAranmaz()
     @Get('staff')
     @RequirePermissions('AUDIT:VIEW', 'ETHICS:ASSIGN')
-    async getStaff() {
-        return this.auditStaffService.getStaff();
+    async getStaff(@Query('page') page?: number, @Query('pageSize') pageSize?: number, @Query('search') search?: string) {
+        return this.auditStaffService.getStaff({ page, pageSize, search });
     }
 
     @BeyanAranmaz()
@@ -861,27 +846,6 @@ export class AuditController {
     @RequirePermissions('AUDIT:EDIT')
     async deleteAuditMeeting(@Param('meetingId') meetingId: string, @Req() req: any) {
         return this.auditService.deleteAuditMeeting(meetingId, req.user);
-    }
-
-    // ==========================================
-    // DENETİM SÜRESİ UZATMA TALEPLERİ
-    // ==========================================
-    @Get('audit-extensions')
-    @RequirePermissions('AUDIT:VIEW')
-    async getAuditExtensions(@Request() req: any) {
-        return this.auditService.getAuditExtensions(req.user);
-    }
-
-    @Post('audit-extensions')
-    @RequirePermissions('AUDIT:EDIT')
-    async requestAuditExtension(@Body() data: CreateAuditExtensionDto, @Request() req: any) {
-        return this.auditService.requestAuditExtension(data, req.user);
-    }
-
-    @Put('audit-extensions/:id')
-    @RequirePermissions('AUDIT:PLAN_APPROVE')
-    async handleAuditExtension(@Param('id') id: string, @Body() data: HandleAuditExtensionDto, @Request() req: any) {
-        return this.auditService.handleAuditExtension(id, data, req.user);
     }
 
     // ==========================================

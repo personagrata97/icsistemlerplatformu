@@ -1,100 +1,51 @@
-import FormTextarea from '@/components/ui/FormTextarea';
+'use client';
+
 import React, { useState } from 'react';
+import Checkbox from '@/components/ui/Checkbox';
+import FieldLabel from '@/components/ui/FieldLabel';
+import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import CustomSelect from '@/components/ui/CustomSelect';
-import { useToast } from '@/components/Toast';
+
+const NEDENLER = {
+    hasFinancialLink: 'Denetlenen birim ya da kişilerle mali veya ticari ilişkim var.',
+    hasFamilyLink: 'Denetlenen birimde akrabam ya da yakınım çalışıyor.',
+    hasPreviousRole: 'Denetlenen birimde yakın zamanda görev aldım.',
+    hasOtherIssue: 'Tarafsızlığımı etkileyebilecek başka bir durum var.',
+};
+type Neden = keyof typeof NEDENLER;
+export type CatismaBildirimi = Partial<Record<Neden, boolean>> & { conflictDetails: string };
 
 interface IndependenceExceptionModalProps {
-    isOpen: boolean;
+    bekliyor: boolean;
     onClose: () => void;
-    onSubmit: (data: any) => Promise<void>;
+    onSubmit: (bildirim: CatismaBildirimi) => void;
 }
 
-export default function IndependenceExceptionModal({ isOpen, onClose, onSubmit }: IndependenceExceptionModalProps) {
-    const { showToast } = useToast();
-    const [loading, setLoading] = useState(false);
-    const [formData, setFormData] = useState({
-        selectedReasons: [] as string[],
-        explanation: ''
-    });
-
-    const reasonsObj: Record<string, keyof typeof formData> = {
-        'financial': 'hasFinancialLink' as keyof typeof formData,
-        'family': 'hasFamilyLink' as keyof typeof formData,
-        'previous': 'hasPreviousRole' as keyof typeof formData,
-        'other': 'hasOtherIssue' as keyof typeof formData
-    };
-
-    const handleSubmit = async (e?: React.FormEvent) => {
-        if (e) e.preventDefault();
-        
-        if (formData.selectedReasons.length === 0) {
-            showToast('Lütfen en az bir istisna nedeni seçiniz.', 'error');
-            return;
-        }
-
-        if (!formData.explanation.trim()) {
-            showToast('Lütfen detaylı açıklama giriniz.', 'error');
-            return;
-        }
-
-        setLoading(true);
-        try {
-            const submitData = {
-                hasFinancialLink: formData.selectedReasons.includes('financial'),
-                hasFamilyLink: formData.selectedReasons.includes('family'),
-                hasPreviousRole: formData.selectedReasons.includes('previous'),
-                hasOtherIssue: formData.selectedReasons.includes('other'),
-                explanation: formData.explanation
-            };
-            await onSubmit(submitData);
-        } finally {
-            setLoading(false);
-        }
-    };
-
+export default function IndependenceExceptionModal({ bekliyor, onClose, onSubmit }: IndependenceExceptionModalProps) {
+    const [secilen, setSecilen] = useState<Partial<Record<Neden, boolean>>>({});
+    const [aciklama, setAciklama] = useState('');
     return (
         <Modal
-            isOpen={isOpen}
-            onClose={onClose}
-            title="Çıkar Çatışması Bildirimi"
-            size="lg"
-            footer={<ModalFooter onCancel={onClose} onSubmit={handleSubmit} submitText="Bildirimi Gönder" loading={loading} />}
+            isOpen onClose={onClose} title="Çıkar Çatışması Bildirimi" size="md" isBusy={bekliyor}
+            footer={(
+                <ModalFooter
+                    onCancel={onClose} submitText="Gönder" loading={bekliyor}
+                    disabled={!Object.values(secilen).some(Boolean) || !aciklama.trim()}
+                    onSubmit={() => onSubmit({ ...secilen, conflictDetails: aciklama.trim() })}
+                />
+            )}
         >
-            <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-lg text-sm mb-4">
-                    Bu denetim görevi ile ilgili bağımsızlığınızı veya tarafsızlığınızı zedeleyebilecek potansiyel çıkar çatışmalarını aşağıda belirterek yöneticinizin onayına sunabilirsiniz.
+            <div className="space-y-4">
+                <p className="text-sm text-slate-600">Bildiriminizi müdür inceler. Gönderdiğiniz anda denetim size kapanır; inceleme olumlu sonuçlanırsa yeniden açılır.</p>
+                <div className="space-y-2.5">
+                    <FieldLabel label="Neden" required />
+                    {(Object.keys(NEDENLER) as Neden[]).map(n => (
+                        <Checkbox key={n} id={n} checked={!!secilen[n]} onChange={v => setSecilen(s => ({ ...s, [n]: v }))} label={NEDENLER[n]} />
+                    ))}
                 </div>
-
-                <div className="space-y-4">
-                    <CustomSelect
-                        label="İstisna / Çıkar Çatışması Sebepleri *"
-                        value={formData.selectedReasons}
-                        onChange={(val) => setFormData({ ...formData, selectedReasons: val as string[] })}
-                        isMulti
-                        checkAllOption
-                        placeholder="Neden seçiniz..."
-                        options={[
-                            { value: 'financial', label: 'Denetlenen birim veya kişilerle maddi / ticari ilişkim bulunmaktadır.' },
-                            { value: 'family', label: 'Denetlenen birimde çalışan yakın akrabam/bağım bulunmaktadır.' },
-                            { value: 'previous', label: 'Son 2 yıl içerisinde denetlenen birimde görev aldım.' },
-                            { value: 'other', label: 'Diğer (Bağımsızlığımı zedeleyebilecek farklı bir istisnai durum)' }
-                        ]}
-                    />
-                </div>
-
-                <div className="mt-4">
-                    <FormTextarea
-                        label="Detaylı Açıklama"
-                        className="min-h-[120px]"
-                        required
-                        placeholder="Lütfen istisna veya çıkar çatışması durumunuzu detaylandırınız. Bu bildirim ilgili yönetici/kalite güvencesi sorumlusunun incelemesine düşecektir."
-                        value={formData.explanation}
-                        onChange={e => setFormData({ ...formData, explanation: e.target.value })}
-                    />
-                </div>
-            </form>
+                <FormTextarea label="Açıklama" required rows={4} maxLength={4000} value={aciklama} onChange={e => setAciklama(e.target.value)} />
+            </div>
         </Modal>
     );
 }

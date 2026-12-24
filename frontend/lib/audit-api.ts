@@ -1,15 +1,15 @@
+import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 import type { IslemKaydi } from './logs-api';
 // import { toast } from '@/components/Toast'; // Moved to components
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { formatDate } from './audit-utils';
 import {
     exportRecordsToExcel,
     extractDownloadFileName,
     sanitizeTurkishFileName,
 } from './export-utils';
 import { istek, UZUN_ISLEM } from './http';
-import { parseApiError, ApiError } from './error-utils';
+import { parseApiError } from './error-utils';
 
 import { API_BASE_URL as CENTRAL_API_BASE_URL } from './config';
 
@@ -213,14 +213,22 @@ export type BulguIslemi =
     | 'REVIZYONA_AL' | 'TEBLIG_ET' | 'TAKIBE_AL' | 'DOGRULAMAYA_AL' | 'DOGRULAMA_RED' | 'KAPAT' | 'RISK_KABUL'
     | 'SURE_UZAT' | 'SILME_TALEBI' | 'SILME_ONAY' | 'SILME_RED';
 
-export interface SunulanIslem {
-    islem: BulguIslemi;
-    ad: string;
-    gorunum: 'birincil' | 'ikincil' | 'tehlike';
-    pencere: 'TEBLIG' | 'RISK_KABUL' | 'SURE_UZAT' | 'SIL' | null;
-    not: { etiket: string; zorunlu: boolean; enAz?: number } | null;
-    /** İşlem şu anda yapılamıyorsa nedeni */
-    engel: string | null;
+export type SunulanIslem = AkisIslemi<BulguIslemi, 'TEBLIG' | 'RISK_KABUL' | 'SURE_UZAT' | 'SIL'>;
+
+export type DenetimIslemi =
+    | 'PLANLA' | 'TASLAGA_AL' | 'BASLAT' | 'INCELEMEYE_GONDER' | 'SAHAYA_IADE' | 'MUDURE_GONDER' | 'MUDUR_IADE' | 'TAMAMLA'
+    | 'YENIDEN_AC' | 'IPTAL_ET' | 'YENIDEN_PLANLA' | 'SURE_UZAT' | 'SURE_RED' | 'SURE_ONAY' | 'SILME_TALEBI' | 'SILME_RED' | 'SILME_ONAY';
+
+export interface DenetimAkisi {
+    durum: string;
+    icerikDuzenlenebilir: boolean;
+    ekipDuzenlenebilir: boolean;
+    /** Tür, birim, süreç ve takvim */
+    planDuzenlenebilir: boolean;
+    sureTalebi: { requestedEndDate: string; currentEndDate: string; reason: string; requestedBy: { displayName: string | null } } | null;
+    /** Oturum sahibi ekipte değilse null; beyan verilmediyse durum null */
+    beyan: { durum: string | null; not: string | null } | null;
+    islemler: AkisIslemi<DenetimIslemi, 'SURE_UZAT' | 'SIL'>[];
 }
 
 export interface BulguAkisi {
@@ -784,25 +792,19 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    deleteAudit: async (id: string, reason?: string, comment?: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/audits/${id}`, {
-            method: 'DELETE',
-            body: JSON.stringify({ reason, comment })
-        });
+    /** Kullanıcının denetimde yapabileceği işlemler; düğmeler bu listeden çizilir. */
+    getAuditWorkflow: async (id: string): Promise<DenetimAkisi> => {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${id}/workflow`);
         return handleResponse(res);
     },
 
-    approveDeleteAudit: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/audits/${id}/approve-delete`, {
-            method: 'POST',
-        });
+    applyAuditWorkflow: async (id: string, islem: DenetimIslemi, not?: string): Promise<{ success: boolean; durum: string }> => {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${id}/workflow`, { method: 'POST', body: JSON.stringify({ islem, not }) });
         return handleResponse(res);
     },
 
-    rejectDeleteAudit: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/audits/${id}/reject-delete`, {
-            method: 'POST',
-        });
+    requestAuditExtension: async (id: string, data: { yeniBitis: string; gerekce: string }) => {
+        const res = await istek(`${API_BASE_URL}/audit/audits/${id}/extension`, { method: 'POST', body: JSON.stringify(data) });
         return handleResponse(res);
     },
 
@@ -1143,7 +1145,7 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    assignTeamMember: async (auditId: string, data: { userId: string, rol: string, planlananGun?: number }) => {
+    assignTeamMember: async (auditId: string, data: { userId: string, rol: string, planlananGun?: number, allowCapacityOverlap?: boolean }) => {
         const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/team`, {
             method: 'POST',
             body: JSON.stringify(data)
@@ -1151,7 +1153,7 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    updateTeamMemberRole: async (auditId: string, memberId: string, data: { rol?: string, planlananGun?: number, gerceklesenGun?: number, aktif?: boolean }) => {
+    updateTeamMemberRole: async (auditId: string, memberId: string, data: { rol?: string, planlananGun?: number, gerceklesenGun?: number }) => {
         const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/team/${memberId}`, {
             method: 'PUT',
             body: JSON.stringify(data)

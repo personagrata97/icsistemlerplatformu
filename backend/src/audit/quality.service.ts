@@ -800,7 +800,7 @@ export class QualityService {
             }),
         ]);
 
-        const completedAudits = audits.filter((a) => a.status === 'Tamamlandı' || a.status === 'Raporlandı').length;
+        const completedAudits = audits.filter((a) => a.status === 'Tamamlandı').length;
         const openCriticalFindings = findings.filter((f) => f.risk === 'Kritik' && !ACIK_SAYILMAYAN.includes(f.status)).length;
         const openHighFindings = findings.filter((f) => f.risk === 'Yüksek' && !ACIK_SAYILMAYAN.includes(f.status)).length;
         const recurringFindings = findings.filter((f) => f.isRecurring).length;

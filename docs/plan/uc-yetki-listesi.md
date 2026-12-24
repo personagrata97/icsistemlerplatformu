@@ -8,7 +8,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/:auditId/communications/:id | AUDIT:EDIT |  |
 | DELETE /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
 | DELETE /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
-| DELETE /audit/audits/:id | AUDIT:DELETE |  |
 | DELETE /audit/controls/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/educations/:id | AUDIT:STAFF_MANAGE |  |
 | DELETE /audit/independence/:id | AUDIT:EDIT |  |
@@ -63,13 +62,13 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/:auditId/communications/:id | AUDIT:VIEW |  |
 | GET /audit/:auditId/meetings | AUDIT:VIEW |  |
 | GET /audit/:id/meetings | AUDIT:VIEW |  |
-| GET /audit/audit-extensions | AUDIT:VIEW |  |
 | GET /audit/audits | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
 | GET /audit/audits/:auditId/program | AUDIT:VIEW |  |
 | GET /audit/audits/:auditId/team | AUDIT:VIEW |  |
 | GET /audit/audits/:auditId/tests | AUDIT:VIEW |  |
 | GET /audit/audits/:id | AUDIT:VIEW |  |
 | GET /audit/audits/:id/history | AUDIT:VIEW |  |
+| GET /audit/audits/:id/workflow | AUDIT:VIEW |  |
 | GET /audit/audits/:id/workpapers/:filename | AUDIT:VIEW |  |
 | GET /audit/combined-assurance/signals | AUDIT:VIEW |  |
 | GET /audit/company-documents | DOCUMENT:VIEW |  |
@@ -253,12 +252,11 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/:auditId/communications | AUDIT:EDIT |  |
 | POST /audit/:auditId/meetings | AUDIT:EDIT |  |
 | POST /audit/:id/meetings | AUDIT:EDIT |  |
-| POST /audit/audit-extensions | AUDIT:EDIT |  |
 | POST /audit/audits | AUDIT:CREATE |  |
 | POST /audit/audits/:auditId/program | AUDIT:EDIT |  |
 | POST /audit/audits/:auditId/team | AUDIT:EDIT |  |
-| POST /audit/audits/:id/approve-delete | AUDIT:DELETE_APPROVE |  |
-| POST /audit/audits/:id/reject-delete | AUDIT:DELETE_APPROVE |  |
+| POST /audit/audits/:id/extension | AUDIT:EDIT |  |
+| POST /audit/audits/:id/workflow | AUDIT:VIEW |  |
 | POST /audit/audits/:id/workpapers | AUDIT:EDIT |  |
 | POST /audit/combined-assurance/import-to-audit | AUDIT:CREATE |  |
 | POST /audit/company-documents | DOCUMENT:MANAGE |  |
@@ -421,7 +419,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /alerts/evidences/:id/approval | RISK:ALERT_CLOSE |  |
 | PUT /audit/:auditId/communications/:id | AUDIT:EDIT |  |
 | PUT /audit/:auditId/meetings/:id | AUDIT:EDIT |  |
-| PUT /audit/audit-extensions/:id | AUDIT:PLAN_APPROVE |  |
 | PUT /audit/audits/:auditId/team/:memberId | AUDIT:EDIT |  |
 | PUT /audit/audits/:id | AUDIT:EDIT |  |
 | PUT /audit/conciliation/:objectionId/decide | AUDIT:FINDING_APPROVE |  |

@@ -40,82 +40,77 @@ export class AuditStaffService {
 
     async getStaff(params?: PaginationParams & { search?: string }) {
         const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        try {
-            const where: any = {
-                isDeleted: false,
+        const where: any = {
+            isDeleted: false,
+            OR: [
+                { department: 'Teftiş Kurulu' },
+                { department: 'İç Denetim' },
+                yetkisiOlan('AUDIT:VIEW')
+            ]
+        };
+
+        if (params?.search) {
+            where.AND = {
                 OR: [
-                    { department: 'Teftiş Kurulu' },
-                    { department: 'İç Denetim' },
-                    yetkisiOlan('AUDIT:VIEW')
+                    { displayName: { contains: params.search } },
+                    { username: { contains: params.search } },
+                    { email: { contains: params.search } }
                 ]
             };
+        }
 
-            if (params?.search) {
-                where.AND = {
-                    OR: [
-                        { displayName: { contains: params.search, mode: 'insensitive' } },
-                        { username: { contains: params.search, mode: 'insensitive' } },
-                        { email: { contains: params.search, mode: 'insensitive' } }
-                    ]
-                };
-            }
-
-            const [users, total] = await Promise.all([
-                this.prisma.user.findMany({
-                    where,
-                    skip,
-                    take,
-                    include: {
-                        roles: {
-                            include: {
-                                role: true
-                            }
-                        },
-                        promotions: {
-                            orderBy: { promotionDate: 'desc' }
+        const [users, total] = await Promise.all([
+            this.prisma.user.findMany({
+                where,
+                skip,
+                take,
+                include: {
+                    roles: {
+                        include: {
+                            role: true
                         }
                     },
-                    orderBy: sortBy ? { [sortBy]: sortDir } : { displayName: 'asc' }
-                }),
-                this.prisma.user.count({ where })
-            ]);
-
-            const items = users.map(user => {
-                const roleObj = teftisRolu(user.roles);
-                const roleName = roleObj?.role?.name || 'Rol verilmemiş';
-
-                let certs = [];
-                try {
-                    if (user.certifications) {
-                        certs = JSON.parse(user.certifications);
+                    promotions: {
+                        orderBy: { promotionDate: 'desc' }
                     }
-                } catch (e) {
-                    certs = [];
+                },
+                orderBy: sortBy ? { [sortBy]: sortDir } : { displayName: 'asc' }
+            }),
+            this.prisma.user.count({ where })
+        ]);
+
+        const items = users.map(user => {
+            const roleObj = teftisRolu(user.roles);
+            const roleName = roleObj?.role?.name || 'Rol verilmemiş';
+
+            let certs = [];
+            try {
+                if (user.certifications) {
+                    certs = JSON.parse(user.certifications);
                 }
+            } catch (e) {
+                certs = [];
+            }
 
-                return {
-                    id: user.id,
-                    username: user.username,
-                    displayName: user.displayName || user.username,
-                    email: user.email,
-                    title: user.title || roleName,
-                    role: roleName,
-                    roleCode: roleObj?.role?.code || null,
-                    department: user.department || 'Teftiş Kurulu',
-                    avatarUrl: user.photoUrl,
-                    phone: user.phoneNumber,
-                    certifications: certs,
-                    active: user.isActive !== false,
-                    joinedAt: user.createdAt,
-                    promotions: user.promotions || []
-                };
-            });
+            return {
+                id: user.id,
+                username: user.username,
+                displayName: user.displayName || user.username,
+                email: user.email,
+                title: user.title || roleName,
+                role: roleName,
+                roleCode: roleObj?.role?.code || null,
+                department: user.department || 'Teftiş Kurulu',
+                avatarUrl: user.photoUrl,
+                phone: user.phoneNumber,
+                certifications: certs,
+                active: user.isActive !== false,
+                joinedAt: user.createdAt,
+                promotions: user.promotions || []
+            };
+        });
 
-            return buildPaginatedResponse(items, total, page, pageSize);
-        } catch (error) {
-            this.logger.error('Failed to get staff list:', error);
-            return buildPaginatedResponse([], 0, page, pageSize);
-        }
+        return buildPaginatedResponse(items, total, page, pageSize);
     }
 
     async getCpeStats(year: number, user?: any) {

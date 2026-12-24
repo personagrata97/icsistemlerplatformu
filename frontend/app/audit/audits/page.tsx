@@ -1,308 +1,129 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
-import { FileText, Calendar, CheckCircle, Activity, Search } from 'lucide-react';
-import StatCard from '@/components/ui/StatCard';
-import OverflowTooltip from '@/components/ui/OverflowTooltip';
-import { auditApi, AuditStaff } from '@/lib/audit-api';
-import { formatDate, getAuditCode } from '@/lib/audit-utils';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useToast } from '@/components/Toast';
-import { useAuth } from '@/context/AuthContext';
-import DeleteRequestModal from '@/components/audit/DeleteRequestModal';
-import CreateAuditModal from '@/components/audit/CreateAuditModal';
-import PageToolbar from '@/components/ui/PageToolbar';
+import { FileText, Calendar, CheckCircle, Activity } from 'lucide-react';
+import Badge from '@/components/ui/Badge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
+import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import PageHeader from '@/components/ui/PageHeader';
-import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import PageToolbar from '@/components/ui/PageToolbar';
+import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
+import CreateAuditModal from '@/components/audit/CreateAuditModal';
+import { useToast } from '@/components/Toast';
+import { auditApi, type AuditStaff } from '@/lib/audit-api';
+import { formatDate, getAuditCode } from '@/lib/audit-utils';
+import { DENETIM, DENETIM_ETKIN } from '@/lib/denetim-durumu';
+import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
-function AuditsPageInner() {
+const SAYFA = 10;
+const SUZULEN_DURUMLAR = [DENETIM.TASLAK, ...DENETIM_ETKIN, DENETIM.TAMAMLANDI, DENETIM.IPTAL, DENETIM.SILME_ONAYINDA];
+const tarihAraligi = (d: any) => [d.plannedStartDate, d.plannedEndDate].filter(Boolean).map(t => formatDate(t)).join(' - ') || '-';
+const secenek = (deger: string) => ({ value: deger, label: deger });
+
+export default function AuditsPage() {
     const router = useRouter();
     const { showToast } = useToast();
-    const [isLoading, setIsLoading] = useState(false);
-    const [audits, setAudits] = useState<any[]>([]);
-    const [staffList, setStaffList] = useState<AuditStaff[]>([]);
-    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const baglantidanDurum = useSearchParams().get('status');
+    const [liste, setListe] = useState<{ items: any[]; total: number; durumSayilari: Record<string, number> }>({ items: [], total: 0, durumSayilari: {} });
+    const [yukleniyor, setYukleniyor] = useState(true);
+    const [personel, setPersonel] = useState<AuditStaff[]>([]);
+    const [yeniAcik, setYeniAcik] = useState(false);
+    const [arama, setArama] = useState('');
+    const [aranan, setAranan] = useState('');
+    const [turler, setTurler] = useState<string[]>([]);
+    const [durumlar, setDurumlar] = useState<string[]>(baglantidanDurum?.split(',') ?? []);
+    const [kisiler, setKisiler] = useState<string[]>([]);
+    const [siralama, setSiralama] = useState<{ alan: string; yon: 'asc' | 'desc' } | null>(null);
+    const [sayfa, setSayfa] = useState(1);
 
-    // Silme onay durumu
-    const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; id: string | null }>({
-        isOpen: false,
-        id: null
-    });
-
-    // Arama ve filtre durumları
-    const [searchTerm, setSearchTerm] = useState('');
-    const [filterType, setFilterType] = useState<string[]>([]);
-    const [filterStatus, setFilterStatus] = useState<string[]>([]);
-    const [filterInspector, setFilterInspector] = useState<string[]>([]);
-
-    const searchParams = useSearchParams();
-    const linkedStatus = searchParams.get('status');
-
+    useEffect(() => { if (baglantidanDurum) setDurumlar(baglantidanDurum.split(',')); }, [baglantidanDurum]);
     useEffect(() => {
-        if (linkedStatus) {
-            setFilterStatus(linkedStatus.split(','));
-        }
-    }, [linkedStatus]);
-
-
-    // Form durumu
-    const [newAudit, setNewAudit] = useState({
-        code: '', // Manuel kod girişi
-        title: '',
-        type: 'Şube Denetimi',
-        status: 'Planlandı',
-        period: '2024-Q1',
-        // Kapsam ve amaçlar
-        objective: '',
-        scope: '',
-        methodology: '',
-        criteria: '',
-        riskLevel: 'Orta',
-        plannedStartDate: '',
-        plannedEndDate: '',
-        // API'den dönen ek alanlar
-        startDate: '',
-        endDate: '',
-        auditors: [] as string[],
-        supervisor: ''
-    });
-
-    const [editingId, setEditingId] = useState<number | string | null>(null);
-    const [totalItems, setTotalItems] = useState(0);
-    const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 10;
-
+        const bekle = setTimeout(() => setAranan(arama.trim()), 300);
+        return () => clearTimeout(bekle);
+    }, [arama]);
+    useEffect(() => { setSayfa(1); }, [aranan, turler, durumlar, kisiler]);
     useEffect(() => {
-        loadAudits(true);
-        loadStaff(); // Sayfa yüklenirken personel listesini al
-    }, [currentPage]);
+        auditApi.getStaff({ pageSize: 500 })
+            .then((d: any) => setPersonel(d?.items ?? (Array.isArray(d) ? d : [])))
+            .catch(e => showToast(getUserErrorMessage(e, 'Personel listesi okunamadı.'), 'error'));
+    }, [showToast]);
 
-    const loadAudits = async (showOverlay = true) => {
-        if (showOverlay) setIsLoading(true);
+    const oku = useCallback((ek: Record<string, unknown>) => auditApi.getAudits({
+        search: aranan, type: turler.join(','), status: durumlar.join(','), kisi: kisiler.join(','), sortBy: siralama?.alan, sortDir: siralama?.yon, ...ek,
+    }), [aranan, turler, durumlar, kisiler, siralama]);
+
+    const yukle = useCallback(async () => {
+        setYukleniyor(true);
         try {
-            const data = await auditApi.getAudits({ page: currentPage, pageSize: itemsPerPage });
-            const rawItems = data?.items || (Array.isArray(data) ? data : []);
-            const total = data?.total ?? rawItems.length;
-            const mappedData = rawItems.map((audit: any) => ({
-                ...audit,
-                code: getAuditCode(audit)
-            }));
-            setAudits(mappedData);
-            setTotalItems(total);
-        } catch (error) {
-            console.error('Denetimler yüklenirken hata:', error);
-            showToast(getUserErrorMessage(error, 'Veriler yüklenemedi. Backend bağlantısını kontrol edin.'), 'error');
-            setAudits([]);
-            setTotalItems(0);
+            setListe(await oku({ page: sayfa, pageSize: SAYFA }));
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Denetimler okunamadı.'), 'error');
         } finally {
-            setIsLoading(false);
+            setYukleniyor(false);
+        }
+    }, [oku, sayfa, showToast]);
+    useEffect(() => { yukle(); }, [yukle]);
+
+    const temizle = () => { setArama(''); setTurler([]); setDurumlar([]); setKisiler([]); };
+
+    const disaAktar = async () => {
+        try {
+            const { items } = await oku({ page: 1, pageSize: 1000 });
+            auditApi.exportToExcel(items.map((d: any) => ({
+                'Denetim No': getAuditCode(d), Başlık: d.title, Tür: d.type, Birim: d.department || '-', 'Planlanan Tarih': tarihAraligi(d),
+                'Gözetim Sorumlusu': d.supervisor || '-', 'Denetim Ekibi': d.team.map((u: any) => u.name).join(', ') || '-', İlerleme: `%${d.progress ?? 0}`, Durum: d.status,
+            })), 'Denetimler');
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Liste indirilemedi.'), 'error');
         }
     };
 
-    const loadStaff = async () => {
-        try {
-            const data = await auditApi.getStaff();
-            const staffItems = data?.items || (Array.isArray(data) ? data : []);
-            setStaffList(staffItems);
-        } catch (error) {
-            console.error('Personel listesi yükleme hatası:', error);
-            setStaffList([]);
-        }
-    };
-
-    const handleSave = async (data: any) => {
-        try {
-            if (editingId) {
-                await auditApi.updateAudit(editingId.toString(), data);
-                showToast('Denetim başarıyla güncellendi', 'success');
-            } else {
-                await auditApi.createAudit(data);
-                showToast('Denetim başarıyla oluşturuldu', 'success');
-            }
-            await loadAudits(false);
-        } catch (error) {
-            console.error('Denetim kaydetme hatası:', error);
-            showToast(editingId ? 'Güncelleme başarısız' : 'Oluşturma başarısız', 'error');
-        } finally {
-            setIsCreateModalOpen(false);
-            setEditingId(null);
-        }
-    };
-
-    const handleEditClick = (item: any) => {
-        // Gerekirse öğeyi form yapısına dönüştür
-        setNewAudit({
-            ...newAudit,
-            ...item,
-            // Gerekli dizi/metin dönüşümlerini garanti et
-            auditors: Array.isArray(item.auditors) ? item.auditors : [],
-        });
-        setEditingId(item.id);
-        setIsCreateModalOpen(true);
-    };
-
-    // Yetki kontrolü
-    const { yetkili } = useAuth();
-    const canDelete = yetkili('AUDIT:DELETE');
-
-    // Denetim silme - tıklama işleyicisi
-    const handleDeleteClick = (e: React.MouseEvent, id: string) => {
-        e.stopPropagation(); // Satır tıklama yayılımını durdur
-        setDeleteConfirm({ isOpen: true, id });
-    };
-
-    const handleConfirmDelete = async (neden: string, aciklama: string) => {
-        if (!deleteConfirm.id) return;
-        try {
-            const res = await auditApi.deleteAudit(deleteConfirm.id, neden, aciklama);
-            showToast(res.message || 'Silme talebi onaya gönderildi.', 'success');
-            setAudits(prev => prev.map(a => a.id === deleteConfirm.id ? { ...a, status: 'Silinme Onayı Bekliyor' } : a));
-        } catch (error) {
-            showToast(getUserErrorMessage(error, 'Silme talebi gönderilemedi.'), 'error');
-        } finally {
-            setDeleteConfirm({ isOpen: false, id: null });
-        }
-    };
-
-    // Filtre değiştiğinde sayfayı sıfırla
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [searchTerm, filterType, filterStatus, filterInspector]);
-
-    // Filtrelenmiş liste
-    const filteredAudits = audits.filter(audit => {
-        const matchesSearch = (audit.title?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-            (audit.code?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR'));
-
-        const matchesType = filterType.length === 0 || filterType.includes(audit.type);
-        const matchesStatus = filterStatus.length === 0 || filterStatus.includes(audit.status);
-
-        // Inspector Filter
-        let auditAuditors: string[] = [];
-        try {
-            if (Array.isArray(audit.auditors)) auditAuditors = audit.auditors;
-            else if (typeof audit.auditors === 'string') auditAuditors = JSON.parse(audit.auditors);
-        } catch { auditAuditors = []; }
-
-        const matchesInspector = filterInspector.length === 0 || auditAuditors.some(a => filterInspector.includes(a));
-
-        return matchesSearch && matchesType && matchesStatus && matchesInspector;
-    });
-
-    const indexOfLastItem = currentPage * itemsPerPage;
-    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-    const currentAudits = filteredAudits.slice(indexOfFirstItem, indexOfLastItem);    // Calculate stats based on active search, type, and inspector filters
-    const statsTotal = audits.filter(audit => {
-        const matchesSearch = (audit.title?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR')) ||
-            (audit.code?.toLocaleLowerCase('tr-TR') || '').includes(searchTerm.toLocaleLowerCase('tr-TR'));
-        const matchesType = filterType.length === 0 || filterType.includes(audit.type);
-        
-        let auditAuditors: string[] = [];
-        try {
-            if (Array.isArray(audit.auditors)) auditAuditors = audit.auditors;
-            else if (typeof audit.auditors === 'string') auditAuditors = JSON.parse(audit.auditors);
-        } catch { auditAuditors = []; }
-        const matchesInspector = filterInspector.length === 0 || auditAuditors.some(a => filterInspector.includes(a));
-        
-        return matchesSearch && matchesType && matchesInspector;
-    });
-
-    const toggleStatusFilter = (status: string) => {
-        if (filterStatus.includes(status)) {
-            setFilterStatus(filterStatus.filter(s => s !== status));
-        } else {
-            setFilterStatus([status]);
-        }
-    };
+    const sayi = (...d: string[]) => d.reduce((t, x) => t + (liste.durumSayilari[x] ?? 0), 0);
+    const kartlar = [
+        { ad: 'Toplam Denetim', deger: sayi(...Object.keys(liste.durumSayilari)), simge: <FileText size={20} />, ton: 'total', durum: null },
+        { ad: 'Planlandı', deger: sayi(DENETIM.PLANLANDI), simge: <Calendar size={20} />, ton: 'planned', durum: DENETIM.PLANLANDI },
+        { ad: 'Devam Ediyor', deger: sayi(DENETIM.SAHADA), simge: <Activity size={20} />, ton: 'warning', durum: DENETIM.SAHADA },
+        { ad: 'Tamamlandı', deger: sayi(DENETIM.TAMAMLANDI), simge: <CheckCircle size={20} />, ton: 'success', durum: DENETIM.TAMAMLANDI },
+    ] as const;
 
     return (
         <>
-            <PageHeader
-                title="Denetimler"
-                subtitle="Tüm aktif ve planlanmış denetim faaliyetlerinin merkezi takibi"
-            />
-            {/* Stats Dashboard */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                <StatCard
-                    title="Toplam Denetim"
-                    value={statsTotal.length}
-                    icon={<FileText size={20} />}
-                    tone="total"
-                    active={filterStatus.length === 0}
-                    onClick={() => setFilterStatus([])}
-                />
-                <StatCard
-                    title="Devam Eden"
-                    value={statsTotal.filter(a => a.status === 'Devam Ediyor').length}
-                    icon={<Activity size={20} />}
-                    tone="warning"
-                    active={filterStatus.includes('Devam Ediyor')}
-                    onClick={() => toggleStatusFilter('Devam Ediyor')}
-                />
-                <StatCard
-                    title="Tamamlandı"
-                    value={statsTotal.filter(a => a.status === 'Tamamlandı').length}
-                    icon={<CheckCircle size={20} />}
-                    tone="success"
-                    active={filterStatus.includes('Tamamlandı')}
-                    onClick={() => toggleStatusFilter('Tamamlandı')}
-                />
-                <StatCard
-                    title="Planlandı"
-                    value={statsTotal.filter(a => a.status === 'Planlandı').length}
-                    icon={<Calendar size={20} />}
-                    tone="planned"
-                    active={filterStatus.includes('Planlandı')}
-                    onClick={() => toggleStatusFilter('Planlandı')}
-                />
+            <PageHeader title="Denetimler" subtitle="Planlanan, yürüyen ve tamamlanan denetimler" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                {kartlar.map(k => {
+                    const secili = k.durum ? durumlar.length === 1 && durumlar[0] === k.durum : durumlar.length === 0;
+                    return (
+                        <StatCard
+                            key={k.ad} title={k.ad} value={k.deger} icon={k.simge} tone={k.ton} active={secili}
+                            onClick={() => setDurumlar(k.durum && !secili ? [k.durum] : [])}
+                        />
+                    );
+                })}
             </div>
 
-            {/* Standardized Toolbar */}
             <PageToolbar
-                searchPlaceholder="Denetim ara..."
-                searchValue={searchTerm}
-                onSearchChange={setSearchTerm}
-                onRefresh={() => loadAudits(false)}
-                showAddButton={yetkili('AUDIT:CREATE')}
-                onAddClick={() => {
-                    setEditingId(null);
-                    setIsCreateModalOpen(true);
-                }}
+                searchPlaceholder="Denetim no, başlık ya da birim ara..."
+                searchValue={arama}
+                onSearchChange={setArama}
+                onRefresh={yukle}
+                showAddButton
+                addYetki="AUDIT:CREATE"
+                onAddClick={() => setYeniAcik(true)}
                 addButtonText="Yeni Denetim"
-                showExportButton={true}
-                onExportClick={() => auditApi.exportToExcel(filteredAudits.map(a => ({ No: a.code, Başlık: a.title, Tür: a.type, Tarih: a.dates, Durum: a.status })), 'Denetimler')}
+                showExportButton
+                onExportClick={disaAktar}
                 filters={
                     <DataFilterPanel
-                        data={audits}
-                        onClear={() => { setFilterType([]); setFilterStatus([]); setFilterInspector([]); setSearchTerm(''); }}
+                        data={liste.items}
+                        onClear={temizle}
                         fields={[
-                            {
-                                id: 'type',
-                                label: 'Denetim Türü',
-                                accessor: 'type',
-                                value: filterType,
-                                onChange: setFilterType,
-                            },
-                            {
-                                id: 'status',
-                                label: 'Durum',
-                                accessor: 'status',
-                                value: filterStatus,
-                                onChange: setFilterStatus,
-                                labelMap: { 'CAE Onayı Bekliyor': 'Kurul Başkanı Onayı Bekliyor' },
-                            },
-                            {
-                                id: 'inspector',
-                                label: 'Sorumlu Müfettiş',
-                                accessor: (item: any) => Array.isArray(item.auditors) ? item.auditors : (item.supervisorId ? [item.supervisorId] : []),
-                                value: filterInspector,
-                                onChange: setFilterInspector,
-                                baseOptions: staffList.map(s => ({ value: s.id, label: s.name })),
-                            },
+                            { id: 'type', label: 'Denetim Türü', accessor: 'type', value: turler, onChange: setTurler, staticOptions: DENETIM_TURLERI.map(secenek) },
+                            { id: 'status', label: 'Durum', accessor: 'status', value: durumlar, onChange: setDurumlar, staticOptions: SUZULEN_DURUMLAR.map(secenek) },
+                            { id: 'kisi', label: 'Görevli', accessor: 'supervisorId', value: kisiler, onChange: setKisiler, showSearch: true, staticOptions: personel.map(s => ({ value: s.id, label: s.name })) },
                         ]}
                     />
                 }
@@ -310,136 +131,46 @@ function AuditsPageInner() {
 
             <DataTable
                 columns={[
+                    { key: 'auditCode', header: 'Denetim No', type: 'code', sortable: true, width: '130px' },
                     {
-                        key: 'code',
-                        header: 'Denetim No',
-                        type: 'code',
-                        sortable: true,
-                        width: '120px'
-                    },
-                    {
-                        key: 'title',
-                        header: 'Denetim Adı',
-                        sortable: true,
-                        render: (item: any) => (
+                        key: 'title', header: 'Denetim', sortable: true, grow: true, align: 'left',
+                        render: (d: any) => (
                             <div className="flex flex-col items-start text-left w-full min-w-0">
-                                <div className="cell-title w-full min-w-0">
-                                    <OverflowTooltip content={item.title} className="max-w-full min-w-0">
-                                        {item.title}
-                                    </OverflowTooltip>
-                                </div>
-                                <div className="cell-subtitle flex items-center gap-2 mt-1 justify-start w-full min-w-0">
-                                    <span>{item.type}</span>
-                                    {item.linkedEthicsReportId && (
-                                        <>
-                                            <span className="w-1 h-1 rounded-full bg-blue-300"></span>
-                                            <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 tracking-tight">
-                                                <Search size={10} /> Etik Bağlantılı
-                                            </span>
-                                        </>
-                                    )}
+                                <OverflowTooltip content={d.title} className="cell-title max-w-full min-w-0">{d.title}</OverflowTooltip>
+                                <div className="cell-subtitle flex items-center gap-2 mt-1">
+                                    <span>{[d.type, d.department].filter(Boolean).join(' · ')}</span>
+                                    {d.linkedEthicsReportId && <Badge variant="info" size="sm">Etik Bildirimi</Badge>}
                                 </div>
                             </div>
-                        )
+                        ),
                     },
+                    { key: 'plannedStartDate', header: 'Planlanan Tarih', sortable: true, width: '190px', render: (d: any) => tarihAraligi(d) === '-' ? '-' : <span className="cell-date">{tarihAraligi(d)}</span> },
+                    { key: 'supervisor', header: 'Gözetim Sorumlusu', width: '170px', render: (d: any) => d.supervisor || '-' },
+                    { key: 'status', header: 'Durum', type: 'status', sortable: true, width: '170px' },
                     {
-                        key: 'startDate',
-                        header: 'Tarih Aralığı',
-                        width: '180px',
-                        render: (item: any) => (
-                            <div className="cell-date">
-                                <Calendar size={14} className="text-gray-400" />
-                                <span>{formatDate(item.startDate)}</span>
-                                {item.endDate && (
-                                    <>
-                                        <span className="mx-1 text-gray-300">-</span>
-                                        <span>{formatDate(item.endDate)}</span>
-                                    </>
-                                )}
-                            </div>
-                        )
+                        key: 'actions', header: 'İşlemler', width: '120px', align: 'center',
+                        render: (d: any) => <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/audits/${d.id}`) }]} />,
                     },
-                    {
-                        key: 'status',
-                        header: 'Durum',
-                        type: 'status',
-                        sortable: true,
-                        width: '150px'
-                    },
-                    {
-                        key: 'actions',
-                        header: 'İşlemler',
-                        width: '120px',
-                        align: 'center',
-                        render: (item: any) => (
-                            <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-                                <TableActions
-                                    items={[
-                                        {
-                                            islem: 'incele',
-                                            onClick: () => router.push(`/audit/audits/${item.id}`)
-                                        }
-                                    ]}
-                                />
-                            </div>
-                        )
-                    }
                 ]}
-                data={filteredAudits}
-                loading={isLoading}
+                data={liste.items}
+                loading={yukleniyor}
                 rowKey="id"
-                onRowClick={(item) => router.push(`/audit/audits/${item.id}`)}
-                className="shadow-sm border border-gray-100"
-                paginated={true}
-                manualPagination={true}
-                currentPage={currentPage}
-                totalItems={totalItems}
-                onPageChange={setCurrentPage}
-                itemsPerPage={itemsPerPage}
+                onRowClick={(d: any) => router.push(`/audit/audits/${d.id}`)}
+                paginated
+                manualPagination
+                currentPage={sayfa}
+                totalItems={liste.total}
+                onPageChange={setSayfa}
+                itemsPerPage={SAYFA}
                 itemUnit="denetim"
-                searchTerm={searchTerm}
-                onClearFilters={() => {
-                    setSearchTerm('');
-                    setFilterType([]);
-                    setFilterStatus([]);
-                    setFilterInspector([]);
-                }}
+                searchTerm={arama}
+                onClearFilters={temizle}
+                sortColumn={siralama?.alan}
+                sortDirection={siralama?.yon}
+                onSort={alan => setSiralama(s => ({ alan, yon: s?.alan === alan && s.yon === 'asc' ? 'desc' : 'asc' }))}
             />
 
-            {/* CREATE AUDIT MODAL */}
-            <CreateAuditModal
-                isOpen={isCreateModalOpen}
-                onClose={() => { setIsCreateModalOpen(false); setEditingId(null); }}
-                onSuccess={() => loadAudits(false)} // Kaydetme sonrası listeyi yenile
-                initialData={editingId ? newAudit : undefined}
-                isEditMode={!!editingId}
-                staffList={staffList}
-            />
-
-            {/* CONFIRM MODAL */}
-            <DeleteRequestModal
-                isOpen={deleteConfirm.isOpen}
-                onClose={() => setDeleteConfirm({ isOpen: false, id: null })}
-                onConfirm={handleConfirmDelete}
-                title="Denetim Silme Talebi"
-                description="Talep, silme onayı verebilen başka bir yetkiliye gider. Onaylanınca denetim silinen kayıtlara taşınır."
-            />
+            <CreateAuditModal isOpen={yeniAcik} onClose={() => setYeniAcik(false)} onSuccess={yukle} />
         </>
-    );
-}
-
-function AuditsPageContent() {
-    return (
-        <Suspense fallback={<div className="p-8 flex justify-center"><LoadingSpinner size="md" /></div>}>
-            <AuditsPageInner />
-        </Suspense>
-    );
-}
-
-
-
-export default function AuditsPage() {
-    return (
-        <AuditsPageContent />
     );
 }

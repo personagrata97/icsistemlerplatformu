@@ -1,4 +1,5 @@
 import { bitmemis } from '../audit/finding-action';
+import { DENETIM } from '../audit/denetim-durumu';
 import { BULGU, SONUCLANMIS } from '../audit/finding-workflow';
 import { birimeAcikKosulu } from '../audit/finding-visibility';
 import {
@@ -455,7 +456,7 @@ export class ProfileService {
         const myAudits = Array.from(auditMap.values());
 
         // Onay kuyrukları (rol bazlı)
-        const [awaitingSupervisorFindings, awaitingManagerFindings, awaitingCaeAudits] = await Promise.all([
+        const [awaitingSupervisorFindings, awaitingManagerFindings, mudurOnayindakiDenetimler] = await Promise.all([
             isSupervisor
                 ? this.prisma.finding.findMany({
                       where: { isDeleted: false, status: BULGU.GOZETIMDE },
@@ -472,7 +473,7 @@ export class ProfileService {
                 : Promise.resolve([]),
             isManager
                 ? this.prisma.audit.findMany({
-                      where: { isDeleted: false, status: 'CAE Onayı Bekliyor' },
+                      where: { isDeleted: false, status: DENETIM.MUDURDE },
                       select: { id: true, auditCode: true, title: true, status: true, created_at: true },
                       take: 20,
                   })
@@ -510,7 +511,7 @@ export class ProfileService {
         const queue = {
             assignedCount: myAudits.filter((a) => !['Tamamlandı', 'İptal'].includes(a.status)).length,
             revisionCount: myRevisionFindings.length + myRevisionPrograms.length + myRevisionWorkpapers.length,
-            approvalCount: awaitingSupervisorFindings.length + awaitingManagerFindings.length + awaitingCaeAudits.length,
+            approvalCount: awaitingSupervisorFindings.length + awaitingManagerFindings.length + mudurOnayindakiDenetimler.length,
             revisions: [
                 ...myRevisionFindings.map((f) => ({
                     id: `f-${f.id}`,
@@ -559,9 +560,9 @@ export class ProfileService {
                     risk: f.risk,
                     href: `/audit/findings/${f.id}`,
                 })),
-                ...awaitingCaeAudits.map((a) => ({
+                ...mudurOnayindakiDenetimler.map((a) => ({
                     id: `ca-${a.id}`,
-                    type: 'Denetim (CAE)',
+                    type: 'Denetim (Müdür)',
                     code: a.auditCode || '-',
                     title: a.title,
                     status: a.status,

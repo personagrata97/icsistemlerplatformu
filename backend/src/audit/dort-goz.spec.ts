@@ -99,7 +99,7 @@ describe('itiraz kararları', () => {
     });
 });
 
-describe('çalışma programı, denetim silme ve denetim süresi', () => {
+describe('çalışma programı', () => {
     let prisma: any; let servis: AuditService;
     const program = (ek = {}) => ({ id: 'p1', auditId: 'a1', baslik: 'P', onayDurumu: 'Kontrol Bekliyor', createdById: 'mufettis', submittedById: 'mufettis', sorumluId: null, kontrolEdenId: null, audit: { id: 'a1', supervisorId: null }, ...ek });
     beforeEach(() => {
@@ -109,10 +109,9 @@ describe('çalışma programı, denetim silme ve denetim süresi', () => {
             audit: { findUnique: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
             finding: { count: jest.fn().mockResolvedValue(0) },
             auditTeamMember: { findMany: jest.fn().mockResolvedValue([]) },
-            auditExtensionRequest: { findUnique: jest.fn(), updateMany: jest.fn() },
             user: { findMany: jest.fn().mockResolvedValue([{ id: 'mudur' }]), count: jest.fn().mockResolvedValue(1) },
         };
-        servis = new AuditService(prisma, {} as any, gunluk as any, {} as any, {} as any, {} as any, {} as any);
+        servis = new AuditService(prisma, {} as any, gunluk as any, {} as any, {} as any, {} as any, {} as any, {} as any);
         jest.spyOn(servis as any, 'notifyUsersInApp').mockResolvedValue(undefined);
         jest.spyOn(servis as any, 'getAuditTeamUserIds').mockResolvedValue([]);
     });
@@ -134,31 +133,5 @@ describe('çalışma programı, denetim silme ve denetim süresi', () => {
         prisma.auditProgram.findUnique.mockResolvedValue(program({ onayDurumu: 'Taslak', audit: { supervisorId: 'gozetim' } }));
         await servis.submitProgramForControl('p1', MUFETTIS);
         expect(prisma.auditProgram.updateMany.mock.calls[1][0].data.onayDurumu).toBe('Kontrol Bekliyor');
-    });
-
-    it('denetim: müdür tek başına silemez, kendi talebini onaylayamaz; ret önceki duruma döndürür', async () => {
-        const denetim = { id: 'a1', title: 'D', auditCode: 'D-1', status: 'Planlandı', isDeleted: false };
-        prisma.audit.findUnique.mockResolvedValue(denetim);
-        prisma.user.findMany.mockResolvedValue([{ id: 'mudur2' }]);
-        await servis.deleteAudit('a1', MUDUR, 'Mükerrer');
-        expect(prisma.audit.updateMany.mock.calls[0][0].data).toMatchObject({ status: 'Silinme Onayı Bekliyor', previousStatus: 'Planlandı', deletionRequestedById: 'mudur' });
-        const bekleyen = { ...denetim, status: 'Silinme Onayı Bekliyor', previousStatus: 'Devam Ediyor', deletionRequestedById: 'mudur' };
-        prisma.audit.findUnique.mockResolvedValue(bekleyen);
-        await expect(servis.approveDeleteAudit('a1', MUDUR)).rejects.toThrow('Kendi silme talebinizi');
-        await servis.rejectDeleteAudit('a1', MUDUR);
-        expect(prisma.audit.updateMany.mock.calls[1][0].data.status).toBe('Devam Ediyor');
-    });
-
-    it('denetim: tebliğ edilmiş bulgusu varsa silinemez; durum alanından silme yapılamaz', async () => {
-        prisma.audit.findUnique.mockResolvedValue({ id: 'a1', title: 'D', status: 'Devam Ediyor', isDeleted: false, creatorId: 'mudur' });
-        prisma.finding.count.mockResolvedValue(1);
-        await expect(servis.deleteAudit('a1', MUDUR, 'Mükerrer')).rejects.toThrow('tebliğ edilmiş bulgusu');
-        await expect(servis.updateAudit('a1', { status: 'Silindi', statusJustification: 'x' }, MUDUR)).rejects.toThrow('silme talebi');
-    });
-
-    it('denetim süresi: talebi açan karar veremez', async () => {
-        prisma.auditExtensionRequest.findUnique.mockResolvedValue({ id: 'u1', auditId: 'a1', status: 'Beklemede', requestedById: 'mudur', audit: {} });
-        await expect(servis.handleAuditExtension('u1', { status: 'Onaylandı' }, MUDUR)).rejects.toThrow('Kendi süre uzatma talebinize');
-        expect(prisma.auditExtensionRequest.updateMany).not.toHaveBeenCalled();
     });
 });
