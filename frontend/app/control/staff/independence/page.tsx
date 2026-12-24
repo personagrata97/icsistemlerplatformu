@@ -77,7 +77,7 @@ function ControlStaffIndependencePageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Bağımsızlık Beyanları" subtitle="Yıllık tarafsızlık, çıkar çatışması ve bağımsızlık taahhütnamelerinin takibi" />
+            <PageHeader title="Bağımsızlık Beyanları" subtitle="Bağımsızlık ve çıkar çatışması beyanları" />
             <PageTabs sekmeler="kontrolEkibi" />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

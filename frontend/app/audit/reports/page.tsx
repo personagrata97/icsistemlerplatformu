@@ -141,7 +141,7 @@ function ReportsPageContent() {
         <div className="space-y-6">
             <PageHeader
                 title="Raporlar"
-                subtitle="Oluşturulan tüm denetim, risk ve faaliyet raporlarının merkezi arşivi"
+                subtitle="Hazırlanan raporlar"
             />
 
             {/* Stats Cards - Dashboard Style */}

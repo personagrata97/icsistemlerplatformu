@@ -244,7 +244,7 @@ function SanctionResultsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Tarama Sonuçları" subtitle="Yaptırım çakışmaları, 5 senaryolu MASAK Şüpheli İşlem Bildirimi kuyruğu ve denetim izli yanlış pozitif muafiyetleri" />
+            <PageHeader title="Tarama Sonuçları" subtitle="Tarama eşleşmeleri, şüpheli işlemler ve muafiyetler" />
 
             <SegmentedTabs
                 activeTab={activeTab}
@@ -252,7 +252,7 @@ function SanctionResultsPageContent() {
                 tabs={[
                     { id: 'matches', label: 'Yaptırım Eşleşmeleri', icon: ShieldAlert, count: total },
                     { id: 'masak', label: 'Şüpheli İşlem Bildirimleri', icon: Activity, count: masakTotal || undefined },
-                    { id: 'whitelist', label: 'Beyaz Liste', icon: ShieldCheck, count: whitelistTotal || undefined },
+                    { id: 'whitelist', label: 'Muafiyetler', icon: ShieldCheck, count: whitelistTotal || undefined },
                 ]}
             />
 
@@ -372,7 +372,7 @@ function SanctionResultsPageContent() {
                     <Alert
                         variant={overdueMasakCount > 0 ? 'error' : 'info'}
                         title="MASAK'a bildirim süresi 10 iş günü"
-                        description="Süre, şüpheli işlemin öğrenildiği gün başlar (5549 sayılı Kanun)."
+                        description="Süre, şüpheli işlemin öğrenildiği gün başlar."
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -494,8 +494,8 @@ function SanctionResultsPageContent() {
                 <div className="space-y-4">
                     <Alert
                         variant="info"
-                        title="Denetim İzli Beyaz Liste (False-Positive Muafiyeti)"
-                        description="Yanlış eşleşme olarak mühürlenen müşteri-liste çiftleri liste kaydı güncellenmediği sürece yeniden alarm üretmez. Yalnızca Uyum Yöneticisi gerekçeli şekilde muafiyeti kaldırabilir."
+                        title="Muafiyet Listesi"
+                        description="Yanlış eşleşme kararı verilen müşteri, liste kaydı değişmedikçe yeniden uyarı oluşturmaz. Muafiyeti uyum yöneticisi gerekçe yazarak kaldırır."
                     />
                     <DataTable
                         loading={whitelistLoading}
@@ -587,8 +587,8 @@ function SanctionResultsPageContent() {
                     <div className="space-y-4 text-xs text-slate-700">
                         <Alert
                             variant="warning"
-                            title="Denetim İzi Kaydı"
-                            description="Bu işlem sonrasında müşteri-liste eşleşmesi yeniden 'İncelemede' kuyruğuna düşecek ve WORM denetim izine işlenecektir."
+                            title="Eşleşme yeniden incelemeye alınır"
+                            description="Müşteri sonraki taramalarda da uyarı oluşturur."
                         />
                         <FormTextarea
                             label="Muafiyet Kaldırma Gerekçesi"
@@ -616,9 +616,6 @@ function SanctionResultsPageContent() {
                     }
                 >
                     <div className="space-y-4 text-sm text-slate-700">
-                        <div className="p-3 bg-red-50 text-red-800 rounded-lg border border-red-200">
-                            <strong>Dikkat:</strong> MASAK ve 6415 sayılı Kanun gereği kararsız bırakılan uyarılarda kurum yükümlü tutulur. Karar gerekçesi denetim izine otomatik yazılır.
-                        </div>
 
                         <div className="grid grid-cols-2 gap-2 text-xs">
                             <div><strong>Müşteri:</strong> {selectedMatch.musteriAd}</div>

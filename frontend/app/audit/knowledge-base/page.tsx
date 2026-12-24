@@ -25,7 +25,7 @@ function KnowledgeBasePageContent() {
     return (
         <ModuleKnowledgeBase
             title="Bilgi Bankası"
-            subtitle="Denetim rehberleri, metodolojiler, mevzuat ve kurumsal hafıza merkezi"
+            subtitle="Mevzuat, denetim rehberleri, prosedürler ve şablonlar"
             tabs={AUDIT_KB_TABS}
             defaultTab="TEFTIS_KURULU"
             onHeaderSync={handleHeaderSync}

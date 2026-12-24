@@ -82,7 +82,7 @@ function UnListPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="BM Güvenlik Konseyi" subtitle="BM Güvenlik Konseyi konsolide yaptırım kararları ve terör listeleri" />
+            <PageHeader title="BM Güvenlik Konseyi" subtitle="Birleşmiş Milletler Güvenlik Konseyi yaptırım listesi" />
             <PageToolbar
                 searchPlaceholder="UN Ref No veya İsim ile ara..."
                 searchValue={searchTerm}

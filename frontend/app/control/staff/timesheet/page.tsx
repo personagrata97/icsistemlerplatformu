@@ -56,7 +56,7 @@ function ControlStaffTimesheetPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Zaman Çizelgesi (Timesheet)" subtitle="İç kontrol faaliyetleri ve saha testleri için gerçekleşen çalışma süreleri" />
+            <PageHeader title="Zaman Çizelgesi (Timesheet)" subtitle="Testlerde ve diğer işlerde çalışılan süreler" />
             <PageTabs sekmeler="kontrolEkibi" />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

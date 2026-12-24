@@ -300,7 +300,7 @@ function TrashPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Geri Dönüşüm Kutusu" subtitle="Silinen veya arşive kaldırılan tüm denetim verileri." />
+            <PageHeader title="Geri Dönüşüm Kutusu" subtitle="Silinen kayıtlar ve geri yükleme" />
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-2">
@@ -309,7 +309,6 @@ function TrashPageContent() {
                     value={deletedItems.audits.length + deletedItems.findings.length + deletedItems.ethics.length + deletedItems.plans.length}
                     tone="neutral"
                     icon={<Trash2 size={20} />}
-                    infoTooltip="Geri dönüşüm kutusunda yer alan tüm türlerdeki (denetim, bulgu, vb.) toplam kayıt sayısıdır."
                     active={selectedRecordTypes.length === 0}
                     onClick={() => setSelectedRecordTypes([])}
                 />
@@ -318,7 +317,6 @@ function TrashPageContent() {
                     value={deletedItems.audits.length}
                     tone="neutral"
                     icon={<FileText size={20} />}
-                    infoTooltip="Kullanıcılar tarafından sistemden silinmiş ve kalıcı olarak silinmeyi/geri yüklenmeyi bekleyen denetim görevleridir."
                     active={selectedRecordTypes.includes('audits')}
                     onClick={() => toggleRecordTypeFilter('audits')}
                 />
@@ -327,7 +325,6 @@ function TrashPageContent() {
                     value={deletedItems.findings.length}
                     tone="neutral"
                     icon={<AlertTriangle size={20} />}
-                    infoTooltip="Denetimler sırasında eklenmiş ancak sonradan geçersiz kılınarak silinen bulgu kayıtlarıdır."
                     active={selectedRecordTypes.includes('findings')}
                     onClick={() => toggleRecordTypeFilter('findings')}
                 />
@@ -336,7 +333,6 @@ function TrashPageContent() {
                     value={deletedItems.ethics.length}
                     tone="neutral"
                     icon={<AlertCircle size={20} />}
-                    infoTooltip="Etik bildirim sisteminden silinen ancak kalıcı olarak yok edilmeyi bekleyen ihbar dosyalarıdır."
                     active={selectedRecordTypes.includes('ethics')}
                     onClick={() => toggleRecordTypeFilter('ethics')}
                 />
@@ -345,7 +341,6 @@ function TrashPageContent() {
                     value={deletedItems.plans.length}
                     tone="neutral"
                     icon={<Calendar size={20} />}
-                    infoTooltip="Denetim evreninden veya yıllık plandan silinmiş, aktif olmayan taslak planların sayısıdır."
                     active={selectedRecordTypes.includes('plans')}
                     onClick={() => toggleRecordTypeFilter('plans')}
                 />

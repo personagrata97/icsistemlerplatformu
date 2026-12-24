@@ -148,7 +148,7 @@ function TimesheetPageContent() {
     return (
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
-            <PageHeader title="Efor ve Zaman İzleme" subtitle="Aylık denetim eforları, gerçekleşen çalışma saatleri ve idari izinler" />
+            <PageHeader title="Efor ve Zaman İzleme" subtitle="Kişilerin denetimlerde çalıştığı süreler ve izinler" />
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard 

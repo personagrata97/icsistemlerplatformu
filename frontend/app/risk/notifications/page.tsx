@@ -18,7 +18,7 @@ function RiskNotificationsContent() {
         <ModuleNotificationsPage
             module="risk"
             title="Bildirimler"
-            subtitle="Risk limit aşımları, senaryo uyarıları ve aksiyon takip bildirimleri"
+            subtitle="Limit aşımı, uyarı ve aksiyon bildirimleri"
             onHeaderSync={handleHeaderSync}
         />
     );

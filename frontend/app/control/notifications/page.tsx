@@ -18,7 +18,7 @@ function ControlNotificationsContent() {
         <ModuleNotificationsPage
             module="control"
             title="Bildirimler"
-            subtitle="İç kontrol eksiklik uyarıları, KÖD onay talepleri ve sistem bildirimleri"
+            subtitle="Eksiklik, öz değerlendirme ve onay bildirimleri"
             onHeaderSync={handleHeaderSync}
         />
     );

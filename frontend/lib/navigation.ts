@@ -230,7 +230,7 @@ export const SAYFA_SEKMELERI = {
 function ekipSekmeleri(kok: string, yetkinlik: string, egitim: string) {
     return [
         { id: kok, label: 'Kadro ve Özlük', icon: Users },
-        { id: `${kok}/calendar`, label: 'Kapasite ve Takvim', icon: Calendar },
+        { id: `${kok}/calendar`, label: 'Ekip Takvimi', icon: Calendar },
         { id: `${kok}/timesheet`, label: 'Efor ve Zaman İzleme', icon: Clock },
         { id: yetkinlik, label: 'Yetkinlik Matrisi', icon: Shield },
         { id: egitim, label: 'Mesleki Eğitim', icon: Award },

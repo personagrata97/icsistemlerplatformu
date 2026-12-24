@@ -75,10 +75,10 @@ function SanctionSettingsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Tarama Ayarları" subtitle="Bulanık mantık (Fuzzy matching) eşik değerleri, algoritma ve liste güncelleme parametreleri" />
+            <PageHeader title="Tarama Ayarları" subtitle="Ad benzerliği eşikleri ve liste güncelleme sıklığı" />
             <SectionCard
                 title="Tarama Ayarları"
-                subtitle="Yaptırım taraması ve itibar riski eşik değerlerini buradan merkezi olarak yönetebilirsiniz."
+                subtitle="Tarama ve itibar riski eşikleri"
                 icon={<Sliders size={16} />}
                 compact
                 actions={

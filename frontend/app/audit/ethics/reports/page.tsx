@@ -75,7 +75,7 @@ function EthicsReportsPageContent() {
         <div className="space-y-6">
             <PageHeader
                 title="Etik Raporları"
-                subtitle="Sistemdeki toplam bildirimler, öncelik dağılımları ve kategori bazlı vaka analizleri."
+                subtitle="Bildirimlerin durumu, önceliği ve konusu"
             />
 
             {/* Stat Cards */}
@@ -84,7 +84,6 @@ function EthicsReportsPageContent() {
                     title="Toplam Bildirim"
                     value={stats?.totalReports || 0}
                     icon={Shield}
-                    infoTooltip="Sisteme kaydedilen toplam etik ihbar ve bildirim sayısı"
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
                 />
@@ -93,7 +92,6 @@ function EthicsReportsPageContent() {
                     value={stats?.openReports || 0}
                     icon={AlertTriangle}
                     tone="warning"
-                    infoTooltip="Henüz karara bağlanmamış incelemedeki vakalar"
                     active={statusFilter.length === 1 && statusFilter[0] === 'Yeni'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Yeni' ? [] : ['Yeni'])}
                 />
@@ -101,7 +99,6 @@ function EthicsReportsPageContent() {
                     title="İncelenen Vakalar"
                     value={stats?.investigating || 0}
                     icon={Users}
-                    infoTooltip="Müfettiş/Etik Kurul ataması yapılmış detaylı incelemedekiler"
                     active={statusFilter.length === 1 && statusFilter[0] === 'İnceleniyor'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'İnceleniyor' ? [] : ['İnceleniyor'])}
                 />
@@ -110,7 +107,6 @@ function EthicsReportsPageContent() {
                     value={stats?.closedReports || 0}
                     icon={CheckCircle}
                     tone="success"
-                    infoTooltip="Karara bağlanarak arşive kaldırılan bildirimler"
                     active={statusFilter.length === 2 && statusFilter.includes('Sonuçlandı') && statusFilter.includes('Kapatıldı')}
                     onClick={() => setStatusFilter(
                         statusFilter.length === 2 && statusFilter.includes('Sonuçlandı') && statusFilter.includes('Kapatıldı')

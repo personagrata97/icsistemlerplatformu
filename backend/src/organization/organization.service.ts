@@ -14,18 +14,7 @@ export class OrganizationService implements OnModuleInit {
 
     private async seedInitialOrgUnits() {
         const count = await this.prisma.orgUnit.count();
-        if (count > 0) {
-            const icKontrol = await this.prisma.orgUnit.findFirst({ where: { code: 'IC_KONTROL' } });
-            if (icKontrol) {
-                const uyumExists = await this.prisma.orgUnit.findFirst({ where: { code: 'UYUM_BIRIMI' } });
-                if (!uyumExists) {
-                    await this.prisma.orgUnit.create({
-                        data: { code: 'UYUM_BIRIMI', name: 'Uyum Birimi', type: 'Birim', parentId: icKontrol.id, level: 3, sortOrder: 1 }
-                    });
-                }
-            }
-            return;
-        }
+        if (count > 0) return;
 
         this.logger.log('Seeding initial OrgUnits...');
         const yk = await this.prisma.orgUnit.create({
@@ -85,7 +74,9 @@ export class OrganizationService implements OnModuleInit {
         });
     }
 
+    /** Yalnızca boş kurulumda çalışır; ekrandan pasifleştirilen ya da sırası değişen ünvana dokunmaz. */
     private async seedInitialJobTitles() {
+        if (await this.prisma.jobTitle.count()) return;
         const auditTitles = [
             { name: 'Müfettiş Yardımcısı', module: 'audit', cadre: 1 },
             { name: 'Yetkili Müfettiş Yardımcısı', module: 'audit', cadre: 2 },
@@ -95,26 +86,10 @@ export class OrganizationService implements OnModuleInit {
             { name: 'Teftiş Kurulu Müdürü', module: 'audit', cadre: 6 },
         ];
 
-        for (const t of auditTitles) {
-            const exists = await this.prisma.jobTitle.findFirst({
-                where: { name: t.name, module: 'audit' }
-            });
-            if (!exists) {
-                await this.prisma.jobTitle.create({ data: t });
-            } else {
-                await this.prisma.jobTitle.update({
-                    where: { id: exists.id },
-                    data: { cadre: t.cadre, isActive: true }
-                });
-            }
-        }
-
-        const count = await this.prisma.jobTitle.count();
-        if (count > 6) return;
-
         this.logger.log('Seeding initial JobTitles...');
         await this.prisma.jobTitle.createMany({
             data: [
+                ...auditTitles,
                 // Control
                 { name: 'Denetçi Yardımcısı', module: 'control', cadre: 1 },
                 { name: 'Yetkili Denetçi Yardımcısı', module: 'control', cadre: 2 },

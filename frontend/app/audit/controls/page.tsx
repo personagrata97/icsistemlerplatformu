@@ -67,7 +67,7 @@ function ControlsPageContent() {
         <div className="space-y-6">
             <PageHeader 
                 title="Kontrol Kütüphanesi" 
-                subtitle="Sistem genelindeki tüm risk kontrollerinin merkezi envanteri ve etkinlik durumları" 
+                subtitle="Kontroller, sorumluları ve son test sonuçları" 
             />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

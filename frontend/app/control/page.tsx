@@ -124,7 +124,7 @@ function PharosControlDashboardContent() {
         <div className="space-y-6">
             <PageHeader
                 title="Ana Panel"
-                subtitle="İç Kontrol ve Uyum Müdürlüğü genel performans göstergeleri, kontrol etkinliği ve canlı aksiyon takibi"
+                subtitle="Kontroller, testler ve açık eksiklikler"
             />
             <PageToolbar
                 noSearch={true}
@@ -170,23 +170,22 @@ function PharosControlDashboardContent() {
                         <StatCard
                             title="Kontrol Etkinlik Oranı"
                             value={`%${effectivenessRate}`}
-                            infoTooltip="Yapılan testler sonucunda tasarımı ve işletimi etkin bulunan kontrollerin oranı."
+                            infoTooltip="Testlerde tasarımı ve işleyişi etkin bulunan kontrollerin oranı"
                         />
                         <StatCard
                             title="KÖD Doğrulama Oranı"
                             value={`%${rcsaRate}`}
-                            infoTooltip="İş birimlerinin tamamladığı ve İç Kontrol tarafından doğrulanan RCSA oranı."
+                            infoTooltip="Birimlerin tamamladığı ve İç Kontrolün doğruladığı öz değerlendirmelerin oranı"
                         />
                         <StatCard
                             title="Toplam Kontrol Testi"
                             value={yearTests.length}
-                            infoTooltip="Seçili dönem içinde yürütülen toplam saha ve otomatik kontrol testi sayısı."
                         />
                         <StatCard
                             title="Kritik & Yüksek Eksiklik"
                             value={criticalCount + highCount}
                             tone="danger"
-                            infoTooltip="Aksiyon takibi devam eden kritik ve yüksek seviyeli açık kontrol eksiklikleri."
+                            infoTooltip="Kapanmamış kritik ve yüksek önemdeki eksiklikler"
                         />
                     </div>
                 </DashboardWidget>
@@ -194,7 +193,6 @@ function PharosControlDashboardContent() {
                 {/* Risk & Öncelik Dağılım Widget'ı (Kurumsal Risk Renk Paleti: Kritik=Bordo, Yüksek=Kırmızı, Orta=Turuncu, Düşük=Sarı) */}
                 <DashboardWidget
                     widgetType="risk"
-                    infoTooltip="Tespit edilen açık kontrol eksikliklerinin önem derecesine göre dağılımı"
                 >
                     <div className="space-y-4">
                         {[
@@ -233,7 +231,6 @@ function PharosControlDashboardContent() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <DashboardWidget
                     title="Son Kontrol Testleri"
-                    subtitle="İç Kontrol ekibi tarafından yürütülen son etkinlik testleri"
                     widgetType="audits"
                     actionHref="/control/testing"
                     actionLabel="Tümünü Gör"
@@ -257,7 +254,6 @@ function PharosControlDashboardContent() {
 
                 <DashboardWidget
                     title="Aksiyondaki Kontrol Eksiklikleri"
-                    subtitle="Düzeltici aksiyon planı yürürlükte olan açık kayıtlar"
                     widgetType="findings"
                     actionHref="/control/deficiencies"
                     actionLabel="Tümünü Gör"

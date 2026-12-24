@@ -211,7 +211,7 @@ function CpePageContent() {
     return (
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
-            <PageHeader title="Mesleki Eğitim" subtitle="Personel eğitim süreleri ve gelişim istatistikleri" />
+            <PageHeader title="Mesleki Eğitim" />
 
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

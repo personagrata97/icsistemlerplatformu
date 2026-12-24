@@ -417,7 +417,6 @@ export function ProfileTrainingTab({
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                 <SectionHeader
                     title="Mesleki Sertifikalar"
-                    subtitle="Kayıtlı sertifikalar ve mesleki yeterlilikler"
                     icon={Award}
                     rightContent={
                         <Button type="button" variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowCertModal(true)}>

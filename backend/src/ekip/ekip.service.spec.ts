@@ -86,3 +86,30 @@ describe('Yetkinlik değerlendirmesi', () => {
         await expect(servis.yetkinlikGecmisi('CONTROL', 'u2', { id: 'u1' })).rejects.toThrow('Yalnızca kendi');
     });
 });
+
+describe('Ekip takvimi', () => {
+    const gun = (g: string) => new Date(`${g}T00:00:00Z`);
+    const denetim = (id: string, ilk: string, son: string) => ({ userId: 'u1', audit: { id, auditCode: id.toUpperCase(), title: 'Şube', plannedStartDate: gun(ilk), plannedEndDate: gun(son) } });
+    const prisma: any = {
+        user: { findMany: jest.fn(async () => [{ id: 'u1', displayName: 'Ali Can', username: 'ali', title: null }]) },
+        userLeave: { findMany: jest.fn(async () => [{ userId: 'u1', startDate: gun('2026-06-08'), endDate: gun('2026-06-10') }]) },
+        userTraining: { findMany: jest.fn(async () => [{ userId: 'u1', name: 'Seminer', startDate: gun('2026-06-10'), endDate: gun('2026-06-11') }]) },
+        // İki denetim aynı haftaya denk gelir; ikisi de görevli günü bir kez sayar
+        auditTeamMember: { findMany: jest.fn(async () => [denetim('d1', '2026-06-08', '2026-06-19'), denetim('d2', '2026-06-15', '2026-06-19')]) },
+        audit: { findMany: jest.fn(async () => [{ id: 'd1' }]) },
+    };
+    const servis = new EkipService(prisma, {} as any, {} as any);
+
+    it('günler bir kez sayılır: önce izin, sonra eğitim, sonra görev', async () => {
+        const { ilk, son, ekip: [k] } = await servis.takvim('AUDIT', { yil: 2026, ay: 6 }, { id: 'm1' });
+        expect([ilk, son]).toEqual(['2026-06-01', '2026-08-31']);
+        expect(k).toMatchObject({ izinGunu: 3, egitimGunu: 1, gorevGunu: 6 });
+        expect(k.calisilabilirGun).toBe(66 - 4);
+    });
+
+    it('görmeye yetkili olunmayan denetimin adı ve kimliği verilmez', async () => {
+        const { ekip: [k] } = await servis.takvim('AUDIT', { yil: 2026, ay: 6 }, { id: 'm1' });
+        expect(k.olaylar.filter(o => o.tur === 'GOREV').map(o => [o.ad, o.kayitId])).toEqual([['D1 · Şube', 'd1'], ['Denetim görevi', null]]);
+        expect(k.olaylar.find(o => o.tur === 'IZIN')!.ad).toBe('İzinli');
+    });
+});

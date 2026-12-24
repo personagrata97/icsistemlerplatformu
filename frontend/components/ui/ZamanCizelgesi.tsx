@@ -4,7 +4,8 @@ import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import Tooltip from '@/components/ui/Tooltip';
 import { formatDate } from '@/lib/format-utils';
 
-export type CizelgeTonu = 'plan' | 'suruyor' | 'tamam' | 'gecikme' | 'pasif';
+export type CizelgeTonu = 'plan' | 'suruyor' | 'tamam' | 'gecikme' | 'pasif' | 'gorev' | 'izin' | 'egitim';
+export interface CizelgeParcasi { ad: string; ilk: string | Date; son: string | Date; ton: CizelgeTonu }
 export interface CizelgeSatiri {
     id: string;
     ad: string;
@@ -14,6 +15,8 @@ export interface CizelgeSatiri {
     ilk?: string | Date | null;
     son?: string | Date | null;
     ton?: CizelgeTonu;
+    /** Satırda birden çok aralık varsa; çakışanlar alt alta çizilir */
+    parcalar?: CizelgeParcasi[];
     onClick?: () => void;
 }
 interface ZamanCizelgesiProps {
@@ -25,24 +28,40 @@ interface ZamanCizelgesiProps {
 
 const TON: Record<CizelgeTonu, [renk: string, ad: string]> = {
     plan: ['bg-blue-300', 'Planlanan'], suruyor: ['bg-blue-600', 'Sürüyor'], tamam: ['bg-emerald-500', 'Tamamlandı'], gecikme: ['bg-red-500', 'Gecikti'], pasif: ['bg-slate-300', 'İptal'],
+    gorev: ['bg-blue-500', 'Görev'], izin: ['bg-amber-400', 'İzin'], egitim: ['bg-emerald-500', 'Eğitim'],
 };
 const GUN = 86400000;
 const gun = (t: string | Date) => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
 const ayBasi = (t: number, kay = 0) => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + kay, 1); };
 
+/** Çakışan aralıkları ayrı sıralara dağıtır */
+function siralar(parcalar: CizelgeParcasi[]): CizelgeParcasi[][] {
+    const sonuc: CizelgeParcasi[][] = [];
+    for (const p of [...parcalar].sort((a, b) => gun(a.ilk) - gun(b.ilk))) {
+        const sira = sonuc.find(s => gun(s[s.length - 1].son) < gun(p.ilk));
+        if (sira) sira.push(p); else sonuc.push([p]);
+    }
+    return sonuc;
+}
+
 /** Tarih aralıklarını ay sütunları üzerinde gösterir; denetim takvimi ve plan takvimi aynı bileşeni kullanır. */
 export default function ZamanCizelgesi({ satirlar, ilkAy, sonAy }: ZamanCizelgesiProps) {
-    const tarihler = satirlar.flatMap(s => [s.ilk, s.son]).filter((t): t is string | Date => !!t).map(gun);
+    const tarihler = satirlar.flatMap(s => [s.ilk, s.son, ...(s.parcalar ?? []).flatMap(p => [p.ilk, p.son])]).filter((t): t is string | Date => !!t).map(gun);
     if (!tarihler.length && !(ilkAy && sonAy)) return null;
-    const bas = ayBasi(Math.min(...tarihler, ...(ilkAy ? [gun(ilkAy)] : [])));
-    const son = ayBasi(Math.max(...tarihler, ...(sonAy ? [gun(sonAy)] : [])), 1);
+    const sabit = satirlar.some(s => s.parcalar) && ilkAy && sonAy;
+    const bas = ayBasi(sabit ? gun(ilkAy) : Math.min(...tarihler, ...(ilkAy ? [gun(ilkAy)] : [])));
+    const son = ayBasi(sabit ? gun(sonAy) : Math.max(...tarihler, ...(sonAy ? [gun(sonAy)] : [])), 1);
     const aylar: number[] = [];
     for (let t = bas; t < son; t = ayBasi(t, 1)) aylar.push(t);
     const yer = (t: number) => ((t - bas) / (son - bas)) * 100;
     const birdenCokYil = new Date(bas).getUTCFullYear() !== new Date(son - GUN).getUTCFullYear();
     const bugun = gun(new Date());
 
-    const tonlar = [...new Set(satirlar.filter(s => s.ilk && s.son).map(s => s.ton ?? 'plan'))];
+    const tonlar = [...new Set(satirlar.flatMap(s => s.parcalar?.map(p => p.ton) ?? (s.ilk && s.son ? [s.ton ?? 'plan'] : [])))];
+    const aralik = (ilk: string | Date, bitis: string | Date) => {
+        const [a, b] = [Math.max(gun(ilk), bas), Math.min(gun(bitis) + GUN, son)];
+        return { left: `${yer(a)}%`, width: `max(8px, ${yer(b) - yer(a)}%)` };
+    };
 
     return (
         <>
@@ -59,7 +78,8 @@ export default function ZamanCizelgesi({ satirlar, ilkAy, sonAy }: ZamanCizelges
                     </div>
                 </div>
                 {satirlar.map(s => {
-                    const [ilk, bitis] = [s.ilk ? gun(s.ilk) : null, s.son ? gun(s.son) : null];
+                    const parcalar = s.parcalar ?? (s.ilk && s.son ? [{ ad: '', ilk: s.ilk, son: s.son, ton: s.ton ?? 'plan' }] : []);
+                    const sirali = siralar(parcalar);
                     return (
                         <div key={s.id} className={clsx('flex items-center border-b border-slate-100 last:border-0', s.onClick && 'cursor-pointer hover:bg-slate-50')} onClick={s.onClick}>
                             <div className="w-56 shrink-0 pr-4 py-2 min-w-0">
@@ -69,11 +89,19 @@ export default function ZamanCizelgesi({ satirlar, ilkAy, sonAy }: ZamanCizelges
                             <div className="relative flex-1 self-stretch min-h-[44px]">
                                 {aylar.slice(1).map(a => <span key={a} className="absolute inset-y-0 w-px bg-slate-100" style={{ left: `${yer(a)}%` }} />)}
                                 {bugun >= bas && bugun < son && <span className="absolute inset-y-0 w-px bg-red-400" style={{ left: `${yer(bugun)}%` }} />}
-                                {ilk !== null && bitis !== null ? (
-                                    <div className="absolute inset-y-0 flex items-center" style={{ left: `${yer(ilk)}%`, width: `max(8px, ${yer(bitis + GUN) - yer(ilk)}%)` }}>
-                                        <Tooltip content={`${formatDate(s.ilk)} - ${formatDate(s.son)}`}>
-                                            <span className={clsx('block h-4 w-full rounded', TON[s.ton ?? 'plan'][0])} />
-                                        </Tooltip>
+                                {sirali.length ? (
+                                    <div className="flex h-full flex-col justify-center gap-1 py-2">
+                                        {sirali.map((sira, i) => (
+                                            <div key={i} className="relative h-4">
+                                                {sira.map(p => (
+                                                    <div key={`${p.ad}${p.ilk}`} className="absolute inset-y-0" style={aralik(p.ilk, p.son)}>
+                                                        <Tooltip content={[p.ad, `${formatDate(p.ilk)} - ${formatDate(p.son)}`].filter(Boolean).join(', ')}>
+                                                            <span className={clsx('block h-4 w-full rounded', TON[p.ton][0])} />
+                                                        </Tooltip>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ))}
                                     </div>
                                 ) : <span className="absolute inset-y-0 left-3 flex items-center text-xs text-slate-400">{s.bos ?? 'Tarih girilmedi'}</span>}
                             </div>

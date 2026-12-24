@@ -66,28 +66,25 @@ export default function UnitScorecardModal({ isOpen, onClose, unitName }: UnitSc
                             title="Toplam Bulgu"
                             value={scorecard.toplamBulgu}
                             icon={<Target size={20} />}
-                            infoTooltip="Birimle ilişkilendirilmiş, tüm zamanlardaki açık veya kapalı toplam bulgu sayısıdır."
                         />
                         <StatCard
                             title="Açık Bulgu"
                             value={scorecard.acikBulgu}
                             icon={<AlertCircle size={20} />}
                             tone="warning"
-                            infoTooltip="Henüz aksiyon alınmamış, doğrulanmamış veya süreci devam eden bulgu sayısıdır."
                         />
                         <StatCard
                             title="Kapanan Bulgu"
                             value={scorecard.kapaliBulgu}
                             icon={<CheckCircle size={20} />}
                             tone="success"
-                            infoTooltip="Aksiyonu alınmış ve müfettiş tarafından onaylanarak tamamen kapatılmış bulgu sayısıdır."
                         />
                         <StatCard
                             title="Tekerrür"
                             value={scorecard.tekrarlayanBulgu}
                             icon={<TrendingUp size={20} />}
                             tone="warning"
-                            infoTooltip="Geçmiş denetimlerde tespit edilip kapatılmasına rağmen, sonraki denetimlerde aynı birimde tekrar eden bulguların sayısıdır."
+                            infoTooltip="Kapatıldıktan sonra yeni bir denetimde yine görülen bulgular"
                         />
                     </div>
 

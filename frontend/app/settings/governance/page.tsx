@@ -255,7 +255,7 @@ function KurumParametreleri() {
             {/* Top Status & Publish Bar */}
             <SectionCard
                 title={`Yürürlükteki Sürüm: ${activeVersion?.versionNumber || 1}`}
-                subtitle="Yaptığınız değişiklikler Kaydet ve Yayınla dediğinizde yeni sürüm olarak yürürlüğe girer. Eski sürümlere Sürüm Geçmişi sekmesinden dönebilirsiniz."
+                subtitle="Kaydedilen değişiklik yeni sürüm olur; eski sürümlere dönülebilir"
                 icon={<Building2 size={16} />}
                 compact
                 actions={

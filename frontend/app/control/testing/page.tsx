@@ -7,7 +7,7 @@ import ControlTestingSection from '@/components/control/ControlTestingSection';
 function ControlTestingPageContent() {
     return (
         <div className="space-y-6">
-            <PageHeader title="Kontrol Testleri" subtitle="Tasarım ve işletim etkinlik testlerinin yürütülmesi, kanıt toplanması ve değerlendirilmesi" />
+            <PageHeader title="Kontrol Testleri" subtitle="Kontrollerin tasarım ve işleyiş testleri" />
             <ControlTestingSection />
         </div>
     );

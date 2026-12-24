@@ -258,7 +258,7 @@ function ControlReportsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Raporlar" subtitle="Dönemsel kontrol değerlendirme raporları, PDF/Word dışa aktarım ve Denetim Komitesi sunumları" />
+            <PageHeader title="Raporlar" subtitle="İç Kontrolün dönem raporları" />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard

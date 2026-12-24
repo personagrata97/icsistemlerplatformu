@@ -41,7 +41,7 @@ export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
         <DashboardWidget 
             widgetType="heatmap" 
             title="Risk Isı Haritası"
-            infoTooltip="Sistemdeki denetim birimlerinin Doğal Risk ve Kontrol Etkinliği eksenlerinde nerede konumlandığını gösteren 3x3 risk matrisidir."
+            infoTooltip="Birimlerin doğal risk ve kontrol etkinliğine göre dağılımı"
         >
             <div className="flex flex-col items-center">
                 {/* Y-Axis Label */}

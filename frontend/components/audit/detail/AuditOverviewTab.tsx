@@ -2,7 +2,7 @@
 
 import { ONAY_BEKLEYEN, SONUCLANMIS } from '@/lib/finding-status';
 import React, { useState, useEffect } from 'react';
-import { FileText, AlertCircle, Clock, Users, ShieldCheck } from 'lucide-react';
+import { FileText, AlertCircle, Clock, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { auditApi } from '@/lib/audit-api';
 import ActionLink from '@/components/ui/ActionLink';
@@ -128,30 +128,6 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
                 </div>
             )}
 
-            {/* Kalite Güvence ve İyileştirme Programı */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                <SectionHeader
-                    title="Kalite Güvence Değerlendirmesi"
-                    subtitle="Bu denetim görevinin kalite metrikleri durumu"
-                    icon={ShieldCheck}
-                    rightContent={
-                        <div className="flex items-center gap-3">
-                            <span className="text-xs px-2.5 py-1 rounded-full bg-primary/10 text-primary font-semibold">
-                                {auditData.qualityScore ? `%${auditData.qualityScore}` : 'Değerlendirilmedi'}
-                            </span>
-                            <ActionLink
-                                onClick={() => router.push(`/audit/quality?auditId=${auditData.id}`)}
-                                variant="primary"
-                            >
-                                Değerlendirmeye Git
-                            </ActionLink>
-                        </div>
-                    }
-                    className="!border-b-0"
-                />
-            </div>
-
-            {/* Gantt Chart (Takvim) */}
             <AuditGanttChart auditData={auditData} />
         </div>
     );

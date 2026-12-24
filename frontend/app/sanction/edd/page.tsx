@@ -99,7 +99,7 @@ function EnhancedDueDiligencePageContent() {
             setEddRecords(eddItems);
             setEddTotal(eddData?.total ?? eddItems.length ?? 0);
         } catch (e: any) {
-            showToast(e?.message || 'EDD verileri yüklenemedi', 'error');
+            showToast(e?.message || 'İncelemeler okunamadı.', 'error');
             setSignals([]);
             setEddRecords([]);
             setTotal(0);
@@ -114,12 +114,12 @@ function EnhancedDueDiligencePageContent() {
         setSubmitting(true);
         try {
             await sanctionApi.approveEDDRecord(selectedEddForApproval.id, decision, approvalNote.trim() || undefined);
-            showToast(`EDD kararı ${decision === 'ONAYLANDI' ? 'onaylandı' : 'reddedildi'}.`, 'success');
+            showToast(`İnceleme kararı ${decision === 'ONAYLANDI' ? 'onaylandı' : 'reddedildi'}.`, 'success');
             setSelectedEddForApproval(null);
             setApprovalNote('');
             await loadData();
         } catch (e: any) {
-            showToast(e?.message || 'EDD üst onay kararı kaydedilemedi.', 'error');
+            showToast(e?.message || 'Onay kararı kaydedilemedi.', 'error');
         } finally {
             setSubmitting(false);
         }
@@ -157,8 +157,8 @@ function EnhancedDueDiligencePageContent() {
             const createdCount = res?.summary?.autoEddCreated ?? 0;
             showToast(
                 createdCount > 0
-                    ? `Portföy KYC risk skorları hesaplandı ve ${createdCount} yüksek riskli müşteri için otomatik EDD kaydı oluşturuldu.`
-                    : 'Portföy KYC risk skorları güncellendi (yeni otomatik EDD gerektiren kayıt oluşmadı).',
+                    ? `Müşteri risk puanları hesaplandı, ${createdCount} yüksek riskli müşteri incelemeye alındı.`
+                    : 'Müşteri risk puanları hesaplandı. Yeni inceleme gerektiren müşteri yok.',
                 createdCount > 0 ? 'warning' : 'success'
             );
             if (createdCount > 0) await loadData();
@@ -212,12 +212,12 @@ function EnhancedDueDiligencePageContent() {
                 karar,
                 kararGerekcesi,
             });
-            showToast('Genişletilmiş Durum Tespiti (EDD) kararı veritabanına ve denetim izine kaydoldu.', 'success');
+            showToast('İnceleme kararı onaya gönderildi.', 'success');
             await loadData();
             setIsConfirmOpen(false);
             setSelectedSignal(null);
         } catch (e: any) {
-            showToast(e.message || 'EDD kaydı oluşturulurken hata oluştu', 'error');
+            showToast(e.message || 'İnceleme kararı kaydedilemedi.', 'error');
         } finally {
             setSubmitting(false);
         }
@@ -244,17 +244,7 @@ function EnhancedDueDiligencePageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Müşteri İncelemeleri" subtitle="Yüksek riskli müşteriler ve PEP kayıtları için detaylı araştırma ve EDD raporlama" />
-            <div className="bg-gradient-to-r from-red-900 to-slate-900 text-white rounded-2xl p-6 shadow-md flex justify-between items-center">
-                <div>
-                    <h2 className="text-xl font-bold !text-white">Genişletilmiş Durum Tespiti (EDD) ve İtibar Riski Yönetimi</h2>
-                    <p className="text-red-100 text-xs mt-1">İç Sinyaller ve Resmî Yapılandırılmış Kaynaklar Üzerinden Disiplinli Kayıt Altına Alma Ekranı</p>
-                </div>
-                <div className="px-4 py-2 bg-red-800/80 rounded-xl text-xs font-semibold border border-red-600/50">
-                    EDD / KYK Uyum Kartı
-                </div>
-            </div>
-
+            <PageHeader title="Müşteri İncelemeleri" subtitle="Yüksek riskli müşterilerin incelemeleri" />
             <SegmentedTabs
                 activeTab={activeTab}
                 onChange={(id) => setActiveTab(id as 'edd' | 'kyc')}
@@ -269,41 +259,38 @@ function EnhancedDueDiligencePageContent() {
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard
-                    title="Açık EDD İnceleme Sinyalleri"
+                    title="İnceleme Bekleyen"
                     value={openSignalsCount}
                     icon={ShieldAlert}
                     tone="danger"
-                    infoTooltip="Sistem tarafından otomatik üretilmiş açık yüksek riskli iç sinyaller"
                     active={riskFilter.length === 1 && riskFilter[0] === 'Yüksek'}
                     onClick={() => setRiskFilter(riskFilter.length === 1 && riskFilter[0] === 'Yüksek' ? [] : ['Yüksek'])}
                 />
                 <StatCard
-                    title="Toplam EDD Kaydı"
+                    title="Toplam İnceleme"
                     value={eddTotal}
                     icon={ShieldCheck}
-                    infoTooltip="Uyum görevlisi tarafından denetlenebilir biçimde kayıt altına alınan vakalar"
                     active={riskFilter.length === 0}
                     onClick={() => setRiskFilter([])}
                 />
                 <StatCard
-                    title="Üst Onay Bekleyen Kararlar"
+                    title="Onay Bekleyen"
                     value={pendingUpperApprovalCount}
                     icon={AlertOctagon}
                     tone="warning"
-                    infoTooltip="Şartlı Devam veya İşlemi Reddet / ŞİB kararı verilmiş ve 4-göz üst onayında bekleyenler"
+                    infoTooltip="Şartlı devam ya da ret kararı verilmiş, üst onay bekleyen kayıtlar"
                 />
                 <StatCard
-                    title="Onaylanan / Tamamlanan EDD"
+                    title="Onaylanan"
                     value={approvedEddCount}
                     icon={UserCheck}
                     tone="success"
-                    infoTooltip="Üst onaydan geçen veya doğrudan tamamlanan EDD kararları"
                 />
             </div>
 
             <div className="space-y-4">
                 <PageToolbar
-                    searchPlaceholder="Müşteri veya sinyal ara..."
+                    searchPlaceholder="Müşteri veya kural ara..."
                     searchValue={searchTerm}
                     onSearchChange={setSearchTerm}
                     filters={
@@ -331,7 +318,7 @@ function EnhancedDueDiligencePageContent() {
                     columns={[
                         {
                             key: 'id',
-                            header: 'Sinyal Kodu',
+                            header: 'Uyarı No',
                             width: '130px',
                             render: (item: any) => (
                                 <code className="tabular-nums text-xs font-bold text-red-800 bg-red-50 px-2 py-1 rounded">
@@ -352,7 +339,7 @@ function EnhancedDueDiligencePageContent() {
                         },
                         {
                             key: 'kuralAd',
-                            header: 'Tetiklenen İç Sinyal Kuralı',
+                            header: 'Kural',
                             render: (item: any) => (
                                 <div>
                                     <div className="font-semibold text-slate-800">{item.kuralAd}</div>
@@ -398,7 +385,7 @@ function EnhancedDueDiligencePageContent() {
 
             {/* Karara Bağlanan EDD Kayıtları ve üst onayları */}
             <div className="space-y-3 pt-2">
-                <h3 className="text-sm font-bold text-slate-800">Kayıtlı EDD Kararları & Üst Onay Takibi ({eddRecords.length})</h3>
+                <h3 className="text-sm font-bold text-slate-800">Karar Verilen İncelemeler ({eddRecords.length})</h3>
                 <DataTable
                     loading={loading}
                     columns={[
@@ -480,13 +467,13 @@ function EnhancedDueDiligencePageContent() {
                 <div className="space-y-5">
                     <Alert
                         variant="info"
-                        title="Dinamik KYC/AML Müşteri Risk Skorlaması (Otomatik EDD Tetiklemeli)"
-                        description="Yaptırım eşleşmesi, aktif MASAK ŞİB vakaları, itibar sinyalleri, FATF yüksek riskli ülke uyruğu, tüzel sözleşme hacmi ve hızlı devir/cayma örüntüleri üzerinden her müşteri için 0–100 KYC/AML skoru hesaplanır. Skoru 75 ve üzeri olan müşteriler için otomatik EDD inceleme sinyali üretilir."
+                        title="Müşteri risk puanı 0 ile 100 arasındadır"
+                        description="Yaptırım eşleşmesi, şüpheli işlem vakası, olumsuz haber, riskli ülke uyruğu, sözleşme tutarı ve kısa sürede devir ya da cayma puanı artırır. 75 ve üzeri sıkılaştırılmış incelemeye alınır."
                     />
 
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <StatCard title="Skorlanan Müşteri" value={kycSummary.total} icon={UserCheck} />
-                        <StatCard title="Yüksek Risk (EDD Zorunlu)" value={kycSummary.yuksek} icon={ShieldAlert} risk="Yüksek" />
+                        <StatCard title="Yüksek Risk" value={kycSummary.yuksek} icon={ShieldAlert} risk="Yüksek" />
                         <StatCard title="Orta Risk" value={kycSummary.orta} icon={AlertOctagon} risk="Orta" />
                         <StatCard title="Düşük Risk" value={kycSummary.dusuk} icon={ShieldCheck} risk="Düşük" />
                     </div>
@@ -503,7 +490,7 @@ function EnhancedDueDiligencePageContent() {
                                 leftIcon={<RefreshCw size={16} />}
                                 onClick={handleEvaluateAllKyc}
                             >
-                                Portföy KYC Risk Skorlarını Hesapla & Otomatik EDD Üret
+                                Risk Puanlarını Hesapla
                             </Button>
                         }
                     />
@@ -577,12 +564,12 @@ function EnhancedDueDiligencePageContent() {
                             },
                             {
                                 key: 'eddTriggered',
-                                header: 'EDD Durumu',
+                                header: 'İnceleme',
                                 width: '140px',
                                 align: 'center',
                                 render: (item: any) => (
                                     <Badge variant={item.eddTriggered ? 'danger' : item.eddRequired ? 'warning' : 'gray'} size="sm">
-                                        {item.eddTriggered ? 'EDD Kuyruğunda' : item.eddRequired ? 'EDD Gerekli' : 'Standart Takip'}
+                                        {item.eddTriggered ? 'İncelemede' : item.eddRequired ? 'Gerekli' : 'Gerekmiyor'}
                                     </Badge>
                                 )
                             }
@@ -606,7 +593,7 @@ function EnhancedDueDiligencePageContent() {
                         <div className="p-4 bg-red-50 border border-red-200 rounded-xl grid grid-cols-2 gap-3 text-xs">
                             <div><strong>Müşteri Künyesi:</strong> {selectedSignal.musteriAd} ({selectedSignal.tcknVkn})</div>
                             <div><strong>Talep Edilen İşlem:</strong> {selectedSignal.islemTuru}</div>
-                            <div><strong>Tetikleyen Sinyal:</strong> {selectedSignal.kuralAd}</div>
+                            <div><strong>Kural:</strong> {selectedSignal.kuralAd}</div>
                             <div><strong>Risk Puanı:</strong> <span className="font-bold text-red-700">%{selectedSignal.riskPuani} ({selectedSignal.onemDuzeyi})</span></div>
                         </div>
 
@@ -752,7 +739,7 @@ function EnhancedDueDiligencePageContent() {
                 isOpen={isConfirmOpen}
                 onClose={() => setIsConfirmOpen(false)}
                 onConfirm={handleConfirmSubmit}
-                title="EDD Kararını Onaya Gönder"
+                title="Kararı Onaya Gönder"
                 message="Genişletilmiş Durum Tespiti kararınız denetim izine yazılarak saklanacaktır. Devam etmek istiyor musunuz?"
                 confirmText="Kararı Kaydet"
                 variant="danger"

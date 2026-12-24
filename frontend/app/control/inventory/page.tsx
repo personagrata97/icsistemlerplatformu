@@ -191,14 +191,13 @@ function ControlInventoryPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Süreç ve Kontrol Envanteri" subtitle="Tüm kurumsal süreçlerin, kontrol noktalarının ve risk kütüphanesinin yönetimi" />
+            <PageHeader title="Süreç ve Kontrol Envanteri" subtitle="Süreçler, riskler ve kontroller" />
             {/* Stat Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard
                     title="Toplam Kontrol Envanteri"
                     value={controlsList.length}
                     icon={Layers}
-                    infoTooltip="Sistemde kayıtlı toplam kontrol tanımı"
                     active={statusFilter === 'ALL' && typeFilter.length === 0}
                     onClick={() => { setStatusFilter('ALL'); setTypeFilter([]); }}
                 />
@@ -207,7 +206,6 @@ function ControlInventoryPageContent() {
                     value={effectiveControls}
                     icon={CheckCircle2}
                     tone="success"
-                    infoTooltip="Sistemde aktif olarak çalışan kontroller"
                     active={statusFilter === 'Aktif'}
                     onClick={() => setStatusFilter(statusFilter === 'Aktif' ? 'ALL' : 'Aktif')}
                 />
@@ -216,7 +214,7 @@ function ControlInventoryPageContent() {
                     value={controlsList.length - effectiveControls}
                     icon={Activity}
                     tone="warning"
-                    infoTooltip="Testlerde aksama tespit edilmiş kontroller"
+                    infoTooltip="Son testinde aksama görülen kontroller"
                     active={statusFilter === 'Pasif'}
                     onClick={() => setStatusFilter(statusFilter === 'Pasif' ? 'ALL' : 'Pasif')}
                 />
@@ -224,7 +222,6 @@ function ControlInventoryPageContent() {
                     title="Otomatik Kontrol Oranı"
                     value={`%${controlsList.length > 0 ? Math.round((controlsList.filter(c => c.yontem === 'Otomatik').length / controlsList.length) * 100) : 0}`}
                     icon={Sliders}
-                    infoTooltip="Sistemsel otomatik olarak yürütülen kontrollerin oranı"
                 />
             </div>
 

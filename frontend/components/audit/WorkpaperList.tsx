@@ -339,7 +339,6 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
             <SectionHeader
                 title="Çalışma Kâğıtları"
-                subtitle="Denetim süresince oluşturulan çalışma kâğıtları, şablonlar ve gözden geçirme notları"
                 icon={Paperclip}
                 rightContent={
                     <div className="flex gap-2">
@@ -499,7 +498,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                                                 {h.createdAt && <span>• {formatDate(h.createdAt)}</span>}
                                             </div>
                                         </div>
-                                        <Tooltip content="Versiyonu Görüntüle / İndir">
+                                        <Tooltip content="Sürümü İndir">
                                             <Button
                                                 type="button"
                                                 variant="ghost"

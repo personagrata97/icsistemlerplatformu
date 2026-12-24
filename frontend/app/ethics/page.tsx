@@ -414,7 +414,7 @@ export default function PublicEthicsPortalPage() {
                                      required
                                      rows={5}
                                      placeholder="Olay yerini, zamanını, varsa şahitleri ve olayı detaylıca anlatınız..."
-                                     helperText="En az 50 karakter girmelisiniz"
+                                     helperText="En az 50 karakter"
                                      error={errors.description ? 'Gerekli karakter sayısına ulaşılmadı' : undefined}
                                      {...register('description', { required: true, minLength: 50 })}
                                  />

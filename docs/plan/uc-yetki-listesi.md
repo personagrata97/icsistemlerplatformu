@@ -130,6 +130,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/staff/:id/profile | Oturum yeterli | Evet |
 | GET /audit/staff/cpe-stats | AUDIT:VIEW |  |
 | GET /audit/team/:id/skills | AUDIT:VIEW |  |
+| GET /audit/team/calendar | AUDIT:VIEW |  |
 | GET /audit/team/skills | AUDIT:VIEW |  |
 | GET /audit/timesheets | AUDIT:VIEW |  |
 | GET /audit/timesheets/audit/:auditId | AUDIT:VIEW |  |
@@ -157,6 +158,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /control/stats | CONTROL:VIEW |  |
 | GET /control/team | CONTROL:VIEW |  |
 | GET /control/team/:id/skills | CONTROL:VIEW |  |
+| GET /control/team/calendar | CONTROL:VIEW |  |
 | GET /control/team/skills | CONTROL:VIEW |  |
 | GET /control/tests | CONTROL:VIEW |  |
 | GET /control/timesheets | CONTROL:VIEW |  |

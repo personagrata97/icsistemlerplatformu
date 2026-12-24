@@ -18,7 +18,7 @@ function AuditNotificationsContent() {
         <ModuleNotificationsPage
             module="audit"
             title="Bildirimler"
-            subtitle="Teftiş Kurulu aksiyon uyarıları, onay talepleri ve sistem bildirimleri"
+            subtitle="Onay, aksiyon ve süre bildirimleri"
             onHeaderSync={handleHeaderSync}
         />
     );

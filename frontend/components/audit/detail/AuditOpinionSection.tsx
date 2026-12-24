@@ -117,11 +117,7 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
 
                 {!isLocked && (
                     <div className="flex gap-3">
-                        <Tooltip content="Seçilen denetim görüşünü kaydet">
-                            <Button className="gap-2" onClick={onSaveOpinion}>
-                                <Save size={16} /> Görüşü Kaydet
-                            </Button>
-                        </Tooltip>
+                        <Button leftIcon={<Save size={16} />} onClick={onSaveOpinion}>Görüşü Kaydet</Button>
                     </div>
                 )}
 

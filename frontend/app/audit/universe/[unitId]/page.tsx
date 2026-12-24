@@ -490,7 +490,7 @@ function UnitRcmPageContent() {
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
-            <PageHeader title="Denetim Evreni Birim Detayı" subtitle="Seçili birimin risk skoru, geçmiş denetimleri ve süreç haritası" />
+            <PageHeader title="Denetim Evreni Birim Detayı" subtitle="Birimin risk puanı, denetimleri ve süreçleri" />
                 <LoadingState fullscreen message="Birim detayları yükleniyor..." />
             </div>
         );

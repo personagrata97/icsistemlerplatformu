@@ -176,7 +176,7 @@ function JobTitlesPageContent() {
         <div className="min-h-screen bg-slate-50 text-slate-900 p-6 md:p-10">
             <PageHeader
                 title="Kadro ve Ünvanlar"
-                subtitle="Modül bazlı kurumsal kademe listesi, ünvan hiyerarşisi ve birim eşleştirmeleri"
+                subtitle="Modüllerin ünvan listesi ve sırası"
             />
 
             {/* Action Bar & Module Filter */}

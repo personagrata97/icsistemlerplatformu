@@ -54,9 +54,14 @@ const isGunuMu = (t: number, tatiller: Tatiller) => {
 };
 /** İlk ve son gün dahil iş günü sayısı (izin, denetim ve eğitim süreleri). */
 export function isGunuSayisi(ilk: Date, son: Date, tatiller: Tatiller = aktif): number {
-    let sayi = 0;
-    for (let t = gunBasi(ilk); t <= gunBasi(son); t += GUN_MS) if (isGunuMu(t, tatiller)) sayi++;
-    return sayi;
+    return isGunleri(ilk, son, tatiller).length;
+}
+
+/** İlk ve son gün dahil iş günleri (YYYY-AA-GG). */
+export function isGunleri(ilk: Date, son: Date, tatiller: Tatiller = aktif): string[] {
+    const gunler: string[] = [];
+    for (let t = gunBasi(ilk); t <= gunBasi(son); t += GUN_MS) if (isGunuMu(t, tatiller)) gunler.push(new Date(t).toISOString().slice(0, 10));
+    return gunler;
 }
 
 /** Başlangıç gününü izleyen ilk iş gününden sayar; bitiş önceyse eksi döner (kalan ve geçen süreler). */

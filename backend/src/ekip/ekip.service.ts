@@ -2,10 +2,13 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { LdapService } from '../auth/ldap.service';
 import { HAZIR_ROLLER, ROL } from '../auth/permission-catalog';
+import { gorulebilirDenetim } from '../audit/audit-access.util';
+import { DENETIM } from '../audit/denetim-durumu';
 import { yetkiliMi } from '../auth/permission.util';
+import { gunAnahtari, isGunleri } from '../common/is-gunu';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
-import { EkipUyesiDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
+import { EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YETKINLIKLER, YetkinlikDegerlendirmesiDto, YetkinlikModulu } from './ekip.dto';
 
 export type EkipModulu = 'AUDIT' | 'CONTROL' | 'RISK' | 'SANCTION';
 
@@ -16,6 +19,11 @@ const EKIPLER: Record<EkipModulu, { ad: string; rol: string; alanlar: string[] }
     RISK: { ad: 'Risk ekibi', rol: ROL.RISK_UZMANI, alanlar: ['RISK', 'DOCUMENT'] },
     SANCTION: { ad: 'MASAK uyum ekibi', rol: ROL.UYUM_UZMANI, alanlar: ['SANCTION', 'DOCUMENT'] },
 };
+/** Takvimin bir seferde gösterdiği ay sayısı */
+const TAKVIM_AYI = 3;
+const TAKVIM_DENETIMLERI: string[] = [DENETIM.PLANLANDI, DENETIM.SAHADA, DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.TAMAMLANDI];
+interface TakvimOlayi { kisiId: string; tur: 'IZIN' | 'EGITIM' | 'GOREV'; ad: string; ilk: string; son: string; kayitId: string | null }
+
 /** Birim portalından yanıt verebilmek kişiyi modülün ekibinden yapmaz. */
 const BIRIM_YANITI = 'UNIT_RESPOND';
 
@@ -58,6 +66,67 @@ export class EkipService {
             ...u, certifications: sertifikalar(certifications), egitimSaati: trainings.reduce((t, e) => t + (e.hours ?? 0), 0),
             roller: roles.filter(r => !r.role.isDeleted).map(r => r.role.name), duzenlenebilir: !this.baskaGorevi(modul, { roles }),
         }));
+    }
+
+    /**
+     * Aktif üyelerin dönemdeki izinleri, eğitimleri ve görevleri. İznin türü gösterilmez; sağlık raporu gibi özel bilgiyi yönetici izin ekranından görür.
+     * Görevli gün: izinde ya da eğitimde olunmayan, en az bir görevi bulunan iş günü.
+     */
+    async takvim(modul: YetkinlikModulu, { yil, ay }: EkipTakvimiDto, user: any) {
+        const [ilk, son] = [new Date(Date.UTC(yil, ay - 1, 1)), new Date(Date.UTC(yil, ay + TAKVIM_AYI - 1, 0))];
+        const ekip = await this.prisma.user.findMany({ where: { ...this.uyelik(modul), isActive: true }, orderBy: { displayName: 'asc' }, select: { id: true, displayName: true, username: true, title: true } });
+        const kimlikler = ekip.map(k => k.id);
+        const donemde = { startDate: { lte: son }, endDate: { gte: ilk } };
+        const [izinler, egitimler, gorevler] = await Promise.all([
+            this.prisma.userLeave.findMany({ where: { userId: { in: kimlikler }, isDeleted: false, status: 'Onaylandı', ...donemde }, select: { userId: true, startDate: true, endDate: true } }),
+            this.prisma.userTraining.findMany({ where: { userId: { in: kimlikler }, isDeleted: false, status: { not: 'İptal Edildi' }, ...donemde }, select: { userId: true, name: true, startDate: true, endDate: true } }),
+            modul === 'AUDIT' ? this.denetimGorevleri(kimlikler, ilk, son, user) : this.testGorevleri(kimlikler, ilk, son),
+        ]);
+        const olaylar: TakvimOlayi[] = [
+            ...izinler.map(i => ({ kisiId: i.userId, tur: 'IZIN' as const, ad: 'İzinli', ilk: gunAnahtari(i.startDate), son: gunAnahtari(i.endDate), kayitId: null })),
+            ...egitimler.map(e => ({ kisiId: e.userId, tur: 'EGITIM' as const, ad: e.name, ilk: gunAnahtari(e.startDate), son: gunAnahtari(e.endDate), kayitId: null })),
+            ...gorevler,
+        ].sort((a, b) => a.ilk.localeCompare(b.ilk));
+        const gunler = isGunleri(ilk, son);
+        return {
+            ilk: gunAnahtari(ilk), son: gunAnahtari(son),
+            ekip: ekip.map(({ username, ...k }) => {
+                const kendi = olaylar.filter(o => o.kisiId === k.id).map(({ kisiId, ...o }) => o);
+                const kapsar = (tur: TakvimOlayi['tur'], gun: string) => kendi.some(o => o.tur === tur && o.ilk <= gun && gun <= o.son);
+                const izinli = gunler.filter(g => kapsar('IZIN', g));
+                const egitimde = gunler.filter(g => !kapsar('IZIN', g) && kapsar('EGITIM', g));
+                const gorevli = gunler.filter(g => !kapsar('IZIN', g) && !kapsar('EGITIM', g) && kapsar('GOREV', g));
+                return {
+                    ...k, displayName: k.displayName || username, olaylar: kendi,
+                    izinGunu: izinli.length, egitimGunu: egitimde.length, gorevGunu: gorevli.length, calisilabilirGun: gunler.length - izinli.length - egitimde.length,
+                };
+            }),
+        };
+    }
+
+    /** Görmeye yetkili olunmayan denetimin adı yazılmaz, günü dolu görünür. */
+    private async denetimGorevleri(kimlikler: string[], ilk: Date, son: Date, user: any): Promise<TakvimOlayi[]> {
+        const nerede: Prisma.AuditWhereInput = { isDeleted: false, status: { in: TAKVIM_DENETIMLERI }, plannedStartDate: { lte: son }, plannedEndDate: { gte: ilk } };
+        const [gorevler, gorulen] = await Promise.all([
+            this.prisma.auditTeamMember.findMany({
+                where: { userId: { in: kimlikler }, aktif: true, rol: { not: 'GOZETIM' }, audit: nerede },
+                select: { userId: true, audit: { select: { id: true, auditCode: true, title: true, plannedStartDate: true, plannedEndDate: true } } },
+            }),
+            this.prisma.audit.findMany({ where: { AND: [nerede, gorulebilirDenetim(user)] }, select: { id: true } }),
+        ]);
+        const acik = new Set(gorulen.map(a => a.id));
+        return gorevler.map(({ userId, audit: a }) => ({
+            kisiId: userId, tur: 'GOREV', ad: acik.has(a.id) ? [a.auditCode, a.title].filter(Boolean).join(' · ') : 'Denetim görevi',
+            ilk: gunAnahtari(a.plannedStartDate!), son: gunAnahtari(a.plannedEndDate!), kayitId: acik.has(a.id) ? a.id : null,
+        }));
+    }
+
+    private async testGorevleri(kimlikler: string[], ilk: Date, son: Date): Promise<TakvimOlayi[]> {
+        const testler = await this.prisma.controlTest.findMany({
+            where: { testerId: { in: kimlikler }, isDeleted: false, testDate: { gte: ilk, lt: new Date(son.getTime() + 86400000) } },
+            select: { testerId: true, testDate: true, control: { select: { code: true, title: true } } },
+        });
+        return testler.map(t => ({ kisiId: t.testerId!, tur: 'GOREV', ad: `Kontrol testi: ${[t.control.code, t.control.title].filter(Boolean).join(' ')}`, ilk: gunAnahtari(t.testDate), son: gunAnahtari(t.testDate), kayitId: null }));
     }
 
     ekipteMi = async (id: string, ...moduller: EkipModulu[]) => moduller.length > 0 && (await this.prisma.user.count({ where: { id, OR: moduller.map(m => this.uyelik(m)) } })) > 0;

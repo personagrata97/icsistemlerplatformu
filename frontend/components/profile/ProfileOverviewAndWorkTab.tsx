@@ -209,7 +209,6 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <DashboardWidget
                     title="Yaklaşan ve Geciken Terminler"
-                    subtitle="Açık kayıtların vade takibi"
                     icon={Clock}
                 >
                     {upcomingDeadlines.length === 0 ? (

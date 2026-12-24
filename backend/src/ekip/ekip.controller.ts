@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, Post, Put, Request } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query, Request } from '@nestjs/common';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
-import { EkipDurumuDto, EkipUyesiDto, YeniEkipUyesiDto, YetkinlikDegerlendirmesiDto } from './ekip.dto';
+import { EkipDurumuDto, EkipTakvimiDto, EkipUyesiDto, YeniEkipUyesiDto, YetkinlikDegerlendirmesiDto } from './ekip.dto';
 import { EkipService } from './ekip.service';
 
 @Controller('risk/team')
@@ -36,6 +36,9 @@ export class KontrolEkibiController {
     @Put(':id/status') @RequirePermissions('CONTROL:STAFF_MANAGE')
     durum(@Param('id') id: string, @Body() dto: EkipDurumuDto, @Request() req: any) { return this.ekip.durumDegistir('CONTROL', id, dto.aktif, req.user.id); }
 
+    @Get('calendar') @RequirePermissions('CONTROL:VIEW')
+    takvim(@Query() donem: EkipTakvimiDto, @Request() req: any) { return this.ekip.takvim('CONTROL', donem, req.user); }
+
     @Get('skills') @RequirePermissions('CONTROL:VIEW')
     yetkinlikler(@Request() req: any) { return this.ekip.yetkinlikler('CONTROL', req.user); }
 
@@ -50,6 +53,9 @@ export class KontrolEkibiController {
 @Controller('audit/team')
 export class DenetimEkibiController {
     constructor(private readonly ekip: EkipService) { }
+
+    @Get('calendar') @RequirePermissions('AUDIT:VIEW')
+    takvim(@Query() donem: EkipTakvimiDto, @Request() req: any) { return this.ekip.takvim('AUDIT', donem, req.user); }
 
     @Get('skills') @RequirePermissions('AUDIT:VIEW')
     yetkinlikler(@Request() req: any) { return this.ekip.yetkinlikler('AUDIT', req.user); }

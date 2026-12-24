@@ -24,6 +24,11 @@ export class EkipDurumuDto {
     @EvetHayir('Durum', { zorunlu: true }) aktif: boolean;
 }
 
+export class EkipTakvimiDto {
+    @Sayi('Yıl', { zorunlu: true, enAz: 2000, enCok: 2100, tam: true }) yil: number;
+    @Sayi('Ay', { zorunlu: true, enAz: 1, enCok: 12, tam: true }) ay: number;
+}
+
 /** Personelin değerlendirildiği yetkinlik alanları */
 export const YETKINLIKLER = {
     AUDIT: [

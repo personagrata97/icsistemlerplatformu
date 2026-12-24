@@ -107,7 +107,7 @@ function ExecutiveDashboardContent() {
 
     return (
         <>
-            <PageHeader title="Yönetici Paneli" subtitle="Yönetim özeti, onay işlemleri ve performans göstergeleri takibi" />
+            <PageHeader title="Yönetici Paneli" subtitle="Onayınızı bekleyen işler, ekip ve göstergeler" />
 
             {pendingItems.length > 0 && (
                 <div className="mb-6">

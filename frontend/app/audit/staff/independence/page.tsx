@@ -153,7 +153,7 @@ function IndependencePageContent() {
     return (
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
-            <PageHeader title="Bağımsızlık Beyanları" subtitle="Yıllık bağımsızlık beyanları, etik taahhütler ve çıkar çatışması bildirimleri" />
+            <PageHeader title="Bağımsızlık Beyanları" subtitle="Bağımsızlık ve çıkar çatışması beyanları" />
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard 

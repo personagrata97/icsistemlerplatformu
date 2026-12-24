@@ -112,7 +112,7 @@ function ConciliationPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Tebliğ ve Mutabakat" subtitle="Tebliğ edilen bulguların birim mutabakatları, itiraz değerlendirmeleri ve uzlaşı kararları." />
+            <PageHeader title="Tebliğ ve Mutabakat" subtitle="Birimlerin yanıtları, itirazları ve verilen kararlar" />
             <PageTabs sekmeler="bulgular" />
 
             {/* StatCards */}
@@ -122,7 +122,6 @@ function ConciliationPageContent() {
                     value={objections.length}
                     icon={Scale}
                     tone="warning"
-                    infoTooltip="Birimler tarafından yapılan ve incelemeye alınan toplam itiraz sayısı."
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
                 />
@@ -131,7 +130,7 @@ function ConciliationPageContent() {
                     value={pendingObjections}
                     icon={Clock}
                     tone="warning"
-                    infoTooltip="Gözetim sorumlusu onayına sunulan ve karar bekleyen uzlaşmazlıklar."
+                    infoTooltip="Gözetim sorumlusunun kararını bekleyen itirazlar"
                     active={statusFilter.length === 1 && statusFilter[0] === 'BEKLEMEDE'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'BEKLEMEDE' ? [] : ['BEKLEMEDE'])}
                 />
@@ -140,7 +139,6 @@ function ConciliationPageContent() {
                     value={acceptedObjections}
                     icon={CheckCircle2}
                     tone="success"
-                    infoTooltip="Müfettiş veya gözetim sorumlusu tarafından haklı bulunan itirazlar."
                     active={statusFilter.length === 1 && statusFilter[0] === 'KABUL_EDILDI'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'KABUL_EDILDI' ? [] : ['KABUL_EDILDI'])}
                 />
@@ -149,7 +147,6 @@ function ConciliationPageContent() {
                     value={rejectedObjections}
                     icon={AlertOctagon}
                     tone="danger"
-                    infoTooltip="Gerekçesi yetersiz görülerek bulgusu aynen korunan itirazlar."
                     active={statusFilter.length === 1 && statusFilter[0] === 'REDDEDILDI'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'REDDEDILDI' ? [] : ['REDDEDILDI'])}
                 />

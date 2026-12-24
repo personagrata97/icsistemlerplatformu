@@ -242,7 +242,6 @@ export function ProfileCvSecurityTab({
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                 <SectionHeader
                     title="Kişisel Bilgiler ve Özgeçmiş"
-                    subtitle="İletişim, özet ve yetkinlik bilgileri"
                     icon={User}
                     rightContent={
                         <Button
@@ -315,7 +314,6 @@ export function ProfileCvSecurityTab({
                 <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                     <SectionHeader
                         title="İş Deneyimleri"
-                        subtitle="Kurum içi ve dışı görev geçmişi"
                         icon={Briefcase}
                         rightContent={
                             <Button type="button" variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowExpModal(true)}>
@@ -356,7 +354,6 @@ export function ProfileCvSecurityTab({
                 <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                     <SectionHeader
                         title="Öğrenim Bilgileri"
-                        subtitle="Üniversite ve lisansüstü eğitim geçmişi"
                         icon={GraduationCap}
                         rightContent={
                             <Button type="button" variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowEduModal(true)}>

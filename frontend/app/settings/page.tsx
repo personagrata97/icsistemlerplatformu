@@ -411,7 +411,7 @@ function SettingsPageContent() {
 
     return (
         <div className="space-y-6 max-w-[1600px] mx-auto pb-10">
-            <PageHeader title="Roller ve Yetkiler" subtitle="Sistem rolleri, yetki matrisi, geri dönüşüm kutusu ve kullanıcı atamaları" />
+            <PageHeader title="Roller ve Yetkiler" subtitle="Roller, yetkileri ve kullanıcıları" />
 
             <SegmentedTabs
                 tabs={[

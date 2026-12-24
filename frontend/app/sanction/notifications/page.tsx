@@ -18,7 +18,7 @@ function SanctionNotificationsContent() {
         <ModuleNotificationsPage
             module="sanction"
             title="Bildirimler"
-            subtitle="Yaptırım tarama eşleşmeleri, EDD onay talepleri ve MASAK uyum bildirimleri"
+            subtitle="Eşleşme, onay ve bildirim süresi uyarıları"
             onHeaderSync={handleHeaderSync}
         />
     );

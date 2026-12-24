@@ -245,7 +245,7 @@ function EthicsPageContent() {
 
     return (
         <>
-            <PageHeader title="Gelen Bildirimler" subtitle="Etik bildirimlerin alınması, inceleme süreçleri ve vaka dosyaları" />
+            <PageHeader title="Gelen Bildirimler" subtitle="Gelen bildirimler ve inceleme süreçleri" />
             <CreateEthicsReportModal
                 isOpen={showAddModal}
                 onClose={() => setShowAddModal(false)}
@@ -502,7 +502,7 @@ function EthicsPageContent() {
                         itemUnit="bildirim"
                         emptyIcon={MessageSquare}
                         emptyTitle="Bildirim Bulunamadı"
-                        emptyDescription="Arama kriterlerinize uygun veya sistemde kayıtlı bir etik bildirim bulunmuyor."
+
                         className="shadow-sm border border-slate-100"
                         searchTerm={searchTerm}
                         onClearFilters={() => {

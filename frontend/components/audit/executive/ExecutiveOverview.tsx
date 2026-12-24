@@ -21,7 +21,6 @@ const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
             <DashboardWidget 
                 widgetType="actions" 
                 variant="transparent"
-                infoTooltip="Sistemde onay bekleyen raporlar, gecikmiş bulgu aksiyonları ve süresi dolan denetim görevlerinin özet listesidir."
             >
                 <AuditActionCards stats={stats} />
             </DashboardWidget>
@@ -32,7 +31,6 @@ const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                 {/* Son Bulgular */}
                 <DashboardWidget 
                     widgetType="findings"
-                    infoTooltip="Sisteme yakın zamanda işlenmiş olan güncel bulguları içerir."
                     actionHref="/audit/findings" 
                     actionLabel="Tümünü Gör"
                 >
@@ -61,7 +59,6 @@ const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                 {/* Denetim Takvimi */}
                 <DashboardWidget 
                     widgetType="audits"
-                    infoTooltip="Durumu 'Devam Ediyor' olan denetimlerin anlık özet listesidir."
                     actionHref="/audit/audits?status=Devam%20Ediyor" 
                     actionLabel="Tümünü Gör"
                 >

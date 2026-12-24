@@ -58,7 +58,6 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     icon={<Gavel size={20} />}
                     tone="danger"
                     subtext="Sonuçlanan dosyalardan"
-                    infoTooltip="İncelenen ve ihlali doğrulanarak Disiplin Komitesi kararı/aksiyonu ile sonuçlanan bildirimlerin sayısı."
                 />
 
                 <StatCard
@@ -66,7 +65,6 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     value={stats.convertedToReport || 0}
                     icon={<FileText size={20} />}
                     subtext="Resmi rapora bağlanan"
-                    infoTooltip="Yapılan inceleme neticesinde resmi denetim/soruşturma raporuna dönüştürülen etik ihbar sayısı."
                 />
 
                 <StatCard
@@ -74,7 +72,6 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     value={stats.referrals || 0}
                     icon={<Users size={20} />}
                     subtext="İlgili birimlere iletilen"
-                    infoTooltip="Denetim komitesi dışında, aksiyon için yetkili departmanlara (İnsan Kaynakları vb.) yönlendirilen bildirimler."
                 />
 
                 <StatCard
@@ -83,7 +80,7 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     icon={<AlertCircle size={20} />}
                     tone="danger"
                     subtext="Süresi geçen dosyalar"
-                    infoTooltip="Yönetmelikte belirlenen maksimum inceleme/sonuçlandırma süresini (SLA) aşmış olan bildirimlerin sayısı."
+                    infoTooltip="İnceleme süresi dolmuş, sonuçlanmamış bildirimler"
                 />
             </div>
 

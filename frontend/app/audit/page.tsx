@@ -161,7 +161,7 @@ function AuditDashboardContent() {
 
     return (
         <>
-            <PageHeader title="Ana Panel" subtitle="Teftiş Kurulu Müdürlüğü anlık durum özeti ve performans göstergeleri" />
+            <PageHeader title="Ana Panel" subtitle="Denetimler, bulgular ve bekleyen işler" />
             {/* Header with Refresh and Year Filter */}
             <PageToolbar
                 noSearch={true}
@@ -200,23 +200,23 @@ function AuditDashboardContent() {
                         <StatCard
                             title="Denetim Tamamlama Oranı"
                             value={`%${stats?.totalAudits > 0 ? Math.round((stats.completedAudits / stats.totalAudits) * 100) : 0}`}
-                            infoTooltip="Tamamlanan denetimlerin toplam denetimlere oranını ifade eder. Hedef: %90"
+                            infoTooltip="Tamamlanan denetimlerin bütün denetimlere oranı"
                         />
                         <StatCard
                             title="Bulgu Kapatma Oranı"
                             value={`%${stats?.totalFindings > 0 ? Math.round(((stats.totalFindings - stats.openFindings) / stats.totalFindings) * 100) : 0}`}
-                            infoTooltip="Kapatılan veya tamamlanan bulguların tüm açık/kapalı bulgulara oranını gösterir. Hedef: %85"
+                            infoTooltip="Sonuçlanan bulguların bütün bulgulara oranı"
                         />
                         <StatCard
                             title="Ort. Denetim Süresi (İş Günü)"
                             value={(stats?.avgDuration || '-').toString()}
-                            infoTooltip="Sadece 'Tamamlandı' statüsündeki denetimlerin başlangıç ve bitiş tarihleri arasındaki net iş günü sayısının ortalamasıdır. (Hafta sonları hariç) Hedef: Maks 20 iş günü"
+                            infoTooltip="Tamamlanan denetimlerin başlangıcı ile bitişi arasındaki iş günü ortalaması"
                         />
                         <StatCard
                             title="Yüksek Öncelikli Bulgu"
                             value={((stats?.criticalFindings || 0) + (stats?.highFindings || 0)).toString()}
                             tone="danger"
-                            infoTooltip="Sistemdeki durumu henüz kapanmamış olan Kritik ve Yüksek riskli bulguların toplam sayısıdır."
+                            infoTooltip="Kapanmamış kritik ve yüksek riskli bulgular"
                         />
                     </div>
                 </DashboardWidget>
@@ -224,7 +224,6 @@ function AuditDashboardContent() {
                 {/* Risk Distribution - Pie Chart */}
                 <DashboardWidget 
                     widgetType="risk"
-                    infoTooltip="Sistemdeki bulguların risk ağırlıklarına (Kritik, Yüksek, Orta, Düşük) göre oransal dağılımını gösterir."
                 >
 
                     <div className="space-y-4">
@@ -286,7 +285,6 @@ function AuditDashboardContent() {
                         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                             <SectionHeader
                                 title="Kişisel Çalışma ve Onay Kuyruğu"
-                                subtitle="Rolünüze göre revizyon bekleyen işleriniz, atanan denetimler ve onayınızdaki kayıtlar"
                                 icon={ActivityIcon}
                                 rightContent={
                                     <div className="flex flex-wrap gap-2">
@@ -460,8 +458,7 @@ function AuditDashboardContent() {
                 <DashboardWidget 
                     widgetType="trend" 
                     title="Bulgu Dağılımı" 
-                    subtitle="Aylık trend analizi" 
-                    infoTooltip="Yıl içerisindeki açılan ve kapatılan bulguların aylar bazında karşılaştırmalı trend analizidir."
+                    subtitle="Aylara göre açılan ve kapanan bulgular"
                 >
                     {stats?.monthlyChartData && stats.monthlyChartData.some((d: any) => d.open > 0 || d.closed > 0) ? (
                         <div className="flex-1 min-h-[200px] flex flex-col justify-end">
@@ -497,9 +494,7 @@ function AuditDashboardContent() {
 
                 {/* Son Eklenen Bulgular */}
                 <DashboardWidget 
-                    widgetType="findings" 
-                    subtitle="Sisteme eklenen son bulgu kayıtları"
-                    infoTooltip="Sisteme yakın zamanda eklenen ve henüz kapanmamış veya yeni kapanmış güncel bulguları listeler."
+                    widgetType="findings"
                     actionHref="/audit/findings" 
                     actionLabel="Tümünü Gör"
                 >
@@ -544,8 +539,6 @@ function AuditDashboardContent() {
                 {/* Son Denetim İzleri */}
                 <DashboardWidget 
                     widgetType="activities"
-                    subtitle="Sisteme eklenen son denetim izleri"
-                    infoTooltip="Sistem içerisinde kullanıcılar tarafından gerçekleştirilen son kritik eylemlerin (giriş, düzenleme vb.) denetim izi kayıtlarıdır."
                     actionHref="/audit/logs" 
                     actionLabel="Tümünü Gör"
                     className="flex flex-col justify-between"

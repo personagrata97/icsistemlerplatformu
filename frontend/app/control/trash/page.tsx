@@ -118,7 +118,7 @@ function ControlTrashPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Geri Dönüşüm Kutusu" subtitle="Silinen iç kontrol kayıtları ve geri yükleme merkezi" />
+            <PageHeader title="Geri Dönüşüm Kutusu" subtitle="Silinen kayıtlar ve geri yükleme" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard
                     title="Toplam Silinen Kayıt"

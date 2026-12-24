@@ -7,7 +7,7 @@ import ControlDeficienciesSection from '@/components/control/ControlDeficiencies
 function ControlDeficienciesPageContent() {
     return (
         <div className="space-y-6">
-            <PageHeader title="Eksiklik Takibi" subtitle="Kontrol testlerinde tespit edilen yetersizlikler, aksiyon planları ve kapatma süreçleri" />
+            <PageHeader title="Eksiklik Takibi" subtitle="Testlerde görülen eksiklikler, aksiyonları ve kapanışları" />
             <ControlDeficienciesSection />
         </div>
     );

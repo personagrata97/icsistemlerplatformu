@@ -410,7 +410,7 @@ function CompanyDocumentManagementPage() {
         <div className="space-y-6 pb-12">
             <PageHeader
                 title="İç Mevzuat Takibi"
-                subtitle="Denetimlerde atıf yapılan yönetmelik, prosedür, talimat ve iç mevzuat dokümanlarının versiyon ve kural uyarlama yönetimi."
+                subtitle="Yönetmelik, prosedür ve talimatların sürümleri"
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         <Button yetki="DOCUMENT:MANAGE" variant="primary" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>

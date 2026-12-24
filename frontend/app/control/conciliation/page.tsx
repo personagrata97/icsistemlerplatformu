@@ -307,7 +307,7 @@ function ControlConciliationPageContent() {
         <div className="space-y-6 pb-12">
             <PageHeader
                 title="Tebliğ ve Mutabakat"
-                subtitle="Testler sonucu oluşan kontrol eksikliklerinin birimlerle mutabakat, resmi tebliğ, aksiyon takibi ve kanıt doğrulama süreçleri."
+                subtitle="Kontrol eksikliklerine birimlerin yanıtları ve verilen kararlar"
                 actions={
                     <RefreshButton onClick={loadDeficiencies} />
                 }

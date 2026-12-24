@@ -166,7 +166,6 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     widgetType="actions"
                     title="Personel İş Yükü ve Kapasite Dağılımı"
                     icon={Activity}
-                    infoTooltip="Kadroda bulunan personelin anlık aktif görev/denetim yoğunluğunu gösterir."
                 >
                     <div className="space-y-4">
                         {staffs.length === 0 ? (
@@ -200,7 +199,6 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 <DashboardWidget 
                     widgetType="actions"
                     title="Onay Bekleyen İzinler"
-                    infoTooltip="Yöneticinin onayını bekleyen güncel personel izin talepleri."
                     icon={Clock}
                 >
                     <div className="space-y-2">
@@ -260,7 +258,6 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 <DashboardWidget 
                     widgetType="actions"
                     title="Bağımsızlık Beyanları"
-                    infoTooltip="Denetim atamaları öncesinde personelin sisteme girdiği bağımsızlık beyanları."
                     icon={UserCheck}
                 >
                     <div className="space-y-2">
@@ -300,7 +297,6 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     widgetType="actions"
                     title="Şu An İzinde Olanlar"
                     icon={Users}
-                    infoTooltip="Bugün itibariyle aktif olarak izinde olan personelin listesi."
                 >
                     <div className="space-y-2">
                         {activeLeaves.length === 0 ? (
@@ -327,7 +323,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     widgetType="actions"
                     title="Yaklaşan İzinler (30 Gün)"
                     icon={Calendar}
-                    infoTooltip="Önümüzdeki 30 gün içerisinde başlayacak onaylı izin planları."
+                    infoTooltip="Önümüzdeki 30 günde başlayacak onaylı izinler"
                     actionHref="/audit/staff/calendar"
                     actionLabel="Tümünü Gör"
                 >

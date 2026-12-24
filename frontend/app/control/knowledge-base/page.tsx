@@ -25,7 +25,7 @@ function ControlKnowledgeBaseContent() {
     return (
         <ModuleKnowledgeBase
             title="Bilgi Bankası"
-            subtitle="6361 Sayılı Kanun mevzuatı, kontrol rehberleri, iç prosedürler ve standart şablonlar"
+            subtitle="Mevzuat, kontrol rehberleri, prosedürler ve şablonlar"
             tabs={CONTROL_KB_TABS}
             defaultTab="IC_KONTROL"
             onHeaderSync={handleHeaderSync}

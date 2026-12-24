@@ -214,3 +214,12 @@ Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran b
 - **Bulgu Adayları (`/audit/finding-candidates`):** Limitini aşan risk göstergeleri ile önemi yüksek ya da süresi geçmiş kontrol eksiklikleri listelenir. Bulgu açılıp açılmayacağına, hangi denetime yazılacağına ve risk seviyesine müfettiş karar verir. Gerek görülmediyse gerekçesi yazılır. Kaynak kayda yazılmaz.
 - **MASAK kayıtları aday listesine girmez:** Şüpheli işlem ve müşteri eşleşmeleri gizlidir; eski panel bunları denetim yetkisi olan herkese gösteriyordu. Eşleşmeden açılan kontrol eksikliğine müşteri adı ve kimlik numarası yazılmaz.
 - **Limit durumu:** Risk göstergelerinde Limit Aşımı, Erken Uyarı ve Limit İçinde adları kullanılır.
+
+## Ekip takvimi
+
+- `Ekip Takvimi` sekmesi Teftiş ve İç Kontrolde aynı bileşendir (`components/shared/EkipTakvimi.tsx`, `GET audit|control/team/calendar`). Onaylı izinler, eğitimler ve görevler gerçek kayıtlardan gelir. Teftişteki eski ekran koda yazılmış denetim adları, toplantılar ve %85 doluluk gösteriyordu.
+- Çalışılabilir gün, üç aydaki iş günlerinden izin ve eğitim günleri çıkarılarak bulunur. Aynı güne denk gelen görevler bir gün sayılır. İznin türü bu ekranda gösterilmez; görmeye yetkili olunmayan denetimin adı yazılmaz.
+
+## Kurulumun ekrandan yapılması
+
+Maddeler: `10-faz9-ayarlar-yonetisim-akis.md`. Birim ve ünvan listesi artık her açılışta ilk hâline döndürülmüyor; önceden ekrandan pasifleştirilen teftiş ünvanı sunucu yeniden başlayınca geri geliyordu.

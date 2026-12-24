@@ -199,7 +199,7 @@ function OfficialReportingPageContent() {
         <div className="space-y-6">
             <PageHeader
                 title="Resmi Raporlama"
-                subtitle="Mevzuat uyumlu resmi denetim raporlarının hazırlanması ve merkezi takibi"
+                subtitle="Kurumlara ve üst yönetime sunulan raporlar"
             />
             <PageToolbar
                 noSearch={true}
@@ -225,28 +225,25 @@ function OfficialReportingPageContent() {
                     title="Toplam Denetim"
                     value={totalAudits} icon={Briefcase}
                     subtext={`${completedAudits} tamamlandı`}
-                    infoTooltip="Seçili dönem (yıl) içerisindeki onaylanmış toplam denetim sayısıdır."
                     onClick={() => router.push('/audit')}
                 />
                 <StatCard
                     title="Toplam Bulgu"
                     value={totalFindings} icon={FolderOpen}
                     subtext={`${openFindings} açık`}
-                    infoTooltip="Dönem içerisindeki denetimlerden elde edilen veya raporlanmış olan toplam bulgu sayısıdır."
                     onClick={() => router.push('/audit/findings')}
                 />
                 <StatCard
                     title="Oluşturulan Rapor"
                     value={reportHistory.length} icon={PieChart}
                     subtext="Bu dönem"
-                    infoTooltip="Resmi kurumlar için sistem üzerinden otomatik oluşturulmuş ve kaydedilmiş resmi rapor sayısıdır."
                     onClick={() => router.push('/audit/reports')}
                 />
                 <StatCard
                     title="Plan Uyum Oranı"
                     value={totalAudits > 0 ? `%${Math.round((completedAudits / totalAudits) * 100)}` : '%0'} icon={TrendingUp}
                     subtext="Gerçekleşme Oranı"
-                    infoTooltip="Yıllık denetim planında yer alan denetimlerden tamamlananların yüzdesel oranıdır."
+                    infoTooltip="Yıllık plandaki denetimlerden tamamlananların payı"
                     onClick={() => router.push('/audit')}
                 />
             </div>
@@ -255,8 +252,6 @@ function OfficialReportingPageContent() {
             <DashboardWidget
                 widgetType="reports"
                 title="Mevzuat Uyumlu Rapor Şablonları"
-                subtitle="Resmi düzenlemelere uygun standart rapor formatları"
-                infoTooltip="Yasal mevzuat ve düzenleyici otoritelerin standartlarına uygun otomatik olarak oluşturulabilen resmi rapor şablonlarını listeler."
                 className="mb-8"
             >
 
@@ -297,7 +292,6 @@ function OfficialReportingPageContent() {
             <DashboardWidget
                 widgetType="activities"
                 title="Rapor Geçmişi"
-                subtitle="Oluşturulan ve arşivlenen raporlar"
             >
                 <div className="flex justify-end mb-3">
                     <Checkbox

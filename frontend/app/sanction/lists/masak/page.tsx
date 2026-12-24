@@ -89,7 +89,7 @@ function MasakListPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="MASAK Listeleri" subtitle="Mali Suçları Araştırma Kurulu ve Türkiye Cumhuriyeti resmi dondurma kararları" />
+            <PageHeader title="MASAK Listeleri" subtitle="MASAK ve Resmî Gazete malvarlığı dondurma kararları" />
             <PageToolbar
                 searchPlaceholder="Kişi, kurum veya Cumhurbaşkanı Karar No ile ara..."
                 searchValue={searchTerm}
@@ -107,9 +107,9 @@ function MasakListPageContent() {
                                 value: lawFilter,
                                 onChange: setLawFilter,
                                 baseOptions: [
-                                    { value: '6415', label: '6415 S.K. (Terörün Finansmanı)' },
-                                    { value: '7262', label: '7262 S.K. (Kitle İmha Silahları)' },
-                                    { value: '5549', label: '5549 S.K. (AML / ŞİB)' },
+                                    { value: '6415', label: 'Terörün Finansmanı (6415)' },
+                                    { value: '7262', label: 'Kitle İmha Silahları (7262)' },
+                                    { value: '5549', label: 'Suç Gelirleri (5549)' },
                                 ],
                             },
                             {

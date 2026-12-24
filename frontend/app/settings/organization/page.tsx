@@ -230,14 +230,14 @@ function OrganizationSettingsPageContent() {
                                 </div>
 
                                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <Tooltip content="Alt Birim Ekle">
+                                    <Tooltip content="Yeni Alt Birim">
                                         <Button
                                             type="button"
                                             variant="ghost"
                                             size="sm"
                                             onClick={(e) => handleAddChild(node.id, e)}
                                             className="!px-2 !h-7 text-blue-600 hover:!bg-blue-50 hover:!text-blue-700"
-                                            aria-label="Alt Birim Ekle"
+                                            aria-label="Yeni Alt Birim"
                                         >
                                             <Plus size={16} />
                                         </Button>

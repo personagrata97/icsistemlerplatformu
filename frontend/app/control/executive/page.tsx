@@ -144,7 +144,7 @@ function ControlExecutiveDashboardContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Yönetici Paneli" subtitle="Üst yönetim özet göstergeleri, stratejik kontrol metrikleri ve Denetim Komitesi raporlama görünümü" />
+            <PageHeader title="Yönetici Paneli" subtitle="Kontrol etkinliği, eksiklikler ve ekip durumu" />
             <PageToolbar
                 noSearch={true}
                 onRefresh={handleRefresh}

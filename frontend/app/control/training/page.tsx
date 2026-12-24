@@ -191,7 +191,7 @@ function ControlTrainingPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Eğitim & Gelişim Takibi" subtitle="İç kontrol personeli mesleki eğitim kayıtları ve gelişim saati takibi" />
+            <PageHeader title="Eğitim & Gelişim Takibi" subtitle="Ekibin eğitimleri ve eğitim saatleri" />
             <PageTabs sekmeler="kontrolEkibi" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard title="Toplam Eğitim Kaydı" value={trainingList.length} icon={BookOpen} />

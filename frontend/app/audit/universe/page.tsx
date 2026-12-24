@@ -811,7 +811,7 @@ function AuditUniversePageContent() {
             {/* Sayfa Başlığı */}
             <PageHeader
                 title="Denetim Evreni"
-                subtitle="Denetlenebilir birimler, süreçler ve risk envanteri."
+                subtitle="Denetlenebilir birimler, süreçler ve riskleri"
             />
 
             {/* Görünüm Modu Seçimi */}
@@ -837,7 +837,6 @@ function AuditUniversePageContent() {
                     value={statsCounts.total}
                     icon={<Building size={20} />}
                     subtext="Toplam Envanter"
-                    infoTooltip="Denetim evrenindeki (denetlenebilir süreç, şube veya departman) toplam kayıt sayısıdır."
                     active={filterRisk.length === 0 && !filterMandatory && !filterOpenFindings && !filterPendingAudits}
                     onClick={() => { setFilterRisk([]); setFilterMandatory(''); setFilterOpenFindings(false); setFilterPendingAudits(false); }}
                 />
@@ -847,7 +846,6 @@ function AuditUniversePageContent() {
                     risk="Kritik"
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.kritik / statsCounts.total) * 100)}` : "Evren Payı: %0"}
-                    infoTooltip="Yıllık risk değerlendirmesinde 'Kritik' derecesi almış ve öncelikli denetlenmesi gereken birimlerdir."
                     active={filterRisk.includes('Kritik')}
                     onClick={() => toggleRiskFilter('Kritik')}
                 />
@@ -857,7 +855,6 @@ function AuditUniversePageContent() {
                     risk="Yüksek"
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.yuksek / statsCounts.total) * 100)}` : "Evren Payı: %0"}
-                    infoTooltip="Risk değerlendirmesinde 'Yüksek' seviyede çıkan denetlenebilir birimlerdir."
                     active={filterRisk.includes('Yüksek')}
                     onClick={() => toggleRiskFilter('Yüksek')}
                 />
@@ -867,7 +864,6 @@ function AuditUniversePageContent() {
                     risk="Orta"
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.orta / statsCounts.total) * 100)}` : "Evren Payı: %0"}
-                    infoTooltip="Kabul edilebilir ancak izlenmesi gereken risk seviyesine (Orta) sahip birimlerdir."
                     active={filterRisk.includes('Orta')}
                     onClick={() => toggleRiskFilter('Orta')}
                 />
@@ -877,7 +873,6 @@ function AuditUniversePageContent() {
                     risk="Düşük"
                     icon={<CheckCircle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.dusuk / statsCounts.total) * 100)}` : "Evren Payı: %0"}
-                    infoTooltip="Risk seviyesi düşük olan birimler"
                     active={filterRisk.includes('Düşük')}
                     onClick={() => toggleRiskFilter('Düşük')}
                 />
@@ -887,7 +882,6 @@ function AuditUniversePageContent() {
                     tone="warning"
                     icon={<FileText size={20} />}
                     subtext="Çözüm Bekleyen"
-                    infoTooltip="Geçmiş denetimlerinden kaynaklı, halen giderilmemiş açık bulgusu bulunan birimlerin sayısıdır."
                     active={filterOpenFindings}
                     onClick={() => setFilterOpenFindings(prev => !prev)}
                 />
@@ -897,7 +891,6 @@ function AuditUniversePageContent() {
                     tone="warning"
                     icon={<Calendar size={20} />}
                     subtext="90 Gün İçinde"
-                    infoTooltip="Denetim periyoduna veya takvime göre önümüzdeki 90 gün içerisinde denetlenmesi planlanan birimler."
                     active={filterPendingAudits}
                     onClick={() => setFilterPendingAudits(prev => !prev)}
                 />
@@ -906,7 +899,6 @@ function AuditUniversePageContent() {
                     value={statsCounts.mandatoryCount}
                     icon={<Shield size={20} />}
                     subtext="Yasal Zorunluluk"
-                    infoTooltip="Yasal mevzuat ve düzenleyici otoriteler tarafından belirli periyotlarla zorunlu olarak denetlenmesi gereken birim ve süreçlerin sayısıdır."
                     active={filterMandatory === 'Evet'}
                     onClick={toggleMandatoryFilter}
                 />

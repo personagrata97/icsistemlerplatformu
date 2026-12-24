@@ -69,7 +69,7 @@ function SanctionListsOverviewPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Yaptırım Listeleri" subtitle="Küresel ve ulusal yaptırım listelerinin versiyon, veri tazeliği ve kaynak yönetimi" />
+            <PageHeader title="Yaptırım Listeleri" subtitle="Listelerin sürümleri ve son güncelleme zamanları" />
             <PageToolbar
                 searchPlaceholder="Liste adı veya kodu ile ara..."
                 searchValue={searchTerm}

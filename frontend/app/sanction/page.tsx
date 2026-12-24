@@ -69,7 +69,7 @@ function SanctionDashboardPageContent() {
         <div className="space-y-6">
             <PageHeader
                 title="Ana Panel"
-                subtitle="MASAK (5549/6415/7262), Resmî Gazete, OFAC ve BM Listeleri Canlı Uyum Takibi"
+                subtitle="Eşleşmeler, inceleme bekleyen kayıtlar ve listelerin durumu"
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -142,10 +142,10 @@ function SanctionDashboardPageContent() {
                                 onChange: (vals) => setListFilter(vals[vals.length - 1] || 'ALL'),
                                 isMulti: false,
                                 baseOptions: [
-                                    { value: 'MASAK', label: 'MASAK (5549/6415/7262)' },
+                                    { value: 'MASAK', label: 'MASAK' },
                                     { value: 'OFAC', label: 'OFAC SDN' },
                                     { value: 'UN', label: 'BM Güvenlik Konseyi' },
-                                    { value: 'EU', label: 'Avrupa Birliği (EU)' },
+                                    { value: 'EU', label: 'Avrupa Birliği' },
                                     { value: 'INTERNAL', label: 'Kurum İçi Kara Liste' },
                                 ],
                             },

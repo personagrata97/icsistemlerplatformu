@@ -83,7 +83,7 @@ function OfacListPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="OFAC Listesi" subtitle="ABD Hazine Bakanlığı Yabancı Varlıkları Kontrol Ofisi yaptırım veri tabanı" />
+            <PageHeader title="OFAC Listesi" subtitle="ABD Hazine Bakanlığı yaptırım listesi" />
             <PageToolbar
                 searchPlaceholder="SDN ID, İsim veya Program Kodu ara..."
                 searchValue={searchTerm}

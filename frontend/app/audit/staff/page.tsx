@@ -1119,7 +1119,7 @@ function AuditStaffPageContent() {
     const pageContent = (
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
-            <PageHeader title="Denetim Ekibi" subtitle="Personel listesi, kaynak planlama, yetkinlik matrisi ve uyum süreçleri" />
+            <PageHeader title="Denetim Ekibi" subtitle="Denetim ekibi, izinler, eğitimler ve yetkinlikler" />
             
             <PageToolbar
                 searchPlaceholder="İsim, sicil, ünvan veya rol ara..."
@@ -1278,7 +1278,7 @@ function AuditStaffPageContent() {
                 itemUnit="personel"
                 emptyIcon={Users}
                 emptyTitle="Personel Kaydı Bulunamadı"
-                emptyDescription="Arama kriterlerinize uygun veya sistemde kayıtlı bir personel bulunmuyor."
+
                 className="shadow-sm border border-slate-100"
                 searchTerm={searchTerm}
                 hasActiveFilters={Boolean(searchTerm.trim() !== '' || (filters.title || []).length > 0 || (filters.status || []).length > 0 || (filters.hireYear || []).length > 0 || (filters.certifications || []).length > 0 || (filters.skills || []).length > 0)}

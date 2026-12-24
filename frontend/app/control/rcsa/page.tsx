@@ -202,7 +202,7 @@ function ControlRCSAPageContent() {
         <div className="space-y-6">
             <PageHeader
                 title="Birim Öz Değerlendirmeleri"
-                subtitle="İş birimlerinin kendi süreç içi risk ve kontrollerini dönemsel değerlendirme, 5×5 doğal/artık risk matrisi ve KCI izleme modülü"
+                subtitle="Birimlerin kendi risk ve kontrollerini değerlendirmesi"
                 actions={
                     <SegmentedTabs
                         activeTab={activeTab}

@@ -62,7 +62,7 @@ function SanctionHistoryPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Tarama Geçmişi" subtitle="Geçmiş toplu ve münferit sorgulamaların denetim izi ve sorgu günlükleri" />
+            <PageHeader title="Tarama Geçmişi" subtitle="Yapılan tekil ve toplu sorgular" />
             <PageToolbar
                 searchPlaceholder="Tetikleyici veya çalıştıran kullanıcı ara..."
                 searchValue={searchTerm}

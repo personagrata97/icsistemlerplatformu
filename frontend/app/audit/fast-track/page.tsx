@@ -267,7 +267,7 @@ function FastTrackPageContent() {
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 text-slate-900 p-4 md:p-8 flex flex-col items-center justify-center">
-            <PageHeader title="Hızlı Denetim (Fast-Track)" subtitle="Acil ve kritik konularda hızlı denetim görevi oluşturma ve yürütme" />
+            <PageHeader title="Hızlı Denetim (Fast-Track)" />
             
             {/* Portal Card */}
             <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden transition-all duration-300">
