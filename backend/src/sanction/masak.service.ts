@@ -3,64 +3,17 @@ import { Injectable, Logger, BadRequestException, NotFoundException } from '@nes
 import * as crypto from 'crypto';
 import { PrismaService } from '../common/prisma.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { isGunuEkle, isGunuFarki } from '../common/is-gunu';
 
 const HIGH_RISK_COUNTRIES = new Set([
     'IR', 'KP', 'MM', 'SY', 'AF', 'YE', 'LY', 'SO', 'SS', 'VE', 'RU', 'BY', 'LB', 'IQ', 'SD',
 ]);
 
+/** Şüpheli işlemin bildirilmesi için iş günü */
+const BILDIRIM_SURESI = 10;
+
 const ALLOWED_CASE_STATUSES = ['İncelemede', 'MASAK_Bildirildi', 'Kapatildi_Suphesiz'] as const;
 const ALLOWED_CASE_SORT_FIELDS = ['created_at', 'updated_at', 'status', 'amount', 'customerName'];
-
-export function addBusinessDays(start: Date, days: number): Date {
-    const result = new Date(start.getTime());
-    let added = 0;
-    const step = days >= 0 ? 1 : -1;
-    const target = Math.abs(days);
-    while (added < target) {
-        result.setDate(result.getDate() + step);
-        const day = result.getDay();
-        if (day !== 0 && day !== 6) {
-            added++;
-        }
-    }
-    return result;
-}
-
-export function getRemainingBusinessDays(
-    createdAt: Date,
-    slaDays: number = 10,
-    nowInput: Date = new Date()
-): { deadline: string; remainingDays: number; slaStatus: 'GECIKTI' | 'KRITIK' | 'NORMAL' } {
-    const deadlineDate = addBusinessDays(createdAt, slaDays);
-    const startDay = new Date(nowInput.getFullYear(), nowInput.getMonth(), nowInput.getDate());
-    const endDay = new Date(deadlineDate.getFullYear(), deadlineDate.getMonth(), deadlineDate.getDate());
-
-    let diff = 0;
-    if (endDay.getTime() >= startDay.getTime()) {
-        const cur = new Date(startDay.getTime());
-        while (cur.getTime() < endDay.getTime()) {
-            cur.setDate(cur.getDate() + 1);
-            const d = cur.getDay();
-            if (d !== 0 && d !== 6) diff++;
-        }
-    } else {
-        const cur = new Date(endDay.getTime());
-        while (cur.getTime() < startDay.getTime()) {
-            cur.setDate(cur.getDate() + 1);
-            const d = cur.getDay();
-            if (d !== 0 && d !== 6) diff--;
-        }
-    }
-
-    const slaStatus: 'GECIKTI' | 'KRITIK' | 'NORMAL' =
-        diff < 0 ? 'GECIKTI' : diff <= 2 ? 'KRITIK' : 'NORMAL';
-
-    return {
-        deadline: deadlineDate.toISOString().split('T')[0],
-        remainingDays: diff,
-        slaStatus,
-    };
-}
 
 /**
  * MASAK Şüpheli İşlem Bildirimi (ŞİB) Motoru — 5 TFŞ Senaryosu
@@ -400,13 +353,14 @@ export class MasakService {
         ]);
 
         const enriched = rows.map((row) => {
-            const sla = getRemainingBusinessDays(row.created_at, 10);
+            const sonGun = isGunuEkle(row.created_at, BILDIRIM_SURESI);
+            const kalan = isGunuFarki(new Date(), new Date(sonGun));
             return {
                 ...row,
                 amount: row.amount !== null && row.amount !== undefined ? Number(row.amount) : 0,
-                slaDeadline: sla.deadline,
-                remainingBusinessDays: sla.remainingDays,
-                slaStatus: row.status === 'İncelemede' ? sla.slaStatus : 'TAMAMLANDI',
+                slaDeadline: sonGun,
+                remainingBusinessDays: kalan,
+                slaStatus: row.status !== 'İncelemede' ? 'TAMAMLANDI' : kalan < 0 ? 'GECIKTI' : kalan <= 2 ? 'KRITIK' : 'NORMAL',
             };
         });
 

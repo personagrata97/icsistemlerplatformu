@@ -19,6 +19,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
+import { isGunuSayisi } from '../common/is-gunu';
 
 const programHazirlayanlari = (p: { createdById: string | null; submittedById: string | null; sorumluId: string | null }) =>
     [p.createdById, p.submittedById, p.sorumluId];
@@ -1574,27 +1575,13 @@ export class AuditService {
             });
             
             // Yönetici Onay & Kapasite Görünümü (Yalnızca isExecutive sorgusunda dolar)
-            const calcLeaveWorkdays = (start: Date, end: Date) => {
-                let count = 0;
-                const cur = new Date(start);
-                cur.setHours(0, 0, 0, 0);
-                const last = new Date(end);
-                last.setHours(0, 0, 0, 0);
-                while (cur <= last) {
-                    const day = cur.getDay();
-                    if (day !== 0 && day !== 6) count++;
-                    cur.setDate(cur.getDate() + 1);
-                }
-                return count;
-            };
-
             const safeLeaves = staff.leaves ? staff.leaves.map((l: any) => ({
                 id: l.id,
                 type: l.type,
                 status: l.status,
                 startDate: l.startDate,
                 endDate: l.endDate,
-                workdays: l.startDate && l.endDate ? calcLeaveWorkdays(new Date(l.startDate), new Date(l.endDate)) : 0,
+                workdays: l.startDate && l.endDate ? isGunuSayisi(new Date(l.startDate), new Date(l.endDate)) : 0,
                 description: l.description || null,
                 managerNote: l.managerNote || null,
                 proxyUserId: l.proxyUserId || null,
@@ -1686,14 +1673,7 @@ export class AuditService {
         let totalPlannedDays = 0;
         allAuditsForCapacity.forEach(a => {
             if (a.startDate && a.endDate) {
-                let current = new Date(a.startDate);
-                const end = new Date(a.endDate);
-                let businessDays = 0;
-                while (current <= end) {
-                    if (current.getDay() !== 0 && current.getDay() !== 6) businessDays++;
-                    current.setDate(current.getDate() + 1);
-                }
-                totalPlannedDays += businessDays;
+                totalPlannedDays += isGunuSayisi(new Date(a.startDate), new Date(a.endDate));
             }
         });
         
@@ -1701,14 +1681,7 @@ export class AuditService {
         if (completedAuditsWithDates.length > 0) {
             let totalBusinessDays = 0;
             completedAuditsWithDates.forEach(a => {
-                let current = new Date(a.startDate);
-                const end = new Date(a.endDate);
-                let businessDays = 0;
-                while (current <= end) {
-                    if (current.getDay() !== 0 && current.getDay() !== 6) businessDays++;
-                    current.setDate(current.getDate() + 1);
-                }
-                totalBusinessDays += businessDays;
+                totalBusinessDays += isGunuSayisi(new Date(a.startDate), new Date(a.endDate));
             });
             avgDuration = Math.round(totalBusinessDays / completedAuditsWithDates.length);
         }

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { MasakService, addBusinessDays } from './masak.service';
+import { MasakService } from './masak.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
 
@@ -121,12 +121,5 @@ describe('MasakService Suspicious Transactions', () => {
         expect(codes).toContain('UCUNCU_SAHIS_IBAN');
         expect(codes).toContain('ERKEN_CAYMA_DEVIR');
         expect(codes).toContain('YUKSEK_RISK_UYRUK_PEP');
-    });
-
-    it('should calculate 10 business-day SLA skipping weekends', () => {
-        const monday = new Date('2026-12-07T09:00:00Z');
-        const deadline = addBusinessDays(monday, 10);
-        // 10 iş günü = 2 tam hafta -> 21 Aralık 2026 Pazartesi
-        expect(deadline.toISOString().split('T')[0]).toBe('2026-12-21');
     });
 });

@@ -51,6 +51,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /risk/liquidity-positions/:id | RISK:DATA_UPLOAD |  |
 | DELETE /risk/trash/:entityType/:id/permanent | RISK:DELETE |  |
 | DELETE /risk/trash/empty | RISK:DELETE |  |
+| DELETE /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |
 | GET /admin/permissions | ADMIN:ROLE_MANAGE |  |
 | GET /admin/roles | ADMIN:ROLE_MANAGE veya ADMIN:USER_MANAGE |  |
 | GET /admin/roles/deleted | ADMIN:ROLE_MANAGE |  |
@@ -231,6 +232,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /secure-files/reports/:filename | AUDIT:VIEW |  |
 | GET /secure-files/risk-evidence/:filename | RISK:VIEW |  |
 | GET /secure-files/workpapers/:auditId/:filename | AUDIT:VIEW |  |
+| GET /takvim/is-gunu | Oturum yeterli |  |
+| GET /takvim/tatiller | ADMIN:PARAM_EDIT |  |
 | PATCH /admin/roles/:id/permissions | ADMIN:ROLE_MANAGE |  |
 | PATCH /admin/users/:id/roles | ADMIN:USER_MANAGE |  |
 | PATCH /audit/kvkk/data-subject-requests/:id | ADMIN:PARAM_EDIT |  |
@@ -412,6 +415,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /sanction/sync/:kod | SANCTION:LIST_UPDATE |  |
 | POST /sanction/whitelist/:id/reopen | SANCTION:MATCH_APPROVE |  |
 | POST /scenario-engine/run | RISK:CALCULATE |  |
+| POST /takvim/tatiller | ADMIN:PARAM_EDIT |  |
+| POST /takvim/tatiller/onay/:yil | ADMIN:PARAM_EDIT |  |
 | PUT /alerts/actions/:id/status | RISK:EDIT |  |
 | PUT /alerts/evidences/:id/approval | RISK:ALERT_CLOSE |  |
 | PUT /audit/:auditId/communications/:id | AUDIT:EDIT |  |
@@ -465,3 +470,4 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /organization/:id | ADMIN:ORG_MANAGE |  |
 | PUT /organization/titles/:id | ADMIN:ORG_MANAGE |  |
 | PUT /risk/staff/:id | RISK:STAFF_MANAGE |  |
+| PUT /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |

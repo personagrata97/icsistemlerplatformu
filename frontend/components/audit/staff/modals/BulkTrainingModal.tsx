@@ -8,6 +8,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import FormField from '@/components/ui/FormField';
 import { AlertCircle } from 'lucide-react';
 import { AuditStaff } from '@/lib/audit-api';
+import { takvimApi } from '@/lib/takvim-api';
 
 interface BulkTrainingForm {
     name: string;
@@ -24,7 +25,7 @@ interface BulkTrainingModalProps {
     onClose: () => void;
     onSave: (e: React.FormEvent) => void;
     bulkTrainingForm: any;
-    setBulkTrainingForm: (form: any) => void;
+    setBulkTrainingForm: React.Dispatch<React.SetStateAction<any>>;
     staffList: AuditStaff[];
     loading: boolean;
 }
@@ -39,24 +40,14 @@ export default function BulkTrainingModal({
     loading
 }: BulkTrainingModalProps) {
 
+    // Süre, tarih aralığındaki iş günlerinden önerilir; kullanıcı değiştirebilir.
+    const { startDate, endDate } = bulkTrainingForm;
     useEffect(() => {
-        if (bulkTrainingForm.startDate && bulkTrainingForm.endDate) {
-            const start = new Date(bulkTrainingForm.startDate);
-            const end = new Date(bulkTrainingForm.endDate);
-            if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end >= start) {
-                let businessDays = 0;
-                let current = new Date(start);
-                while (current <= end) {
-                    const day = current.getDay();
-                    if (day !== 0 && day !== 6) { // Skip Sunday and Saturday
-                        businessDays++;
-                    }
-                    current.setDate(current.getDate() + 1);
-                }
-                setBulkTrainingForm({ ...bulkTrainingForm, hours: businessDays * 8 });
-            }
-        }
-    }, [bulkTrainingForm.startDate, bulkTrainingForm.endDate]);
+        if (!startDate || !endDate || endDate < startDate) return;
+        let gecerli = true;
+        takvimApi.isGunu(startDate, endDate).then(gun => { if (gecerli) setBulkTrainingForm((f: any) => ({ ...f, hours: gun * 8 })); }).catch(() => { });
+        return () => { gecerli = false; };
+    }, [startDate, endDate, setBulkTrainingForm]);
 
     return (
         <Modal

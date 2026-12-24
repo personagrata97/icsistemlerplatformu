@@ -1,5 +1,6 @@
 import { resolveContractPeriodParameters, SAVINGS_FINANCE_RULES } from '../../savings-finance-rules';
-import { isGunuFarki, KuralBaglami, KURAL_DENETIMLERI, kuralDenetle, OdemeKaydi, portfoyOlustur, SozlesmeKaydi } from './kural-motoru';
+import { KuralBaglami, KURAL_DENETIMLERI, kuralDenetle, OdemeKaydi, portfoyOlustur, SozlesmeKaydi } from './kural-motoru';
+import { isGunuFarki } from '../../../common/is-gunu';
 
 const gun = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const odeme = (tarih: string, tutar: number, tip = 'TAKSIT_ODEMESI', alacakliTuru: string | null = null): OdemeKaydi => ({ tarih: gun(tarih), tutar, tip, alacakliTuru });

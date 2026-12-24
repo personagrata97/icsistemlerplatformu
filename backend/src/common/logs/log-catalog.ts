@@ -119,7 +119,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     Auth: h('Oturum', 'settings'),
     OrgUnit: h('Organizasyon birimi', 'settings'),
     JobTitle: h('Unvan', 'settings'),
-    Holiday: h('Resmi tatil', 'settings'),
+    Holiday: h('Resmî tatil', 'settings'),
     AuditParameter: h('Sistem parametresi', 'settings'),
     GovernanceConfigVersion: h('Kurum parametreleri', 'settings', 'audit'),
     DataRetentionPolicy: h('Veri saklama politikası', 'settings'),

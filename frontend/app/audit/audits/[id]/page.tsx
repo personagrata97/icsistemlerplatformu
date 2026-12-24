@@ -16,7 +16,7 @@ import {
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
-import { getStatusBadgeClass, getRiskBadgeClass, formatDate, formatDateTime, calculateDuration, calculateBusinessDays, getStatusColor, getAuditCode } from '@/lib/audit-utils';
+import { getStatusBadgeClass, getRiskBadgeClass, formatDate, formatDateTime, calculateDuration, getStatusColor, getAuditCode } from '@/lib/audit-utils';
 import { extractDownloadFileName, sanitizeTurkishFileName } from '@/lib/export-utils';
 import { auditApi, getWorkpaperUrl, Finding, AuditStaff, Workpaper, API_BASE_URL } from '@/lib/audit-api';
 import { SONUCLANMIS } from '@/lib/finding-status';
@@ -64,6 +64,7 @@ import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
 import { istek } from '@/lib/http';
+import { takvimApi } from '@/lib/takvim-api';
 
 
 interface TeamMember {
@@ -271,11 +272,10 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 setTitle(audit.title || 'Denetim Detayı');
                 setSubtitle(`${resolvedCode}${audit.type ? ` • ${audit.type}` : ''}`);
 
-                // Calculate business days
-                calculateBusinessDays(audit.startDate, audit.endDate).then(d => setDuration(d));
+                if (audit.startDate && audit.endDate) takvimApi.isGunu(audit.startDate, audit.endDate).then(setDuration).catch(() => setDuration(0));
                 if (audit.actualStartDate) {
                     const end = audit.actualEndDate || new Date().toISOString();
-                    calculateBusinessDays(audit.actualStartDate, end).then(d => setActualDuration(d));
+                    takvimApi.isGunu(audit.actualStartDate, end).then(setActualDuration).catch(() => setActualDuration(0));
                 }
 
                 // Parse team, workpapers, and attachments from JSON strings in DB

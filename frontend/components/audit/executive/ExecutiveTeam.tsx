@@ -160,22 +160,6 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
     };
     // -----------------------
 
-    const calcWorkdays = (start?: string, end?: string, fallback?: number) => {
-        if (typeof fallback === 'number' && fallback > 0) return fallback;
-        if (!start || !end) return 0;
-        let count = 0;
-        const cur = new Date(start);
-        cur.setHours(0, 0, 0, 0);
-        const last = new Date(end);
-        last.setHours(0, 0, 0, 0);
-        while (cur <= last) {
-            const d = cur.getDay();
-            if (d !== 0 && d !== 6) count++;
-            cur.setDate(cur.getDate() + 1);
-        }
-        return count;
-    };
-
     const handleApproveLeaveSubmit = async () => {
         if (!reviewLeave) return;
         setIsProcessing(true);
@@ -332,7 +316,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                             </div>
                         ) : (
                             pendingLeaves.map((l, i) => {
-                                const days = calcWorkdays(l.startDate, l.endDate, l.workdays);
+                                const days = (l.workdays ?? 0);
                                 const dateRange = l.startDate && l.endDate
                                     ? `${formatDate(l.startDate)} - ${formatDate(l.endDate)}`
                                     : 'Tarih belirtilmedi';
@@ -548,7 +532,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                             <div>
                                 <span className="text-slate-500 block mb-0.5">Süre (İş Günü)</span>
                                 <span className="font-bold text-primary tabular-nums">
-                                    {calcWorkdays(reviewLeave.startDate, reviewLeave.endDate, reviewLeave.workdays)} iş günü
+                                    {(reviewLeave.workdays ?? 0)} iş günü
                                 </span>
                             </div>
                             <div>
@@ -618,7 +602,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                             <div>
                                 <span className="text-slate-500 block">Süre</span>
                                 <span className="font-bold text-primary tabular-nums">
-                                    {calcWorkdays(rejectLeave.startDate, rejectLeave.endDate, rejectLeave.workdays)} iş günü
+                                    {(rejectLeave.workdays ?? 0)} iş günü
                                 </span>
                             </div>
                         </div>

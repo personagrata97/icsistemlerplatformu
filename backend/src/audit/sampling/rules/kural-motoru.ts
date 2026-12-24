@@ -1,4 +1,5 @@
 import { ContractPeriodParameters, resolveContractPeriodParameters } from '../../savings-finance-rules';
+import { gunAnahtari, isGunuFarki, Tatiller } from '../../../common/is-gunu';
 
 /**
  * Mevzuat kurallarının sözleşme, teslimat ve ödeme kayıtlarına uygulanması.
@@ -70,7 +71,7 @@ export interface KuralBaglami {
     donem: ContractPeriodParameters;
     portfoy: Portfoy;
     bugun: Date;
-    resmiTatiller: ReadonlySet<string>;
+    resmiTatiller: Tatiller;
     /** Ödeme kaynağında incelenen hareket; diğer kaynaklarda tanımsız */
     odeme?: OdemeKaydi;
 }
@@ -115,25 +116,8 @@ export const PLAN_ETIKETLERI: Record<string, string> = { CEKILISLI: 'Çekilişli
 const konu = (s: SozlesmeKaydi) => (s.finansmanKonusu ? KONU_ETIKETLERI[s.finansmanKonusu] ?? s.finansmanKonusu : '');
 const tasinmaz = (s: SozlesmeKaydi) => s.finansmanKonusu === 'KONUT' || s.finansmanKonusu === 'CATILI_IS_YERI';
 
-/** Türkiye takvim gününe göre YYYY-AA-GG */
-export function gunAnahtari(d: Date): string {
-    return new Date(d.getTime() + 3 * 3600000).toISOString().slice(0, 10);
-}
-
 export function takvimGunFarki(baslangic: Date, bitis: Date): number {
     return Math.round((Date.parse(gunAnahtari(bitis)) - Date.parse(gunAnahtari(baslangic))) / GUN_MS);
-}
-
-/** Başlangıç gününü izleyen ilk iş gününden sayar; hafta sonu ve resmi tatiller sayılmaz. */
-export function isGunuFarki(baslangic: Date, bitis: Date, tatiller: ReadonlySet<string>): number {
-    let sayi = 0;
-    const son = Date.parse(gunAnahtari(bitis));
-    for (let t = Date.parse(gunAnahtari(baslangic)) + GUN_MS; t <= son; t += GUN_MS) {
-        const d = new Date(t);
-        const gun = d.getUTCDay();
-        if (gun !== 0 && gun !== 6 && !tatiller.has(d.toISOString().slice(0, 10))) sayi++;
-    }
-    return sayi;
 }
 
 export function aktifMi(s: { durum: string; iptal: boolean }): boolean {

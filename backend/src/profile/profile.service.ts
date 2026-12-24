@@ -15,6 +15,7 @@ import { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { NotificationService } from '../common/notification/notification.service';
 import { etkinYetkili, yalnizBirimMi, yetkiliMi } from '../auth/permission.util';
 import { YetkiKodu } from '../auth/permission-catalog';
+import { isGunuSayisi } from '../common/is-gunu';
 
 export type ProfileModuleKey = 'audit' | 'control' | 'risk' | 'sanction' | 'portal';
 
@@ -44,19 +45,6 @@ function calcAverage(values: Array<number | null | undefined>, decimals = 1): nu
     const avg = clean.reduce((a, b) => a + b, 0) / clean.length;
     const factor = Math.pow(10, decimals);
     return Math.round(avg * factor) / factor;
-}
-
-function calcWorkdays(startDate: Date, endDate: Date): number {
-    if (endDate < startDate) return 0;
-    let count = 0;
-    const cur = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
-    const last = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
-    while (cur <= last) {
-        const day = cur.getDay();
-        if (day !== 0 && day !== 6) count++;
-        cur.setDate(cur.getDate() + 1);
-    }
-    return Math.max(1, count);
 }
 
 /**
@@ -232,10 +220,10 @@ export class ProfileService {
         );
         const usedLeaveDays = yearlyAnnualLeaves
             .filter((l) => l.status === 'Onaylandı' || l.status === 'Tamamlandı')
-            .reduce((acc, l) => acc + calcWorkdays(new Date(l.startDate), new Date(l.endDate)), 0);
+            .reduce((acc, l) => acc + isGunuSayisi(new Date(l.startDate), new Date(l.endDate)), 0);
         const pendingLeaveDays = yearlyAnnualLeaves
             .filter((l) => l.status === 'Beklemede' || l.status === 'Planlandı')
-            .reduce((acc, l) => acc + calcWorkdays(new Date(l.startDate), new Date(l.endDate)), 0);
+            .reduce((acc, l) => acc + isGunuSayisi(new Date(l.startDate), new Date(l.endDate)), 0);
         const remainingLeaveDays = Math.max(0, entitlement.entitledDays - usedLeaveDays);
 
         // Yıllık CPE / Eğitim Özeti
@@ -321,11 +309,11 @@ export class ProfileService {
                 remainingDays: remainingLeaveDays,
                 leaves: user.leaves.map((l) => ({
                     ...l,
-                    workdays: calcWorkdays(new Date(l.startDate), new Date(l.endDate)),
+                    workdays: isGunuSayisi(new Date(l.startDate), new Date(l.endDate)),
                 })),
                 proxyAssignments: user.proxyLeaves.map((l) => ({
                     ...l,
-                    workdays: calcWorkdays(new Date(l.startDate), new Date(l.endDate)),
+                    workdays: isGunuSayisi(new Date(l.startDate), new Date(l.endDate)),
                 })),
             },
             trainingSummary: {
@@ -1184,7 +1172,7 @@ export class ProfileService {
             }
         }
 
-        return { ...leave, workdays: calcWorkdays(start, end) };
+        return { ...leave, workdays: isGunuSayisi(start, end) };
     }
 
     async cancelMyLeave(reqUser: any, leaveId: string) {

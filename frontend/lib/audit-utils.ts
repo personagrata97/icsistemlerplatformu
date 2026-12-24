@@ -171,63 +171,6 @@ export const renderSmartText = (text: string): React.ReactNode[] | null => {
     });
 };
 
-// Holiday Cache
-let holidayCache: Record<number, string[]> = {};
-
-// Fetch public holidays for a given year
-export const fetchPublicHolidays = async (year: number): Promise<string[]> => {
-    if (holidayCache[year]) return holidayCache[year];
-
-    try {
-        const response = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/TR`);
-        if (!response.ok) throw new Error('Failed to fetch holidays');
-        const data = await response.json();
-        const holidays = data.map((d: any) => d.date); // YYYY-MM-DD format
-        holidayCache[year] = holidays;
-        return holidays;
-    } catch (error) {
-        console.warn('Holiday fetch failed, defaulting to weekend exclusion only:', error);
-        return [];
-    }
-};
-
-// Calculate business days between two dates
-export const calculateBusinessDays = async (startDate?: string, endDate?: string): Promise<number> => {
-    if (!startDate || !endDate) return 0;
-
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-
-    if (start > end) return 0;
-
-    const yearStart = start.getFullYear();
-    const yearEnd = end.getFullYear();
-
-    // Fetch holidays for all involved years
-    let holidays: string[] = [];
-    for (let y = yearStart; y <= yearEnd; y++) {
-        const h = await fetchPublicHolidays(y);
-        holidays = [...holidays, ...h];
-    }
-
-    let count = 0;
-    const curDate = new Date(start);
-
-    while (curDate <= end) {
-        const dayOfWeek = curDate.getDay();
-        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday=0, Saturday=6
-        const dateString = curDate.toISOString().split('T')[0];
-        const isHoliday = holidays.includes(dateString);
-
-        if (!isWeekend && !isHoliday) {
-            count++;
-        }
-        curDate.setDate(curDate.getDate() + 1);
-    }
-
-    return count;
-};
-
 // Eski senkron süre hesaplama (takvim günü) - Asenkronun zor olduğu yerlerde uyumluluk için
 export const calculateDuration = (startDate?: string, endDate?: string): number => {
     if (!startDate || !endDate) return 0;

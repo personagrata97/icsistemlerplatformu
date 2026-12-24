@@ -1,5 +1,5 @@
 import {
-    Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Briefcase, Building2, Calendar, CheckSquare, ClipboardCheck, ClipboardList, Clock,
+    Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Briefcase, CalendarDays, Building2, Calendar, CheckSquare, ClipboardCheck, ClipboardList, Clock,
     FileBarChart, FileCheck, FileSearch, FileSignature, FileText, Gauge, Globe, Inbox, Landmark, Layers, LayoutDashboard, List, LucideIcon,
     Network, Search, Send, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target, UserCircle, Users,
 } from 'lucide-react';
@@ -190,6 +190,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                     { href: '/settings/organization', ad: 'Organizasyon Yapısı', simge: Network, yetki: ['ADMIN:ORG_MANAGE'] },
                     { href: '/settings/titles', ad: 'Kadro ve Unvanlar', simge: Briefcase, yetki: ['ADMIN:ORG_MANAGE'] },
                     { href: '/settings/governance', ad: 'Kurum Parametreleri', simge: Building2, yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
+                    { href: '/settings/holidays', ad: 'Resmî Tatiller', simge: CalendarDays, yetki: ['ADMIN:PARAM_EDIT'] },
                 ],
             },
             {

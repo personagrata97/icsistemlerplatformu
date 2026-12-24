@@ -4,9 +4,10 @@ import { PrismaService } from '../../common/prisma.service';
 import { TabloSatiri } from '../../common/spreadsheet.util';
 import { resolveContractPeriodParameters, SAVINGS_FINANCE_RULES } from '../savings-finance-rules';
 import {
-    DonemModu, gunAnahtari, KONU_ETIKETLERI, kuralDenetle, OdemeKaydi, ornekleDenetlenebilir, PLAN_ETIKETLERI,
+    DonemModu, KONU_ETIKETLERI, kuralDenetle, OdemeKaydi, ornekleDenetlenebilir, PLAN_ETIKETLERI,
     portfoyOlustur, SozlesmeKaydi, VeriKaynagi,
 } from './rules/kural-motoru';
+import { aktifTatiller, gunAnahtari } from '../../common/is-gunu';
 
 export const SONUC_KOLONU = 'Kural Kontrol Sonucu';
 export const IHLAL_KOLONU = 'Tespit Edilen Kural İhlali';
@@ -94,13 +95,10 @@ export class KuralEvreniService {
             }
         }
 
-        const [sozlesmeler, tatiller] = await Promise.all([
-            this.prisma.sozlesme.findMany({ select: sozlesmeSecimi, orderBy: { sozlesme_id: 'asc' } }),
-            this.prisma.holiday.findMany({ select: { date: true } }),
-        ]);
+        const sozlesmeler = await this.prisma.sozlesme.findMany({ select: sozlesmeSecimi, orderBy: { sozlesme_id: 'asc' } });
         const kayitlar = sozlesmeler.map(kayda);
         const portfoy = portfoyOlustur(kayitlar, p.donemModu);
-        const resmiTatiller = new Set(tatiller.map(t => gunAnahtari(t.date)));
+        const resmiTatiller = aktifTatiller();
         const bugun = new Date();
         const satirlar: TabloSatiri[] = [];
         let kapsamDisi = 0;
