@@ -1,7 +1,6 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
 import { getRiskDotColor, getRiskSoftBadgeClass, type RiskLevel } from '@/lib/risk-colors';
-import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import React, { useState, useEffect, useCallback } from 'react';
 import DataTable from '@/components/ui/DataTable';
@@ -200,20 +199,14 @@ function ControlRCSAPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader
-                title="Birim Öz Değerlendirmeleri"
-                subtitle="Birimlerin kendi risk ve kontrollerini değerlendirmesi"
-                actions={
-                    <SegmentedTabs
-                        activeTab={activeTab}
-                        onChange={(id) => setActiveTab(id as 'assessments' | 'heatmap' | 'kci')}
-                        tabs={[
-                            { id: 'assessments', label: 'Öz Değerlendirmeler', icon: FileCheck, count: normalizedRows.length },
-                            { id: 'heatmap', label: 'Isı Haritası', icon: Grid3X3 },
-                            { id: 'kci', label: 'Kontrol Göstergeleri', icon: Activity, count: cosoData?.kciAlerts?.length || undefined },
-                        ]}
-                    />
-                }
+            <SegmentedTabs
+                activeTab={activeTab}
+                onChange={(id) => setActiveTab(id as 'assessments' | 'heatmap' | 'kci')}
+                tabs={[
+                    { id: 'assessments', label: 'Öz Değerlendirmeler', icon: FileCheck, count: normalizedRows.length },
+                    { id: 'heatmap', label: 'Isı Haritası', icon: Grid3X3 },
+                    { id: 'kci', label: 'Kontrol Göstergeleri', icon: Activity, count: cosoData?.kciAlerts?.length || undefined },
+                ]}
             />
 
             {activeTab === 'assessments' && (

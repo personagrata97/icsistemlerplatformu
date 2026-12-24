@@ -1,5 +1,4 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 
 import React from 'react';
 import ControlDeficienciesSection from '@/components/control/ControlDeficienciesSection';
@@ -7,7 +6,6 @@ import ControlDeficienciesSection from '@/components/control/ControlDeficiencies
 function ControlDeficienciesPageContent() {
     return (
         <div className="space-y-6">
-            <PageHeader title="Eksiklik Takibi" subtitle="Testlerde görülen eksiklikler, aksiyonları ve kapanışları" />
             <ControlDeficienciesSection />
         </div>
     );

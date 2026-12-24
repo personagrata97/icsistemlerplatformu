@@ -14,7 +14,6 @@ import DatePicker from '@/components/ui/DatePicker';
 import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -69,7 +68,6 @@ export default function ResmiTatillerSayfasi() {
 
     return (
         <>
-            <PageHeader title="Resmî Tatiller" subtitle="Denetim, izin, eğitim ve bildirim süreleri hesaplanırken iş günü sayılmayan günler" />
             {tatiller.some(t => t.hesaplandi) && (
                 <Alert
                     variant="info"

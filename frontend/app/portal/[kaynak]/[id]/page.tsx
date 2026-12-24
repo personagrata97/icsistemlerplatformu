@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, CheckCheck, Download, FileText, ListChecks, MessageSquare, Plus, Upload } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import { useKayitBasligi } from '@/context/PageTitleContext';
+import { BackButton } from '@/components/ui/BackButton';
 import { PortalActionModal, PortalCompleteModal, PortalEvidenceModal, PortalExtensionModal } from '@/components/portal/PortalModals';
 import PortalResponseForm from '@/components/portal/PortalResponseForm';
 import Badge from '@/components/ui/Badge';
@@ -11,7 +13,6 @@ import CodeBadge from '@/components/ui/CodeBadge';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import { ErrorState } from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
-import PageHeader from '@/components/ui/PageHeader';
 import SectionCard from '@/components/ui/SectionCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -66,6 +67,8 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
         }
     };
 
+    useKayitBasligi(KAYNAK_ADI[kaynak], kayit?.kod, kayit?.baslik);
+
     if (hata) return <ErrorState message={hata} onRetry={yukle} />;
     if (!kayit) return <LoadingState message="Kayıt yükleniyor..." />;
 
@@ -74,17 +77,13 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
 
     return (
         <div className="space-y-5 pb-16">
-            <PageHeader
-                title={KAYNAK_ADI[kaynak]}
-                subtitle={kayit.kod ?? undefined}
-                breadcrumb={[{ label: 'Birim Portalı', href: '/portal' }, { label: kayit.baslik }]}
-                actions={
-                    <>
-                        {islemler.sureUzat && <Button variant="secondary" leftIcon={<CalendarClock size={16} />} onClick={() => setPencere('sure')}>Süre Uzatma İste</Button>}
-                        {islemler.tamamla && <Button leftIcon={<CheckCheck size={16} />} onClick={() => setPencere('tamamla')}>Doğrulamaya Gönder</Button>}
-                    </>
-                }
-            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <BackButton href="/portal" />
+                <div className="flex flex-wrap items-center gap-2">
+                    {islemler.sureUzat && <Button variant="secondary" leftIcon={<CalendarClock size={16} />} onClick={() => setPencere('sure')}>Süre Uzatma İste</Button>}
+                    {islemler.tamamla && <Button leftIcon={<CheckCheck size={16} />} onClick={() => setPencere('tamamla')}>Doğrulamaya Gönder</Button>}
+                </div>
+            </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">

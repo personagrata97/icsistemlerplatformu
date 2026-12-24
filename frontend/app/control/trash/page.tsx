@@ -1,5 +1,4 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Trash2, AlertTriangle, ShieldX } from 'lucide-react';
@@ -19,7 +18,6 @@ import TableActions from '@/components/ui/TableActions';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
-import { usePageTitle } from '@/context/PageTitleContext';
 import { controlApi } from '@/lib/control-api';
 
 interface TrashItem {
@@ -42,7 +40,6 @@ const ENTITY_LABELS: Record<string, string> = {
 
 function ControlTrashPageContent() {
     const { showToast } = useToast();
-    const { setTitle, setSubtitle } = usePageTitle();
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState<string[]>([]);
@@ -51,11 +48,6 @@ function ControlTrashPageContent() {
     const [confirmRestore, setConfirmRestore] = useState<{ isOpen: boolean; item: TrashItem | null }>({ isOpen: false, item: null });
     const [confirmPermanentDelete, setConfirmPermanentDelete] = useState<{ isOpen: boolean; item: TrashItem | null }>({ isOpen: false, item: null });
     const [showEmptyConfirm, setShowEmptyConfirm] = useState(false);
-
-    useEffect(() => {
-        setTitle('Geri Dönüşüm Kutusu');
-        setSubtitle('Silinen iç kontrol kayıtları ve geri yükleme merkezi');
-    }, [setTitle, setSubtitle]);
 
     const loadTrash = useCallback(async () => {
         setLoading(true);
@@ -118,7 +110,6 @@ function ControlTrashPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Geri Dönüşüm Kutusu" subtitle="Silinen kayıtlar ve geri yükleme" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard
                     title="Toplam Silinen Kayıt"

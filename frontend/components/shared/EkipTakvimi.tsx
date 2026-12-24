@@ -11,7 +11,6 @@ import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import SectionCard from '@/components/ui/SectionCard';
 import StatCard from '@/components/ui/StatCard';
@@ -54,8 +53,6 @@ export default function EkipTakvimi({ modul, sekmeler }: { modul: YetkinlikModul
     return (
         <div className="space-y-6">
             <PageTabs sekmeler={sekmeler} />
-            <PageHeader title="Ekip Takvimi" subtitle="İzinler, eğitimler ve görevler" />
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="Ekip" value={veri ? ekip.length : '-'} icon={Users} subtext={veri ? `${topla('calisilabilirGun')} çalışılabilir gün` : undefined} infoTooltip="Çalışılabilir gün: üç aydaki iş günlerinden izin ve eğitim günleri çıkarılır." />
                 <StatCard title="Görevli Gün" value={veri ? topla('gorevGunu') : '-'} icon={Briefcase} subtext={veri && topla('calisilabilirGun') ? `Doluluk %${Math.round((topla('gorevGunu') / topla('calisilabilirGun')) * 100)}` : undefined} infoTooltip="Aynı güne denk gelen görevler bir gün sayılır." />

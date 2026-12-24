@@ -1,6 +1,5 @@
 'use client';
 import UnitBadge from '@/components/ui/UnitBadge';
-import PageHeader from '@/components/ui/PageHeader';
 import React, { useState, useEffect, useCallback } from 'react';
 import PageToolbar from '@/components/ui/PageToolbar';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -144,7 +143,6 @@ function ControlExecutiveDashboardContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Yönetici Paneli" subtitle="Kontrol etkinliği, eksiklikler ve ekip durumu" />
             <PageToolbar
                 noSearch={true}
                 onRefresh={handleRefresh}

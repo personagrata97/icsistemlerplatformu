@@ -1,5 +1,4 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 import FormInput from '@/components/ui/FormInput';
 
 
@@ -75,7 +74,6 @@ function SanctionSettingsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Tarama Ayarları" subtitle="Ad benzerliği eşikleri ve liste güncelleme sıklığı" />
             <SectionCard
                 title="Tarama Ayarları"
                 subtitle="Tarama ve itibar riski eşikleri"

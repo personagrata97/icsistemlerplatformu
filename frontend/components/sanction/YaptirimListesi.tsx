@@ -3,8 +3,8 @@
 import React from 'react';
 import { ListChecks } from 'lucide-react';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
+import PageTabs from '@/components/shared/PageTabs';
 import DataTable from '@/components/ui/DataTable';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { formatDate } from '@/lib/format-utils';
@@ -16,14 +16,12 @@ const TURLER = [{ value: 'GERCEK', label: 'Gerçek Kişi' }, { value: 'TUZEL', l
 
 interface Ozellik {
     kod: string;
-    baslik: string;
-    altBaslik: string;
     /** Kaynağın kayıt için kullandığı numaranın adı */
     numaraAdi: string;
 }
 
 /** Resmî yaptırım listelerinin tek ekranı; listeler yalnızca adlarıyla ayrılır. */
-export default function YaptirimListesi({ kod, baslik, altBaslik, numaraAdi }: Ozellik) {
+export default function YaptirimListesi({ kod, numaraAdi }: Ozellik) {
     const liste = useSunucuListesi<{ items: ListeKaydi[]; total: number }>(
         ({ ara, suzgec, page, pageSize, sortBy, sortDir }) => sanctionApi.getListEntities(kod, ara, { page, pageSize, sortBy, sortDir, tur: suzgec.tur.length === 1 ? suzgec.tur[0] : undefined }),
         { sira: { sutun: 'adSoyad', yon: 'asc' }, suzgec: { tur: [] as string[] }, hata: 'Liste kayıtları okunamadı.' },
@@ -32,7 +30,7 @@ export default function YaptirimListesi({ kod, baslik, altBaslik, numaraAdi }: O
 
     return (
         <div className="space-y-6">
-            <PageHeader title={baslik} subtitle={altBaslik} />
+            <PageTabs sekmeler="yaptirimListeleri" />
             <PageToolbar
                 onRefresh={liste.yenile} searchPlaceholder={`Ad, ${numaraAdi.toLocaleLowerCase('tr-TR')} ya da açıklama ara...`} searchValue={liste.arama} onSearchChange={liste.setArama}
                 filters={

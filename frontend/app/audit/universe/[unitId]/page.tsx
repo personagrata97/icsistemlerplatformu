@@ -1,5 +1,6 @@
 'use client';
 import FormTextarea from '@/components/ui/FormTextarea';
+import { useKayitBasligi } from '@/context/PageTitleContext';
 
 
 import React, { useState, useEffect } from 'react';
@@ -9,7 +10,6 @@ import { BackButton } from '@/components/ui/BackButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import CodeBadge from '@/components/ui/CodeBadge';
-import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
@@ -194,6 +194,7 @@ function UnitRcmPageContent() {
     const unitId = params.unitId as string;
 
     const [unit, setUnit] = useState<any>(null);
+    useKayitBasligi(unit?.name);
     const [processes, setProcesses] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -490,7 +491,6 @@ function UnitRcmPageContent() {
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
-            <PageHeader title="Denetim Evreni Birim Detayı" subtitle="Birimin risk puanı, denetimleri ve süreçleri" />
                 <LoadingState fullscreen message="Birim detayları yükleniyor..." />
             </div>
         );
@@ -504,7 +504,7 @@ function UnitRcmPageContent() {
                     description="Bu birim bulunamadı veya silinmiş olabilir."
                 />
                 <div className="flex justify-center mt-4">
-                    <BackButton href="/audit/universe" label="Denetim Evrenine Dön" />
+                    <BackButton href="/audit/universe" />
                 </div>
             </>
         );
@@ -514,7 +514,7 @@ function UnitRcmPageContent() {
         <div className="space-y-6">
             {/* HEADER */}
             <div className="flex items-center gap-4">
-                <BackButton href="/audit/universe" label="Denetim Evrenine Dön" />
+                <BackButton href="/audit/universe" />
                 <div className="flex-1">
                     <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                         <Activity className="text-primary" size={24} />

@@ -4,7 +4,6 @@
 import React, { useState } from 'react';
 import StatCard from '@/components/ui/StatCard';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import PageHeader from '@/components/ui/PageHeader';
 import Checkbox from '@/components/ui/Checkbox';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -244,7 +243,6 @@ function EnhancedDueDiligencePageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Müşteri İncelemeleri" subtitle="Yüksek riskli müşterilerin incelemeleri" />
             <SegmentedTabs
                 activeTab={activeTab}
                 onChange={(id) => setActiveTab(id as 'edd' | 'kyc')}

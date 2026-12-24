@@ -1,9 +1,7 @@
 'use client';
 
-import React, { useCallback } from 'react';
 import { ShieldCheck, Building2, Scale, ClipboardList } from 'lucide-react';
 import ModuleKnowledgeBase from '@/components/shared/ModuleKnowledgeBase';
-import { usePageTitle } from '@/context/PageTitleContext';
 
 const CONTROL_KB_TABS = [
     { id: 'IC_KONTROL', label: 'İç Kontrol ve Uyum Müdürlüğü', icon: ShieldCheck },
@@ -12,29 +10,6 @@ const CONTROL_KB_TABS = [
     { id: 'IC_KONTROL_SABLON', label: 'Kontrol Şablonları', icon: ClipboardList },
 ];
 
-function ControlKnowledgeBaseContent() {
-    const { setTitle, setSubtitle } = usePageTitle();
-    const handleHeaderSync = useCallback(
-        (t: string, s: string) => {
-            setTitle(t);
-            setSubtitle(s);
-        },
-        [setTitle, setSubtitle]
-    );
-
-    return (
-        <ModuleKnowledgeBase
-            title="Bilgi Bankası"
-            subtitle="Mevzuat, kontrol rehberleri, prosedürler ve şablonlar"
-            tabs={CONTROL_KB_TABS}
-            defaultTab="IC_KONTROL"
-            onHeaderSync={handleHeaderSync}
-        />
-    );
-}
-
 export default function ControlKnowledgeBasePage() {
-    return (
-        <ControlKnowledgeBaseContent />
-    );
+    return <ModuleKnowledgeBase tabs={CONTROL_KB_TABS} defaultTab="IC_KONTROL" />;
 }

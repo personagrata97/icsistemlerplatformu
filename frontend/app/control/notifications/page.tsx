@@ -1,31 +1,5 @@
-'use client';
-
-import React, { useCallback } from 'react';
 import ModuleNotificationsPage from '@/components/shared/ModuleNotificationsPage';
-import { usePageTitle } from '@/context/PageTitleContext';
-
-function ControlNotificationsContent() {
-    const { setTitle, setSubtitle } = usePageTitle();
-    const handleHeaderSync = useCallback(
-        (t: string, s: string) => {
-            setTitle(t);
-            setSubtitle(s);
-        },
-        [setTitle, setSubtitle]
-    );
-
-    return (
-        <ModuleNotificationsPage
-            module="control"
-            title="Bildirimler"
-            subtitle="Eksiklik, öz değerlendirme ve onay bildirimleri"
-            onHeaderSync={handleHeaderSync}
-        />
-    );
-}
 
 export default function ControlNotificationsPage() {
-    return (
-        <ControlNotificationsContent />
-    );
+    return <ModuleNotificationsPage module="control" />;
 }

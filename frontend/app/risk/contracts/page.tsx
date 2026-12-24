@@ -12,7 +12,6 @@ import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import MoneyText from '@/components/ui/MoneyText';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -58,8 +57,6 @@ export default function SozlesmePortfoyu() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Sözleşme Portföyü" subtitle="Risk göstergelerinin dayandığı tasarruf finansman sözleşmeleri" />
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="Aktif" value={say('AKTIF')} icon={FileText} {...liste.kart('durum', ['AKTIF'])} />
                 <StatCard title="Takipte" value={say('TAKIPTE')} icon={AlertTriangle} tone="danger" {...liste.kart('durum', ['TAKIPTE'])} />

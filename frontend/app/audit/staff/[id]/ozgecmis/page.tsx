@@ -1,5 +1,4 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -133,7 +132,6 @@ function StaffProfilePageContent() {
     if (error) {
         return (
             <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-8">
-                <PageHeader title="Kurumsal Özgeçmiş" />
                 <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-4">
                     <AlertCircle size={32} className="text-red-500" />
                 </div>

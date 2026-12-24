@@ -21,7 +21,6 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
-import PageHeader from '@/components/ui/PageHeader';
 import SectionHeader from '@/components/ui/SectionHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DashboardListItem from '@/components/ui/DashboardListItem';
@@ -161,7 +160,6 @@ function AuditDashboardContent() {
 
     return (
         <>
-            <PageHeader title="Ana Panel" subtitle="Denetimler, bulgular ve bekleyen işler" />
             {/* Header with Refresh and Year Filter */}
             <PageToolbar
                 noSearch={true}

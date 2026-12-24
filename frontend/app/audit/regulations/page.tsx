@@ -1,6 +1,5 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
 import FormInput from '@/components/ui/FormInput';
 import DatePicker from '@/components/ui/DatePicker';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -17,6 +16,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import Checkbox from '@/components/ui/Checkbox';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
 import { useRouter } from 'next/navigation';
 import { FileText, Plus, Link, Layers } from 'lucide-react';
@@ -31,6 +31,7 @@ export default function RegulationsPage() {
 
 function CompanyDocumentManagementPage() {
     const { showToast } = useToast();
+    const { yetkili } = useAuth();
 
     const [documents, setDocuments] = useState<any[]>([]);
     const [expiringDocs, setExpiringDocs] = useState<any[]>([]);
@@ -408,18 +409,6 @@ function CompanyDocumentManagementPage() {
 
     return (
         <div className="space-y-6 pb-12">
-            <PageHeader
-                title="İç Mevzuat Takibi"
-                subtitle="Yönetmelik, prosedür ve talimatların sürümleri"
-                actions={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button yetki="DOCUMENT:MANAGE" variant="primary" onClick={() => setShowCreateModal(true)} leftIcon={<Plus size={16} />}>
-                            Yeni Doküman
-                        </Button>
-                    </div>
-                }
-            />
-
             {/* Expiring Documents Warning Banner */}
             {expiringDocs.length > 0 && (
                 <Alert
@@ -464,6 +453,10 @@ function CompanyDocumentManagementPage() {
                 onSearchChange={setSearchTerm}
                 searchPlaceholder="Doküman adı veya kod arayın..."
                 onRefresh={loadData}
+                showAddButton
+                addButtonText="Yeni Doküman"
+                addYetki="DOCUMENT:MANAGE"
+                onAddClick={() => setShowCreateModal(true)}
                 filters={
                     <DataFilterPanel
                         data={documents}
@@ -505,9 +498,8 @@ function CompanyDocumentManagementPage() {
             {filteredDocuments.length === 0 && !loading && !isFiltered ? (
                 <EmptyState
                     icon={FileText}
-                    title="Şirket Dokümanı Bulunamadı"
-                    description="Sistemde henüz kayıtlı şirket içi mevzuat dokümanı bulunmuyor."
-                    action={{
+                    title="Doküman yok"
+                    action={!yetkili('DOCUMENT:MANAGE') ? undefined : {
                         label: 'Yeni Doküman',
                         onClick: () => setShowCreateModal(true)
                     }}

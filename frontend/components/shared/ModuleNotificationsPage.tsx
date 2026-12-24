@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, Check, AlertTriangle, Info, CheckCheck } from 'lucide-react';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatCard from '@/components/ui/StatCard';
@@ -29,18 +28,12 @@ export interface ModuleNotificationItem {
 
 interface ModuleNotificationsPageProps {
     module: 'audit' | 'control' | 'risk' | 'sanction';
-    title: string;
-    subtitle: string;
-    onHeaderSync?: (title: string, subtitle: string) => void;
 }
 
 const ITEMS_PER_PAGE = 15;
 
 export default function ModuleNotificationsPage({
     module,
-    title,
-    subtitle,
-    onHeaderSync,
 }: ModuleNotificationsPageProps) {
     const router = useRouter();
     const { showToast } = useToast();
@@ -49,10 +42,6 @@ export default function ModuleNotificationsPage({
     const [notifications, setNotifications] = useState<ModuleNotificationItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
-
-    useEffect(() => {
-        onHeaderSync?.(title, subtitle);
-    }, [title, subtitle, onHeaderSync]);
 
     const loadData = useCallback(async (showSpinner = true) => {
         if (showSpinner) setLoading(true);
@@ -143,8 +132,6 @@ export default function ModuleNotificationsPage({
 
     return (
         <div className="space-y-6 animate-in fade-in duration-300">
-            <PageHeader title={title} subtitle={subtitle} />
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="Toplam Bildirim" value={notifications.length} icon={Bell} />
                 <StatCard title="Okunmamış" value={unreadCount} icon={AlertTriangle} tone="warning" />

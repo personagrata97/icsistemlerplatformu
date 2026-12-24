@@ -3,7 +3,6 @@ import { dosyaIndir } from '@/lib/dosya-indir';
 import { formatDate } from '@/lib/format-utils';
 import UnitBadge from '@/components/ui/UnitBadge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import PageHeader from '@/components/ui/PageHeader';
 import React, { useState, useEffect, useCallback } from 'react';
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -258,8 +257,6 @@ function ControlReportsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Raporlar" subtitle="İç Kontrolün dönem raporları" />
-
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard
                     title="Onaylanan / Sunulan"

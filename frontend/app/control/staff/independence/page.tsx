@@ -1,7 +1,6 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
 import UnitBadge from '@/components/ui/UnitBadge';
-import PageHeader from '@/components/ui/PageHeader';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import PageTabs from '@/components/shared/PageTabs';
@@ -77,7 +76,6 @@ function ControlStaffIndependencePageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Bağımsızlık Beyanları" subtitle="Bağımsızlık ve çıkar çatışması beyanları" />
             <PageTabs sekmeler="kontrolEkibi" />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

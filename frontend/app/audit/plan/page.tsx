@@ -7,7 +7,6 @@ import PlanPenceresi from '@/components/audit/plan/PlanPenceresi';
 import Alert from '@/components/ui/Alert';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import ProgressBar from '@/components/ui/ProgressBar';
 import StatCard from '@/components/ui/StatCard';
@@ -57,7 +56,6 @@ export default function PlanlarPage() {
 
     return (
         <>
-            <PageHeader title="Denetim Planı" subtitle="Yıllık ve çok yıllık denetim planları" />
             {!yukleniyor && !yillik && (
                 <Alert className="mb-6" variant="warning" title={`${buYil} yılı için onaylı denetim planı yok`} description="Plan onaylandığında denetimler plandan açılır ve planın gerçekleşmesi burada izlenir." />
             )}

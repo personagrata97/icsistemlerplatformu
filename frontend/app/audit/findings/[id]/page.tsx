@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AlertCircle, ExternalLink, FileCheck, FileText, History, MessageSquare, Sparkles } from 'lucide-react';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
+import { useKayitBasligi } from '@/context/PageTitleContext';
 import BulguAnalizi from '@/components/audit/finding/BulguAnalizi';
 import BulguBirimSekmesi from '@/components/audit/finding/BulguBirimSekmesi';
 import BulguIcerigi, { BulguOnayNotlari } from '@/components/audit/finding/BulguIcerigi';
@@ -17,7 +18,6 @@ import CodeBadge from '@/components/ui/CodeBadge';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
-import PageHeader from '@/components/ui/PageHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatusBadge from '@/components/ui/StatusBadge';
 import WorkflowStepper from '@/components/ui/WorkflowStepper';
@@ -27,8 +27,6 @@ import { auditApi } from '@/lib/audit-api';
 import { formatDate } from '@/lib/audit-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { bulguAdimlari, bulguDuzenlenebilir } from '@/lib/finding-status';
-
-const BASLIK = <PageHeader title="Bulgu Detayı" subtitle="Bulgunun içeriği, birimin yanıtı, kanıtlar ve geçmiş" />;
 
 export default function FindingDetailPage() {
     const { id } = useParams<{ id: string }>();
@@ -53,13 +51,14 @@ export default function FindingDetailPage() {
 
     useEffect(() => { yukle(); }, [yukle]);
 
-    if (yukleniyor) return <div className="space-y-6">{BASLIK}<LoadingState message="Bulgu yükleniyor..." /></div>;
+    useKayitBasligi(bulgu?.code, bulgu?.title);
+
+    if (yukleniyor) return <div className="space-y-6"><LoadingState message="Bulgu yükleniyor..." /></div>;
     if (!bulgu) {
         return (
             <div className="space-y-6">
-                {BASLIK}
                 <EmptyState icon={AlertCircle} title="Bulgu bulunamadı" description="Kayıt silinmiş olabilir ya da görüntüleme yetkiniz yoktur." />
-                <BackButton href={donus} label="Bulgulara Dön" />
+                <BackButton href={donus} />
             </div>
         );
     }
@@ -69,15 +68,13 @@ export default function FindingDetailPage() {
 
     return (
         <div className="space-y-6">
-            {BASLIK}
-
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-6">
                 <WorkflowStepper variant="line" steps={adimlar} currentIndex={sira} />
 
                 <div className="flex flex-wrap justify-between items-start gap-4 pt-5 border-t border-slate-100">
                     <div className="min-w-0 flex-1 basis-80 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            <BackButton href={donus} label="Bulgulara Dön" />
+                            <BackButton href={donus} />
                             {bulgu.code && <CodeBadge code={bulgu.code} />}
                             <StatusBadge value={bulgu.risk} type="risk" />
                             <StatusBadge value={bulgu.status} />

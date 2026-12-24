@@ -1,6 +1,5 @@
 'use client';
 import { useAuth } from '@/context/AuthContext';
-import PageHeader from '@/components/ui/PageHeader';
 import { useState, useEffect } from 'react';
 import { Suspense } from 'react';
 import { Search, MessageSquare, LayoutDashboard, List, AlertTriangle, CheckCircle, Calendar } from 'lucide-react';
@@ -16,7 +15,6 @@ import ViewEthicsReportModal from '@/components/audit/modals/ViewEthicsReportMod
 import AssignEthicsAdvisorModal from '@/components/audit/modals/AssignEthicsAdvisorModal';
 import EthicsDashboard from '@/components/audit/EthicsDashboard';
 import StatCard from '@/components/ui/StatCard';
-import { useAuditTitle } from '@/context/AuditTitleContext';
 import LoadingState from '@/components/ui/LoadingState';
 import TableActions from '@/components/ui/TableActions';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -71,7 +69,6 @@ const SOURCE_MAP: Record<string, string> = {
 };
 
 function EthicsPageContent() {
-    const { setTitle, setSubtitle } = useAuditTitle();
     const { showToast } = useToast();
     const [loading, setLoading] = useState(false);
     // Genel bakış bütün bildirimlerin özetidir; inceleyici yalnızca kendisine atananların listesini görür.
@@ -96,8 +93,6 @@ function EthicsPageContent() {
     const [stats, setStats] = useState<any>(null);
 
     useEffect(() => {
-        setTitle('Gelen Bildirimler');
-        setSubtitle('Etik ihlal bildirimleri ve inceleme süreçleri');
         loadData();
     }, [currentPage]);
 
@@ -245,7 +240,6 @@ function EthicsPageContent() {
 
     return (
         <>
-            <PageHeader title="Gelen Bildirimler" subtitle="Gelen bildirimler ve inceleme süreçleri" />
             <CreateEthicsReportModal
                 isOpen={showAddModal}
                 onClose={() => setShowAddModal(false)}

@@ -11,7 +11,6 @@ import { formatDateTime } from '@/lib/audit-utils';
 import { useToast } from '@/components/Toast';
 import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
-import PageHeader from '@/components/ui/PageHeader';
 import PendingDeletionsModal from '@/components/audit/PendingDeletionsModal';
 import PageToolbar from '@/components/ui/PageToolbar';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -107,8 +106,6 @@ function ExecutiveDashboardContent() {
 
     return (
         <>
-            <PageHeader title="Yönetici Paneli" subtitle="Onayınızı bekleyen işler, ekip ve göstergeler" />
-
             {pendingItems.length > 0 && (
                 <div className="mb-6">
                     <Alert 

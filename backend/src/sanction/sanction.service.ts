@@ -1070,7 +1070,7 @@ export class SanctionService {
 
     private async seedInitialLists() {
         const defaults = [
-            { kod: 'MASAK_6415_7262', ad: 'MASAK Malvarlığı Dondurma Listesi', kaynakUrl: 'Resmî Gazete, MASAK', kayitSayisi: 0 },
+            { kod: 'MASAK_6415_7262', ad: 'MASAK Listesi', kaynakUrl: 'Resmî Gazete, MASAK', kayitSayisi: 0 },
             { kod: 'OFAC_SDN', ad: 'OFAC Listesi', kaynakUrl: 'ABD Hazine Bakanlığı', kayitSayisi: 0 },
             { kod: 'UN_SECURITY_COUNCIL', ad: 'BM Güvenlik Konseyi Listesi', kaynakUrl: 'Birleşmiş Milletler', kayitSayisi: 0 },
             { kod: 'EU_CONSOLIDATED', ad: 'Avrupa Birliği Listesi', kaynakUrl: 'Avrupa Komisyonu', kayitSayisi: 0 },

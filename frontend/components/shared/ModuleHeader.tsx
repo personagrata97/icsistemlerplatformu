@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { Menu, ShieldCheck, History, Settings, LogOut, BookOpen, Trash2, Home } from 'lucide-react';
+import { LucideIcon, Menu, ShieldCheck, History, Settings, LogOut, BookOpen, Trash2, Home } from 'lucide-react';
 import Link from 'next/link';
 import Tooltip from '@/components/ui/Tooltip';
 import { useAuth } from '@/context/AuthContext';
@@ -15,6 +15,8 @@ import { modulBul, MODULLER, sayfaYetkisi } from '@/lib/navigation';
 export interface ModuleHeaderProps {
     title: string;
     subtitle?: string;
+    /** Sayfanın menüdeki simgesi */
+    simge?: LucideIcon;
     onToggleSidebar?: () => void;
     hideSidebarToggle?: boolean;
     hideLogout?: boolean;
@@ -23,6 +25,7 @@ export interface ModuleHeaderProps {
 export default function ModuleHeader({
     title,
     subtitle,
+    simge: Simge = ShieldCheck,
     onToggleSidebar,
     hideSidebarToggle = false,
     hideLogout = false,
@@ -37,7 +40,7 @@ export default function ModuleHeader({
     const modul = modulBul(pathname || '');
     const baglanti = (sayfa: string) => {
         const yol = `/${modul}/${sayfa}`;
-        return yol in (MODULLER[modul].digerSayfalar ?? {}) && yetkili(...sayfaYetkisi(modul, yol)) ? yol : null;
+        return yol in MODULLER[modul].digerSayfalar && yetkili(...sayfaYetkisi(modul, yol)) ? { yol, ad: MODULLER[modul].digerSayfalar[yol].ad } : null;
     };
     const bilgiBankasi = baglanti('knowledge-base');
     const kayitlar = baglanti('logs');
@@ -60,7 +63,7 @@ export default function ModuleHeader({
                 )}
                 <div className="flex items-center gap-3 min-w-0">
                     <div className="hidden sm:flex w-10 h-10 shrink-0 bg-primary/10 rounded-lg items-center justify-center text-primary">
-                        <ShieldCheck size={24} strokeWidth={2.5} />
+                        <Simge size={22} />
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight leading-tight truncate" id="page-title">
@@ -84,9 +87,9 @@ export default function ModuleHeader({
                 </Tooltip>
 
                 {bilgiBankasi && (
-                    <Tooltip content="Bilgi Bankası" position="bottom">
+                    <Tooltip content={bilgiBankasi.ad} position="bottom">
                         <Link
-                            href={bilgiBankasi}
+                            href={bilgiBankasi.yol}
                             className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
                         >
                             <BookOpen size={20} />
@@ -126,26 +129,26 @@ export default function ModuleHeader({
                                         <div className="p-2 space-y-1">
                                             {kayitlar && (
                                                 <Link
-                                                    href={kayitlar}
+                                                    href={kayitlar.yol}
                                                     onClick={() => setIsSettingsOpen(false)}
                                                     className="flex items-center gap-3 px-3 py-2 text-sm text-slate-700 hover:bg-primary/5 hover:text-primary rounded-lg transition-colors group"
                                                 >
                                                     <div className="flex items-center gap-3 w-full">
                                                         <History size={16} className="text-slate-400 group-hover:text-primary transition-colors" />
-                                                        <span>İşlem Kayıtları</span>
+                                                        <span>{kayitlar.ad}</span>
                                                     </div>
                                                 </Link>
                                             )}
                                             {kayitlar && geriDonusum && <div className="h-px bg-slate-100 my-1"></div>}
                                             {geriDonusum && (
                                                 <Link
-                                                    href={geriDonusum}
+                                                    href={geriDonusum.yol}
                                                     onClick={() => setIsSettingsOpen(false)}
                                                     className="flex items-center gap-3 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors group"
                                                 >
                                                     <div className="flex items-center gap-3 w-full">
                                                         <Trash2 size={16} className="text-red-400 group-hover:text-red-600 transition-colors" />
-                                                        <span>Geri Dönüşüm Kutusu</span>
+                                                        <span>{geriDonusum.ad}</span>
                                                     </div>
                                                 </Link>
                                             )}

@@ -13,7 +13,6 @@ import { useToast } from '@/components/Toast';
 import LoadingState from '@/components/ui/LoadingState';
 import { useAuth } from '@/context/AuthContext';
 import { organizationApi } from '@/lib/organization-api';
-import PageHeader from '@/components/ui/PageHeader';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
@@ -411,8 +410,6 @@ function SettingsPageContent() {
 
     return (
         <div className="space-y-6 max-w-[1600px] mx-auto pb-10">
-            <PageHeader title="Roller ve Yetkiler" subtitle="Roller, yetkileri ve kullanıcıları" />
-
             <SegmentedTabs
                 tabs={[
                     ...(rolYonetir ? [{ id: 'roles', label: 'Yetki Matrisi', icon: Shield }] : []),

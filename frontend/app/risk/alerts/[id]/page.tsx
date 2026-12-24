@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, FileText, History, ListChecks } from 'lucide-react';
 import UyariIslemleri from '@/components/risk/UyariIslemleri';
+import { useKayitBasligi } from '@/context/PageTitleContext';
 import AksiyonPenceresi from '@/components/shared/aksiyon/AksiyonPenceresi';
 import AksiyonTermini from '@/components/shared/aksiyon/AksiyonTermini';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
@@ -13,7 +14,6 @@ import DataTable from '@/components/ui/DataTable';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
-import PageHeader from '@/components/ui/PageHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
@@ -27,8 +27,6 @@ import { GORUS_ADI, type Gorus } from '@/lib/portal-api';
 import { riskApi } from '@/lib/risk-api';
 import { gostergeDegeri, UYARI_ADIMLARI, UYARI_DURUMU, type RiskUyarisiDetayi } from '@/lib/risk-uyari';
 import { RISK_AKSIYON_KURALLARI, uyariKaydi } from '@/lib/risk-uyari-kurallari';
-
-const BASLIK = <PageHeader title="Uyarı Detayı" subtitle="Limit aşımı, birimin yanıtı, aksiyonlar ve geçmiş" />;
 
 export default function RiskAlertDetailPage() {
     const { id } = useParams<{ id: string }>();
@@ -50,9 +48,11 @@ export default function RiskAlertDetailPage() {
     }, [id, showToast]);
     useEffect(() => { yukle(); }, [yukle]);
 
-    const geri = <BackButton href="/risk/alerts" label="Uyarılara Dön" />;
-    if (yukleniyor) return <div className="space-y-6">{BASLIK}<LoadingState message="Uyarı yükleniyor..." /></div>;
-    if (!uyari) return <div className="space-y-6">{BASLIK}<EmptyState icon={AlertCircle} title="Uyarı bulunamadı" description="Kayıt kaldırılmış olabilir." />{geri}</div>;
+    useKayitBasligi(uyari && `${uyari.kpi.aciklama} limit aşımı`);
+
+    const geri = <BackButton href="/risk/alerts" />;
+    if (yukleniyor) return <div className="space-y-6"><LoadingState message="Uyarı yükleniyor..." /></div>;
+    if (!uyari) return <div className="space-y-6"><EmptyState icon={AlertCircle} title="Uyarı bulunamadı" description="Kayıt kaldırılmış olabilir." />{geri}</div>;
 
     const secili = uyari.aksiyonlar.find(a => a.id === aksiyonId);
     const deger = (d: string) => gostergeDegeri(d, uyari.kpi.birim);
@@ -60,7 +60,6 @@ export default function RiskAlertDetailPage() {
 
     return (
         <div className="space-y-6">
-            {BASLIK}
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-6">
                 <WorkflowStepper variant="line" steps={Object.values(UYARI_DURUMU)} currentIndex={UYARI_ADIMLARI.indexOf(uyari.durum)} />
 

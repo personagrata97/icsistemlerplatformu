@@ -16,12 +16,10 @@ import { useAuth } from '@/context/AuthContext';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
 import CodeBadge from '@/components/ui/CodeBadge';
-import { useAuditTitle } from '@/context/AuditTitleContext';
 import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 import DataTable, { Column } from '@/components/ui/DataTable';
-import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/ui/StatCard';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
@@ -72,13 +70,6 @@ function TrashPageContent() {
         setIsClient(true);
         loadData();
     }, []);
-
-    const { setTitle, setSubtitle, refreshTrashCount } = useAuditTitle();
-
-    useEffect(() => {
-        setTitle('Geri Dönüşüm Kutusu');
-        setSubtitle('Silinen denetim kayıtları ve geri yükleme merkezi');
-    }, [setTitle, setSubtitle]);
 
     // Reset secondary filters when record types change
     useEffect(() => {
@@ -134,7 +125,6 @@ function TrashPageContent() {
                 [type]: prev[type].filter(i => i.id !== id)
             }));
             showToast('Öğe başarıyla geri yüklendi', 'success');
-            refreshTrashCount();
         } catch (error) {
             console.error('Geri yükleme hatası:', error);
             showToast(getUserErrorMessage(error, 'Geri yükleme başarısız'), 'error');
@@ -168,7 +158,6 @@ function TrashPageContent() {
                 [type]: prev[type].filter(i => i.id !== id)
             }));
             showToast('Öğe kalıcı olarak silindi', 'success');
-            refreshTrashCount();
         } catch (error) {
             console.error('Kalıcı silme hatası:', error);
             showToast(getUserErrorMessage(error, 'Kalıcı silme başarısız'), 'error');
@@ -189,7 +178,6 @@ function TrashPageContent() {
             });
             setShowEmptyConfirm(false);
             showToast('Tüm kayıtlar kalıcı olarak silindi', 'success');
-            refreshTrashCount();
         } catch (error) {
             console.error('Geri dönüşüm kutusu boşaltma hatası:', error);
             showToast(getUserErrorMessage(error, 'İşlem başarısız oldu'), 'error');
@@ -300,8 +288,6 @@ function TrashPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Geri Dönüşüm Kutusu" subtitle="Silinen kayıtlar ve geri yükleme" />
-
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-2">
                 <StatCard

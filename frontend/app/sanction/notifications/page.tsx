@@ -1,31 +1,5 @@
-'use client';
-
-import React, { useCallback } from 'react';
 import ModuleNotificationsPage from '@/components/shared/ModuleNotificationsPage';
-import { useSanctionTitle } from '@/context/SanctionTitleContext';
-
-function SanctionNotificationsContent() {
-    const { setTitle, setSubtitle } = useSanctionTitle();
-    const handleHeaderSync = useCallback(
-        (t: string, s: string) => {
-            setTitle(t);
-            setSubtitle(s);
-        },
-        [setTitle, setSubtitle]
-    );
-
-    return (
-        <ModuleNotificationsPage
-            module="sanction"
-            title="Bildirimler"
-            subtitle="Eşleşme, onay ve bildirim süresi uyarıları"
-            onHeaderSync={handleHeaderSync}
-        />
-    );
-}
 
 export default function SanctionNotificationsPage() {
-    return (
-        <SanctionNotificationsContent />
-    );
+    return <ModuleNotificationsPage module="sanction" />;
 }

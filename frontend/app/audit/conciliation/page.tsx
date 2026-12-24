@@ -1,6 +1,5 @@
 'use client';
 import RefreshButton from '@/components/ui/RefreshButton';
-import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import FormTextarea from '@/components/ui/FormTextarea';
 
@@ -112,7 +111,6 @@ function ConciliationPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Tebliğ ve Mutabakat" subtitle="Birimlerin yanıtları, itirazları ve verilen kararlar" />
             <PageTabs sekmeler="bulgular" />
 
             {/* StatCards */}

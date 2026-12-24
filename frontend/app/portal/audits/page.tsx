@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import PageToolbar from '@/components/ui/PageToolbar';
 import LoadingState from '@/components/ui/LoadingState';
@@ -106,11 +105,6 @@ function UnitAuditsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader
-                title="Birim Denetimleri"
-                subtitle={`${user?.department || 'Biriminiz'} bünyesinde gerçekleştirilen denetim ve inceleme faaliyetlerinin takibi`}
-            />
-
             <PageToolbar
                 searchPlaceholder="Denetim adı veya kodu ara..."
                 searchValue={searchTerm}

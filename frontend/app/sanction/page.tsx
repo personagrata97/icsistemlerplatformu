@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
@@ -67,11 +66,6 @@ function SanctionDashboardPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader
-                title="Ana Panel"
-                subtitle="Eşleşmeler, inceleme bekleyen kayıtlar ve listelerin durumu"
-            />
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard
                     title="Toplam Taranan Portföy"

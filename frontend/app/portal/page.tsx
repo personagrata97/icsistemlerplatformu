@@ -7,7 +7,6 @@ import Badge from '@/components/ui/Badge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import { ErrorState } from '@/components/ui/EmptyState';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatCard from '@/components/ui/StatCard';
@@ -67,7 +66,6 @@ export default function BirimPortaliPage() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Birime İletilenler" subtitle={`${user?.department ?? 'Biriminiz'} birimine iletilen bulgu, kontrol eksikliği ve risk uyarıları`} />
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 <StatCard title="Yanıt Bekleyen" icon={MessageSquare} tone="danger" {...kart('YANIT_BEKLIYOR')} />
                 <StatCard title="Geciken" icon={AlertTriangle} tone="danger" {...kart('GECIKEN')} />

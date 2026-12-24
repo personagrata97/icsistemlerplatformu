@@ -8,7 +8,6 @@ import Tooltip from '@/components/ui/Tooltip';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { auditApi, AuditStaff, StaffExperience, StaffEducation, StaffTraining, StaffPromotion } from '@/lib/audit-api';
 import PageToolbar from '@/components/ui/PageToolbar';
-import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import { formatDate, formatPhone } from '@/lib/audit-utils';
@@ -1119,8 +1118,6 @@ function AuditStaffPageContent() {
     const pageContent = (
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
-            <PageHeader title="Denetim Ekibi" subtitle="Denetim ekibi, izinler, eğitimler ve yetkinlikler" />
-            
             <PageToolbar
                 searchPlaceholder="İsim, sicil, ünvan veya rol ara..."
                 searchValue={searchTerm}

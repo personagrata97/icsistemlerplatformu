@@ -1,10 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import { sayfaBul } from '@/lib/navigation';
 
 interface BackButtonProps {
     href?: string;
     onClick?: () => void;
+    /** Verilmezse gidilen sayfanın adı yazar */
     label?: string;
     className?: string;
 }
@@ -12,22 +14,10 @@ interface BackButtonProps {
 export const BackButton: React.FC<BackButtonProps> = ({
     href,
     onClick,
-    label = 'Geri Dön',
+    label,
     className = ''
 }) => {
-    // Dynamic label generator based on navigation target to ensure global automatic labeling
-    let displayLabel = label;
-    if (label === 'Geri Dön') {
-        if (href === '/audit') {
-            displayLabel = 'Denetimlere Geri Dön';
-        } else if (href === '/audit/staff') {
-            displayLabel = 'Çalışan Listesine Geri Dön';
-        } else if (href === '/audit/ethics') {
-            displayLabel = 'Etik İhbar Yönetimine Geri Dön';
-        } else if (href === '/ethics') {
-            displayLabel = 'İhbar Hattına Geri Dön';
-        }
-    }
+    const displayLabel = label ?? (href && sayfaBul(href)?.ad) ?? 'Geri';
 
     const content = (
         <>

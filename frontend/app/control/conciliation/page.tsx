@@ -2,7 +2,6 @@
 import RefreshButton from '@/components/ui/RefreshButton';
 
 import React, { useState, useEffect } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import FormTextarea from '@/components/ui/FormTextarea';
 import FormInput from '@/components/ui/FormInput';
@@ -305,14 +304,6 @@ function ControlConciliationPageContent() {
 
     return (
         <div className="space-y-6 pb-12">
-            <PageHeader
-                title="Tebliğ ve Mutabakat"
-                subtitle="Kontrol eksikliklerine birimlerin yanıtları ve verilen kararlar"
-                actions={
-                    <RefreshButton onClick={loadDeficiencies} />
-                }
-            />
-
             {/* Scorecard Summary */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard

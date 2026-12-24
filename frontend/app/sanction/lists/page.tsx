@@ -4,9 +4,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ListChecks } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import PageTabs from '@/components/shared/PageTabs';
 import Alert from '@/components/ui/Alert';
 import DataTable from '@/components/ui/DataTable';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -43,7 +43,7 @@ export default function YaptirimListeleri() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Yaptırım Listeleri" subtitle="Taramada kullanılan listeler ve kayıt sayıları" />
+            <PageTabs sekmeler="yaptirimListeleri" />
             {bos.length > 0 && (
                 <Alert variant="error" title="Yüklenmemiş liste var" description={`Taramalar şu listeleri kapsamıyor: ${bos.map(l => l.ad).join(', ')}.`} />
             )}

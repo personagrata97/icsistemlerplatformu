@@ -1,5 +1,4 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 import FormTextarea from '@/components/ui/FormTextarea';
 
 
@@ -244,8 +243,6 @@ function SanctionResultsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Tarama Sonuçları" subtitle="Tarama eşleşmeleri, şüpheli işlemler ve muafiyetler" />
-
             <SegmentedTabs
                 activeTab={activeTab}
                 onChange={(id) => setActiveTab(id as 'matches' | 'masak' | 'whitelist')}

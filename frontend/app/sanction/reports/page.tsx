@@ -1,6 +1,5 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
-import PageHeader from '@/components/ui/PageHeader';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -57,7 +56,6 @@ function SanctionReportsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Raporlar" subtitle="Bildirim belgeleri ve dönem raporları" />
             <PageToolbar
                 searchPlaceholder="Rapor adı ile ara..."
                 searchValue={searchTerm}

@@ -6,7 +6,6 @@ import { AlertTriangle, CheckCircle2, Clock, ListChecks, MessageSquare } from 'l
 import Badge from '@/components/ui/Badge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -29,8 +28,6 @@ export default function RiskAlertsPage() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Limit Aşımları ve Uyarılar" subtitle="Risk göstergelerindeki limit aşımları, birimlerin yanıtları ve aksiyonları" />
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="Birime Atanacaklar" value={ozet?.yeni ?? '-'} icon={AlertTriangle} tone="danger" infoTooltip="Yeni oluşan, henüz bir birime atanmamış uyarılar" {...liste.kart('durum', ['OPEN'])} />
                 <StatCard title="Yanıtı Beklenenler" value={ozet?.yanitBekleyen ?? '-'} icon={Clock} tone="warning" infoTooltip="Birime atanmış, birimin yanıtı beklenen uyarılar" {...liste.kart('durum', ['ASSIGNED'])} />

@@ -5,7 +5,6 @@ import { CheckCircle2, FileText, Lightbulb, MinusCircle } from 'lucide-react';
 import AdayPenceresi from '@/components/audit/AdayPenceresi';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -27,8 +26,6 @@ export default function BulguAdaylariPage() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Bulgu Adayları" subtitle="Risk Yönetimi ve İç Kontrolde açık duran, denetim bulgusu olabilecek kayıtlar" />
-
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <StatCard title="Değerlendirme Bekleyenler" value={ozet?.bekleyen ?? '-'} icon={Lightbulb} tone="warning" infoTooltip="Limitini aşan risk göstergeleri ile önemi yüksek ya da süresi geçmiş kontrol eksiklikleri" {...liste.kart('durum', ['BEKLIYOR'])} />
                 <StatCard title="Bulgu Açılanlar" value={ozet?.bulguAcilan ?? '-'} icon={FileText} {...liste.kart('durum', ['BULGU'])} />

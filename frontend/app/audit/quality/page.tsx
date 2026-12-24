@@ -5,7 +5,6 @@ import { useToast } from '@/components/Toast';
 import LoadingState from '@/components/ui/LoadingState';
 import Alert from '@/components/ui/Alert';
 import ConfirmModal from '@/components/ConfirmModal';
-import PageHeader from '@/components/ui/PageHeader';
 import SectionHeader from '@/components/ui/SectionHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Badge from '@/components/ui/Badge';
@@ -447,8 +446,6 @@ function QualityAssurancePageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Kalite Güvence" subtitle="Kalite güvence ve iyileştirme programı yönetimi" />
-
             {/* 1. Tabs (Bulgular sayfasıyla aynı sıralama) */}
             <SegmentedTabs
                 tabs={TABS}

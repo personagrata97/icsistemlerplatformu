@@ -47,8 +47,8 @@ const poppins = localFont({
 })
 
 export const metadata: Metadata = {
-    title: 'Emlak Katılım Tasarruf Finansman AŞ - İç Sistemler Platformu',
-    description: 'Entegre Teftiş, İç Kontrol, Risk ve Yaptırım Yönetimi',
+    title: 'Pharos İç Sistemler Platformu',
+    description: 'Teftiş, iç kontrol, risk yönetimi ve MASAK uyum',
 }
 
 export default function RootLayout({

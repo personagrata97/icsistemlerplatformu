@@ -1,8 +1,9 @@
 import {
-    Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Briefcase, CalendarDays, Building2, Calendar, CheckSquare, ClipboardCheck, ClipboardList, Clock,
-    FileBarChart, FileCheck, FileSearch, FileSignature, FileText, Globe, Inbox, Landmark, Layers, LayoutDashboard, List, LucideIcon,
-    Network, Search, Send, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target, UserCircle, Users,
-    Lightbulb,
+    Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Bell, BookOpen, Briefcase, Building2,
+    Calendar, CalendarDays, CheckSquare, ClipboardCheck, ClipboardList, Clock, FileBarChart, FileCheck, FileSearch,
+    FileSignature, FileText, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
+    ListChecks, Network, Search, Send, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
+    Trash2, UserCircle, Users, LucideIcon,
 } from 'lucide-react';
 import type { YetkiKodu } from './permission-codes';
 
@@ -13,14 +14,19 @@ import type { YetkiKodu } from './permission-codes';
  */
 export type ModulKodu = 'audit' | 'control' | 'risk' | 'sanction' | 'settings' | 'portal';
 
-export interface MenuOgesi {
-    href: string;
+/** Sayfanın adı, simgesi ve açıklaması; menü, üst çubuk, sekmeler, geri bağlantısı ve tarayıcı sekmesi buradan okur. */
+export interface SayfaTanimi {
     ad: string;
     simge: LucideIcon;
-    /** Menüde bu öğeyi seçili gösteren diğer yollar */
-    altYollar?: string[];
+    /** Üst çubukta adın altında yazar; en çok 60 karakter. Kayıt sayfalarında yerini kaydın numarası ve adı alır. */
+    aciklama: string;
     /** Sayılanlardan biri yeterlidir; verilmezse modülün yetkisi aranır */
     yetki?: YetkiKodu[];
+}
+export interface MenuOgesi extends SayfaTanimi {
+    href: string;
+    /** Menüde bu öğeyi seçili gösteren diğer yollar */
+    altYollar?: string[];
 }
 export interface MenuGrubu { ad: string; ogeler: MenuOgesi[] }
 export interface ModulTanimi {
@@ -28,21 +34,33 @@ export interface ModulTanimi {
     /** Modülün sayfalarında, ayrıca yetki belirtilmedikçe aranan yetki */
     yetki: YetkiKodu[];
     menu: MenuGrubu[];
-    /** Menüde olmayan ama modülün yetkisinden farklı yetki isteyen sayfalar */
-    digerSayfalar?: Record<string, YetkiKodu[]>;
+    /** Menüde olmayan sayfalar. Kayıt sayfasında kayıt numarasının yeri köşeli ayraçla yazılır. */
+    digerSayfalar: Record<string, SayfaTanimi>;
 }
 
-const BILGI_BANKASI: YetkiKodu[] = ['DOCUMENT:VIEW'];
 const DENETIM_EKIBI: YetkiKodu[] = ['AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE'];
 const ETIK: YetkiKodu[] = ['ETHICS:VIEW_ALL', 'ETHICS:VIEW_ASSIGNED'];
 
-const ortak = (modul: ModulKodu, ek: MenuOgesi[] = [], anaPanel: Partial<MenuOgesi> = {}, profil: Partial<MenuOgesi> = {}): MenuGrubu => ({
+const ortak = (modul: ModulKodu, anaPanel: string, calismaAlanim: string, ek: MenuOgesi[] = [], profilYetkisi?: YetkiKodu[]): MenuGrubu => ({
     ad: 'Genel',
     ogeler: [
-        { href: `/${modul}`, ad: 'Ana Panel', simge: LayoutDashboard, ...anaPanel },
-        { href: `/${modul}/profile`, ad: 'Çalışma Alanım', simge: UserCircle, ...profil },
+        { href: `/${modul}`, ad: 'Ana Panel', simge: LayoutDashboard, aciklama: anaPanel },
+        { href: `/${modul}/profile`, ad: 'Çalışma Alanım', simge: UserCircle, aciklama: calismaAlanim, yetki: profilYetkisi },
         ...ek,
     ],
+});
+
+/** Birden çok modülde bulunan sayfalar */
+const bilgiBankasi = (aciklama: string): SayfaTanimi => ({ ad: 'Bilgi Bankası', simge: BookOpen, aciklama, yetki: ['DOCUMENT:VIEW'] });
+const islemKayitlari = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'İşlem Kayıtları', simge: History, aciklama: 'Kimin, ne zaman, hangi kayıtta ne yaptığı', yetki: [yetki] });
+const geriDonusum = (yetki: YetkiKodu): SayfaTanimi => ({ ad: 'Geri Dönüşüm Kutusu', simge: Trash2, aciklama: 'Silinen kayıtlar', yetki: [yetki] });
+const bildirimler = (yetki?: YetkiKodu[]): SayfaTanimi => ({ ad: 'Bildirimler', simge: Bell, aciklama: 'Size gelen bildirimler', yetki });
+const ekipSayfalari = (kok: string, yetkinlik: string, egitim: string, yetkiler: { sure?: YetkiKodu[]; beyan?: YetkiKodu[] } = {}): Record<string, SayfaTanimi> => ({
+    [`${kok}/calendar`]: { ad: 'Ekip Takvimi', simge: Calendar, aciklama: 'İzinler, eğitimler ve görevler' },
+    [`${kok}/timesheet`]: { ad: 'Efor ve Zaman İzleme', simge: Clock, aciklama: 'Kişilerin çalıştığı süreler ve izinleri', yetki: yetkiler.sure },
+    [yetkinlik]: { ad: 'Yetkinlik Matrisi', simge: Shield, aciklama: 'Kişilerin yetkinlik düzeyleri' },
+    [egitim]: { ad: 'Mesleki Eğitim', simge: Award, aciklama: 'Eğitimler, sertifikalar ve eğitim saatleri' },
+    [`${kok}/independence`]: { ad: 'Bağımsızlık Beyanları', simge: ShieldCheck, aciklama: 'Bağımsızlık ve çıkar çatışması beyanları', yetki: yetkiler.beyan },
 });
 
 export const MODULLER: Record<ModulKodu, ModulTanimi> = {
@@ -50,48 +68,56 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         ad: 'Teftiş',
         yetki: ['AUDIT:VIEW'],
         digerSayfalar: {
-            '/audit/knowledge-base': BILGI_BANKASI,
-            '/audit/logs': ['AUDIT:LOG_VIEW'],
-            '/audit/trash': ['AUDIT:DELETE_APPROVE'],
-            '/audit/staff/timesheet': ['AUDIT:STAFF_MANAGE'],
-            '/audit/staff/independence': ['AUDIT:INDEPENDENCE_REVIEW'],
-            '/audit/notifications': ['AUDIT:VIEW', ...ETIK],
+            '/audit/knowledge-base': bilgiBankasi('Mevzuat, denetim rehberleri, prosedürler ve şablonlar'),
+            '/audit/logs': islemKayitlari('AUDIT:LOG_VIEW'),
+            '/audit/trash': geriDonusum('AUDIT:DELETE_APPROVE'),
+            '/audit/notifications': bildirimler(['AUDIT:VIEW', ...ETIK]),
+            ...ekipSayfalari('/audit/staff', '/audit/staff/skills', '/audit/staff/cpe', { sure: ['AUDIT:STAFF_MANAGE'], beyan: ['AUDIT:INDEPENDENCE_REVIEW'] }),
+            '/audit/universe/[id]': { ad: 'Birim Detayı', simge: Globe, aciklama: 'Birimin süreçleri, riskleri ve kontrolleri' },
+            '/audit/controls': { ad: 'Kontrol Kütüphanesi', simge: Layers, aciklama: 'Kontroller, sorumluları ve son test sonuçları' },
+            '/audit/regulations': { ad: 'İç Mevzuat Takibi', simge: BookOpen, aciklama: 'Yönetmelik, prosedür ve talimatların sürümleri' },
+            '/audit/plan/[id]': { ad: 'Plan Detayı', simge: Calendar, aciklama: 'Planın denetimleri, sürümleri ve onayı' },
+            '/audit/audits/[id]': { ad: 'Denetim Detayı', simge: ClipboardCheck, aciklama: 'Denetimin ekibi, programı, bulguları ve raporu' },
+            '/audit/findings/[id]': { ad: 'Bulgu Detayı', simge: AlertCircle, aciklama: 'Bulgunun içeriği, birimin yanıtı ve kanıtlar' },
+            '/audit/conciliation': { ad: 'Tebliğ ve Mutabakat', simge: FileSignature, aciklama: 'Birimlerin yanıtları, itirazları ve verilen kararlar' },
+            '/audit/follow-up': { ad: 'Aksiyon Takibi', simge: Clock, aciklama: 'Birimlerin aksiyonları, terminleri ve belgeleri' },
+            '/audit/fast-track': { ad: 'Hızlı Denetim', simge: FileSignature, aciklama: 'Şube denetimi bulgularının yerinde onaylanması' },
         },
         menu: [
-            ortak('audit', [
-                { href: '/audit/executive', ad: 'Yönetici Paneli', simge: Target, yetki: ['AUDIT:EXECUTIVE_VIEW'] },
-                { href: '/audit/staff', ad: 'Denetim Ekibi', simge: Users, yetki: DENETIM_EKIBI },
-            ], {}, { yetki: ['AUDIT:VIEW', ...ETIK] }),
+            ortak('audit', 'Denetimler, bulgular ve bekleyen işler', 'Görevleriniz, bulgularınız, izinleriniz ve özgeçmişiniz', [
+                { href: '/audit/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Onayınızı bekleyen işler, ekip ve göstergeler', yetki: ['AUDIT:EXECUTIVE_VIEW'] },
+                { href: '/audit/staff', ad: 'Denetim Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri', yetki: DENETIM_EKIBI },
+            ], ['AUDIT:VIEW', ...ETIK]),
             {
                 ad: 'Planlama',
                 ogeler: [
-                    { href: '/audit/universe', ad: 'Denetim Evreni', simge: Globe },
-                    { href: '/audit/plan', ad: 'Denetim Planı', simge: Calendar },
+                    { href: '/audit/universe', ad: 'Denetim Evreni', simge: Globe, aciklama: 'Denetlenebilir birimler, süreçler ve riskleri', altYollar: ['/audit/controls'] },
+                    { href: '/audit/plan', ad: 'Denetim Planı', simge: Calendar, aciklama: 'Yıllık ve çok yıllık denetim planları' },
                 ],
             },
             {
                 ad: 'Denetim İşlemleri',
                 ogeler: [
-                    { href: '/audit/audits', ad: 'Denetimler', simge: ClipboardCheck },
-                    { href: '/audit/sampling', ad: 'Örnekleme', simge: Layers },
-                    { href: '/audit/findings', ad: 'Bulgular ve Aksiyonlar', simge: AlertCircle, altYollar: ['/audit/conciliation', '/audit/follow-up'] },
-                    { href: '/audit/finding-candidates', ad: 'Bulgu Adayları', simge: Lightbulb, yetki: ['AUDIT:CREATE'] },
+                    { href: '/audit/audits', ad: 'Denetimler', simge: ClipboardCheck, aciklama: 'Planlanan, yürüyen ve tamamlanan denetimler' },
+                    { href: '/audit/sampling', ad: 'Örnekleme', simge: Layers, aciklama: 'Örneklem seçimi, test sonuçları ve değerlendirme' },
+                    { href: '/audit/findings', ad: 'Bulgular ve Aksiyonlar', simge: AlertCircle, aciklama: 'Bütün bulgular ve durumları', altYollar: ['/audit/conciliation', '/audit/follow-up'] },
+                    { href: '/audit/finding-candidates', ad: 'Bulgu Adayları', simge: Lightbulb, aciklama: 'Risk ve iç kontrolden bulgu olabilecek kayıtlar', yetki: ['AUDIT:CREATE'] },
                 ],
             },
             {
                 ad: 'Raporlama ve Kalite',
                 ogeler: [
-                    { href: '/audit/reports', ad: 'Raporlar', simge: FileBarChart },
-                    { href: '/audit/official-reporting', ad: 'Resmi Raporlama', simge: ClipboardList },
-                    { href: '/audit/quality', ad: 'Kalite Güvence', simge: ShieldCheck, yetki: ['AUDIT:QUALITY_MANAGE', 'AUDIT:FINDING_SUPERVISE'] },
+                    { href: '/audit/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'Hazırlanan denetim raporları' },
+                    { href: '/audit/official-reporting', ad: 'Resmî Raporlama', simge: ClipboardList, aciklama: 'Kurumlara ve üst yönetime sunulan raporlar' },
+                    { href: '/audit/quality', ad: 'Kalite Güvence', simge: ShieldCheck, aciklama: 'Dosya gözden geçirmeleri ve kalite değerlendirmeleri', yetki: ['AUDIT:QUALITY_MANAGE', 'AUDIT:FINDING_SUPERVISE'] },
                 ],
             },
             {
                 ad: 'Etik ve İhbar',
                 ogeler: [
-                    { href: '/audit/ethics', ad: 'Gelen Bildirimler', simge: Inbox, yetki: ETIK },
-                    { href: '/audit/ethics/reports', ad: 'Etik Raporları', simge: FileBarChart, yetki: ['ETHICS:VIEW_ALL'] },
-                    { href: '/audit/ethics/submit', ad: 'Bildirim Yap', simge: Send },
+                    { href: '/audit/ethics', ad: 'Gelen Bildirimler', simge: Inbox, aciklama: 'Etik bildirimler ve inceleme durumları', yetki: ETIK },
+                    { href: '/audit/ethics/reports', ad: 'Etik Raporları', simge: FileBarChart, aciklama: 'Bildirimlerin durumu, önceliği ve konusu', yetki: ['ETHICS:VIEW_ALL'] },
+                    { href: '/ethics', ad: 'Bildirim Yap', simge: Send, aciklama: 'Etik ihlal bildirim formu' },
                 ],
             },
         ],
@@ -99,49 +125,62 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     control: {
         ad: 'İç Kontrol',
         yetki: ['CONTROL:VIEW'],
-        digerSayfalar: { '/control/knowledge-base': BILGI_BANKASI, '/control/logs': ['CONTROL:LOG_VIEW'], '/control/trash': ['CONTROL:DELETE'] },
+        digerSayfalar: {
+            '/control/knowledge-base': bilgiBankasi('Mevzuat, kontrol rehberleri, prosedürler ve şablonlar'),
+            '/control/logs': islemKayitlari('CONTROL:LOG_VIEW'),
+            '/control/trash': geriDonusum('CONTROL:DELETE'),
+            '/control/notifications': bildirimler(),
+            ...ekipSayfalari('/control/staff', '/control/skills', '/control/training'),
+        },
         menu: [
-            ortak('control', [
-                { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
-                { href: '/control/staff', ad: 'İç Kontrol Ekibi', simge: Users, altYollar: ['/control/skills', '/control/training'] },
+            ortak('control', 'Kontroller, testler ve açık eksiklikler', 'Görevleriniz, testleriniz, izinleriniz ve özgeçmişiniz', [
+                { href: '/control/executive', ad: 'Yönetici Paneli', simge: Target, aciklama: 'Kontrol etkinliği, eksiklikler ve ekip durumu', yetki: ['CONTROL:DEFICIENCY_DECIDE'] },
+                { href: '/control/staff', ad: 'İç Kontrol Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri', altYollar: ['/control/skills', '/control/training'] },
             ]),
             {
                 ad: 'Kontrol İşlemleri',
                 ogeler: [
-                    { href: '/control/inventory', ad: 'Süreç ve Kontrol Envanteri', simge: Layers },
-                    { href: '/control/rcsa', ad: 'Birim Öz Değerlendirmeleri', simge: FileCheck },
-                    { href: '/control/testing', ad: 'Kontrol Testleri', simge: ClipboardCheck },
+                    { href: '/control/inventory', ad: 'Süreç ve Kontrol Envanteri', simge: Layers, aciklama: 'Süreçler, riskler ve kontroller' },
+                    { href: '/control/rcsa', ad: 'Birim Öz Değerlendirmeleri', simge: FileCheck, aciklama: 'Birimlerin kendi risk ve kontrollerini değerlendirmesi' },
+                    { href: '/control/testing', ad: 'Kontrol Testleri', simge: ClipboardCheck, aciklama: 'Kontrollerin tasarım ve işleyiş testleri' },
                 ],
             },
             {
                 ad: 'Eksiklik ve Aksiyonlar',
                 ogeler: [
-                    { href: '/control/deficiencies', ad: 'Eksiklik Takibi', simge: AlertOctagon },
-                    { href: '/control/conciliation', ad: 'Tebliğ ve Mutabakat', simge: FileSignature },
+                    { href: '/control/deficiencies', ad: 'Eksiklik Takibi', simge: AlertOctagon, aciklama: 'Testlerde görülen eksiklikler ve kapanışları' },
+                    { href: '/control/conciliation', ad: 'Tebliğ ve Mutabakat', simge: FileSignature, aciklama: 'Birimlerin yanıtları, itirazları ve verilen kararlar' },
                 ],
             },
-            { ad: 'Raporlama', ogeler: [{ href: '/control/reports', ad: 'Raporlar', simge: FileBarChart }] },
+            { ad: 'Raporlama', ogeler: [{ href: '/control/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'İç Kontrolün dönem raporları' }] },
         ],
     },
     risk: {
         ad: 'Risk Yönetimi',
         yetki: ['RISK:VIEW'],
-        digerSayfalar: { '/risk/knowledge-base': BILGI_BANKASI, '/risk/logs': ['RISK:LOG_VIEW'] },
+        digerSayfalar: {
+            '/risk/knowledge-base': bilgiBankasi('Mevzuat, limit politikaları, yöntem belgeleri ve şablonlar'),
+            '/risk/logs': islemKayitlari('RISK:LOG_VIEW'),
+            '/risk/notifications': bildirimler(),
+            '/risk/alerts/[id]': { ad: 'Uyarı Detayı', simge: AlertTriangle, aciklama: 'Limit aşımı, birimin yanıtı ve aksiyonlar' },
+        },
         menu: [
-            ortak('risk', [{ href: '/risk/staff', ad: 'Risk Ekibi', simge: Users }]),
+            ortak('risk', 'Risk göstergeleri, limitler ve açık uyarılar', 'Uyarılarınız, aksiyonlarınız, izinleriniz ve özgeçmişiniz', [
+                { href: '/risk/staff', ad: 'Risk Ekibi', simge: Users, aciklama: 'Ekip üyeleri, izinleri ve özlük bilgileri' },
+            ]),
             {
                 ad: 'Risk İzleme',
                 ogeler: [
-                    { href: '/risk/liquidity', ad: 'Likidite ve Öz Kaynak', simge: Landmark },
-                    { href: '/risk/contracts', ad: 'Sözleşme Portföyü', simge: FileText },
-                    { href: '/risk/scenarios', ad: 'Senaryo Analizi', simge: Activity },
+                    { href: '/risk/liquidity', ad: 'Likidite ve Öz Kaynak', simge: Landmark, aciklama: 'Likidite pozisyonları, ortalamalar ve bilançolar' },
+                    { href: '/risk/contracts', ad: 'Sözleşme Portföyü', simge: FileText, aciklama: 'Tasarruf finansman sözleşmeleri ve ödeme durumları' },
+                    { href: '/risk/scenarios', ad: 'Senaryo Analizi', simge: Activity, aciklama: 'Göstergelerin farklı varsayımlarla alacağı değerler' },
                 ],
             },
             {
                 ad: 'Uyarı ve Aksiyonlar',
                 ogeler: [
-                    { href: '/risk/alerts', ad: 'Limit Aşımları ve Uyarılar', simge: AlertTriangle },
-                    { href: '/risk/actions', ad: 'Aksiyon Takibi', simge: CheckSquare },
+                    { href: '/risk/alerts', ad: 'Limit Aşımları ve Uyarılar', simge: AlertTriangle, aciklama: 'Limit aşımları ve birimlerin yanıtları' },
+                    { href: '/risk/actions', ad: 'Aksiyon Takibi', simge: CheckSquare, aciklama: 'Birimlerin aksiyonları, terminleri ve belgeleri' },
                 ],
             },
         ],
@@ -149,33 +188,32 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     sanction: {
         ad: 'MASAK Uyum',
         yetki: ['SANCTION:VIEW'],
-        digerSayfalar: { '/sanction/logs': ['SANCTION:LOG_VIEW'] },
+        digerSayfalar: {
+            '/sanction/logs': islemKayitlari('SANCTION:LOG_VIEW'),
+            '/sanction/notifications': bildirimler(),
+            '/sanction/lists/masak': { ad: 'MASAK Listesi', simge: ShieldAlert, aciklama: 'Malvarlığı dondurulan kişi ve kuruluşlar' },
+            '/sanction/lists/un': { ad: 'BM Güvenlik Konseyi Listesi', simge: Globe, aciklama: 'Birleşmiş Milletler Güvenlik Konseyi yaptırım listesi' },
+            '/sanction/lists/eu': { ad: 'Avrupa Birliği Listesi', simge: Globe, aciklama: 'Avrupa Birliği yaptırım listesi' },
+            '/sanction/lists/ofac': { ad: 'OFAC Listesi', simge: Globe, aciklama: 'ABD Hazine Bakanlığı yaptırım listesi' },
+            '/sanction/lists/custom': { ad: 'Kurum İçi Liste', simge: Shield, aciklama: 'Kurumun izlediği ya da çalışmadığı kişi ve kuruluşlar' },
+        },
         menu: [
-            ortak('sanction'),
+            ortak('sanction', 'Eşleşmeler, bekleyen kayıtlar ve listelerin durumu', 'Görevleriniz, izinleriniz, eğitimleriniz ve özgeçmişiniz'),
             {
                 ad: 'Tarama İşlemleri',
                 ogeler: [
-                    { href: '/sanction/scan', ad: 'Müşteri Tarama', simge: Search },
-                    { href: '/sanction/results', ad: 'Tarama Sonuçları', simge: AlertTriangle },
-                    { href: '/sanction/edd', ad: 'Müşteri İncelemeleri', simge: FileSearch },
-                    { href: '/sanction/history', ad: 'Tarama Geçmişi', simge: Clock },
-                ],
-            },
-            {
-                ad: 'Yaptırım Listeleri',
-                ogeler: [
-                    { href: '/sanction/lists/masak', ad: 'MASAK Listeleri', simge: ShieldAlert },
-                    { href: '/sanction/lists/un', ad: 'BM Güvenlik Konseyi', simge: Globe },
-                    { href: '/sanction/lists/eu', ad: 'Avrupa Birliği Listesi', simge: Globe },
-                    { href: '/sanction/lists/ofac', ad: 'OFAC Listesi', simge: Globe },
-                    { href: '/sanction/lists/custom', ad: 'Kurum İçi Liste', simge: Shield },
+                    { href: '/sanction/scan', ad: 'Müşteri Tarama', simge: Search, aciklama: 'Kişi ve kuruluşların listelerde sorgulanması' },
+                    { href: '/sanction/results', ad: 'Tarama Sonuçları', simge: AlertTriangle, aciklama: 'Eşleşmeler, şüpheli işlemler ve muafiyetler' },
+                    { href: '/sanction/edd', ad: 'Müşteri İncelemeleri', simge: FileSearch, aciklama: 'Yüksek riskli müşterilerin incelemeleri' },
+                    { href: '/sanction/lists', ad: 'Yaptırım Listeleri', simge: ListChecks, aciklama: 'Taramada kullanılan listeler ve kayıt sayıları' },
+                    { href: '/sanction/history', ad: 'Tarama Geçmişi', simge: Clock, aciklama: 'Yapılan tekil ve toplu sorgular' },
                 ],
             },
             {
                 ad: 'Raporlama ve Ayarlar',
                 ogeler: [
-                    { href: '/sanction/reports', ad: 'Raporlar', simge: FileBarChart },
-                    { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal, yetki: ['SANCTION:PARAM_EDIT'] },
+                    { href: '/sanction/reports', ad: 'Raporlar', simge: FileBarChart, aciklama: 'Bildirim belgeleri ve dönem raporları' },
+                    { href: '/sanction/settings', ad: 'Tarama Ayarları', simge: SlidersHorizontal, aciklama: 'Ad benzerliği eşikleri ve tarama sıklığı', yetki: ['SANCTION:PARAM_EDIT'] },
                 ],
             },
         ],
@@ -183,21 +221,21 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     settings: {
         ad: 'Ayarlar',
         yetki: ['ADMIN:PARAM_EDIT'],
-        digerSayfalar: { '/settings/logs': ['ADMIN:LOG_VIEW'] },
+        digerSayfalar: { '/settings/logs': islemKayitlari('ADMIN:LOG_VIEW') },
         menu: [
             {
                 ad: 'Kurum',
                 ogeler: [
-                    { href: '/settings/organization', ad: 'Organizasyon Yapısı', simge: Network, yetki: ['ADMIN:ORG_MANAGE'] },
-                    { href: '/settings/titles', ad: 'Kadro ve Ünvanlar', simge: Briefcase, yetki: ['ADMIN:ORG_MANAGE'] },
-                    { href: '/settings/governance', ad: 'Kurum Parametreleri', simge: Building2, yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
-                    { href: '/settings/holidays', ad: 'Resmî Tatiller', simge: CalendarDays, yetki: ['ADMIN:PARAM_EDIT'] },
+                    { href: '/settings/organization', ad: 'Organizasyon Yapısı', simge: Network, aciklama: 'Kurumun müdürlük, birim, servis ve şubeleri', yetki: ['ADMIN:ORG_MANAGE'] },
+                    { href: '/settings/titles', ad: 'Kadro ve Ünvanlar', simge: Briefcase, aciklama: 'Modüllerin ünvan listesi ve sırası', yetki: ['ADMIN:ORG_MANAGE'] },
+                    { href: '/settings/governance', ad: 'Kurum Parametreleri', simge: Building2, aciklama: 'Kurum bilgileri, onay kuralları ve bulgu süreleri', yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
+                    { href: '/settings/holidays', ad: 'Resmî Tatiller', simge: CalendarDays, aciklama: 'Süre hesaplarında iş günü sayılmayan günler', yetki: ['ADMIN:PARAM_EDIT'] },
                 ],
             },
             {
                 ad: 'Erişim',
                 ogeler: [
-                    { href: '/settings', ad: 'Roller ve Yetkiler', simge: Shield, yetki: ['ADMIN:ROLE_MANAGE', 'ADMIN:USER_MANAGE'] },
+                    { href: '/settings', ad: 'Roller ve Yetkiler', simge: Shield, aciklama: 'Roller, yetkileri ve kullanıcıları', yetki: ['ADMIN:ROLE_MANAGE', 'ADMIN:USER_MANAGE'] },
                 ],
             },
         ],
@@ -205,38 +243,42 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     portal: {
         ad: 'Birim Portalı',
         yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'],
+        digerSayfalar: { '/portal/[kaynak]/[id]': { ad: 'Kayıt Detayı', simge: Inbox, aciklama: 'Tespit, yanıtınız, aksiyonlar ve belgeler' } },
         menu: [{
             ad: 'Birim Portalı',
             ogeler: [
-                { href: '/portal', ad: 'Birime İletilenler', simge: Inbox, altYollar: ['/portal/TEFTIS', '/portal/KONTROL', '/portal/RISK'] },
-                { href: '/portal/audits', ad: 'Birim Denetimleri', simge: ClipboardCheck, yetki: ['AUDIT:UNIT_RESPOND'] },
-                { href: '/portal/profile', ad: 'Çalışma Alanım', simge: UserCircle },
+                { href: '/portal', ad: 'Birime İletilenler', simge: Inbox, aciklama: 'Biriminize iletilen bulgu, eksiklik ve risk uyarıları', altYollar: ['/portal/TEFTIS', '/portal/KONTROL', '/portal/RISK'] },
+                { href: '/portal/audits', ad: 'Birim Denetimleri', simge: ClipboardCheck, aciklama: 'Biriminizde yapılan denetimler', yetki: ['AUDIT:UNIT_RESPOND'] },
+                { href: '/portal/profile', ad: 'Çalışma Alanım', simge: UserCircle, aciklama: 'Görevleriniz, izinleriniz ve özgeçmişiniz' },
             ],
         }],
     },
 };
 
-/** Aynı konunun ayrı sayfalara bölünmüş sekmeleri */
+/** Yolun sayfa tanımı. Kayıt sayfası, köşeli ayraçlı bölüme gelen her değerle eşleşir. */
+export function sayfaBul(yol: string): SayfaTanimi | undefined {
+    const pathname = yol.split(/[?#]/)[0];
+    const { menu, digerSayfalar } = MODULLER[modulBul(pathname)];
+    const parcalar = pathname.split('/');
+    return menu.flatMap(g => g.ogeler).find(o => o.href === pathname) ?? digerSayfalar[pathname] ?? Object.entries(digerSayfalar).find(([desen]) => {
+        const d = desen.split('/');
+        return desen.includes('[') && d.length === parcalar.length && d.every((p, i) => p.startsWith('[') || p === parcalar[i]);
+    })?.[1];
+}
+
+/** Aynı konunun ayrı sayfalara bölünmüş sekmeleri. Sekme sayfanın adını taşır; ilk sayfa konunun adını taşıdığı için onun sekmesine ayrı ad verilir. */
+const sekmeler = (ilkAd: string, ...yollar: string[]) => yollar.map((id, i) => {
+    const sayfa = sayfaBul(id)!;
+    return { id, label: i === 0 ? ilkAd : sayfa.ad, icon: sayfa.simge };
+});
+const ekipSekmeleri = (kok: string, yetkinlik: string, egitim: string) =>
+    sekmeler('Kadro ve Özlük', kok, `${kok}/calendar`, `${kok}/timesheet`, yetkinlik, egitim, `${kok}/independence`);
 export const SAYFA_SEKMELERI = {
-    bulgular: [
-        { id: '/audit/findings', label: 'Tüm Bulgular', icon: List },
-        { id: '/audit/conciliation', label: 'Tebliğ ve Mutabakat', icon: FileSignature },
-        { id: '/audit/follow-up', label: 'Aksiyon Takibi', icon: Clock },
-    ],
+    bulgular: sekmeler('Tüm Bulgular', '/audit/findings', '/audit/conciliation', '/audit/follow-up'),
     denetimEkibi: ekipSekmeleri('/audit/staff', '/audit/staff/skills', '/audit/staff/cpe'),
     kontrolEkibi: ekipSekmeleri('/control/staff', '/control/skills', '/control/training'),
+    yaptirimListeleri: sekmeler('Tüm Listeler', '/sanction/lists', ...['masak', 'un', 'eu', 'ofac', 'custom'].map(l => `/sanction/lists/${l}`)),
 };
-
-function ekipSekmeleri(kok: string, yetkinlik: string, egitim: string) {
-    return [
-        { id: kok, label: 'Kadro ve Özlük', icon: Users },
-        { id: `${kok}/calendar`, label: 'Ekip Takvimi', icon: Calendar },
-        { id: `${kok}/timesheet`, label: 'Efor ve Zaman İzleme', icon: Clock },
-        { id: yetkinlik, label: 'Yetkinlik Matrisi', icon: Shield },
-        { id: egitim, label: 'Mesleki Eğitim', icon: Award },
-        { id: `${kok}/independence`, label: 'Bağımsızlık Beyanları', icon: ShieldCheck },
-    ];
-}
 
 export function modulBul(pathname: string): ModulKodu {
     const kok = pathname.split('/')[1];
@@ -258,10 +300,10 @@ const eslesir = (yol: string, pathname: string) => pathname === yol || (yol.last
 
 /** Sayfayı açmak için gereken yetkiler: menüdeki ya da diğer sayfalardaki en uzun eşleşme, yoksa modülün yetkisi. */
 export function sayfaYetkisi(modul: ModulKodu, pathname: string): YetkiKodu[] {
-    const { yetki, menu, digerSayfalar = {} } = MODULLER[modul];
+    const { yetki, menu, digerSayfalar } = MODULLER[modul];
     const tanimlar: [string, YetkiKodu[]][] = [
         ...menu.flatMap(g => g.ogeler).flatMap(o => [o.href, ...(o.altYollar ?? [])].map((yol): [string, YetkiKodu[]] => [yol, o.yetki ?? yetki])),
-        ...Object.entries(digerSayfalar),
+        ...Object.entries(digerSayfalar).flatMap(([yol, s]): [string, YetkiKodu[]][] => (s.yetki ? [[yol, s.yetki]] : [])),
     ];
     return tanimlar.filter(([yol]) => eslesir(yol, pathname)).sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? yetki;
 }

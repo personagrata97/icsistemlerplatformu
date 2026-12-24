@@ -1,6 +1,5 @@
 'use client';
 import UnitBadge from '@/components/ui/UnitBadge';
-import PageHeader from '@/components/ui/PageHeader';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import PageTabs from '@/components/shared/PageTabs';
@@ -56,7 +55,6 @@ function ControlStaffTimesheetPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Zaman Çizelgesi (Timesheet)" subtitle="Testlerde ve diğer işlerde çalışılan süreler" />
             <PageTabs sekmeler="kontrolEkibi" />
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

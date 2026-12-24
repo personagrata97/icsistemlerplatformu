@@ -18,7 +18,6 @@ import {
     CheckCircle2,
     AlertTriangle,
 } from 'lucide-react';
-import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -251,7 +250,6 @@ function KurumParametreleri() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Kurum Parametreleri" subtitle="Kurum bilgileri, onay kuralları, bulgu süreleri ve rapor düzeni" />
             {/* Top Status & Publish Bar */}
             <SectionCard
                 title={`Yürürlükteki Sürüm: ${activeVersion?.versionNumber || 1}`}

@@ -8,13 +8,11 @@ import FindingDetailModal from '@/components/modals/FindingDetailModal';
 import PageTabs from '@/components/shared/PageTabs';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Pagination from '@/components/ui/Pagination';
 import StatCard from '@/components/ui/StatCard';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { useAuditTitle } from '@/context/AuditTitleContext';
 import { auditApi, Audit, Finding } from '@/lib/audit-api';
 import { formatDate } from '@/lib/audit-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -27,7 +25,6 @@ const bulguYili = (f: any) => String(new Date(f.created_at).getFullYear());
 function FindingsPageInner() {
     const { user, yetkili } = useAuth();
     const { showToast } = useToast();
-    const { refreshTrashCount } = useAuditTitle();
     const [findings, setFindings] = useState<Finding[]>([]);
     const [audits, setAudits] = useState<Audit[]>([]);
     const [loading, setLoading] = useState(true);
@@ -114,7 +111,6 @@ function FindingsPageInner() {
 
     const yenile = async () => {
         await loadData(false);
-        refreshTrashCount();
     };
 
     // Kartlardaki sayılar risk ve durum süzgecinden önceki kayıtlardandır
@@ -205,7 +201,6 @@ function FindingsPageInner() {
     return (
         <>
             {/* Page Header */}
-            <PageHeader title="Bulgular ve Aksiyonlar" subtitle="Tespitten kapanışa kadar bütün bulguların takibi" />
             <PageTabs sekmeler="bulgular" />
 
             {/* Stats Dashboard */}

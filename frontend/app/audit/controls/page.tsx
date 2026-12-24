@@ -2,7 +2,6 @@
 
 
 import React, { useState, useEffect } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import PageToolbar from '@/components/ui/PageToolbar';
 import EmptyState from '@/components/ui/EmptyState';
@@ -65,11 +64,6 @@ function ControlsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader 
-                title="Kontrol Kütüphanesi" 
-                subtitle="Kontroller, sorumluları ve son test sonuçları" 
-            />
-
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard
                     title="Toplam Kontrol"

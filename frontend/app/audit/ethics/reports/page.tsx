@@ -8,17 +8,14 @@ import { useToast } from '@/components/Toast';
 import CodeBadge from '@/components/ui/CodeBadge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
-import { useAuditTitle } from '@/context/AuditTitleContext';
 import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
 import { useRouter } from 'next/navigation';
 import DataTable from '@/components/ui/DataTable';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function EthicsReportsPageContent() {
-    const { setTitle, setSubtitle } = useAuditTitle();
     const router = useRouter();
     const { showToast } = useToast();
     const [stats, setStats] = useState<any>(null);
@@ -30,8 +27,6 @@ function EthicsReportsPageContent() {
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
     useEffect(() => {
-        setTitle('Etik Raporları');
-        setSubtitle('Etik bildirim istatistikleri ve vaka analizleri');
         loadData();
     }, []);
 
@@ -73,11 +68,6 @@ function EthicsReportsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader
-                title="Etik Raporları"
-                subtitle="Bildirimlerin durumu, önceliği ve konusu"
-            />
-
             {/* Stat Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard

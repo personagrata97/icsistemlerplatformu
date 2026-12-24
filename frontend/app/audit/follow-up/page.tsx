@@ -6,7 +6,6 @@ import AksiyonTakibi from '@/components/shared/aksiyon/AksiyonTakibi';
 import PageTabs from '@/components/shared/PageTabs';
 import CodeBadge from '@/components/ui/CodeBadge';
 import LoadingState from '@/components/ui/LoadingState';
-import PageHeader from '@/components/ui/PageHeader';
 import { auditApi } from '@/lib/audit-api';
 import { SONUCLANMIS } from '@/lib/finding-status';
 
@@ -19,7 +18,6 @@ const KURALLAR: AksiyonKurallari = {
 export default function FollowUpPage() {
     return (
         <div className="space-y-6">
-            <PageHeader title="Aksiyon Takibi" subtitle="Birimlerin bulgular için bildirdiği aksiyonlar, terminleri ve belgeleri" />
             <PageTabs sekmeler="bulgular" />
             <Suspense fallback={<LoadingState message="Aksiyonlar yükleniyor..." />}>
                 <AksiyonTakibi

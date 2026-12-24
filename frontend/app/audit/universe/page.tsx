@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building, Users, MapPin, Plus, ChevronDown, ChevronRight, Download, AlertTriangle, CheckCircle, Shield, TrendingUp, Calendar, FileText, Briefcase, Scale, Activity, Upload, Table, LayoutGrid, GitBranch, Maximize } from 'lucide-react';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import PageHeader from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import LoadingState from '@/components/ui/LoadingState';
 import Tooltip from '@/components/ui/Tooltip';
@@ -809,10 +808,6 @@ function AuditUniversePageContent() {
     return (
         <div className="space-y-6">
             {/* Sayfa Başlığı */}
-            <PageHeader
-                title="Denetim Evreni"
-                subtitle="Denetlenebilir birimler, süreçler ve riskleri"
-            />
 
             {/* Görünüm Modu Seçimi */}
             <div className="flex justify-start mb-6 -mt-2">

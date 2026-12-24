@@ -3,14 +3,12 @@
 import React, { Suspense } from 'react';
 import AksiyonTakibi from '@/components/shared/aksiyon/AksiyonTakibi';
 import LoadingState from '@/components/ui/LoadingState';
-import PageHeader from '@/components/ui/PageHeader';
 import { riskApi } from '@/lib/risk-api';
 import { RISK_AKSIYON_KURALLARI, uyariKaydi } from '@/lib/risk-uyari-kurallari';
 
 export default function RiskActionsPage() {
     return (
         <div className="space-y-6">
-            <PageHeader title="Aksiyon Takibi" subtitle="Risk uyarıları için birimlerin aksiyonları, terminleri ve belgeleri" />
             <Suspense fallback={<LoadingState message="Aksiyonlar yükleniyor..." />}>
                 <AksiyonTakibi
                     oku={riskApi.getAlertActions}

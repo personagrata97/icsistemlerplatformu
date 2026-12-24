@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { LucideIcon, FileText } from 'lucide-react';
-import PageHeader from '@/components/ui/PageHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
@@ -28,19 +27,13 @@ export interface KnowledgeBaseTab {
 }
 
 interface ModuleKnowledgeBaseProps {
-    title: string;
-    subtitle: string;
     tabs: KnowledgeBaseTab[];
     defaultTab?: string;
-    onHeaderSync?: (title: string, subtitle: string) => void;
 }
 
 export default function ModuleKnowledgeBase({
-    title,
-    subtitle,
     tabs,
     defaultTab,
-    onHeaderSync,
 }: ModuleKnowledgeBaseProps) {
     const { showToast } = useToast();
     const { yetkili } = useAuth();
@@ -64,10 +57,6 @@ export default function ModuleKnowledgeBase({
     const [pendingDocTitle, setPendingDocTitle] = useState('');
 
     const canManageDocs = yetkili('DOCUMENT:MANAGE');
-
-    useEffect(() => {
-        onHeaderSync?.(title, subtitle);
-    }, [title, subtitle, onHeaderSync]);
 
     useEffect(() => {
         loadDocuments();
@@ -214,8 +203,6 @@ export default function ModuleKnowledgeBase({
 
     return (
         <div className="space-y-6">
-            <PageHeader title={title} subtitle={subtitle} />
-
             <div className="mb-2">
                 <SegmentedTabs
                     tabs={tabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon }))}

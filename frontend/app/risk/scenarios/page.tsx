@@ -9,7 +9,6 @@ import DataTable, { type Column } from '@/components/ui/DataTable';
 import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import PercentInput from '@/components/ui/PercentInput';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -87,8 +86,6 @@ export default function SenaryoSayfasi() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Senaryo Analizi" subtitle="Göstergelerin farklı varsayımlar altında alacağı değerler" />
-
             <PageToolbar onRefresh={oku}
                 searchPlaceholder="Gösterge ara..." searchValue={arama} onSearchChange={setArama}
                 showAddButton addButtonText="Yeni Senaryo" addYetki="RISK:LIMIT_EDIT" onAddClick={() => setDuzenlenen('yeni')}

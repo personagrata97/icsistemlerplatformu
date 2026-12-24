@@ -1,5 +1,4 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -62,7 +61,6 @@ function SanctionHistoryPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Tarama Geçmişi" subtitle="Yapılan tekil ve toplu sorgular" />
             <PageToolbar
                 searchPlaceholder="Tetikleyici veya çalıştıran kullanıcı ara..."
                 searchValue={searchTerm}

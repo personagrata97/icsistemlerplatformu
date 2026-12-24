@@ -7,7 +7,6 @@ import StatCard from '@/components/ui/StatCard';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
-import PageHeader from '@/components/ui/PageHeader';
 import ReportGenerationModal from '@/components/audit/ReportGenerationModal';
 import DataTable from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
@@ -139,11 +138,6 @@ function ReportsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader
-                title="Raporlar"
-                subtitle="Hazırlanan raporlar"
-            />
-
             {/* Stats Cards - Dashboard Style */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-2">
                 <StatCard

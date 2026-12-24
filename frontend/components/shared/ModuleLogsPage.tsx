@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle, Clock, Database, ShieldAlert, ShieldCheck } from 'lucide-react';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -129,8 +128,6 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
     const ozet = veri.summary;
     return (
         <div className="space-y-6">
-            <PageHeader title="İşlem Kayıtları" subtitle="Kimin, ne zaman, hangi kayıtta ne yaptığı" />
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="Toplam Kayıt" value={ozet.total.toLocaleString('tr-TR')} icon={Database} active={!critical && !from && !to} onClick={() => { setCritical(false); setFrom(''); setTo(''); setPage(1); }} />
                 <StatCard title="Bugünkü İşlem" value={ozet.today.toLocaleString('tr-TR')} icon={Clock} active={bugunSecili} onClick={bugunuSec} />

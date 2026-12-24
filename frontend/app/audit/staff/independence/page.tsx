@@ -3,7 +3,6 @@
 
 import React, { useState, useEffect } from 'react';
 import PageTabs from '@/components/shared/PageTabs';
-import PageHeader from '@/components/ui/PageHeader';
 import DateDisplay from '@/components/ui/DateDisplay';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -153,8 +152,6 @@ function IndependencePageContent() {
     return (
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
-            <PageHeader title="Bağımsızlık Beyanları" subtitle="Bağımsızlık ve çıkar çatışması beyanları" />
-            
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard 
                     title="İmzalanan Beyanlar" 

@@ -5,7 +5,6 @@ import { useState, useEffect } from 'react';
 import { Download, Briefcase, FolderOpen, PieChart, TrendingUp } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import LoadingState from '@/components/ui/LoadingState';
-import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import StatCard from '@/components/ui/StatCard';
 import { useRouter } from 'next/navigation';
@@ -197,10 +196,6 @@ function OfficialReportingPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader
-                title="Resmi Raporlama"
-                subtitle="Kurumlara ve üst yönetime sunulan raporlar"
-            />
             <PageToolbar
                 noSearch={true}
                 onRefresh={() => loadStats(false)}

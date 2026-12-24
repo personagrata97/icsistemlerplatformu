@@ -14,7 +14,7 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { useAuditTitle } from '@/context/AuditTitleContext';
+import { useKayitBasligi } from '@/context/PageTitleContext';
 import CreateFindingModal from '@/components/audit/CreateFindingModal';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
 import EmptyState from '@/components/ui/EmptyState';
@@ -86,7 +86,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const searchParams = useSearchParams();
     const { showToast } = useToast();
     const { user, yetkili } = useAuth();
-    const { setTitle, setSubtitle } = useAuditTitle();
     const id = params.id as string;
 
     const gozetimYetkisi = yetkili('AUDIT:FINDING_SUPERVISE');
@@ -119,6 +118,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
     // Data States - FROM API
     const [auditData, setAuditData] = useState<any>(null);
+    useKayitBasligi(auditData?.code, auditData?.title);
     const [findings, setFindings] = useState<Finding[]>([]);
     const [ekip, setEkip] = useState<EkipUyesi[]>([]);
     const [okunamadi, setOkunamadi] = useState('');
@@ -185,8 +185,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     code: resolvedCode,
                     progress: audit.progress || 0,
                 });
-                setTitle(audit.title || 'Denetim Detayı');
-                setSubtitle(`${resolvedCode}${audit.type ? ` • ${audit.type}` : ''}`);
 
                 if (audit.plannedStartDate && audit.plannedEndDate) takvimApi.isGunu(audit.plannedStartDate, audit.plannedEndDate).then(setDuration).catch(() => setDuration(0));
                 if (audit.actualStartDate) {
@@ -433,7 +431,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     if (loading) return <LoadingState />;
     if (!auditData) return (
         <div className="space-y-6">
-            <BackButton href={backUrl} label="Denetimlere Dön" />
+            <BackButton href={backUrl} />
             <EmptyState icon={AlertCircle} title="Denetim açılamadı" description={okunamadi || 'Denetim bulunamadı ya da silindi.'} />
         </div>
     );

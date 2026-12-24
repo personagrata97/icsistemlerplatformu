@@ -14,7 +14,6 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import TableActions from '@/components/ui/TableActions';
-import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import EmptyState from '@/components/ui/EmptyState';
 import { formatDate, getPhotoUrl } from '@/lib/audit-utils';
@@ -211,8 +210,6 @@ function CpePageContent() {
     return (
         <div className="space-y-6">
             <PageTabs sekmeler="denetimEkibi" />
-            <PageHeader title="Mesleki Eğitim" />
-
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard

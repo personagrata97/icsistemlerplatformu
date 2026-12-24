@@ -11,7 +11,6 @@ import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable, { Column } from '@/components/ui/DataTable';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
@@ -147,8 +146,6 @@ function SamplingPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Örnekleme" subtitle="Örneklem seçimi, test sonuçları ve değerlendirme" />
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard title="Toplam Örneklem" value={ozet.total} icon={<Layers size={20} />} active={!durum.length && !kanaat.length} onClick={() => filtrele({ durum: [], kanaat: [] })} />
                 <StatCard title="Sonuç Bekleyen" value={ozet.selected} tone="warning" icon={<Target size={20} />} active={durum.includes('Seçildi')} onClick={() => filtrele({ durum: ['Seçildi'], kanaat: [] })} />

@@ -1,8 +1,8 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
+import PageTabs from '@/components/shared/PageTabs';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Pagination from '@/components/ui/Pagination';
@@ -92,7 +92,7 @@ function CustomListPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Kurum İçi Liste" subtitle="Kurumun kendi izleme ve yasaklı listesi" />
+            <PageTabs sekmeler="yaptirimListeleri" />
             <PageToolbar
                 searchPlaceholder="Kişi/kurum adı veya TCKN/VKN ile ara..."
                 searchValue={searchTerm}

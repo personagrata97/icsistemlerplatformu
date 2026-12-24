@@ -14,7 +14,6 @@ import {
     Building2,
     BadgeCheck,
 } from 'lucide-react';
-import PageHeader from '@/components/ui/PageHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
@@ -33,14 +32,6 @@ import { ProfileLeavesTab, ProfileTrainingTab } from './ProfileLeavesAndTraining
 import { ProfileTimesheetTab } from './ProfileTimesheetTab';
 import { ProfileCvSecurityTab } from './ProfileCvSecurityTab';
 import useUrlTab from '@/hooks/useUrlTab';
-
-const MODULE_SUBTITLES: Record<ProfileModuleKey, string> = {
-    audit: 'Görevler, bulgu takipleri, efor, izin ve özgeçmiş yönetimi',
-    control: 'Kontrol görevleri, testler, eksiklik takibi, izin ve özgeçmiş yönetimi',
-    risk: 'Risk uyarıları, aksiyon takibi, izin ve özgeçmiş yönetimi',
-    sanction: 'Eşleşme incelemeleri, EDD dosyaları, izin ve özgeçmiş yönetimi',
-    portal: 'Birim aksiyonları, izin talepleri ve kişisel profil yönetimi',
-};
 
 const MODULE_TRACKING_LABELS: Record<ProfileModuleKey, string> = {
     audit: 'Bulgularım',
@@ -77,7 +68,6 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
     if (loading && !workspace) {
         return (
             <div className="space-y-5">
-                <PageHeader title="Çalışma Alanım" subtitle={MODULE_SUBTITLES[module]} />
                 <LoadingState message="Veriler yükleniyor..." />
             </div>
         );
@@ -86,7 +76,6 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
     if (!workspace) {
         return (
             <div className="p-6">
-                <PageHeader title="Çalışma Alanım" subtitle={MODULE_SUBTITLES[module]} />
                 <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
                     <p className="text-sm text-slate-500 mb-4">Kişisel çalışma alanı verileri şu an yüklenemedi.</p>
                     <Button type="button" variant="primary" onClick={() => loadWorkspace(true)}>
@@ -130,11 +119,6 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
 
     return (
         <div className="space-y-5 pb-10">
-            <PageHeader
-                title="Çalışma Alanım"
-                subtitle={MODULE_SUBTITLES[module]}
-            />
-
             {/* Kişisel Kimlik & Kıdem Şeridi */}
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="flex items-center gap-4 min-w-0">

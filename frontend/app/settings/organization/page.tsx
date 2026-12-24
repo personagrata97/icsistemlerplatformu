@@ -1,5 +1,4 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 
 
 import { useState, useEffect } from 'react';
@@ -281,24 +280,12 @@ function OrganizationSettingsPageContent() {
 
     return (
         <div className="space-y-6">
-            <PageHeader
-                title="Organizasyon Yapısı"
-                subtitle="Kurumun müdürlük, birim, servis ve şubeleri"
-                icon={<Settings className="w-6 h-6 text-primary" />}
-                actions={
-                    <div className="flex items-center gap-3">
-                        <Button onClick={handleCreateRoot} variant="primary" leftIcon={<Plus size={18} />}>
-                            Yeni Ana Birim
-                        </Button>
-                    </div>
-                }
-            />
-
             <SectionCard
                 title="Birimler"
                 subtitle="Yetki devirleri, tebliğler ve kullanıcı atamaları bu yapıya göre çalışır."
                 icon={<Network size={16} />}
                 compact
+                actions={<Button onClick={handleCreateRoot} leftIcon={<Plus size={18} />}>Yeni Ana Birim</Button>}
             >
                 <div className="bg-slate-50/50 rounded-xl p-5 border border-slate-100">
                     {isLoading ? (

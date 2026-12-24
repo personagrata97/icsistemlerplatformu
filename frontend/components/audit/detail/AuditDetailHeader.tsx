@@ -19,7 +19,7 @@ export default function AuditDetailHeader({ denetim, backUrl, onExport }: AuditD
     return (
         <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3 min-w-0">
-                <BackButton href={backUrl} label="Denetimlere Dön" />
+                <BackButton href={backUrl} />
                 <StatusBadge value={denetim.status} size="sm" />
                 {denetim.isConfidential && <Badge variant="danger" size="sm">Gizli</Badge>}
                 <span className="text-sm text-slate-600">{[denetim.type, denetim.department].filter(Boolean).join(' · ')}</span>

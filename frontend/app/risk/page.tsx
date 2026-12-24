@@ -12,7 +12,6 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -106,8 +105,6 @@ export default function RiskPanosu() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title="Ana Panel" subtitle="Risk göstergelerinin son değerleri, limitleri ve açık uyarılar" />
-
             {eksikler.length > 0 && (
                 <Alert
                     variant="warning" title="Göstergelerin dayandığı veride eksik var" description={eksikler.join(' ')}

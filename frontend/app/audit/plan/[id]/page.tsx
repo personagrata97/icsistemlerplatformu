@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { AlertCircle, CalendarRange, ClipboardList, Download, FileUp, GitCompare, History, ListPlus, Plus } from 'lucide-react';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
+import { useKayitBasligi } from '@/context/PageTitleContext';
 import PlanaDenetimEkle from '@/components/audit/plan/PlanaDenetimEkle';
 import PlanFarklari from '@/components/audit/plan/PlanFarklari';
 import PlanIslemleri from '@/components/audit/plan/PlanIslemleri';
@@ -21,7 +22,6 @@ import { FileUpload } from '@/components/ui/FileUpload';
 import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import PageHeader from '@/components/ui/PageHeader';
 import ProgressBar from '@/components/ui/ProgressBar';
 import SectionCard from '@/components/ui/SectionCard';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
@@ -76,9 +76,10 @@ export default function PlanSayfasi() {
         }
     }, [id]);
     useEffect(() => { yukle(); }, [yukle]);
+    useKayitBasligi(plan?.title, plan && `Sürüm ${plan.versionNo}`);
 
     if (!plan) return hata
-        ? <div className="space-y-6"><BackButton href="/audit/plan" label="Planlara Dön" /><EmptyState icon={AlertCircle} title="Plan açılamadı" description={hata} /></div>
+        ? <div className="space-y-6"><BackButton href="/audit/plan" /><EmptyState icon={AlertCircle} title="Plan açılamadı" description={hata} /></div>
         : <LoadingState message="Yükleniyor..." />;
 
     const yap = async (is: () => Promise<unknown>, basarili: string, olmadi: string) => {
@@ -121,10 +122,9 @@ export default function PlanSayfasi() {
 
     return (
         <div className="space-y-6">
-            <PageHeader title={plan.title} subtitle={`${plan.kind} denetim planı · Sürüm ${plan.versionNo}`} />
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3 min-h-[40px]">
-                    <BackButton href="/audit/plan" label="Planlara Dön" />
+                    <BackButton href="/audit/plan" />
                     <StatusBadge value={plan.status} size="sm" />
                 </div>
                 <PlanIslemleri plan={plan} onDegisti={yukle} onDuzenle={() => setDuzenleAcik(true)} />

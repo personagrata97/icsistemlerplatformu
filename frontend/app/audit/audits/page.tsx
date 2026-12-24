@@ -7,7 +7,6 @@ import Badge from '@/components/ui/Badge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
-import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
@@ -92,7 +91,6 @@ export default function AuditsPage() {
 
     return (
         <>
-            <PageHeader title="Denetimler" subtitle="Planlanan, yürüyen ve tamamlanan denetimler" />
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 {kartlar.map(k => {
                     const secili = k.durum ? durumlar.length === 1 && durumlar[0] === k.durum : durumlar.length === 0;

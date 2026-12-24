@@ -1,48 +1,25 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
-export interface PageTitleContextType {
-    title: string;
-    setTitle: (title: string) => void;
-    subtitle?: string;
-    setSubtitle: (subtitle: string | undefined) => void;
-}
+/** Kayıt sayfasında üst çubuğa yazılan kayıt bilgisi. Sayfa adları lib/navigation.ts içindedir. */
+interface KayitBasligi { yol: string | null; metin: string }
+const KayitContext = createContext<{ kayit: string; yaz: (k: KayitBasligi) => void }>({ kayit: '', yaz: () => { } });
 
-const PageTitleContext = createContext<PageTitleContextType | undefined>(undefined);
-
-export function PageTitleProvider({
-    children,
-}: {
-    children: React.ReactNode;
-}) {
-    // Başlık, onu yazan sayfayla birlikte tutulur; başka sayfaya geçince eski başlık ekranda kalmaz.
+export function PageTitleProvider({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
-    const yol = useRef(pathname);
-    yol.current = pathname;
-    const [baslik, setBaslik] = useState<{ yol: string | null; metin: string }>({ yol: null, metin: '' });
-    const [altBaslik, setAltBaslik] = useState<{ yol: string | null; metin?: string }>({ yol: null });
-    const setTitle = useCallback((metin: string) => setBaslik({ yol: yol.current, metin }), []);
-    const setSubtitle = useCallback((metin: string | undefined) => setAltBaslik({ yol: yol.current, metin }), []);
-    const title = baslik.yol === pathname ? baslik.metin : '';
-    const subtitle = altBaslik.yol === pathname ? altBaslik.metin : undefined;
-
-    return (
-        <PageTitleContext.Provider value={{ title, setTitle, subtitle, setSubtitle }}>
-            {children}
-        </PageTitleContext.Provider>
-    );
+    const [deger, yaz] = useState<KayitBasligi>({ yol: null, metin: '' });
+    // Bilgi, yazıldığı sayfayla birlikte tutulur; başka sayfaya geçince ekranda kalmaz.
+    return <KayitContext.Provider value={{ kayit: deger.yol === pathname ? deger.metin : '', yaz }}>{children}</KayitContext.Provider>;
 }
 
-export function usePageTitle(): PageTitleContextType {
-    const context = useContext(PageTitleContext);
-    if (context === undefined) {
-        throw new Error('usePageTitle must be used within a PageTitleProvider');
-    }
-    return context;
-}
+export const useAcikKayit = () => useContext(KayitContext).kayit;
 
-export function useOptionalPageTitle(): PageTitleContextType | undefined {
-    return useContext(PageTitleContext);
+/** Üst çubukta sayfa adının altına açık kaydın numarasını ve adını yazar. */
+export function useKayitBasligi(...parcalar: (string | number | null | undefined)[]) {
+    const pathname = usePathname();
+    const { yaz } = useContext(KayitContext);
+    const metin = parcalar.filter(Boolean).join(' · ');
+    useEffect(() => { yaz({ yol: pathname, metin }); }, [pathname, metin, yaz]);
 }
