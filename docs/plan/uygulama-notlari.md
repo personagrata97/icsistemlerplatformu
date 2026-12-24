@@ -146,6 +146,14 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - **Sonraya kalan:** Programın PDF çıktısı, onay bekleyen adımların iş listesinde görünmesi (T-14).
 - **G-07 ara durumu:** Gövde kuralları (`common/alanlar.ts`) kuruldu. Henüz çevrilmemiş denetleyiciler `common/govde.spec.ts` içindeki `KALAN` listesindedir; liste boşalınca iş biter.
 
+## T-22: Denetim yazışmaları ve toplantıları (24.12.2026)
+
+- **Kapatılan açık:** Yazışma ve toplantı uçlarında denetim bazlı kontrol yoktu; teftişi görebilen herkes her denetimin yazışmasını okuyup değiştirebiliyordu. Artık denetimi göremeyen okuyamaz, görevli olmayan değiştiremez. Mükerrer toplantı uçları kaldırıldı.
+- **Çalışmayan ekran:** Yazışma ve toplantılar hiç listelenmiyor, toplantıyı düzenlemek yeni kayıt açıyordu. İletişim sekmesi `AuditIletisimTab` olarak yeniden yazıldı.
+- **PDF:** Resmî yazının PDF'i penceredeki metinden üretilir (`lib/audit-official-letters.ts`, `yaziPdfIndir`). Eskiden düzenlenen metin PDF'e yansımıyordu.
+- **Kurallar:** Gönderilen yazı değişmez ve silinmez. Gerçekleşen toplantı ileri tarihli olamaz, görüşülenler yazılmadan kaydedilemez.
+- **Yapılacak:** "Gönderildi" şu an yalnızca kayıt durumudur. Yazının birim portalında görünmesi ve e-postayla iletilmesi T-16 altyapısıyla yapılacak; o zamana kadar ekran yazıyı kendisi iletmez.
+
 ## Ekran kontrol listesi
 
 Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran bitmiş sayılmaz. Açık ve koyu temada, 1280, 1440, 1920 ve telefon genişliğinde bakılır.

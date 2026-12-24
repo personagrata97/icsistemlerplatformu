@@ -696,33 +696,6 @@ export class AuditController {
     }
 
     // ==========================================
-    // DENETİM TOPLANTILARI (AUDIT MEETINGS)
-    // ==========================================
-    @Get(':id/meetings')
-    @RequirePermissions('AUDIT:VIEW')
-    async getAuditMeetings(@Param('id') id: string) {
-        return this.auditService.getAuditMeetings(id);
-    }
-
-    @Post(':id/meetings')
-    @RequirePermissions('AUDIT:EDIT')
-    async createAuditMeeting(@Param('id') id: string, @Body() data: any, @Req() req: any) {
-        return this.auditService.createAuditMeeting(id, data, req.user);
-    }
-
-    @Put('meetings/:meetingId')
-    @RequirePermissions('AUDIT:EDIT')
-    async updateAuditMeeting(@Param('meetingId') meetingId: string, @Body() data: any, @Req() req: any) {
-        return this.auditService.updateAuditMeeting(meetingId, data, req.user);
-    }
-
-    @Delete('meetings/:meetingId')
-    @RequirePermissions('AUDIT:EDIT')
-    async deleteAuditMeeting(@Param('meetingId') meetingId: string, @Req() req: any) {
-        return this.auditService.deleteAuditMeeting(meetingId, req.user);
-    }
-
-    // ==========================================
     // FAST-TRACK PUBLIC COMPLIANCE PORTAL
     // ==========================================
 

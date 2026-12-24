@@ -1,64 +1,57 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Request } from '@nestjs/common';
-import { CommunicationService } from './communication.service';
+import { Body, Controller, Delete, Get, Param, Post, Put, Request } from '@nestjs/common';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { CommunicationService } from './communication.service';
+import { ToplantiDto, ToplantiGuncelleDto, YaziDto, YaziGuncelleDto } from './dto/iletisim.dto';
 
 @Controller('audit/:auditId')
 export class CommunicationController {
-    constructor(private readonly commService: CommunicationService) { }
+    constructor(private readonly servis: CommunicationService) { }
 
     @Get('communications')
     @RequirePermissions('AUDIT:VIEW')
-    getCommunications(@Param('auditId') auditId: string) {
-        return this.commService.getCommunications(auditId);
-    }
-
-    @Get('communications/:id')
-    @RequirePermissions('AUDIT:VIEW')
-    getCommunicationById(@Param('id') id: string) {
-        return this.commService.getCommunicationById(id);
+    yazilar(@Param('auditId') auditId: string, @Request() req: any) {
+        return this.servis.yazilar(auditId, req.user);
     }
 
     @Post('communications')
     @RequirePermissions('AUDIT:EDIT')
-    createCommunication(@Param('auditId') auditId: string, @Request() req, @Body() data: any) {
-        return this.commService.createCommunication(auditId, req.user?.id || req.user?.sub, data);
+    yaziEkle(@Param('auditId') auditId: string, @Body() dto: YaziDto, @Request() req: any) {
+        return this.servis.yaziEkle(auditId, dto, req.user);
     }
 
     @Put('communications/:id')
     @RequirePermissions('AUDIT:EDIT')
-    updateCommunication(@Param('id') id: string, @Request() req, @Body() data: any) {
-        return this.commService.updateCommunication(id, req.user?.id || req.user?.sub, data);
+    yaziGuncelle(@Param('auditId') auditId: string, @Param('id') id: string, @Body() dto: YaziGuncelleDto, @Request() req: any) {
+        return this.servis.yaziGuncelle(auditId, id, dto, req.user);
     }
 
     @Delete('communications/:id')
     @RequirePermissions('AUDIT:EDIT')
-    deleteCommunication(@Param('id') id: string) {
-        return this.commService.deleteCommunication(id);
+    yaziSil(@Param('auditId') auditId: string, @Param('id') id: string, @Request() req: any) {
+        return this.servis.yaziSil(auditId, id, req.user);
     }
-
-    // MEETINGS ROUTE
 
     @Get('meetings')
     @RequirePermissions('AUDIT:VIEW')
-    getMeetings(@Param('auditId') auditId: string) {
-        return this.commService.getMeetings(auditId);
+    toplantilar(@Param('auditId') auditId: string, @Request() req: any) {
+        return this.servis.toplantilar(auditId, req.user);
     }
 
     @Post('meetings')
     @RequirePermissions('AUDIT:EDIT')
-    createMeeting(@Param('auditId') auditId: string, @Body() data: any) {
-        return this.commService.createMeeting(auditId, data);
+    toplantiEkle(@Param('auditId') auditId: string, @Body() dto: ToplantiDto, @Request() req: any) {
+        return this.servis.toplantiEkle(auditId, dto, req.user);
     }
 
     @Put('meetings/:id')
     @RequirePermissions('AUDIT:EDIT')
-    updateMeeting(@Param('id') id: string, @Body() data: any) {
-        return this.commService.updateMeeting(id, data);
+    toplantiGuncelle(@Param('auditId') auditId: string, @Param('id') id: string, @Body() dto: ToplantiGuncelleDto, @Request() req: any) {
+        return this.servis.toplantiGuncelle(auditId, id, dto, req.user);
     }
 
     @Delete('meetings/:id')
     @RequirePermissions('AUDIT:EDIT')
-    deleteMeeting(@Param('id') id: string) {
-        return this.commService.deleteMeeting(id);
+    toplantiSil(@Param('auditId') auditId: string, @Param('id') id: string, @Request() req: any) {
+        return this.servis.toplantiSil(auditId, id, req.user);
     }
 }

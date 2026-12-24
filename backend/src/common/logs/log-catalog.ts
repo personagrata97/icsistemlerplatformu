@@ -32,7 +32,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     AuditTest: h('Test adımı', 'audit'),
     AuditSample: h('Örneklem', 'audit'),
     AuditMeeting: h('Denetim toplantısı', 'audit'),
-    AuditCommunication: h('Resmi yazışma', 'audit'),
+    AuditCommunication: h('Resmî yazışma', 'audit'),
     AuditExtensionRequest: h('Denetim süre uzatma talebi', 'audit'),
     AuditWorkpaper: h('Çalışma kâğıdı', 'audit'),
     WorkpaperTemplate: h('Çalışma kâğıdı şablonu', 'audit'),

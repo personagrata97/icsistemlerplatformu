@@ -62,6 +62,28 @@ export interface User {
     department?: string;
 }
 
+export interface DenetimYazisi {
+    id: string;
+    type: string;
+    subject: string;
+    content: string;
+    status: string;
+    sentAt: string | null;
+    sentBy?: { id: string; displayName: string; title: string | null } | null;
+    created_at: string;
+}
+export interface DenetimToplantisi {
+    id: string;
+    type: string;
+    title: string | null;
+    meetingDate: string | null;
+    location: string | null;
+    agenda: string | null;
+    minutes: string | null;
+    attendees: string | null;
+    status: string;
+}
+
 export interface Audit {
     id: number | string;
     title: string;
@@ -785,58 +807,22 @@ export const auditApi = {
     },
 
     // COMMUNICATIONS & MEETINGS
-    getAuditCommunications: async (auditId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications`);
-        return handleResponse(res);
-    },
-    getAuditCommunication: async (auditId: string, id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`);
-        return handleResponse(res);
-    },
-    createAuditCommunication: async (auditId: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-    updateAuditCommunication: async (auditId: string, id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-    deleteAuditCommunication: async (auditId: string, id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-    getAuditMeetings: async (auditId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/${auditId}/meetings`);
-        return handleResponse(res);
-    },
-    createAuditMeeting: async (auditId: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/${auditId}/meetings`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-    updateAuditMeeting: async (auditId: string, id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-    deleteAuditMeeting: async (auditId: string, id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
+    getAuditCommunications: async (auditId: string): Promise<{ duzenlenebilir: boolean; items: DenetimYazisi[] }> =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications`)),
+    createAuditCommunication: async (auditId: string, data: Partial<DenetimYazisi>): Promise<DenetimYazisi> =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications`, { method: 'POST', body: JSON.stringify(data) })),
+    updateAuditCommunication: async (auditId: string, id: string, data: Partial<DenetimYazisi>): Promise<DenetimYazisi> =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, { method: 'PUT', body: JSON.stringify(data) })),
+    deleteAuditCommunication: async (auditId: string, id: string) =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/communications/${id}`, { method: 'DELETE' })),
+    getAuditMeetings: async (auditId: string): Promise<{ duzenlenebilir: boolean; items: DenetimToplantisi[] }> =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings`)),
+    createAuditMeeting: async (auditId: string, data: Partial<DenetimToplantisi>): Promise<DenetimToplantisi> =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings`, { method: 'POST', body: JSON.stringify(data) })),
+    updateAuditMeeting: async (auditId: string, id: string, data: Partial<DenetimToplantisi>): Promise<DenetimToplantisi> =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, { method: 'PUT', body: JSON.stringify(data) })),
+    deleteAuditMeeting: async (auditId: string, id: string) =>
+        handleResponse(await istek(`${API_BASE_URL}/audit/${auditId}/meetings/${id}`, { method: 'DELETE' })),
 
     getWorkpapers: async (auditId: string): Promise<Workpaper[]> => {
         const res = await istek(`${API_BASE_URL}/audit/workpapers/${auditId}`);

@@ -3,7 +3,7 @@ import { dosyaIndir } from '@/lib/dosya-indir';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, Upload, History as HistoryIcon, Paperclip, Activity } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
@@ -43,9 +43,7 @@ import AuditTeamTab, { type EkipUyesi } from '@/components/audit/detail/AuditTea
 import type { IslemKaydi } from '@/lib/logs-api';
 import AuditHistoryTab from '@/components/audit/detail/AuditHistoryTab';
 import AuditTimesheetTab from '@/components/audit/detail/AuditTimesheetTab';
-import CommunicationTimeline from '@/components/audit/communication/CommunicationTimeline';
-import ComposeLetterModal from '@/components/audit/communication/ComposeLetterModal';
-import MeetingMinutesModal from '@/components/audit/communication/MeetingMinutesModal';
+import AuditIletisimTab from '@/components/audit/detail/AuditIletisimTab';
 import AuditPlanningTab from '@/components/audit/detail/AuditPlanningTab';
 import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -133,14 +131,9 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [reportAttachments, setReportAttachments] = useState<Attachment[]>([]);
     const [auditLogs, setAuditLogs] = useState<IslemKaydi[]>([]);
 
-    // Communication & Meetings State
-    const [communications, setCommunications] = useState<any[]>([]);
-    const [meetings, setMeetings] = useState<any[]>([]);
-    const [showComposeModal, setShowComposeModal] = useState(false);
-    const [composeDefaultType, setComposeDefaultType] = useState<string>('ASSIGNMENT_LETTER');
-    const [showMeetingModal, setShowMeetingModal] = useState(false);
-    const [editingCommunication, setEditingCommunication] = useState<any>(null);
-    const [editingMeeting, setEditingMeeting] = useState<any>(null);
+    /** Planlama sekmesinden istenen resmî yazı türü */
+    const [acilacakYazi, setAcilacakYazi] = useState<string | null>(null);
+    const yaziAcildi = useCallback(() => setAcilacakYazi(null), []);
 
     // New State for Staff Selection
     const [allStaff, setAllStaff] = useState<AuditStaff[]>([]);
@@ -152,7 +145,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [newReportAttachment, setNewReportAttachment] = useState({ name: '', description: '', file: null as File | null, category: 'Açılış Tutanağı' });
 
     const [showEditAuditModal, setShowEditAuditModal] = useState(false);
-    const [pendingActionConfirm, setPendingActionConfirm] = useState<{ title: string; message: string; onConfirm: () => Promise<void> } | null>(null);
     // Load data from API
     useEffect(() => {
         const handleOpenFindingModal = (e: any) => {
@@ -244,15 +236,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 // Set findings
                 setFindings(audit.findings || []);
 
-                // Fetch communications and meetings
-                try {
-                    const comms = await auditApi.getAuditCommunications(id);
-                    setCommunications(Array.isArray(comms) ? comms : []);
-                    const mtgs = await auditApi.getAuditMeetings(id);
-                    setMeetings(Array.isArray(mtgs) ? mtgs : []);
-                } catch (e) {
-                    console.error('Failed to load communications/meetings:', e);
-                }
             } else {
                 setAuditData(null);
             }
@@ -300,23 +283,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const handleEditFinding = (finding: any) => {
         setSelectedFinding(finding);
         setShowFindingModal(true);
-    };
-
-    const handleDeleteMeeting = (meeting: any) => {
-        setPendingActionConfirm({
-            title: 'Toplantı Kaydını Sil',
-            message: 'Bu toplantıyı silmek istediğinize emin misiniz?',
-            onConfirm: async () => {
-                try {
-                    await auditApi.deleteAuditMeeting(id, meeting.id);
-                    setMeetings(prev => prev.filter(m => m.id !== meeting.id));
-                    showToast('Toplantı kaydı silindi.', 'success');
-                } catch (error) {
-                    console.error('Failed to delete meeting:', error);
-                    showToast(getUserErrorMessage(error, 'Toplantı silinirken bir hata oluştu.'), 'error');
-                }
-            }
-        });
     };
 
     const handleSaveOpinion = async () => {
@@ -463,60 +429,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
         setConfirmation({ isOpen: false, type: null, data: null, title: '', message: '' });
     };
-
-    const handleCreateCommunication = async (data: any) => {
-        try {
-            if (editingCommunication) {
-                await auditApi.updateAuditCommunication(id as string, editingCommunication.id, data);
-                gecmisiYenile();
-                showToast('İletişim başarıyla güncellendi', 'success');
-            } else {
-                await auditApi.createAuditCommunication(id as string, data);
-                gecmisiYenile();
-                showToast('İletişim başarıyla oluşturuldu', 'success');
-            }
-            const comms = await auditApi.getAuditCommunications(id as string);
-            setCommunications(Array.isArray(comms) ? comms : []);
-            setShowComposeModal(false);
-            setEditingCommunication(null);
-        } catch (error: any) {
-            console.error('Failed to create/update communication:', error);
-            showToast(error.message || 'İletişim oluşturulurken hata oluştu', 'error');
-        }
-    };
-
-    const handleDeleteCommunication = (comm: any) => {
-        setPendingActionConfirm({
-            title: 'İletişim Taslağını Sil',
-            message: 'Bu iletişim kaydını (taslak) silmek istediğinize emin misiniz?',
-            onConfirm: async () => {
-                try {
-                    await auditApi.deleteAuditCommunication(id as string, comm.id);
-                    gecmisiYenile();
-                    showToast('İletişim başarıyla silindi', 'success');
-                    const comms = await auditApi.getAuditCommunications(id as string);
-                    setCommunications(Array.isArray(comms) ? comms : []);
-                } catch (error) {
-                    showToast(getUserErrorMessage(error, 'İletişim silinirken hata oluştu'), 'error');
-                }
-            }
-        });
-    };
-
-    const handleCreateMeeting = async (data: any) => {
-        try {
-            await auditApi.createAuditMeeting(id, data);
-            gecmisiYenile();
-            showToast('Toplantı tutanağı başarıyla oluşturuldu', 'success');
-            const mtgs = await auditApi.getAuditMeetings(id);
-            setMeetings(Array.isArray(mtgs) ? mtgs : []);
-            setShowMeetingModal(false);
-        } catch (error: any) {
-            console.error('Failed to create meeting:', error);
-            showToast(error.message || 'Toplantı oluşturulurken hata oluştu', 'error');
-        }
-    };
-
 
     if (loading) return <LoadingState />;
     if (!auditData) return (
@@ -693,34 +605,14 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <AuditPlanningTab
                                 auditData={auditData}
-                                staffList={allStaff}
-                                onOpenOfficialLetter={(letterType) => {
-                                    setEditingCommunication(null);
-                                    setComposeDefaultType(letterType);
-                                    setShowComposeModal(true);
-                                }}
+                                onYaziHazirla={auditData.status === 'İptal' ? undefined : tur => { setAcilacakYazi(tur); setActiveTab('communications'); }}
                             />
                         </div>
                     )}
 
                     {effectiveTab === 'communications' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <CommunicationTimeline 
-                                communications={communications} 
-                                meetings={meetings} 
-                                auditDetails={auditData}
-                                staffList={allStaff}
-                                onNewCommunication={(defaultType) => {
-                                    setEditingCommunication(null);
-                                    setComposeDefaultType(defaultType || 'ASSIGNMENT_LETTER');
-                                    setShowComposeModal(true);
-                                }}
-                                onNewMeeting={() => { setEditingMeeting(null); setShowMeetingModal(true); }}
-                                onEditCommunication={(comm) => { setEditingCommunication(comm); setShowComposeModal(true); }}
-                                onDeleteCommunication={handleDeleteCommunication}
-                                onEditMeeting={(meeting) => { setEditingMeeting(meeting); setShowMeetingModal(true); }}
-                                onDeleteMeeting={handleDeleteMeeting}
-                            />
+                            <AuditIletisimTab audit={auditData} personel={allStaff} acilacakYazi={acilacakYazi} onAcildi={yaziAcildi} onDegisti={gecmisiYenile} />
                         </div>
                     )}
 
@@ -885,42 +777,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 />
             )}
 
-            {/* Communication Modals */}
-            {showComposeModal && (
-                <ComposeLetterModal
-                    isOpen={showComposeModal}
-                    onClose={() => { setShowComposeModal(false); setEditingCommunication(null); }}
-                    onSubmit={handleCreateCommunication}
-                    auditDetails={auditData}
-                    staffList={allStaff}
-                    initialData={editingCommunication}
-                    defaultType={composeDefaultType}
-                />
-            )}
-            
-            {showMeetingModal && (
-                <MeetingMinutesModal
-                    isOpen={showMeetingModal}
-                    onClose={() => setShowMeetingModal(false)}
-                    auditDetails={auditData}
-                    onSubmit={handleCreateMeeting}
-                />
-            )}
-
-            <ConfirmModal
-                isOpen={!!pendingActionConfirm}
-                onClose={() => setPendingActionConfirm(null)}
-                onConfirm={async () => {
-                    if (pendingActionConfirm) {
-                        await pendingActionConfirm.onConfirm();
-                        setPendingActionConfirm(null);
-                    }
-                }}
-                title={pendingActionConfirm?.title || 'Onay Gerekli'}
-                message={pendingActionConfirm?.message || ''}
-                confirmText="Sil"
-                variant="danger"
-            />
         </div>
     );
 }

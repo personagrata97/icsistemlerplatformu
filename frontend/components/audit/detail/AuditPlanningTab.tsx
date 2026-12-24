@@ -1,57 +1,27 @@
-import React, { useState } from 'react';
-import { Target, Activity, List, FileText, Download, Scale, Send } from 'lucide-react';
+import React from 'react';
+import { Target, Activity, List, FileText, Scale } from 'lucide-react';
 import SectionCard from '@/components/ui/SectionCard';
 import Button from '@/components/ui/Button';
-import {
-    exportAssignmentLetterPDF,
-    exportOpeningScopeLetterPDF,
-} from '@/lib/audit-official-letters';
 
 interface AuditPlanningTabProps {
     auditData: any;
-    staffList?: any[];
-    onOpenOfficialLetter?: (type: 'ASSIGNMENT_LETTER' | 'OPENING_SCOPE_LETTER') => void;
+    /** Yazı penceresini hazır metniyle açar; verilmezse yazı hazırlanamaz */
+    onYaziHazirla?: (tur: 'ASSIGNMENT_LETTER' | 'OPENING_SCOPE_LETTER') => void;
 }
 
-export default function AuditPlanningTab({
-    auditData,
-    staffList = [],
-    onOpenOfficialLetter,
-}: AuditPlanningTabProps) {
-    const [generating, setGenerating] = useState<'ASSIGNMENT' | 'OPENING_SCOPE' | null>(null);
-
+export default function AuditPlanningTab({ auditData, onYaziHazirla }: AuditPlanningTabProps) {
     if (!auditData) return null;
-
-    const handleDownloadPdf = async (kind: 'ASSIGNMENT' | 'OPENING_SCOPE') => {
-        setGenerating(kind);
-        try {
-            if (kind === 'ASSIGNMENT') {
-                await exportAssignmentLetterPDF(auditData, staffList);
-            } else {
-                await exportOpeningScopeLetterPDF(auditData, staffList);
-            }
-        } finally {
-            setGenerating(null);
-        }
-    };
 
     return (
         <div className="flex flex-col gap-5">
             <SectionCard
                 title="Görevlendirme ve Başlangıç Belgeleri"
-                subtitle="Görevlendirme yazısı denetim ekibine, başlangıç ve kapsam yazısı denetlenen birime gönderilir."
+                subtitle="Görevlendirme yazısı denetim ekibi, başlangıç ve kapsam mektubu denetlenen birim için hazırlanır; kayıtları İletişim sekmesindedir."
                 icon={<FileText />}
-                actions={(
+                actions={onYaziHazirla && (
                     <>
-                        <Button variant="secondary" size="sm" isLoading={generating === 'ASSIGNMENT'} leftIcon={<Download size={14} />} onClick={() => handleDownloadPdf('ASSIGNMENT')}>
-                            Görevlendirme Yazısı (PDF)
-                        </Button>
-                        <Button variant="secondary" size="sm" isLoading={generating === 'OPENING_SCOPE'} leftIcon={<Download size={14} />} onClick={() => handleDownloadPdf('OPENING_SCOPE')}>
-                            Başlangıç ve Kapsam Yazısı (PDF)
-                        </Button>
-                        {onOpenOfficialLetter && (
-                            <Button size="sm" yetki="AUDIT:EDIT" leftIcon={<Send size={14} />} onClick={() => onOpenOfficialLetter('OPENING_SCOPE_LETTER')}>Birime Gönder</Button>
-                        )}
+                        <Button variant="secondary" size="sm" yetki="AUDIT:EDIT" onClick={() => onYaziHazirla('ASSIGNMENT_LETTER')}>Görevlendirme Yazısı</Button>
+                        <Button variant="secondary" size="sm" yetki="AUDIT:EDIT" onClick={() => onYaziHazirla('OPENING_SCOPE_LETTER')}>Başlangıç ve Kapsam Mektubu</Button>
                     </>
                 )}
             />

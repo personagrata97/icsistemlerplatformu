@@ -1,224 +1,150 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.service';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { PrismaService } from '../common/prisma.service';
+import { gorulebilirDenetim } from './audit-access.util';
+import { icerikDegisebilir } from './denetim-akisi';
+import { DENETIM } from './denetim-durumu';
+import { TOPLANTI_DURUMU, ToplantiDto, ToplantiGuncelleDto, YAZI_DURUMU, YaziDto, YaziGuncelleDto } from './dto/iletisim.dto';
+import { calisabilir } from './program/program-akisi';
 
-import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
-import { denetimKapali } from './denetim-durumu';
-
+/** Denetimin yazışmaları ve toplantıları. Denetimi göremeyen okuyamaz, denetimde görevli olmayan değiştiremez. */
 @Injectable()
 export class CommunicationService {
-    private readonly logger = new Logger(CommunicationService.name);
+    constructor(private prisma: PrismaService, private auditLogService: AuditLogService) { }
 
-    constructor(
-        private prisma: PrismaService,
-        private auditLogService: AuditLogService,
-    ) {}
-
-    // ===========================
-    // COMMUNICATIONS (Mektuplar vs)
-    // ===========================
-    async getCommunications(auditId: string, params?: PaginationParams) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        const where = { auditId };
-        const [items, total] = await Promise.all([
-            this.prisma.auditCommunication.findMany({
-                where,
-                skip,
-                take,
-                include: {
-                    sentBy: { select: { id: true, displayName: true, title: true } }
-                },
-                orderBy: sortBy ? { [sortBy]: sortDir } : { created_at: 'desc' }
-            }),
-            this.prisma.auditCommunication.count({ where })
-        ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
+    async yazilar(auditId: string, user: any) {
+        const denetim = await this.denetim(auditId, user);
+        const duzenlenebilir = this.gorevli(denetim, user) && this.yaziYazilir(denetim.status);
+        const items = await this.prisma.auditCommunication.findMany({
+            where: { auditId }, orderBy: { created_at: 'desc' }, include: { sentBy: { select: { id: true, displayName: true, title: true } } },
+        });
+        return { duzenlenebilir, items };
     }
 
-    async getCommunicationById(id: string) {
-        return this.prisma.auditCommunication.findUnique({
-            where: { id },
-            include: {
-                sentBy: { select: { id: true, displayName: true, title: true } },
-                audit: { select: { id: true, title: true, auditCode: true } }
-            }
+    async yaziEkle(auditId: string, dto: YaziDto, user: any) {
+        await this.yaziIcin(auditId, user);
+        const status = dto.status || YAZI_DURUMU.TASLAK;
+        const yazi = await this.prisma.auditCommunication.create({
+            data: { auditId, type: dto.type, subject: dto.subject, content: dto.content, status, ...this.gonderim(status, user) },
         });
+        await this.kaydet(auditId, 'Resmî yazı eklendi', `"${yazi.subject}" (${status}).`);
+        return yazi;
     }
 
-    async createCommunication(auditId: string, userId: string, data: any) {
-        const result = await this.prisma.auditCommunication.create({
-            data: {
-                auditId,
-                type: data.type,
-                subject: data.subject,
-                content: data.content,
-                status: data.status || 'Taslak',
-                sentById: data.status === 'Gönderildi' ? userId : null,
-                sentAt: data.status === 'Gönderildi' ? new Date() : null,
-            },
+    async yaziGuncelle(auditId: string, id: string, dto: YaziGuncelleDto, user: any) {
+        await this.yaziIcin(auditId, user);
+        const status = dto.status || undefined;
+        // Koşul tek sorguda denetlenir: bu sırada gönderilen yazı değişmez.
+        const { count } = await this.prisma.auditCommunication.updateMany({
+            where: { id, auditId, status: YAZI_DURUMU.TASLAK },
+            data: { type: dto.type, subject: dto.subject, content: dto.content, status, ...this.gonderim(status, user) },
         });
-
-        await this.auditLogService.createLog({
-            user: userId || 'SYSTEM',
-            action: 'Resmi Yazışma Oluşturuldu',
-            details: `Denetim ${auditId} için ${data.type || 'Resmi Yazı'} oluşturuldu: "${data.subject}"`,
-            targetType: 'Audit',
-            targetId: auditId,
-        });
-
-        return result;
+        if (!count) await this.yaziDegismez(auditId, id, 'değiştirilemez');
+        const yazi = await this.prisma.auditCommunication.findUniqueOrThrow({ where: { id } });
+        await this.kaydet(auditId, 'Resmî yazı güncellendi', `"${yazi.subject}" (${yazi.status}).`);
+        return yazi;
     }
 
-    async updateCommunication(id: string, userId: string, data: any) {
-        const existing = await this.prisma.auditCommunication.findUnique({
-            where: { id },
-            include: { audit: { select: { status: true } } }
-        });
-        if (!existing) throw new NotFoundException('Yazışma kaydı bulunamadı.');
-        if (denetimKapali(existing.audit?.status)) {
-            throw new ForbiddenException('Mühürlenmiş veya tamamlanmış denetimdeki resmi yazışmalar değiştirilemez.');
-        }
-        if (existing.status === 'Gönderildi') {
-            throw new ForbiddenException('Gönderilmiş resmi yazışma üzerinde değişiklik yapılamaz.');
-        }
-
-        const result = await this.prisma.auditCommunication.update({
-            where: { id },
-            data: {
-                subject: data.subject,
-                content: data.content,
-                status: data.status,
-                sentById: data.status === 'Gönderildi' ? userId : undefined,
-                sentAt: data.status === 'Gönderildi' ? new Date() : undefined,
-            }
-        });
-
-        await this.auditLogService.createLog({
-            user: userId || 'SYSTEM',
-            action: 'Resmi Yazışma Güncellendi',
-            details: `Yazışma ${id} güncellendi — Durum: ${data.status}`,
-            targetType: 'Audit',
-            targetId: result.auditId,
-        });
-
-        return result;
+    async yaziSil(auditId: string, id: string, user: any) {
+        await this.yaziIcin(auditId, user);
+        const yazi = await this.prisma.auditCommunication.findFirst({ where: { id, auditId } });
+        const { count } = await this.prisma.auditCommunication.deleteMany({ where: { id, auditId, status: YAZI_DURUMU.TASLAK } });
+        if (!yazi || !count) await this.yaziDegismez(auditId, id, 'silinemez');
+        await this.kaydet(auditId, 'Resmî yazı silindi', `"${yazi!.subject}" taslağı silindi.`);
+        return { silinen: 1 };
     }
 
-    async deleteCommunication(id: string) {
-        const comm = await this.prisma.auditCommunication.findUnique({
-            where: { id },
-            include: { audit: { select: { status: true } } }
-        });
-        if (!comm) throw new NotFoundException('Yazışma kaydı bulunamadı.');
-        if (denetimKapali(comm.audit?.status)) {
-            throw new ForbiddenException('Mühürlenmiş veya tamamlanmış denetimdeki resmi yazışmalar silinemez.');
-        }
-        if (comm.status === 'Gönderildi') {
-            throw new ForbiddenException('Gönderilmiş resmi yazışma denetim izi bütünlüğü gereği silinemez.');
-        }
-        const result = await this.prisma.auditCommunication.delete({
-            where: { id }
-        });
-
-        if (comm) {
-            await this.auditLogService.createLog({
-                user: 'SYSTEM',
-                action: 'Resmi Yazışma Silindi',
-                details: `Yazışma ${id} (${comm.subject}) silindi`,
-                targetType: 'Audit',
-                targetId: comm.auditId,
-            });
-        }
-
-        return result;
+    async toplantilar(auditId: string, user: any) {
+        const denetim = await this.denetim(auditId, user);
+        const items = await this.prisma.auditMeeting.findMany({ where: { auditId }, orderBy: { meetingDate: 'desc' } });
+        return { duzenlenebilir: this.gorevli(denetim, user) && icerikDegisebilir(denetim.status), items };
     }
 
-    // ===========================
-    // MEETINGS (Açılış/Kapanış)
-    // ===========================
-    async getMeetings(auditId: string, params?: PaginationParams) {
-        const { page, pageSize, skip, take, sortBy, sortDir } = parsePaginationParams(params);
-        const where = { auditId };
-        const [items, total] = await Promise.all([
-            this.prisma.auditMeeting.findMany({
-                where,
-                skip,
-                take,
-                orderBy: sortBy ? { [sortBy]: sortDir } : { meetingDate: 'asc' }
-            }),
-            this.prisma.auditMeeting.count({ where })
-        ]);
-        return buildPaginatedResponse(items, total, page, pageSize);
+    async toplantiEkle(auditId: string, dto: ToplantiDto, user: any) {
+        await this.toplantiIcin(auditId, user);
+        this.toplantiDenetle(dto);
+        const toplanti = await this.prisma.auditMeeting.create({ data: { auditId, ...this.toplantiAlanlari(dto), type: dto.type } });
+        await this.kaydet(auditId, 'Toplantı eklendi', `"${toplanti.title}" (${toplanti.status}).`);
+        return toplanti;
     }
 
-    async createMeeting(auditId: string, data: any) {
-        const result = await this.prisma.auditMeeting.create({
-            data: {
-                auditId,
-                type: data.type,
-                title: data.title,
-                meetingDate: data.meetingDate ? new Date(data.meetingDate) : null,
-                location: data.location,
-                agenda: data.agenda,
-                minutes: data.minutes,
-                attendees: data.attendees,
-                status: data.status || 'Planlandı'
-            }
-        });
-
-        await this.auditLogService.createLog({
-            user: 'SYSTEM',
-            action: 'Toplantı Kaydı Oluşturuldu',
-            details: `Denetim ${auditId} için ${data.type || 'Toplantı'} kaydı eklendi: "${data.title}"`,
-            targetType: 'Audit',
-            targetId: auditId,
-        });
-
-        return result;
+    async toplantiGuncelle(auditId: string, id: string, dto: ToplantiGuncelleDto, user: any) {
+        await this.toplantiIcin(auditId, user);
+        const onceki = await this.toplanti(auditId, id);
+        this.toplantiDenetle({ meetingDate: onceki.meetingDate, status: onceki.status, minutes: onceki.minutes, ...dto });
+        const toplanti = await this.prisma.auditMeeting.update({ where: { id }, data: { ...this.toplantiAlanlari(dto), type: dto.type } });
+        await this.kaydet(auditId, 'Toplantı güncellendi', `"${toplanti.title}" (${toplanti.status}).`);
+        return toplanti;
     }
 
-    async updateMeeting(id: string, data: any) {
-        const result = await this.prisma.auditMeeting.update({
-            where: { id },
-            data: {
-                type: data.type,
-                title: data.title,
-                meetingDate: data.meetingDate ? new Date(data.meetingDate) : null,
-                location: data.location,
-                agenda: data.agenda,
-                minutes: data.minutes,
-                attendees: data.attendees,
-                status: data.status,
-            }
-        });
-
-        await this.auditLogService.createLog({
-            user: 'SYSTEM',
-            action: 'Toplantı Kaydı Güncellendi',
-            details: `Toplantı ${id} tutanağı/durumu güncellendi`,
-            targetType: 'Audit',
-            targetId: result.auditId,
-        });
-
-        return result;
+    async toplantiSil(auditId: string, id: string, user: any) {
+        await this.toplantiIcin(auditId, user);
+        const toplanti = await this.toplanti(auditId, id);
+        await this.prisma.auditMeeting.delete({ where: { id } });
+        await this.kaydet(auditId, 'Toplantı silindi', `"${toplanti.title}" silindi.`);
+        return { silinen: 1 };
     }
 
-    async deleteMeeting(id: string) {
-        const meeting = await this.prisma.auditMeeting.findUnique({ where: { id } });
-        const result = await this.prisma.auditMeeting.delete({
-            where: { id }
+    // ---- Ortak ----
+
+    private async denetim(id: string, user: any) {
+        const denetim = await this.prisma.audit.findFirst({
+            where: { AND: [{ id, isDeleted: false }, gorulebilirDenetim(user)] },
+            select: { id: true, status: true, creatorId: true, supervisorId: true, teamMembers: { where: { aktif: true }, select: { userId: true } } },
         });
+        if (!denetim) throw new NotFoundException('Denetim bulunamadı.');
+        return denetim;
+    }
 
-        if (meeting) {
-            await this.auditLogService.createLog({
-                user: 'SYSTEM',
-                action: 'Toplantı Kaydı Silindi',
-                details: `Toplantı ${id} (${meeting.title}) silindi`,
-                targetType: 'Audit',
-                targetId: meeting.auditId,
-            });
-        }
+    private gorevli(d: { creatorId: string | null; supervisorId: string | null; teamMembers: Array<{ userId: string }> }, user: any) {
+        const idler = [d.creatorId, d.supervisorId, ...d.teamMembers.map(u => u.userId)].filter((x): x is string => Boolean(x));
+        return calisabilir({ gorevliler: idler }, user);
+    }
 
-        return result;
+    /** Sonuç raporu yazısı denetim tamamlandıktan sonra yazılır; iptal edilen denetimde yazışma yapılmaz. */
+    private yaziYazilir = (durum: string) => durum !== DENETIM.IPTAL;
+
+    private async gorevliOlmali(auditId: string, user: any) {
+        const denetim = await this.denetim(auditId, user);
+        if (!this.gorevli(denetim, user)) throw new BadRequestException('Yazışma ve toplantıları yalnızca denetimde görevli olanlar değiştirebilir.');
+        return denetim;
+    }
+
+    private async yaziIcin(auditId: string, user: any) {
+        const denetim = await this.gorevliOlmali(auditId, user);
+        if (!this.yaziYazilir(denetim.status)) throw new BadRequestException('İptal edilen denetimde yazışma yapılamaz.');
+    }
+
+    private async toplantiIcin(auditId: string, user: any) {
+        const denetim = await this.gorevliOlmali(auditId, user);
+        if (!icerikDegisebilir(denetim.status)) throw new BadRequestException(`Toplantı kayıtları değiştirilemez. Denetimin durumu: ${denetim.status}.`);
+    }
+
+    private async yaziDegismez(auditId: string, id: string, ne: string): Promise<never> {
+        if (await this.prisma.auditCommunication.count({ where: { id, auditId } })) throw new BadRequestException(`Gönderilmiş yazı ${ne}.`);
+        throw new NotFoundException('Yazı bulunamadı.');
+    }
+
+    private async toplanti(auditId: string, id: string) {
+        const toplanti = await this.prisma.auditMeeting.findFirst({ where: { id, auditId } });
+        if (!toplanti) throw new NotFoundException('Toplantı bulunamadı.');
+        return toplanti;
+    }
+
+    private toplantiDenetle(t: { meetingDate?: string | Date | null; status?: string; minutes?: string | null }) {
+        if (t.status !== TOPLANTI_DURUMU.GERCEKLESTI) return;
+        if (t.meetingDate && new Date(t.meetingDate).getTime() > Date.now()) throw new BadRequestException('İleri tarihli toplantı gerçekleşmiş olarak kaydedilemez.');
+        if (!t.minutes?.trim()) throw new BadRequestException('Gerçekleşen toplantı için görüşülenleri ve kararları yazın.');
+    }
+
+    private toplantiAlanlari(dto: ToplantiGuncelleDto) {
+        const { title, meetingDate, location, agenda, minutes, attendees, status } = dto;
+        return { title, meetingDate: meetingDate ? new Date(meetingDate) : undefined, location, agenda, minutes, attendees, status };
+    }
+
+    private gonderim = (durum: string | undefined, user: any) => (durum === YAZI_DURUMU.GONDERILDI ? { sentById: user.id as string, sentAt: new Date() } : {});
+
+    private kaydet(auditId: string, action: string, details: string) {
+        return this.auditLogService.createLog({ action, details, targetType: 'Audit', targetId: auditId });
     }
 }

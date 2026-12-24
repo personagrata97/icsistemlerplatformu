@@ -12,7 +12,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/educations/:id | AUDIT:STAFF_MANAGE |  |
 | DELETE /audit/evidence/:id | AUDIT:EDIT |  |
 | DELETE /audit/independence/:id | AUDIT:EDIT |  |
-| DELETE /audit/meetings/:meetingId | AUDIT:EDIT |  |
 | DELETE /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
 | DELETE /audit/processes/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/program-steps/:stepId | AUDIT:EDIT |  |
@@ -58,9 +57,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /alerts/actions | RISK:VIEW |  |
 | GET /alerts/open | RISK:VIEW |  |
 | GET /audit/:auditId/communications | AUDIT:VIEW |  |
-| GET /audit/:auditId/communications/:id | AUDIT:VIEW |  |
 | GET /audit/:auditId/meetings | AUDIT:VIEW |  |
-| GET /audit/:id/meetings | AUDIT:VIEW |  |
 | GET /audit/audits | AUDIT:VIEW veya AUDIT:UNIT_RESPOND | Evet |
 | GET /audit/audits/:auditId/program | AUDIT:VIEW |  |
 | GET /audit/audits/:auditId/team | AUDIT:VIEW |  |
@@ -247,7 +244,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /api/audit/bilgi-notu/generate | AUDIT:EXPORT |  |
 | POST /audit/:auditId/communications | AUDIT:EDIT |  |
 | POST /audit/:auditId/meetings | AUDIT:EDIT |  |
-| POST /audit/:id/meetings | AUDIT:EDIT |  |
 | POST /audit/audits | AUDIT:CREATE |  |
 | POST /audit/audits/:auditId/program | AUDIT:EDIT |  |
 | POST /audit/audits/:auditId/team | AUDIT:EDIT |  |
@@ -421,7 +417,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/follow-up/:id/status | AUDIT:FINDING_SUPERVISE |  |
 | PUT /audit/independence/:id | AUDIT:EDIT |  |
 | PUT /audit/independence/:id/review | AUDIT:INDEPENDENCE_REVIEW |  |
-| PUT /audit/meetings/:meetingId | AUDIT:EDIT |  |
 | PUT /audit/plans/:id | AUDIT:PLAN_MANAGE |  |
 | PUT /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
 | PUT /audit/processes/:id | AUDIT:UNIVERSE_MANAGE |  |

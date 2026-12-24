@@ -209,277 +209,138 @@ Bilgi edinilmesini rica ederiz.
 ${ORG.departmentName}`;
 }
 
-/**
- * Modern Kurumsal Resmi Yazı PDF Çizim Motoru (Emlak Katılım Tasarruf Finansman AŞ — Teftiş Kurulu Müdürlüğü)
- * Gönderilen resmi şablonların içeriğini birebir korur, sistemin modern kurumsal PDF diliyle üretir.
- */
-async function renderOfficialLetterPDF(
-    kind: 'ASSIGNMENT' | 'OPENING_SCOPE',
-    audit: any,
-    staffList: any[] = [],
-) {
+export const YAZI_TURLERI: Record<string, string> = {
+    ASSIGNMENT_LETTER: 'Denetim Görevlendirme Yazısı',
+    OPENING_SCOPE_LETTER: 'Denetim Başlangıç ve Kapsam Mektubu',
+    DRAFT_REPORT: 'Taslak Rapor Yazısı',
+    FINAL_REPORT: 'Kesin Rapor Yazısı',
+    OTHER: 'Diğer',
+};
+/** Eski kayıtlardaki tür adı */
+export const yaziTuruAdi = (tur: string): string => YAZI_TURLERI[tur === 'NOTIFICATION' ? 'OPENING_SCOPE_LETTER' : tur] ?? tur;
+
+/** Yazı türünün hazır konusu ve metni; kullanıcı pencerede değiştirebilir. */
+export function yaziTaslagi(tur: string, audit: any, staffList: any[] = []): { subject: string; content: string } {
+    const ad = audit?.title || 'Denetim';
+    const kod = getAuditCode(audit, '');
+    const konu = (metin: string) => `${kod && kod !== 'Kod Atanmamış' ? `${kod} - ` : ''}${ad} - ${metin}`;
+    switch (tur) {
+        case 'ASSIGNMENT_LETTER': return { subject: konu(YAZI_TURLERI[tur]), content: buildAssignmentLetterText(audit, staffList) };
+        case 'OPENING_SCOPE_LETTER': return { subject: `${ad} - ${YAZI_TURLERI[tur]}`, content: buildOpeningScopeLetterText(audit, staffList) };
+        case 'DRAFT_REPORT': return {
+            subject: konu('Taslak Rapor'),
+            content: `${formatTurkishUnitAddressing(audit?.department).to}\n\n"${ad}" kapsamında hazırlanan taslak denetim raporu değerlendirmenize sunulmuştur.\n\nBulgulara ilişkin görüşlerinizi, mutabakat durumunuzu ve aksiyon planlarınızı sisteme girmenizi rica ederiz.\n\n${ORG.departmentName}`,
+        };
+        case 'FINAL_REPORT': return {
+            subject: konu('Kesin Rapor'),
+            content: `${formatTurkishUnitAddressing(audit?.department).to}\n\n"${ad}" kapsamında hazırlanan denetim raporu kesinleşmiştir.\n\nBulgulara ilişkin aksiyonların belirlenen termin tarihlerine kadar tamamlanması gerekmektedir.\n\nBilgi edinilmesini rica ederiz.\n${ORG.departmentName}`,
+        };
+        default: return { subject: '', content: '' };
+    }
+}
+
+type Parca = { tur: 'kunye'; satirlar: [string, string][] } | { tur: 'baslik' | 'madde' | 'metin'; metin: string };
+
+/** Yazı metnini belge parçalarına ayırır: "Ad: değer" satırları künye tablosu, büyük harfli satırlar bölüm başlığı, • ile başlayanlar maddedir. */
+export function yaziParcalari(icerik: string): Parca[] {
+    const satirlar = icerik.split(/\r?\n/).map(x => x.trim());
+    const kunye = (x?: string) => x?.match(/^([^:•"]{2,40}): (.+)$/);
+    const parcalar: Parca[] = [];
+    for (let i = 0; i < satirlar.length; i++) {
+        const satir = satirlar[i];
+        if (!satir) continue;
+        const [k, sonraki] = [kunye(satir), kunye(satirlar[i + 1])];
+        const son = parcalar[parcalar.length - 1];
+        if (k && (sonraki || (son?.tur === 'kunye' && satirlar[i - 1]))) {
+            if (son?.tur === 'kunye') son.satirlar.push([k[1], k[2]]);
+            else parcalar.push({ tur: 'kunye', satirlar: [[k[1], k[2]]] });
+        } else if (/^[•*-]\s+/.test(satir)) {
+            parcalar.push({ tur: 'madde', metin: satir.replace(/^[•*-]\s+/, '') });
+        } else {
+            const baslik = satir.length <= 60 && /\p{L}{3}/u.test(satir) && satir === satir.toLocaleUpperCase('tr-TR') && !/[.;:]$/.test(satir);
+            parcalar.push({ tur: baslik ? 'baslik' : 'metin', metin: satir });
+        }
+    }
+    return parcalar;
+}
+
+/** Resmî yazının PDF'i, penceredeki metnin kendisinden üretilir. */
+export async function yaziPdfIndir({ type, subject, content, tarih }: { type: string; subject: string; content: string; tarih?: string | null }, audit: any) {
     const { jsPDF } = await import('jspdf');
     const { default: autoTable } = await import('jspdf-autotable');
-
     const doc = new jsPDF('p', 'pt', 'a4');
     await registerCorporateArialFont(doc);
     const font = getPdfFontFamily();
-
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
-    const marginX = 48;
-    const contentW = pageW - marginX * 2;
+    const x = 48;
+    const genislik = pageW - x * 2;
+    const alt = pageH - 54;
+    const ust = 102;
+    const belgeAdi = type === 'OTHER' ? subject : yaziTuruAdi(type);
+    const buyuk = belgeAdi.toLocaleUpperCase('tr-TR');
 
-    const auditCode = getAuditCode(audit, '-');
-    const title = audit?.title || 'Denetim Görevi';
-    const type = audit?.type || 'Süreç Denetimi';
-    const period = getAuditPeriodDisplay(audit);
-    const unit = audit?.department || audit?.AuditableUnit?.name || audit?.auditableUnit?.name || 'İlgili Birim';
-    const startDate = formatDate(audit?.plannedStartDate || audit?.startDate);
-    const endDate = formatDate(audit?.plannedEndDate || audit?.endDate);
-    const auditorsLine = formatAuditorsWithTitles(audit, staffList);
-    const docDate = formatDate(new Date());
-
-    const headerTitle =
-        kind === 'ASSIGNMENT' ? 'DENETİM GÖREVLENDİRME YAZISI' : 'DENETİM BAŞLANGIÇ VE KAPSAM MEKTUBU';
-
-    const drawHeaderAndFooterOnPage = () => {
-        // Tek ince nötr kurumsal çerçeve (pdf-theme standardı)
+    const cerceve = () => {
         drawPdfPageFrame(doc);
-
-        // Sol üst: Emlak Katılım logosu (sade beyaz zemin üzerinde)
-        const hasLogo = drawCorporatePdfLogo(doc, 38, 34, 128, 34);
-        if (!hasLogo) {
-            doc.setFont(font, 'bold');
-            doc.setFontSize(12);
-            doc.setTextColor(...PDF_COLORS.primaryDark);
-            doc.text('Emlak Katılım Tasarruf Finansman AŞ', 38, 54);
+        if (!drawCorporatePdfLogo(doc, 38, 34, 128, 34)) {
+            doc.setFont(font, 'bold').setFontSize(12).setTextColor(...PDF_COLORS.primaryDark);
+            doc.text(ORG.companyName, 38, 54);
         }
-
-        // Sağ üst: Belge Başlığı + Tarih
-        doc.setFont(font, 'bold');
-        doc.setFontSize(12.5);
-        doc.setTextColor(...PDF_COLORS.primaryDark);
-        doc.text(headerTitle, pageW - 38, 46, { align: 'right' });
-
-        doc.setFont(font, 'normal');
-        doc.setFontSize(8.5);
-        doc.setTextColor(...PDF_COLORS.textMuted);
-        doc.text(`${ORG.departmentName}  |  Tarih: ${docDate}`, pageW - 38, 60, { align: 'right' });
-
-        // İnce nötr ayırıcı çizgi (#CBD5E1)
-        doc.setDrawColor(...PDF_COLORS.border);
-        doc.setLineWidth(0.5);
+        doc.setFont(font, 'bold').setFontSize(12).setTextColor(...PDF_COLORS.primaryDark);
+        doc.text(doc.splitTextToSize(buyuk, pageW - 230).slice(0, 1), pageW - 38, 46, { align: 'right' });
+        doc.setFont(font, 'normal').setFontSize(8.5).setTextColor(...PDF_COLORS.textMuted);
+        doc.text(`${ORG.departmentName}  |  Tarih: ${formatDate(tarih || new Date())}`, pageW - 38, 60, { align: 'right' });
+        doc.setDrawColor(...PDF_COLORS.border).setLineWidth(0.5);
         doc.line(38, 74, pageW - 38, 74);
-
-        // Alt bilgi: Gizlilik notu
-        doc.setFont(font, 'normal');
         doc.setFontSize(8);
-        doc.setTextColor(...PDF_COLORS.textMuted);
-        doc.text('Şirket İçi | Internal Use Only', pageW / 2, pageH - 29, { align: 'center' });
+        doc.text('Şirket İçi', pageW / 2, pageH - 29, { align: 'center' });
+    };
+    let y = ust;
+    const yer = (gereken: number) => {
+        if (y + gereken <= alt) return;
+        doc.addPage();
+        cerceve();
+        y = ust;
+    };
+    const yaz = (metin: string, { kalin = false, girinti = 0, bosluk = 10 } = {}) => {
+        doc.setFont(font, kalin ? 'bold' : 'normal').setFontSize(10).setTextColor(...PDF_COLORS.text);
+        const satirlar: string[] = doc.splitTextToSize(metin, genislik - girinti);
+        satirlar.forEach((satir, i) => {
+            yer(14);
+            if (girinti && i === 0) {
+                doc.setFillColor(...PDF_COLORS.primary);
+                doc.circle(x + 10, y - 3, 2, 'F');
+            }
+            doc.text(satir, x + girinti, y);
+            y += 14;
+        });
+        y += bosluk;
     };
 
-    const ensureSpace = (needed: number, curY: number): number => {
-        if (curY + needed > pageH - 54) {
-            doc.addPage();
-            drawHeaderAndFooterOnPage();
-            return 98;
-        }
-        return curY;
-    };
-
-    const drawSectionHeading = (label: string, curY: number): number => {
-        const y = ensureSpace(36, curY);
-        // Sol küçük modern yeşil şerit
-        doc.setFillColor(...PDF_COLORS.primary);
-        doc.roundedRect(marginX, y - 9, 3.5, 13, 1.5, 1.5, 'F');
-        doc.setFont(font, 'bold');
-        doc.setFontSize(10.5);
-        doc.setTextColor(...PDF_COLORS.primaryDark);
-        doc.text(label, marginX + 10, y + 1);
-        return y + 17;
-    };
-
-    const drawBulletList = (items: string[], startY: number): number => {
-        let y = startY;
-        doc.setFont(font, 'normal');
-        doc.setFontSize(9.8);
-        doc.setTextColor(...PDF_COLORS.text);
-        for (const item of items) {
-            const wrapped = doc.splitTextToSize(item, contentW - 22);
-            y = ensureSpace(wrapped.length * 14 + 6, y);
-            // Modern yeşil nokta
+    cerceve();
+    const parcalar = yaziParcalari(content);
+    parcalar.forEach((p, i) => {
+        if (p.tur === 'kunye') {
+            autoTable(doc, {
+                startY: y - 4, margin: { left: x, right: x, top: ust - 10, bottom: 54 }, body: p.satirlar, theme: 'grid',
+                styles: { font, fontSize: 9.5, cellPadding: { top: 5.5, bottom: 5.5, left: 8, right: 8 }, textColor: PDF_COLORS.text as any, lineColor: PDF_COLORS.border as any, lineWidth: 0.4, valign: 'middle' },
+                columnStyles: { 0: { cellWidth: 155, fontStyle: 'bold', fillColor: PDF_COLORS.primaryLight as any, textColor: PDF_COLORS.primaryDark as any } },
+                didDrawPage: d => { if (d.pageNumber > 1) cerceve(); },
+            });
+            y = (doc as any).lastAutoTable.finalY + 24;
+        } else if (p.tur === 'baslik') {
+            yer(50);
             doc.setFillColor(...PDF_COLORS.primary);
-            doc.circle(marginX + 10, y - 3, 2.2, 'F');
-            doc.text(wrapped, marginX + 20, y);
-            y += wrapped.length * 13.8 + 4;
+            doc.roundedRect(x, y - 9, 3.5, 13, 1.5, 1.5, 'F');
+            doc.setFont(font, 'bold').setFontSize(10.5).setTextColor(...PDF_COLORS.primaryDark);
+            doc.text(p.metin, x + 10, y + 1);
+            y += 18;
+        } else if (p.tur === 'madde') {
+            yaz(p.metin, { girinti: 20, bosluk: parcalar[i + 1]?.tur === 'madde' ? 3 : 12 });
+        } else {
+            // Hitap (ilk satır) ve imza (son satır) koyu yazılır
+            yaz(p.metin, { kalin: i === 0 || i === parcalar.length - 1 });
         }
-        return y;
-    };
-
-    // İlk sayfa başlık/altbilgi
-    drawHeaderAndFooterOnPage();
-    let y = 102;
-
-    // 1. HİTAP VE GİRİŞ PARAGRAFI
-    const { to, possessive } = formatTurkishUnitAddressing(unit);
-    const salutation = kind === 'ASSIGNMENT' ? formatAuditorSalutation(audit, staffList) : to;
-    const introText =
-        kind === 'ASSIGNMENT'
-            ? 'Aşağıda bilgileri yer alan denetim görevinin yürütülmesi hususunda görevlendirilmiş bulunmaktasınız.'
-            : `${title} kapsamında Teftiş Kurulu Müdürlüğünce yürütülecek denetime ait bilgiler aşağıda yer almaktadır.`;
-
-    doc.setFont(font, 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(...PDF_COLORS.text);
-    doc.text(salutation, marginX, y);
-    y += 18;
-
-    doc.setFont(font, 'normal');
-    doc.setFontSize(10);
-    doc.setTextColor(...PDF_COLORS.text);
-    const introLines = doc.splitTextToSize(introText, contentW);
-    doc.text(introLines, marginX, y);
-    y += introLines.length * 14 + 8;
-
-    // 2. MODERN KÜNYE TABLOSU
-    const metaRows: [string, string][] = [
-        ...(kind === 'ASSIGNMENT' ? ([['Denetim No', auditCode]] as [string, string][]) : []),
-        ['Denetim Adı', title],
-        ['Denetim Türü', type],
-        ['Denetim Dönemi', period],
-        ['Denetlenen Birim', unit],
-        ['Denetim Başlangıç Tarihi', startDate],
-        ['Planlanan Bitiş Tarihi', endDate],
-        ['Görevli Müfettişler', auditorsLine],
-    ];
-
-    autoTable(doc, {
-        startY: y,
-        margin: { left: marginX, right: marginX },
-        body: metaRows,
-        theme: 'grid',
-        styles: {
-            font,
-            fontSize: 9.5,
-            cellPadding: { top: 5.5, bottom: 5.5, left: 8, right: 8 },
-            textColor: PDF_COLORS.text as any,
-            lineColor: PDF_COLORS.border as any,
-            lineWidth: 0.4,
-            valign: 'middle',
-        },
-        columnStyles: {
-            0: {
-                cellWidth: 155,
-                fontStyle: 'bold',
-                fillColor: PDF_COLORS.primaryLight as any,
-                textColor: PDF_COLORS.primaryDark as any,
-            },
-            1: {
-                fillColor: PDF_COLORS.white as any,
-            },
-        },
     });
-
-    y = ((doc as any).lastAutoTable?.finalY || y + 140) + 22;
-
-    // 3. AMAÇ
-    y = drawSectionHeading('AMAÇ', y);
-    const objectiveText =
-        audit?.objective?.trim() ||
-        'Denetimin amacı; ilgili süreçlerde yürütülen işlemlerin iç düzenlemelere ve mevzuata uygunluğu ile sürece ilişkin kontrollerin etkinliğinin değerlendirilmesidir.';
-    doc.setFont(font, 'normal');
-    doc.setFontSize(9.8);
-    doc.setTextColor(...PDF_COLORS.text);
-    const objLines = doc.splitTextToSize(objectiveText, contentW);
-    y = ensureSpace(objLines.length * 14 + 12, y);
-    doc.text(objLines, marginX, y);
-    y += objLines.length * 14 + 14;
-
-    // 4. KAPSAM
-    y = drawSectionHeading('KAPSAM', y);
-    const scopeLead = `Denetim, ${period} dönemine ilişkin olarak aşağıdaki işlem gruplarını kapsar:`;
-    const scopeItems = parseScopeBulletItems(audit?.scope);
-
-    doc.setFont(font, 'normal');
-    doc.setFontSize(9.8);
-    doc.setTextColor(...PDF_COLORS.text);
-
-    if (scopeItems.length > 0) {
-        const leadLines = doc.splitTextToSize(scopeLead, contentW);
-        y = ensureSpace(leadLines.length * 14 + 10, y);
-        doc.text(leadLines, marginX, y);
-        y += leadLines.length * 14 + 6;
-        y = drawBulletList(scopeItems, y);
-        y += 8;
-    } else {
-        const fallbackScope = doc.splitTextToSize(
-            `Denetim, ${period} dönemine ilişkin süreç, işlem ve iç kontrol faaliyetlerinin tamamını kapsar.`,
-            contentW,
-        );
-        y = ensureSpace(fallbackScope.length * 14 + 10, y);
-        doc.text(fallbackScope, marginX, y);
-        y += fallbackScope.length * 14 + 10;
-    }
-
-    // 5. BELGE TÜRÜNE ÖZEL SON BÖLÜM
-    if (kind === 'ASSIGNMENT') {
-        y = drawSectionHeading('DENETİMİN YÜRÜTÜLMESİ', y);
-        const execIntro =
-            'Denetim, Teftiş Kurulu Müdürlüğü Politikası ile İç Denetim Metodolojisi Prosedürü esaslarına göre yürütülür. Bu kapsamda;';
-        doc.setFont(font, 'normal');
-        doc.setFontSize(9.8);
-        doc.setTextColor(...PDF_COLORS.text);
-        const execLines = doc.splitTextToSize(execIntro, contentW);
-        y = ensureSpace(execLines.length * 14 + 10, y);
-        doc.text(execLines, marginX, y);
-        y += execLines.length * 14 + 6;
-
-        const reportLabel = getReportLabelForAuditType(type);
-        y = drawBulletList(
-            [
-                'Çalışma programı hazırlanarak kontrol ve onay sürecine sunulur.',
-                'Denetim Başlangıç ve Kapsam Mektubu denetlenen birime iletilir.',
-                'Yapılan çalışmalar çalışma kâğıtları ile belgelendirilir.',
-                'Tespitler mutabakat sağlanmak üzere denetlenen birimle paylaşılır ve denetim kapanış toplantısı ile sonlandırılır.',
-                `Denetim sonuçları ${reportLabel} ile raporlanır.`,
-            ],
-            y,
-        );
-        y += 14;
-    } else {
-        const closingNote = `Denetim süresince görevli müfettişlerce gerekli denetim teknikleri uygulanacak, ihtiyaç duyulan bilgi ve belgeler talep edilecektir. Tespitler mutabakat sağlanmak üzere ${possessive} ile paylaşılacaktır. Denetim kapsamı ve süresi gerekli görülen hâllerde değiştirilebilir.`;
-        doc.setFont(font, 'normal');
-        doc.setFontSize(9.8);
-        doc.setTextColor(...PDF_COLORS.text);
-        const noteLines = doc.splitTextToSize(closingNote, contentW);
-        y = ensureSpace(noteLines.length * 14 + 28, y);
-        doc.text(noteLines, marginX, y);
-        y += noteLines.length * 14 + 14;
-    }
-
-    // 6. KAPANIŞ & İMZA BLOĞU
-    y = ensureSpace(52, y);
-    doc.setFont(font, 'normal');
-    doc.setFontSize(10);
-    doc.setTextColor(...PDF_COLORS.text);
-    doc.text(kind === 'ASSIGNMENT' ? 'Gereğini rica ederiz.' : 'Bilgi edinilmesini rica ederiz.', marginX, y);
-    y += 20;
-
-    doc.setFont(font, 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(...PDF_COLORS.primaryDark);
-    doc.text(ORG.departmentName, marginX, y);
-
-    const safeCode = (auditCode || 'Denetim').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim() || 'Denetim';
-    const suffix = kind === 'ASSIGNMENT' ? 'Denetim Görevlendirme Yazısı' : 'Denetim Başlangıç ve Kapsam Mektubu';
-    doc.save(`${safeCode} - ${suffix}.pdf`);
-}
-
-export async function exportAssignmentLetterPDF(audit: any, staffList: any[] = []) {
-    return renderOfficialLetterPDF('ASSIGNMENT', audit, staffList);
-}
-
-export async function exportOpeningScopeLetterPDF(audit: any, staffList: any[] = []) {
-    return renderOfficialLetterPDF('OPENING_SCOPE', audit, staffList);
+    doc.save(`${getAuditCode(audit, 'Denetim')} - ${belgeAdi}`.replace(/[\\/:*?"<>|]/g, '-').slice(0, 120).trim() + '.pdf');
 }
