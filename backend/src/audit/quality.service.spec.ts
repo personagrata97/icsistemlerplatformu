@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { QualityService } from './quality.service';
+import { PlanService } from './plan/plan.service';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 
@@ -32,10 +33,8 @@ describe('QualityService IIA QAIP', () => {
         finding: {
             findMany: jest.fn(),
         },
-        auditPlan: {
-            findMany: jest.fn(),
-        },
     };
+    const planServisi = { yilGerceklesmesi: jest.fn() };
 
     const mockAuditLog = {
         createLog: jest.fn(),
@@ -47,6 +46,7 @@ describe('QualityService IIA QAIP', () => {
                 QualityService,
                 { provide: PrismaService, useValue: mockPrisma },
                 { provide: AuditLogService, useValue: mockAuditLog },
+                { provide: PlanService, useValue: planServisi },
             ],
         }).compile();
 
@@ -58,21 +58,23 @@ describe('QualityService IIA QAIP', () => {
         expect(service).toBeDefined();
     });
 
-    it('should calculate auto metrics for IIA quality dashboard', async () => {
+    it('göstergeler kayıtlardan hesaplanır; yürürlükte plan yoksa gerçekleşme oranı gösterilmez', async () => {
         mockPrisma.audit.findMany.mockResolvedValue([
             { id: 'a1', status: 'Tamamlandı', startDate: new Date('2026-01-01'), endDate: new Date('2026-01-20'), isDeleted: false }
         ]);
         mockPrisma.finding.findMany.mockResolvedValue([
             { id: 'f1', status: 'Tamamlandı', risk: 'Orta', isDeleted: false }
         ]);
-        mockPrisma.auditPlan.findMany.mockResolvedValue([
-            { id: 'p1', status: 'Onaylandı' }
-        ]);
+        planServisi.yilGerceklesmesi.mockResolvedValue({ planlanan: 4, tamamlanan: 3, acilan: 4, oran: 75 });
 
         const metrics = await service.calculateAutoMetrics();
         expect(metrics).toHaveLength(6);
         expect(metrics[0].id).toBe('auto-completion-rate');
         expect(metrics[0].actual).toBe(100);
+        expect(metrics.find(m => m.id === 'auto-plan-compliance')?.actual).toBe(75);
+
+        planServisi.yilGerceklesmesi.mockResolvedValue(null);
+        expect((await service.calculateAutoMetrics()).some(m => m.id === 'auto-plan-compliance')).toBe(false);
     });
 
     it('should seed all 15 IIA GIAS 2024 principles idempotently and compute annual assurance summary', async () => {

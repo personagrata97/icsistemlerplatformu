@@ -1,5 +1,6 @@
 'use client';
 
+import { dosyaIndir } from '@/lib/dosya-indir';
 import { useState, useEffect } from 'react';
 import { Download } from 'lucide-react';
 import { useToast } from '@/components/Toast';
@@ -150,15 +151,8 @@ function OfficialReportingPageContent() {
     const handleDownload = async (report: ReportHistory) => {
         try {
             const blob = await auditApi.downloadReport(report.id);
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
             const fallbackName = `${(report.title || `${report.type}${report.period ? ` - ${report.period}` : ''}` || 'Rapor').replace(/[\\/:*?"<>|]+/g, ' - ').trim()}.pdf`;
-            a.download = report.downloadFileName || fallbackName;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            window.URL.revokeObjectURL(url);
+            dosyaIndir(blob, report.downloadFileName || fallbackName);
         } catch (error: any) {
             showToast(error.message || 'Rapor indirilirken hata oluştu.', 'error');
         }

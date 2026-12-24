@@ -77,6 +77,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                 case 'İptal':
                 case 'İptal Edildi':
                 case 'Silindi':
+                case 'Yürürlükten Kalktı':
                     badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
                     break;
                 case 'Revizyon Gerekli':

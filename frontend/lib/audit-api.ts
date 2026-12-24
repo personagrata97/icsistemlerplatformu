@@ -1,3 +1,4 @@
+import { yanitiIndir } from './dosya-indir';
 import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 import type { IslemKaydi } from './logs-api';
 // import { toast } from '@/components/Toast'; // Moved to components
@@ -5,7 +6,6 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
     exportRecordsToExcel,
-    extractDownloadFileName,
     sanitizeTurkishFileName,
 } from './export-utils';
 import { istek, UZUN_ISLEM } from './http';
@@ -1001,42 +1001,12 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    // CREATE DOCUMENT (stub for TestSteps evidence upload)
-    createDocument: async (data: { name: string; type: string; size: string; uploadedBy: string; uploadedAt: string }) => {
-        console.warn('createDocument: Using local stub - document not persisted to backend');
-        return { id: Date.now().toString(), ...data };
-    },
-
     getFindings: async (params?: any) => {
         const query = buildQueryString(params);
         const res = await istek(`${API_BASE_URL}/audit/findings${query}`);
         return handleResponse(res);
     },
 
-    // MULTI-YEAR PLAN
-    getMultiYearPlans: async (params?: any) => {
-        const query = buildQueryString(params);
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans${query}`);
-        return handleResponse(res);
-    },
-    getMultiYearPlanById: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}`);
-        return handleResponse(res);
-    },
-    createMultiYearPlan: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateMultiYearPlan: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
     // BİRİMLE YAZIŞMA
     getConciliationMessages: async (findingId: string): Promise<BirimMesaji[]> => {
         const res = await istek(`${API_BASE_URL}/audit/findings/${findingId}/conciliation-messages`);
@@ -1049,45 +1019,6 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    deleteMultiYearPlan: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-    approveMultiYearPlan: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}/approve`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-    exportMultiYearPlan: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${id}/export`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-    downloadMultiYearPlanFile: async (filename: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/download/${filename}`);
-        if (!res.ok) throw await parseApiError(res, 'Dosya indirilemedi.');
-        return res.blob();
-    },
-    addMultiYearPlanItem: async (planId: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/${planId}/items`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteMultiYearPlanItem: async (itemId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/multi-year-plans/items/${itemId}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-
-
     getFinding: async (id: string) => {
         const res = await istek(`${API_BASE_URL}/audit/findings/${id}`);
         return handleResponse(res);
@@ -1320,10 +1251,6 @@ export const auditApi = {
 
 
     // AUDITABLE UNITS (UNIVERSE)
-    getRiskyUnits: async () => {
-        const res = await istek(`${API_BASE_URL}/audit/risky-units`);
-        return handleResponse(res);
-    },
 
     getAuditableUnits: async (summaryOnly: boolean = true) => {
         const query = summaryOnly ? '?summary=true' : '';
@@ -1862,21 +1789,10 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    downloadWorkpaper: async (id: string, defaultFileName: string = 'Çalışma Kağıdı') => {
+    downloadWorkpaper: async (id: string, yedekAd = 'Çalışma Kâğıdı') => {
         const res = await istek(`${API_BASE_URL}/audit/workpapers/${id}/download`);
         if (!res.ok) throw await parseApiError(res, 'Dosya indirilemedi.');
-        
-        const finalFileName = extractDownloadFileName(res.headers.get('content-disposition'), defaultFileName);
-
-        const blob = await res.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = finalFileName;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
+        await yanitiIndir(res, yedekAd);
     },
     // --- WORKPAPER TEMPLATES ---
     getWorkpaperTemplates: async () => {
@@ -1928,12 +1844,7 @@ export const auditApi = {
     getDocumentViewBlobUrl: async (id: string): Promise<string> => {
         const res = await istek(`${API_BASE_URL}/documents/view/${id}`);
         if (!res.ok) {
-            let msg = 'Doküman görüntülenemedi.';
-            try {
-                const err = await res.json();
-                msg = err.message || msg;
-            } catch {}
-            throw new Error(msg);
+            throw await parseApiError(res, 'Doküman görüntülenemedi.');
         }
         const blob = await res.blob();
         return window.URL.createObjectURL(blob);
@@ -1941,33 +1852,14 @@ export const auditApi = {
     downloadEvidence: async (id: string, ad: string) => {
         const res = await istek(`${API_BASE_URL}/audit/evidence/${id}/file`);
         if (!res.ok) await handleResponse(res);
-        const url = URL.createObjectURL(await res.blob());
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = extractDownloadFileName(res.headers.get('Content-Disposition'), ad);
-        a.click();
-        URL.revokeObjectURL(url);
+        await yanitiIndir(res, ad);
     },
     downloadDocument: async (id: string, fallbackName = 'Doküman') => {
         const res = await istek(`${API_BASE_URL}/documents/download/${id}`);
         if (!res.ok) {
-            let msg = 'Doküman indirilemedi.';
-            try {
-                const err = await res.json();
-                msg = err.message || msg;
-            } catch {}
-            throw new Error(msg);
+            throw await parseApiError(res, 'Doküman indirilemedi.');
         }
-        const fileName = extractDownloadFileName(res.headers.get('Content-Disposition'), fallbackName);
-        const blob = await res.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => window.URL.revokeObjectURL(url), 5000);
+        await yanitiIndir(res, fallbackName);
     },
     deleteDocument: async (id: string) => {
         const res = await istek(`${API_BASE_URL}/documents/${id}`, {
@@ -2131,46 +2023,6 @@ export const auditApi = {
         doc.save(`${sanitizeTurkishFileName(title, 'Rapor')}.pdf`);
     },
 
-    // PLANS
-    getPlans: async (params?: any) => {
-        const queryString = buildQueryString(params);
-        const res = await istek(`${API_BASE_URL}/audit/plans${queryString}`);
-        return handleResponse(res);
-    },
-    getPlan: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/plans/${id}`);
-        return handleResponse(res);
-    },
-    createPlan: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/plans`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updatePlan: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/plans/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deletePlan: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/plans/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-    uploadPlanDocument: async (id: string, file: File) => {
-        const formData = new FormData();
-        formData.append('file', file);
-        const res = await istek(`${API_BASE_URL}/audit/plans/${id}/document`, {
-            method: 'POST',
-            body: formData
-        });
-        return handleResponse(res);
-    },
-
     // TRASH
     getDeletedAudits: async () => {
         const res = await istek(`${API_BASE_URL}/audit/trash/audits`);
@@ -2178,10 +2030,6 @@ export const auditApi = {
     },
     getDeletedFindings: async () => {
         const res = await istek(`${API_BASE_URL}/audit/trash/findings`);
-        return handleResponse(res);
-    },
-    getDeletedPlans: async () => {
-        const res = await istek(`${API_BASE_URL}/audit/trash/plans`);
         return handleResponse(res);
     },
     getDeletedEthics: async () => {
@@ -2353,16 +2201,7 @@ export const auditApi = {
     downloadCompanyDocument: async (id: string, fallbackName = 'Mevzuat Dokümanı') => {
         const res = await istek(`${API_BASE_URL}/audit/company-documents/${id}/download`);
         if (!res.ok) throw await parseApiError(res, 'Doküman indirilemedi.');
-        const fileName = extractDownloadFileName(res.headers.get('content-disposition'), fallbackName);
-        const blob = await res.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
+        await yanitiIndir(res, fallbackName);
     },
 
     // Air-Gapped Parametric Governance Engine API

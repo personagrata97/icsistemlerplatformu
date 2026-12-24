@@ -545,11 +545,11 @@ export class WorkpaperService {
             const rel = wp.fileUrl.replace(/^\/uploads\/workpapers\//, '');
             candidatePath = path.resolve(workpapersRoot, rel);
         } else {
-            throw new ForbiddenException('Güvenlik ihlali: Yalnızca çalışma kâğıdı dizinindeki dosyalara erişilebilir.');
+            throw new ForbiddenException('Dosyaya erişilemiyor.');
         }
 
         if (!candidatePath.startsWith(workpapersRoot + path.sep)) {
-            throw new ForbiddenException('Güvenlik ihlali: Geçersiz dosya yolu.');
+            throw new ForbiddenException('Dosyaya erişilemiyor.');
         }
 
         return candidatePath;

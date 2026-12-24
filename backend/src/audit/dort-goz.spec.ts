@@ -111,7 +111,7 @@ describe('çalışma programı', () => {
             auditTeamMember: { findMany: jest.fn().mockResolvedValue([]) },
             user: { findMany: jest.fn().mockResolvedValue([{ id: 'mudur' }]), count: jest.fn().mockResolvedValue(1) },
         };
-        servis = new AuditService(prisma, {} as any, gunluk as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+        servis = new AuditService(prisma, {} as any, gunluk as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
         jest.spyOn(servis as any, 'notifyUsersInApp').mockResolvedValue(undefined);
         jest.spyOn(servis as any, 'getAuditTeamUserIds').mockResolvedValue([]);
     });

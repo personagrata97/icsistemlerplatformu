@@ -1,4 +1,5 @@
 'use client';
+import { dosyaIndir } from '@/lib/dosya-indir';
 import { useState, useEffect } from 'react';
 import { FileText, CheckCircle, AlertTriangle, FileBarChart, Shield, Activity, Layers } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -130,14 +131,7 @@ function ReportsPageContent() {
         try {
             showToast('Rapor indiriliyor...', 'info');
             const blob = await auditApi.downloadReport(id);
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
+            dosyaIndir(blob, fileName);
         } catch (e) {
             showToast(getUserErrorMessage(e, 'İndirme başarısız'), 'error');
         }

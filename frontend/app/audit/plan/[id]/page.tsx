@@ -1,562 +1,298 @@
 'use client';
-import PersonCell from '@/components/ui/PersonCell';
-import PageHeader from '@/components/ui/PageHeader';
-import SectionHeader from '@/components/ui/SectionHeader';
-import FormTextarea from '@/components/ui/FormTextarea';
 
-import { useState, useEffect, useRef } from 'react';
-import { formatDate } from '@/lib/audit-utils';
-import { Calendar, CheckCircle, AlertTriangle, User, FileText, Plus, Users } from 'lucide-react';
-import { useToast } from '@/components/Toast';
-import { auditApi } from '@/lib/audit-api';
-import StatusBadge from '@/components/ui/StatusBadge';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { AlertCircle, CalendarRange, ClipboardList, Download, FileUp, GitCompare, History, ListPlus, Plus } from 'lucide-react';
+import CreateAuditModal from '@/components/audit/CreateAuditModal';
+import PlanaDenetimEkle from '@/components/audit/plan/PlanaDenetimEkle';
+import PlanFarklari from '@/components/audit/plan/PlanFarklari';
+import PlanIslemleri from '@/components/audit/plan/PlanIslemleri';
+import PlanPenceresi from '@/components/audit/plan/PlanPenceresi';
+import PlanSatiriPenceresi from '@/components/audit/plan/PlanSatiriPenceresi';
+import ConfirmModal from '@/components/ConfirmModal';
+import Alert from '@/components/ui/Alert';
+import { BackButton } from '@/components/ui/BackButton';
+import Button from '@/components/ui/Button';
+import DataTable from '@/components/ui/DataTable';
+import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
+import EmptyState from '@/components/ui/EmptyState';
+import { FileChip } from '@/components/ui/FileChip';
 import { FileUpload } from '@/components/ui/FileUpload';
 import LoadingState from '@/components/ui/LoadingState';
-import { useParams, useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
-import ConfirmModal from '@/components/ConfirmModal';
-import useOnClickOutside from '@/hooks/useOnClickOutside';
-import { BackButton } from '@/components/ui/BackButton';
-import AddAuditToPlanModal from '@/components/audit/modals/AddAuditToPlanModal';
-import ResourcePlanningModal from '@/components/audit/modals/ResourcePlanningModal';
-import EditPlanModal from '@/components/audit/modals/EditPlanModal';
-import StatCard from '@/components/ui/StatCard';
-import Button from '@/components/ui/Button';
-import TableActions from '@/components/ui/TableActions';
-import DataTable from '@/components/ui/DataTable';
-import EmptyState from '@/components/ui/EmptyState';
+import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import PageHeader from '@/components/ui/PageHeader';
+import ProgressBar from '@/components/ui/ProgressBar';
+import SectionCard from '@/components/ui/SectionCard';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
+import StatusBadge from '@/components/ui/StatusBadge';
+import TableActions from '@/components/ui/TableActions';
+import ZamanCizelgesi, { type CizelgeTonu } from '@/components/ui/ZamanCizelgesi';
+import { useToast } from '@/components/Toast';
 import useUrlTab from '@/hooks/useUrlTab';
+import { auditApi } from '@/lib/audit-api';
+import { DENETIM } from '@/lib/denetim-durumu';
+import { PLAN, PLAN_TURU, planApi, type PlanDetayi, type PlanDisiDenetim, type PlanSatiri } from '@/lib/denetim-plani';
+import { dosyaIndir } from '@/lib/dosya-indir';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { formatDate } from '@/lib/format-utils';
+import { satirDonemi } from '@/lib/plan-belgesi';
 
-// Plan Türü Renkleri
-const PLAN_TYPE_COLORS: Record<string, string> = {
-    'Yıllık Plan': 'bg-indigo-100 text-indigo-800 border-indigo-200',
-    'Revizyon-1': 'bg-orange-100 text-orange-800 border-orange-200',
-    'Revizyon-2': 'bg-orange-200 text-orange-900 border-orange-300',
-    'Revizyon-3': 'bg-slate-100 text-slate-700 border-red-200',
+const SEKMELER = ['denetimler', 'takvim', 'plan-disi', 'surumler'] as const;
+type Sekme = typeof SEKMELER[number];
+const gunSayisi = (n: number) => `${n.toLocaleString('tr-TR')} iş günü`;
+const satirDurumu = (s: PlanSatiri) => s.audit?.status ?? 'Açılmadı';
+
+const ton = (s: PlanSatiri): CizelgeTonu => {
+    const durum = s.audit?.status;
+    if (durum === DENETIM.TAMAMLANDI) return 'tamam';
+    if (durum === DENETIM.IPTAL) return 'pasif';
+    if (s.endDate && new Date(s.endDate) < new Date()) return 'gecikme';
+    return durum && durum !== DENETIM.TASLAK && durum !== DENETIM.PLANLANDI ? 'suruyor' : 'plan';
 };
 
-const STATUS_COLORS: Record<string, string> = {
-    'Taslak': 'bg-slate-100 text-slate-700 border-blue-200',
-    'Onay Bekliyor': 'bg-slate-100 text-slate-700 border-amber-200',
-    'Onaylandı': 'bg-slate-100 text-slate-700 border-green-200',
-    'İptal': 'bg-slate-100 text-slate-700 border-red-200',
-};
-
-function AuditPlanDetailPageContent() {
-    const params = useParams();
+export default function PlanSayfasi() {
+    const { id } = useParams<{ id: string }>();
     const router = useRouter();
-    const id = params?.id;
     const { showToast } = useToast();
-    const { yetkili } = useAuth();
+    const [plan, setPlan] = useState<PlanDetayi | null>(null);
+    const [hata, setHata] = useState('');
+    const [sekme, setSekme] = useUrlTab<Sekme>(SEKMELER, 'denetimler');
+    const [duzenleAcik, setDuzenleAcik] = useState(false);
+    const [ekleAcik, setEkleAcik] = useState(false);
+    const [satir, setSatir] = useState<PlanSatiri | null>(null);
+    const [cikarilan, setCikarilan] = useState<PlanSatiri | null>(null);
+    const [acilan, setAcilan] = useState<PlanSatiri | null>(null);
+    const [belgeAcik, setBelgeAcik] = useState(false);
+    const [dosya, setDosya] = useState<File | null>(null);
+    const [bekliyor, setBekliyor] = useState(false);
 
-    const duzenleyebilir = yetkili('AUDIT:PLAN_MANAGE');
-
-    // States
-    const [plan, setPlan] = useState<any>(null);
-    const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useUrlTab(['overview', 'audits', 'resources'] as const, 'overview');
-    const [availableAudits, setAvailableAudits] = useState<any[]>([]);
-    const [staffList, setStaffList] = useState<any[]>([]);
-    const [historicalStats, setHistoricalStats] = useState<{ type: string, avgDays: number, count: number }[]>([]);
-
-    // Modal States
-    const [showEditModal, setShowEditModal] = useState(false);
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-    const [showAddAuditModal, setShowAddAuditModal] = useState(false);
-    const [showAddResourceModal, setShowAddResourceModal] = useState(false);
-    const [uploadingFile, setUploadingFile] = useState(false);
-
-    // Form States
-    const [signedFile, setSignedFile] = useState<File | null>(null);
-    const [approvalNote, setApprovalNote] = useState('');
-    const [resSortCol, setResSortCol] = useState('');
-    const [resSortDir, setResSortDir] = useState<'asc' | 'desc'>('desc');
-    const [editForm, setEditForm] = useState({
-        title: '',
-        description: '',
-        status: 'Taslak'
-    });
-    const [selectedAuditId, setSelectedAuditId] = useState('');
-    const [newResource, setNewResource] = useState({
-        staffId: '',
-        days: 0  // Kullanıcı girecek
-    });
-
-    // Click outside refs
-    const addAuditRef = useRef(null);
-    const addResourceRef = useRef(null);
-    useOnClickOutside(addAuditRef, () => setShowAddAuditModal(false));
-    useOnClickOutside(addResourceRef, () => setShowAddResourceModal(false));
-
-    useEffect(() => {
-        if (id) loadData();
+    const yukle = useCallback(async () => {
+        try {
+            setPlan(await planApi.getir(id));
+            setHata('');
+        } catch (e) {
+            setHata(getUserErrorMessage(e, 'Plan okunamadı.'));
+        }
     }, [id]);
+    useEffect(() => { yukle(); }, [yukle]);
 
-    const loadData = async () => {
-        setLoading(true);
+    if (!plan) return hata
+        ? <div className="space-y-6"><BackButton href="/audit/plan" label="Planlara Dön" /><EmptyState icon={AlertCircle} title="Plan açılamadı" description={hata} /></div>
+        : <LoadingState message="Yükleniyor..." />;
+
+    const yap = async (is: () => Promise<unknown>, basarili: string, olmadi: string) => {
+        setBekliyor(true);
         try {
-            // Plan verisi
-            const data = await auditApi.getPlan(String(id));
-            setPlan(data);
-            setEditForm({
-                title: data.title || '',
-                description: data.description || '',
-                status: data.status || 'Taslak'
-            });
-
-            // Mevcut denetimler listesi (plan'a eklemek için)
-            const audits = await auditApi.getAudits();
-            setAvailableAudits(Array.isArray(audits) ? audits : (audits?.items || audits?.data || []));
-
-            // Personel listesi (kaynak planlaması için)
-            const staff = await auditApi.getStaff();
-            setStaffList(Array.isArray(staff) ? staff : (staff?.items || staff?.data || []));
-        } catch (error: any) {
-            console.error('Plan yükleme hatası:', error);
-            showToast(error?.message || 'Plan verileri yüklenemedi', 'error');
-            setPlan(null);
+            await is();
+            if (basarili) showToast(basarili, 'success');
+            await yukle();
+            return true;
+        } catch (e) {
+            showToast(getUserErrorMessage(e, olmadi), 'error');
+            return false;
         } finally {
-            setLoading(false);
+            setBekliyor(false);
         }
     };
 
-    const handleAddAuditToPlan = () => {
-        if (!selectedAuditId) {
-            showToast('Lütfen bir denetim seçin', 'error');
-            return;
-        }
-
-        const selectedAudit = availableAudits.find(a => a.id === selectedAuditId);
-        if (!selectedAudit) return;
-
-        // Check if already added
-        if (plan.audits?.some((a: any) => a.id === selectedAuditId)) {
-            showToast('Bu denetim zaten ekli', 'error');
-            return;
-        }
-
-        setPlan({
-            ...plan,
-            audits: [...(plan.audits || []), selectedAudit]
-        });
-        setShowAddAuditModal(false);
-        setSelectedAuditId('');
-        showToast('Denetim plana eklendi', 'success');
+    const yillik = plan.kind === PLAN_TURU.YILLIK;
+    const onayli = plan.status === PLAN.ONAYLANDI || plan.status === PLAN.KALKTI;
+    const toplamGun = plan.satirlar.reduce((t, s) => t + s.plannedDays, 0);
+    const asim = plan.kapasite ? toplamGun - plan.kapasite.gun : 0;
+    const etkinSekme: Sekme = (!yillik && (sekme === 'takvim' || sekme === 'plan-disi')) || (!onayli && sekme === 'plan-disi' && !plan.planDisi.length) ? 'denetimler' : sekme;
+    const satirIslemiVar = plan.duzenlenebilir || plan.denetimAcilabilir || plan.satirlar.some(s => s.audit?.id);
+    const satiraGit = (s: PlanSatiri) => {
+        if (s.audit?.id) router.push(`/audit/audits/${s.audit.id}`);
+        else if (plan.duzenlenebilir) setSatir(s);
     };
 
-    const handleRemoveAuditFromPlan = (auditId: string) => {
-        setPlan({
-            ...plan,
-            audits: plan.audits?.filter((a: any) => a.id !== auditId) || []
-        });
-        showToast('Denetim plandan çıkarıldı', 'success');
-    };
-
-    const handleAddResource = (data: { staffId: string; days: number }) => {
-        if (!data.staffId) {
-            showToast('Lütfen personel seçin', 'error');
-            return;
-        }
-
-        const selectedStaff = staffList.find(s => s.id === data.staffId);
-        if (!selectedStaff) return;
-
-        // Check if already added
-        if (plan.resources?.some((r: any) => r.staffId === data.staffId)) {
-            showToast('Bu personel zaten ekli', 'error');
-            return;
-        }
-
-        const resourceEntry = {
-            staffId: data.staffId,
-            name: selectedStaff.name || `${selectedStaff.firstName} ${selectedStaff.lastName}`,
-            title: selectedStaff.title,  // Ünvan otomatik
-            days: data.days
-        };
-
-        setPlan({
-            ...plan,
-            resources: [...(plan.resources || []), resourceEntry]
-        });
-        setShowAddResourceModal(false);
-        showToast('Kaynak plana eklendi', 'success');
-    };
-
-    const handleRemoveResource = (staffId: string) => {
-        setPlan({
-            ...plan,
-            resources: plan.resources?.filter((r: any) => r.staffId !== staffId) || []
-        });
-        showToast('Kaynak plandan çıkarıldı', 'success');
-    };
-
-    const handleApprove = async () => {
-        if (!signedFile) {
-            showToast('Lütfen imzalı plan belgesini yükleyin', 'error');
-            return;
-        }
-
-        setUploadingFile(true);
+    const excel = () => auditApi.exportToExcel(plan.satirlar.map((s, i) => ({
+        No: i + 1, Denetim: s.title, Birim: s.unitName, Tür: s.auditType, 'Risk Düzeyi': s.riskLevel ?? '-', Yıl: s.year, Başlangıç: formatDate(s.startDate), Bitiş: formatDate(s.endDate),
+        'Planlanan Gün': s.plannedDays, Gerekçe: s.rationale ?? '-', 'Denetim No': s.audit?.auditCode ?? '-', Durum: satirDurumu(s),
+    })), plan.title);
+    const pdf = async () => {
         try {
-            await auditApi.uploadPlanDocument(String(id), signedFile);
-            const onaylanan = await auditApi.updatePlan(String(id), { status: 'Onaylandı' });
-            setPlan({ ...plan, status: onaylanan.status, approvedBy: onaylanan.approvedBy, approvedAt: onaylanan.approvedAt });
-
-            showToast('Plan başarıyla onaylandı', 'success');
-            setSignedFile(null);
-            setApprovalNote('');
-        } catch (error: any) {
-            console.error('Plan onaylama hatası:', error);
-            showToast(error?.message || 'Plan onaylanırken hata oluştu.', 'error');
-        } finally {
-            setUploadingFile(false);
+            await (await import('@/lib/plan-belgesi')).planBelgesiIndir(plan);
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Plan belgesi oluşturulamadı.'), 'error');
         }
     };
-
-    const handleSaveEdit = async (data: { title: string; description: string; status: string }) => {
-        try {
-            await auditApi.updatePlan(String(id), data);
-            setPlan({ ...plan, ...data });
-            showToast('Plan güncellendi', 'success');
-            setShowEditModal(false);
-        } catch (error: any) {
-            console.error('Plan güncelleme hatası:', error);
-            showToast(error?.message || 'Plan güncellenirken hata oluştu.', 'error');
-        }
-    };
-
-    const handleDelete = async () => {
-        try {
-            await auditApi.deletePlan(String(id));
-            showToast('Plan silindi', 'success');
-            router.push('/audit/plan');
-        } catch (error: any) {
-            console.error('Plan silme hatası:', error);
-            showToast(error?.message || 'Plan silinirken hata oluştu.', 'error');
-        }
-    };
-
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center min-h-[400px]">
-            <PageHeader title="Plan Detayı" subtitle="Seçili denetim planının kapsadığı görevler ve kaynak dağılımı" />
-                <LoadingState message="Plan detayları yükleniyor..." />
-            </div>
-        );
-    }
-
-    if (!plan) return (
-        <div className="p-8 text-center">
-            <AlertTriangle className="mx-auto mb-4 text-amber-500" size={48} />
-            <p className="text-xl font-semibold">Plan bulunamadı.</p>
-            <div className="mt-4">
-                <BackButton href="/audit/plan" label="Planlara Dön" />
-            </div>
-        </div>
-    );
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center gap-4 border-b pb-6">
-                <BackButton href="/audit/plan" label="Planlara Dön" />
-                <div className="flex-1">
-                    <div className="flex items-center gap-3 flex-wrap">
-                        <h2 className="text-2xl font-bold text-gray-900">{plan.title}</h2>
-                        <StatusBadge value={plan.planType || 'Yıllık Plan'} type="plan-type" />
-                        <StatusBadge value={plan.status} type="status" />
-                    </div>
-                    <div className="flex gap-4 mt-2 text-sm text-gray-500">
-                        <div className="flex items-center gap-1.5"><Calendar size={14} className="text-primary" /> {plan.year}</div>
-                        <div className="flex items-center gap-1.5"><User size={14} className="text-primary" /> {plan.createdBy || 'Sistem'}</div>
-                        <div className="flex items-center gap-1.5"><Calendar size={14} className="text-primary" /> {formatDate(plan.createdAt)}</div>
-                    </div>
+            <PageHeader title={plan.title} subtitle={`${plan.kind} denetim planı · Sürüm ${plan.versionNo}`} />
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3 min-h-[40px]">
+                    <BackButton href="/audit/plan" label="Planlara Dön" />
+                    <StatusBadge value={plan.status} size="sm" />
                 </div>
-                {duzenleyebilir && (
-                    <div className="flex gap-2">
-                        <TableActions items={[
-                            { islem: 'duzenle', onClick: () => setShowEditModal(true) },
-                            { islem: 'sil', onClick: () => setShowDeleteConfirm(true) }
-                        ]} />
-                    </div>
-                )}
+                <PlanIslemleri plan={plan} onDegisti={yukle} onDuzenle={() => setDuzenleAcik(true)} />
             </div>
 
-            {/* Approval Section for Manager */}
-            {yetkili('AUDIT:PLAN_APPROVE') && plan.status !== 'Onaylandı' && (
-                <div className="rounded-2xl shadow-xs p-6 border-l-4 border-blue-500 bg-blue-50/50">
-                    <SectionHeader
-                        variant="plain"
-                        icon={CheckCircle}
-                        title="Plan Onayı"
-                    />
-                    <div className="bg-white p-5 rounded-xl border border-blue-100 space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                            <div className="flex flex-col h-full">
-                                <FileUpload
-                                    label="İmzalı Denetim Planı (PDF) *"
-                                    description="İmzalı plan dosyasını (PDF) buraya bırakın veya tıklayarak seçin"
-                                    accept=".pdf"
-                                    multiple={false}
-                                    maxSizeMB={20}
-                                    onFileSelect={(files) => setSignedFile(files?.[0] || null)}
+            {plan.returnReason && plan.status === PLAN.TASLAK && <Alert variant="warning" title="Plan iade edildi" description={plan.returnReason} />}
+            {asim > 0 && !onayli && (
+                <Alert variant="warning" title="Planlanan süre denetim kaynağını aşıyor" description={`Plan ${gunSayisi(toplamGun)} gerektiriyor; ekibin izinler düşüldükten sonra kullanabileceği süre ${gunSayisi(plan.kapasite!.gun)}.`} />
+            )}
+
+            <DetailMetaGrid
+                columns={4}
+                items={[
+                    { label: 'Denetim Sayısı', value: String(plan.satirlar.length) },
+                    { label: 'Planlanan Süre', value: gunSayisi(toplamGun) },
+                    ...(plan.kapasite ? [{ label: 'Kullanılabilir Süre', value: `${gunSayisi(plan.kapasite.gun)} (${plan.kapasite.kisi} denetçi, ${plan.kapasite.izin} gün izin düşüldü)` }] : []),
+                    ...(onayli && yillik ? [{ label: 'Gerçekleşme', value: plan.gerceklesme.oran === null ? 'Hesaplanacak denetim yok' : <ProgressBar value={plan.gerceklesme.oran} /> }] : []),
+                    { label: 'Hazırlayan', value: plan.hazirlayan },
+                    ...(plan.gonderen ? [{ label: 'Onaya Gönderen', value: `${plan.gonderen} (${formatDate(plan.submittedAt)})` }] : []),
+                    ...(onayli ? [
+                        { label: 'Onaylayan', value: plan.onaylayan && `${plan.onaylayan} (${formatDate(plan.approvedAt)})` },
+                        { label: 'Yönetim Kurulu Kararı', value: plan.decisionNo && `${formatDate(plan.decisionDate)} / ${plan.decisionNo}` },
+                    ] : []),
+                    ...(plan.dayanak ? [{ label: 'Dayandığı Çok Yıllık Plan', value: <Button variant="ghost" size="sm" onClick={() => router.push(`/audit/plan/${plan.dayanak!.id}`)}>{plan.dayanak.title}</Button> }] : []),
+                    ...(plan.belge || plan.belgeYuklenebilir ? [{
+                        label: 'İmzalı Plan Belgesi',
+                        value: (
+                            <>
+                                {plan.belge && <FileChip name={plan.belge.ad} onDownload={() => yap(async () => dosyaIndir(await planApi.belge(id), plan.belge!.ad), '', 'Belge indirilemedi.')} />}
+                                {plan.belgeYuklenebilir && <Button size="sm" variant="secondary" leftIcon={<FileUp size={14} />} onClick={() => setBelgeAcik(true)}>{plan.belge ? 'Değiştir' : 'Belge Yükle'}</Button>}
+                            </>
+                        ),
+                    }] : []),
+                    ...(plan.revisionReason ? [{ label: 'Revizyon Gerekçesi', value: <span className="whitespace-pre-line">{plan.revisionReason}</span>, colSpan: 2 as const }] : []),
+                    ...(plan.description ? [{ label: 'Açıklama', value: <span className="whitespace-pre-line">{plan.description}</span>, colSpan: 2 as const }] : []),
+                ]}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <SegmentedTabs
+                    tabs={[
+                        { id: 'denetimler', label: 'Denetimler', icon: ClipboardList, count: plan.satirlar.length },
+                        ...(yillik ? [{ id: 'takvim', label: 'Takvim', icon: CalendarRange }] : []),
+                        ...(yillik && (onayli || plan.planDisi.length) ? [{ id: 'plan-disi', label: 'Plan Dışı', icon: ListPlus, count: plan.planDisi.length }] : []),
+                        { id: 'surumler', label: 'Sürümler', icon: History, count: plan.surumler.length },
+                    ]}
+                    activeTab={etkinSekme} onChange={s => setSekme(s as Sekme)}
+                />
+                <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" size="sm" leftIcon={<Download size={15} />} onClick={excel}>Excel İndir</Button>
+                    <Button variant="secondary" size="sm" leftIcon={<Download size={15} />} onClick={pdf}>PDF İndir</Button>
+                    {plan.duzenlenebilir && <Button size="sm" leftIcon={<Plus size={15} />} onClick={() => setEkleAcik(true)}>Denetim Ekle</Button>}
+                </div>
+            </div>
+
+            {etkinSekme === 'denetimler' && (
+                <DataTable<PlanSatiri>
+                    columns={[
+                        {
+                            key: 'title', header: 'Denetim', grow: true, align: 'left',
+                            render: s => <div className="text-left min-w-0"><div className="cell-title">{s.title}</div><div className="cell-subtitle">{[s.unitName, s.auditType].join(' · ')}</div></div>,
+                        },
+                        { key: 'riskLevel', header: 'Risk Düzeyi', type: 'risk', width: '120px' },
+                        {
+                            key: 'startDate', header: yillik ? 'Planlanan Tarih' : 'Denetim Yılı', width: yillik ? '200px' : '130px', sortValue: s => (yillik ? s.startDate : s.year),
+                            render: s => satirDonemi(plan.kind, s) === '-' ? <span className="text-amber-700 text-xs font-medium">Tarih girilmedi</span> : <span className="cell-date">{satirDonemi(plan.kind, s)}</span>,
+                        },
+                        { key: 'plannedDays', header: 'Planlanan Gün', width: '130px', render: s => (s.plannedDays ? s.plannedDays.toLocaleString('tr-TR') : <span className="text-amber-700 text-xs font-medium">Girilmedi</span>) },
+                        ...(yillik ? [{ key: 'audit', header: 'Durum', width: '160px', sortValue: satirDurumu, render: (s: PlanSatiri) => (s.audit ? <StatusBadge value={s.audit.status} size="sm" /> : <span className="text-xs text-slate-500">Açılmadı</span>) }] : []),
+                        ...(satirIslemiVar ? [{
+                            key: 'actions', header: 'İşlemler', width: '120px',
+                            render: (s: PlanSatiri) => (
+                                <TableActions
+                                    items={[
+                                        { islem: 'incele', onClick: () => satiraGit(s), hidden: !s.audit?.id },
+                                        { islem: 'denetimAc', onClick: () => setAcilan(s), hidden: !plan.denetimAcilabilir || !!s.audit },
+                                        { islem: 'duzenle', onClick: () => setSatir(s), hidden: !plan.duzenlenebilir },
+                                        { islem: 'cikar', onClick: () => setCikarilan(s), hidden: !plan.duzenlenebilir },
+                                    ]}
                                 />
-                            </div>
-                            <div className="flex flex-col h-full">
-                                <FormTextarea label="Onay Notu" className="w-full h-[120px] resize-none flex-1" placeholder="Onay veya revizyon notları..." value={approvalNote} onChange={(e) => setApprovalNote(e.target.value)} />
-                            </div>
-                        </div>
-                        <div className="pt-4 flex justify-end">
-                            <Button
-                                onClick={handleApprove}
-                                disabled={!signedFile || uploadingFile}
-                                isLoading={uploadingFile}
-                                leftIcon={!uploadingFile && <CheckCircle size={18} />}
-                                className="px-6"
-                            >
-                                Planı Onayla
-                            </Button>
-                        </div>
-                    </div>
-                </div>
+                            ),
+                        }] : []),
+                    ]}
+                    data={plan.satirlar} rowKey="id" onRowClick={satiraGit} paginated itemsPerPage={15} itemUnit="denetim"
+                    emptyIcon={ClipboardList} emptyTitle="Planda denetim yok"
+                    emptyDescription={plan.duzenlenebilir ? 'Denetim Ekle ile denetim evrenindeki birimleri plana alın.' : 'Bu plana denetim eklenmemiş.'}
+                />
             )}
 
-            {/* Approved Badge */}
-            {plan.status === 'Onaylandı' && (
-                <div className="rounded-2xl border border-slate-200/80 shadow-xs p-6 bg-green-50 border-l-4 border-green-500">
-                    <div className="flex items-center gap-4">
-                        <div className="bg-green-500 text-white p-3 rounded-full"><CheckCircle size={24} /></div>
-                        <div>
-                            <p className="font-bold text-green-900 text-lg">Bu plan onaylanmıştır</p>
-                            <p className="text-sm text-green-700">
-                                <strong>Onaylayan:</strong> {plan.approvedBy || 'Yönetici'} |
-                                <strong> Tarih:</strong> {formatDate(plan.approvedAt)}
-                            </p>
-                        </div>
-                    </div>
-                </div>
+            {etkinSekme === 'takvim' && (
+                <SectionCard title="Plan Takvimi" subtitle="Planlanan tarihlere göre denetimler" icon={<CalendarRange size={16} />}>
+                    {plan.satirlar.length ? (
+                            <ZamanCizelgesi
+                                ilkAy={new Date(Date.UTC(plan.startYear, 0, 1))} sonAy={new Date(Date.UTC(plan.endYear, 11, 31))}
+                                satirlar={plan.satirlar.map(s => ({ id: s.id, ad: s.title, alt: s.unitName, ilk: s.startDate, son: s.endDate, ton: ton(s), onClick: s.audit?.id || plan.duzenlenebilir ? () => satiraGit(s) : undefined }))}
+                            />
+                    ) : <EmptyState variant="minimal" icon={CalendarRange} title="Planda denetim yok" />}
+                </SectionCard>
             )}
 
-            {/* Description */}
-            {plan.description && (
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
-                    <h3 className="text-sm font-bold text-gray-500 mb-2">Açıklama</h3>
-                    <p className="text-gray-700">{plan.description}</p>
-                </div>
+            {etkinSekme === 'plan-disi' && (
+                <DataTable<PlanDisiDenetim>
+                    columns={[
+                        { key: 'auditCode', header: 'Denetim No', type: 'code', width: '130px' },
+                        { key: 'title', header: 'Denetim', grow: true, align: 'left', render: d => <div className="text-left min-w-0"><div className="cell-title">{d.title}</div><div className="cell-subtitle">{[d.department, d.type].filter(Boolean).join(' · ')}</div></div> },
+                        { key: 'plannedStartDate', header: 'Planlanan Tarih', width: '200px', render: d => <span className="cell-date">{[d.plannedStartDate, d.plannedEndDate].filter(Boolean).map(t => formatDate(t)).join(' - ') || '-'}</span> },
+                        { key: 'status', header: 'Durum', type: 'status', width: '160px' },
+                        {
+                            key: 'actions', header: 'İşlemler', width: '120px',
+                            render: d => (
+                                <TableActions
+                                    items={[
+                                        { islem: 'incele', onClick: () => router.push(`/audit/audits/${d.id}`) },
+                                        { islem: 'planaEkle', hidden: !plan.duzenlenebilir || !d.auditableUnitId, onClick: () => yap(() => planApi.satirEkle(id, [{ auditId: d.id }]), 'Denetim plana eklendi.', 'Denetim plana eklenemedi.') },
+                                    ]}
+                                />
+                            ),
+                        },
+                    ]}
+                    data={plan.planDisi} rowKey="id" onRowClick={d => router.push(`/audit/audits/${d.id}`)} paginated itemsPerPage={15} itemUnit="denetim"
+                    emptyIcon={ListPlus} emptyTitle="Plan dışı denetim yok" emptyDescription="Bu yıl açılan denetimlerin tamamı planda yer alıyor."
+                />
             )}
 
-            {/* Content Tabs */}
-            <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
-                <div className="p-4 border-b border-gray-100">
-                    <SegmentedTabs
-                        tabs={[
-                            { id: 'overview', label: 'Genel Bakış' },
-                            { id: 'audits', label: 'Denetimler', count: plan.audits?.length || 0 },
-                            { id: 'resources', label: 'Kaynak Planlaması', count: plan.resources?.length || 0 }
+            {etkinSekme === 'surumler' && (
+                <div className="space-y-6">
+                    <DataTable<PlanDetayi['surumler'][number]>
+                        columns={[
+                            { key: 'versionNo', header: 'Sürüm', width: '100px' },
+                            { key: 'revisionReason', header: 'Revizyon Gerekçesi', grow: true, align: 'left', render: s => <span className="text-sm text-slate-700">{s.revisionReason ?? (s.versionNo === 1 ? 'İlk sürüm' : '-')}</span> },
+                            { key: 'decisionNo', header: 'Karar No', width: '140px' },
+                            { key: 'decisionDate', header: 'Karar Tarihi', type: 'date', width: '140px' },
+                            { key: 'status', header: 'Durum', type: 'status', width: '190px' },
+                            { key: 'actions', header: 'İşlemler', width: '120px', render: s => <TableActions items={[{ islem: 'incele', hidden: s.id === plan.id, onClick: () => router.push(`/audit/plan/${s.id}`) }]} /> },
                         ]}
-                        activeTab={activeTab}
-                        onChange={(id) => setActiveTab(id as any)}
+                        data={plan.surumler} rowKey="id" itemUnit="sürüm" onRowClick={s => { if (s.id !== plan.id) router.push(`/audit/plan/${s.id}`); }}
                     />
-                </div>
-
-                <div className="p-6">
-                    {/* Overview Tab */}
-                    {activeTab === 'overview' && (
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <StatCard
-                                title="Plan Türü"
-                                value={plan.planType || 'Plan'}
-                                tone="planned"
-                                icon={<FileText size={20} />}
-                            />
-
-                            <StatCard
-                                title="Planlanan Denetim"
-                                value={`${plan.audits?.length || 0} Adet`}
-                                color="blue"
-                                icon={<CheckCircle size={20} />}
-                            />
-
-                            <StatCard
-                                title="Toplam Adam/Gün"
-                                value={`${plan.resources?.reduce((sum: number, r: any) => sum + (r.days || 0), 0) || 0} Gün`}
-                                color="green"
-                                icon={<Users size={20} />}
-                            />
-                        </div>
-                    )}
-
-                    {/* Audits Tab */}
-                    {activeTab === 'audits' && (
-                        <div className="space-y-4">
-                            <div className="flex justify-end">
-                                <Button onClick={() => setShowAddAuditModal(true)} leftIcon={<Plus size={18} />}>
-                                    Denetim Ekle
-                                </Button>
-                            </div>
-
-                            {plan.audits && plan.audits.length > 0 ? (
-                                <div className="grid grid-cols-1 gap-3">
-                                    {plan.audits.map((audit: any) => (
-                                        <div key={audit.id} className="p-4 rounded-xl border border-gray-100 bg-white hover:shadow-md transition-all group">
-                                            <div className="flex justify-between items-center">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="p-3 rounded-xl bg-blue-50 text-blue-600">
-                                                        <FileText size={20} />
-                                                    </div>
-                                                    <div>
-                                                        <h4 className="font-bold text-gray-800">{audit.title}</h4>
-                                                        <span className="text-xs text-gray-400">{audit.type || 'Denetim'}</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-3">
-                                                    <span className="px-2.5 py-1 rounded-lg text-xs font-bold border bg-blue-50 text-blue-600 border-blue-100">
-                                                        {audit.status}
-                                                    </span>
-                                                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                                                        <TableActions items={[
-                                                            { islem: 'incele', onClick: () => router.push(`/audit/audits/${audit.id}`) },
-                                                            { islem: 'cikar', onClick: () => handleRemoveAuditFromPlan(audit.id) }
-                                                        ]} />
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            ) : (
-                                <EmptyState
-                                    title="Denetim Eklenmemiş"
-                                    description="Bu plana henüz denetim eklenmemiş."
-                                />
-                            )}
-                        </div>
-                    )}
-
-                    {/* Resources Tab */}
-                    {activeTab === 'resources' && (
-                        <div className="space-y-4">
-                            <DataTable
-                                title="Kaynak Dağılımı"
-                                description="Denetim ekibi personeli ve ayrılan eforlar"
-                                columns={[
-                                    {
-                                        key: 'name',
-                                        header: 'Personel',
-            sortable: true,
-                                        render: (r: any) => (
-                                            <PersonCell name={r.name}/>
-                                        )
-                                    },
-                                    {
-                                        key: 'title',
-                                        header: 'Ünvan',
-            sortable: true,
-                                        render: (r: any) => (
-                                            <span className="cell-user-role">{r.title || r.role || '-'}</span>
-                                        )
-                                    },
-                                    {
-                                        key: 'days',
-                                        header: 'Süre (Gün)',
-            sortable: true,
-                                        width: '150px',
-                                        align: 'center',
-                                        render: (r: any) => (
-                                            <div className="cell-date justify-center px-3 py-1 bg-slate-50 border border-slate-100 rounded-lg text-slate-600 font-bold">
-                                                {r.days} Gün
-                                            </div>
-                                        )
-                                    },
-                                    {
-                                        key: 'actions',
-                                        header: 'İşlemler',
-            sortable: true,
-                                        width: '100px',
-                                        align: 'center',
-                                        render: (r: any) => (
-                                            <div className="flex justify-center items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                                                <TableActions items={[
-                                                    { islem: 'cikar', onClick: () => handleRemoveResource(r.staffId) }
-                                                ]} />
-                                            </div>
-                                        )
-                                    }
-                                ]}
-                                data={plan.resources || []}
-                                loading={loading}
-                                rowKey="staffId"
-                                rightElement={
-                                    <Button onClick={() => setShowAddResourceModal(true)} leftIcon={<Plus size={18} />}>
-                                        Kaynak Ekle
-                                    </Button>
-                                }
-                                paginated
-                                itemsPerPage={10}
-                            />
-                            
-                            {plan.resources && plan.resources.length > 0 && (
-                                <div className="flex justify-end pr-6">
-                                    <div className="flex flex-col items-end">
-                                        <span className="text-[10px] font-black text-slate-400">Toplam Planlanan Efor</span>
-                                        <span className="text-2xl font-black text-primary tabular-nums tracking-tighter">
-                                            {plan.resources.reduce((sum: number, r: any) => sum + (Number(r.days) || 0), 0)} <span className="text-sm font-bold opacity-60">GÜN</span>
-                                        </span>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
+                    {plan.versionNo > 1 && (
+                        <SectionCard title="Önceki Sürüme Göre Farklar" icon={<GitCompare size={16} />} noPadding><PlanFarklari plan={plan} /></SectionCard>
                     )}
                 </div>
-            </div>
+            )}
 
-            {/* Add Audit Modal */}
-            <AddAuditToPlanModal
-                isOpen={showAddAuditModal}
-                onClose={() => setShowAddAuditModal(false)}
-                onAdd={handleAddAuditToPlan}
-                planAudits={plan.audits}
-                availableAudits={availableAudits}
-                selectedAuditId={selectedAuditId}
-                setSelectedAuditId={setSelectedAuditId}
-            />
-
-            {/* Add Resource Modal */}
-            <ResourcePlanningModal
-                isOpen={showAddResourceModal}
-                onClose={() => setShowAddResourceModal(false)}
-                onAdd={handleAddResource}
-                staffList={staffList}
-                planResources={plan.resources}
-            />
-
-            {/* Edit Modal */}
-            <EditPlanModal
-                isOpen={showEditModal}
-                onClose={() => setShowEditModal(false)}
-                onSave={handleSaveEdit}
-                initialData={editForm}
-            />
-
-            {/* Delete Confirm Modal */}
+            <PlanPenceresi isOpen={duzenleAcik} onClose={() => setDuzenleAcik(false)} onKaydedildi={yukle} plan={plan} />
+            {ekleAcik && <PlanaDenetimEkle plan={plan} onClose={() => setEkleAcik(false)} onEklendi={yukle} />}
+            {satir && <PlanSatiriPenceresi plan={plan} satir={satir} onClose={() => setSatir(null)} onKaydedildi={yukle} />}
+            {acilan && <CreateAuditModal isOpen planSatiri={acilan} onClose={() => setAcilan(null)} onSuccess={yukle} />}
             <ConfirmModal
-                isOpen={showDeleteConfirm}
-                onClose={() => setShowDeleteConfirm(false)}
-                onConfirm={handleDelete}
-                title="Planı Sil"
-                message="Bu planı silmek istediğinize emin misiniz? Bu öğe çöp kutusuna taşınacaktır."
-                confirmText="Sil"
-                cancelText="İptal"
-                type="danger"
+                isOpen={!!cikarilan} onClose={() => setCikarilan(null)} title="Plandan Çıkar" confirmText="Çıkar" isLoading={bekliyor}
+                message={`"${cikarilan?.title}" plandan çıkarılsın mı?`}
+                onConfirm={async () => { if (await yap(() => planApi.satirCikar(id, cikarilan!.id), 'Denetim plandan çıkarıldı.', 'Denetim plandan çıkarılamadı.')) setCikarilan(null); }}
             />
+            {belgeAcik && (
+                <Modal
+                    isOpen onClose={() => { setBelgeAcik(false); setDosya(null); }} title="İmzalı Plan Belgesi" altBaslik={plan.title} size="md" isBusy={bekliyor}
+                    footer={
+                        <ModalFooter
+                            onCancel={() => { setBelgeAcik(false); setDosya(null); }} submitText="Yükle" loading={bekliyor} disabled={!dosya}
+                            onSubmit={async () => { if (await yap(() => planApi.belgeYukle(id, dosya!), 'Belge yüklendi.', 'Belge yüklenemedi.')) { setBelgeAcik(false); setDosya(null); } }}
+                        />
+                    }
+                >
+                    <div className="space-y-4">
+                        <p className="text-sm text-slate-600">PDF İndir ile alınan plan belgesinin imzalı halini yükleyin.</p>
+                        <FileUpload label="PDF dosyası" accept=".pdf" maxSizeMB={25} multiple={false} onFileSelect={f => setDosya(f?.[0] ?? null)} />
+                    </div>
+                </Modal>
+            )}
         </div>
-    );
-}
-
-
-export default function AuditPlanDetailPage() {
-    return (
-        <AuditPlanDetailPageContent />
     );
 }

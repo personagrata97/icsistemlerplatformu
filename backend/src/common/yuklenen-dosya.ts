@@ -1,0 +1,38 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { randomUUID } from 'crypto';
+import { BadRequestException } from '@nestjs/common';
+import { validateUploadedFileSecurity } from './file-security.validator';
+
+/** Tarayıcının gönderdiği dosya adı; Türkçe karakterleri düzeltilir, klasör yolu ve denetim karakterleri atılır. */
+export function yuklenenDosyaAdi(file: { originalname?: string }): string {
+    const ham = file.originalname ?? '';
+    const cozulen = Buffer.from(ham, 'latin1').toString('utf8');
+    const ad = /[^\u0000-\u00ff]/.test(ham) || cozulen.includes('\uFFFD') ? ham : cozulen;
+    // eslint-disable-next-line no-control-regex
+    return path.basename(ad.replace(/\\/g, '/')).replace(/[\u0000-\u001f/:*?"<>|]/g, '_').trim().slice(-180) || 'dosya';
+}
+
+/** Dosyayı denetleyip uploads/<klasor> altına tahmin edilemeyen bir adla yazar. */
+export function dosyayiSakla(file: Express.Multer.File | undefined, klasor: string, uzantilar: string[]): { dosya: string; ad: string } {
+    if (!file) throw new BadRequestException('Dosya yüklenmedi.');
+    validateUploadedFileSecurity(file, uzantilar);
+    const ad = yuklenenDosyaAdi(file);
+    const dizin = path.resolve(process.cwd(), 'uploads', klasor);
+    fs.mkdirSync(dizin, { recursive: true });
+    const dosya = `${randomUUID()}${path.extname(ad).toLowerCase()}`;
+    fs.writeFileSync(path.join(dizin, dosya), file.buffer);
+    return { dosya, ad };
+}
+
+/** Saklanan dosyanın tam yolu; dosya yoksa null */
+export function saklananDosya(klasor: string, dosya: string | null | undefined): string | null {
+    if (!dosya) return null;
+    const yol = path.resolve(process.cwd(), 'uploads', klasor, path.basename(dosya));
+    return fs.existsSync(yol) ? yol : null;
+}
+
+export function saklananDosyayiSil(klasor: string, dosya: string | null | undefined): void {
+    const yol = saklananDosya(klasor, dosya);
+    if (yol) fs.unlinkSync(yol);
+}

@@ -33,6 +33,8 @@ export const ISLEMLER = {
     duzenle: i('Düzenle', Edit2),
     ata: i('Birime Ata', UserCheck),
     devret: i('Görevi Devret', Users),
+    denetimAc: i('Denetimi Aç', CalendarPlus),
+    planaEkle: i('Plana Ekle', CalendarPlus),
     denetimPlanla: i('Denetim Planla', CalendarPlus),
     bulguyaAktar: i('Bulgu Taslağına Aktar', ArrowRightCircle),
     uyumKaydi: i('Uyum Kaydı Aç', ArrowRightCircle),

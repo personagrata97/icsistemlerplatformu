@@ -4,6 +4,7 @@ import React from 'react';
 import { useToast } from '@/components/Toast';
 import { Paperclip, ChevronDown } from 'lucide-react';
 import TableActions from '@/components/ui/TableActions';
+import { dosyaAc, dosyaIndir } from '@/lib/dosya-indir';
 import { istek } from '@/lib/http';
 import { dosyaBoyutu } from '@/lib/format-utils';
 
@@ -57,18 +58,8 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, takipKodu
                                     const res = await istek(endpointUrl, takipKodu ? { headers: { 'X-Takip-Kodu': takipKodu }, kimliksiz: true } : undefined);
                                     if (!res.ok) throw new Error('Kanıt dosyasına erişilemedi');
                                     const blob = await res.blob();
-                                    const blobUrl = window.URL.createObjectURL(blob);
-                                    if (mode === 'view') {
-                                        window.open(blobUrl, '_blank', 'noopener,noreferrer');
-                                    } else {
-                                        const link = document.createElement('a');
-                                        link.href = blobUrl;
-                                        link.download = name;
-                                        document.body.appendChild(link);
-                                        link.click();
-                                        document.body.removeChild(link);
-                                    }
-                                    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+                                    if (mode === 'view') dosyaAc(blob);
+                                    else dosyaIndir(blob, name);
                                 } catch (err) {
                                     console.error('Kanıt dosyası açılamadı:', err);
                                     showToast('Dosya açılamadı. Lütfen yeniden deneyin.', 'error');

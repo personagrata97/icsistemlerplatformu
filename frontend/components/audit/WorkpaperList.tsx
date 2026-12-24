@@ -8,7 +8,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { FileText, Plus, Copy, Download, Paperclip, Calendar, MessageSquare } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { formatDate } from '@/lib/audit-utils';
-import { extractDownloadFileName } from '@/lib/export-utils';
+import { dosyaAc, yanitiIndir } from '@/lib/dosya-indir';
 import ConfirmModal from '../ConfirmModal';
 import Modal from '../ui/Modal';
 import ModalFooter from '../ui/ModalFooter';
@@ -45,19 +45,8 @@ const fetchWorkpaperBlob = async (relativeUrl: string, filename: string, mode: '
     if (!endpoint) return;
     const res = await istek(endpoint);
     if (!res.ok) throw new Error('Çalışma kâğıdı dosyasına erişilemedi.');
-    const blob = await res.blob();
-    const blobUrl = window.URL.createObjectURL(blob);
-    if (mode === 'view') {
-        window.open(blobUrl, '_blank', 'noopener,noreferrer');
-    } else {
-        const link = document.createElement('a');
-        link.href = blobUrl;
-        link.download = extractDownloadFileName(res.headers.get('content-disposition'), filename || 'Çalışma Kağıdı');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-    }
-    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
+    if (mode === 'view') dosyaAc(await res.blob());
+    else await yanitiIndir(res, filename || 'Çalışma Kâğıdı');
 };
 
 export default function WorkpaperList({ auditId, currentUser }: WorkpaperListProps) {

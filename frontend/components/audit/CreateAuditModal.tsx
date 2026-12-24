@@ -18,6 +18,7 @@ import StaffSelect from '@/components/audit/StaffSelect';
 import useCakismaOnayi from '@/hooks/useCakismaOnayi';
 import { formatDate } from '@/lib/audit-utils';
 import { DENETIM_TURLERI } from '@/lib/denetim-turleri';
+import type { PlanSatiri } from '@/lib/denetim-plani';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 type Sekme = 'genel' | 'kapsam' | 'takvim';
@@ -32,6 +33,8 @@ interface CreateAuditModalProps {
     izin?: Pick<DenetimAkisi, 'planDuzenlenebilir' | 'ekipDuzenlenebilir'>;
     /** Yeni denetimde seçili gelen birim */
     birimId?: string;
+    /** Onaylı plandan açılan denetim; birimi ve türü plandaki gibidir */
+    planSatiri?: PlanSatiri;
 }
 
 const RISKLER = ['Düşük', 'Orta', 'Yüksek', 'Kritik'];
@@ -41,25 +44,25 @@ const donemOku = (metin?: string | null) => {
     return m ? { ilk: `${m[3]}-${m[2]}-${m[1]}`, son: `${m[6]}-${m[5]}-${m[4]}` } : { ilk: '', son: '' };
 };
 
-const baslangic = (denetim: any, birimId?: string) => {
+const baslangic = (denetim: any, birimId?: string, plan?: PlanSatiri) => {
     const bugun = new Date();
     const donem = denetim ? donemOku(denetim.period) : { ilk: `${bugun.getFullYear()}-01-01`, son: gun(bugun) };
     return {
-        auditCode: denetim?.auditCode ?? '', title: denetim?.title ?? '', type: denetim?.type ?? 'Süreç Denetimi',
-        auditableUnitId: denetim?.auditableUnitId ?? birimId ?? '', processId: denetim?.processId ?? '', riskLevel: denetim?.riskLevel ?? 'Orta',
+        auditCode: denetim?.auditCode ?? '', title: denetim?.title ?? plan?.title ?? '', type: denetim?.type ?? plan?.auditType ?? 'Süreç Denetimi',
+        auditableUnitId: denetim?.auditableUnitId ?? plan?.auditableUnitId ?? birimId ?? '', processId: denetim?.processId ?? '', riskLevel: denetim?.riskLevel ?? plan?.riskLevel ?? 'Orta',
         donemIlk: donem.ilk, donemSon: donem.son,
         objective: denetim?.objective ?? '', scope: denetim?.scope ?? '', methodology: denetim?.methodology ?? '', criteria: denetim?.criteria ?? '',
-        plannedStartDate: denetim?.plannedStartDate?.slice(0, 10) ?? '', plannedEndDate: denetim?.plannedEndDate?.slice(0, 10) ?? '',
+        plannedStartDate: (denetim?.plannedStartDate ?? plan?.startDate)?.slice(0, 10) ?? '', plannedEndDate: (denetim?.plannedEndDate ?? plan?.endDate)?.slice(0, 10) ?? '',
         supervisorId: denetim?.supervisorId ?? '', auditors: (denetim?.team ?? []).map((u: any) => u.id).filter(Boolean) as string[],
     };
 };
 
-export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, izin, birimId }: CreateAuditModalProps) {
+export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, izin, birimId, planSatiri }: CreateAuditModalProps) {
     const { showToast } = useToast();
     const router = useRouter();
     const cakisma = useCakismaOnayi();
     const [sekme, setSekme] = useState<Sekme>('genel');
-    const [form, setForm] = useState(() => baslangic(denetim, birimId));
+    const [form, setForm] = useState(() => baslangic(denetim, birimId, planSatiri));
     const [birimler, setBirimler] = useState<Array<{ id: string; name: string; type?: string }> | null>(null);
     const [surecler, setSurecler] = useState<Array<{ id: string; name: string }>>([]);
     const [eksikler, setEksikler] = useState<string[]>([]);
@@ -72,13 +75,13 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
 
     useEffect(() => {
         if (!isOpen) return;
-        setForm(baslangic(denetim, birimId));
+        setForm(baslangic(denetim, birimId, planSatiri));
         setSekme('genel');
         setEksikler([]);
         auditApi.getAuditableUnits()
             .then((d: any) => setBirimler(Array.isArray(d) ? d : d?.items ?? []))
             .catch(e => { setBirimler([]); showToast(getUserErrorMessage(e, 'Birimler okunamadı.'), 'error'); });
-    }, [isOpen, denetim, birimId, showToast]);
+    }, [isOpen, denetim, birimId, planSatiri, showToast]);
 
     const surecDenetimi = form.type === 'Süreç Denetimi';
     useEffect(() => {
@@ -129,9 +132,9 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
         try {
             const sonuc = await cakisma.calistir(kabul => (duzenleme
                 ? auditApi.updateAudit(denetim.id, { ...icerik, ...(ekipAcik ? planlama : {}), ...(planAcik ? sabit : {}), ...kabul })
-                : auditApi.createAudit({ ...icerik, ...planlama, ...sabit, taslak, ...kabul })));
+                : auditApi.createAudit({ ...icerik, ...planlama, ...sabit, taslak, ...(planSatiri ? { planItemId: planSatiri.id } : {}), ...kabul })));
             if (!sonuc) return;
-            showToast(duzenleme ? 'Denetim güncellendi.' : taslak ? 'Denetim taslak olarak kaydedildi.' : 'Denetim plana alındı.', 'success');
+            showToast(duzenleme ? 'Denetim güncellendi.' : taslak ? 'Denetim taslak olarak kaydedildi.' : 'Denetim açıldı.', 'success');
             onSuccess();
             onClose();
         } catch (e) {
@@ -177,7 +180,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                         )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <CustomSelect
-                                label="Denetim Türü" required value={form.type} disabled={!planAcik}
+                                label="Denetim Türü" required value={form.type} disabled={!planAcik || !!planSatiri}
                                 onChange={v => yaz({ type: v as string })}
                                 options={[...new Set([form.type, ...DENETIM_TURLERI])].map(t => ({ value: t, label: t }))}
                             />
@@ -187,7 +190,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
                                 onChange={e => yaz({ auditCode: e.target.value })}
                             />
                             <CustomSelect
-                                label="Denetlenecek Birim" required isSearchable value={form.auditableUnitId} disabled={!planAcik || !birimler?.length}
+                                label="Denetlenecek Birim" required isSearchable value={form.auditableUnitId} disabled={!planAcik || !!planSatiri || !birimler?.length}
                                 onChange={v => yaz({ auditableUnitId: v as string, processId: '' })}
                                 options={(birimler ?? []).map(b => ({ value: b.id, label: b.name, subtitle: b.type }))}
                                 placeholder={birimler === null ? 'Birimler okunuyor...' : denetim?.department || 'Birim seçin'}

@@ -1,4 +1,5 @@
 'use client';
+import { dosyaIndir } from '@/lib/dosya-indir';
 import { formatDate } from '@/lib/format-utils';
 import UnitBadge from '@/components/ui/UnitBadge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -75,14 +76,7 @@ function downloadWordReport(report: ControlReportItem) {
   <div class="summary">${escapeHtml(report.icerik || 'İçerik belirtilmemiştir.')}</div>
 </body></html>`;
     const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${sanitizeTurkishFileName(report.ad || report.code || 'İç Kontrol Raporu')}.doc`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    dosyaIndir(blob, `${sanitizeTurkishFileName(report.ad || report.code || 'İç Kontrol Raporu')}.doc`);
 }
 
 function ControlReportsPageContent() {

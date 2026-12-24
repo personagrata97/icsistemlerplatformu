@@ -14,8 +14,8 @@ import { SamplingController } from './sampling.controller';
 import { KuralEvreniService } from './sampling/kural-evreni.service';
 import { SamplingService } from './sampling.service';
 
-import { MultiYearPlanController } from './multi-year-plan.controller';
-import { MultiYearPlanService } from './multi-year-plan.service';
+import { PlanController } from './plan/plan.controller';
+import { PlanService } from './plan/plan.service';
 import { ReportGeneratorService } from './report-generator.service';
 import { PdfReportService } from './pdf-report.service';
 import { WordReportService } from './word-report.service';
@@ -64,7 +64,7 @@ import { CompanyDocumentService } from './company-document.service';
         QualityController,
         IndependenceController,
         SamplingController,
-        MultiYearPlanController,
+        PlanController,
         WorkpaperTemplateController,
         EthicsController,
         CommunicationController,
@@ -83,7 +83,7 @@ import { CompanyDocumentService } from './company-document.service';
         IndependenceService,
         SamplingService,
         KuralEvreniService,
-        MultiYearPlanService,
+        PlanService,
         ReportGeneratorService,
         PdfReportService,
         WordReportService,

@@ -853,7 +853,7 @@ export class FindingService {
 
         if (!matchesTag && !matchesIp) {
             this.logger.error(`FAST-TRACK CRYPTO TAMPERING DETECTED for finding ${finding.code}.`);
-            throw new ForbiddenException('Güvenlik ihlali: Kriptografik imza mühür doğrulanamadı. Paket içeriği değiştirilmiş olabilir.');
+            throw new ForbiddenException('Paketin imzası doğrulanamadı; içeriği değiştirilmiş olabilir.');
         }
 
         // 3. Setup dates & status

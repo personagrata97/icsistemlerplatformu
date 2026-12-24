@@ -15,6 +15,7 @@ import { AuditRiskService } from './audit-risk.service';
 import { FindingService } from './finding.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditTeamService } from './audit-team.service';
+import { PlanService } from './plan/plan.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { calisabilir, DenetimBaglami, icerikDegisebilir, planDegisebilir, planlayabilir } from './denetim-akisi';
 import { EKIBIYLE, EKIP_ROLU, ekipGorunumu } from './denetim-ekibi';
@@ -23,7 +24,6 @@ import type { CreateAuditDto, UpdateAuditDto } from './dto/audit.dto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
-import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { isGunuSayisi } from '../common/is-gunu';
 import { DENETIM, DENETIM_ETKIN, denetimKapali } from './denetim-durumu';
 
@@ -46,6 +46,7 @@ export class AuditService {
         private trashService: AuditTrashService,
         private ekipServisi: AuditTeamService,
         private denetimAkisi: AuditWorkflowService,
+        private planServisi: PlanService,
     ) { }
 
     private async getAuditTeamUserIds(auditId: string): Promise<string[]> {
@@ -78,36 +79,6 @@ export class AuditService {
 
     // Risk hesaplama: Sistem, Açık Bulgular/Risk Skoruna (RCM) göre Denetim Evrenini otomatik günceller
     // Risk hesaplama mantığı AuditRiskService'e taşındı.
-    async getRiskyUnits() {
-        const units = await this.prisma.auditableUnit.findMany({
-            select: { id: true, name: true, type: true }
-        });
-
-        const riskyUnits = [];
-        for (const unit of units) {
-            // Failed control tests
-            const failedControls = await this.prisma.controlTest.count({
-                where: { isDeleted: false, result: 'ETKIN_DEGIL', control: { department: unit.name } }
-            });
-
-            // Red KPIs
-            const redKpis = await this.prisma.uyari.count({
-                where: { durum: 'OPEN', risk_seviyesi: { in: ['KRITIK', 'YUKSEK', 'RED'] }, kpi: { birim: unit.name } }
-            });
-
-            if (failedControls > 0 || redKpis > 0) {
-                riskyUnits.push({
-                    id: unit.id,
-                    name: unit.name,
-                    type: unit.type,
-                    failedControlCount: failedControls,
-                    redKpiCount: redKpis
-                });
-            }
-        }
-        return riskyUnits;
-    }
-
     /** Süzme, sıralama ve sayım sunucudadır; ekrandaki kartlar bütün kayıtları sayar, yalnızca açık sayfayı değil. */
     async getAllAudits(user: any, secim: PaginationParams & { search?: string; status?: string; type?: string; kisi?: string } = {}) {
         const liste = (deger?: string) => (deger ? deger.split(',').map(x => x.trim()).filter(Boolean) : []);
@@ -220,6 +191,7 @@ export class AuditService {
         await this.ekipServisi.atanabilir(gorevliler, {
             tur: data.type, birim: birim.name, birimId: birim.id, baslangic: start, bitis: end,
         }, data.allowCapacityOverlap);
+        const planSatiri = await this.planServisi.denetiminSatiri({ satirId: data.planItemId, birimId: birim.id, tur: data.type, baslangic: start });
         const auditCode = await this.denetimNumarasi(data.auditCode, data.type);
 
         const denetim = await this.prisma.$transaction(async tx => {
@@ -235,6 +207,7 @@ export class AuditService {
                 },
             });
             await this.ekipServisi.yaz(tx, kayit.id, { uyeler, gozetimId: data.supervisorId || null });
+            if (planSatiri) await this.planServisi.satiraBagla(tx, planSatiri, kayit.id);
             return kayit;
         });
         await this.auditLogService.createLog({
@@ -598,95 +571,6 @@ export class AuditService {
         });
     }
 
-    // AUDIT PLAN
-    async getPlans() {
-        try {
-            return await this.prisma.auditPlan.findMany({ orderBy: { year: 'desc' } });
-        } catch (error: any) {
-            this.logger.error('Failed to fetch plans:', error);
-            throw new Error(`Planlar yüklenemedi: ${error.message || error}`);
-        }
-    }
-    async getPlan(id: string) {
-        const plan = await this.prisma.auditPlan.findUnique({ where: { id } });
-        if (!plan) throw new NotFoundException('Plan bulunamadı');
-        return plan;
-    }
-    /** Onay alanlarını yalnızca sunucu yazar; ekrandan gelen değerler dikkate alınmaz. */
-    private planIcerigi(data: any) {
-        const { id, approvedBy, approvedAt, signedDocumentPath, created_at, updated_at, ...icerik } = data ?? {};
-        return icerik;
-    }
-    async createPlan(data: any) {
-        const icerik = this.planIcerigi(data);
-        if (icerik.status === 'Onaylandı') throw new BadRequestException('Plan, imzalı belgesi yüklendikten sonra onaylanabilir.');
-        return this.prisma.auditPlan.create({ data: icerik });
-    }
-    async updatePlan(id: string, data: any, user: any) {
-        const plan = await this.prisma.auditPlan.findUnique({ where: { id } });
-        if (!plan) throw new NotFoundException('Plan bulunamadı.');
-        const icerik = this.planIcerigi(data);
-        const onayli = plan.status === 'Onaylandı';
-        const onaylaniyor = !onayli && icerik.status === 'Onaylandı';
-        if ((onayli || onaylaniyor) && !yetkiliMi(user, 'AUDIT:PLAN_APPROVE')) {
-            throw new ForbiddenException(onayli ? 'Onaylanmış planı yalnızca plan onay yetkisi olan kişi değiştirebilir.' : 'Plan onaylama yetkiniz bulunmuyor.');
-        }
-        if (onaylaniyor && !plan.signedDocumentPath) throw new BadRequestException('Planı onaylamadan önce imzalı plan belgesini yükleyin.');
-        const onayAlanlari = onaylaniyor
-            ? { approvedBy: user?.displayName || user?.username, approvedAt: new Date() }
-            : onayli && icerik.status && icerik.status !== 'Onaylandı' ? { approvedBy: null, approvedAt: null } : {};
-        return this.prisma.auditPlan.update({ where: { id }, data: { ...icerik, ...onayAlanlari } });
-    }
-    async deletePlan(id: string, user: any) {
-        const plan = await this.prisma.auditPlan.findUnique({ where: { id } });
-        if (!plan) throw new NotFoundException('Plan bulunamadı.');
-        if (plan.status === 'Onaylandı' && !yetkiliMi(user, 'AUDIT:PLAN_APPROVE')) throw new ForbiddenException('Onaylanmış planı yalnızca plan onay yetkisi olan kişi silebilir.');
-        return this.prisma.auditPlan.delete({ where: { id } });
-    }
-
-    async uploadPlanDocument(planId: string, file: any, user: any) {
-        if (!file) throw new Error('Dosya yüklenmedi');
-
-        const plan = await this.prisma.auditPlan.findUnique({ where: { id: planId } });
-        if (!plan) throw new NotFoundException('Plan bulunamadı');
-
-        if (plan.status === 'Onaylandı' && !yetkiliMi(user, 'AUDIT:PLAN_APPROVE')) throw new ForbiddenException('Onaylanmış planın belgesini yalnızca plan onay yetkisi olan kişi değiştirebilir.');
-
-        const safeName = path.basename(Buffer.from(file.originalname || 'plan.pdf', 'latin1').toString('utf8')).replace(/[\\/:*?"<>|]/g, '_');
-        const filename = `PLAN_${path.basename(planId)}_${Date.now()}_${safeName}`;
-        const uploadDir = path.resolve(process.cwd(), 'uploads', 'plans');
-
-        if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-
-        const uploadPath = path.resolve(uploadDir, filename);
-        if (!uploadPath.startsWith(uploadDir + path.sep)) {
-            throw new BadRequestException('Geçersiz dosya yolu.');
-        }
-        fs.writeFileSync(uploadPath, file.buffer);
-
-        // Update plan with signed document path
-        return this.prisma.auditPlan.update({
-            where: { id: planId },
-            data: {
-                signedDocumentPath: filename,
-            }
-        });
-    }
-
-    async getPlanDocumentPath(planId: string, filename: string): Promise<string> {
-        // Path traversal protection
-        const sanitizedFilename = path.basename(filename);
-        const sanitizedPlanId = path.basename(planId);
-        if (sanitizedFilename !== filename || sanitizedPlanId !== planId) {
-            throw new ForbiddenException('Geçersiz dosya adı.');
-        }
-        const filePath = path.join(process.cwd(), 'uploads', 'plans', sanitizedFilename);
-        if (!fs.existsSync(filePath)) {
-            throw new NotFoundException('Dosya bulunamadı');
-        }
-        return filePath;
-    }
-
     // AUDITABLE UNITS
     async getUnits(summaryOnly: boolean = true) {
         
@@ -747,6 +631,10 @@ export class AuditService {
         return this.prisma.auditableUnit.update({ where: { id }, data: cleanData });
     }
     async deleteUnit(id: string) {
+        const [denetim, plan] = await Promise.all([
+            this.prisma.audit.count({ where: { auditableUnitId: id } }), this.prisma.auditPlanItem.count({ where: { auditableUnitId: id } }),
+        ]);
+        if (denetim || plan) throw new BadRequestException('Bu birimin denetim ya da plan kaydı var; silinemez. Birimi pasif duruma alabilirsiniz.');
         return this.prisma.auditableUnit.delete({ where: { id } });
     }
 
@@ -1064,17 +952,6 @@ export class AuditService {
             select: { startDate: true, endDate: true }
         });
         
-        const allAuditsForCapacity = await this.prisma.audit.findMany({
-            where: { ...whereAudit, status: { notIn: ['İptal'] } },
-            select: { startDate: true, endDate: true }
-        });
-        let totalPlannedDays = 0;
-        allAuditsForCapacity.forEach(a => {
-            if (a.startDate && a.endDate) {
-                totalPlannedDays += isGunuSayisi(new Date(a.startDate), new Date(a.endDate));
-            }
-        });
-        
         let avgDuration = 0;
         if (completedAuditsWithDates.length > 0) {
             let totalBusinessDays = 0;
@@ -1244,7 +1121,6 @@ export class AuditService {
             pendingApprovals, pendingNotifications, pendingVerification, pendingRevisions,
             overdueActionsCount, dueSoonActionsCount,
             avgDuration,
-            totalPlannedDays,
             monthlyChartData,
             recentLogs: recentLogs.map(l => ({ ...l, actionLabel: islemAdi(l.action), targetLabel: kayitTuruAdi(l.targetType) })),
             staffs,

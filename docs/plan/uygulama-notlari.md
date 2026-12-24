@@ -122,6 +122,18 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - **Personel yetkinliği önerisi pencereden çıkarıldı:** Gerekli veri listeye hiç gelmediği için hiç çalışmamıştı. Kaynak planlaması ele alınırken sunucuda hesaplanıp ekip seçimine bağlanacak.
 - **G-07'ye eklenen:** Gövdesi `any` olan 136 uç var. Örnek: `POST /audit/units` eksik alanla 500 veriyor. Doğrulama iletilerinin bir kısmı İngilizce.
 
+## T-12: Denetim planı (24.12.2026)
+
+- **Yıllık ve çok yıllık plan tek yapıdır:** `audit_plan` (sürüm) ve `audit_plan_item` (plandaki denetim). T-12 metnindeki `planVersionId` yerine plan satırı kendi kaydıdır ve açılan denetime bağlanır; böylece onaylı planın içeriği denetim sonradan değişse de aynı kalır. Eski kayıtlar geçişte taşındı.
+- **Akış:** Taslak, Onay Bekliyor, Onaylandı, Yürürlükten Kalktı. Kurallar `backend/src/audit/plan/plan-akisi.ts` içindedir. Onaya gönderen kişi onaylayamaz; onay için Yönetim Kurulu karar numarası, tarihi ve imzalı PDF gerekir. Onaylı plan değişmez, gerekçeli plan revizyonu açılır. Yeni sürüm onaylanana kadar eskisi yürürlüktedir.
+- **Yetki:** Planı gözetim sorumlusu ve müdür hazırlar, müdür onaylar. Taslak ve onay bekleyen sürümü yalnızca bu yetkililer görür. Kurulu sistemde hazır "Gözetim Sorumlusu" rolüne "Denetim planını hazırlama" yetkisi Ayarlar'dan verilmelidir (yeni kurulumda hazır gelir).
+- **Denetim plandan açılır:** Onaylı plandaki satırda "Denetimi Aç"; birim ve tür plandan gelir. Planda olmayan denetimler "Plan Dışı" sekmesinde listelenir ve sıradaki revizyona tek işlemle eklenir.
+- **Hesaplar:** Kullanılabilir süre, denetçilerin iş günlerinden onaylı izinler düşülerek bulunur. Gerçekleşme oranı tamamlanan / (plandaki, iptaller hariç) denetimdir. Kalite ekranındaki oran da aynı hesaptan gelir.
+- **Düzeltilen eski hatalar:** Plana eklenen denetim ve kaynak hiç kaydedilmiyordu. Çok yıllık plan, onay yetkisi olmadan "Onaylandı" yapılabiliyor, onaylı plandan satır silinebiliyordu. Silme başarısız olunca "Plan silindi" yazıyordu.
+- **Ortaklaştırılanlar:** Dosya indirme `frontend/lib/dosya-indir.ts` (16 ayrı kopya kaldırıldı), takvim çizelgesi `components/ui/ZamanCizelgesi.tsx` (denetim ve plan sayfaları), yüklenen dosya işlemleri `backend/src/common/yuklenen-dosya.ts` (kalan yerler G-16'da).
+- **Sonraya kalan:** Eğitim ve idari işler için ayrılan süre payı (Y-02), yaklaşan ama açılmamış denetim hatırlatması (T-16), panolarda plan gerçekleşmesi (T-14).
+- **Not:** `86df3de` kaydının başlığındaki "T-05" yanlıştır; iş T-06 ve T-19 kapsamındadır.
+
 ## Ekran kontrol listesi
 
 Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran bitmiş sayılmaz. Açık ve koyu temada, 1280, 1440, 1920 ve telefon genişliğinde bakılır.

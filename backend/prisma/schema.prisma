@@ -380,6 +380,7 @@ model Audit {
   teamMembers         AuditTeamMember[]
   auditPrograms       AuditProgram[]
   qualityReviews      QualityReview[]
+  planItems           AuditPlanItem[]
   
   // Soruşturma & İnceleme (Investigation) ACFE Alanları
   fraudType           String?
@@ -774,28 +775,64 @@ model AuditLog {
   @@map("audit_log")
 }
 
+// Yıllık ve çok yıllık denetim planı; her satır planın bir sürümüdür
 model AuditPlan {
-  id                 String    @id @default(cuid())
+  id                 String          @id @default(cuid())
+  kind               String          // Yıllık, Çok Yıllık
+  startYear          Int
+  endYear            Int
+  versionNo          Int             @default(1)
+  status             String          @default("Taslak")
   title              String
-  type               String
-  quarter            String
-  year               Int
-  status             String    @default("Planlandı")
-  priority           String
-  assignedTo         String?
-  startDate          String?
-  endDate            String?
-  approvedBy         String?
-  approvedAt         DateTime?
-  signedDocumentPath String?
   description        String?
-  created_at         DateTime  @default(now())
-  updated_at         DateTime  @updatedAt
+  revisionReason     String?         // Bu sürümün açılma gerekçesi
+  returnReason       String?         // Son iade gerekçesi
+  strategicPlanId    String?         // Onaya gönderilirken dayandığı çok yıllık plan
+  createdById        String?
+  submittedById      String?
+  submittedAt        DateTime?
+  approvedById       String?
+  approvedAt         DateTime?
+  decisionNo         String?
+  decisionDate       DateTime?
+  signedDocumentPath String?
+  signedDocumentName String?
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @updatedAt
+  strategicPlan      AuditPlan?      @relation("PlanDayanagi", fields: [strategicPlanId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  annualPlans        AuditPlan[]     @relation("PlanDayanagi")
+  items              AuditPlanItem[]
 
+  @@unique([kind, startYear, endYear, versionNo])
   @@index([status])
-  @@index([year])
-  @@index([created_at])
   @@map("audit_plan")
+}
+
+model AuditPlanItem {
+  id              String        @id @default(cuid())
+  planId          String
+  lineKey         String        // Aynı plan satırının sürümler arasındaki ortak anahtarı
+  auditableUnitId String
+  unitName        String        // Planın hazırlandığı andaki birim adı
+  riskLevel       String?       // Planın hazırlandığı andaki risk düzeyi
+  title           String
+  auditType       String
+  year            Int
+  startDate       DateTime?
+  endDate         DateTime?
+  plannedDays     Int           @default(0)
+  rationale       String?
+  auditId         String?       // Bu satırdan açılan denetim
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+  plan            AuditPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  unit            AuditableUnit @relation(fields: [auditableUnitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  audit           Audit?        @relation(fields: [auditId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@unique([planId, lineKey])
+  @@index([auditId])
+  @@index([auditableUnitId])
+  @@map("audit_plan_item")
 }
 
 model AuditableUnit {
@@ -838,7 +875,7 @@ model AuditableUnit {
   created_at           DateTime            @default(now())
   updated_at           DateTime            @updatedAt
   audits               Audit[]
-  multiYearItems       MultiYearPlanItem[]
+  planItems            AuditPlanItem[]
   ethicsReports        EthicsReport[]      @relation("UnitEthics")
   processes            Process[]
 
@@ -1651,41 +1688,6 @@ model EthicsIpLog {
 
   @@index([hashedIp, createdAt])
   @@map("ethics_ip_log")
-}
-
-model MultiYearPlan {
-  id          String              @id @default(cuid())
-  title       String
-  startYear   Int
-  endYear     Int
-  status      String              @default("Taslak")
-  approvedBy  String?
-  approvedAt  DateTime?
-  description String?
-  created_at  DateTime            @default(now())
-  updated_at  DateTime            @updatedAt
-  items       MultiYearPlanItem[]
-
-  @@map("multi_year_plan")
-}
-
-model MultiYearPlanItem {
-  id            String        @id @default(cuid())
-  planId        String
-  unitId        String
-  year          Int
-  quarter       String?
-  priority      String
-  estimatedDays Int?
-  notes         String?
-  status        String        @default("Planlandı")
-  created_at    DateTime      @default(now())
-  updated_at    DateTime      @updatedAt
-  unit          AuditableUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  plan          MultiYearPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-
-  @@unique([planId, unitId, year])
-  @@map("multi_year_plan_item")
 }
 
 model ReportTemplate {

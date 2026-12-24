@@ -1,4 +1,5 @@
 'use client';
+import { dosyaIndir } from '@/lib/dosya-indir';
 import { formatDate } from '@/lib/format-utils';
 
 import React, { useEffect, useState } from 'react';
@@ -153,14 +154,7 @@ function KurumParametreleri() {
         try {
             const bundle = await auditApi.exportGovernanceBundle();
             const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Sistem Parametre Paketi v${activeVersion?.versionNumber || 1}.json`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
+            dosyaIndir(blob, `Sistem Parametre Paketi v${activeVersion?.versionNumber || 1}.json`);
             showToast('Çevrimdışı transfer paketi indirildi.', 'success');
         } catch (err: any) {
             showToast(err?.message || 'Dosya indirilemedi', 'error');

@@ -1,5 +1,5 @@
 import { GoruntulemeKaydi } from '../common/interceptors/access-log.interceptor';
-import { Controller, Get, Post, Body, Param, Put, Delete, UseGuards, Request, UseInterceptors, UploadedFile, Res, NotFoundException, Req, Logger, ParseFilePipeBuilder, HttpStatus, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, UseGuards, Request, UseInterceptors, UploadedFile, Res, NotFoundException, Req, ParseFilePipeBuilder, HttpStatus, Query } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AuditService } from './audit.service';
@@ -39,13 +39,6 @@ export class AuditController {
         private readonly auditWorkflow: AuditWorkflowService,
     ) { }
 
-    private readonly logger = new Logger(AuditController.name);
-
-    @Get('risky-units')
-    @RequirePermissions('AUDIT:VIEW')
-    async getRiskyUnits() {
-        return this.auditService.getRiskyUnits();
-    }
 
     @BirimeAcik()
     @Get('audits')
@@ -462,45 +455,6 @@ export class AuditController {
     async deleteStaffPromotion(@Param('id') id: string, @Req() req: any) {
         const reason = req.body?.reason || req.query?.reason || 'Kayıt silindi';
         return this.auditStaffService.deleteStaffPromotion(id, req.user, reason);
-    }
-
-    // AUDIT PLAN
-    @Get('plans')
-    @RequirePermissions('AUDIT:VIEW')
-    async getPlans() { return this.auditService.getPlans(); }
-    @Get('plans/:id')
-    @RequirePermissions('AUDIT:VIEW')
-    async getPlan(@Param('id') id: string) { return this.auditService.getPlan(id); }
-    @Post('plans')
-    @RequirePermissions('AUDIT:PLAN_MANAGE')
-    async createPlan(@Body() data: any) { return this.auditService.createPlan(data); }
-    @Put('plans/:id')
-    @RequirePermissions('AUDIT:PLAN_MANAGE')
-    async updatePlan(@Param('id') id: string, @Body() data: any, @Request() req: any) { return this.auditService.updatePlan(id, data, req.user); }
-    @Delete('plans/:id')
-    @RequirePermissions('AUDIT:PLAN_MANAGE')
-    async deletePlan(@Param('id') id: string, @Request() req: any) { return this.auditService.deletePlan(id, req.user); }
-
-    @Post('plans/:id/document')
-    @RequirePermissions('AUDIT:PLAN_MANAGE')
-    @UseInterceptors(FileInterceptor('file', {
-        limits: { fileSize: 25 * 1024 * 1024 },
-        fileFilter: (req: any, file: any, callback: any) => {
-            const allowed = /\.(pdf|docx|doc|xlsx|xls|png|jpg|jpeg|txt|csv|zip)$/i;
-            if (!file.originalname.match(allowed)) return callback(new Error('İzin verilmeyen dosya biçimi!'), false);
-            callback(null, true);
-        }
-    }))
-    async uploadPlanDocument(@Param('id') id: string, @UploadedFile(new ParseFilePipeBuilder().addMaxSizeValidator({ maxSize: 10 * 1024 * 1024 }).build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY })) file: any, @Request() req: any) {
-        return this.auditService.uploadPlanDocument(id, file, req.user);
-    }
-
-    @Get('plans/:id/document/:filename')
-    @RequirePermissions('AUDIT:VIEW')
-    async getPlanDocument(@Param('id') id: string, @Param('filename') filename: string, @Res() res: Response) {
-        const filePath = await this.auditService.getPlanDocumentPath(id, filename);
-        res.setHeader('Content-Disposition', buildContentDisposition(path.basename(filePath), 'attachment'));
-        res.sendFile(filePath);
     }
 
     // AUDITABLE UNITS (UNIVERSE)

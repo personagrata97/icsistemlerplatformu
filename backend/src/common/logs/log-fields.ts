@@ -583,6 +583,16 @@ export const ALAN_ADLARI: Record<string, string> = {
     kaldirilanYetkiler: 'Kaldırılan yetkiler',
     verilenRoller: 'Verilen roller',
     alinanRoller: 'Alınan roller',
+    kind: 'Plan türü',
+    versionNo: 'Sürüm',
+    revisionReason: 'Revizyon gerekçesi',
+    returnReason: 'İade gerekçesi',
+    submittedAt: 'Onaya gönderilme zamanı',
+    decisionNo: 'Karar numarası',
+    decisionDate: 'Karar tarihi',
+    signedDocumentName: 'İmzalı belge',
+    auditType: 'Denetim türü',
+    rationale: 'Plana alma gerekçesi',
 };
 
 /** Kayda yazılan ama ekranda karşılığı olmayan teknik alanlar. */
@@ -590,7 +600,7 @@ export const TEKNIK_KAYIT_ALANLARI = new Set([
     'normalizedAd', 'ham', 'storedFilePath', 'filePath', 'storedFileName', 'mimeType', 'sha256Hash',
     'extractedRuleDiff', 'configHash', 'signedDocumentPath', 'signaturePath', 'digitalSeal', 'magicToken', 'photoUrl',
     'evrenOzeti', 'templatePath', 'kanitDosyaUrl', 'dosyaYolu', 'rootId', 'fileUrl', 'evidencePath',
-    'reportPath',
+    'reportPath', 'lineKey', 'strategicPlanId',
 ]);
 
 /** Kayıtlarda kodla tutulan değerlerin ekrandaki karşılığı. */

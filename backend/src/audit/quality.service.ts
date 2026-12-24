@@ -1,5 +1,6 @@
 import { ACIK_SAYILMAYAN, SONUCLANMIS } from './finding-workflow';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { PlanService } from './plan/plan.service';
 import { PrismaService } from '../common/prisma.service';
 import { Prisma } from '@prisma/client';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -34,7 +35,8 @@ export const IIA_GIAS_2024_CHECKLIST: Array<{
 export class QualityService {
     constructor(
         private prisma: PrismaService,
-        private auditLogService: AuditLogService
+        private auditLogService: AuditLogService,
+        private planServisi: PlanService,
     ) { }
 
     // ==================== METRICS ====================
@@ -387,10 +389,10 @@ export class QualityService {
     // ==================== AUTO-CALCULATED METRICS ====================
 
     async calculateAutoMetrics() {
-        const [audits, findings, plans] = await Promise.all([
+        const [audits, findings, planGerceklesmesi] = await Promise.all([
             this.prisma.audit.findMany({ where: { isDeleted: false } }),
             this.prisma.finding.findMany({ where: { isDeleted: false } }),
-            this.prisma.auditPlan.findMany(), // AuditPlan doesn't have deletedAt or isDeleted currently
+            this.planServisi.yilGerceklesmesi(new Date().getFullYear()),
         ]);
 
         const totalAudits = audits.length;
@@ -401,8 +403,7 @@ export class QualityService {
         const resolvedFindings = findings.filter(f => SONUCLANMIS.includes(f.status)).length;
         const findingResolutionRate = totalFindings > 0 ? Math.round((resolvedFindings / totalFindings) * 100) : 0;
 
-        const approvedPlans = plans.filter(p => p.status === 'Onaylandı' || p.status === 'Tamamlandı').length;
-        const planComplianceRate = plans.length > 0 ? Math.round((approvedPlans / plans.length) * 100) : 0;
+        const planOrani = planGerceklesmesi?.oran ?? null;
 
         // Ortalama denetim süresi (tamamlanan denetimler)
         const completedWithDates = audits.filter(a => (a.status === 'Tamamlandı' || a.status === 'Kapalı') && a.startDate && a.endDate);
@@ -464,17 +465,18 @@ export class QualityService {
                 status: getStatus(findingResolutionRate, 85),
                 isAutoCalculated: true,
             },
-            {
+            // Yürürlükte yıllık plan yoksa gösterge hesaplanamaz.
+            ...(planOrani === null ? [] : [{
                 id: 'auto-plan-compliance',
-                name: 'Plana Uyum Oranı',
+                name: 'Plan Gerçekleşme Oranı',
                 category: 'Uyum',
                 target: 95,
-                actual: planComplianceRate,
+                actual: planOrani,
                 unit: '%',
-                trend: getTrend(planComplianceRate, 95),
-                status: getStatus(planComplianceRate, 95),
+                trend: getTrend(planOrani, 95),
+                status: getStatus(planOrani, 95),
                 isAutoCalculated: true,
-            },
+            }]),
             {
                 id: 'auto-avg-duration',
                 name: 'Ortalama Denetim Süresi',

@@ -1,3 +1,4 @@
+import { dosyaIndir } from './dosya-indir';
 import { API_BASE_URL } from './config';
 import { istek, type IstekAyari } from './http';
 import { parseApiError } from './error-utils';
@@ -67,11 +68,6 @@ export const portalApi = {
     },
     async downloadEvidence(kaynak: Kaynak, id: string, kanitId: string, ad: string): Promise<void> {
         const blob = await (await iste(`${kayitYolu(kaynak, id)}/evidence/${encodeURIComponent(kanitId)}`)).blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = ad;
-        a.click();
-        URL.revokeObjectURL(url);
+        dosyaIndir(blob, ad);
     },
 };

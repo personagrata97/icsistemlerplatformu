@@ -165,9 +165,9 @@ export const HAZIR_ROLLER: RolTanimi[] = [
     },
     {
         kod: ROL.GOZETIM, ad: 'Gözetim Sorumlusu', kapsam: 'ALL', eskiKodlar: ['AUDIT_SUPERVISOR'],
-        aciklama: 'Denetimleri yürütür; bulgu, çalışma programı ve çalışma kâğıtlarını gözetim onayından geçirir.',
+        aciklama: 'Denetim planını hazırlar, denetimleri yürütür; bulgu, çalışma programı ve çalışma kâğıtlarını gözetim onayından geçirir.',
         yetkiler: [
-            'AUDIT:VIEW', 'AUDIT:CREATE', 'AUDIT:EDIT', 'AUDIT:DELETE', 'AUDIT:EXPORT', 'AUDIT:PROGRAM_SUPERVISE', 'AUDIT:FINDING_SUPERVISE', 'AUDIT:PII_VIEW',
+            'AUDIT:VIEW', 'AUDIT:CREATE', 'AUDIT:EDIT', 'AUDIT:DELETE', 'AUDIT:EXPORT', 'AUDIT:PLAN_MANAGE', 'AUDIT:PROGRAM_SUPERVISE', 'AUDIT:FINDING_SUPERVISE', 'AUDIT:PII_VIEW',
             'ETHICS:VIEW_ASSIGNED', 'ETHICS:INVESTIGATE', 'DOCUMENT:VIEW', 'DOCUMENT:MANAGE',
         ],
     },

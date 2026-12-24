@@ -73,6 +73,10 @@ export class CreateAuditDto extends DenetimAlanlari {
     @IsString() @IsNotEmpty({ message: 'Denetlenecek birim zorunludur.' })
     auditableUnitId: string;
 
+    /** Denetimin açıldığı yıllık plan satırı */
+    @IsString() @IsOptional()
+    planItemId?: string;
+
     /** Bilgileri tamamlanmadan taslak olarak kaydedilir */
     @IsBoolean() @IsOptional()
     taslak?: boolean;

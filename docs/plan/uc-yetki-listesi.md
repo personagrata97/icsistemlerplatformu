@@ -12,9 +12,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /audit/educations/:id | AUDIT:STAFF_MANAGE |  |
 | DELETE /audit/independence/:id | AUDIT:EDIT |  |
 | DELETE /audit/meetings/:meetingId | AUDIT:EDIT |  |
-| DELETE /audit/multi-year-plans/:id | AUDIT:PLAN_MANAGE |  |
-| DELETE /audit/multi-year-plans/items/:itemId | AUDIT:PLAN_MANAGE |  |
-| DELETE /audit/plans/:id | AUDIT:PLAN_MANAGE |  |
+| DELETE /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
 | DELETE /audit/processes/:id | AUDIT:UNIVERSE_MANAGE |  |
 | DELETE /audit/quality/actions/:id | AUDIT:QUALITY_MANAGE |  |
 | DELETE /audit/quality/assessments/:id | AUDIT:QUALITY_MANAGE |  |
@@ -106,13 +104,12 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
 | GET /audit/kvkk/data-subject-requests/stats | ADMIN:PARAM_EDIT |  |
 | GET /audit/kvkk/retention-policies | ADMIN:PARAM_EDIT |  |
-| GET /audit/multi-year-plans | AUDIT:VIEW |  |
-| GET /audit/multi-year-plans/:id | AUDIT:VIEW |  |
-| GET /audit/multi-year-plans/download/:filename | AUDIT:EXPORT |  |
 | GET /audit/notes/:type/:targetId | AUDIT:VIEW |  |
 | GET /audit/plans | AUDIT:VIEW |  |
 | GET /audit/plans/:id | AUDIT:VIEW |  |
-| GET /audit/plans/:id/document/:filename | AUDIT:VIEW |  |
+| GET /audit/plans/:id/comparison | AUDIT:VIEW |  |
+| GET /audit/plans/:id/document | AUDIT:VIEW |  |
+| GET /audit/plans/:id/suggestions | AUDIT:PLAN_MANAGE |  |
 | GET /audit/processes/:processId/risks | AUDIT:VIEW |  |
 | GET /audit/quality/actions | AUDIT:VIEW |  |
 | GET /audit/quality/actions/:id | AUDIT:VIEW |  |
@@ -128,7 +125,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/reports/download/:id | AUDIT:EXPORT |  |
 | GET /audit/reports/history | AUDIT:VIEW |  |
 | GET /audit/risks/:riskId/controls | AUDIT:VIEW |  |
-| GET /audit/risky-units | AUDIT:VIEW |  |
 | GET /audit/sampling | AUDIT:VIEW |  |
 | GET /audit/sampling/:id | AUDIT:VIEW |  |
 | GET /audit/sampling/rules | AUDIT:VIEW |  |
@@ -291,13 +287,11 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/independence/:id/upload-signed | AUDIT:EDIT |  |
 | POST /audit/kvkk/data-subject-requests | ADMIN:PARAM_EDIT |  |
 | POST /audit/kvkk/retention-policies | ADMIN:PARAM_EDIT |  |
-| POST /audit/multi-year-plans | AUDIT:PLAN_MANAGE |  |
-| POST /audit/multi-year-plans/:id/approve | AUDIT:PLAN_APPROVE |  |
-| POST /audit/multi-year-plans/:id/export | AUDIT:EXPORT |  |
-| POST /audit/multi-year-plans/:id/items | AUDIT:PLAN_MANAGE |  |
 | POST /audit/notes | AUDIT:EDIT |  |
 | POST /audit/plans | AUDIT:PLAN_MANAGE |  |
-| POST /audit/plans/:id/document | AUDIT:PLAN_MANAGE |  |
+| POST /audit/plans/:id/document | AUDIT:PLAN_MANAGE veya AUDIT:PLAN_APPROVE |  |
+| POST /audit/plans/:id/items | AUDIT:PLAN_MANAGE |  |
+| POST /audit/plans/:id/workflow | AUDIT:PLAN_MANAGE veya AUDIT:PLAN_APPROVE |  |
 | POST /audit/processes | AUDIT:UNIVERSE_MANAGE |  |
 | POST /audit/program/:programId/manager-approve | AUDIT:PROGRAM_APPROVE |  |
 | POST /audit/program/:programId/return-revision | AUDIT:PROGRAM_SUPERVISE veya AUDIT:PROGRAM_APPROVE veya AUDIT:EDIT |  |
@@ -431,9 +425,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/independence/:id | AUDIT:EDIT |  |
 | PUT /audit/independence/:id/review | AUDIT:INDEPENDENCE_REVIEW |  |
 | PUT /audit/meetings/:meetingId | AUDIT:EDIT |  |
-| PUT /audit/multi-year-plans/:id | AUDIT:PLAN_MANAGE |  |
-| PUT /audit/multi-year-plans/items/:itemId | AUDIT:PLAN_MANAGE |  |
 | PUT /audit/plans/:id | AUDIT:PLAN_MANAGE |  |
+| PUT /audit/plans/:id/items/:itemId | AUDIT:PLAN_MANAGE |  |
 | PUT /audit/processes/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/program-step/:stepId | AUDIT:EDIT |  |
 | PUT /audit/quality/actions/:id | AUDIT:QUALITY_MANAGE |  |

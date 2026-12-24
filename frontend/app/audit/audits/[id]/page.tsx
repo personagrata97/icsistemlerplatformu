@@ -1,4 +1,5 @@
 'use client';
+import { dosyaIndir } from '@/lib/dosya-indir';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 
@@ -7,8 +8,8 @@ import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, Upload, Hi
 import { useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
 import { getAuditCode } from '@/lib/audit-utils';
-import { extractDownloadFileName, sanitizeTurkishFileName } from '@/lib/export-utils';
-import { auditApi, Finding, AuditStaff, API_BASE_URL, type DenetimAkisi } from '@/lib/audit-api';
+import { sanitizeTurkishFileName } from '@/lib/export-utils';
+import { auditApi, Finding, AuditStaff, type DenetimAkisi } from '@/lib/audit-api';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
@@ -50,7 +51,6 @@ import AuditPlanningTab from '@/components/audit/detail/AuditPlanningTab';
 import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
-import { istek } from '@/lib/http';
 import { takvimApi } from '@/lib/takvim-api';
 import { DENETIM, denetimKapali } from '@/lib/denetim-durumu';
 import { dosyaBoyutu } from '@/lib/format-utils';
@@ -288,22 +288,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
     const handleDownloadWorkpaper = async (wp: any) => {
         try {
-            showToast('Dosya indiriliyor...', 'info');
-            const res = await istek(`${API_BASE_URL}/audit/workpapers/${wp.id}/download`);
-            if (!res.ok) throw new Error('Dosya indirilemedi');
-            const blob = await res.blob();
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = extractDownloadFileName(
-                res.headers.get('content-disposition'),
-                wp.filename || wp.title || 'Çalışma Kağıdı'
-            );
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-            showToast('Dosya başarıyla indirildi', 'success');
+            await auditApi.downloadWorkpaper(wp.id, wp.filename || wp.title);
+            showToast('Dosya indirildi.', 'success');
         } catch (e) {
             console.error('Download error:', e);
             showToast(getUserErrorMessage(e, 'Dosya indirme başarısız'), 'error');
@@ -455,13 +441,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
             const response = await auditApi.generateWordReport(id);
             if (response && response.id) {
                 const blob = await auditApi.downloadReport(response.id);
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = response.downloadFileName || `Denetim Raporu - ${sanitizeTurkishFileName(auditData.code || 'Taslak')}.docx`;
-                document.body.appendChild(a);
-                a.click();
-                window.URL.revokeObjectURL(url);
+                dosyaIndir(blob, response.downloadFileName || `Denetim Raporu - ${sanitizeTurkishFileName(auditData.code || 'Taslak')}.docx`);
             }
             showToast('Word (.docx) rapor indirildi. Ayrıca Raporlar geçmişinde de bulabilirsiniz.', 'success');
         } catch (error) {

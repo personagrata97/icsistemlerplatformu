@@ -1,4 +1,5 @@
 'use client';
+import { dosyaIndir } from '@/lib/dosya-indir';
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, TrendingUp, Download, RefreshCw } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
@@ -39,15 +40,8 @@ export default function ExecutiveRiskCockpit() {
             }
             const data = await response.json();
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
             const typeLabel = type === 'lyo' ? 'Likidite (LYO)' : 'Takipteki Alacak (TGA)';
-            a.download = `BDDK ${typeLabel} Raporu - ${new Date().toISOString().split('T')[0]}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            window.URL.revokeObjectURL(url);
+            dosyaIndir(blob, `BDDK ${typeLabel} Raporu - ${new Date().toISOString().split('T')[0]}.json`);
             showToast(`${type.toUpperCase()} uyum raporu indirildi.`, 'success');
         } catch (error: any) {
             showToast(error?.message || 'Rapor üretilirken hata oluştu.', 'error');

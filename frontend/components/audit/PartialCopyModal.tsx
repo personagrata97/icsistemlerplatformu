@@ -1,5 +1,6 @@
 'use client';
 
+import { yanitiIndir } from '@/lib/dosya-indir';
 import { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -9,7 +10,6 @@ import { FileText, Layers, Building2 } from 'lucide-react';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { auditApi, API_BASE_URL } from '@/lib/audit-api';
 import { getAuditCode } from '@/lib/audit-utils';
-import { extractDownloadFileName } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { istek } from '@/lib/http';
 
@@ -75,19 +75,7 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
                 throw new Error('Nüsha oluşturma hatası');
             }
 
-            const blob = await response.blob();
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            const ext = format === 'docx' ? 'docx' : 'pdf';
-            a.download = extractDownloadFileName(
-                response.headers.get('content-disposition'),
-                `Kısmi Rapor Nüshası - ${selectedUnitObj?.label || selectedUnit}.${ext}`
-            );
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
+            await yanitiIndir(response, `Kısmi Rapor Nüshası - ${selectedUnitObj?.label || selectedUnit}.${format === 'docx' ? 'docx' : 'pdf'}`);
 
             showToast('Kısmi nüsha başarıyla oluşturuldu ve indirildi.', 'success');
             onClose();

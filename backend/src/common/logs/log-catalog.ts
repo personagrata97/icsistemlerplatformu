@@ -22,8 +22,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     // Teftiş
     Audit: h('Denetim', 'audit'),
     AuditPlan: h('Denetim planı', 'audit'),
-    MultiYearPlan: h('Çok yıllı denetim planı', 'audit'),
-    MultiYearPlanItem: h('Çok yıllı plan kalemi', 'audit'),
+    AuditPlanItem: h('Plandaki denetim', 'audit'),
     AuditableUnit: h('Denetlenen birim', 'audit'),
     Process: h('Süreç', 'audit'),
     Risk: h('Süreç riski', 'audit'),

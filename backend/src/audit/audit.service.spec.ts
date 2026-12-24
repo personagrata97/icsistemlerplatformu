@@ -9,6 +9,7 @@ import { AuditRiskService } from './audit-risk.service';
 import { FindingService } from './finding.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditTeamService } from './audit-team.service';
+import { PlanService } from './plan/plan.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { ForbiddenException } from '@nestjs/common';
 import * as fs from 'fs';
@@ -74,6 +75,7 @@ describe('AuditService Core Logic & Controls', () => {
                 { provide: AuditTrashService, useValue: mockTrash },
                 { provide: AuditTeamService, useValue: {} },
                 { provide: AuditWorkflowService, useValue: {} },
+                { provide: PlanService, useValue: {} },
             ],
         }).compile();
 
