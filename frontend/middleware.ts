@@ -23,6 +23,9 @@ export function middleware(request: NextRequest) {
         return baslar(ETIK_YOLLARI, pathname) ? NextResponse.next() : NextResponse.redirect(new URL('/', request.url), 307);
     }
 
+    // Eski uygulamaların klasöründe kalan sayfa, betik ve listeler hiçbir ekranda kullanılmıyor; tarayıcıya verilmez.
+    if (pathname.startsWith('/apps/') || pathname === '/mock_report.html') return new NextResponse(null, { status: 404 });
+
     // Oturumun geçerliliğini arka uç denetler; burada çerezi olmayan kullanıcı boş sayfa görmeden girişe yönlendirilir.
     if (!baslar(HERKESE_ACIK, pathname) && !request.cookies.has('pharos_oturum')) {
         const giris = new URL('/login', request.url);
