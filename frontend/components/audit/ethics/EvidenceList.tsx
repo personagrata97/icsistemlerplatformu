@@ -5,6 +5,7 @@ import { useToast } from '@/components/Toast';
 import { Paperclip, ChevronDown } from 'lucide-react';
 import TableActions from '@/components/ui/TableActions';
 import { istek } from '@/lib/http';
+import { dosyaBoyutu } from '@/lib/format-utils';
 
 interface EvidenceFile {
     fileName?: string;
@@ -43,7 +44,7 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, takipKodu
                             const rawName = file.fileName || file.name || 'Bilinmeyen Dosya';
                             const name = rawName;
                             const size = file.fileSize 
-                                ? `${(file.fileSize / 1024 / 1024).toFixed(2)} MB` 
+                                ? dosyaBoyutu(file.fileSize) 
                                 : (file.size || '-');
                             
                             const filename = file.fileUrl ? file.fileUrl.replace(/\\/g, '/').split('/').pop() : '';

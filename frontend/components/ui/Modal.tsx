@@ -1,7 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import Button from './Button';
 import Tooltip from './Tooltip';
+
+/** Üst üste açılan pencereler; Esc ve odak yalnızca en üsttekini etkiler. */
+const acikPencereler: string[] = [];
+const ODAKLANABILIR = 'a[href], button:not(:disabled), input:not(:disabled):not([type=hidden]), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 interface ModalProps {
     isOpen: boolean;
@@ -31,31 +36,62 @@ export default function Modal({
     onBackgroundDismiss,
 }: ModalProps) {
     const modalRef = useRef<HTMLDivElement>(null);
+    const kimlik = useId();
+    /** Pencereye yazı yazıldı ya da dosya eklendi; yanlışlıkla kapatılırsa sorulur. */
+    const yazildi = useRef(false);
+    const [kapatmaSoruluyor, setKapatmaSoruluyor] = useState(false);
     const canDismiss = !hideCloseButton && (!isBusy || allowBackgroundDismiss);
 
-    const handleAttemptClose = React.useCallback(() => {
+    const handleAttemptClose = () => {
         if (!canDismiss) return;
-        if (isBusy && allowBackgroundDismiss) {
-            onBackgroundDismiss?.();
+        if (yazildi.current && !isBusy) {
+            setKapatmaSoruluyor(true);
+            return;
         }
+        if (isBusy && allowBackgroundDismiss) onBackgroundDismiss?.();
         onClose();
-    }, [canDismiss, isBusy, allowBackgroundDismiss, onBackgroundDismiss, onClose]);
+    };
+
+    const yazmayiIzle = (e: React.SyntheticEvent) => {
+        const alan = e.target as HTMLInputElement | HTMLTextAreaElement;
+        if (alan.closest('[data-arama]')) return;
+        if (alan.tagName === 'TEXTAREA' || (alan.tagName === 'INPUT' && !['checkbox', 'radio'].includes(alan.type))) yazildi.current = true;
+    };
+
+    const handleEscape = useRef<() => void>(() => { });
+    handleEscape.current = () => (kapatmaSoruluyor ? setKapatmaSoruluyor(false) : handleAttemptClose());
 
     useEffect(() => {
-        const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && canDismiss) handleAttemptClose();
+        if (!isOpen) return;
+        const oncekiOdak = document.activeElement as HTMLElement | null;
+        acikPencereler.push(kimlik);
+        yazildi.current = false;
+        setKapatmaSoruluyor(false);
+        document.body.style.overflow = 'hidden';
+        if (!modalRef.current?.contains(document.activeElement)) modalRef.current?.focus({ preventScroll: true });
+        const tus = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && acikPencereler[acikPencereler.length - 1] === kimlik) handleEscape.current();
         };
-
-        if (isOpen) {
-            document.addEventListener('keydown', handleEscape);
-            document.body.style.overflow = 'hidden';
-        }
-
+        document.addEventListener('keydown', tus);
         return () => {
-            document.removeEventListener('keydown', handleEscape);
-            document.body.style.overflow = 'unset';
+            document.removeEventListener('keydown', tus);
+            acikPencereler.splice(acikPencereler.indexOf(kimlik), 1);
+            if (acikPencereler.length === 0) document.body.style.overflow = 'unset';
+            if (oncekiOdak?.isConnected) oncekiOdak.focus({ preventScroll: true });
         };
-    }, [isOpen, canDismiss, handleAttemptClose]);
+    }, [isOpen, kimlik]);
+
+    /** Sekme tuşu pencerenin dışına çıkmaz. */
+    const odagiTut = (e: React.KeyboardEvent) => {
+        if (e.key !== 'Tab' || !modalRef.current?.contains(e.target as Node)) return;
+        const alanlar = Array.from(modalRef.current.querySelectorAll<HTMLElement>(ODAKLANABILIR)).filter(x => x.offsetParent !== null);
+        const [ilk, son] = [alanlar[0], alanlar[alanlar.length - 1]];
+        const hedef = e.shiftKey ? (e.target === ilk || e.target === modalRef.current ? son : null) : e.target === son ? ilk : null;
+        if (hedef) {
+            e.preventDefault();
+            hedef.focus();
+        }
+    };
 
     if (!isOpen) return null;
 
@@ -73,7 +109,7 @@ export default function Modal({
             className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
             role="dialog"
             aria-modal="true"
-            onClick={canDismiss ? handleAttemptClose : undefined}
+            aria-labelledby={title ? `${kimlik}-baslik` : undefined}
         >
             {/* Modal Overlay / Backdrop */}
             <div
@@ -85,8 +121,11 @@ export default function Modal({
             {/* Modal Content */}
             <div
                 ref={modalRef}
+                tabIndex={-1}
+                onKeyDown={odagiTut}
+                onChangeCapture={yazmayiIzle}
                 className={`
-                    relative z-10 w-full bg-white rounded-xl shadow-2xl flex flex-col max-h-[90vh] 
+                    relative z-10 w-full bg-white rounded-xl shadow-2xl flex flex-col max-h-[90vh] outline-none
                     animate-in fade-in zoom-in-95 duration-200
                     ${sizeClasses}
                     ${className}
@@ -95,7 +134,7 @@ export default function Modal({
             >
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
-                    <h3 className="text-xl font-bold text-gray-800 truncate pr-4">
+                    <h3 id={`${kimlik}-baslik`} className="text-xl font-bold text-gray-800 truncate pr-4">
                         {title}
                     </h3>
                     {!hideCloseButton && (
@@ -122,8 +161,15 @@ export default function Modal({
                     {children}
                 </div>
 
-                {/* Footer */}
-                {footer && (
+                {kapatmaSoruluyor ? (
+                    <div role="alertdialog" aria-label="Kaydedilmemiş bilgiler" className="px-6 py-4 border-t border-amber-200 bg-amber-50 flex flex-wrap items-center justify-between gap-3 shrink-0 rounded-b-xl">
+                        <p className="text-sm font-semibold text-amber-900">Yazdıklarınız henüz kaydedilmedi.</p>
+                        <div className="flex items-center gap-2.5 ml-auto">
+                            <Button type="button" variant="secondary" onClick={onClose}>Kaydetmeden Kapat</Button>
+                            <Button type="button" autoFocus onClick={() => setKapatmaSoruluyor(false)}>Yazmaya Dön</Button>
+                        </div>
+                    </div>
+                ) : footer && (
                     <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center shrink-0 rounded-b-xl">
                         {footer}
                     </div>

@@ -15,6 +15,7 @@ import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import TableActions from '@/components/ui/TableActions';
+import { denetimKapali } from '@/lib/denetim-durumu';
 
 export interface SignalItem {
     id: string;
@@ -55,7 +56,7 @@ export default function ThreeLinesSignalsPanel({ combinedAssurance, onImported }
         try {
             const res = await auditApi.getAudits({ page: 1, pageSize: 100 });
             const list = Array.isArray(res) ? res : (res?.items || res?.data || []);
-            const openAudits = list.filter((a: any) => !['Tamamlandı', 'Raporlandı', 'İptal', 'İptal Edildi', 'Kapalı'].includes(a.status));
+            const openAudits = list.filter((a: any) => !denetimKapali(a.status));
             setAudits(openAudits);
             if (openAudits.length > 0) setSelectedAuditId(openAudits[0].id);
         } catch (err) {

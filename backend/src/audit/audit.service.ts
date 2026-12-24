@@ -20,6 +20,7 @@ import * as path from 'path';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { isGunuSayisi } from '../common/is-gunu';
+import { denetimKapali } from './denetim-durumu';
 
 const programHazirlayanlari = (p: { createdById: string | null; submittedById: string | null; sorumluId: string | null }) =>
     [p.createdById, p.submittedById, p.sorumluId];
@@ -2078,7 +2079,7 @@ export class AuditService {
         if (!audit) throw new NotFoundException('Denetim bulunamadı.');
 
         // Sadece aktif denetimler için uzatma talebi oluşturulabilir
-        if (audit.status === 'Tamamlandı' || audit.status === 'İptal') {
+        if (denetimKapali(audit.status)) {
             throw new ForbiddenException('Tamamlanmış veya iptal edilmiş denetim için süre uzatma talebi oluşturulamaz.');
         }
 
@@ -2755,7 +2756,7 @@ export class AuditService {
         if (!audit || audit.isDeleted) {
             throw new NotFoundException('Hedef denetim bulunamadı.');
         }
-        if (['Tamamlandı', 'Raporlandı', 'İptal', 'İptal Edildi', 'Kapalı'].includes(audit.status)) {
+        if (denetimKapali(audit.status)) {
             throw new BadRequestException('Tamamlanmış veya iptal edilmiş denetime bulgu eklenemez.');
         }
 

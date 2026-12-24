@@ -1,5 +1,6 @@
 import React from 'react';
 import { FileText, FileSpreadsheet, FileIcon, X, Download } from 'lucide-react';
+import { dosyaBoyutu } from '@/lib/format-utils';
 
 export interface FileChipProps {
     name: string;
@@ -19,19 +20,13 @@ export const FileChip: React.FC<FileChipProps> = ({ name, size, type, onDownload
         return <FileIcon className="w-4 h-4 text-slate-500" />;
     };
 
-    const formatSize = (bytes: number) => {
-        if (bytes < 1024) return bytes + ' B';
-        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-    };
-
     return (
         <div className={`inline-flex items-center gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs hover:border-slate-300 transition-colors group ${className}`}>
             {getIcon()}
             <div className="flex flex-col min-w-0 max-w-[200px]">
                 <span className="text-sm font-medium text-slate-700 truncate" title={name}>{name}</span>
                 {size !== undefined && (
-                    <span className="text-[10px] text-slate-500">{formatSize(size)}</span>
+                    <span className="text-[10px] text-slate-500">{dosyaBoyutu(size)}</span>
                 )}
             </div>
             

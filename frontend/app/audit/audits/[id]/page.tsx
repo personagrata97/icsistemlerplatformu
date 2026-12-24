@@ -65,6 +65,8 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
 import { istek } from '@/lib/http';
 import { takvimApi } from '@/lib/takvim-api';
+import { denetimKapali } from '@/lib/denetim-durumu';
+import { dosyaBoyutu } from '@/lib/format-utils';
 
 
 interface TeamMember {
@@ -318,12 +320,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                                 return '-';
                             }
                         })(),
-                        size: (() => {
-                            const bytes = Number(w.size);
-                            if (isNaN(bytes) || bytes <= 0) return 'Bilinmiyor';
-                            if (bytes > 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-                            return `${(bytes / 1024).toFixed(1)} KB`;
-                        })(),
+                        size: dosyaBoyutu(w.size),
                         url: w.url || '',
                         _category: w.category || ''
                     });
@@ -1167,7 +1164,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                             <AuditFindingsTab
                             findings={findings}
                             loading={loading}
-                            isLocked={['Tamamlandı', 'Raporlandı', 'İptal'].includes(auditData?.status || '')}
+                            isLocked={denetimKapali(auditData?.status)}
                             onAddFinding={() => { setSelectedFinding(null); setShowFindingModal(true); }}
                             onEditFinding={handleEditFinding}
                             onViewFinding={handleViewFinding}

@@ -3,6 +3,7 @@ import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { denetimKapali } from './denetim-durumu';
 
 @Injectable()
 export class CommunicationService {
@@ -74,7 +75,7 @@ export class CommunicationService {
             include: { audit: { select: { status: true } } }
         });
         if (!existing) throw new NotFoundException('Yazışma kaydı bulunamadı.');
-        if (['Tamamlandı', 'Raporlandı', 'İptal', 'İptal Edildi'].includes(existing.audit?.status || '')) {
+        if (denetimKapali(existing.audit?.status)) {
             throw new ForbiddenException('Mühürlenmiş veya tamamlanmış denetimdeki resmi yazışmalar değiştirilemez.');
         }
         if (existing.status === 'Gönderildi') {
@@ -109,7 +110,7 @@ export class CommunicationService {
             include: { audit: { select: { status: true } } }
         });
         if (!comm) throw new NotFoundException('Yazışma kaydı bulunamadı.');
-        if (['Tamamlandı', 'Raporlandı', 'İptal', 'İptal Edildi'].includes(comm.audit?.status || '')) {
+        if (denetimKapali(comm.audit?.status)) {
             throw new ForbiddenException('Mühürlenmiş veya tamamlanmış denetimdeki resmi yazışmalar silinemez.');
         }
         if (comm.status === 'Gönderildi') {

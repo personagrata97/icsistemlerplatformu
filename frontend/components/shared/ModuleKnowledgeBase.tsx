@@ -18,6 +18,7 @@ import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi } from '@/lib/audit-api';
 import useUrlTab from '@/hooks/useUrlTab';
+import { dosyaBoyutu } from '@/lib/format-utils';
 
 export interface KnowledgeBaseTab {
     id: string;
@@ -147,14 +148,6 @@ export default function ModuleKnowledgeBase({
             setConfirmDeleteDoc(null);
             setLoading(false);
         }
-    };
-
-    const formatFileSize = (bytes: number) => {
-        if (!bytes || bytes === 0) return '0 KB';
-        const k = 1024;
-        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     };
 
     const handleUploadClick = () => {
@@ -376,7 +369,7 @@ export default function ModuleKnowledgeBase({
                                     {' • '}
                                     Tarih: <strong className="text-slate-700"><DateDisplay date={previewDoc.uploadedAt || previewDoc.createdAt} /></strong>
                                     {' • '}
-                                    Boyut: <strong className="text-slate-700">{formatFileSize(previewDoc.fileSize)}</strong>
+                                    Boyut: <strong className="text-slate-700">{dosyaBoyutu(previewDoc.fileSize)}</strong>
                                 </span>
                             )}
                         </div>

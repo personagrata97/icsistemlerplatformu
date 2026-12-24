@@ -25,7 +25,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
         };
 
         return (
-            <div className={clsx("relative flex items-center w-full", containerClassName)}>
+            <div data-arama className={clsx("relative flex items-center w-full", containerClassName)}>
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none z-10" />
                 <input
                     ref={ref}

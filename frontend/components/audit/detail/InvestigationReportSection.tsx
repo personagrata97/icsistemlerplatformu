@@ -20,6 +20,7 @@ import Tooltip from '@/components/ui/Tooltip';
 import SectionHeader from '@/components/ui/SectionHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import MoneyInput from '@/components/ui/MoneyInput';
 
 const escapeHtml = (value: unknown): string =>
     String(value ?? '')
@@ -278,13 +279,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                     <DollarSign size={14} className="text-emerald-500" /> Finansal Etki / Zarar
                                 </label>
                                 <div className="flex gap-2">
-                                    <FormInput
-                                        type="number"
-                                        placeholder="0.00"
-                                        value={financialImpact}
-                                        onChange={(e) => setFinancialImpact(e.target.value ? Number(e.target.value) : '')}
-                                        className="w-full p-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                                    />
+                                    <MoneyInput currency={currency === 'TRY' || currency === 'TL' ? '₺' : ''} placeholder="0,00" value={financialImpact} onChange={(e) => setFinancialImpact(e.target.value ? Number(e.target.value) : '')} />
                                     <div className="w-[100px]">
                                         <CustomSelect
                                             value={currency}

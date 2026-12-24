@@ -237,6 +237,7 @@ export default function CustomSelect({
         }
     };
 
+    const seciliAdlar = isMulti && Array.isArray(value) ? value.map(v => (options || []).find(o => o.value === v)?.label ?? v).join(', ') : '';
     const selectedOption = isMulti ? undefined : (options || []).find(o => o.value === value);
     const containerDynamicClass = selectedOption?.className ? selectedOption.className : '';
 
@@ -268,7 +269,7 @@ export default function CustomSelect({
                     {!value || (Array.isArray(value) && value.length === 0) ? (
                         <span className="text-slate-400">-</span>
                     ) : isMulti ? (
-                        <span className="text-slate-900 font-medium text-sm">{(value as string[]).join(', ')}</span>
+                        <span className="text-slate-900 font-medium text-sm">{seciliAdlar}</span>
                     ) : (
                         <span className="text-slate-900 font-medium">
                             {selectedOption?.label || value}
@@ -303,7 +304,9 @@ export default function CustomSelect({
                         {!value || (Array.isArray(value) && value.length === 0) ? (
                             <span className="text-slate-400 font-normal truncate">{selectedOption?.label ?? placeholder}</span>
                         ) : isMulti ? (
-                            <span className="text-slate-800 font-medium text-sm">{(value as string[]).length} seçildi</span>
+                            <OverflowTooltip content={seciliAdlar}>
+                                <span className="truncate font-medium block text-slate-800">{seciliAdlar}</span>
+                            </OverflowTooltip>
                         ) : (
                             <OverflowTooltip content={selectedOption?.label || value as string}>
                                 <span className={`truncate font-medium block ${selectedOption?.className ? 'text-inherit' : 'text-slate-800'}`}>
@@ -334,7 +337,7 @@ export default function CustomSelect({
                         }}
                     >
                         {finalShowSearch && (
-                            <div className="p-3 border-b border-slate-100 bg-slate-50/50">
+                            <div data-arama className="p-3 border-b border-slate-100 bg-slate-50/50">
                                 <div className="relative">
                                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                     <FormInput

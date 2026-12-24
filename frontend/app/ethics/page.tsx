@@ -28,6 +28,7 @@ import Button from '@/components/ui/Button';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { EvidenceList } from '@/components/audit/ethics/EvidenceList';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { dosyaBoyutu } from '@/lib/format-utils';
 
 type PortalMode = 'landing' | 'submit' | 'query' | 'result';
 
@@ -659,7 +660,7 @@ export default function PublicEthicsPortalPage() {
                                             <div key={i} className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 transition-all shadow-sm">
                                                 <Paperclip size={10} className="text-slate-400 shrink-0" />
                                                 <span className="truncate max-w-[120px]">{file.name}</span>
-                                                <span className="text-[8px] text-slate-400 shrink-0">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                                                <span className="text-[8px] text-slate-400 shrink-0">{dosyaBoyutu(file.size)}</span>
                                                 <Button
                                                     type="button"
                                                     variant="ghost"

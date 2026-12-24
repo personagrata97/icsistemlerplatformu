@@ -2,8 +2,10 @@ import FormInput from '@/components/ui/FormInput';
 import React, { useState, useRef } from 'react';
 import { FileUp, X, File, AlertCircle } from 'lucide-react';
 import FieldLabel from './FieldLabel';
+import { dosyaBoyutu } from '@/lib/format-utils';
 
 interface FileUploadProps {
+    /** Seçili dosyaların tamamı; yeni dosya eklenince önceki seçimler de içinde gelir. */
     onFileSelect: (files: FileList | null) => void;
     accept?: string;
     maxSizeMB?: number;
@@ -46,7 +48,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
         Array.from(files).forEach(file => {
             if (file.size > maxSizeMB * 1024 * 1024) {
-                setError(`${file.name} boyutu ${maxSizeMB}MB'dan büyük.`);
+                setError(`${file.name} boyutu ${maxSizeMB} MB'dan büyük.`);
                 hasError = true;
             } else {
                 validFiles.push(file);
@@ -146,7 +148,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                         </p>
                         {!description?.toUpperCase().includes('MB') && (
                             <p className="text-xs text-gray-400">
-                                (Maksimum {maxSizeMB}MB)
+                                (En fazla {maxSizeMB} MB)
                             </p>
                         )}
                     </div>
@@ -169,9 +171,11 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                                     <File size={16} />
                                 </div>
                                 <span className="text-sm text-gray-700 truncate font-medium">{file.name}</span>
-                                <span className="text-xs text-gray-400 whitespace-nowrap">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                                <span className="text-xs text-gray-400 whitespace-nowrap">{dosyaBoyutu(file.size)}</span>
                             </div>
                             <button
+                                type="button"
+                                aria-label={`${file.name} dosyasını çıkar`}
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     removeFile(i);

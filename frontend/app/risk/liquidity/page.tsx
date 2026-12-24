@@ -12,7 +12,7 @@ import DataTable, { Column } from '@/components/ui/DataTable';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import FormInput from '@/components/ui/FormInput';
+import MoneyInput from '@/components/ui/MoneyInput';
 import DatePicker from '@/components/ui/DatePicker';
 import Alert from '@/components/ui/Alert';
 import Badge from '@/components/ui/Badge';
@@ -783,65 +783,51 @@ function RiskLiquidityPageContent() {
                                     value={balanceForm.donemTarihi}
                                     onChange={(date) => setBalanceForm({ ...balanceForm, donemTarihi: date })}
                                 />
-                                <FormInput
-                                    label="Ödenmiş Sermaye (TL)"
+                                <MoneyInput
+                                    label="Ödenmiş Sermaye"
                                     required
-                                    type="number"
-                                    step="0.01"
                                     value={balanceForm.odenmisSermaye}
                                     onChange={(e) => setBalanceForm({ ...balanceForm, odenmisSermaye: e.target.value })}
                                 />
-                                <FormInput
-                                    label="Yedek Akçeler (TL)"
-                                    type="number"
-                                    step="0.01"
+                                <MoneyInput
+                                    label="Yedek Akçeler"
                                     value={balanceForm.yedekAkceler}
                                     onChange={(e) => setBalanceForm({ ...balanceForm, yedekAkceler: e.target.value })}
                                 />
-                                <FormInput
-                                    label="Geçmiş Yıl Kâr / Zararı (TL)"
-                                    type="number"
-                                    step="0.01"
+                                <MoneyInput
+                                    label="Geçmiş Yıl Kâr / Zararı"
+                                    eksiOlabilir
                                     value={balanceForm.gecmisYilKarZarar}
                                     onChange={(e) => setBalanceForm({ ...balanceForm, gecmisYilKarZarar: e.target.value })}
                                 />
-                                <FormInput
-                                    label="Dönem Net Kâr / Zararı (TL)"
-                                    type="number"
-                                    step="0.01"
+                                <MoneyInput
+                                    label="Dönem Net Kâr / Zararı"
+                                    eksiOlabilir
                                     helperText="Organizasyon ücreti gelirleri ve işletme giderleri sonrası net sonuç"
                                     value={balanceForm.donemNetKarZarar}
                                     onChange={(e) => setBalanceForm({ ...balanceForm, donemNetKarZarar: e.target.value })}
                                 />
-                                <FormInput
-                                    label="Sermaye Benzeri Kalemler (TL)"
-                                    type="number"
-                                    step="0.01"
+                                <MoneyInput
+                                    label="Sermaye Benzeri Kalemler"
                                     value={balanceForm.sermayeBenzeriKrediler}
                                     onChange={(e) => setBalanceForm({ ...balanceForm, sermayeBenzeriKrediler: e.target.value })}
                                 />
-                                <FormInput
-                                    label="İndirilen Kalemler (TL)"
-                                    type="number"
-                                    step="0.01"
+                                <MoneyInput
+                                    label="İndirilen Kalemler"
                                     helperText="Sermayeden indirilen kalemler toplamı"
                                     value={balanceForm.indirimKalemleri}
                                     onChange={(e) => setBalanceForm({ ...balanceForm, indirimKalemleri: e.target.value })}
                                 />
-                                <FormInput
-                                    label="Tasarruf Fon Havuzu (TL)"
+                                <MoneyInput
+                                    label="Tasarruf Fon Havuzu"
                                     required
-                                    type="number"
-                                    step="0.01"
                                     helperText="Md. 20 — Ayrıştırılmış tasarruf birikim havuzu toplamı"
                                     value={balanceForm.tasarrufFonHavuzu}
                                     onChange={(e) => setBalanceForm({ ...balanceForm, tasarrufFonHavuzu: e.target.value })}
                                 />
-                                <FormInput
-                                    label="Dış Mali Yükümlülük (TL)"
+                                <MoneyInput
+                                    label="Dış Mali Yükümlülük"
                                     required
-                                    type="number"
-                                    step="0.01"
                                     helperText="Md. 6 — Öz kaynağın %30'u ile sınırlı banka ve dış finansman borcu"
                                     value={balanceForm.bankaVeDisMaliYukumluluk}
                                     onChange={(e) => setBalanceForm({ ...balanceForm, bankaVeDisMaliYukumluluk: e.target.value })}
@@ -985,42 +971,30 @@ function RiskLiquidityPageContent() {
                     />
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4 items-start">
-                        <FormInput
-                            label="Kasa & Katılım Hesapları (TL)"
+                        <MoneyInput
+                            label="Kasa & Katılım Hesapları"
                             required
-                            type="number"
-                            min="0"
-                            step="0.01"
                             helperText="Kasa mevcudu ve anında nakde çevrilebilir katılım bankası cari hesapları"
                             value={form.nakit}
                             onChange={(e) => setForm({ ...form, nakit: e.target.value })}
                         />
-                        <FormInput
-                            label="Likit Varlık & 30G Tahsilatlar (TL)"
+                        <MoneyInput
+                            label="Likit Varlık & 30G Tahsilatlar"
                             required
-                            type="number"
-                            min="0"
-                            step="0.01"
                             helperText="Katılım hesapları ile 30 gün içinde vadesi dolacak beklenen taksit ve organizasyon ücreti girişleri"
                             value={form.likit_varlik}
                             onChange={(e) => setForm({ ...form, likit_varlik: e.target.value })}
                         />
-                        <FormInput
-                            label="30G Tahsisat / Teslimatlar (TL)"
+                        <MoneyInput
+                            label="30G Tahsisat / Teslimatlar"
                             required
-                            type="number"
-                            min="0"
-                            step="0.01"
                             helperText="Önümüzdeki 30 günde tasarruf sahiplerine ödenecek finansman tahsisat ve birikim teslimatları"
                             value={form.teslimat_yukumlulugu_30gun}
                             onChange={(e) => setForm({ ...form, teslimat_yukumlulugu_30gun: e.target.value })}
                         />
-                        <FormInput
-                            label="Kısa Vadeli Yükümlülük & İadeler (TL)"
+                        <MoneyInput
+                            label="Kısa Vadeli Yükümlülük & İadeler"
                             required
-                            type="number"
-                            min="0"
-                            step="0.01"
                             helperText="Sözleşmeden cayma/ayrılma birikim iadeleri ve 30 gün vadeli diğer borç ve gider ödemeleri"
                             value={form.kisa_vadeli_yukumluluk}
                             onChange={(e) => setForm({ ...form, kisa_vadeli_yukumluluk: e.target.value })}

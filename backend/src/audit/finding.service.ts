@@ -21,6 +21,7 @@ import { birimeAcikMi } from './finding-visibility';
 import { BULGU, icerikDuzenlenebilir } from './finding-workflow';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { BulguKanitiDto, SureUzatmaTalebiDto } from './dto/finding.dto';
+import { denetimKapali } from './denetim-durumu';
 
 /** Yalnızca taslak ve revizyon aşamasında değişebilen alanlar */
 const ICERIK_ALANLARI = [
@@ -165,7 +166,7 @@ export class FindingService {
 
             if (!audit) throw new NotFoundException('Denetim bulunamadı ya da bu denetimde görevli değilsiniz.');
 
-            if (audit.status === 'Tamamlandı' || audit.status === 'İptal' || audit.status === 'Kapalı' || audit.status === 'Raporlandı') {
+            if (denetimKapali(audit.status)) {
                 throw new BadRequestException('Tamamlanmış, raporlanmış veya iptal edilmiş denetime yeni bulgu eklenemez.');
             }
 

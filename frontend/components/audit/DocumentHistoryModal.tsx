@@ -10,6 +10,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import Timeline, { TimelineEvent } from '@/components/ui/Timeline';
 import Tooltip from '@/components/ui/Tooltip';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { dosyaBoyutu } from '@/lib/format-utils';
 
 interface DocumentHistoryModalProps {
     isOpen: boolean;
@@ -132,7 +133,7 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
                                         )}
                                         <div className="flex items-center gap-3 mt-1">
                                             <span className="text-[10px] text-slate-500 tabular-nums bg-slate-100 px-2 py-1 rounded">
-                                                {(record.fileSize / 1024).toFixed(1)} KB
+                                                {dosyaBoyutu(record.fileSize)}
                                             </span>
                                             <Tooltip content="Bu versiyona geri dön">
                                                 <Button

@@ -94,3 +94,12 @@ export const formatPhone = (phone?: string): string => {
 export const getPhotoUrl = (url?: string): string => {
     return resolveAssetUrl(url) || '';
 };
+
+/** Dosya boyutu: 512 B, 84 KB, 2,4 MB */
+export function dosyaBoyutu(bayt?: number | string | null): string {
+    const b = Number(bayt);
+    if (!Number.isFinite(b) || b <= 0) return '-';
+    if (b < 1024) return `${b} B`;
+    if (b < 1024 * 1024) return `${Math.ceil(b / 1024)} KB`;
+    return `${(b / 1024 / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB`;
+}
