@@ -2,29 +2,25 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { createPortal } from 'react-dom';
-import { Building, Users, MapPin, Plus, ChevronDown, ChevronRight, Edit2, Trash2, Download, AlertTriangle, CheckCircle, Shield, TrendingUp, Calendar, FileText, Briefcase, Scale, Activity, Upload, Table, LayoutGrid, GitBranch, Maximize } from 'lucide-react';
+import { Building, Users, MapPin, Plus, ChevronDown, ChevronRight, Download, AlertTriangle, CheckCircle, Shield, TrendingUp, Calendar, FileText, Briefcase, Scale, Activity, Upload, Table, LayoutGrid, GitBranch, Maximize } from 'lucide-react';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import PageHeader from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import LoadingState from '@/components/ui/LoadingState';
 import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
-import TableActions from '@/components/ui/TableActions';
+import TableActions, { type TableActionsItem } from '@/components/ui/TableActions';
 
 import { auditApi } from '@/lib/audit-api';
 import { getRiskCardLightClass } from '@/lib/risk-colors';
 import Modal from '@/components/ui/Modal';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import RefreshButton from '@/components/ui/RefreshButton';
 import { useToast } from '@/components/Toast';
 import useOnClickOutside from '@/hooks/useOnClickOutside';
 import ConfirmModal from '@/components/ConfirmModal';
 import CustomSelect from '@/components/ui/CustomSelect';
-import { clsx } from 'clsx';
 import StatusBadge from '@/components/ui/StatusBadge';
-import EmptyState, { NoResultsState, NoDataState } from '@/components/ui/EmptyState';
+import { NoResultsState, NoDataState } from '@/components/ui/EmptyState';
 import CodeBadge from '@/components/ui/CodeBadge';
 import RiskHeatmap from '@/components/audit/RiskHeatmap';
 import ThreeLinesSignalsPanel from '@/components/audit/ThreeLinesSignalsPanel';
@@ -38,7 +34,6 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Checkbox from '@/components/ui/Checkbox';
 import { AuditStaff } from '@/lib/audit-api';
 import UnitScorecardModal from '@/components/audit/UnitScorecardModal';
-import { ActivitySquare } from 'lucide-react';
 import { FileUpload } from '@/components/ui/FileUpload';
 import ControlPickerModal from '@/components/audit/ControlPickerModal';
 import { getRiskScoreColor, getRiskLevelFromScore, getAuditCycleFromScore, formatDate } from '@/lib/audit-utils';
@@ -313,12 +308,11 @@ const TreeNode = ({ node, units, level, canManage, onEdit, onDelete, onViewRCM, 
                                             <TableActions
                                                 variant="ghost"
                                                 items={[
-                                                    { label: 'RCM Görüntüle', icon: Shield, onClick: () => onViewRCM(unit.id) },
-                                                    { label: 'Karne', icon: ActivitySquare, onClick: () => onViewScorecard(unit.name) },
+                                                    { islem: 'incele', onClick: () => onViewRCM(unit.id) },
+                                                    { islem: 'karne', onClick: () => onViewScorecard(unit.name) },
                                                     ...(canManage ? [
-                                                        { label: 'Düzenle', icon: Edit2, onClick: () => onEdit(unit) },
-                                                        { type: 'divider' as const },
-                                                        { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => onDelete(unit.id) }
+                                                        { islem: 'duzenle' as const, onClick: () => onEdit(unit) },
+                                                        { islem: 'sil' as const, onClick: () => onDelete(unit.id) }
                                                     ] : [])
                                                 ]}
                                             />
@@ -1171,12 +1165,12 @@ function AuditUniversePageContent() {
                                     <TableActions
                                         variant="ghost"
                                         items={[
-                                            { label: 'RCM', icon: Shield, onClick: () => router.push(`/audit/universe/${unit.id}`) },
-                                             { label: 'Karne', icon: ActivitySquare, onClick: () => setScorecardModal({ isOpen: true, unitName: unit.name }) },
-                                            { label: 'Planla', icon: Calendar, onClick: () => handleOpenCreateAuditModal(unit) },
+                                            { islem: 'incele', onClick: () => router.push(`/audit/universe/${unit.id}`) },
+                                             { islem: 'karne', onClick: () => setScorecardModal({ isOpen: true, unitName: unit.name }) },
+                                            { islem: 'denetimPlanla', onClick: () => handleOpenCreateAuditModal(unit) },
                                             ...(canManage ? [
-                                                { label: 'Düzenle', icon: Edit2, onClick: () => handleOpenEditModal(unit, { stopPropagation: () => {} } as any) },
-                                                { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteClick(unit.id, { stopPropagation: () => {} } as any) }
+                                                { islem: 'duzenle' as const, onClick: () => handleOpenEditModal(unit, { stopPropagation: () => {} } as any) },
+                                                { islem: 'sil' as const, onClick: () => handleDeleteClick(unit.id, { stopPropagation: () => {} } as any) }
                                             ] : [])
                                         ]}
                                     />
@@ -1296,14 +1290,14 @@ function AuditUniversePageContent() {
                                     header: 'İşlemler',
                                     width: '180px',
                                     render: (unit: AuditableUnit) => {
-                                        const items: any[] = [
-                                            { label: 'RCM', icon: Shield, onClick: () => router.push(`/audit/universe/${unit.id}`) },
-                                            { label: 'Karne', icon: ActivitySquare, onClick: () => setScorecardModal({ isOpen: true, unitName: unit.name }) }
+                                        const items: TableActionsItem[] = [
+                                            { islem: 'incele' as const, onClick: () => router.push(`/audit/universe/${unit.id}`) },
+                                            { islem: 'karne' as const, onClick: () => setScorecardModal({ isOpen: true, unitName: unit.name }) }
                                         ];
 
                                         if (canManage) {
-                                            items.push({ label: 'Düzenle', icon: Edit2, onClick: () => handleOpenEditModal(unit, { stopPropagation: () => {} } as any) });
-                                            items.push({ label: 'Sil', icon: Trash2, variant: 'danger', onClick: () => handleDeleteClick(unit.id, { stopPropagation: () => {} } as any) });
+                                            items.push({ islem: 'duzenle', onClick: () => handleOpenEditModal(unit, { stopPropagation: () => {} } as any) });
+                                            items.push({ islem: 'sil', onClick: () => handleDeleteClick(unit.id, { stopPropagation: () => {} } as any) });
                                         }
 
                                         return (
@@ -1437,11 +1431,11 @@ function AuditUniversePageContent() {
                                         <TableActions
                                             variant="ghost"
                                             items={[
-                                                { label: 'RCM Görüntüle', icon: Shield, onClick: () => router.push(`/audit/universe/${item.id}`) },
-                                                { label: 'Karne', icon: ActivitySquare, onClick: () => setScorecardModal({ isOpen: true, unitName: item.name }) },
+                                                { islem: 'incele', onClick: () => router.push(`/audit/universe/${item.id}`) },
+                                                { islem: 'karne', onClick: () => setScorecardModal({ isOpen: true, unitName: item.name }) },
                                                 ...(canManage ? [
-                                                    { label: 'Düzenle', icon: Edit2, onClick: () => handleOpenEditModal(item, { stopPropagation: () => {} } as any) },
-                                                    { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteClick(item.id, { stopPropagation: () => {} } as any) }
+                                                    { islem: 'duzenle' as const, onClick: () => handleOpenEditModal(item, { stopPropagation: () => {} } as any) },
+                                                    { islem: 'sil' as const, onClick: () => handleDeleteClick(item.id, { stopPropagation: () => {} } as any) }
                                                 ] : [])
                                             ]}
                                         />
@@ -1872,24 +1866,13 @@ function AuditUniversePageContent() {
                                                             },
                                                             {
                                                                 key: 'actions',
-                                                                header: 'İşlem',
+                                                                header: 'İşlemler',
                                                                 align: 'center',
                                                                 render: (file: any) => (
-                                                                    <div className="flex justify-center">
-                                                                        <Tooltip content="Dosyayı Sil">
-                                                                            <Button
-                                                                                type="button"
-                                                                                variant="ghost"
-                                                                                size="sm"
-                                                                                aria-label="Dosyayı Sil"
-                                                                                onClick={() => handleDeleteFile(file.id)}
-                                                                                className="h-7 w-7 !p-0 text-gray-400 hover:text-red-500 hover:bg-red-50"
-                                                                            >
-                                                                                <Trash2 size={16} />
-                                                                            </Button>
-                                                                        </Tooltip>
-                                                                    </div>
-                                                                )
+                                <TableActions items={[
+                                    { islem: 'sil', onClick: () => handleDeleteFile(file.id) },
+                                ]} />
+                            )
                                                             }
                                                         ]}
                                                     />
@@ -2036,19 +2019,10 @@ function AuditUniversePageContent() {
                                                     header: 'İşlemler',
                                                     align: 'center',
                                                     render: (row: any) => (
-                                                        <Button
-                                                            type="button"
-                                                            variant="danger"
-                                                            size="sm"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setCustomRcmRows(prev => prev.filter(item => item.id !== row.id));
-                                                            }}
-                                                            leftIcon={<Trash2 size={14} />}
-                                                        >
-                                                            Kaldır
-                                                        </Button>
-                                                    )
+                                <TableActions items={[
+                                    { islem: 'cikar', onClick: () => setCustomRcmRows(prev => prev.filter(item => item.id !== row.id)) },
+                                ]} />
+                            )
                                                 }
                                             ]}
                                             data={rcmData}

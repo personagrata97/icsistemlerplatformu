@@ -2,30 +2,19 @@
 import { useState, useEffect } from 'react';
 
 export const dynamic = 'force-dynamic';
-import {
-    Shield, PieChart, BarChart, TrendingUp, AlertTriangle, CheckCircle,
-    Calendar, Download, ArrowLeft, Users, RefreshCw, Eye
-} from 'lucide-react';
+import { Shield, AlertTriangle, CheckCircle, Users } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import CodeBadge from '@/components/ui/CodeBadge';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
-import Link from 'next/link';
 import { useAuditTitle } from '@/context/AuditTitleContext';
 import StatCard from '@/components/ui/StatCard';
-import Button from '@/components/ui/Button';
-import ActionLink from '@/components/ui/ActionLink';
 import TableActions from '@/components/ui/TableActions';
 import { useRouter } from 'next/navigation';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
-import DataTable, { Column } from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
+import DataTable from '@/components/ui/DataTable';
 import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import InfoRow from '@/components/ui/InfoRow';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function EthicsReportsPageContent() {
@@ -188,7 +177,7 @@ function EthicsReportsPageContent() {
                         align: 'center',
                         render: (item: any) => (
                             <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-                                <TableActions items={[{ label: 'Detayı İncele', icon: Eye, onClick: () => router.push(`/audit/ethics?id=${item.id}`) }]} />
+                                <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/ethics?id=${item.id}`) }]} />
                             </div>
                         )
                     }

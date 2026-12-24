@@ -13,6 +13,8 @@ import { useToast } from '@/components/Toast';
 import { sanctionApi } from '@/lib/sanction-api';
 import Link from 'next/link';
 import Pagination from '@/components/ui/Pagination';
+import TableActions from '@/components/ui/TableActions';
+import { useRouter } from 'next/navigation';
 
 function getMatchStatusBadge(durum: string): { value: string; type: 'risk' | 'status' } {
     if (durum === 'ACIK') return { value: 'Kritik', type: 'risk' };
@@ -23,6 +25,7 @@ function getMatchStatusBadge(durum: string): { value: string; type: 'risk' | 'st
 }
 
 function SanctionDashboardPageContent() {
+    const router = useRouter();
     const { showToast } = useToast();
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -187,15 +190,15 @@ function SanctionDashboardPageContent() {
                     },
                     { key: 'tarih', header: 'Tarih', type: 'date', width: '105px' },
                     {
-                        key: 'action',
-                        header: 'İşlem',
+                        key: 'actions',
+                        header: 'İşlemler',
                         width: '100px',
                         align: 'center',
                         render: () => (
-                            <Link href="/sanction/results">
-                                <Button size="sm" variant="secondary" className="whitespace-nowrap">İncele</Button>
-                            </Link>
-                        )
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => router.push('/sanction/results') },
+                                ]} />
+                            )
                     }
                 ]}
                 data={matches}
@@ -214,6 +217,7 @@ function SanctionDashboardPageContent() {
 }
 
 export default function SanctionDashboardPage() {
+    const router = useRouter();
     return (
         <SanctionDashboardPageContent />
     );

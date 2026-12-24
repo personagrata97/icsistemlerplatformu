@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle, Clock, Database, Eye, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle, Clock, Database, ShieldAlert, ShieldCheck } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
@@ -199,7 +199,7 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
                     { key: 'action', header: 'İşlem', width: '180px', align: 'left', sortable: true, render: (k) => <Badge variant={TUR_RENGI[k.kind]} className="!whitespace-normal text-left">{k.actionLabel}</Badge> },
                     { key: 'targetType', header: 'Kayıt Türü', width: '140px', align: 'left', sortable: true, render: (k) => <span className="text-sm text-slate-700">{k.targetLabel}</span> },
                     { key: 'details', header: 'Açıklama', width: '34%', align: 'left', render: (k) => <span className="block min-w-[280px] text-left text-sm text-slate-600 line-clamp-2" title={k.details}>{k.details || '-'}</span> },
-                    { key: 'actions', header: 'İşlemler', width: '90px', align: 'center', render: (k) => <TableActions items={[{ label: 'Ayrıntı', icon: Eye, onClick: () => setSecilen(k) }]} /> },
+                    { key: 'actions', header: 'İşlemler', width: '90px', align: 'center', render: (k) => <TableActions items={[{ islem: 'incele', onClick: () => setSecilen(k) }]} /> },
                 ]}
             />
 

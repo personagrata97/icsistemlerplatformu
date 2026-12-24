@@ -27,6 +27,7 @@ import { auditApi, type AksiyonListesi, type BulguAksiyonu } from '@/lib/audit-a
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { AKSIYON_BITTI, AKSIYON_DURUMU, SONUCLANMIS } from '@/lib/finding-status';
 import { formatDate } from '@/lib/format-utils';
+import TableActions from '@/components/ui/TableActions';
 
 const SAYFA = 20;
 const BITMEMIS = ['ACIK', 'KANIT_BEKLENIYOR'];
@@ -192,7 +193,7 @@ function AksiyonTakibi() {
                     },
                     { key: 'terminTarihi', header: 'Termin', width: '140px', sortable: true, render: a => <Termin aksiyon={a} /> },
                     { key: 'durum', header: 'Durum', width: '160px', sortable: true, render: a => <StatusBadge value={AKSIYON_DURUMU[a.durum] ?? a.durum} /> },
-                    { key: 'islem', header: 'İşlem', width: '100px', align: 'center', render: a => <Button size="sm" variant="secondary" onClick={e => { e.stopPropagation(); setSeciliId(a.id); }}>İncele</Button> },
+                    { key: 'actions', header: 'İşlemler', width: '100px', align: 'center', render: a => <TableActions items={[{ islem: 'incele', onClick: () => setSeciliId(a.id) }]} /> },
                 ]}
                 sortColumn={sira.sutun}
                 sortDirection={sira.yon}

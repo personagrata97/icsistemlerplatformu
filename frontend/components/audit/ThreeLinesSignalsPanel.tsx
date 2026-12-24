@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Shield, ChevronDown, ChevronRight, ArrowRightCircle, AlertTriangle, CheckCircle2, FileWarning } from 'lucide-react';
+import { Shield, ChevronDown, ChevronRight, AlertTriangle, CheckCircle2, FileWarning } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
-import Button from '@/components/ui/Button';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import DateDisplay from '@/components/ui/DateDisplay';
@@ -15,6 +14,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import TableActions from '@/components/ui/TableActions';
 
 export interface SignalItem {
     id: string;
@@ -124,20 +124,9 @@ export default function ThreeLinesSignalsPanel({ combinedAssurance, onImported }
         },
         {
             key: 'actions',
-            header: '3. Hat Aksiyonu',
+            header: 'İşlemler',
             align: 'right',
-            render: (row) => (
-                <Button
-                    yetki="AUDIT:CREATE"
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    leftIcon={<ArrowRightCircle size={14} />}
-                    onClick={() => openImportModal(row)}
-                >
-                    Bulgu Taslağına Al
-                </Button>
-            ),
+            render: (row) => <TableActions items={[{ islem: 'bulguyaAktar', yetki: 'AUDIT:CREATE', onClick: () => openImportModal(row) }]} />,
         },
     ];
 

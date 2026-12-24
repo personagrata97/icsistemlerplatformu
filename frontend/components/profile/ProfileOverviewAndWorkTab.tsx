@@ -4,19 +4,8 @@ import { AKSIYON_DURUMU } from '@/lib/finding-status';
 import { SONUCLANMIS } from '@/lib/finding-status';
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-    Activity,
-    Briefcase,
-    AlertTriangle,
-    CheckCircle2,
-    Clock,
-    ExternalLink,
-    FileText,
-    ShieldAlert,
-    Search,
-} from 'lucide-react';
+import { Briefcase, AlertTriangle, CheckCircle2, Clock, FileText, ShieldAlert } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
-import SectionHeader from '@/components/ui/SectionHeader';
 import DashboardWidget from '@/components/ui/DashboardWidget';
 import DashboardListItem from '@/components/ui/DashboardListItem';
 import Badge from '@/components/ui/Badge';
@@ -401,7 +390,7 @@ export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData
                     { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
                     { key: 'plannedEndDate', header: 'Tarih / Vade', sortable: true, render: (r: any) => r.plannedEndDate ? <DateDisplay date={r.plannedEndDate} /> : <span className="text-slate-400">-</span> },
                     {
-                        key: 'go',
+                        key: 'actions',
                         header: 'İşlemler',
                         align: 'right',
                         width: '90px',
@@ -410,8 +399,7 @@ export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData
                                 <TableActions
                                     items={[
                                         {
-                                            label: 'Kayda Git',
-                                            icon: ExternalLink,
+                                            islem: 'incele',
                                             onClick: () => r.href && router.push(r.href),
                                         },
                                     ]}
@@ -438,7 +426,7 @@ export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData
                         { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
                         { key: 'updatedAt', header: 'Son Güncelleme', sortable: true, render: (r: any) => <DateDisplay date={r.updatedAt} /> },
                         {
-                            key: 'go',
+                            key: 'actions',
                             header: 'İşlemler',
                             align: 'right',
                             width: '90px',
@@ -446,7 +434,7 @@ export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData
                                 <div className="flex justify-end">
                                     <TableActions
                                         items={[
-                                            { label: 'Kayda Git', icon: ExternalLink, onClick: () => router.push(r.href) },
+                                            { islem: 'incele', onClick: () => router.push(r.href) },
                                         ]}
                                     />
                                 </div>
@@ -539,7 +527,7 @@ export function ProfileTrackingTab({ workspace }: { workspace: ProfileWorkspaceD
                     { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
                     { key: 'dueDate', header: 'Termin', sortable: true, render: (r: any) => r.dueDate ? <DateDisplay date={r.dueDate} /> : <span className="text-slate-400">-</span> },
                     {
-                        key: 'go',
+                        key: 'actions',
                         header: 'İşlemler',
                         align: 'right',
                         width: '90px',
@@ -547,7 +535,7 @@ export function ProfileTrackingTab({ workspace }: { workspace: ProfileWorkspaceD
                             <div className="flex justify-end">
                                 <TableActions
                                     items={[
-                                        { label: 'Kayda Git', icon: ExternalLink, onClick: () => r.href && router.push(r.href) },
+                                        { islem: 'incele', onClick: () => r.href && router.push(r.href) },
                                     ]}
                                 />
                             </div>

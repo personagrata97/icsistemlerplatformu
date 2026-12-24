@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, Plus, Trash2, Calendar as CalendarIcon, Save, FolderOpen } from 'lucide-react';
+import { Clock, Plus, Save, FolderOpen } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
@@ -220,14 +219,14 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
         },
         {
             key: 'actions',
-            header: 'İşlem',
+            header: 'İşlemler',
             width: '80px',
             align: 'center' as const,
             render: (row: any) => {
                 const isEditable = canManageTimesheet && (isManager || row.userId === user?.id || row.isNew);
                 return isEditable ? (
                     <TableActions variant="ghost" items={[
-                        { label: 'Satırı Sil', icon: Trash2, onClick: () => handleDeleteEntry(row.id), variant: 'danger' }
+                        { islem: 'sil', onClick: () => handleDeleteEntry(row.id), }
                     ]} />
                 ) : null;
             }

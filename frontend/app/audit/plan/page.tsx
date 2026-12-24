@@ -5,7 +5,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Calendar, RefreshCw, FileText, CheckCircle, AlertTriangle, Edit2, Eye, Upload, PieChart, Loader2 } from 'lucide-react';
+import { Calendar, RefreshCw, FileText, CheckCircle, AlertTriangle, PieChart } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
@@ -13,7 +13,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import SectionHeader from '@/components/ui/SectionHeader';
 import StatCard from '@/components/ui/StatCard';
 import Button from '@/components/ui/Button';
-import TableActions from '@/components/ui/TableActions';
+import TableActions, { type TableActionsItem } from '@/components/ui/TableActions';
 import PageToolbar from '@/components/ui/PageToolbar';
 import { FileUpload } from '@/components/ui/FileUpload';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -21,10 +21,7 @@ import ActionLink from '@/components/ui/ActionLink';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
 import CustomSelect from '@/components/ui/CustomSelect';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Modal from '@/components/ui/Modal';
 import CodeBadge from '@/components/ui/CodeBadge';
@@ -481,18 +478,16 @@ function AuditPlanPageContent() {
                         width: '120px',
                         align: 'center',
                         render: (plan: any) => {
-                            const items = [
+                            const items: TableActionsItem[] = [
                                 {
-                                    label: 'Detayı İncele',
-                                    icon: Eye,
+                                    islem: 'incele',
                                     onClick: () => router.push(`/audit/plan/${plan.id}`)
                                 }
                             ];
                             
                             if (canManage) {
                                 items.push({
-                                    label: 'Düzenle',
-                                    icon: Edit2,
+                                    islem: 'duzenle',
                                     onClick: () => {
                                         setEditingPlan(plan);
                                         setNewPlan({

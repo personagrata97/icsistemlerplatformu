@@ -148,9 +148,7 @@ export function ProfileLeavesTab({
                                     <TableActions
                                         items={[
                                             {
-                                                label: 'İptal Et',
-                                                icon: Trash2,
-                                                variant: 'danger',
+                                                islem: 'iptalEt',
                                                 onClick: () => setCancelId(r.id),
                                             },
                                         ]}
@@ -398,7 +396,7 @@ export function ProfileTrainingTab({
                     { key: 'hours', header: isAudit ? 'CPE Saati' : 'Süre (Saat)', width: '105px', sortable: true, render: (r: any) => <span className="text-xs font-bold text-primary tabular-nums">{r.hours || 0} saat</span> },
                     { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
                     {
-                        key: 'del',
+                        key: 'actions',
                         header: 'İşlemler',
                         align: 'right',
                         width: '100px',
@@ -408,9 +406,7 @@ export function ProfileTrainingTab({
                                     <TableActions
                                         items={[
                                             {
-                                                label: 'Sil',
-                                                icon: Trash2,
-                                                variant: 'danger',
+                                                islem: 'sil',
                                                 onClick: () => handleDeleteTraining(r.id),
                                             },
                                         ]}

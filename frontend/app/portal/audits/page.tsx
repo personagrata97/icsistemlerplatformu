@@ -4,7 +4,6 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
 import LoadingState from '@/components/ui/LoadingState';
 import DataTable from '@/components/ui/DataTable';
@@ -13,12 +12,13 @@ import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import EmptyState from '@/components/ui/EmptyState';
-import { Download, Eye, ArrowRight } from 'lucide-react';
+import { Download, ArrowRight } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { formatDate, getAuditCode } from '@/lib/audit-utils';
 import { auditApi, Audit } from '@/lib/audit-api';
 import { useAuth } from '@/context/AuthContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import TableActions from '@/components/ui/TableActions';
 
 function UnitAuditsPageContent() {
     const { showToast } = useToast();
@@ -217,25 +217,11 @@ function UnitAuditsPageContent() {
                         width: '230px',
                         align: 'center',
                         render: (item: any) => (
-                            <div className="flex items-center justify-center gap-2">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    leftIcon={<Eye size={14} />}
-                                    onClick={() => setSelectedAudit(item)}
-                                >
-                                    İncele
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    leftIcon={<Download size={14} />}
-                                    onClick={() => handleDownloadSummaryPdf(item)}
-                                >
-                                    Özet PDF
-                                </Button>
-                            </div>
-                        )
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => setSelectedAudit(item) },
+                                    { islem: 'pdfIndir', onClick: () => handleDownloadSummaryPdf(item) },
+                                ]} />
+                            )
                     }
                 ]}
                 data={filteredAudits}

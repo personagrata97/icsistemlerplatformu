@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Users, Plus, Trash2, Edit2, Calendar, Clock, AlertCircle } from 'lucide-react';
+import { Users, Plus, Calendar, Clock, AlertCircle } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import PersonCell from '@/components/ui/PersonCell';
 import FormInput from '@/components/ui/FormInput';
@@ -223,8 +223,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                                         variant="ghost"
                                         items={[
                                             {
-                                                label: 'Düzenle',
-                                                icon: Edit2,
+                                                islem: 'duzenle',
                                                 onClick: () => {
                                                     setEditingMember(member);
                                                     setEditRole(member.rol);
@@ -233,9 +232,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                                                 }
                                             },
                                             {
-                                                label: 'Ekipten Çıkar',
-                                                icon: Trash2,
-                                                variant: 'danger' as const,
+                                                islem: 'cikar',
                                                 onClick: () => handleRemoveMember(member.id, member.user?.displayName || member.name)
                                             }
                                         ]}

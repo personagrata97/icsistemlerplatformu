@@ -6,14 +6,13 @@ import React, { useState, useEffect, useCallback } from 'react';
 import DataTable from '@/components/ui/DataTable';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
-import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import TableActions from '@/components/ui/TableActions';
 import RatingStars from '@/components/ui/RatingStars';
 import CustomSelect from '@/components/ui/CustomSelect';
 import LoadingState from '@/components/ui/LoadingState';
-import { Award, Users, TrendingUp, Edit2 } from 'lucide-react';
+import { Award, Users, TrendingUp } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import PageTabs from '@/components/shared/PageTabs';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -224,8 +223,8 @@ function ControlSkillsPageContent() {
                         { key: 'test', header: 'Test Metodu', width: '120px', render: (item: StaffSkill) => <RatingStars level={item.skills.testing_methodology} maxLevel={4} size={14} /> },
                         { key: 'data', header: 'Veri Analitiği', width: '120px', render: (item: StaffSkill) => <RatingStars level={item.skills.data_analysis} maxLevel={4} size={14} /> },
                         { key: 'ortPuan', header: 'Ortalama', width: '100px', sortable: true, render: (item: StaffSkill) => <span className="tabular-nums text-xs font-bold bg-slate-100 text-slate-800 px-2 py-1 rounded">{item.ortPuan} / 4</span> },
-                        { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: StaffSkill) => (
-                            <TableActions items={[{ yetki: 'CONTROL:STAFF_MANAGE', label: 'Değerlendir', icon: Edit2, onClick: () => handleEditSkills(item) }]} />
+                        { key: 'actions', header: 'İşlemler', width: '90px', align: 'right', render: (item: StaffSkill) => (
+                            <TableActions items={[{ yetki: 'CONTROL:STAFF_MANAGE', islem: 'degerlendir', onClick: () => handleEditSkills(item) }]} />
                         ) },
                     ]}
                     data={filteredStaff}

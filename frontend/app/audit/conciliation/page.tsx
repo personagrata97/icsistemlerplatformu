@@ -8,16 +8,14 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import PageTabs from '@/components/shared/PageTabs';
 import LoadingState from '@/components/ui/LoadingState';
-import { Scale, Clock, CheckCircle2, AlertOctagon, Send, List, FileSignature, RefreshCw, ExternalLink } from 'lucide-react';
+import { Scale, Clock, CheckCircle2, AlertOctagon, ExternalLink } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { formatDate } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
@@ -217,13 +215,13 @@ function ConciliationPageContent() {
                         },
                         {
                             key: 'actions',
-                            header: 'İncele',
+                            header: 'İşlemler',
                             width: '150px',
                             align: 'center',
                             render: (item: any) => (
-                                <Button size="sm" variant="secondary" onClick={() => { setSelectedObjection(item); setAuditNote(item.mufettisGorusu || item.kararGerekce || ''); }}>
-                                    Değerlendir
-                                </Button>
+                                <TableActions items={[
+                                    { islem: 'degerlendir', onClick: () => { setSelectedObjection(item); setAuditNote(item.mufettisGorusu || item.kararGerekce || ''); } },
+                                ]} />
                             )
                         }
                     ]}
@@ -315,6 +313,7 @@ function ConciliationPageContent() {
 }
 
 import { getUserErrorMessage } from '@/lib/error-utils';
+import TableActions from '@/components/ui/TableActions';
 
 export default function ConciliationPage() {
     return (

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useToast } from '@/components/Toast';
-import { Paperclip, ChevronDown, FileText, Eye, Download } from 'lucide-react';
+import { Paperclip, ChevronDown } from 'lucide-react';
 import TableActions from '@/components/ui/TableActions';
 import { istek } from '@/lib/http';
 
@@ -110,13 +110,11 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, takipKodu
                                             variant="ghost"
                                             items={[
                                                 {
-                                                    label: 'Görüntüle',
-                                                    icon: <Eye size={14} />,
+                                                    islem: 'goruntule',
                                                     onClick: () => openEvidenceBlob('view')
                                                 },
                                                 {
-                                                    label: 'İndir',
-                                                    icon: <Download size={14} />,
+                                                    islem: 'indir',
                                                     onClick: () => openEvidenceBlob('download')
                                                 }
                                             ]}

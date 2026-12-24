@@ -8,17 +8,16 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { Search, ShieldAlert, CheckCircle, RefreshCw, UserCheck, AlertTriangle } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
-import Link from 'next/link';
 import { sanctionApi } from '@/lib/sanction-api';
+import TableActions from '@/components/ui/TableActions';
+import { useRouter } from 'next/navigation';
 
 function SanctionScanPageContent() {
+    const router = useRouter();
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
     const [scanType, setScanType] = useState('ANLIK');
@@ -158,15 +157,15 @@ function SanctionScanPageContent() {
                                 )
                             },
                             {
-                                key: 'action',
-                                header: 'İşlem',
+                                key: 'actions',
+                                header: 'İşlemler',
                                 width: '160px',
                                 align: 'center',
                                 render: (item: any) => (
-                                    <Link href="/sanction/results">
-                                        <Button size="sm" variant="danger" className="!text-xs">Eşleşmeleri İncele</Button>
-                                    </Link>
-                                )
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => router.push('/sanction/results') },
+                                ]} />
+                            )
                             }
                         ]}
                         data={filteredResults}
@@ -184,6 +183,7 @@ function SanctionScanPageContent() {
 
 
 export default function SanctionScanPage() {
+    const router = useRouter();
     return (
         <SanctionScanPageContent />
     );

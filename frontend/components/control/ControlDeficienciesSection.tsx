@@ -11,13 +11,12 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Modal from '@/components/ui/Modal';
 import LoadingState from '@/components/ui/LoadingState';
-import Pagination from '@/components/ui/Pagination';
 import StructuredText from '@/components/ui/StructuredText';
-import { AlertOctagon, CheckCircle2, Clock, Plus, Eye, Sliders, RefreshCw } from 'lucide-react';
+import { AlertOctagon, CheckCircle2, Clock, Sliders, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
-import { formatDate } from '@/lib/audit-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import TableActions from '@/components/ui/TableActions';
 
 export default function ControlDeficienciesSection() {
     const { showToast } = useToast();
@@ -160,9 +159,9 @@ export default function ControlDeficienciesSection() {
                         { key: 'dueDate', header: 'Hedef Termin', width: '150px', render: (item: any) => <DateDisplay date={item.dueDate} className="text-xs text-slate-700" /> },
                         {
                             key: 'actions', header: 'İşlemler', width: '100px', render: (item: any) => (
-                                <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => { setSelectedDeficiency(item); setActionPlanInput(item.actionPlan || ''); }}>
-                                    İncele
-                                </Button>
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => { setSelectedDeficiency(item); setActionPlanInput(item.actionPlan || ''); } },
+                                ]} />
                             )
                         }
                     ]}

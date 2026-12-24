@@ -1,31 +1,23 @@
 'use client';
 import { useAuth } from '@/context/AuthContext';
 import PageHeader from '@/components/ui/PageHeader';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Suspense } from 'react';
-import { Search, Filter, Eye, ChevronDown, Download, RefreshCw, Plus, X, Edit2, MessageSquare, ExternalLink, UserPlus, LayoutDashboard, List, AlertTriangle, CheckCircle, Calendar } from 'lucide-react';
+import { Search, MessageSquare, LayoutDashboard, List, AlertTriangle, CheckCircle, Calendar } from 'lucide-react';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import { useToast } from '@/components/Toast';
 import { useSearchParams } from 'next/navigation';
-import { getRiskColor, formatDate } from '@/lib/audit-utils';
+import { formatDate } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
-import RefreshButton from '@/components/ui/RefreshButton';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import useOnClickOutside from '@/hooks/useOnClickOutside';
-import CustomSelect from '@/components/ui/CustomSelect';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CreateEthicsReportModal from '@/components/audit/modals/CreateEthicsReportModal';
 import ViewEthicsReportModal from '@/components/audit/modals/ViewEthicsReportModal';
 import AssignEthicsAdvisorModal from '@/components/audit/modals/AssignEthicsAdvisorModal';
 import EthicsDashboard from '@/components/audit/EthicsDashboard';
 import StatCard from '@/components/ui/StatCard';
-import EmptyState from '@/components/ui/EmptyState';
-import Tooltip from '@/components/ui/Tooltip';
 import { useAuditTitle } from '@/context/AuditTitleContext';
 import LoadingState from '@/components/ui/LoadingState';
-import Pagination from '@/components/ui/Pagination';
-import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -493,7 +485,7 @@ function EthicsPageContent() {
                                     <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                         <TableActions
                                             items={[
-                                                { label: 'Detayı İncele', icon: Eye, onClick: () => handleView(item) }
+                                                { islem: 'incele', onClick: () => handleView(item) }
                                             ]}
                                         />
                                     </div>

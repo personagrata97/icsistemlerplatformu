@@ -12,12 +12,12 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import PersonCell from '@/components/ui/PersonCell';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import Button from '@/components/ui/Button';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
-import { ShieldCheck, CheckCircle2, AlertTriangle, Eye, Shield } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, AlertTriangle, Shield } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
+import TableActions from '@/components/ui/TableActions';
 
 function ControlStaffIndependencePageContent() {
     const { showToast } = useToast();
@@ -160,9 +160,11 @@ function ControlStaffIndependencePageContent() {
                         { key: 'period', header: 'Beyan Dönemi', width: '130px', render: (row: any) => <span className="tabular-nums text-xs font-bold text-slate-800">{row.period}</span> },
                         { key: 'status', header: 'Uyum Durumu', width: '140px', render: (row: any) => <StatusBadge value={row.status} type="status" /> },
                         { key: 'declaredAt', header: 'Beyan Tarihi', width: '130px', render: (row: any) => <span className="text-xs text-slate-600 tabular-nums">{formatDate(row.declaredAt)}</span> },
-                        { key: 'actions', header: 'İncele', width: '90px', render: (row: any) => (
-                            <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => setSelectedStaff(row)}>Beyan</Button>
-                        ) }
+                        { key: 'actions', header: 'İşlemler', width: '90px', render: (row: any) => (
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => setSelectedStaff(row) },
+                                ]} />
+                            ) }
                     ]}
                     data={filteredData}
                     searchTerm={searchTerm}

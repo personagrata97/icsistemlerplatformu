@@ -4,10 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import PageTabs from '@/components/shared/PageTabs';
 import PageHeader from '@/components/ui/PageHeader';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Badge from '@/components/ui/Badge';
@@ -16,8 +13,6 @@ import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import CustomSelect from '@/components/ui/CustomSelect';
-import { getPhotoUrl } from '@/lib/audit-utils';
 import { Clock } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 
@@ -106,8 +101,7 @@ function TimesheetPageContent() {
             render: (row: any) => (
                 <TableActions items={[
                     { 
-                        label: 'Çizelge Detayı', 
-                        icon: Clock, 
+                        islem: 'incele', 
                         onClick: () => {
                             setSelectedStaff(row);
                             setModalOpen(true);

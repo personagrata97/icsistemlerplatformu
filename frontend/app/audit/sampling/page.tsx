@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart2, Calculator, CheckCircle, Database, Eye, Layers, Target, Trash2 } from 'lucide-react';
+import { BarChart2, Calculator, CheckCircle, Database, Layers, Target } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import SampleDetailModal from '@/components/sampling/SampleDetailModal';
 import SampleSizeCalculator from '@/components/sampling/SampleSizeCalculator';
@@ -139,8 +139,8 @@ function SamplingPageContent() {
         {
             key: 'actions', header: 'İşlemler', align: 'center', width: '100px',
             render: o => <TableActions items={[
-                { label: 'Aç', icon: Eye, onClick: () => setSecili(o.id) },
-                { label: 'Sil', icon: Trash2, variant: 'danger', hidden: !duzenleyebilir || o.status !== 'Seçildi', onClick: () => setSilinecek(o) },
+                { islem: 'incele', onClick: () => setSecili(o.id) },
+                { islem: 'sil', hidden: !duzenleyebilir || o.status !== 'Seçildi', onClick: () => setSilinecek(o) },
             ]} />,
         },
     ];

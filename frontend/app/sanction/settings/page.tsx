@@ -4,25 +4,20 @@ import FormInput from '@/components/ui/FormInput';
 
 
 import React, { useState } from 'react';
-import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
 import SectionCard from '@/components/ui/SectionCard';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
-import { Sliders, Save, RefreshCw, ShieldCheck, Edit3, Settings } from 'lucide-react';
+import { Sliders, Save } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import { formatDate } from '@/lib/audit-utils';
-import { TERMS } from '@/lib/terminology';
 
 import { useEffect } from 'react';
 import { sanctionApi } from '@/lib/sanction-api';
-import EmptyState from '@/components/ui/EmptyState';
-import LoadingState from '@/components/ui/LoadingState';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import TableActions from '@/components/ui/TableActions';
 
 function SanctionSettingsPageContent() {
     const { showToast } = useToast();
@@ -145,14 +140,14 @@ function SanctionSettingsPageContent() {
                     },
                     {
                         key: 'actions',
-                        header: 'Düzenle',
+                        header: 'İşlemler',
                         width: '110px',
                         align: 'center',
                         render: (item: any) => (
-                            <Button yetki="SANCTION:PARAM_EDIT" size="sm" variant="secondary" leftIcon={<Edit3 size={14} />} onClick={() => handleEditParam(item)}>
-                                Değiştir
-                            </Button>
-                        )
+                                <TableActions items={[
+                                    { islem: 'duzenle', yetki: 'SANCTION:PARAM_EDIT', onClick: () => handleEditParam(item) },
+                                ]} />
+                            )
                     }
                 ]}
                 data={filteredParams}

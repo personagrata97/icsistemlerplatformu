@@ -14,10 +14,11 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import LoadingState from '@/components/ui/LoadingState';
-import { ShieldCheck, CheckCircle2, Clock, Plus, Eye } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, Clock, Plus } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { controlApi } from '@/lib/control-api';
+import TableActions from '@/components/ui/TableActions';
 
 export default function ControlTestingSection() {
     const { showToast } = useToast();
@@ -206,11 +207,11 @@ export default function ControlTestingSection() {
                         },
                         { key: 'result', header: 'Test Sonucu', width: '140px', render: (item: any) => <StatusBadge value={resultLabel(item.result)} type="status" /> },
                         { key: 'testDate', header: 'Test Tarihi', type: 'date', width: '130px' },
-                        { key: 'actions', header: 'İncele', width: '100px', render: (item: any) => (
-                            <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => setSelectedTest(item)}>
-                                Detay
-                            </Button>
-                        ) }
+                        { key: 'actions', header: 'İşlemler', width: '100px', render: (item: any) => (
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => setSelectedTest(item) },
+                                ]} />
+                            ) }
                     ]}
                     data={filteredTests}
                     paginated

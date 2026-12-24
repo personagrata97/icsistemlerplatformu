@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Clock, Plus, Trash2, Calendar, Send } from 'lucide-react';
+import { Clock, Plus, Calendar } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
-import SectionHeader from '@/components/ui/SectionHeader';
 import DataTable from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
 import Badge from '@/components/ui/Badge';
@@ -127,7 +126,7 @@ export function ProfileTimesheetTab({
                             { key: 'hours', header: 'Süre', width: '95px', sortable: true, render: (r: any) => <span className="text-xs font-bold text-primary tabular-nums">{r.hours} saat</span> },
                             { key: 'status', header: 'Durum', sortable: true, render: (r: any) => <StatusBadge value={r.status} size="sm" /> },
                             {
-                                key: 'del',
+                                key: 'actions',
                                 header: 'İşlemler',
                                 align: 'right',
                                 width: '100px',
@@ -137,16 +136,12 @@ export function ProfileTimesheetTab({
                                             <TableActions
                                                 items={[
                                                     {
-                                                        label: 'Onaya Gönder',
-                                                        icon: Send,
-                                                        variant: 'success',
+                                                        islem: 'onayaGonder',
                                                         hidden: r.status !== 'Taslak',
                                                         onClick: () => handleSubmitForApproval(r.id),
                                                     },
                                                     {
-                                                        label: 'Sil',
-                                                        icon: Trash2,
-                                                        variant: 'danger',
+                                                        islem: 'sil',
                                                         onClick: () => handleDelete(r.id),
                                                     },
                                                 ]}

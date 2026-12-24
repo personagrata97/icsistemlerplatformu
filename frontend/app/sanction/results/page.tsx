@@ -5,9 +5,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 
 import { useState, useEffect } from 'react';
 import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
@@ -17,7 +15,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import MoneyText from '@/components/ui/MoneyText';
 import Alert from '@/components/ui/Alert';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { ShieldAlert, CheckCircle, XCircle, AlertOctagon, Calendar, ShieldCheck, Activity, RotateCcw } from 'lucide-react';
+import { ShieldAlert, XCircle, AlertOctagon, Calendar, ShieldCheck, Activity } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import { sanctionApi } from '@/lib/sanction-api';
@@ -25,6 +23,7 @@ import { formatDate } from '@/lib/audit-utils';
 import Pagination from '@/components/ui/Pagination';
 import { useAuth } from '@/context/AuthContext';
 import useUrlTab from '@/hooks/useUrlTab';
+import TableActions from '@/components/ui/TableActions';
 
 function SanctionResultsPageContent() {
     const { showToast } = useToast();
@@ -345,18 +344,11 @@ function SanctionResultsPageContent() {
                                 width: '180px',
                                 align: 'center',
                                 render: (item: any) => (
-                                    <div className="flex gap-2 justify-center">
-                                        {(item.durum === 'ACIK' || item.durum === 'INCELEMEDE') && (
-                                            <Button size="sm" variant="secondary" onClick={() => setSelectedMatch(item)}>İncele & Karar</Button>
-                                        )}
-                                        {item.durum === 'DOGRULANDI' && (
-                                            <Button size="sm" variant="danger" onClick={() => handleCreateFinding(item)}>Uyum Kaydı Aç</Button>
-                                        )}
-                                        {item.durum !== 'ACIK' && item.durum !== 'INCELEMEDE' && item.durum !== 'DOGRULANDI' && (
-                                            <span className="text-xs text-gray-500">İşlem Yok</span>
-                                        )}
-                                    </div>
-                                )
+                                <TableActions items={[
+                                    { islem: 'kararVer', hidden: item.durum !== 'ACIK' && item.durum !== 'INCELEMEDE', onClick: () => setSelectedMatch(item) },
+                                    { islem: 'uyumKaydi', hidden: item.durum !== 'DOGRULANDI', onClick: () => handleCreateFinding(item) },
+                                ]} />
+                            )
                             }
                         ]}
                         data={filteredMatches}
@@ -479,22 +471,14 @@ function SanctionResultsPageContent() {
                             },
                             {
                                 key: 'actions',
-                                header: 'Karar',
+                                header: 'İşlemler',
                                 width: '130px',
                                 align: 'center',
                                 render: (item: any) => (
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() => {
-                                            setSelectedMasakCase(item);
-                                            setMasakDecisionStatus(item.status === 'MASAK_Bildirildi' ? 'MASAK_Bildirildi' : 'MASAK_Bildirildi');
-                                            setMasakReason('');
-                                        }}
-                                    >
-                                        Karar Ver
-                                    </Button>
-                                )
+                                <TableActions items={[
+                                    { islem: 'kararVer', onClick: () => { setSelectedMasakCase(item); setMasakDecisionStatus('MASAK_Bildirildi'); setMasakReason(''); } },
+                                ]} />
+                            )
                             }
                         ]}
                     />
@@ -535,21 +519,14 @@ function SanctionResultsPageContent() {
                             { key: 'gerekce', header: 'Muafiyet Gerekçesi' },
                             {
                                 key: 'actions',
-                                header: 'İşlem',
+                                header: 'İşlemler',
                                 width: '150px',
                                 align: 'center',
-                                render: (item: any) => onaylayabilir ? (
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        leftIcon={<RotateCcw size={14} />}
-                                        onClick={() => { setSelectedWhitelistItem(item); setReopenReason(''); }}
-                                    >
-                                        Muafiyeti Kaldır
-                                    </Button>
-                                ) : (
-                                    <span className="text-xs text-slate-400">Yönetici Yetkisi</span>
-                                )
+                                render: (item: any) => (
+                                <TableActions items={[
+                                    { islem: 'muafiyetiKaldir', hidden: !onaylayabilir, onClick: () => { setSelectedWhitelistItem(item); setReopenReason(''); } },
+                                ]} />
+                            )
                             }
                         ]}
                     />

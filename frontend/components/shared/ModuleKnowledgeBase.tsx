@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { LucideIcon, Download, FileText, Eye, Trash2 } from 'lucide-react';
+import { LucideIcon, Download, FileText, Eye } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -348,10 +348,10 @@ export default function ModuleKnowledgeBase({
                             <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                 <TableActions
                                     items={[
-                                        { label: 'İncele', icon: Eye, onClick: () => handleView(doc) },
-                                        { label: 'İndir', icon: Download, onClick: () => handleDownload(doc) },
+                                        { islem: 'incele', onClick: () => handleView(doc) },
+                                        { islem: 'indir', onClick: () => handleDownload(doc) },
                                         ...(canManageDocs
-                                            ? [{ label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setConfirmDeleteDoc(doc) }]
+                                            ? [{ islem: 'sil' as const, onClick: () => setConfirmDeleteDoc(doc) }]
                                             : []),
                                     ]}
                                 />

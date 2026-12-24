@@ -1,35 +1,22 @@
 'use client';
 
-import { SearchInput } from '@/components/ui/SearchInput';
-import React, { useState, useEffect, useRef, Suspense } from 'react';
-import {
-    Filter, Plus, FileText, Calendar, Loader2, X, CheckSquare, Save, Eye, Download, CheckCircle, Clock, AlertCircle, Trash2, ChevronDown, RefreshCw, Activity, Search
-} from 'lucide-react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { FileText, Calendar, CheckCircle, Activity, Search } from 'lucide-react';
 import StatCard from '@/components/ui/StatCard';
-import Tooltip from '@/components/ui/Tooltip';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { auditApi, AuditStaff } from '@/lib/audit-api';
-import RefreshButton from '@/components/ui/RefreshButton';
-import { getStatusColor, formatDate, getAuditCode } from '@/lib/audit-utils';
+import { formatDate, getAuditCode } from '@/lib/audit-utils';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import DeleteRequestModal from '@/components/audit/DeleteRequestModal';
 import CreateAuditModal from '@/components/audit/CreateAuditModal';
-import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import EmptyState from '@/components/ui/EmptyState';
-import DataTable, { Column } from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import AuditTable from '@/components/audit/AuditTable'; // Özel mantık için korunuyor
-import AuditActionButtons from '@/components/audit/AuditActionButtons';
+import DataTable from '@/components/ui/DataTable';
 import PageHeader from '@/components/ui/PageHeader';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
-import Pagination from '@/components/ui/Pagination';
-import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
-import { getStatusBadgeClass } from '@/lib/audit-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 function AuditsPageInner() {
@@ -389,8 +376,7 @@ function AuditsPageInner() {
                                 <TableActions
                                     items={[
                                         {
-                                            label: 'Detayı İncele',
-                                            icon: Eye,
+                                            islem: 'incele',
                                             onClick: () => router.push(`/audit/audits/${item.id}`)
                                         }
                                     ]}

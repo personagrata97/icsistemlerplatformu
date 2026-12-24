@@ -5,12 +5,9 @@ import FormTextarea from '@/components/ui/FormTextarea';
 
 import React, { useState, useEffect } from 'react';
 import { auditApi, AuditStaff } from '@/lib/audit-api';
-import { Edit2, Eye, Lock, TrendingUp, History } from 'lucide-react';
+import { Edit2, Lock, TrendingUp, History } from 'lucide-react';
 import PageToolbar from '@/components/ui/PageToolbar';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import Button from '@/components/ui/Button';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
@@ -24,8 +21,7 @@ import { EntityType } from '@/lib/entity-config';
 import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Tooltip from '@/components/ui/Tooltip';
-import EmptyState from '@/components/ui/EmptyState';
-import Timeline, { TimelineEvent, TimelineActionType } from '@/components/ui/Timeline';
+import Timeline, { TimelineActionType } from '@/components/ui/Timeline';
 import { useAuth } from '@/context/AuthContext';
 import PageTabs from '@/components/shared/PageTabs';
 
@@ -382,13 +378,11 @@ function SkillsMatrixPageContent() {
                         <TableActions
                             items={[
                                 { 
-                                    label: canEditThisRow ? 'Yetkinlikleri Düzenle' : 'Yetkinlikleri Görüntüle', 
-                                    icon: canEditThisRow ? <Edit2 size={14} /> : <Eye size={14} />, 
+                                    islem: canEditThisRow ? 'duzenle' : 'incele',
                                     onClick: () => handleEditSkills(row) 
                                 },
                                 { 
-                                    label: 'Yetkinlik Geçmişi', 
-                                    icon: <History size={14} />, 
+                                    islem: 'gecmis', 
                                     onClick: () => { setHistoryStaff(row); setHistoryModalOpen(true); } 
                                 }
                             ]}

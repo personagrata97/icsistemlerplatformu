@@ -20,7 +20,7 @@ import DateDisplay from '@/components/ui/DateDisplay';
 import CustomSelect from '@/components/ui/CustomSelect';
 import TableActions from '@/components/ui/TableActions';
 import LoadingState from '@/components/ui/LoadingState';
-import { FileBarChart, CheckCircle2, Download, Eye, Trash2, Send, FileText, Printer } from 'lucide-react';
+import { FileBarChart, CheckCircle2, Download, FileText } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { exportCorporateSummaryReportToPdf } from '@/lib/pdf-export';
@@ -337,9 +337,9 @@ function ControlReportsPageContent() {
                         {
                             key: 'actions', header: 'İşlemler', align: 'right', render: (item) => (
                                 <TableActions items={[
-                                    { label: 'Detay Göster', icon: Eye, onClick: () => setSelectedReport(item) },
+                                    { islem: 'incele', onClick: () => setSelectedReport(item) },
                                     {
-                                        label: 'PDF İndir', icon: Download, onClick: async () => {
+                                        islem: 'pdfIndir', onClick: async () => {
                                             await exportCorporateSummaryReportToPdf({
                                                 code: item.code,
                                                 title: item.ad,
@@ -355,29 +355,13 @@ function ControlReportsPageContent() {
                                         }
                                     },
                                     {
-                                        label: 'Word İndir (.doc)', icon: FileText, onClick: () => {
+                                        islem: 'wordIndir', onClick: () => {
                                             downloadWordReport(item);
                                             showToast(`${item.ad} Word (.doc) formatında indirildi.`, 'success');
                                         }
                                     },
-                                    {
-                                        label: 'Yazdır', icon: Printer, onClick: async () => {
-                                            await exportCorporateSummaryReportToPdf({
-                                                code: item.code,
-                                                title: item.ad,
-                                                unit: item.birim,
-                                                date: item.tarih,
-                                                status: item.durum,
-                                                author: item.yazar,
-                                                summary: item.icerik,
-                                                moduleName: 'İç Kontrol Değerlendirme Raporu',
-                                                departmentName: 'İç Kontrol ve Uyum Müdürlüğü',
-                                            });
-                                            showToast(`${item.ad} yazdırmaya hazır PDF formatında oluşturuldu.`, 'success');
-                                        }
-                                    },
-                                    { label: 'Denetim Komitesine Gönder', icon: Send, onClick: () => handleSendToCommittee(item) },
-                                    ...(item.isPersistedDoc ? [{ yetki: 'DOCUMENT:DELETE' as const, label: 'Sil', icon: Trash2, onClick: () => setConfirmDeleteReport(item), variant: 'danger' as const }] : []),
+                                    { islem: 'komiteyeGonder', onClick: () => handleSendToCommittee(item) },
+                                    ...(item.isPersistedDoc ? [{ yetki: 'DOCUMENT:DELETE' as const, islem: 'sil' as const, onClick: () => setConfirmDeleteReport(item), }] : []),
                                 ]} />
                             )
                         }

@@ -3,11 +3,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { auditApi } from '@/lib/audit-api';
-import { Users, TrendingUp, TrendingDown, Minus, Clock, BookOpen, FileText, Eye } from 'lucide-react';
+import { TrendingUp, TrendingDown, Minus, Clock, BookOpen } from 'lucide-react';
 import PageToolbar from '@/components/ui/PageToolbar';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import Button from '@/components/ui/Button';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
@@ -195,7 +193,7 @@ function CpePageContent() {
                     <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                         <TableActions
                             items={[
-                                { label: 'Eğitim Detayları', icon: <Eye size={14} />, onClick: () => setSelectedStaff(row) }
+                                { islem: 'incele', onClick: () => setSelectedStaff(row) }
                             ]}
                         />
                     </div>

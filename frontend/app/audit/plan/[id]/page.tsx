@@ -6,34 +6,24 @@ import FormTextarea from '@/components/ui/FormTextarea';
 
 import { useState, useEffect, useRef } from 'react';
 import { formatDate } from '@/lib/audit-utils';
-import {
-    Calendar, ArrowLeft, Edit2, Trash2, CheckCircle, Clock, AlertTriangle,
-    User, FileText, ChevronRight, Plus, Download, Upload, Eye, X, Save, Users
-} from 'lucide-react';
+import { Calendar, CheckCircle, AlertTriangle, User, FileText, Plus, Users } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { auditApi } from '@/lib/audit-api';
 import StatusBadge from '@/components/ui/StatusBadge';
-import PageToolbar from '@/components/ui/PageToolbar';
 import { FileUpload } from '@/components/ui/FileUpload';
-import Tooltip from '@/components/ui/Tooltip';
 import LoadingState from '@/components/ui/LoadingState';
-import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import ConfirmModal from '@/components/ConfirmModal';
 import useOnClickOutside from '@/hooks/useOnClickOutside';
 import { BackButton } from '@/components/ui/BackButton';
-import CustomSelect from '@/components/ui/CustomSelect';
 import AddAuditToPlanModal from '@/components/audit/modals/AddAuditToPlanModal';
 import ResourcePlanningModal from '@/components/audit/modals/ResourcePlanningModal';
 import EditPlanModal from '@/components/audit/modals/EditPlanModal';
 import StatCard from '@/components/ui/StatCard';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import { clsx } from 'clsx';
 import EmptyState from '@/components/ui/EmptyState';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import useUrlTab from '@/hooks/useUrlTab';
@@ -286,8 +276,8 @@ function AuditPlanDetailPageContent() {
                 {duzenleyebilir && (
                     <div className="flex gap-2">
                         <TableActions items={[
-                            { label: 'Düzenle', icon: Edit2, onClick: () => setShowEditModal(true) },
-                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setShowDeleteConfirm(true) }
+                            { islem: 'duzenle', onClick: () => setShowEditModal(true) },
+                            { islem: 'sil', onClick: () => setShowDeleteConfirm(true) }
                         ]} />
                     </div>
                 )}
@@ -426,8 +416,8 @@ function AuditPlanDetailPageContent() {
                                                     </span>
                                                     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                                                         <TableActions items={[
-                                                            { label: 'İncele', icon: Eye, onClick: () => router.push(`/audit/audits/${audit.id}`) },
-                                                            { label: 'Kaldır', icon: Trash2, variant: 'danger' as const, onClick: () => handleRemoveAuditFromPlan(audit.id) }
+                                                            { islem: 'incele', onClick: () => router.push(`/audit/audits/${audit.id}`) },
+                                                            { islem: 'cikar', onClick: () => handleRemoveAuditFromPlan(audit.id) }
                                                         ]} />
                                                     </div>
                                                 </div>
@@ -488,7 +478,7 @@ function AuditPlanDetailPageContent() {
                                         render: (r: any) => (
                                             <div className="flex justify-center items-center gap-1" onClick={(e) => e.stopPropagation()}>
                                                 <TableActions items={[
-                                                    { label: 'Kaldır', icon: Trash2, variant: 'danger' as const, onClick: () => handleRemoveResource(r.staffId) }
+                                                    { islem: 'cikar', onClick: () => handleRemoveResource(r.staffId) }
                                                 ]} />
                                             </div>
                                         )

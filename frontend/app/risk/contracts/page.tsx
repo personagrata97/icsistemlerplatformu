@@ -2,18 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/lib/api-client';
-import { Search, FileText, Eye, Clock, Wallet, MapPin, User, Calendar, AlertCircle, CheckCircle } from 'lucide-react';
-import RefreshButton from '@/components/ui/RefreshButton';
+import { FileText, Wallet, MapPin, User, Calendar, AlertCircle, CheckCircle } from 'lucide-react';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Button from '@/components/ui/Button';
 import Pagination from '@/components/ui/Pagination';
 
-import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import MoneyText from '@/components/ui/MoneyText';
-import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
 import { formatDate } from '@/lib/audit-utils';
 import TableActions from '@/components/ui/TableActions';
@@ -206,8 +202,7 @@ function ContractsPageContent() {
                         render: (contract: any) => (
                             <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                 <TableActions items={[{
-                                    label: 'Detay İncele',
-                                    icon: Eye,
+                                    islem: 'incele',
                                     onClick: () => setSelectedContract(contract)
                                 }]} />
                             </div>

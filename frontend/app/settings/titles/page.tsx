@@ -1,7 +1,7 @@
 'use client';
 import PageHeader from '@/components/ui/PageHeader';
 import { useState, useEffect } from 'react';
-import { Briefcase, Plus, Edit2, Trash2, Shield, ArrowUp, ArrowDown, CheckCircle, XCircle } from 'lucide-react';
+import { Briefcase, Plus, CheckCircle, XCircle } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import FormInput from '@/components/ui/FormInput';
 import Modal from '@/components/ui/Modal';
@@ -11,13 +11,11 @@ import Checkbox from '@/components/ui/Checkbox';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import TableActions from '@/components/ui/TableActions';
-import LoadingState from '@/components/ui/LoadingState';
 import ConfirmModal from '@/components/ConfirmModal';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
-import Tooltip from '@/components/ui/Tooltip';
 import { organizationApi } from '@/lib/organization-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
@@ -288,8 +286,8 @@ function JobTitlesPageContent() {
                         render: (title: JobTitleItem) => (
                             <TableActions
                                 items={[
-                                    { label: 'Düzenle', icon: Edit2, onClick: () => handleOpenEdit(title) },
-                                    { label: 'Pasifleştir', icon: Trash2, variant: 'danger', onClick: () => setDeleteConfirm(title.id) }
+                                    { islem: 'duzenle', onClick: () => handleOpenEdit(title) },
+                                    { islem: 'pasifeAl', onClick: () => setDeleteConfirm(title.id) }
                                 ]}
                             />
                         )

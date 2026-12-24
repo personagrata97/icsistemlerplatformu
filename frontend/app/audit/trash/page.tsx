@@ -1,32 +1,26 @@
 'use client';
-import FormInput from '@/components/ui/FormInput';
 import DatePicker from '@/components/ui/DatePicker';
 
 
 import { useState, useEffect } from 'react';
-import { Trash2, RotateCcw, AlertTriangle, Loader2, FileText, AlertCircle, X, ShieldX, Calendar, Search, Filter, RefreshCw, ChevronDown, User, Eye } from 'lucide-react';
+import { Trash2, AlertTriangle, FileText, AlertCircle, Calendar, RefreshCw, ChevronDown } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import StructuredText from '@/components/ui/StructuredText';
 import { auditApi } from '@/lib/audit-api';
-import RefreshButton from '@/components/ui/RefreshButton';
 import { useToast } from '@/components/Toast';
-import { getStatusColor, getRiskColor, formatDate, formatDateTime } from '@/lib/audit-utils';
+import { formatDateTime } from '@/lib/audit-utils';
 import { useAuth } from '@/context/AuthContext';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
-import CustomSelect from '@/components/ui/CustomSelect';
 import CodeBadge from '@/components/ui/CodeBadge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useAuditTitle } from '@/context/AuditTitleContext';
 import Tooltip from '@/components/ui/Tooltip';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import Button from '@/components/ui/Button';
-import TableActions, { TableActionsItem } from '@/components/ui/TableActions';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
+import TableActions from '@/components/ui/TableActions';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/ui/StatCard';
@@ -527,9 +521,9 @@ function TrashPageContent() {
                             return (
                                 <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                     <TableActions items={[
-                                        { label: 'İncele', icon: Eye, onClick: () => { setSelectedItem(item); setShowViewModal(true); } },
-                                        { label: 'Geri Yükle', icon: RotateCcw, onClick: () => handleRestore(item.id, item.sourceType) },
-                                        { label: 'Kalıcı Sil', icon: ShieldX, variant: 'danger' as const, onClick: () => handlePermanentDelete(item.id, item.sourceType) }
+                                        { islem: 'incele', onClick: () => { setSelectedItem(item); setShowViewModal(true); } },
+                                        { islem: 'geriYukle', onClick: () => handleRestore(item.id, item.sourceType) },
+                                        { islem: 'kaliciSil', onClick: () => handlePermanentDelete(item.id, item.sourceType) }
                                     ]} />
                                 </div>
                             );

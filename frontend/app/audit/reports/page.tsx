@@ -1,21 +1,14 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Search, Plus, Filter, FileText, Download, MoreVertical, Eye, Share2, Printer, Archive, Trash2, CheckCircle, Clock, AlertTriangle, FileBarChart, Shield, Activity, BarChart2, Layers } from 'lucide-react';
-import Link from 'next/link';
+import { FileText, CheckCircle, AlertTriangle, FileBarChart, Shield, Activity, Layers } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import AuditHeader from '@/components/shared/ModuleHeader';
 import StatCard from '@/components/ui/StatCard';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import PageHeader from '@/components/ui/PageHeader';
 import ReportGenerationModal from '@/components/audit/ReportGenerationModal';
-import Pagination from '@/components/ui/Pagination';
-import RefreshButton from '@/components/ui/RefreshButton';
-import EmptyState from '@/components/ui/EmptyState';
-import Tooltip from '@/components/ui/Tooltip';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import TableActions from '@/components/ui/TableActions';
 import Button from '@/components/ui/Button';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -282,15 +275,14 @@ function ReportsPageContent() {
                     },
                     {
                         key: 'actions',
-                        header: '',
+                        header: 'İşlemler',
                         width: '60px',
                         align: 'right',
                         render: (item: any) => (
                             <TableActions
                                 items={[
                                     {
-                                        label: 'Raporu İndir',
-                                        icon: Download,
+                                        islem: 'indir',
                                         onClick: () => {
                                             const isWord = item.type === 'audit_docx' || String(item.type || '').includes('Word') || String(item.filePath || '').toLowerCase().endsWith('.docx');
                                             const fallbackExt = isWord ? 'docx' : 'pdf';

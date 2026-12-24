@@ -1,28 +1,20 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import {
-    FileBarChart, Download, Calendar, Filter, RefreshCw, CheckCircle,
-    AlertTriangle, BarChart3, TrendingUp, Shield, Building2,
-    FileText, Printer, Send, ChevronRight, Trash2,
-    ShieldCheck, Landmark, CheckCircle2
-} from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import LoadingState from '@/components/ui/LoadingState';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import StatCard from '@/components/ui/StatCard';
-import RefreshButton from '@/components/ui/RefreshButton';
 import { useRouter } from 'next/navigation';
 import CustomSelect from '@/components/ui/CustomSelect';
 import TableActions from '@/components/ui/TableActions';
 import Button from '@/components/ui/Button';
 import { auditApi } from '@/lib/audit-api';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import ConfirmModal from '@/components/ConfirmModal';
-import EmptyState from '@/components/ui/EmptyState';
 import EntityIcon from '@/components/ui/EntityIcon';
 import DashboardWidget from '@/components/ui/DashboardWidget';
 import Checkbox from '@/components/ui/Checkbox';
@@ -392,14 +384,11 @@ function OfficialReportingPageContent() {
                             align: 'center',
                             width: '210px',
                             render: (report: any) => (
-                                <div className="flex justify-center gap-1" onClick={(e) => e.stopPropagation()}>
-                                    <Button variant="secondary" size="sm" onClick={() => handleDownload(report)} className="px-3 whitespace-nowrap">İndir</Button>
-                                    {silmeOnayi && (report.isDeleted ? (
-                                        <Button variant="primary" size="sm" onClick={() => handleRestoreReport(report.id)} className="px-3 whitespace-nowrap">Geri Yükle</Button>
-                                    ) : (
-                                        <Button variant="danger" size="sm" onClick={() => handleDeleteReport(report.id)} className="px-3">Sil</Button>
-                                    ))}
-                                </div>
+                                <TableActions items={[
+                                    { islem: 'indir', onClick: () => handleDownload(report) },
+                                    { islem: 'geriYukle', hidden: !silmeOnayi || !report.isDeleted, onClick: () => handleRestoreReport(report.id) },
+                                    { islem: 'sil', hidden: !silmeOnayi || report.isDeleted, onClick: () => handleDeleteReport(report.id) },
+                                ]} />
                             )
                         }
                     ]}

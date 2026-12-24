@@ -19,17 +19,13 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import WorkflowStepper from '@/components/ui/WorkflowStepper';
 import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import TableActions from '@/components/ui/TableActions';
-import ConfirmModal from '@/components/ConfirmModal';
 import PersonCell from '@/components/ui/PersonCell';
 import { DateDisplay } from '@/components/ui/DateDisplay';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { controlApi } from '@/lib/control-api';
-import {
-    Scale, CheckCircle2, AlertTriangle, ShieldCheck, RefreshCw, Send,
-    Upload, FileText, Clock
-} from 'lucide-react';
+import { Scale, CheckCircle2, AlertTriangle, ShieldCheck, Send, Clock } from 'lucide-react';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function ControlConciliationPage() {
@@ -294,13 +290,11 @@ function ControlConciliationPageContent() {
                 <TableActions
                     items={[
                         {
-                            label: 'Detay & Süreç Takibi',
-                            icon: <FileText size={14} />,
+                            islem: 'incele',
                             onClick: () => { setSelectedDeficiency(row); setShowDetailModal(true); }
                         },
                         {
-                            label: 'Kanıt Yükle',
-                            icon: <Upload size={14} />,
+                            islem: 'kanitYukle',
                             onClick: () => { setSelectedDeficiency(row); setShowUploadModal(true); }
                         }
                     ]}

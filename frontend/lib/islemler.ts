@@ -1,0 +1,61 @@
+import {
+    ActivitySquare, ArrowRightCircle, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Download, Edit2, Eye, FileDown, FileText, FileUp, Gavel, History, LucideIcon,
+    Maximize2, MessageSquare, MinusCircle, PauseCircle, RefreshCw, RotateCcw, Send, ShieldCheck, Trash2, Undo2, Upload, UserCheck, Users, XCircle,
+} from 'lucide-react';
+
+export type IslemTonu = 'default' | 'success' | 'warning' | 'danger';
+
+interface IslemTanimi { ad: string; simge: LucideIcon; ton: IslemTonu }
+const i = (ad: string, simge: LucideIcon, ton: IslemTonu = 'default'): IslemTanimi => ({ ad, simge, ton });
+
+/**
+ * Bir kaydın üzerinde yapılabilen işlemlerin sözlüğü. Aynı işlem bütün modüllerde aynı ad, simge ve renkle görünür;
+ * menüdeki sıra da buradaki sıradır. Yeni işlem gerekiyorsa önce anlamı karşılayan var mı diye bakılır, yoksa buraya eklenir.
+ */
+export const ISLEMLER = {
+    // Görme
+    incele: i('İncele', Eye), // kaydın ayrıntısını açar
+    goruntule: i('Görüntüle', FileText), // dosyanın kendisini açar
+    tamSayfa: i('Tam Sayfada Aç', Maximize2),
+    karne: i('Karne', ActivitySquare),
+    gecmis: i('Geçmiş', History),
+    revizyonNotlari: i('Revizyon Notları', MessageSquare),
+    // Karar
+    degerlendir: i('Değerlendir', ClipboardCheck),
+    kararVer: i('Karar Ver', Gavel),
+    dogrula: i('Doğrula', ShieldCheck),
+    gozdenGecir: i('Gözden Geçir', ClipboardCheck),
+    onayaGonder: i('Onaya Gönder', Send),
+    onayla: i('Onayla', CheckCircle, 'success'),
+    revizyonIste: i('Revizyon İste', Undo2, 'warning'),
+    reddet: i('Reddet', XCircle, 'danger'),
+    // Değiştirme
+    duzenle: i('Düzenle', Edit2),
+    ata: i('Birime Ata', UserCheck),
+    devret: i('Görevi Devret', Users),
+    denetimPlanla: i('Denetim Planla', CalendarPlus),
+    bulguyaAktar: i('Bulgu Taslağına Aktar', ArrowRightCircle),
+    uyumKaydi: i('Uyum Kaydı Aç', ArrowRightCircle),
+    kanitYukle: i('Kanıt Yükle', Upload),
+    surumYukle: i('Yeni Sürüm Yükle', FileUp),
+    guncelle: i('Güncelle', RefreshCw),
+    komiteyeGonder: i('Komiteye Gönder', Send),
+    // Dışarı alma
+    indir: i('İndir', Download),
+    pdfIndir: i('PDF İndir', Download),
+    wordIndir: i('Word İndir', FileDown),
+    // Geri alma ve kaldırma; menüde bir çizgiyle ayrılır
+    geriYukle: i('Geri Yükle', RotateCcw),
+    muafiyetiKaldir: i('Muafiyeti Kaldır', RotateCcw, 'warning'),
+    pasifeAl: i('Pasife Al', PauseCircle, 'danger'),
+    geriCek: i('Geri Çek', Undo2, 'danger'),
+    iptalEt: i('İptal Et', Ban, 'danger'),
+    cikar: i('Çıkar', MinusCircle, 'danger'),
+    sil: i('Sil', Trash2, 'danger'),
+    kaliciSil: i('Kalıcı Sil', Trash2, 'danger'),
+} as const satisfies Record<string, IslemTanimi>;
+
+export type IslemKodu = keyof typeof ISLEMLER;
+
+const SIRA = new Map(Object.keys(ISLEMLER).map((kod, sira) => [kod, sira]));
+export const islemSirasi = (kod: IslemKodu) => SIRA.get(kod) ?? 0;

@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Paperclip, Plus, Eye, Download, Trash2, FileText, FolderOpen } from 'lucide-react';
+import { Paperclip, Plus, FileText, FolderOpen } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import DataTable, { Column } from '@/components/ui/DataTable';
-import TableActions from '@/components/ui/TableActions';
+import TableActions, { type TableActionsItem } from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import TruncatedText from '@/components/ui/TruncatedText';
-import SectionHeader from '@/components/ui/SectionHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 
 import { useAuth } from '@/context/AuthContext';
@@ -120,12 +119,12 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
             align: 'center',
             width: '140px',
             render: (item) => {
-                const actionItems: any[] = [
-                    { label: 'Detayı İncele', icon: Eye, onClick: () => setSelectedAttachment(item) },
-                    { label: 'İndir', icon: Download, onClick: () => onDownloadAttachment(item) }
+                const actionItems: TableActionsItem[] = [
+                    { islem: 'incele' as const, onClick: () => setSelectedAttachment(item) },
+                    { islem: 'indir' as const, onClick: () => onDownloadAttachment(item) }
                 ];
                 if (canEditOrDelete) {
-                    actionItems.push({ label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => onDeleteAttachment(item) });
+                    actionItems.push({ islem: 'sil', onClick: () => onDeleteAttachment(item) });
                 }
                 return (
                     <div onClick={(e) => e.stopPropagation()}>

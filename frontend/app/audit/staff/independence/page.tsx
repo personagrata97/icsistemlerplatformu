@@ -5,8 +5,6 @@ import React, { useState, useEffect } from 'react';
 import PageTabs from '@/components/shared/PageTabs';
 import PageHeader from '@/components/ui/PageHeader';
 import DateDisplay from '@/components/ui/DateDisplay';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
@@ -16,12 +14,8 @@ import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { buildFilterOptions } from '@/lib/filter-utils';
-import CustomSelect from '@/components/ui/CustomSelect';
-import { getPhotoUrl } from '@/lib/audit-utils';
 import { Shield } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
-import LoadingState from '@/components/ui/LoadingState';
 
 function IndependencePageContent() {
     const [loading, setLoading] = useState(true);
@@ -110,8 +104,7 @@ function IndependencePageContent() {
             render: (row: any) => (
                 <TableActions items={[
                     { 
-                        label: 'Beyanı Görüntüle', 
-                        icon: Shield, 
+                        islem: 'incele', 
                         onClick: () => {
                             setSelectedStaff(row);
                             setModalOpen(true);

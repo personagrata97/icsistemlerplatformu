@@ -4,22 +4,16 @@
 import React, { useState, useEffect } from 'react';
 import PageTabs from '@/components/shared/PageTabs';
 import PageHeader from '@/components/ui/PageHeader';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Badge from '@/components/ui/Badge';
 import TableActions from '@/components/ui/TableActions';
-import { getPhotoUrl } from '@/lib/audit-utils';
-import { Calendar, X } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
-import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
 import EntityIcon from '@/components/ui/EntityIcon';
 import ProgressBar from '@/components/ui/ProgressBar';
@@ -142,8 +136,7 @@ function CalendarPageContent() {
             render: (row: any) => (
                 <TableActions items={[
                     { 
-                        label: 'Takvimi İncele', 
-                        icon: Calendar, 
+                        islem: 'incele', 
                         onClick: () => {
                             setSelectedStaffName(row.name);
                             setCalendarModalOpen(true);

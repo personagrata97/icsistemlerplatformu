@@ -12,11 +12,11 @@ import PersonCell from '@/components/ui/PersonCell';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import Button from '@/components/ui/Button';
 import LoadingState from '@/components/ui/LoadingState';
-import { Clock, Users, CheckCircle2, AlertTriangle, Eye } from 'lucide-react';
+import { Clock, Users, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
+import TableActions from '@/components/ui/TableActions';
 
 function ControlStaffTimesheetPageContent() {
     const { showToast } = useToast();
@@ -128,9 +128,11 @@ function ControlStaffTimesheetPageContent() {
                         { key: 'adminHours', header: 'İdari / Eğitim', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded">{row.adminHours} Saat</span> },
                         { key: 'testCount', header: 'Aylık Test', width: '100px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-slate-700">{row.testCount || 0} Test</span> },
                         { key: 'status', header: 'Durum', width: '120px', render: (row: any) => <StatusBadge value={row.status} type="status" /> },
-                        { key: 'actions', header: 'İncele', width: '90px', render: (row: any) => (
-                            <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => setSelectedStaff(row)}>Detay</Button>
-                        ) }
+                        { key: 'actions', header: 'İşlemler', width: '90px', render: (row: any) => (
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => setSelectedStaff(row) },
+                                ]} />
+                            ) }
                     ]}
                     data={filteredData}
                     searchTerm={searchTerm}

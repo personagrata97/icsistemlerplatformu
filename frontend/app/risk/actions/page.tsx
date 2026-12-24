@@ -8,7 +8,6 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import Pagination from '@/components/ui/Pagination';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
-import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -24,10 +23,7 @@ import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { riskApi } from '@/lib/risk-api';
-import {
-    Activity, Clock, CheckCircle2, AlertTriangle, ShieldCheck,
-    RefreshCw, Upload, FileText
-} from 'lucide-react';
+import { Activity, Clock, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function RiskActionsPage() {
@@ -208,13 +204,11 @@ function RiskActionsContent() {
                 <TableActions
                     items={[
                         {
-                            label: 'Aksiyon Detayı',
-                            icon: <FileText size={14} />,
+                            islem: 'incele',
                             onClick: () => { setSelectedAction(row); setShowDetailModal(true); }
                         },
                         ...(duzenleyebilir ? [{
-                            label: 'Kanıt Belgesi Yükle',
-                            icon: <Upload size={14} />,
+                            islem: 'kanitYukle' as const,
                             onClick: () => { setSelectedAction(row); setShowUploadModal(true); }
                         }] : [])
                     ]}

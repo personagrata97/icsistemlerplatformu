@@ -15,7 +15,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Alert from '@/components/ui/Alert';
 import SectionHeader from '@/components/ui/SectionHeader';
-import { Calendar, CheckSquare, Clock, UserCheck, Users, XCircle, Target, Activity, CheckCircle, AlertTriangle, ArrowRight, Eye } from 'lucide-react';
+import { Calendar, Clock, UserCheck, Users, Target, Activity, CheckCircle, AlertTriangle, ArrowRight } from 'lucide-react';
 import DateDisplay from '@/components/ui/DateDisplay';
 import { formatDate } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
@@ -340,26 +340,14 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                             <TableActions
                                                 items={[
                                                     {
-                                                        label: 'Detayı İncele',
-                                                        icon: Eye,
+                                                        islem: 'degerlendir',
                                                         onClick: () => {
                                                             setReviewLeave(l);
                                                             setLeaveManagerNote('');
                                                         },
                                                     },
                                                     {
-                                                        label: 'Onayla',
-                                                        icon: CheckSquare,
-                                                        variant: 'success',
-                                                        onClick: () => {
-                                                            setReviewLeave(l);
-                                                            setLeaveManagerNote('');
-                                                        },
-                                                    },
-                                                    {
-                                                        label: 'Reddet',
-                                                        icon: XCircle,
-                                                        variant: 'danger',
+                                                        islem: 'reddet',
                                                         onClick: () => {
                                                             setRejectLeave(l);
                                                             setRejectReason('');
@@ -840,8 +828,8 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                                                 
                                                                 <TableActions 
                                                                     items={[
-                                                                        { label: 'Görevi Devret', icon: Target, onClick: () => setReassignAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) },
-                                                                        { label: 'Ekipten Çıkar', icon: XCircle, variant: 'danger', onClick: () => setRemoveAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) }
+                                                                        { islem: 'devret', onClick: () => setReassignAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) },
+                                                                        { islem: 'cikar', onClick: () => setRemoveAuditData({ auditId: currentAuditId, currentStaffId: selectedStaffForTimeline.id, auditTitle: assignment.title, role: assignment.role }) }
                                                                     ]}
                                                                 />
                                                             </div>

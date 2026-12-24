@@ -1,11 +1,6 @@
 'use client';
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-    Shield, CheckCircle, AlertTriangle, BarChart3, Calendar,
-    Download, TrendingUp, TrendingDown, FileText, ClipboardCheck,
-    Plus, Edit, Trash2, Target, Clock, AlertCircle, ListChecks,
-    ChevronRight, Activity
-} from 'lucide-react';
+import { Shield, CheckCircle, AlertTriangle, BarChart3, Calendar, TrendingUp, TrendingDown, FileText, ClipboardCheck, Target, Clock, AlertCircle, ListChecks, ChevronRight, Activity } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import LoadingState from '@/components/ui/LoadingState';
 import Alert from '@/components/ui/Alert';
@@ -18,11 +13,8 @@ import Modal from '@/components/ui/Modal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatCard from '@/components/ui/StatCard';
 import { auditApi } from '@/lib/audit-api';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
@@ -31,7 +23,6 @@ import { clsx } from 'clsx';
 import { formatDate } from '@/lib/audit-utils';
 import { NoResultsState } from '@/components/ui/EmptyState';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { buildFilterOptions } from '@/lib/filter-utils';
 import FormInput from "@/components/ui/FormInput";
 import FormTextarea from '@/components/ui/FormTextarea';
 import { useAuth } from '@/context/AuthContext';
@@ -881,8 +872,8 @@ function QualityAssurancePageContent() {
                                                 <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getStatusColor(metric.status)}`}>{metric.status}</span>
                                                 <div className="flex gap-1 ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <TableActions items={[
-                                                        { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Düzenle', icon: Edit, onClick: () => openEditMetric(metric) },
-                                                        { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteConfirm({ type: 'metric', id: metric.id }) }
+                                                        { yetki: 'AUDIT:QUALITY_MANAGE', islem: 'duzenle', onClick: () => openEditMetric(metric) },
+                                                        { yetki: 'AUDIT:QUALITY_MANAGE', islem: 'sil', onClick: () => setDeleteConfirm({ type: 'metric', id: metric.id }) }
                                                     ]} />
                                                 </div>
                                             </div>
@@ -954,14 +945,14 @@ function QualityAssurancePageContent() {
                                 render: (a: any) => a.nextDueDate ? <div className="cell-date justify-center opacity-70"><Calendar size={14} className="text-gray-400" />{formatDate(a.nextDueDate)}</div> : <span className="text-slate-300">-</span>
                             },
                             {
-                                key: 'actions_col', header: 'İşlemler',
+                                key: 'actions', header: 'İşlemler',
             sortable: true, width: '140px', align: 'center',
                                 render: (a: any) => (
                                     <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                         <TableActions
                                             items={[
-                                                { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Düzenle', icon: Edit, onClick: () => openEditAssessment(a) },
-                                                { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteConfirm({ type: 'assessment', id: a.id }) }
+                                                { yetki: 'AUDIT:QUALITY_MANAGE', islem: 'duzenle', onClick: () => openEditAssessment(a) },
+                                                { yetki: 'AUDIT:QUALITY_MANAGE', islem: 'sil', onClick: () => setDeleteConfirm({ type: 'assessment', id: a.id }) }
                                             ]}
                                         />
                                     </div>
@@ -1031,14 +1022,14 @@ function QualityAssurancePageContent() {
                             ) : <span className="text-slate-300">-</span>
                         },
                         {
-                            key: 'actions_col', header: 'İşlemler',
+                            key: 'actions', header: 'İşlemler',
             sortable: true, width: '140px', align: 'center',
                             render: (a: any) => (
                                 <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                     <TableActions
                                         items={[
-                                            { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Düzenle', icon: Edit, onClick: () => openEditAction(a) },
-                                            { yetki: 'AUDIT:QUALITY_MANAGE', label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteConfirm({ type: 'action', id: a.id }) }
+                                            { yetki: 'AUDIT:QUALITY_MANAGE', islem: 'duzenle', onClick: () => openEditAction(a) },
+                                            { yetki: 'AUDIT:QUALITY_MANAGE', islem: 'sil', onClick: () => setDeleteConfirm({ type: 'action', id: a.id }) }
                                         ]}
                                     />
                                 </div>

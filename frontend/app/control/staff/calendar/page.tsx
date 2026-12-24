@@ -11,13 +11,13 @@ import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
-import Button from '@/components/ui/Button';
 import PersonCell from '@/components/ui/PersonCell';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
-import { Calendar, Users, Eye, Clock } from 'lucide-react';
+import { Calendar, Users, Clock } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
+import TableActions from '@/components/ui/TableActions';
 
 function ControlStaffCalendarPageContent() {
     const { showToast } = useToast();
@@ -171,11 +171,11 @@ function ControlStaffCalendarPageContent() {
                         ) },
                         { key: 'activeTests', header: 'Aktif Test', width: '100px', render: (row: any) => <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">{row.activeTests} Test</span> },
                         { key: 'plannedLeave', header: 'Planlı İzin', width: '160px', render: (row: any) => <span className="text-xs font-medium text-slate-600">{row.plannedLeave}</span> },
-                        { key: 'actions', header: 'İşlem', width: '100px', render: (row: any) => (
-                            <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => setSelectedStaff(row)}>
-                                Takvim
-                            </Button>
-                        ) }
+                        { key: 'actions', header: 'İşlemler', width: '100px', render: (row: any) => (
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => setSelectedStaff(row) },
+                                ]} />
+                            ) }
                     ]}
                     data={filteredData}
                     searchTerm={searchTerm}

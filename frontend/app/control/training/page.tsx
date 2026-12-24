@@ -17,7 +17,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import TableActions from '@/components/ui/TableActions';
 import LoadingState from '@/components/ui/LoadingState';
-import { BookOpen, Award, Users, Plus, Eye, Calendar, CheckCircle2 } from 'lucide-react';
+import { BookOpen, Award, Users, Plus, Calendar, CheckCircle2 } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import PageTabs from '@/components/shared/PageTabs';
 import { controlApi } from '@/lib/control-api';
@@ -247,8 +247,8 @@ function ControlTrainingPageContent() {
                         { key: 'sure', header: 'Süre (Saat)', width: '100px', render: (item: TrainingRow) => <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">{item.sure} Saat</span> },
                         { key: 'durum', header: 'Durum', width: '140px', render: (item: TrainingRow) => <StatusBadge value={item.durum} type="status" /> },
                         { key: 'tarih', header: 'Tarih', type: 'date', width: '130px' },
-                        { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: TrainingRow) => (
-                            <TableActions items={[{ label: 'Detay Görüntüle', icon: Eye, onClick: () => setSelectedTraining(item) }]} />
+                        { key: 'actions', header: 'İşlemler', width: '90px', align: 'right', render: (item: TrainingRow) => (
+                            <TableActions items={[{ islem: 'incele', onClick: () => setSelectedTraining(item) }]} />
                         ) }
                     ]}
                     data={filteredTraining}
@@ -283,9 +283,11 @@ function ControlTrainingPageContent() {
                         ) },
                         { key: 'tamamlanan', header: 'Eğitim Adedi', width: '110px', render: (item: PersonnelRow) => <span className="tabular-nums text-xs font-bold text-slate-700">{item.tamamlanan}</span> },
                         { key: 'sertifika', header: 'Sertifika', width: '110px', render: (item: PersonnelRow) => <span className="tabular-nums text-xs font-bold text-indigo-700">{item.sertifika} Adet</span> },
-                        { key: 'actions', header: 'İncele', width: '90px', render: (item: PersonnelRow) => (
-                            <Button variant="secondary" size="sm" leftIcon={<Eye size={14} />} onClick={() => setSelectedPerson(item)}>Detay</Button>
-                        ) }
+                        { key: 'actions', header: 'İşlemler', width: '90px', render: (item: PersonnelRow) => (
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => setSelectedPerson(item) },
+                                ]} />
+                            ) }
                     ]}
                     data={filteredPersonnel}
                     searchTerm={searchTerm}

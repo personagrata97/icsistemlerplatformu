@@ -1,52 +1,54 @@
 'use client';
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreHorizontal, LucideIcon } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
 import { useYetki } from '@/context/AuthContext';
 import type { YetkiKodu } from '@/lib/permission-codes';
+import { ISLEMLER, islemSirasi, type IslemKodu, type IslemTonu } from '@/lib/islemler';
 
-export type TableActionsItem = {
-    label: string;
-    icon?: LucideIcon | React.ReactNode;
+/** Adı, simgesi, rengi ve menüdeki yeri işlem sözlüğünden gelir. */
+export interface TableActionsItem {
+    islem: IslemKodu;
     onClick: () => void;
-    variant?: 'default' | 'danger' | 'success' | 'warning';
     disabled?: boolean;
     hidden?: boolean;
     /** Verilirse işlem yalnızca bu yetkilerden birine sahip kullanıcıya görünür. */
     yetki?: YetkiKodu | readonly YetkiKodu[];
-    type?: never;
-} | {
-    type: 'divider';
-    hidden?: boolean;
-};
+}
 
 interface TableActionsProps {
     items: TableActionsItem[];
-    buttonSize?: number;
-    variant?: 'default' | 'ghost' | 'outline';
+    /** ghost: kart ve listelerdeki çerçevesiz görünüm */
+    variant?: 'default' | 'ghost';
     className?: string;
 }
 
-export default function TableActions({ items, buttonSize = 20, variant = 'default', className = '' }: TableActionsProps) {
+const TON: Record<IslemTonu, { satir: string; simge: string }> = {
+    default: { satir: 'text-slate-700 hover:bg-slate-50 hover:text-slate-900', simge: 'bg-slate-100 text-slate-500 group-hover:bg-white group-hover:text-slate-700 group-hover:shadow-xs' },
+    success: { satir: 'text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800', simge: 'bg-emerald-100/50 text-emerald-500 group-hover:bg-emerald-100 group-hover:text-emerald-600' },
+    warning: { satir: 'text-amber-700 hover:bg-amber-50 hover:text-amber-800', simge: 'bg-amber-100/50 text-amber-500 group-hover:bg-amber-100 group-hover:text-amber-600' },
+    danger: { satir: 'text-rose-600 hover:bg-rose-50 hover:text-rose-700', simge: 'bg-rose-100/50 text-rose-500 group-hover:bg-rose-100 group-hover:text-rose-600' },
+};
+const PASIF = { satir: 'text-slate-300 cursor-not-allowed', simge: 'bg-slate-50 text-slate-300' };
+
+export default function TableActions({ items, variant = 'default', className = '' }: TableActionsProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
     const buttonRef = useRef<HTMLButtonElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
 
     const yetkili = useYetki();
-    const acikOlanlar = (items || []).filter(item => !item.hidden && (item.type === 'divider' || !item.yetki || yetkili(...[item.yetki].flat())));
-    const visibleItems = acikOlanlar.filter((item, i) => item.type !== 'divider' || acikOlanlar.slice(i + 1).some(sonraki => sonraki.type !== 'divider'));
+    const visibleItems = items
+        .filter(item => !item.hidden && (!item.yetki || yetkili(...[item.yetki].flat())))
+        .sort((a, b) => islemSirasi(a.islem) - islemSirasi(b.islem));
+    const kaldirmaBasi = visibleItems.findIndex(item => islemSirasi(item.islem) >= islemSirasi('geriYukle'));
 
-    const getButtonClasses = () => {
-        const base = "flex items-center justify-center transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary rounded-full";
-        if (variant === 'ghost') {
-            return `${base} w-7 h-7 text-slate-400 hover:bg-slate-100 hover:text-slate-900 border-none shadow-none ${className}`;
-        }
-        if (variant === 'outline') {
-            return `${base} w-8 h-8 text-slate-500 bg-white hover:bg-slate-50 border border-slate-200 shadow-xs ${className}`;
-        }
-        return `${base} w-8 h-8 text-slate-500 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 border border-transparent hover:border-slate-200 shadow-xs ${className}`;
+    const calistir = (item: TableActionsItem) => (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setIsOpen(false);
+        item.onClick();
     };
 
     useEffect(() => {
@@ -85,61 +87,54 @@ export default function TableActions({ items, buttonSize = 20, variant = 'defaul
         if (!isOpen && buttonRef.current) {
             const rect = buttonRef.current.getBoundingClientRect();
             const spaceBelow = window.innerHeight - rect.bottom;
-            const estimatedHeight = (visibleItems.length || 0) * 40 + 20;
+            const estimatedHeight = visibleItems.length * 40 + 20;
             const isTop = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
 
             setDropdownStyle({
                 position: 'fixed',
                 top: isTop ? 'auto' : rect.bottom + 4,
                 bottom: isTop ? window.innerHeight - rect.top + 4 : 'auto',
-                left: rect.right - 208,
+                left: Math.max(8, rect.right - 224),
             });
         }
         setIsOpen(!isOpen);
     };
 
+    /** Menüde ok tuşlarıyla gezilir, Esc ile kapanır. */
+    const handleKeys = (e: React.KeyboardEvent) => {
+        if (e.key === 'Escape' || e.key === 'Tab') {
+            e.stopPropagation();
+            setIsOpen(false);
+            buttonRef.current?.focus();
+            return;
+        }
+        const adim = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (!adim) return;
+        e.preventDefault();
+        const satirlar = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+        satirlar[(satirlar.indexOf(document.activeElement as HTMLButtonElement) + adim + satirlar.length) % satirlar.length]?.focus();
+    };
+    useEffect(() => {
+        if (isOpen) menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+    }, [isOpen]);
+
     if (visibleItems.length === 0) return null;
 
     if (visibleItems.length === 1) {
-        const item = visibleItems[0];
-        if (item.type === 'divider') return null;
-        
-        const Icon: any = item.icon;
-        
+        const [item] = visibleItems;
+        const { ad, simge: Simge, ton } = ISLEMLER[item.islem];
         if (variant === 'ghost') {
             return (
-                <Tooltip content={item.label}>
-                    <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            if (!item.disabled) item.onClick();
-                        }}
-                        disabled={item.disabled}
-                        className={`hover:scale-110 transition-transform p-2 rounded-lg flex items-center justify-center ${
-                            item.disabled ? 'text-slate-300 cursor-not-allowed' :
-                            item.variant === 'danger' ? 'text-red-500 hover:bg-red-50' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                        } ${className}`}
-                        type="button"
-                    >
-                        {Icon ? (React.isValidElement(Icon) ? Icon : <Icon size={18} />) : null}
+                <Tooltip content={ad}>
+                    <button type="button" aria-label={ad} disabled={item.disabled} onClick={calistir(item)} className={`p-2 rounded-lg flex items-center justify-center transition-colors ${item.disabled ? PASIF.satir : TON[ton].satir} ${className}`}>
+                        <Simge size={18} />
                     </button>
                 </Tooltip>
             );
         }
-
         return (
-            <Button
-                variant={item.variant === 'danger' ? 'danger' : 'secondary'}
-                size="sm"
-                disabled={item.disabled}
-                onClick={(e) => {
-                    e.stopPropagation();
-                    if (!item.disabled) item.onClick();
-                }}
-                leftIcon={Icon ? (React.isValidElement(Icon) ? Icon : <Icon size={16} strokeWidth={2} />) : undefined}
-                className={`shadow-xs hover:shadow-md transition-all whitespace-nowrap ${className}`}
-            >
-                {item.label}
+            <Button variant="secondary" size="sm" disabled={item.disabled} onClick={calistir(item)} leftIcon={<Simge size={16} />} className={`whitespace-nowrap ${ton === 'danger' ? '!text-rose-600' : ''} ${className}`}>
+                {ad}
             </Button>
         );
     }
@@ -152,71 +147,39 @@ export default function TableActions({ items, buttonSize = 20, variant = 'defaul
                 aria-label="İşlemler"
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
-                className={getButtonClasses()}
+                className={`flex items-center justify-center transition-all rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary ${variant === 'ghost'
+                    ? 'w-7 h-7 text-slate-400 hover:bg-slate-100 hover:text-slate-900'
+                    : 'w-8 h-8 text-slate-500 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 border border-transparent hover:border-slate-200 shadow-xs'} ${className}`}
                 onClick={handleOpen}
             >
-                <MoreHorizontal size={buttonSize} />
+                <MoreHorizontal size={20} />
             </button>
 
-            {isOpen && typeof document !== 'undefined' && createPortal(
+            {isOpen && createPortal(
                 <div
+                    ref={menuRef}
+                    role="menu"
                     data-dropdown-id="action-menu"
-                    className="w-52 p-1.5 rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] bg-white ring-1 ring-black/5 z-[9999] animate-in fade-in zoom-in-95 duration-200"
+                    onKeyDown={handleKeys}
+                    className="w-56 p-1.5 rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] bg-white ring-1 ring-black/5 z-[9999] animate-in fade-in zoom-in-95 duration-200 flex flex-col gap-0.5"
                     style={dropdownStyle}
                 >
-                    <div className="flex flex-col gap-0.5">
-                        {visibleItems.map((item, index) => {
-                            if (item.type === 'divider') {
-                                return <div key={index} className="h-px bg-slate-200 my-1 mx-2" />;
-                            }
-                            const Icon: any = item.icon;
-                            let baseClasses = "text-slate-700 hover:bg-slate-50 hover:text-slate-900";
-                            let iconContainerClasses = "bg-slate-100 text-slate-500 group-hover:bg-white group-hover:text-slate-700 group-hover:shadow-xs";
-
-                            if (item.variant === 'danger') {
-                                baseClasses = "text-rose-600 hover:bg-rose-50 hover:text-rose-700";
-                                iconContainerClasses = "bg-rose-100/50 text-rose-500 group-hover:bg-rose-100 group-hover:text-rose-600";
-                            } else if (item.variant === 'success') {
-                                baseClasses = "text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800";
-                                iconContainerClasses = "bg-emerald-100/50 text-emerald-500 group-hover:bg-emerald-100 group-hover:text-emerald-600";
-                            } else if (item.variant === 'warning') {
-                                baseClasses = "text-amber-700 hover:bg-amber-50 hover:text-amber-800";
-                                iconContainerClasses = "bg-amber-100/50 text-amber-500 group-hover:bg-amber-100 group-hover:text-amber-600";
-                            }
-
-                            if (item.disabled) {
-                                baseClasses = "text-slate-300 cursor-not-allowed";
-                                iconContainerClasses = "bg-slate-50 text-slate-300";
-                            }
-
-                            return (
-                                <button
-                                    key={index}
-                                    type="button"
-                                    disabled={item.disabled}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!item.disabled) {
-                                            setIsOpen(false);
-                                            item.onClick();
-                                        }
-                                    }}
-                                    className={`group flex items-center w-full px-2.5 py-2 text-[13px] font-medium rounded-lg transition-all duration-200 ${baseClasses}`}
-                                >
-                                    {Icon && (
-                                        <div className={`p-1.5 rounded-md mr-2.5 transition-colors ${iconContainerClasses}`}>
-                                            {React.isValidElement(Icon) ? Icon : <Icon size={14} strokeWidth={2.5} />}
-                                        </div>
-                                    )}
-                                    {item.label}
+                    {visibleItems.map((item, index) => {
+                        const { ad, simge: Simge, ton } = ISLEMLER[item.islem];
+                        const renk = item.disabled ? PASIF : TON[ton];
+                        return (
+                            <React.Fragment key={item.islem}>
+                                {index > 0 && index === kaldirmaBasi && <div className="h-px bg-slate-200 my-1 mx-2" />}
+                                <button type="button" role="menuitem" disabled={item.disabled} onClick={calistir(item)} className={`group flex items-center w-full text-left px-2.5 py-2 text-[13px] font-medium rounded-lg transition-all duration-200 focus:outline-none focus-visible:bg-slate-50 ${renk.satir}`}>
+                                    <span className={`p-1.5 rounded-md mr-2.5 transition-colors ${renk.simge}`}><Simge size={14} strokeWidth={2.5} /></span>
+                                    {ad}
                                 </button>
-                            );
-                        })}
-                    </div>
+                            </React.Fragment>
+                        );
+                    })}
                 </div>,
                 document.body
             )}
         </>
     );
 }
-

@@ -2,7 +2,7 @@
 import PageHeader from '@/components/ui/PageHeader';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Trash2, RotateCcw, AlertTriangle, Eye, ShieldX } from 'lucide-react';
+import { Trash2, AlertTriangle, ShieldX } from 'lucide-react';
 import DataTable from '@/components/ui/DataTable';
 import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -20,7 +20,6 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import { usePageTitle } from '@/context/PageTitleContext';
-import { useAuth } from '@/context/AuthContext';
 import { controlApi } from '@/lib/control-api';
 
 interface TrashItem {
@@ -205,9 +204,9 @@ function ControlTrashPageContent() {
                         { key: 'actions', header: 'İşlemler', width: '130px', render: (item: any) => (
                             <TableActions
                                 items={[
-                                    { label: 'Detayları Görüntüle', icon: <Eye size={14} />, onClick: () => setSelectedItem(item) },
-                                    { label: 'Geri Yükle', icon: <RotateCcw size={14} />, onClick: () => setConfirmRestore({ isOpen: true, item }) },
-                                    { label: 'Kalıcı Sil', icon: <Trash2 size={14} />, onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), variant: 'danger' as any },
+                                    { islem: 'incele', onClick: () => setSelectedItem(item) },
+                                    { islem: 'geriYukle', onClick: () => setConfirmRestore({ isOpen: true, item }) },
+                                    { islem: 'kaliciSil', onClick: () => setConfirmPermanentDelete({ isOpen: true, item }), },
                                 ]}
                             />
                         ) }

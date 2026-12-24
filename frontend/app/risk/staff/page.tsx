@@ -18,7 +18,7 @@ import DetailMetaGrid from '@/components/ui/DetailMetaGrid';
 import ConfirmModal from '@/components/ConfirmModal';
 import TableActions from '@/components/ui/TableActions';
 import LoadingState from '@/components/ui/LoadingState';
-import { Users, Award, ShieldCheck, Activity, UserPlus, Edit3, Trash2, Eye } from 'lucide-react';
+import { Users, Award, ShieldCheck, Activity, UserPlus } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { MODULE_TERMS } from '@/lib/terminology';
 import { riskApi } from '@/lib/risk-api';
@@ -288,12 +288,12 @@ function RiskStaffPageContent() {
                         ) },
                         { key: 'cpeHours', header: 'Eğitim', width: '90px', render: (item: RiskStaffMember) => <span className="tabular-nums text-xs font-bold text-slate-800">{item.cpeHours}s</span> },
                         { key: 'status', header: 'Durum', width: '110px', render: (item: RiskStaffMember) => <StatusBadge value={item.status} type="status" /> },
-                        { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: RiskStaffMember) => (
+                        { key: 'actions', header: 'İşlemler', width: '90px', align: 'right', render: (item: RiskStaffMember) => (
                             <TableActions items={[
-                                { label: 'Detay', icon: Eye, onClick: () => setDetailStaff(item) },
+                                { islem: 'incele', onClick: () => setDetailStaff(item) },
                                 ...(isManager ? [
-                                    { label: 'Düzenle', icon: Edit3, onClick: () => handleOpenEdit(item) },
-                                    { label: 'Sil', icon: Trash2, onClick: () => setDeleteConfirmId(item.id), variant: 'danger' as const },
+                                    { islem: 'duzenle' as const, onClick: () => handleOpenEdit(item) },
+                                    { islem: 'sil' as const, onClick: () => setDeleteConfirmId(item.id), },
                                 ] : []),
                             ]} />
                         ) },

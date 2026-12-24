@@ -1,5 +1,4 @@
 import React from 'react';
-import { Eye, Edit2, FileText } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Finding } from '@/lib/audit-api';
 import { bulguDuzenlenebilir } from '@/lib/finding-status';
@@ -18,9 +17,9 @@ export default function FindingActionButtons({ finding, onView, onEdit }: Findin
     return (
         <div className="flex justify-center" onClick={e => e.stopPropagation()}>
             <TableActions items={[
-                { label: 'Detayı İncele', icon: Eye, onClick: () => onView(finding) },
-                { label: 'Bulgu Sayfası', icon: FileText, onClick: () => router.push(`/audit/findings/${finding.id}`) },
-                { label: 'Düzenle', icon: Edit2, yetki: 'AUDIT:EDIT', hidden: !onEdit || !bulguDuzenlenebilir(finding), onClick: () => onEdit?.(finding) },
+                { islem: 'incele', onClick: () => onView(finding) },
+                { islem: 'tamSayfa', onClick: () => router.push(`/audit/findings/${finding.id}`) },
+                { islem: 'duzenle', yetki: 'AUDIT:EDIT', hidden: !onEdit || !bulguDuzenlenebilir(finding), onClick: () => onEdit?.(finding) },
             ]} />
         </div>
     );

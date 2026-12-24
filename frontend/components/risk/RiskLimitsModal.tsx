@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ShieldAlert, X, Edit3, Info, Check } from 'lucide-react';
+import { ShieldAlert, X, Info, Check } from 'lucide-react';
 import FormInput from '@/components/ui/FormInput';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
@@ -13,6 +13,7 @@ import DataTable from '@/components/ui/DataTable';
 import { apiClient } from '@/lib/api-client';
 import { useToast } from '@/components/Toast';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import TableActions from '@/components/ui/TableActions';
 
 interface RiskLimit {
     id: string;
@@ -190,7 +191,7 @@ export default function RiskLimitsModal({ isOpen, onClose, onSuccess }: RiskLimi
                         },
                         {
                             key: 'actions',
-                            header: 'İşlem',
+                            header: 'İşlemler',
                             align: 'center' as const,
                             width: '120px',
                             render: (limit: RiskLimit) => (
@@ -221,17 +222,7 @@ export default function RiskLimitsModal({ isOpen, onClose, onSuccess }: RiskLimi
                                         </Tooltip>
                                     </div>
                                 ) : (
-                                    <Tooltip content="Düzenle">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => handleEdit(limit)}
-                                            className="!px-2.5 !h-7 mx-auto"
-                                            aria-label="Düzenle"
-                                        >
-                                            <Edit3 size={14} />
-                                        </Button>
-                                    </Tooltip>
+                                    <TableActions items={[{ islem: 'duzenle', onClick: () => handleEdit(limit) }]} />
                                 )
                             )
                         }

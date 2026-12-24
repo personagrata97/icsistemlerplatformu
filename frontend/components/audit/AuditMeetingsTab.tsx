@@ -4,17 +4,15 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import DatePicker from '@/components/ui/DatePicker';
 
 import React, { useState, useEffect } from 'react';
-import { Plus, Users, Calendar, MapPin, FileText, ChevronDown, Trash2 } from 'lucide-react';
+import { Plus, Users, MapPin } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
-import PageToolbar from '@/components/ui/PageToolbar';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import TableActions from '@/components/ui/TableActions';
-import { Edit2 } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 
 export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
@@ -130,8 +128,8 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
             render: (_: any, row: any) => (
                 <TableActions
                     items={[
-                        { yetki: 'AUDIT:EDIT', label: 'Düzenle', icon: Edit2, onClick: () => openEdit(row) },
-                        { yetki: 'AUDIT:EDIT', label: 'Sil', icon: Trash2, onClick: () => handleDelete(row.id), variant: 'danger' }
+                        { yetki: 'AUDIT:EDIT', islem: 'duzenle', onClick: () => openEdit(row) },
+                        { yetki: 'AUDIT:EDIT', islem: 'sil', onClick: () => handleDelete(row.id), }
                     ]}
                 />
             )

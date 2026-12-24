@@ -2,32 +2,24 @@
 
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import useOnClickOutside from '@/hooks/useOnClickOutside';
-import { Plus, Edit2, Trash2, Mail, Phone, Shield, Users, Calendar, AlertCircle, X, RefreshCw, Eye, Briefcase, TrendingUp, History, ArrowRight, FileText, ShieldCheck, Award, Clock, CheckCircle, UserCheck } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Plus, Edit2, Mail, Phone, Shield, Users, Calendar, AlertCircle, X, Briefcase, TrendingUp, History, ArrowRight, FileText, ShieldCheck, Award, Clock, CheckCircle, UserCheck } from 'lucide-react';
 import Tooltip from '@/components/ui/Tooltip';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { auditApi, AuditStaff, StaffExperience, StaffEducation, StaffTraining, StaffPromotion } from '@/lib/audit-api';
 import PageToolbar from '@/components/ui/PageToolbar';
 import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import RefreshButton from '@/components/ui/RefreshButton';
 import { formatDate, formatPhone } from '@/lib/audit-utils';
 import { useToast } from '@/components/Toast';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
-import TableActions from '@/components/ui/TableActions';
+import TableActions, { type TableActionsItem } from '@/components/ui/TableActions';
 import FormField from '@/components/ui/FormField';
-import ProfileHeader from '@/components/ui/ProfileHeader';
-import PersonCell from '@/components/ui/PersonCell';
-import SectionHeader from '@/components/ui/SectionHeader';
-import CodeBadge from '@/components/ui/CodeBadge';
 import Badge from '@/components/ui/Badge';
-import InfoItem from '@/components/ui/InfoItem';
 
 import CustomSelect from '@/components/ui/CustomSelect';
 import Alert from '@/components/ui/Alert';
@@ -37,8 +29,6 @@ import PageTabs from '@/components/shared/PageTabs';
 import Checkbox from '@/components/ui/Checkbox';
 import { useAuth } from '@/context/AuthContext';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import Timeline, { TimelineEvent, TimelineActionType } from '@/components/ui/Timeline';
-import { getRiskScoreColor, getRiskLevelFromScore, getAuditCycleFromScore } from '@/lib/audit-utils';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import EducationModal from '@/components/audit/staff/modals/EducationModal';
 import ExperienceModal from '@/components/audit/staff/modals/ExperienceModal';
@@ -1272,8 +1262,8 @@ function AuditStaffPageContent() {
                         render: (staff: AuditStaff) => (
                             <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
                                 <TableActions items={[
-                                    { label: 'Detayı İncele', icon: Eye, onClick: () => openModal(staff, true) },
-                                    ...(canManage || user?.id === staff.id ? [{ label: 'Düzenle', icon: Edit2, onClick: () => openModal(staff, false) }] : [])
+                                    { islem: 'incele', onClick: () => openModal(staff, true) },
+                                    ...(canManage || user?.id === staff.id ? [{ islem: 'duzenle' as const, onClick: () => openModal(staff, false) }] : [])
                                 ]} />
                             </div>
                         )
@@ -1764,8 +1754,8 @@ function AuditStaffPageContent() {
                                                     {!isViewMode && canManage && (
                                                         <div className="flex gap-2">
                                                             <TableActions items={[
-                                                                { label: 'Düzenle', icon: Edit2, onClick: () => openPromotionModal(promo) },
-                                                                { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeletePromotion(promo.id) }
+                                                                { islem: 'duzenle', onClick: () => openPromotionModal(promo) },
+                                                                { islem: 'sil', onClick: () => handleDeletePromotion(promo.id) }
                                                             ]} />
                                                         </div>
                                                     )}
@@ -1839,29 +1829,23 @@ function AuditStaffPageContent() {
                                                             items={[
                                                                 ...(leave.status === 'Planlandı' ? [
                                                                     {
-                                                                        label: 'Onayla',
-                                                                        icon: CheckCircle,
+                                                                        islem: 'onayla' as const,
                                                                         onClick: () => setApproveLeaveId(leave.id),
                                                                     }
                                                                 ] : []),
                                                                 ...(leave.status !== 'İptal Edildi' ? [
                                                                     {
-                                                                        label: 'İptal Et',
-                                                                        icon: X,
+                                                                        islem: 'iptalEt' as const,
                                                                         onClick: () => setRejectLeaveId(leave.id),
                                                                     }
                                                                 ] : []),
                                                                 {
-                                                                    label: 'Düzenle',
-                                                                    icon: Edit2,
+                                                                    islem: 'duzenle',
                                                                     onClick: () => openLeaveModal(leave),
-                                                                    variant: 'default'
                                                                 },
                                                                 {
-                                                                    label: 'Sil',
-                                                                    icon: Trash2,
+                                                                    islem: 'sil',
                                                                     onClick: () => handleDeleteLeave(leave.id),
-                                                                    variant: 'danger'
                                                                 }
                                                             ]}
                                                         />
@@ -2283,14 +2267,14 @@ function AuditStaffPageContent() {
                                                     },
                                                     {
                                                         key: 'actions',
-                                                        header: 'Aksiyonlar',
+                                                        header: 'İşlemler',
                                                         render: (item: any) => {
-                                                            const actions = [];
+                                                            const actions: TableActionsItem[] = [];
                                                             if (item.status !== 'Onaylandı' && String(user?.id) !== String(item.userId) && yetkili('AUDIT:INDEPENDENCE_REVIEW')) {
-                                                                actions.push({ label: 'Değerlendir', icon: UserCheck, onClick: () => { setReviewingDeclarationId(item.id); setReviewNotes(item.reviewNotes || ''); } });
+                                                                actions.push({ islem: 'degerlendir', onClick: () => { setReviewingDeclarationId(item.id); setReviewNotes(item.reviewNotes || ''); } });
                                                             }
                                                             if (item.status !== 'Onaylandı' && user?.id === item.userId) {
-                                                                actions.push({ label: 'Geri Çek / Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteDeclaration(item.id) });
+                                                                actions.push({ islem: 'geriCek', onClick: () => handleDeleteDeclaration(item.id) });
                                                             }
                                                             return (
                                                                 <div className="flex gap-2 justify-center">
@@ -2356,8 +2340,8 @@ function AuditStaffPageContent() {
                                                 {!isViewMode && (
                                                     <div className="flex gap-2">
                                                         <TableActions items={[
-                                                            { label: 'Düzenle', icon: Edit2, onClick: () => openExperienceModal(exp) },
-                                                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteExperience(exp.id) }
+                                                            { islem: 'duzenle', onClick: () => openExperienceModal(exp) },
+                                                            { islem: 'sil', onClick: () => handleDeleteExperience(exp.id) }
                                                         ]} />
                                                     </div>
                                                 )}
@@ -2421,8 +2405,8 @@ function AuditStaffPageContent() {
                                                 {!isViewMode && (
                                                     <div className="flex gap-2">
                                                         <TableActions items={[
-                                                            { label: 'Düzenle', icon: Edit2, onClick: () => openEducationModal(edu) },
-                                                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteEducation(edu.id) }
+                                                            { islem: 'duzenle', onClick: () => openEducationModal(edu) },
+                                                            { islem: 'sil', onClick: () => handleDeleteEducation(edu.id) }
                                                         ]} />
                                                     </div>
                                                 )}
@@ -2496,8 +2480,8 @@ function AuditStaffPageContent() {
                                                 {!isViewMode && (
                                                     <div className="flex gap-1">
                                                         <TableActions items={[
-                                                            { label: 'Düzenle', icon: Edit2, onClick: () => openTrainingModal(trn) },
-                                                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteTraining(trn.id) }
+                                                            { islem: 'duzenle', onClick: () => openTrainingModal(trn) },
+                                                            { islem: 'sil', onClick: () => handleDeleteTraining(trn.id) }
                                                         ]} />
                                                     </div>
                                                 )}

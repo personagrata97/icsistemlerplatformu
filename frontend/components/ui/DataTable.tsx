@@ -1,14 +1,12 @@
 'use client';
-import FormInput from '@/components/ui/FormInput';
 import Checkbox from '@/components/ui/Checkbox';
 
 import React from 'react';
-import LoadingSpinner from './LoadingSpinner';
 import LoadingState from './LoadingState';
 import EmptyState, { NoResultsState } from './EmptyState';
 import Pagination, { usePagination } from './Pagination';
-import { LucideIcon, Calendar, Clock, User as UserIcon, Mail, Phone, Info, LayoutList } from 'lucide-react';
-import { formatDate, formatDateTime, getPhotoUrl } from '@/lib/format-utils';
+import { LucideIcon, Mail, Phone, Info, LayoutList } from 'lucide-react';
+import { getPhotoUrl } from '@/lib/format-utils';
 import DateDisplay from './DateDisplay';
 import CodeBadge from './CodeBadge';
 import StatusBadge from './StatusBadge';
@@ -32,7 +30,8 @@ export interface Column<T> {
     grow?: boolean;
 }
 
-const NON_SORTABLE_KEYS = new Set(['actions', 'action', 'del', 'islem', 'islemler', 'select']);
+/** Satır işlemlerinin sütunu. Başlığı, hizası ve sıralanmaması her tabloda aynıdır; sayfalar yalnızca içeriğini verir. */
+const ISLEM_SUTUNU = 'actions';
 
 const RISK_SORT_ORDER: Record<string, number> = {
     CRITICAL: 4,
@@ -177,7 +176,7 @@ interface DataTableProps<T> {
 }
 
 export default function DataTable<T>({
-    columns,
+    columns: sutunlar,
     data,
     loading = false,
     emptyIcon,
@@ -238,8 +237,12 @@ export default function DataTable<T>({
 
     const safeData = React.useMemo(() => (Array.isArray(data) ? data : []), [data]);
 
+    const columns = React.useMemo(
+        () => sutunlar.map(col => (col.key === ISLEM_SUTUNU ? { ...col, header: 'İşlemler', align: 'center' as const } : col)),
+        [sutunlar]
+    );
     const isColSortable = React.useCallback(
-        (col: Column<T>) => (onSort ? Boolean(col.sortable) : col.sortable !== false && !NON_SORTABLE_KEYS.has(col.key)),
+        (col: Column<T>) => col.key !== ISLEM_SUTUNU && (onSort ? Boolean(col.sortable) : col.sortable !== false),
         [onSort]
     );
 
@@ -571,7 +574,7 @@ export default function DataTable<T>({
                                         const rendered = col.render
                                             ? col.render(item, startIndex + index)
                                             : renderCellContent(item, col);
-                                        const isActionCol = col.key === 'actions' || col.key === 'action';
+                                        const isActionCol = col.key === ISLEM_SUTUNU;
                                         return (
                                             <td
                                                 key={col.key}

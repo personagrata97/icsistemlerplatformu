@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Edit2, Trash2 } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { useToast } from '@/components/Toast';
 import Alert from '@/components/ui/Alert';
@@ -107,8 +107,8 @@ export default function ResmiTatillerSayfasi() {
                         key: 'actions', header: 'İşlemler', width: '100px',
                         render: ({ hesaplandi, ...t }: Tatil) => !hesaplandi && (
                             <TableActions items={[
-                                { label: 'Düzenle', icon: Edit2, onClick: () => setForm({ id: t.id, tarih: t.tarih, ad: t.ad, tur: t.tur, herYil: t.herYil }) },
-                                { label: 'Sil', icon: Trash2, variant: 'danger', onClick: () => setSilinecek({ ...t, hesaplandi }) },
+                                { islem: 'duzenle', onClick: () => setForm({ id: t.id, tarih: t.tarih, ad: t.ad, tur: t.tur, herYil: t.herYil }) },
+                                { islem: 'sil', onClick: () => setSilinecek({ ...t, hesaplandi }) },
                             ]} />
                         ),
                     },

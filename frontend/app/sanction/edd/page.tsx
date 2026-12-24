@@ -20,18 +20,15 @@ import Badge from '@/components/ui/Badge';
 import Alert from '@/components/ui/Alert';
 import MoneyText from '@/components/ui/MoneyText';
 import ConfirmModal from '@/components/ConfirmModal';
-import { ShieldAlert, FileText, CheckSquare, Upload, AlertOctagon, Send, FileCheck, Layers, Eye, UserCheck, ShieldCheck, Activity, RefreshCw } from 'lucide-react';
+import { ShieldAlert, AlertOctagon, Send, UserCheck, ShieldCheck, Activity, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-import { formatDate } from '@/lib/audit-utils';
-import { TERMS } from '@/lib/terminology';
 
 import { useEffect } from 'react';
 import { sanctionApi } from '@/lib/sanction-api';
 import { useAuth } from '@/context/AuthContext';
-import EmptyState from '@/components/ui/EmptyState';
-import LoadingState from '@/components/ui/LoadingState';
 import Pagination from '@/components/ui/Pagination';
 import useUrlTab from '@/hooks/useUrlTab';
+import TableActions from '@/components/ui/TableActions';
 
 function EnhancedDueDiligencePageContent() {
     const { showToast } = useToast();
@@ -373,13 +370,13 @@ function EnhancedDueDiligencePageContent() {
                         },
                         {
                             key: 'actions',
-                            header: 'İnceleme & EDD',
+                            header: 'İşlemler',
                             width: '160px',
                             align: 'center',
                             render: (item: any) => (
-                                <Button size="sm" variant="danger" leftIcon={<ShieldAlert size={14} />} onClick={() => handleOpenEDD(item)}>
-                                    EDD Kartını Aç
-                                </Button>
+                                <TableActions items={[
+                                    { islem: 'degerlendir', onClick: () => handleOpenEDD(item) },
+                                ]} />
                             )
                         }
                     ]}
@@ -457,7 +454,7 @@ function EnhancedDueDiligencePageContent() {
                         },
                         {
                             key: 'actions',
-                            header: 'Üst Onay',
+                            header: 'İşlemler',
                             width: '150px',
                             align: 'center',
                             render: (item: any) => {
@@ -468,11 +465,7 @@ function EnhancedDueDiligencePageContent() {
                                 if (isSelf) {
                                     return <span className="text-[11px] text-amber-700 font-medium">Üst onay bekliyor</span>;
                                 }
-                                return (
-                                    <Button size="sm" variant="primary" onClick={() => { setSelectedEddForApproval(item); setApprovalNote(''); }}>
-                                        Onayla / Reddet
-                                    </Button>
-                                );
+                                return <TableActions items={[{ islem: 'degerlendir', onClick: () => { setSelectedEddForApproval(item); setApprovalNote(''); } }]} />;
                             }
                         }
                     ]}

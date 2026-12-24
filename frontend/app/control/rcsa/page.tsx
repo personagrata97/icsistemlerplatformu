@@ -295,9 +295,9 @@ function ControlRCSAPageContent() {
                         { key: 'verifierName', header: 'Doğrulayan', width: '160px', render: (item: any) => <span className="text-xs font-medium text-slate-700">{item.verifierName || '-'}</span> },
                         { key: 'statusLabel', header: 'Doğrulama Durumu', width: '165px', render: (item: any) => <StatusBadge value={item.statusLabel} type="status" /> },
                         { key: 'verifiedAt', header: 'Tarih', type: 'date', width: '130px', render: (item: any) => <span className="text-xs text-slate-600 tabular-nums">{formatDate(item.verifiedAt || item.created_at)}</span> },
-                        { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: any) => (
+                        { key: 'actions', header: 'İşlemler', width: '90px', align: 'right', render: (item: any) => (
                             <TableActions items={[
-                                { label: item.statusLabel === 'Onaylandı' ? 'Detayı Gör' : 'Doğrula / İncele', icon: ShieldCheck, onClick: () => setVerifyTarget(item) },
+                                { islem: item.statusLabel === 'Onaylandı' ? 'incele' : 'dogrula', onClick: () => setVerifyTarget(item) },
                             ]} />
                         ) },
                     ]}

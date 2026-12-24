@@ -1,12 +1,11 @@
-import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { auditApi, API_BASE_URL } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import SectionHeader from '@/components/ui/SectionHeader';
 import LoadingState from '@/components/ui/LoadingState';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
-import { FileText, CheckCircle, Trash2, Eye, Plus, Copy, History, Download, X, Paperclip, Calendar, RotateCcw, Upload, MessageSquare } from 'lucide-react';
+import { FileText, Plus, Copy, Download, Paperclip, Calendar, MessageSquare } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { formatDate } from '@/lib/audit-utils';
 import { extractDownloadFileName } from '@/lib/export-utils';
@@ -324,25 +323,22 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             render: (wp: any) => (
                 <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                     <TableActions items={[
-                        { label: 'Görüntüle', icon: Eye, onClick: () => fetchWorkpaperBlob(wp.fileUrl, wp.title, 'view').catch((e) => showToast(e?.message || 'Dosya açılamadı', 'error')) },
-                        { label: 'İndir', icon: Download, onClick: () => fetchWorkpaperBlob(wp.fileUrl, wp.title, 'download').catch((e) => showToast(e?.message || 'Dosya indirilemedi', 'error')) },
-                        { label: 'Versiyon Geçmişi', icon: History, onClick: () => handleViewHistory(wp) },
-                        ...(Array.isArray(wp.notes) && wp.notes.length > 0 ? [{ label: 'Revizyon Notlarını Gör', icon: MessageSquare, onClick: () => setNotesModal({ isOpen: true, workpaper: wp }) }] : []),
+                        { islem: 'goruntule', onClick: () => fetchWorkpaperBlob(wp.fileUrl, wp.title, 'view').catch((e) => showToast(e?.message || 'Dosya açılamadı', 'error')) },
+                        { islem: 'indir', onClick: () => fetchWorkpaperBlob(wp.fileUrl, wp.title, 'download').catch((e) => showToast(e?.message || 'Dosya indirilemedi', 'error')) },
+                        { islem: 'gecmis', onClick: () => handleViewHistory(wp) },
+                        ...(Array.isArray(wp.notes) && wp.notes.length > 0 ? [{ islem: 'revizyonNotlari' as const, onClick: () => setNotesModal({ isOpen: true, workpaper: wp }) }] : []),
                         ...(['Revizyon Bekliyor', 'Revizyon Gerekli', 'Revize İste'].includes(wp.status) ? [{
-                            yetki: 'AUDIT:EDIT' as const, label: 'Revize Versiyon Yükle',
-                            icon: Upload,
-                            variant: 'default' as const,
+                            yetki: 'AUDIT:EDIT' as const, islem: 'surumYukle' as const,
                             onClick: () => {
                                 setPendingWpFile(null);
                                 setReuploadWpId(wp.id);
                             }
                         }] : []),
-                        ...(['Taslak', 'Revizyon Bekliyor'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ yetki: 'AUDIT:EDIT' as const, label: 'Gözden Geçir', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSignOff(wp.id) }] : []),
-                        ...(wp.status === 'Gözden Geçirildi' && wp.reviewerId !== currentUser?.id && wp.preparerId !== currentUser?.id ? [{ yetki: ['AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT'] as const, label: 'Süpervizör Onayı', icon: CheckCircle, variant: 'success' as const, onClick: () => handleSupervisorApprove(wp.id) }] : []),
-                        ...(['Taslak', 'Gözden Geçirildi'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ yetki: ['AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT'] as const, label: 'Revizyon İste', icon: RotateCcw, variant: 'warning' as const, onClick: () => setRevisionModal({ isOpen: true, workpaper: wp, note: '', submitting: false }) }] : []),
+                        ...(['Taslak', 'Revizyon Bekliyor'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ yetki: 'AUDIT:EDIT' as const, islem: 'gozdenGecir' as const, onClick: () => handleSignOff(wp.id) }] : []),
+                        ...(wp.status === 'Gözden Geçirildi' && wp.reviewerId !== currentUser?.id && wp.preparerId !== currentUser?.id ? [{ yetki: ['AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT'] as const, islem: 'onayla' as const, onClick: () => handleSupervisorApprove(wp.id) }] : []),
+                        ...(['Taslak', 'Gözden Geçirildi'].includes(wp.status) && wp.preparerId !== currentUser?.id ? [{ yetki: ['AUDIT:FINDING_SUPERVISE', 'AUDIT:EDIT'] as const, islem: 'revizyonIste' as const, onClick: () => setRevisionModal({ isOpen: true, workpaper: wp, note: '', submitting: false }) }] : []),
                         ...(!['Gözden Geçirildi', 'Onaylandı'].includes(wp.status) ? [
-                            { type: 'divider' as const },
-                            { yetki: 'AUDIT:EDIT' as const, label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => handleDeleteClick(wp.id) }
+                            { yetki: 'AUDIT:EDIT' as const, islem: 'sil' as const, onClick: () => handleDeleteClick(wp.id) }
                         ] : [])
                     ]} />
                 </div>

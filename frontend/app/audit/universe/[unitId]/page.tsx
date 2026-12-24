@@ -4,8 +4,7 @@ import FormTextarea from '@/components/ui/FormTextarea';
 
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { createPortal } from 'react-dom';
-import { Plus, Trash2, Edit2, ChevronRight, ChevronDown, Shield, AlertTriangle, Activity, RefreshCw, BookOpen, Database, Copy } from 'lucide-react';
+import { Plus, ChevronRight, ChevronDown, Shield, AlertTriangle, Activity, RefreshCw, BookOpen, Database, Copy } from 'lucide-react';
 import { BackButton } from '@/components/ui/BackButton';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
@@ -17,7 +16,6 @@ import { auditApi } from '@/lib/audit-api';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import ConfirmModal from '@/components/ConfirmModal';
-import Tooltip from '@/components/ui/Tooltip';
 import Button from '@/components/ui/Button';
 import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
@@ -587,8 +585,8 @@ function UnitRcmPageContent() {
                                             Risk Ekle
                                         </Button>
                                         <TableActions items={[
-                                            { label: 'Düzenle', icon: Edit2, onClick: () => openProcessModal(proc) },
-                                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => setDeleteProcessId(proc.id) }
+                                            { islem: 'duzenle', onClick: () => openProcessModal(proc) },
+                                            { islem: 'sil', onClick: () => setDeleteProcessId(proc.id) }
                                         ]} />
                                     </div>
                                 )}
@@ -636,8 +634,8 @@ function UnitRcmPageContent() {
                                                                         Kontrol Ekle
                                                                     </Button>
                                                                     <TableActions items={[
-                                                                        { label: 'Düzenle', icon: Edit2, onClick: () => openRiskModal(proc.id, risk) },
-                                                                        { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => {
+                                                                        { islem: 'duzenle', onClick: () => openRiskModal(proc.id, risk) },
+                                                                        { islem: 'sil', onClick: () => {
                                                                             setDeleteRiskId(risk.id);
                                                                             setDeleteRiskProcessId(proc.id);
                                                                         } }
@@ -678,8 +676,8 @@ function UnitRcmPageContent() {
                                                                                 {canManage && (
                                                                                     <div className="flex items-center gap-1 ml-4" onClick={e => e.stopPropagation()}>
                                                                                         <TableActions items={[
-                                                                                            { label: 'Düzenle', icon: Edit2, onClick: () => openControlModal(risk.id, control) },
-                                                                                            { label: 'Sil', icon: Trash2, variant: 'danger' as const, onClick: () => {
+                                                                                            { islem: 'duzenle', onClick: () => openControlModal(risk.id, control) },
+                                                                                            { islem: 'sil', onClick: () => {
                                                                                                 setDeleteControlId(control.id);
                                                                                                 setDeleteControlRiskId(risk.id);
                                                                                             } }

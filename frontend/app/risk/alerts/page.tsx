@@ -25,10 +25,7 @@ import { MODULE_TERMS } from '@/lib/terminology';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { riskApi } from '@/lib/risk-api';
-import {
-    AlertTriangle, ShieldCheck, Clock, CheckCircle2,
-    RefreshCw, Send, Upload, FileText, UserCheck
-} from 'lucide-react';
+import { AlertTriangle, ShieldCheck, Clock, CheckCircle2 } from 'lucide-react';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 export default function RiskAlertsPage() {
@@ -278,18 +275,15 @@ function RiskAlertsContent() {
                 <TableActions
                     items={[
                         {
-                            label: 'Detay & İş Akışı',
-                            icon: <FileText size={14} />,
+                            islem: 'incele',
                             onClick: () => { setSelectedAlert(row); setShowDetailModal(true); }
                         },
                         ...(duzenleyebilir && row.durum !== 'CLOSED' ? [{
-                            label: 'Birime Ata',
-                            icon: <UserCheck size={14} />,
+                            islem: 'ata' as const,
                             onClick: () => { setSelectedAlert(row); setShowAssignModal(true); }
                         }] : []),
                         ...(duzenleyebilir && row.durum !== 'CLOSED' ? [{
-                            label: 'Kanıt Belgesi Yükle',
-                            icon: <Upload size={14} />,
+                            islem: 'kanitYukle' as const,
                             onClick: () => { setSelectedAlert(row); setShowUploadModal(true); }
                         }] : [])
                     ]}

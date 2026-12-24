@@ -2,10 +2,8 @@
 
 
 import React, { useState, useEffect } from 'react';
-import { Shield, Users, Save, Plus, ChevronRight, Trash2, RotateCcw, Clock, AlertTriangle } from 'lucide-react';
-import EmptyState from '@/components/ui/EmptyState';
+import { Shield, Users, Save, ChevronRight, Trash2, Clock } from 'lucide-react';
 import DataTable, { Column } from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import { clsx } from 'clsx';
 import Switch from '@/components/ui/Switch';
 import Button from '@/components/ui/Button';
@@ -29,6 +27,7 @@ import { formatDate } from '@/lib/audit-utils';
 import { autoSizeWorksheetColumns } from '@/lib/export-utils';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import useUrlTab from '@/hooks/useUrlTab';
+import TableActions from '@/components/ui/TableActions';
 
 // --- Prisma-aligned interfaces ---
 
@@ -705,19 +704,14 @@ function SettingsPageContent() {
                             },
                             {
                                 key: 'actions',
-                                header: 'Geri Yükle',
+                                header: 'İşlemler',
                                 align: 'center',
                                 width: '120px',
                                 render: (r) => (
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        leftIcon={<RotateCcw size={14} />}
-                                        onClick={() => openRestoreConfirmModal(r)}
-                                    >
-                                        Geri Yükle
-                                    </Button>
-                                )
+                                <TableActions items={[
+                                    { islem: 'geriYukle', onClick: () => openRestoreConfirmModal(r) },
+                                ]} />
+                            )
                             }
                         ] as Column<DeletedRole>[]}
                         data={filteredDeletedRoles}

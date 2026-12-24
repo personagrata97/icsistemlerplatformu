@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Mail, Calendar, Presentation, Edit, Trash2, Download, FileSignature, FileText } from 'lucide-react';
+import { Mail, Calendar, Presentation, FileSignature, FileText } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import DataTable, { Column } from '@/components/ui/DataTable';
-import TableActions from '@/components/ui/TableActions';
+import TableActions, { type TableActionsItem } from '@/components/ui/TableActions';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { exportAssignmentLetterPDF, exportOpeningScopeLetterPDF } from '@/lib/audit-official-letters';
 
@@ -138,26 +138,22 @@ export default function CommunicationTimeline({
                 const isAssignment = isComm && event.type === 'ASSIGNMENT_LETTER';
                 const isOpening = isComm && (event.type === 'OPENING_SCOPE_LETTER' || event.type === 'NOTIFICATION');
 
-                const items: any[] = [];
+                const items: TableActionsItem[] = [];
                 if (auditDetails && (isAssignment || isOpening)) {
                     items.push({
-                        label: 'PDF İndir',
-                        icon: Download,
+                        islem: 'pdfIndir',
                         onClick: () => handleDownload(isAssignment ? 'ASSIGNMENT' : 'OPENING_SCOPE'),
                     });
                 }
                 if (canEdit) {
                     items.push({
-                        label: isComm ? 'Düzenle/Gönder' : 'Düzenle',
-                        icon: Edit,
+                        islem: 'duzenle',
                         onClick: () => (isComm ? onEditCommunication!(event) : onEditMeeting!(event)),
                     });
                 }
                 if (canDelete) {
                     items.push({
-                        label: 'Sil',
-                        icon: Trash2,
-                        variant: 'danger' as const,
+                        islem: 'sil',
                         onClick: () => (isComm ? onDeleteCommunication!(event) : onDeleteMeeting!(event)),
                     });
                 }

@@ -2,10 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import {
-    Scale, Plus, Download, Upload, Trash2, Edit2, BookOpen, Landmark, CalendarClock,
-    AlertTriangle, ShieldCheck, ArrowUpRight, ArrowDownRight, FileSpreadsheet
-} from 'lucide-react';
+import { Scale, Plus, Download, Upload, BookOpen, Landmark, CalendarClock, AlertTriangle, ShieldCheck, ArrowUpRight, FileSpreadsheet } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatCard from '@/components/ui/StatCard';
@@ -478,8 +475,8 @@ function RiskLiquidityPageContent() {
             render: (row) => (
                 <TableActions
                     items={[
-                        { yetki: 'RISK:DATA_UPLOAD', label: 'Düzenle', icon: Edit2, onClick: () => openEditEntry(row) },
-                        { yetki: 'RISK:DATA_UPLOAD', label: 'Sil', icon: Trash2, variant: 'danger', onClick: () => setDeleteTarget(row) },
+                        { yetki: 'RISK:DATA_UPLOAD', islem: 'duzenle', onClick: () => openEditEntry(row) },
+                        { yetki: 'RISK:DATA_UPLOAD', islem: 'sil', onClick: () => setDeleteTarget(row) },
                     ]}
                 />
             ),

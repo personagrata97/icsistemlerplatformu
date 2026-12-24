@@ -2,7 +2,7 @@
 import UnitBadge from '@/components/ui/UnitBadge';
 import PageHeader from '@/components/ui/PageHeader';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Edit2, Trash2, Users, Award, ShieldCheck, Clock, Eye } from 'lucide-react';
+import { Plus, Users, Award, ShieldCheck, Clock } from 'lucide-react';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
@@ -298,11 +298,11 @@ function ControlStaffPageContent() {
                         ) },
                         { key: 'cpeHours', header: 'Eğitim', width: '90px', render: (item: ControlStaffMember) => <span className="tabular-nums text-xs font-bold text-slate-800">{item.cpeHours}s</span> },
                         { key: 'status', header: 'Durum', width: '110px', render: (item: ControlStaffMember) => <StatusBadge value={item.status} type="status" /> },
-                        { key: 'actions', header: 'İşlem', width: '90px', align: 'right', render: (item: ControlStaffMember) => (
+                        { key: 'actions', header: 'İşlemler', width: '90px', align: 'right', render: (item: ControlStaffMember) => (
                             <TableActions items={[
-                                { label: 'Detay', icon: Eye, onClick: () => setSelectedStaff(item) },
-                                { yetki: 'CONTROL:STAFF_MANAGE', label: 'Düzenle', icon: Edit2, onClick: () => openEdit(item) },
-                                { yetki: 'CONTROL:STAFF_MANAGE', label: 'Pasife Al', icon: Trash2, onClick: () => setDeleteConfirmId(item.id), variant: 'danger' as const },
+                                { islem: 'incele', onClick: () => setSelectedStaff(item) },
+                                { yetki: 'CONTROL:STAFF_MANAGE', islem: 'duzenle', onClick: () => openEdit(item) },
+                                { yetki: 'CONTROL:STAFF_MANAGE', islem: 'pasifeAl', onClick: () => setDeleteConfirmId(item.id), },
                             ]} />
                         ) },
                     ]}

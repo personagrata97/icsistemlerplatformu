@@ -18,11 +18,9 @@ import Checkbox from '@/components/ui/Checkbox';
 import { useToast } from '@/components/Toast';
 import { auditApi } from '@/lib/audit-api';
 import { useRouter } from 'next/navigation';
-import {
-    FileText, Scale, Plus, Edit3, History, Link, X, Eye, Layers, ShieldAlert,
-    Upload, Download, CheckCircle2, ShieldCheck
-} from 'lucide-react';
+import { FileText, Plus, Link, Layers, CheckCircle2 } from 'lucide-react';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import TableActions from '@/components/ui/TableActions';
 
 export default function RegulationsPage() {
     return (
@@ -396,45 +394,12 @@ function CompanyDocumentManagementPage() {
             header: 'İşlemler',
             sortable: false,
             render: (row: any) => (
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {row.storedFilePath && (
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            leftIcon={<Download size={12} />}
-                            onClick={() => auditApi.downloadCompanyDocument(row.id, row.originalFileName || row.kod)}
-                        >
-                            İndir
-                        </Button>
-                    )}
-                    <Button
-                        yetki="DOCUMENT:MANAGE"
-                        size="sm"
-                        variant="secondary"
-                        leftIcon={<Edit3 size={12} />}
-                        onClick={() => {
-                            setSelectedDoc(row);
-                            setNewVersion(row.versiyon);
-                            setNewDurum(row.durum);
-                            setVersionFile(null);
-                            setShowVersionModal(true);
-                        }}
-                    >
-                        Versiyon Güncelle
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        leftIcon={<Eye size={12} />}
-                        onClick={() => {
-                            setSelectedDoc(row);
-                            setShowDetailModal(true);
-                        }}
-                    >
-                        Detay
-                    </Button>
-                </div>
-            )
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => { setSelectedDoc(row); setShowDetailModal(true); } },
+                                    { islem: 'surumYukle', yetki: 'DOCUMENT:MANAGE', onClick: () => { setSelectedDoc(row); setNewVersion(row.versiyon); setNewDurum(row.durum); setVersionFile(null); setShowVersionModal(true); } },
+                                    { islem: 'indir', hidden: !row.storedFilePath, onClick: () => auditApi.downloadCompanyDocument(row.id, row.originalFileName || row.kod) },
+                                ]} />
+                            )
         }
     ];
 

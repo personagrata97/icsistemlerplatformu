@@ -3,18 +3,14 @@ import PageHeader from '@/components/ui/PageHeader';
 
 
 import PageToolbar from '@/components/ui/PageToolbar';
-import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import StatusBadge from '@/components/ui/StatusBadge';
-import Button from '@/components/ui/Button';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { RefreshCw, Database, Clock, Globe } from 'lucide-react';
+import { Database, Clock } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/Toast';
-import Link from 'next/link';
 import { sanctionApi } from '@/lib/sanction-api';
+import TableActions from '@/components/ui/TableActions';
+import { useRouter } from 'next/navigation';
 
 const LIST_CODE_TO_ROUTE: Record<string, string> = {
     MASAK_6415_7262: 'masak',
@@ -26,6 +22,7 @@ const LIST_CODE_TO_ROUTE: Record<string, string> = {
 };
 
 function SanctionListsOverviewPageContent() {
+    const router = useRouter();
     const { showToast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<string[]>([]);
@@ -159,30 +156,16 @@ function SanctionListsOverviewPageContent() {
                         )
                     },
                     {
-                        key: 'action',
+                        key: 'actions',
                         header: 'İşlemler',
                         width: '180px',
                         align: 'center',
-                        render: (item: any) => {
-                            const routeSlug = LIST_CODE_TO_ROUTE[item.kod] || 'masak';
-                            return (
-                                <div className="flex gap-2 justify-center">
-                                    <Link href={`/sanction/lists/${routeSlug}`}>
-                                        <Button size="sm" variant="secondary">Detay</Button>
-                                    </Link>
-                                    <Button
-                                        yetki="SANCTION:LIST_UPDATE"
-                                        size="sm"
-                                        variant="primary"
-                                        isLoading={syncingKod === item.kod}
-                                        leftIcon={<RefreshCw size={14} />}
-                                        onClick={() => handleSync(item.kod)}
-                                    >
-                                        Senkronize Et
-                                    </Button>
-                                </div>
-                            );
-                        }
+                        render: (item: any) => (
+                                <TableActions items={[
+                                    { islem: 'incele', onClick: () => router.push(`/sanction/lists/${LIST_CODE_TO_ROUTE[item.kod] || 'masak'}`) },
+                                    { islem: 'guncelle', yetki: 'SANCTION:LIST_UPDATE', disabled: syncingKod !== null, onClick: () => handleSync(item.kod) },
+                                ]} />
+                            )
                     }
                 ]}
                 data={filteredLists}
@@ -200,6 +183,7 @@ function SanctionListsOverviewPageContent() {
 
 
 export default function SanctionListsOverviewPage() {
+    const router = useRouter();
     return (
         <SanctionListsOverviewPageContent />
     );
