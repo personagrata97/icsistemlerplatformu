@@ -1,5 +1,6 @@
 'use client';
 
+import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle, Clock, Database, ShieldAlert, ShieldCheck } from 'lucide-react';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -129,7 +130,7 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
                     { key: 'user', header: 'Kullanıcı', type: 'user', width: '190px', align: 'left', sortable: true },
                     { key: 'action', header: 'İşlem', width: '180px', align: 'left', sortable: true, render: (k) => <Badge variant={TUR_RENGI[k.kind]} className="!whitespace-normal text-left">{k.actionLabel}</Badge> },
                     { key: 'targetType', header: 'Kayıt Türü', width: '140px', align: 'left', sortable: true, render: (k) => <span className="text-sm text-slate-700">{k.targetLabel}</span> },
-                    { key: 'details', header: 'Açıklama', width: '34%', align: 'left', render: (k) => <span className="block min-w-[280px] text-left text-sm text-slate-600 line-clamp-2" title={k.details}>{k.details || '-'}</span> },
+                    { key: 'details', header: 'Açıklama', width: '34%', align: 'left', render: (k) => <div className="min-w-[280px]"><OverflowTooltip content={k.details} className="line-clamp-2 text-left text-sm text-slate-600">{k.details || '-'}</OverflowTooltip></div> },
                     { key: 'actions', header: 'İşlemler', width: '90px', align: 'center', render: (k) => <TableActions items={[{ islem: 'incele', onClick: () => setSecilen(k) }]} /> },
                 ]}
                 {...liste.tablo}

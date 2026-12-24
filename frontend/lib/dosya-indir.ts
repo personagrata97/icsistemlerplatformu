@@ -1,5 +1,8 @@
 import { extractDownloadFileName } from './export-utils';
 
+/** Dosya sistemlerinin kabul etmediği işaretleri ayıklar; Türkçe harfler olduğu gibi kalır. */
+export const dosyaAdi = (ad: string) => ad.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Belge';
+
 /** Sunucudan gelen ya da tarayıcıda oluşturulan dosyayı bilgisayara indirir. */
 export function dosyaIndir(icerik: Blob, ad: string) {
     const adres = URL.createObjectURL(icerik);

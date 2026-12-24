@@ -6,7 +6,7 @@ import LoadingState from './LoadingState';
 import EmptyState, { NoResultsState } from './EmptyState';
 import Pagination, { usePagination } from './Pagination';
 import { LucideIcon, Mail, Phone, Info, LayoutList } from 'lucide-react';
-import { getPhotoUrl } from '@/lib/format-utils';
+import { getPhotoUrl, formatMoney } from '@/lib/format-utils';
 import DateDisplay from './DateDisplay';
 import CodeBadge from './CodeBadge';
 import StatusBadge from './StatusBadge';
@@ -359,7 +359,7 @@ export default function DataTable<T>({
             case 'datetime':
                 return <DateDisplay date={val} format="datetime" />;
             case 'currency':
-                return <span className="whitespace-nowrap tabular-nums">{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(Number(val))}</span>;
+                return <span className="whitespace-nowrap tabular-nums">{formatMoney(Number(val))}</span>;
             case 'number':
                 return <span className="tabular-nums">{Number(val).toLocaleString('tr-TR')}</span>;
             case 'percentage':

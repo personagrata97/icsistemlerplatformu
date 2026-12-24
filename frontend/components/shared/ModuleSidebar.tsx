@@ -2,16 +2,21 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { MenuGrubu, seciliOge } from '@/lib/navigation';
+import { MenuGrubu, ModulKodu, MODULLER, seciliOge } from '@/lib/navigation';
 import Logo from '@/components/ui/Logo';
 
-export default function ModuleSidebar({ menu }: { menu: MenuGrubu[] }) {
+export default function ModuleSidebar({ modul, menu }: { modul: ModulKodu; menu: MenuGrubu[] }) {
+    const { ad: modulAdi, simge: ModulSimgesi } = MODULLER[modul];
     const secili = seciliOge(menu, usePathname() || '');
 
     return (
         <aside className="sidebar flex flex-col h-screen overflow-hidden bg-white border-r shadow-sm z-50">
             <div className="h-[64px] flex items-center justify-center bg-slate-50 border-b border-slate-200 shrink-0">
                 <Logo />
+            </div>
+            <div className="flex h-10 items-center justify-center gap-2 border-b border-slate-200 text-primary shrink-0">
+                <ModulSimgesi size={15} className="shrink-0" />
+                <span className="text-sm font-bold tracking-tight">{modulAdi}</span>
             </div>
             <nav aria-label="Modül menüsü" className="sidebar-content flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent hover:scrollbar-thumb-slate-300">
                 <ul className="nav-links space-y-2 px-2 py-2">

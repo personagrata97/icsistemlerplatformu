@@ -734,7 +734,7 @@ export default function PublicEthicsPortalPage() {
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="col-span-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100/80">
                                                 <span className="text-2xs font-black text-slate-400 block mb-0.5">Kategori</span>
-                                                <span className="text-slate-800 font-bold text-sm block" title={mappedCategory}>{mappedCategory}</span>
+                                                <span className="text-slate-800 font-bold text-sm block">{mappedCategory}</span>
                                             </div>
                                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100/80">
                                                 <span className="text-2xs font-black text-slate-400 block mb-0.5">Tarih / Saat</span>

@@ -1,4 +1,5 @@
 'use client';
+import Tooltip from '@/components/ui/Tooltip';
 import { formatDate } from '@/lib/format-utils';
 import { getRiskDotColor, getRiskSoftBadgeClass, type RiskLevel } from '@/lib/risk-colors';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -165,9 +166,8 @@ function ControlRCSAPageContent() {
             <div className="space-y-2">
                 <div className="grid grid-cols-5 gap-1.5">
                     {(cells || []).map((cell: any) => (
+                        <Tooltip key={`${cell.likelihood}-${cell.impact}`} content={cell.controlCodes?.join(', ')} disabled={!cell.controlCodes?.length}>
                         <div
-                            key={`${cell.likelihood}-${cell.impact}`}
-                            title={cell.controlCodes?.length > 0 ? cell.controlCodes.join(', ') : `Olasılık ${cell.likelihood} × Etki ${cell.impact}`}
                             className={`p-2.5 rounded-lg border text-center transition-all ${getRiskSoftBadgeClass(seviye(cell.score))}`}
                         >
                             <div className="text-2xs opacity-80 tabular-nums">
@@ -175,6 +175,7 @@ function ControlRCSAPageContent() {
                             </div>
                             <div className="text-base font-bold tabular-nums mt-0.5">{cell.count}</div>
                         </div>
+                        </Tooltip>
                     ))}
                 </div>
                 <div className="flex flex-wrap gap-3 pt-2 text-2xs text-slate-600">

@@ -16,7 +16,6 @@ const SINIRLAR: Record<string, [RegExp, number]> = {
     'ham düğme': [/<button\b/g, 24],
     'ham giriş, seçim ve metin kutusu': [/<(?:input|select|textarea)\b/g, 1],
     'ham tablo': [/<table\b/g, 2],
-    'tarayıcı ipucu': [/<(?:div|span|button|a|td|th|p|svg|li)\b[^>]*\stitle=/g, 8],
     'elle pencere': [/fixed inset-0/g, 0],
     'tarayıcı uyarısı': [/\b(?:window\.)?(?:confirm|alert)\(["'`]/g, 0],
     'punto': [/text-\[\d+px\]/g, 1],
@@ -24,14 +23,27 @@ const SINIRLAR: Record<string, [RegExp, number]> = {
 };
 
 const KOK = join(__dirname, '../../../frontend');
-const dosyalar = ['app', 'components'].flatMap(k => readdirSync(join(KOK, k), { recursive: true, withFileTypes: true }))
+const tumDosyalar = ['app', 'components'].flatMap(k => readdirSync(join(KOK, k), { recursive: true, withFileTypes: true }))
     .filter(d => d.isFile() && d.name.endsWith('.tsx'))
-    .map(d => join((d as any).parentPath ?? (d as any).path, d.name))
-    .filter(y => !relative(KOK, y).startsWith(join('components', 'ui')));
+    .map(d => join((d as any).parentPath ?? (d as any).path, d.name));
+const dosyalar = tumDosyalar.filter(y => !relative(KOK, y).startsWith(join('components', 'ui')));
 const icerikler = dosyalar.map(y => readFileSync(y, 'utf8'));
 
 describe('Ortak bileşenler', () => {
     it.each(Object.entries(SINIRLAR))('elle yazılmış %s artmaz', (_ad, [desen, sinir]) => {
         expect(icerikler.reduce((t, i) => t + (i.match(desen)?.length ?? 0), 0)).toBe(sinir);
+    });
+
+    it('tarayıcı ipucu kullanılmaz; ipucu Tooltip ile verilir', () => {
+        const desen = /<(?!iframe)[a-z][a-z0-9]*\b(?:[^>{]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*?\stitle=/;
+        const bulunan = tumDosyalar.filter(y => desen.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y));
+        expect(bulunan).toEqual([]);
+    });
+
+    it('PDF yalnızca ortak belge motoruyla çizilir', () => {
+        const izinli = ['pdf-belgesi.ts', 'pdf-theme.ts', 'audit-official-letters.ts', 'profile-cv-pdf.ts'].map(d => join('lib', d));
+        const lib = readdirSync(join(KOK, 'lib')).filter(d => d.endsWith('.ts')).map(d => join(KOK, 'lib', d));
+        const bulunan = [...tumDosyalar, ...lib].filter(y => /['"]jspdf(?:-autotable)?['"]/.test(readFileSync(y, 'utf8'))).map(y => relative(KOK, y));
+        expect(bulunan.filter(y => !izinli.includes(y))).toEqual([]);
     });
 });

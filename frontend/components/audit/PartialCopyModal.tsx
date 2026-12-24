@@ -88,7 +88,7 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
     };
 
     return (
-        <Modal
+        <Modal sabitYukseklik
             isOpen={isOpen}
             onClose={onClose}
             title="Kısmi Rapor Nüshası"

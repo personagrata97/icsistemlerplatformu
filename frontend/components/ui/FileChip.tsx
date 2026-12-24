@@ -1,6 +1,8 @@
 import React from 'react';
 import { FileText, FileSpreadsheet, FileIcon, X, Download } from 'lucide-react';
 import { dosyaBoyutu } from '@/lib/format-utils';
+import OverflowTooltip from './OverflowTooltip';
+import Tooltip from './Tooltip';
 
 export interface FileChipProps {
     name: string;
@@ -24,7 +26,7 @@ export const FileChip: React.FC<FileChipProps> = ({ name, size, type, onDownload
         <div className={`inline-flex items-center gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg shadow-xs hover:border-slate-300 transition-colors group ${className}`}>
             {getIcon()}
             <div className="flex flex-col min-w-0 max-w-[200px]">
-                <span className="text-sm font-medium text-slate-700 truncate" title={name}>{name}</span>
+                <OverflowTooltip content={name} className="text-sm font-medium text-slate-700">{name}</OverflowTooltip>
                 {size !== undefined && (
                     <span className="text-2xs text-slate-500">{dosyaBoyutu(size)}</span>
                 )}
@@ -33,14 +35,14 @@ export const FileChip: React.FC<FileChipProps> = ({ name, size, type, onDownload
             {(onDownload || onRemove) && (
                 <div className="flex items-center gap-1 ml-2 pl-2 border-l border-slate-100">
                     {onDownload && (
-                        <button type="button" onClick={(e) => { e.stopPropagation(); onDownload(); }} className="p-1 text-slate-400 hover:text-primary rounded hover:bg-slate-50 transition-colors" title="İndir">
+                        <Tooltip content="İndir"><button type="button" onClick={(e) => { e.stopPropagation(); onDownload(); }} className="p-1 text-slate-400 hover:text-primary rounded hover:bg-slate-50 transition-colors" aria-label="İndir">
                             <Download size={14} />
-                        </button>
+                        </button></Tooltip>
                     )}
                     {onRemove && (
-                        <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="p-1 text-slate-400 hover:text-red-500 rounded hover:bg-red-50 transition-colors" title="Sil">
+                        <Tooltip content="Sil"><button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="p-1 text-slate-400 hover:text-red-500 rounded hover:bg-red-50 transition-colors" aria-label="Sil">
                             <X size={14} />
-                        </button>
+                        </button></Tooltip>
                     )}
                 </div>
             )}

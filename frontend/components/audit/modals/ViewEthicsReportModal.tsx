@@ -319,7 +319,7 @@ export default function ViewEthicsReportModal({
     const r = (fullReport || report) as any;
  
     return (
-        <Modal
+        <Modal sabitYukseklik
             isOpen={isOpen}
             onClose={onClose}
             title="Bildirim Detayı"
@@ -427,9 +427,7 @@ export default function ViewEthicsReportModal({
                         <div className="grid grid-cols-12 gap-3 mb-3">
                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-3">
                                 <span className="text-2xs font-bold text-slate-400 block mb-1">Şikayet Konusu</span>
-                                <span className="font-bold text-slate-800 text-sm block truncate" title={r.type}>
-                                    {r.type || 'Belirtilmemiş'}
-                                </span>
+                                <OverflowTooltip content={r.type} className="font-bold text-slate-800 text-sm">{r.type || 'Belirtilmemiş'}</OverflowTooltip>
                             </div>
                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-2">
                                 <span className="text-2xs font-bold text-slate-400 block mb-1">Kaynak</span>

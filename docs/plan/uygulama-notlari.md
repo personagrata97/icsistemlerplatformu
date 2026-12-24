@@ -259,3 +259,10 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 **2. adım, renkler (24.12.2026):** Grafik renkleri `frontend/lib/grafik.ts` dosyasından gelir, ekranda grafik rengi seçilmez. Dağılımlar `DagilimListesi`, grafik ipuçları `GrafikIpucu` ile gösterilir. Elle renk 125'ten 53'e indi; kalanlar hızlı onay sayfası (G-11), İç Kontrol raporları, özgeçmiş çıktısı ve hata sayfasıdır.
 - Soruşturma raporu ortak PDF şablonundan üretilir. Bildirimde bulunan kişi rapora ve kişi rolleri listesine girmez; eski kayıtta varsa belgeye yazılmaz.
 - Ana paneldeki aylık grafikte ayın son günü sayılmıyor, bir bulgu iki ayda birden sayılabiliyordu; düzeltildi. Sonuçlanma ayı doğrulama ya da risk kabulü tarihinden alınır.
+
+## A-08 PDF motoru, ipucu, pencere boyu, modül adı (24.12.2026)
+- Ekrandan alınan bütün PDF'ler `frontend/lib/pdf-belgesi.ts` ile çizilir. Hiza kuralı: tutar sağa, uzun metin sola, ötekiler ortaya; başlık kolonuyla aynı hizada. Sığmayan tablo ikinci tabloda sürer, satır ya da kolon atılmaz. Resmî yazı ve özgeçmiş ayrı düzen kullanır. Sunucudaki pdfkit çıktıları aynı kurala henüz bağlanmadı.
+- Örneklem PDF'inde kolonları kullanıcı seçer; öneri test sonucu, seçim ölçütü, kayıt no ve tutarı öne alır, boş kolonu dışarıda bırakır.
+- Tarayıcı ipucu kalmadı, yenisi de eklenemez (`merkezilik.spec.ts`). İpucu kuralı `Tooltip.tsx` başında yazılı.
+- Pencerenin üst kenarı sabittir, açıkken küçülmez. Sekmeli ve adımlı pencerede `sabitYukseklik` verilir.
+- Modül adı logonun altında; menü kapalıyken ve telefonda sayfa başlığının üstünde. Sekme adı "Sayfa | Modül | Pharos".

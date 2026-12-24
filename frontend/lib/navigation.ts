@@ -2,7 +2,7 @@ import {
     Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Bell, BookOpen, Briefcase, Building2,
     Calendar, CalendarDays, CheckSquare, ClipboardCheck, ClipboardList, Clock, FileBarChart, FileCheck, FileSearch,
     FileSignature, FileText, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
-    ListChecks, Network, Search, Send, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
+    ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
     Trash2, UserCircle, Users, LucideIcon,
 } from 'lucide-react';
 import type { YetkiKodu } from './permission-codes';
@@ -31,6 +31,7 @@ export interface MenuOgesi extends SayfaTanimi {
 export interface MenuGrubu { ad: string; ogeler: MenuOgesi[] }
 export interface ModulTanimi {
     ad: string;
+    simge: LucideIcon;
     /** Modülün sayfalarında, ayrıca yetki belirtilmedikçe aranan yetki */
     yetki: YetkiKodu[];
     menu: MenuGrubu[];
@@ -66,6 +67,7 @@ const ekipSayfalari = (kok: string, yetkinlik: string, egitim: string, yetkiler:
 export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     audit: {
         ad: 'Teftiş',
+        simge: FileSearch,
         yetki: ['AUDIT:VIEW'],
         digerSayfalar: {
             '/audit/knowledge-base': bilgiBankasi('Mevzuat, denetim rehberleri, prosedürler ve şablonlar'),
@@ -124,6 +126,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     control: {
         ad: 'İç Kontrol',
+        simge: SlidersHorizontal,
         yetki: ['CONTROL:VIEW'],
         digerSayfalar: {
             '/control/knowledge-base': bilgiBankasi('Mevzuat, kontrol rehberleri, prosedürler ve şablonlar'),
@@ -157,6 +160,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     risk: {
         ad: 'Risk Yönetimi',
+        simge: Shield,
         yetki: ['RISK:VIEW'],
         digerSayfalar: {
             '/risk/knowledge-base': bilgiBankasi('Mevzuat, limit politikaları, yöntem belgeleri ve şablonlar'),
@@ -187,6 +191,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     sanction: {
         ad: 'MASAK Uyum',
+        simge: ScanLine,
         yetki: ['SANCTION:VIEW'],
         digerSayfalar: {
             '/sanction/logs': islemKayitlari('SANCTION:LOG_VIEW'),
@@ -220,6 +225,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     settings: {
         ad: 'Ayarlar',
+        simge: Settings,
         yetki: ['ADMIN:PARAM_EDIT'],
         digerSayfalar: { '/settings/logs': islemKayitlari('ADMIN:LOG_VIEW') },
         menu: [
@@ -242,6 +248,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
     },
     portal: {
         ad: 'Birim Portalı',
+        simge: Building2,
         yetki: ['AUDIT:UNIT_RESPOND', 'CONTROL:UNIT_RESPOND', 'RISK:UNIT_RESPOND'],
         digerSayfalar: { '/portal/[kaynak]/[id]': { ad: 'Kayıt Detayı', simge: Inbox, aciklama: 'Tespit, yanıtınız, aksiyonlar ve belgeler' } },
         menu: [{

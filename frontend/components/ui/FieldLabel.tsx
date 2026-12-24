@@ -14,7 +14,6 @@ export default function FieldLabel({ label, required, error, htmlFor, className 
     return (
         <label
             htmlFor={htmlFor}
-            title={ad}
             className={className || clsx('block text-xs font-semibold leading-5 min-h-[20px] mb-1.5', error ? 'text-red-600' : 'text-slate-700')}
         >
             {ad}

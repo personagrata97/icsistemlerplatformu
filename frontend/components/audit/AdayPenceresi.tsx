@@ -60,7 +60,7 @@ export default function AdayPenceresi({ aday, onClose, onSaved }: { aday: BulguA
     };
 
     return (
-        <Modal
+        <Modal sabitYukseklik
             isOpen onClose={onClose} title="Bulgu Adayı" altBaslik={aday.baslik} size="lg" isBusy={bekliyor}
             footer={acik
                 ? <ModalFooter onCancel={onClose} submitText={bulguSecili ? 'Bulgu Aç' : 'Kaydet'} loading={bekliyor} disabled={bulguSecili ? !denetimId || !risk : gerekce.trim().length < 20} onSubmit={kaydet} />

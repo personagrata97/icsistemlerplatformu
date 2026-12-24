@@ -1,6 +1,7 @@
 'use client';
 
 
+import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import { useMemo, useState, useEffect } from 'react';
 import { Trash2, AlertTriangle, FileText, AlertCircle, Calendar, RefreshCw, ChevronDown } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
@@ -379,7 +380,7 @@ function TrashPageContent() {
                                     <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Durum:</span><span className="text-slate-900">{selectedItem.status || '-'}</span></li>
                                     {selectedItem.riskLevel && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Risk:</span><span className="font-bold text-slate-900">{selectedItem.riskLevel}</span></li>}
                                     {selectedItem.risk && !selectedItem.riskLevel && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Risk:</span><span className="font-bold text-slate-900">{selectedItem.risk}</span></li>}
-                                    {(selectedItem.audit?.title || selectedItem.auditTitle) && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Denetim:</span><span className="max-w-[200px] truncate text-right text-slate-900" title={selectedItem.audit?.title || selectedItem.auditTitle}>{selectedItem.audit?.title || selectedItem.auditTitle}</span></li>}
+                                    {(selectedItem.audit?.title || selectedItem.auditTitle) && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Denetim:</span><OverflowTooltip content={selectedItem.audit?.title || selectedItem.auditTitle} className="max-w-[200px] text-right text-slate-900">{selectedItem.audit?.title || selectedItem.auditTitle}</OverflowTooltip></li>}
                                     {selectedItem.period && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Dönem:</span><span className="text-slate-900">{selectedItem.period}</span></li>}
                                     {selectedItem.category && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Kategori:</span><span className="text-slate-900">{selectedItem.category}</span></li>}
                                 </ul>

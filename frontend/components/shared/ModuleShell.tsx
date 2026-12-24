@@ -38,7 +38,7 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
         if (yonlen) router.replace(yonlen);
     }, [yonlen, router]);
 
-    useEffect(() => { document.title = `${baslik} | Pharos`; }, [baslik, pathname]);
+    useEffect(() => { document.title = `${baslik} | ${MODULLER[modul].ad} | Pharos`; }, [baslik, modul, pathname]);
 
     useEffect(() => {
         if (window.matchMedia('(max-width: 1023px)').matches) setDegisti(false);
@@ -50,7 +50,7 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
                 {menu.length > 0 && (
                     <>
                         <div className={`sidebar-wrapper ${degisti ? 'toggled' : ''} h-full z-40 bg-white shrink-0`}>
-                            <ModuleSidebar menu={menu} />
+                            <ModuleSidebar modul={modul} menu={menu} />
                         </div>
                         <div className="sidebar-overlay" aria-hidden="true" onClick={() => setDegisti(false)} />
                     </>
@@ -58,6 +58,7 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
                 <main className="main-content">
                     <ModuleHeader
                         title={baslik}
+                        menuKapali={degisti}
                         subtitle={kayit || sayfa?.aciklama}
                         simge={sayfa?.simge}
                         onToggleSidebar={() => setDegisti(d => !d)}

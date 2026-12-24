@@ -25,6 +25,8 @@ interface ModalProps {
     onBackgroundDismiss?: () => void;
     /** Pencere kapanmadan kaydedilebiliyorsa verilir: kaydedilmemiş değişiklik var mı? Verilmezse yazı yazılmasına bakılır. */
     kaydedilmemis?: boolean;
+    /** Sekmeli ya da adımlı pencerede verilir: içerik değişse de pencerenin boyu değişmez. */
+    sabitYukseklik?: boolean;
 }
 
 export default function Modal({
@@ -41,6 +43,7 @@ export default function Modal({
     allowBackgroundDismiss = false,
     onBackgroundDismiss,
     kaydedilmemis,
+    sabitYukseklik = false,
 }: ModalProps) {
     const modalRef = useRef<HTMLDivElement>(null);
     const kimlik = useId();
@@ -64,6 +67,23 @@ export default function Modal({
         if (alan.closest('[data-arama]')) return;
         if (alan.tagName === 'TEXTAREA' || (alan.tagName === 'INPUT' && !['checkbox', 'radio'].includes(alan.type))) yazildi.current = true;
     };
+
+    /** Pencerenin üst kenarı sabittir ve açıkken küçülmez; içeride bir şey seçince başlık ve düğmeler yer değiştirmez. */
+    const govde = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const [kutu, icerik] = [modalRef.current, govde.current];
+        if (!isOpen || sabitYukseklik || !kutu || !icerik) return;
+        let enYuksek = 0;
+        const izle = new ResizeObserver(() => {
+            if (kutu.offsetHeight <= enYuksek) return;
+            enYuksek = kutu.offsetHeight;
+            kutu.style.minHeight = `${enYuksek}px`;
+        });
+        const sifirla = () => { enYuksek = 0; kutu.style.minHeight = ''; };
+        izle.observe(kutu);
+        window.addEventListener('resize', sifirla);
+        return () => { izle.disconnect(); window.removeEventListener('resize', sifirla); };
+    }, [isOpen, sabitYukseklik]);
 
     const handleEscape = useRef<() => void>(() => { });
     handleEscape.current = () => (kapatmaSoruluyor ? setKapatmaSoruluyor(false) : handleAttemptClose());
@@ -108,12 +128,12 @@ export default function Modal({
         lg: 'max-w-2xl',
         xl: 'max-w-4xl',
         '2xl': 'max-w-6xl',
-        full: 'max-w-full m-4'
+        full: 'max-w-full'
     }[size];
 
     return createPortal(
         <div
-            className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+            className={`fixed inset-0 z-[9999] flex items-start justify-center px-2 sm:px-4 ${size === 'sm' ? 'pt-[16vh]' : 'pt-[3vh] sm:pt-[6vh]'}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby={title ? `${kimlik}-baslik` : undefined}
@@ -132,7 +152,7 @@ export default function Modal({
                 onKeyDown={odagiTut}
                 onChangeCapture={yazmayiIzle}
                 className={`
-                    relative z-10 w-full bg-white rounded-xl shadow-2xl flex flex-col max-h-[90vh] outline-none
+                    relative z-10 w-full bg-white rounded-xl shadow-2xl flex flex-col outline-none ${size === 'sm' ? 'max-h-[78vh]' : 'max-h-[94vh] sm:max-h-[88vh]'} ${sabitYukseklik ? 'h-[88vh]' : ''}
                     animate-in fade-in zoom-in-95 duration-200
                     ${sizeClasses}
                     ${className}
@@ -165,7 +185,7 @@ export default function Modal({
                 </div>
 
                 {/* Body */}
-                <div className="flex-1 overflow-y-auto p-6">
+                <div ref={govde} className="flex-1 overflow-y-auto p-4 sm:p-6 [scrollbar-gutter:stable]">
                     {children}
                 </div>
 

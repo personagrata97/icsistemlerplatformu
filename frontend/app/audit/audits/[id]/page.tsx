@@ -250,12 +250,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         }
     };
 
-    const handleExport = () => {
-        if (!auditData) return;
-        exportAuditToPdf(auditData, findings);
-        showToast('Belge indirildi.', 'success');
-    };
-
     const handleDownloadWorkpaper = async (wp: any) => {
         try {
             await auditApi.downloadWorkpaper(wp.id, wp.filename || wp.title);
@@ -375,14 +369,13 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         }
     };
 
-    // Generate PDF Report
     const handleGeneratePDF = async () => {
         if (!auditData) return;
         try {
-            exportAuditToPdf(auditData, findings);
-            showToast('PDF rapor oluşturuldu', 'success');
+            await exportAuditToPdf(auditData, findings);
+            showToast('Belge indirildi.', 'success');
         } catch (error) {
-            showToast(getUserErrorMessage(error, 'PDF oluşturulurken hata oluştu'), 'error');
+            showToast(getUserErrorMessage(error, 'Belge indirilemedi.'), 'error');
         }
     };
 
@@ -445,7 +438,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
     return (
         <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <AuditDetailHeader denetim={auditData} backUrl={backUrl} onExport={handleExport} />
+            <AuditDetailHeader denetim={auditData} backUrl={backUrl} onExport={handleGeneratePDF} />
 
             <AuditWorkflowStepper denetim={auditData} sureTalebi={akis?.sureTalebi}>
                 <DenetimIslemleri

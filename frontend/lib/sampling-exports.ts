@@ -1,11 +1,11 @@
+import { dosyaAdi } from '@/lib/dosya-indir';
 import { formatDateTime } from '@/lib/audit-utils';
 import { adet, hucre, kanaatAdi, Orneklem, sapmaBelli, secilenKayitlar, yontemBul, yuzde } from '@/lib/sampling';
 
-const dosyaAdi = (ad: string) => ad.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Örneklem';
 const denetimAdi = (o: Orneklem) => [o.audit?.auditCode, o.audit?.title].filter(Boolean).join(' - ') || '-';
 
 /** PDF ve Excel aynı bilgileri aynı adlarla gösterir. */
-function bilgiler(o: Orneklem) {
+function bilgiler(o: Orneklem): { secim: [string, string][]; sonuc: [string, string][] } {
     const yontem = yontemBul(o.method);
     return {
         secim: [
@@ -18,7 +18,7 @@ function bilgiler(o: Orneklem) {
                 ['Güven Düzeyi', yuzde(o.confidenceLevel)],
                 ['Tolere Edilebilir Sapma', yuzde(o.errorRate)],
                 ['Beklenen Sapma', yuzde(o.expectedErrorRate)],
-            ] : []),
+            ] as [string, string][] : []),
             ['Seçim Açıklaması', o.notes || '-'],
             ['Oluşturan', `${o.creatorName || 'Sistem'}, ${formatDateTime(o.created_at)}`],
         ],
@@ -35,73 +35,39 @@ function bilgiler(o: Orneklem) {
     };
 }
 
-async function pdfBaslat() {
-    const [{ jsPDF }, { default: autoTable }, tema] = await Promise.all([import('jspdf'), import('jspdf-autotable'), import('./pdf-theme')]);
-    const doc = new jsPDF({ orientation: 'landscape' });
-    await tema.registerCorporateArialFont(doc);
-    const ust = tema.getPdfContentStartY(doc);
-    const ortak = tema.getCorporateAutoTableTheme(doc);
-    const altSinir = doc.internal.pageSize.height - tema.getPdfSafeBottom(doc);
-    return { doc, autoTable, tema, ust, ortak, altSinir };
-}
-
-export async function orneklemPdf(o: Orneklem) {
-    const { doc, autoTable, tema, ust, ortak, altSinir } = await pdfBaslat();
+/** @param kolonlar Seçilen Kayıtlar tablosunda yer alacak kolonlar */
+export async function orneklemPdf(o: Orneklem, kolonlar: string[]) {
+    const { pdfBelgesi } = await import('./pdf-belgesi');
+    const b = await pdfBelgesi({ ad: 'Örnekleme Raporu', yatay: true });
     const { secim, sonuc } = bilgiler(o);
-    let y = ust;
-    const bolum = (baslik: string) => {
-        if (y > altSinir - 35) { doc.addPage(); y = ust; }
-        y = tema.drawPdfSectionHeader(doc, baslik, y);
-    };
-    const bilgiTablosu = (satirlar: string[][]) => {
-        autoTable(doc, { ...ortak, startY: y, body: satirlar, styles: { ...ortak.styles, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 65, fontStyle: 'bold' } } });
-        y = (doc as any).lastAutoTable.finalY + 10;
-    };
-
-    bolum('Örneklem Seçimi');
-    bilgiTablosu(secim);
-    bolum('Test Sonucu');
-    bilgiTablosu(sonuc);
+    b.baslik('Örneklem Seçimi');
+    b.bilgi(secim);
+    b.baslik('Test Sonucu');
+    b.bilgi(sonuc);
 
     const kayitlar = secilenKayitlar(o);
-    if (kayitlar.length > 0) {
-        const kolonlar = Object.keys(kayitlar[0]);
-        // Sayfaya sığmayan geniş veri setinde ilk kolonlar basılır; tamamı Excel çıktısındadır.
-        const basilan = kolonlar.length > 12 ? kolonlar.slice(0, 12) : kolonlar;
-        bolum(`Seçilen Kayıtlar (${adet(kayitlar.length)})`);
-        autoTable(doc, {
-            ...ortak,
-            startY: y,
-            head: [['Sıra', ...basilan]],
-            body: kayitlar.map((k, i) => [String(i + 1), ...basilan.map(b => hucre(k[b], b))]),
-            styles: { ...ortak.styles, fontSize: basilan.length > 8 ? 6.5 : 8, cellPadding: 1.8 },
-            columnStyles: { 0: { cellWidth: 11 } },
-        });
-        y = (doc as any).lastAutoTable.finalY + 6;
-        if (basilan.length < kolonlar.length) {
-            if (y > altSinir) { doc.addPage(); y = ust; }
-            doc.setFontSize(8);
-            doc.setTextColor(...tema.PDF_COLORS.textSecondary);
-            doc.text(`Veri setindeki ${kolonlar.length} kolonun ilk ${basilan.length} tanesi gösteriliyor. Tamamı Excel çıktısında.`, ortak.margin.left, y);
-        }
+    if (kayitlar.length) {
+        const anahtar = kolonlar[0];
+        const disarida = Object.keys(kayitlar[0]).filter(k => !kolonlar.includes(k));
+        b.baslik(`Seçilen Kayıtlar (${adet(kayitlar.length)})`);
+        b.tablo({ kolonlar: ['Sıra', ...kolonlar], satirlar: kayitlar.map((k, i) => [i + 1, ...kolonlar.map(ad => hucre(k[ad], ad))]), sabit: anahtar ? 2 : 1 });
+        if (disarida.length) b.paragraf(`Belgeye alınmayan kolonlar: ${disarida.join(', ')}. Bu kolonlar Excel çıktısında yer alır.`);
     }
-    tema.applyPdfTemplate(doc, 'Örnekleme Raporu');
-    doc.save(`Örnekleme Raporu - ${dosyaAdi(o.title)}.pdf`);
+    b.kaydet(`Örnekleme Raporu - ${o.title}`);
 }
 
 export async function orneklemListesiPdf(liste: Orneklem[]) {
-    const { doc, autoTable, tema, ust, ortak } = await pdfBaslat();
-    autoTable(doc, {
-        ...ortak,
-        startY: tema.drawPdfSectionHeader(doc, 'Örneklemler', ust),
-        head: [['Denetim', 'Evren', 'Yöntem', 'Kayıt', 'Örneklem', 'Durum', 'Sapma', 'Kanaat']],
-        body: liste.map(o => [
+    const { pdfBelgesi } = await import('./pdf-belgesi');
+    const b = await pdfBelgesi({ ad: 'Örneklem Listesi', yatay: true });
+    b.baslik('Örneklemler');
+    b.tablo({
+        kolonlar: ['Denetim', 'Evren', 'Yöntem', 'Kayıt', 'Örneklem', 'Durum', 'Sapma', 'Kanaat'],
+        satirlar: liste.map(o => [
             denetimAdi(o), o.title, yontemBul(o.method)?.label ?? o.method, adet(o.populationSize), adet(o.sampleSize), o.status,
-            sapmaBelli(o) ? adet(o.deviationsFound ?? 0) : '-', kanaatAdi(o.conclusions),
+            sapmaBelli(o) ? adet(o.deviationsFound ?? 0) : 'Girilmedi', kanaatAdi(o.conclusions),
         ]),
     });
-    tema.applyPdfTemplate(doc, 'Örneklem Listesi');
-    doc.save('Örneklem Listesi.pdf');
+    b.kaydet('Örneklem Listesi');
 }
 
 export async function orneklemExcel(o: Orneklem) {

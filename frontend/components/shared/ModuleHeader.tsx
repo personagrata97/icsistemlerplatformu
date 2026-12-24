@@ -18,6 +18,8 @@ export interface ModuleHeaderProps {
     /** Sayfanın menüdeki simgesi */
     simge?: LucideIcon;
     onToggleSidebar?: () => void;
+    /** Geniş ekranda menü kapalıyken modül adı üst çubukta görünür; dar ekranda hep görünür */
+    menuKapali?: boolean;
     hideSidebarToggle?: boolean;
     hideLogout?: boolean;
 }
@@ -27,6 +29,7 @@ export default function ModuleHeader({
     subtitle,
     simge: Simge = ShieldCheck,
     onToggleSidebar,
+    menuKapali = false,
     hideSidebarToggle = false,
     hideLogout = false,
 }: ModuleHeaderProps) {
@@ -66,6 +69,7 @@ export default function ModuleHeader({
                         <Simge size={22} />
                     </div>
                     <div className="min-w-0">
+                        <p className={`text-2xs font-semibold leading-none text-primary mb-0.5 ${menuKapali ? '' : 'lg:hidden'}`}>{MODULLER[modul].ad}</p>
                         <h1 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight leading-tight truncate" id="page-title">
                             {String(title || '')}
                         </h1>

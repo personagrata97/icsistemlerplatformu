@@ -71,6 +71,44 @@ export const secilenKayitlar = (o: Orneklem): Record<string, unknown>[] => {
     } catch { return []; }
 };
 
+/** Seçimde kullanılan kolonlar: tabaka ya da küme, tutar, süzgeç ve sıralama */
+const secimKolonlari = (o: Orneklem): string[] => {
+    try {
+        const p = o.secimParametreleri ? JSON.parse(o.secimParametreleri) : {};
+        return [p.grupKolonu, p.tutarKolonu, ...(p.kurallar ?? []).map((k: { column: string }) => k.column)].filter(Boolean);
+    } catch { return []; }
+};
+
+const SONUC_KOLONLARI = ['Kural Kontrol Sonucu', 'Tespit Edilen Kural İhlali', 'Eksik Veri'];
+const KOLON_ONEMI: [RegExp, number][] = [
+    [/kimlik|tckn|vkn|telefon|gsm|e-?posta|iban|adres/, 5],
+    [/^(id|no|kod)$|(sözleşme|müşteri|işlem|hareket|dosya|kayıt|fiş|belge|dekont|talep|bulgu).*(no|kodu?|numarası|id)$/, 80],
+    [/tutar|bedel|bakiye|ücret|\(tl\)/, 70],
+    [/ad soyad|ünvan|unvan|adı$/, 65],
+    [/tarih/, 55],
+    [/gecikme|vade|durum/, 50],
+    [/tür|tip|şube|birim|bölge/, 45],
+];
+
+/**
+ * Belgeye önce hangi kolonların gireceğini belirler: test sonucu, seçimde kullanılan kolonlar, kaydı tanıtan numara, tutar, ad ve tarih.
+ * Bütün kayıtlarda boş kolon hiç, bütün kayıtlarda aynı olan ve kişisel bilgi taşıyan kolon en son önerilir.
+ */
+export function onerilenKolonlar(o: Orneklem, kayitlar: Record<string, unknown>[], enCok = 9): string[] {
+    const secimde = new Set(secimKolonlari(o));
+    const puan = (ad: string) => {
+        const degerler = new Set(kayitlar.map(k => (bosMu(k[ad]) ? '' : String(k[ad]))));
+        if (degerler.size === 1 && degerler.has('')) return 0;
+        if (SONUC_KOLONLARI.includes(ad)) return 100;
+        if (secimde.has(ad)) return 90;
+        const temel = KOLON_ONEMI.find(([desen]) => desen.test(ad.toLocaleLowerCase('tr-TR')))?.[1] ?? 20;
+        return kayitlar.length > 3 && degerler.size === 1 ? Math.min(temel, 10) : temel;
+    };
+    const adlar = kayitlar.length ? Object.keys(kayitlar[0]) : [];
+    const secilen = new Set(adlar.map((ad, i) => ({ ad, i, p: puan(ad) })).filter(k => k.p > 5).sort((a, b) => b.p - a.p || a.i - b.i).slice(0, enCok).map(k => k.ad));
+    return adlar.filter(ad => secilen.has(ad));
+}
+
 const bosMu = (d: unknown) => d === null || d === undefined || d === '';
 export const adet = (d: unknown) => (bosMu(d) ? '-' : Number(d).toLocaleString('tr-TR'));
 export const yuzde = (d: unknown) => (bosMu(d) ? '-' : `%${Number(d).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`);

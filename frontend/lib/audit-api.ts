@@ -6,11 +6,8 @@ import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 import type { IslemKaydi } from './logs-api';
 import type { AdayAnahtari, AdayListesi } from './bulgu-adayi';
 // import { toast } from '@/components/Toast'; // Moved to components
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import {
     exportRecordsToExcel,
-    sanitizeTurkishFileName,
 } from './export-utils';
 import { istek, UZUN_ISLEM } from './http';
 import { parseApiError } from './error-utils';
@@ -1788,54 +1785,6 @@ export const auditApi = {
     // EXPORT UTILS
     exportToExcel: (data: any[], fileName: string, sheetName?: string) => {
         exportRecordsToExcel(data, fileName, sheetName);
-    },
-
-    exportToPDF: async (data: any[], title: string, departmentName?: string) => {
-        const pdfTheme = require('./pdf-theme');
-        const doc = new jsPDF('p', 'pt', 'a4');
-        await pdfTheme.registerCorporateArialFont(doc);
-        const font = pdfTheme.getPdfFontFamily();
-        let y = pdfTheme.PDF_CONTENT_START_Y as number;
-        const reportTitle = title;
-        const C = pdfTheme.PDF_COLORS;
-
-        y = pdfTheme.drawPdfSectionHeader(doc, title, y);
-
-        if (data.length > 0) {
-            if (data.length > 1) {
-                const headers = Object.keys(data[0]);
-                const rows = data.map((obj: any) => Object.values(obj));
-
-                (autoTable as any)(doc, {
-                    head: [headers],
-                    body: rows as any,
-                    startY: y,
-                    headStyles: { fillColor: C.primary, textColor: C.white, fontStyle: 'bold', font, fontSize: 10 },
-                    styles: { fontSize: 9.5, font, lineColor: C.border, lineWidth: 0.3 },
-                    alternateRowStyles: { fillColor: C.bgLight },
-                });
-            } else {
-                const audit = data[0];
-                doc.setFontSize(10);
-                doc.setTextColor(C.text[0], C.text[1], C.text[2]);
-
-                Object.entries(audit).forEach(([key, value]) => {
-                    if (typeof value !== 'object' && value !== null) {
-                        doc.setFont(font, 'bold');
-                        doc.setFontSize(10);
-                        doc.setTextColor(C.textSecondary[0], C.textSecondary[1], C.textSecondary[2]);
-                        doc.text(`${key}:`, 36, y);
-                        doc.setFont(font, 'normal');
-                        doc.setTextColor(C.text[0], C.text[1], C.text[2]);
-                        doc.text(String(value), 110, y, { maxWidth: doc.internal.pageSize.getWidth() - 150, align: 'justify' });
-                        y += 16;
-                    }
-                });
-            }
-        }
-
-        pdfTheme.applyPdfTemplate(doc, reportTitle, false, departmentName);
-        doc.save(`${sanitizeTurkishFileName(title, 'Rapor')}.pdf`);
     },
 
     // TRASH

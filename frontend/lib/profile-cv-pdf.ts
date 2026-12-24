@@ -1,3 +1,4 @@
+import { dosyaAdi, dosyaIndir } from './dosya-indir';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ORG } from './org-config';
@@ -134,7 +135,7 @@ export async function exportPersonalCvPdf(workspace: ProfileWorkspaceData): Prom
 
     // CPE Özet Kutusu
     leftY += 1.5;
-    drawLeftHeading(`EĞİTİM & ${workspace.trainingSummary.year} CPE`);
+    drawLeftHeading(`${workspace.trainingSummary.year} EĞİTİM SAATİ`);
     doc.setFillColor(255, 255, 255);
     doc.setDrawColor(...PDF_COLORS.border);
     doc.roundedRect(leftInnerX, leftY, leftInnerW, 12, 1.5, 1.5, 'FD');
@@ -289,14 +290,14 @@ export async function exportPersonalCvPdf(workspace: ProfileWorkspaceData): Prom
 
     // 4. Mesleki Eğitimler
     if (workspace.trainingSummary.trainings.length > 0) {
-        drawRightSectionTitle(`EĞİTİMLER (${workspace.trainingSummary.year} CPE)`);
+        drawRightSectionTitle(`EĞİTİMLER (${workspace.trainingSummary.year})`);
         autoTable(doc, {
             startY: y,
             margin: { left: rightX, right: margin },
             styles: { font: fontFamily, fontSize: 7.8, cellPadding: 2, textColor: [30, 41, 59] },
             headStyles: { fillColor: PDF_COLORS.primary, textColor: 255, fontStyle: 'bold', fontSize: 7.8 },
             head: [['Eğitim Adı', 'Kurum', 'Tarih', 'Saat', 'Durum']],
-            body: workspace.trainingSummary.trainings.slice(0, 15).map((t: any) => [
+            body: workspace.trainingSummary.trainings.map((t: any) => [
                 t.name || '-',
                 t.provider || '-',
                 formatDate(t.startDate),
@@ -320,6 +321,5 @@ export async function exportPersonalCvPdf(workspace: ProfileWorkspaceData): Prom
         doc.text(`Sayfa ${i} / ${totalPages}`, pageW - margin, pageH - 8.5, { align: 'right' });
     }
 
-    const safeName = (p.displayName || 'Personel').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim() || 'Personel';
-    doc.save(`${safeName} - Özgeçmiş (${new Date().getFullYear()}).pdf`);
+    dosyaIndir(doc.output('blob'), `${dosyaAdi(`${p.displayName || 'Personel'} - Özgeçmiş (${new Date().getFullYear()})`)}.pdf`);
 }

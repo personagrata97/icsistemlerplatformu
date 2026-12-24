@@ -145,7 +145,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, denetim, 
     };
 
     return (
-        <Modal
+        <Modal sabitYukseklik
             isOpen={isOpen} onClose={onClose} size="lg" isBusy={!!bekleyen}
             title={duzenleme ? 'Denetimi Düzenle' : 'Yeni Denetim'}
             altBaslik={duzenleme ? [denetim.auditCode, denetim.title].filter(Boolean).join(' · ') : undefined}

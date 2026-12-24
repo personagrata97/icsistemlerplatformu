@@ -17,7 +17,8 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 import {
     adet, hucre, kanaatAdi, KANAATLER, Orneklem, ORNEKLEME_ACIK_DURUMLAR, sapmaBelli, secilenKayitlar, secimKaynagi, yontemBul, yuzde,
 } from '@/lib/sampling';
-import { orneklemExcel, orneklemPdf } from '@/lib/sampling-exports';
+import { orneklemExcel } from '@/lib/sampling-exports';
+import OrneklemPdfPenceresi from './OrneklemPdfPenceresi';
 
 const SONUC = { AYKIRI: { renk: 'danger', ad: 'Aykırı' }, UYGUN: { renk: 'success', ad: 'Uygun' }, 'VERİ EKSİK': { renk: 'warning', ad: 'Veri eksik' } } as const;
 
@@ -29,6 +30,7 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
     const [orneklem, setOrneklem] = useState<Orneklem | null>(null);
     const [form, setForm] = useState({ sapma: '', kanaat: '', degerlendirme: '' });
     const [islem, setIslem] = useState('');
+    const [pdfAcik, setPdfAcik] = useState(false);
     const dogrulamaDosyasi = useRef<HTMLInputElement>(null);
 
     const doldur = (o: Orneklem) => {
@@ -99,10 +101,12 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
     const ustSinirAsildi = o?.upperDeviationRate != null && o.errorRate != null && Number(o.upperDeviationRate) > Number(o.errorRate);
 
     return (
+        <>
         <Modal
             isOpen={Boolean(id)}
             onClose={onClose}
-            title={o?.title ?? 'Örneklem'}
+            title="Örneklem Detayı"
+            altBaslik={o?.title}
             size="2xl"
             footer={
                 <ModalFooter onCancel={onClose} cancelText="Kapat">
@@ -119,7 +123,7 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
                         </>
                     )}
                     <Button variant="secondary" leftIcon={<FileSpreadsheet size={16} />} disabled={!o} isLoading={islem === 'excel'} onClick={() => calistir('excel', 'Excel oluşturulamadı.', () => orneklemExcel(o as Orneklem))}>Excel İndir</Button>
-                    <Button variant="secondary" leftIcon={<FileText size={16} />} disabled={!o} isLoading={islem === 'pdf'} onClick={() => calistir('pdf', 'PDF oluşturulamadı.', () => orneklemPdf(o as Orneklem))}>PDF İndir</Button>
+                    <Button variant="secondary" leftIcon={<FileText size={16} />} disabled={!o} onClick={() => setPdfAcik(true)}>PDF İndir</Button>
                 </ModalFooter>
             }
         >
@@ -195,5 +199,7 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
                 </div>
             )}
         </Modal>
+        {o && pdfAcik && <OrneklemPdfPenceresi orneklem={o} onClose={() => setPdfAcik(false)} />}
+        </>
     );
 }

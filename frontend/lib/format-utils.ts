@@ -103,3 +103,6 @@ export function dosyaBoyutu(bayt?: number | string | null): string {
     if (b < 1024 * 1024) return `${Math.ceil(b / 1024)} KB`;
     return `${(b / 1024 / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB`;
 }
+
+/** Tutar, para biriminin simgesiyle: ₺1.234,56 */
+export const formatMoney = (tutar: number, paraBirimi = 'TRY') => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: paraBirimi }).format(tutar);

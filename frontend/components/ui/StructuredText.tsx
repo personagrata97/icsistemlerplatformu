@@ -58,7 +58,6 @@ function renderInlineText(text: string): React.ReactNode {
         parts.push(
             <span
                 key={`${match.index}-${formatted.display}`}
-                title={formatted.raw}
                 className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-2xs font-semibold tabular-nums"
             >
                 {formatted.display}
@@ -178,14 +177,12 @@ function renderViolationOrGenericItem(item: ParsedNumberedItem) {
                         {item.index}
                     </span>
                     <span
-                        title={formattedRef.raw}
                         className="bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-2xs px-2 py-0.5 rounded tabular-nums"
                     >
                         {formattedRef.display}
                     </span>
                     {concisePeriod && (
                         <span
-                            title={periodRaw}
                             className="bg-blue-50/70 text-blue-700 border border-blue-200/70 text-2xs font-medium px-2 py-0.5 rounded"
                         >
                             {concisePeriod}

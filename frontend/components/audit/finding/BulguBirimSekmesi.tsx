@@ -14,7 +14,8 @@ import StructuredText from '@/components/ui/StructuredText';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { auditApi, type BirimMesaji, type ExtensionRequest, type Finding } from '@/lib/audit-api';
-import { exportMutabakatFormuPDF, formatDate, formatDateTime } from '@/lib/audit-utils';
+import { formatDate, formatDateTime } from '@/lib/audit-utils';
+import { mutabakatFormuPdf } from '@/lib/pdf-export';
 import { AKSIYON_DURUMU } from '@/lib/aksiyon';
 import { ITIRAZ_DURUMU, SONUCLANMIS } from '@/lib/finding-status';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -91,7 +92,7 @@ export default function BulguBirimSekmesi({ bulgu, denetim, onDegisti }: Props) 
             <SectionCard
                 title="Birim Yanıtı" icon={<MessageSquare />}
                 actions={
-                    <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => exportMutabakatFormuPDF(bulgu, denetim)}>Mutabakat Formu</Button>
+                    <Button variant="secondary" size="sm" leftIcon={<Download size={14} />} onClick={() => mutabakatFormuPdf(bulgu, denetim).catch(e => showToast(getUserErrorMessage(e, 'Form indirilemedi.'), 'error'))}>Mutabakat Formu</Button>
                 }
             >
                 {bulgu.departmentResponse || bulgu.isAgreed != null ? (

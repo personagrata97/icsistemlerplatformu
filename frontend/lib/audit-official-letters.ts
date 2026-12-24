@@ -1,3 +1,4 @@
+import { dosyaAdi, dosyaIndir } from './dosya-indir';
 import { ORG } from './org-config';
 import { formatDate } from './format-utils';
 import { getAuditCode } from './audit-utils';
@@ -342,5 +343,5 @@ export async function yaziPdfIndir({ type, subject, content, tarih }: { type: st
             yaz(p.metin, { kalin: i === 0 || i === parcalar.length - 1 });
         }
     });
-    doc.save(`${getAuditCode(audit, 'Denetim')} - ${belgeAdi}`.replace(/[\\/:*?"<>|]/g, '-').slice(0, 120).trim() + '.pdf');
+    dosyaIndir(doc.output('blob'), `${dosyaAdi(`${getAuditCode(audit, 'Denetim')} - ${belgeAdi}`)}.pdf`);
 }

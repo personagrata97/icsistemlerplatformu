@@ -322,7 +322,7 @@ function ControlExecutiveDashboardContent() {
                                             { key: 'period', header: 'Dönem', width: '110px' },
                                             { key: 'status', header: 'Durum', width: '150px', render: (item: any) => <StatusBadge value={item.verificationResult === 'BEKLEMEDE' || !item.verificationResult ? 'Doğrulama Bekliyor' : item.verificationResult} type="status" /> },
                                         ]}
-                                        data={yAssessments.slice(0, 10)}
+                                        data={yAssessments}
                                         rowKey="id"
                                         paginated
                                         itemsPerPage={10}

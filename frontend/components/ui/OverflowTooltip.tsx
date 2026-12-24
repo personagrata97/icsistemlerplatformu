@@ -44,7 +44,7 @@ export default function OverflowTooltip({ content, children, className = '' }: O
             <div
                 ref={textRef}
                 onMouseEnter={checkTruncation}
-                className={`truncate w-full block ${className}`}
+                className={`${className.includes('line-clamp') ? '' : 'truncate block'} w-full ${className}`}
             >
                 {children}
             </div>

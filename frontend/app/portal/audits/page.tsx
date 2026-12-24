@@ -15,6 +15,7 @@ import { Download, ArrowRight } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { formatDate, getAuditCode } from '@/lib/audit-utils';
 import { auditApi, Audit } from '@/lib/audit-api';
+import { denetimOzetiPdf } from '@/lib/pdf-export';
 import { useAuth } from '@/context/AuthContext';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { DENETIM, DENETIM_ETKIN } from '@/lib/denetim-durumu';
@@ -67,27 +68,14 @@ function UnitAuditsPageContent() {
         yenile: () => loadAudits(false),
     });
 
-    const handleDownloadSummaryPdf = (audit: any) => {
-        const code = getAuditCode(audit, 'DEN');
-        const notifiedFindings = Array.isArray(audit.findings) ? audit.findings : [];
-        const rows = notifiedFindings.length > 0
-            ? notifiedFindings.map((f: any) => ({
-                'Bulgu Kodu': f.code || '-',
-                'Bulgu Başlığı': f.title || '-',
-                'Durum': f.status || '-',
-                'Vade Tarihi': f.dueDate ? formatDate(f.dueDate) : '-'
-            }))
-            : [{
-                'Denetim No': code,
-                'Denetim Adı': audit.title || '-',
-                'Birim': audit.department || user?.department || '-',
-                'Dönem': audit.period || '-',
-                'Durum': audit.status || '-',
-                'Tebliğ Edilen Bulgu': '0 Bulgu'
-            }];
-
-        auditApi.exportToPDF(rows, `${code} - ${audit.title || 'Denetim Özeti'}`);
-        showToast(`${code} denetim özeti PDF olarak indirildi.`, 'success');
+    const handleDownloadSummaryPdf = async (audit: any) => {
+        const code = getAuditCode(audit, 'Denetim');
+        try {
+            await denetimOzetiPdf(audit, code, Array.isArray(audit.findings) ? audit.findings : [], user?.department ?? undefined);
+            showToast('Denetim özeti indirildi.', 'success');
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Denetim özeti indirilemedi.'), 'error');
+        }
     };
 
     if (loading) {

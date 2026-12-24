@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Shield, FileText, ScanLine, ArrowRight, Settings, LogOut, Sliders, LucideIcon } from 'lucide-react';
+import { ArrowRight, LogOut } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import Button from '@/components/ui/Button';
 import Tooltip from '@/components/ui/Tooltip';
@@ -11,25 +11,25 @@ import { gorunenMenu, ModulKodu, MODULLER } from '@/lib/navigation';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import Logo from '@/components/ui/Logo';
 
-const KARTLAR: { modul: ModulKodu; aciklama: string; simge: LucideIcon; renk: { cerceve: string; simge: string; yazi: string } }[] = [
+const KARTLAR: { modul: ModulKodu; aciklama: string; renk: { cerceve: string; simge: string; yazi: string } }[] = [
     {
-        modul: 'audit', aciklama: TERMS.auditModuleDescription, simge: FileText,
+        modul: 'audit', aciklama: TERMS.auditModuleDescription,
         renk: { cerceve: 'hover:border-[#009c45]', simge: 'bg-[#009c45]/10 text-[#009c45] group-hover:bg-[#009c45]', yazi: 'text-[#009c45]' },
     },
     {
-        modul: 'control', aciklama: TERMS.controlModuleDescription, simge: Sliders,
+        modul: 'control', aciklama: TERMS.controlModuleDescription,
         renk: { cerceve: 'hover:border-blue-600', simge: 'bg-blue-50 text-blue-600 group-hover:bg-blue-600', yazi: 'text-blue-600' },
     },
     {
-        modul: 'risk', aciklama: TERMS.riskModuleDescription, simge: Shield,
+        modul: 'risk', aciklama: TERMS.riskModuleDescription,
         renk: { cerceve: 'hover:border-red-600', simge: 'bg-red-50 text-red-600 group-hover:bg-red-600', yazi: 'text-red-600' },
     },
     {
-        modul: 'sanction', aciklama: TERMS.sanctionModuleDescription, simge: ScanLine,
+        modul: 'sanction', aciklama: TERMS.sanctionModuleDescription,
         renk: { cerceve: 'hover:border-blue-700', simge: 'bg-blue-50 text-blue-700 group-hover:bg-blue-700', yazi: 'text-blue-700' },
     },
     {
-        modul: 'settings', aciklama: TERMS.adminModuleDescription, simge: Settings,
+        modul: 'settings', aciklama: TERMS.adminModuleDescription,
         renk: { cerceve: 'hover:border-slate-600', simge: 'bg-slate-100 text-slate-600 group-hover:bg-slate-600', yazi: 'text-slate-600' },
     },
 ];
@@ -46,7 +46,7 @@ export default function Home() {
     }
 
     const kartlar = KARTLAR
-        .map(k => ({ ...k, adres: gorunenMenu(k.modul, yetkili)[0]?.ogeler[0].href }))
+        .map(k => ({ ...k, simge: MODULLER[k.modul].simge, adres: gorunenMenu(k.modul, yetkili)[0]?.ogeler[0].href }))
         .filter(k => k.adres);
 
     const handleLogout = () => {

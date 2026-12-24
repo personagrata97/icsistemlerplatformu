@@ -38,7 +38,7 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
             render: (finding: Finding) => (
                 <div className="flex flex-col items-start text-left w-full min-w-0">
                     <div className="cell-title w-full min-w-0">
-                        <span className="line-clamp-2" title={finding.title}>{finding.title}</span>
+                        <OverflowTooltip content={finding.title} className="line-clamp-2">{finding.title}</OverflowTooltip>
                     </div>
                     <div className="text-xs text-slate-500 flex items-center gap-2 mt-1 justify-start w-full min-w-0">
                         <OverflowTooltip content={finding.audit?.title || ''} className="min-w-0">

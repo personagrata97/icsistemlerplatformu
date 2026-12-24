@@ -245,7 +245,7 @@ const TreeNode = ({ node, units, level, canManage, onEdit, onDelete, onViewRCM, 
                 <div className="w-5 flex justify-center">
                     {(hasChildren || hasUnits) ? (
                         <button
-                            title={isOpen ? "Daralt" : "Genişlet"}
+                            aria-label={isOpen ? 'Daralt' : 'Genişlet'}
                             onClick={(e) => { e.stopPropagation(); setIsOpen(!isOpen); }}
                             className="p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 rounded transition-colors"
                         >
@@ -1324,7 +1324,7 @@ function AuditUniversePageContent() {
             />
 
             {/* Ekleme/Düzenleme Modalı */}
-            <Modal
+            <Modal sabitYukseklik
                 isOpen={showAddModal}
                 onClose={handleCloseModal}
                 title={editingUnit ? 'Birimi Düzenle' : 'Yeni Birim'}

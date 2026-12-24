@@ -31,7 +31,7 @@ export default function FindingDetailModal({ isOpen, onClose, finding, onDegisti
     if (!isOpen || !finding) return null;
 
     return (
-        <Modal
+        <Modal sabitYukseklik
             isOpen={isOpen}
             onClose={onClose}
             title="Bulgu Detayı"

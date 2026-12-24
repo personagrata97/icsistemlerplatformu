@@ -1,17 +1,5 @@
 import { DENETIM } from './denetim-durumu';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { formatDate } from './audit-utils';
-import {
-    PDF_COLORS,
-    applyPdfTemplate,
-    drawPdfSectionHeader,
-    drawPdfCoverPage,
-    PDF_CONTENT_START_Y,
-    PDF_SAFE_BOTTOM,
-    sanitizePdfText,
-    registerCorporateArialFont,
-} from './pdf-theme';
+import { formatDate } from './format-utils';
 
 /** Denetim sayfasından indirilen belge, denetimin aşamasına göre değişir. */
 export const denetimBelgesiAdi = (durum: string): string => {
@@ -19,335 +7,65 @@ export const denetimBelgesiAdi = (durum: string): string => {
     return durum === DENETIM.SAHADA || durum === DENETIM.INCELEMEDE ? 'Denetim Çalışma Planı' : 'Denetim Raporu';
 };
 
-export const exportAuditToPdf = async (auditData: any, findings: any[]) => {
-    try {
-        const doc = new jsPDF('p', 'pt', 'a4');
-        const font = await registerCorporateArialFont(doc);
-        const H = doc.internal.pageSize.getHeight();
-        const marginX = 36;
+const bulguSatirlari = (bulgular: any[]) => ({
+    kolonlar: ['Bulgu No', 'Bulgu', 'Risk Düzeyi', 'Durum', 'Termin'],
+    satirlar: bulgular.map(f => [f.findingCode || f.code, f.title, f.riskLevel || f.risk, f.status, formatDate(f.dueDate)]),
+    bos: 'Bu denetimde bulgu yok.',
+});
 
-        const reportTitle = denetimBelgesiAdi(auditData.status);
+export async function exportAuditToPdf(denetim: any, bulgular: any[]) {
+    const ad = denetimBelgesiAdi(denetim.status);
+    const { pdfBelgesi } = await import('./pdf-belgesi');
+    const b = await pdfBelgesi({
+        ad,
+        kapak: {
+            baslik: ad, altBaslik: denetim.title, no: denetim.auditCode,
+            bilgiler: [['Denetim No', denetim.auditCode || '-'], ['Birim', denetim.department || denetim.unit?.name || '-'], ['Durum', denetim.status || '-'], ['Belge Tarihi', formatDate(new Date())]],
+        },
+    });
+    b.baslik('Amaç ve Kapsam');
+    b.bilgi([['Amaç', denetim.objective], ['Kapsam', denetim.scope], ['Yöntem', denetim.methodology], ['Dayanak', denetim.criteria]]);
+    b.baslik('Bulgular');
+    b.tablo(bulguSatirlari(bulgular ?? []));
+    b.kaydet(`${denetim.auditCode || 'Denetim'} - ${ad}`);
+}
 
-        // === PAGE 1: COVER (MERKEZİ SADE KURUMSAL KAPAK) ===
-        drawPdfCoverPage(doc, {
-            reportTitle,
-            subtitle: auditData.title || '-',
-            reportCode: auditData.auditCode || null,
-            metaItems: [
-                ['Denetim Kodu', auditData.auditCode || '-'],
-                ['Birim / Kapsam', auditData.department || auditData.unit?.name || '-'],
-                ['Durum', auditData.status || '-'],
-                ['Rapor Tarihi', formatDate(auditData.createdAt || new Date().toISOString())],
-            ],
-        });
+/** Denetlenen birimin indirdiği özet; birime iletilmiş bulguları içerir. */
+export async function denetimOzetiPdf(denetim: any, no: string, bulgular: any[], birim?: string) {
+    const { pdfBelgesi } = await import('./pdf-belgesi');
+    const b = await pdfBelgesi({ ad: 'Denetim Özeti' });
+    b.baslik('Denetim');
+    b.bilgi([['Denetim No', no], ['Denetim', denetim.title], ['Birim', denetim.department || birim], ['İncelenen Dönem', denetim.period], ['Durum', denetim.status]]);
+    b.baslik('Birime İletilen Bulgular');
+    b.tablo({ ...bulguSatirlari(bulgular), bos: 'Birime iletilen bulgu yok.' });
+    b.kaydet(`${no} - Denetim Özeti`);
+}
 
-        let y = PDF_CONTENT_START_Y;
+export async function mutabakatFormuPdf(bulgu: any, denetim?: any) {
+    const no = bulgu.code || bulgu.findingCode || 'Bulgu';
+    const ad = 'Bulgu Mutabakat ve Aksiyon Formu';
+    const { pdfBelgesi } = await import('./pdf-belgesi');
+    const b = await pdfBelgesi({ ad });
+    b.baslik('Bulgu');
+    b.bilgi([
+        ['Bulgu No', no], ['Bulgu', bulgu.title], ['Denetim', denetim && [denetim.auditCode, denetim.title].filter(Boolean).join(' - ')],
+        ['Birim', bulgu.department || bulgu.assignedTo], ['Risk Düzeyi', bulgu.risk], ['Durum', bulgu.status], ['Termin', formatDate(bulgu.dueDate)],
+    ]);
+    b.baslik('Açıklama ve Birim Yanıtı');
+    b.bilgi([['Bulgu Açıklaması', bulgu.description], ['Birim Yanıtı', bulgu.departmentResponse || bulgu.actionPlan || 'Birim henüz yanıt vermedi.'], ['Müfettiş Değerlendirmesi', bulgu.rejectionNote]]);
+    b.kaydet(`${no} - ${ad}`);
+}
 
-        // === PAGE 2: DENETİM DETAYLARI (Arial 10pt Çerçeveli Tablo) ===
-        doc.addPage();
-        y = PDF_CONTENT_START_Y;
-        y = drawPdfSectionHeader(doc, '1. DENETİM KAPSAM VE METODOLOJİ BİLGİLERİ', y);
-
-        autoTable(doc, {
-            startY: y,
-            margin: { left: marginX, right: marginX },
-            head: [[sanitizePdfText('Alan'), sanitizePdfText('Detay / Açıklama')]],
-            body: [
-                [sanitizePdfText('Denetim Amacı'), sanitizePdfText(auditData.objective || 'Belirtilmemiş')],
-                [sanitizePdfText('Denetim Kapsamı'), sanitizePdfText(auditData.scope || 'Belirtilmemiş')],
-                [sanitizePdfText('Uygulanan Metodoloji'), sanitizePdfText(auditData.methodology || 'Belirtilmemiş')],
-                [sanitizePdfText('Dayanak / Kriterler'), sanitizePdfText(auditData.criteria || 'Belirtilmemiş')],
-            ],
-            theme: 'grid',
-            headStyles: {
-                font,
-                fillColor: PDF_COLORS.primary,
-                textColor: PDF_COLORS.white,
-                fontStyle: 'bold',
-                fontSize: 10,
-            },
-            styles: {
-                font,
-                fontSize: 10,
-                cellPadding: 7,
-                lineColor: PDF_COLORS.border,
-                lineWidth: 0.5,
-                textColor: PDF_COLORS.text,
-            },
-            columnStyles: {
-                0: { fontStyle: 'bold', cellWidth: 140, fillColor: PDF_COLORS.bgLight, textColor: PDF_COLORS.textSecondary },
-            },
-        });
-
-        y = (doc as any).lastAutoTable.finalY + 24;
-
-        // === FINDINGS SECTION (Arial 10pt Çerçeveli Tablo) ===
-        if (findings && findings.length > 0) {
-            if (y > H - PDF_SAFE_BOTTOM - 90) {
-                doc.addPage();
-                y = PDF_CONTENT_START_Y;
-            }
-            y = drawPdfSectionHeader(doc, `2. TESPİT VE BULGULAR ÖZETİ (${findings.length} Adet)`, y);
-
-            autoTable(doc, {
-                startY: y,
-                margin: { left: marginX, right: marginX, bottom: PDF_SAFE_BOTTOM },
-                head: [[
-                    sanitizePdfText('Kod'),
-                    sanitizePdfText('Bulgu Başlığı'),
-                    sanitizePdfText('Risk'),
-                    sanitizePdfText('Durum'),
-                    sanitizePdfText('Tarih')
-                ]],
-                body: findings.map(f => [
-                    sanitizePdfText(f.findingCode || f.code || '-'),
-                    sanitizePdfText(f.title || '-'),
-                    sanitizePdfText(f.riskLevel || f.risk || '-'),
-                    sanitizePdfText(f.status || '-'),
-                    sanitizePdfText(formatDate(f.createdAt))
-                ]),
-                theme: 'grid',
-                headStyles: {
-                    font,
-                    fillColor: PDF_COLORS.primary,
-                    textColor: PDF_COLORS.white,
-                    fontStyle: 'bold',
-                    fontSize: 10,
-                },
-                styles: {
-                    font,
-                    fontSize: 10,
-                    cellPadding: 6,
-                    lineColor: PDF_COLORS.border,
-                    lineWidth: 0.5,
-                    textColor: PDF_COLORS.text,
-                },
-                columnStyles: {
-                    0: { fontStyle: 'bold', cellWidth: 75 },
-                    2: { cellWidth: 65 },
-                    3: { cellWidth: 85 },
-                    4: { cellWidth: 70 },
-                },
-                alternateRowStyles: { fillColor: PDF_COLORS.bgLight },
-            });
-        } else {
-            y += 15;
-            doc.setFont(font, 'normal');
-            doc.setFontSize(10);
-            doc.setTextColor(...PDF_COLORS.textMuted);
-            doc.text(sanitizePdfText('Bu denetimde bulgu yok.'), marginX, y);
-        }
-
-        // Tüm sayfalara kurumsal dış çerçeve + header + footer uygula (1. sayfa kapak)
-        applyPdfTemplate(doc, reportTitle, true);
-
-        doc.save(`${auditData.auditCode || 'Denetim'} - ${reportTitle}.pdf`);
-        return true;
-    } catch (error) {
-        console.error('PDF oluşturma hatası:', error);
-        return false;
-    }
-};
-
-export const exportFindingToPdf = async (finding: any) => {
-    try {
-        const doc = new jsPDF('p', 'pt', 'a4');
-        const font = await registerCorporateArialFont(doc);
-        const marginX = 36;
-        const reportTitle = 'Bulgu Detay Raporu';
-        let y = PDF_CONTENT_START_Y;
-
-        // Section header
-        y = drawPdfSectionHeader(doc, '1. BULGU KÜNYE BİLGİLERİ', y);
-
-        // Info table (Arial 10pt, Framed Grid)
-        autoTable(doc, {
-            startY: y,
-            margin: { left: marginX, right: marginX },
-            head: [[sanitizePdfText('Alan'), sanitizePdfText('Değer')]],
-            body: [
-                [sanitizePdfText('Bulgu Kodu'), sanitizePdfText(finding.findingCode || finding.code || '-')],
-                [sanitizePdfText('Bulgu Başlığı'), sanitizePdfText(finding.title || '-')],
-                [sanitizePdfText('İlgili Denetim'), sanitizePdfText(finding.auditName || finding.auditTitle || '-')],
-                [sanitizePdfText('Risk Seviyesi'), sanitizePdfText(finding.riskLevel || finding.risk || '-')],
-                [sanitizePdfText('Durum'), sanitizePdfText(finding.status || '-')],
-                [sanitizePdfText('Sorumlu Birim'), sanitizePdfText(finding.department || finding.unitName || '-')],
-                [sanitizePdfText('Dayanak / Kriter'), sanitizePdfText(finding.criteria || '-')],
-                [sanitizePdfText('Oluşturulma Tarihi'), sanitizePdfText(formatDate(finding.createdAt))],
-                [sanitizePdfText('Kapatılma Tarihi'), sanitizePdfText(finding.closedAt ? formatDate(finding.closedAt) : '-')],
-            ],
-            theme: 'grid',
-            headStyles: {
-                font,
-                fillColor: PDF_COLORS.primary,
-                textColor: PDF_COLORS.white,
-                fontStyle: 'bold',
-                fontSize: 10,
-            },
-            styles: {
-                font,
-                fontSize: 10,
-                cellPadding: 6,
-                lineColor: PDF_COLORS.border,
-                lineWidth: 0.5,
-                textColor: PDF_COLORS.text,
-            },
-            columnStyles: {
-                0: { fontStyle: 'bold', cellWidth: 140, fillColor: PDF_COLORS.bgLight, textColor: PDF_COLORS.textSecondary },
-            },
-        });
-
-        y = (doc as any).lastAutoTable.finalY + 22;
-
-        // Description & Recommendation Table (Framed Arial 10pt)
-        if (y > doc.internal.pageSize.getHeight() - PDF_SAFE_BOTTOM - 100) {
-            doc.addPage();
-            y = PDF_CONTENT_START_Y;
-        }
-        y = drawPdfSectionHeader(doc, '2. TESPİT, KÖK NEDEN VE ÖNERİ DETAYLARI', y);
-
-        const detailRows: string[][] = [
-            [sanitizePdfText('Mevcut Durum / Tespit'), sanitizePdfText(finding.description || 'Açıklama belirtilmemiş.')],
-        ];
-        if (finding.rootCause) {
-            detailRows.push([sanitizePdfText('Kök Neden Analizi'), sanitizePdfText(finding.rootCause)]);
-        }
-        if (finding.effect) {
-            detailRows.push([sanitizePdfText('Etki'), sanitizePdfText(finding.effect)]);
-        }
-        if (finding.recommendation) {
-            detailRows.push([sanitizePdfText('Müfettiş Önerisi'), sanitizePdfText(finding.recommendation)]);
-        }
-        if (finding.actionPlan) {
-            detailRows.push([sanitizePdfText('Aksiyon Planı'), sanitizePdfText(finding.actionPlan)]);
-        }
-
-        autoTable(doc, {
-            startY: y,
-            margin: { left: marginX, right: marginX, bottom: PDF_SAFE_BOTTOM },
-            head: [[sanitizePdfText('Bölüm'), sanitizePdfText('Açıklama')]],
-            body: detailRows,
-            theme: 'grid',
-            headStyles: {
-                font,
-                fillColor: PDF_COLORS.primary,
-                textColor: PDF_COLORS.white,
-                fontStyle: 'bold',
-                fontSize: 10,
-            },
-            styles: {
-                font,
-                fontSize: 10,
-                cellPadding: 7,
-                lineColor: PDF_COLORS.border,
-                lineWidth: 0.5,
-                textColor: PDF_COLORS.text,
-            },
-            columnStyles: {
-                0: { fontStyle: 'bold', cellWidth: 140, fillColor: PDF_COLORS.bgLight, textColor: PDF_COLORS.textSecondary },
-            },
-        });
-
-        applyPdfTemplate(doc, reportTitle, false);
-
-        doc.save(`${finding.findingCode || finding.code || 'Bulgu'} - Bulgu Detay Raporu.pdf`);
-        return true;
-    } catch (error) {
-        console.error('PDF oluşturma hatası:', error);
-        return false;
-    }
-};
-
-/**
- * İç Kontrol, Yaptırım ve Uyum modüllerindeki raporların kurumsal (Arial 10pt, çerçeveli, tablolu) PDF çıktısını üretir.
- */
-export const exportCorporateSummaryReportToPdf = async (report: {
-    code: string;
-    title: string;
-    unit?: string;
-    date?: string;
-    status?: string;
-    author?: string;
-    summary?: string;
-    moduleName?: string;
-    departmentName?: string;
-    subDepartmentName?: string;
-}) => {
-    try {
-        const doc = new jsPDF('p', 'pt', 'a4');
-        const font = await registerCorporateArialFont(doc);
-        const marginX = 36;
-        const headerTitle = report.moduleName || 'Kurumsal Değerlendirme Raporu';
-        const resolvedDepartment = report.departmentName || report.unit || 'İç Sistemler Platformu';
-        let y = PDF_CONTENT_START_Y;
-
-        y = drawPdfSectionHeader(doc, '1. RAPOR KÜNYE BİLGİLERİ', y);
-
-        autoTable(doc, {
-            startY: y,
-            margin: { left: marginX, right: marginX },
-            head: [[sanitizePdfText('Alan'), sanitizePdfText('Bilgi')]],
-            body: [
-                [sanitizePdfText('Rapor Kodu'), sanitizePdfText(report.code || '-')],
-                [sanitizePdfText('Rapor Başlığı'), sanitizePdfText(report.title || '-')],
-                [sanitizePdfText('İlgili Birim / Kapsam'), sanitizePdfText(report.unit || resolvedDepartment)],
-                [sanitizePdfText('Hazırlayan'), sanitizePdfText(report.author || 'İç Sistemler Uzmanı')],
-                [sanitizePdfText('Rapor Tarihi'), sanitizePdfText(report.date || new Date().toLocaleDateString('tr-TR'))],
-                [sanitizePdfText('Durum'), sanitizePdfText(report.status || 'Belirtilmemiş')],
-            ],
-            theme: 'grid',
-            headStyles: {
-                font,
-                fillColor: PDF_COLORS.primary,
-                textColor: PDF_COLORS.white,
-                fontStyle: 'bold',
-                fontSize: 10,
-            },
-            styles: {
-                font,
-                fontSize: 10,
-                cellPadding: 6,
-                lineColor: PDF_COLORS.border,
-                lineWidth: 0.5,
-                textColor: PDF_COLORS.text,
-            },
-            columnStyles: {
-                0: { fontStyle: 'bold', cellWidth: 145, fillColor: PDF_COLORS.bgLight, textColor: PDF_COLORS.textSecondary },
-            },
-        });
-
-        y = (doc as any).lastAutoTable.finalY + 24;
-        y = drawPdfSectionHeader(doc, '2. RAPOR ÖZETİ VE DEĞERLENDİRME SONUÇLARI', y);
-
-        autoTable(doc, {
-            startY: y,
-            margin: { left: marginX, right: marginX, bottom: PDF_SAFE_BOTTOM },
-            head: [[sanitizePdfText('Değerlendirme ve Tespit Özeti')]],
-            body: [[sanitizePdfText(report.summary || '-')]],
-            theme: 'grid',
-            headStyles: {
-                font,
-                fillColor: PDF_COLORS.primary,
-                textColor: PDF_COLORS.white,
-                fontStyle: 'bold',
-                fontSize: 10,
-            },
-            styles: {
-                font,
-                fontSize: 10,
-                cellPadding: 10,
-                lineColor: PDF_COLORS.border,
-                lineWidth: 0.5,
-                textColor: PDF_COLORS.text,
-            },
-        });
-
-        applyPdfTemplate(doc, headerTitle, false, resolvedDepartment, report.subDepartmentName);
-        const safeName = String(report.title || report.code || 'Kurumsal Rapor').replace(/[\\/:*?"<>|]/g, '').trim() || 'Kurumsal Rapor';
-        doc.save(`${safeName}.pdf`);
-        return true;
-    } catch (error) {
-        console.error('Kurumsal PDF oluşturma hatası:', error);
-        return false;
-    }
-};
+/** İç Kontrol ve MASAK Uyum modüllerinin özet raporu */
+export async function exportCorporateSummaryReportToPdf(rapor: {
+    code: string; title: string; unit?: string; date?: string; status?: string; author?: string; summary?: string;
+    moduleName?: string; departmentName?: string; subDepartmentName?: string;
+}) {
+    const { pdfBelgesi } = await import('./pdf-belgesi');
+    const b = await pdfBelgesi({ ad: rapor.moduleName || rapor.title, birim: rapor.departmentName || rapor.unit, altBirim: rapor.subDepartmentName });
+    b.baslik('Rapor Bilgileri');
+    b.bilgi([['Rapor No', rapor.code], ['Rapor', rapor.title], ['Birim', rapor.unit || rapor.departmentName], ['Hazırlayan', rapor.author], ['Tarih', rapor.date || formatDate(new Date())], ['Durum', rapor.status]]);
+    b.baslik('Değerlendirme');
+    b.paragraf(rapor.summary || '');
+    b.kaydet(rapor.title || rapor.code);
+}

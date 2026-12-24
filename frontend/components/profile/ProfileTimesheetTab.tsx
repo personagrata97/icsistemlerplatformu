@@ -163,7 +163,7 @@ export function ProfileTimesheetTab({
                 description="Yaklaşan terminler ve izin tarihleri"
                 icon={Calendar}
                 data={[
-                    ...workspace.leaveSummary.leaves.slice(0, 10).map((l: any) => ({
+                    ...workspace.leaveSummary.leaves.map((l: any) => ({
                         id: `lv-${l.id}`,
                         kind: 'İzin',
                         title: `${l.type} (${l.workdays} iş günü)`,
@@ -172,7 +172,6 @@ export function ProfileTimesheetTab({
                     })),
                     ...workspace.moduleData.findings
                         .filter((f: any) => f.dueDate)
-                        .slice(0, 15)
                         .map((f: any) => ({
                             id: `fd-${f.id}`,
                             kind: 'Termin',
@@ -180,10 +179,12 @@ export function ProfileTimesheetTab({
                             date: f.dueDate,
                             status: f.status,
                         })),
-                ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())}
+                ]
+                    .filter(k => k.date && new Date(k.date).getTime() >= new Date().setHours(0, 0, 0, 0))
+                    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())}
                 rowKey={(r: any) => r.id}
-                emptyTitle="Takvimde yaklaşan bir kayıt bulunmuyor."
-                emptyDescription="İzin tarihleri ve yaklaşan görev vadeleri burada görünecektir."
+                emptyTitle="Yaklaşan kayıt yok"
+                emptyDescription="İzinleriniz ve bulgu terminleri burada görünür."
                 paginated
                 itemsPerPage={10}
                 columns={[

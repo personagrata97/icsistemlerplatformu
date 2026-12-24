@@ -1,5 +1,6 @@
 import React from 'react';
 import { LucideIcon } from 'lucide-react';
+import Tooltip from './Tooltip';
 
 export interface TabItem {
     id: string;
@@ -30,13 +31,13 @@ export default function SegmentedTabs({ tabs, activeTab, onChange, className = '
                 const Icon = tab.icon;
                 const countVal = tab.count !== undefined ? tab.count : tab.badge;
 
-                return (
+                const sekme = (
                     <button
                         key={tab.id}
                         type="button"
                         onClick={() => !tab.disabled && onChange(tab.id)}
-                        disabled={tab.disabled}
-                        title={tab.disabled ? tab.disabledTooltip : undefined}
+                        aria-disabled={tab.disabled}
+                        aria-pressed={isActive}
                         className={`
                             ${isDense ? 'px-2.5 py-1.5 text-xs gap-1.5' : 'px-3 py-1.5 text-kart gap-1.5'}
                             font-semibold rounded-lg transition-all flex items-center whitespace-nowrap
@@ -72,6 +73,7 @@ export default function SegmentedTabs({ tabs, activeTab, onChange, className = '
                         )}
                     </button>
                 );
+                return tab.disabled && tab.disabledTooltip ? <Tooltip key={tab.id} content={tab.disabledTooltip}>{sekme}</Tooltip> : sekme;
             })}
         </div>
     );

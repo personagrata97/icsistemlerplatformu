@@ -1,7 +1,13 @@
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 
+/**
+ * Sistemdeki tek ipucu. Tarayıcının title özelliği kullanılmaz (merkezilik.spec.ts denetler).
+ * Ne zaman konur: yazısı olmayan simge düğmesinde, kırpılan metinde (OverflowTooltip), kapalı düğme ya da sekmenin nedeninde,
+ * bir de sayının nasıl hesaplandığını ya da neyi dışarıda bıraktığını söylemek için (infoTooltip).
+ * Ekranda zaten yazanı yinelemez; mevzuat dayanağı ipucunda değil, detay penceresinde yer alır.
+ */
 interface TooltipProps {
     content: React.ReactNode;
     children: React.ReactElement;
@@ -14,9 +20,10 @@ const Tooltip: React.FC<TooltipProps> = ({
     content,
     children,
     position = 'top',
-    delay = 100, // Reduced delay for better feel
+    delay = 100,
     disabled = false
 }) => {
+    const kimlik = useId();
     const [isVisible, setIsVisible] = useState(false);
     const [coords, setCoords] = useState({ top: 0, left: 0 });
     const triggerRef = useRef<HTMLElement>(null);
@@ -118,7 +125,21 @@ const Tooltip: React.FC<TooltipProps> = ({
         onMouseLeave: (e: React.MouseEvent) => {
             handleMouseLeave();
             if (children.props.onMouseLeave) children.props.onMouseLeave(e);
-        }
+        },
+        // Klavyeyle gezilirken de açılır; fareyle tıklanınca açık kalmaz.
+        onFocus: (e: React.FocusEvent) => {
+            if ((e.target as HTMLElement).matches(':focus-visible')) handleMouseEnter();
+            children.props.onFocus?.(e);
+        },
+        onBlur: (e: React.FocusEvent) => {
+            handleMouseLeave();
+            children.props.onBlur?.(e);
+        },
+        onMouseDown: (e: React.MouseEvent) => {
+            handleMouseLeave();
+            children.props.onMouseDown?.(e);
+        },
+        'aria-describedby': isVisible && !disabled ? kimlik : children.props['aria-describedby'],
     });
 
     return (
@@ -127,6 +148,8 @@ const Tooltip: React.FC<TooltipProps> = ({
             {isVisible && !disabled && createPortal(
                 <div
                     ref={tooltipRef}
+                    id={kimlik}
+                    role="tooltip"
                     style={{
                         position: 'absolute',
                         top: `${coords.top}px`,
@@ -137,7 +160,7 @@ const Tooltip: React.FC<TooltipProps> = ({
                     }}
                     className="tooltip-container z-[100010] pointer-events-none"
                 >
-                    <div className="relative bg-white/95 text-slate-700 text-xs font-medium py-1.5 px-3 rounded-lg shadow-xl border border-slate-200/80 backdrop-blur-md animate-tooltip-in w-max max-w-none">
+                    <div className="relative bg-white/95 text-slate-700 text-xs font-medium py-1.5 px-3 rounded-lg shadow-xl border border-slate-200/80 backdrop-blur-md animate-tooltip-in w-max max-w-[320px] whitespace-normal break-words leading-relaxed">
                         {content}
                         {/* Arrow */}
                         <div className={`absolute w-2 h-2 bg-white border-slate-200/80 transform rotate-45 ${activePosition === 'top' ? 'bottom-[-5px] left-1/2 -translate-x-1/2 border-r border-b' :

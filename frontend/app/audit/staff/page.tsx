@@ -1188,7 +1188,7 @@ function AuditStaffPageContent() {
                 {...liste.tablo}
             />
 
-            <Modal
+            <Modal sabitYukseklik
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
                 title={isViewMode ? 'Personel Detayı' : editingStaff ? 'Personeli Düzenle' : 'Yeni Personel'}
@@ -1234,7 +1234,6 @@ function AuditStaffPageContent() {
                                     <div
                                         className={`w-36 h-36 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 overflow-hidden relative transition-all ${!isViewMode ? 'hover:border-primary hover:bg-primary/5 cursor-pointer group' : ''}`}
                                         onClick={handlePhotoClick}
-                                        title={!isViewMode ? "Fotoğraf yüklemek için tıklayın" : ""}
                                     >
                                         {getPhotoUrl(formData.photoUrl) ? (
                                             <img
