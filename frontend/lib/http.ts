@@ -36,7 +36,7 @@ export async function istek(adres: string, { timeout, arkaPlan, kimliksiz, heade
         return yanit;
     } catch (hata: any) {
         throw new Error(hata?.name === 'AbortError'
-            ? 'Sunucu zamanında yanıt vermedi. Lütfen yeniden deneyin.'
+            ? 'Sunucu zamanında yanıt vermedi. Yeniden deneyin.'
             : 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.');
     } finally {
         clearTimeout(sayac);

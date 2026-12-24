@@ -1,51 +1,18 @@
 import { Module } from '@nestjs/common';
-import { PrismaService } from '../common/prisma.service';
-import { RiskEngineService } from './risk-engine.service';
-import { NplCalculator } from './npl.calculator';
-import { LiquidityCalculator } from './liquidity.calculator';
-import { DeliveryPressureCalculator } from './delivery-pressure.calculator';
-import { ConcentrationCalculator } from './concentration.calculator';
-import { DpdCalculator } from './dpd.calculator';
-import { DeliveryLiabilityCalculator } from './delivery-liability.calculator';
-import { CancellationCalculator } from './cancellation.calculator';
-import { FinancingLimitCalculator } from './financing-limit.calculator';
-import { EquityRatioCalculator } from './equity-ratio.calculator';
-import { FinancialLiabilityCalculator } from './financial-liability.calculator';
-import { TenorLimitCalculator } from './tenor-limit.calculator';
-import { LotteryGroupCalculator } from './lottery-group.calculator';
+import { AlertSystemModule } from '../alert-system/alert-system.module';
 import { BddkExportService } from './bddk-export.service';
-import { DataIngestionService } from './data-ingestion.service';
+import { FinansalVeriService } from './finansal-veri.service';
+import { GostergeController } from './gosterge.controller';
+import { GostergeService } from './gosterge.service';
 import { RiskCronService } from './risk-cron.service';
-import { NotificationModule } from '../common/notification/notification.module';
+import { SozlesmeController } from './sozlesme.controller';
+import { VeriYuklemeService } from './veri-yukleme.service';
+import { SanctionModule } from '../sanction/sanction.module';
 
 @Module({
-    imports: [NotificationModule],
-    providers: [
-        RiskEngineService,
-        NplCalculator,
-        LiquidityCalculator,
-        DeliveryPressureCalculator,
-        ConcentrationCalculator,
-        DpdCalculator,
-        DeliveryLiabilityCalculator,
-        CancellationCalculator,
-        FinancingLimitCalculator,
-        EquityRatioCalculator,
-        FinancialLiabilityCalculator,
-        TenorLimitCalculator,
-        LotteryGroupCalculator,
-        BddkExportService,
-        DataIngestionService,
-        RiskCronService,
-    ],
-    exports: [
-        RiskEngineService,
-        DeliveryLiabilityCalculator,
-        BddkExportService,
-        DataIngestionService,
-        FinancialLiabilityCalculator,
-        TenorLimitCalculator,
-        LotteryGroupCalculator,
-    ],
+    imports: [AlertSystemModule, SanctionModule],
+    controllers: [GostergeController, SozlesmeController],
+    providers: [GostergeService, FinansalVeriService, BddkExportService, VeriYuklemeService, RiskCronService],
+    exports: [GostergeService],
 })
 export class RiskEngineModule { }

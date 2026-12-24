@@ -89,7 +89,7 @@ export default function PromotionModal({
                                 value={promotionForm.department}
                                 onChange={val => setPromotionForm({ ...promotionForm, department: val as string })}
                                 options={[{ value: 'Teftiş Kurulu Müdürlüğü', label: 'Teftiş Kurulu Müdürlüğü' }, { value: 'İç Kontrol ve Uyum Müdürlüğü', label: 'İç Kontrol ve Uyum Müdürlüğü' }, { value: 'Risk Yönetimi Müdürlüğü', label: 'Risk Yönetimi Müdürlüğü' }, { value: 'Mali İşler Direktörlüğü', label: 'Mali İşler Direktörlüğü' }, { value: 'Operasyon Direktörlüğü', label: 'Operasyon Direktörlüğü' }, { value: 'Bilgi Teknolojileri Müdürlüğü', label: 'Bilgi Teknolojileri Müdürlüğü' }]}
-                                placeholder="Birim seçiniz..."
+                                placeholder="Birim seçin..."
                             />
                         </FormField>
                     </div>

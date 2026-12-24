@@ -157,7 +157,7 @@ function SanctionReportsPageContent() {
                                         date: reportDate,
                                         status: item.status || 'ONAYLANDI',
                                         author: reportAuthor,
-                                        summary: `${reportTitle} (${reportType}) kapsamında gerçekleştirilen tarama, eşleşme ve inceleme sonuçları kurumsal standartlara uygun olarak raporlanmıştır.`,
+                                        summary: `${reportTitle} (${reportType}): tarama, eşleşme ve inceleme sonuçları.`,
                                         moduleName: 'Yaptırım ve Uyum Raporu',
                                     });
                                     showToast(`${reportTitle} PDF olarak indirildi.`, 'success');

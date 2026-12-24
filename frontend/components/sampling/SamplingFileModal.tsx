@@ -163,7 +163,7 @@ export default function SamplingFileModal({ isOpen, onClose, onCreated, denetiml
                             maxSizeMB={50}
                             accept=".xlsx,.xls,.csv"
                             label={dosya ? 'Dosyayı Değiştir' : 'Evren Dosyasını Yükle'}
-                            description="Excel veya CSV; ilk sayfanın ilk satırı kolon adları olmalıdır."
+                            description="Excel ya da CSV. İlk satırda sütun adları yer alsın."
                             onFileSelect={l => { if (l?.[0]) dosyaSec(l[0]); }}
                         />
                     )}

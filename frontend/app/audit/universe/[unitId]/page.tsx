@@ -934,7 +934,7 @@ function UnitRcmPageContent() {
                             rows={4}
                             value={formData.description || ''}
                             onChange={e => setFormData({ ...formData, description: e.target.value })}
-                            placeholder="Kontrolün nasıl işlediğini detaylıca açıklayınız..."
+                            placeholder="Kontrolün nasıl işlediğini detaylıca açıklayın..."
                         />
                     </div>
                 </div>

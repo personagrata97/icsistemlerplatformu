@@ -47,7 +47,7 @@ export class ReputationSignalService {
                         kuralAd: 'Tüzel Kişi Hesabından Gerçek Kişiye Ödeme Yönlendirme',
                         riskPuani: 90,
                         onemDuzeyi: 'YUKSEK',
-                        tetiklenmeSebebi: `Tüzel müşteri (${musteri.ad_soyad}) sözleşme fesih/ödeme bedelini gerçek kişi hesabına (${odeme.alacakliAdSoyad || 'Bilinmeyen'}) yönlendirmiştir.`
+                        tetiklenmeSebebi: `Tüzel müşteri (${musteri.ad_soyad}) sözleşme fesih/ödeme bedelini gerçek kişi hesabına (${odeme.alacakliAdSoyad || 'adı bilinmiyor'}) yönlendirdi.`
                     }));
                 }
 
@@ -60,7 +60,7 @@ export class ReputationSignalService {
                         kuralAd: 'Üçüncü Tarafa Ödeme Talebi',
                         riskPuani: 85,
                         onemDuzeyi: 'YUKSEK',
-                        tetiklenmeSebebi: `Alacaklı adı (${odeme.alacakliAdSoyad}), sözleşme sahibi müşteriden farklı bir 3. taraf olarak girilmiştir.`
+                        tetiklenmeSebebi: `Alacaklı adı (${odeme.alacakliAdSoyad}), sözleşme sahibinden farklı.`
                     }));
                 }
             }
@@ -76,7 +76,7 @@ export class ReputationSignalService {
                         kuralAd: 'Erken Fesih ve Yüksek Tutar Örüntüsü',
                         riskPuani: 75,
                         onemDuzeyi: 'ORTA',
-                        tetiklenmeSebebi: `Sözleşme tesisinden 90 gün geçmeden 500.000 TL üzeri yüksek tutarlı fesih talebi iletilmiştir.`
+                        tetiklenmeSebebi: `Sözleşmeden sonraki 90 gün içinde 500.000 TL üzeri fesih talebi geldi.`
                     }));
                 }
             }
@@ -92,7 +92,7 @@ export class ReputationSignalService {
                         kuralAd: 'Hızlı Sözleşme Devir Örüntüsü',
                         riskPuani: 80,
                         onemDuzeyi: 'YUKSEK',
-                        tetiklenmeSebebi: `Sözleşme tesis tarihinden itibaren 60 gün içerisinde başka bir kişiye devredilmiştir.`
+                        tetiklenmeSebebi: `Sözleşme 60 gün içinde başka birine devredildi.`
                     }));
                 }
             }

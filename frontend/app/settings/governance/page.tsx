@@ -195,7 +195,7 @@ function KurumParametreleri() {
             }
             setUploadModalType(null);
             setPendingUploadFile(null);
-            showToast('Kurum logosu sunucuya yüklendi. Değişikliği kalıcı kılmak için "Kaydet ve Yayınla"ya tıklayınız.', 'success');
+            showToast('Kurum logosu sunucuya yüklendi. Değişikliği kalıcı kılmak için "Kaydet ve Yayınla"ya tıklayın.', 'success');
         } catch (err: any) {
             showToast(err?.message || 'Logo yüklenemedi', 'error');
         } finally {
@@ -340,7 +340,7 @@ function KurumParametreleri() {
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, companyName: e.target.value } })}
                             />
                             <FormInput
-                                label="Kurum Tam Unvanı"
+                                label="Kurum Tam Ünvanı"
                                 value={identity.companyFullName || ''}
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, companyFullName: e.target.value } })}
                             />
@@ -355,7 +355,7 @@ function KurumParametreleri() {
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, platformName: e.target.value } })}
                             />
                             <FormInput
-                                label="Birim Yöneticisi Unvanı"
+                                label="Birim Yöneticisi Ünvanı"
                                 value={identity.headTitle || ''}
                                 onChange={(e) => setConfig({ ...config, identity: { ...identity, headTitle: e.target.value } })}
                             />

@@ -45,7 +45,9 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | DELETE /profile/me/leaves/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/timesheets/:id | Oturum yeterli | Evet |
 | DELETE /profile/me/trainings/:id | Oturum yeterli | Evet |
-| DELETE /risk/liquidity-positions/:id | RISK:DELETE |  |
+| DELETE /risk/balance-sheets/:id | RISK:DELETE |  |
+| DELETE /risk/liquidity/:id | RISK:DELETE |  |
+| DELETE /risk/scenarios/:kod | RISK:LIMIT_EDIT |  |
 | DELETE /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |
 | GET /admin/permissions | ADMIN:ROLE_MANAGE |  |
 | GET /admin/roles | ADMIN:ROLE_MANAGE veya ADMIN:USER_MANAGE |  |
@@ -127,6 +129,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/staff | AUDIT:VIEW veya ETHICS:ASSIGN |  |
 | GET /audit/staff/:id/profile | Oturum yeterli | Evet |
 | GET /audit/staff/cpe-stats | AUDIT:VIEW |  |
+| GET /audit/team/:id/skills | AUDIT:VIEW |  |
+| GET /audit/team/skills | AUDIT:VIEW |  |
 | GET /audit/timesheets | AUDIT:VIEW |  |
 | GET /audit/timesheets/audit/:auditId | AUDIT:VIEW |  |
 | GET /audit/timesheets/audit/:auditId/summary | AUDIT:VIEW |  |
@@ -143,14 +147,17 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/workpapers/:id/download | AUDIT:VIEW |  |
 | GET /audit/workpapers/:id/history | AUDIT:VIEW |  |
 | GET /auth/me | Oturum yeterli | Evet |
-| GET /contracts | RISK:VIEW veya AUDIT:VIEW veya SANCTION:VIEW |  |
-| GET /contracts/npl | RISK:VIEW veya AUDIT:VIEW |  |
+| GET /contracts | RISK:VIEW |  |
+| GET /contracts/:no | RISK:VIEW |  |
 | GET /control/coso-rcsa | CONTROL:VIEW |  |
 | GET /control/deficiencies | CONTROL:VIEW |  |
 | GET /control/inventory | CONTROL:VIEW |  |
 | GET /control/self-assessment | CONTROL:VIEW |  |
 | GET /control/staff | CONTROL:VIEW |  |
 | GET /control/stats | CONTROL:VIEW |  |
+| GET /control/team | CONTROL:VIEW |  |
+| GET /control/team/:id/skills | CONTROL:VIEW |  |
+| GET /control/team/skills | CONTROL:VIEW |  |
 | GET /control/tests | CONTROL:VIEW |  |
 | GET /control/timesheets | CONTROL:VIEW |  |
 | GET /control/trash | CONTROL:DELETE |  |
@@ -186,16 +193,17 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /portal/items/:kaynak/:id | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id/evidence/:kanitId | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /profile/me/workspace | Oturum yeterli | Evet |
-| GET /projections/kpi | RISK:VIEW |  |
-| GET /risk/balance-sheet | RISK:VIEW |  |
-| GET /risk/bddk-export/lyo | RISK:EXPORT |  |
-| GET /risk/bddk-export/npl | RISK:EXPORT |  |
-| GET /risk/limits | RISK:VIEW |  |
-| GET /risk/liquidity-positions | RISK:VIEW |  |
-| GET /risk/liquidity-stress | RISK:VIEW |  |
-| GET /risk/scenarios/compare | RISK:VIEW |  |
-| GET /risk/staff | RISK:VIEW |  |
-| GET /risk/summary | RISK:VIEW |  |
+| GET /risk/balance-sheets | RISK:VIEW |  |
+| GET /risk/data-status | RISK:VIEW |  |
+| GET /risk/import | RISK:DATA_UPLOAD |  |
+| GET /risk/import/template/:tur | RISK:DATA_UPLOAD |  |
+| GET /risk/indicators | RISK:VIEW |  |
+| GET /risk/indicators/:kod | RISK:VIEW |  |
+| GET /risk/liquidity | RISK:VIEW |  |
+| GET /risk/reports/lyo | RISK:EXPORT |  |
+| GET /risk/reports/npl | RISK:EXPORT |  |
+| GET /risk/scenarios | RISK:VIEW |  |
+| GET /risk/team | RISK:VIEW |  |
 | GET /sanction/dashboard | SANCTION:VIEW |  |
 | GET /sanction/edd | SANCTION:VIEW |  |
 | GET /sanction/history | SANCTION:VIEW |  |
@@ -209,8 +217,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /sanction/reports | SANCTION:VIEW |  |
 | GET /sanction/reputation/signals | SANCTION:VIEW |  |
 | GET /sanction/whitelist | SANCTION:VIEW |  |
-| GET /scenario-engine/parameters/:code | RISK:VIEW |  |
-| GET /scenario-engine/summary/:code | RISK:VIEW |  |
 | GET /secure-files/assets/:filename | Oturum yeterli |  |
 | GET /secure-files/audits/:auditId/:filename | AUDIT:VIEW |  |
 | GET /secure-files/control-evidence/:filename | CONTROL:VIEW |  |
@@ -334,8 +340,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /control/inventory | CONTROL:CREATE |  |
 | POST /control/seed-tfs-library | CONTROL:CREATE |  |
 | POST /control/self-assessment | CONTROL:CREATE |  |
-| POST /control/staff | CONTROL:STAFF_MANAGE |  |
 | POST /control/staff/:id/trainings | CONTROL:STAFF_MANAGE |  |
+| POST /control/team | CONTROL:STAFF_MANAGE |  |
 | POST /control/tests | CONTROL:TEST_EXECUTE |  |
 | POST /control/trash/:entityType/:id/restore | CONTROL:DELETE |  |
 | POST /documents | DOCUMENT:MANAGE |  |
@@ -372,11 +378,13 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /profile/me/timesheets | Oturum yeterli | Evet |
 | POST /profile/me/timesheets/:id/submit | Oturum yeterli | Evet |
 | POST /profile/me/trainings | Oturum yeterli | Evet |
-| POST /risk/balance-sheet | RISK:DATA_UPLOAD |  |
-| POST /risk/limits | RISK:LIMIT_EDIT |  |
-| POST /risk/liquidity-positions | RISK:DATA_UPLOAD |  |
-| POST /risk/staff | RISK:STAFF_MANAGE |  |
-| POST /risk/upload-excel | RISK:DATA_UPLOAD |  |
+| POST /risk/balance-sheets | RISK:DATA_UPLOAD |  |
+| POST /risk/import | RISK:DATA_UPLOAD |  |
+| POST /risk/import/check | RISK:DATA_UPLOAD |  |
+| POST /risk/indicators/calculate | RISK:CALCULATE |  |
+| POST /risk/liquidity | RISK:DATA_UPLOAD |  |
+| POST /risk/scenarios | RISK:LIMIT_EDIT |  |
+| POST /risk/team | RISK:STAFF_MANAGE |  |
 | POST /sanction/cron/run | SANCTION:LIST_UPDATE |  |
 | POST /sanction/edd | SANCTION:MATCH_DECIDE |  |
 | POST /sanction/edd/:id/approve | SANCTION:MATCH_APPROVE |  |
@@ -393,7 +401,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /sanction/screening/portfolio | SANCTION:SCREEN |  |
 | POST /sanction/sync/:kod | SANCTION:LIST_UPDATE |  |
 | POST /sanction/whitelist/:id/reopen | SANCTION:MATCH_APPROVE |  |
-| POST /scenario-engine/run | RISK:CALCULATE |  |
 | POST /takvim/tatiller | ADMIN:PARAM_EDIT |  |
 | POST /takvim/tatiller/onay/:yil | ADMIN:PARAM_EDIT |  |
 | PUT /alerts/actions/:id/status | RISK:ALERT_CLOSE |  |
@@ -428,6 +435,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /audit/staff/leave/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
 | PUT /audit/staff/promotion/:id | AUDIT:STAFF_MANAGE |  |
 | PUT /audit/staff/training/:id | AUDIT:STAFF_MANAGE veya AUDIT:EDIT |  |
+| PUT /audit/team/:id/skills | AUDIT:STAFF_MANAGE |  |
 | PUT /audit/timesheets/:id | AUDIT:EDIT |  |
 | PUT /audit/units/:id | AUDIT:UNIVERSE_MANAGE |  |
 | PUT /audit/workpaper-templates/:id | AUDIT:QUALITY_MANAGE |  |
@@ -441,9 +449,14 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | PUT /control/evidences/:id/approval | CONTROL:DEFICIENCY_DECIDE |  |
 | PUT /control/inventory/:id/coso-kci | CONTROL:EDIT |  |
 | PUT /control/self-assessment/:id/verify | CONTROL:ASSESSMENT_REVIEW |  |
-| PUT /control/staff/:id | CONTROL:STAFF_MANAGE |  |
+| PUT /control/team/:id | CONTROL:STAFF_MANAGE |  |
+| PUT /control/team/:id/skills | CONTROL:STAFF_MANAGE |  |
+| PUT /control/team/:id/status | CONTROL:STAFF_MANAGE |  |
 | PUT /documents/:id | DOCUMENT:MANAGE |  |
 | PUT /organization/:id | ADMIN:ORG_MANAGE |  |
 | PUT /organization/titles/:id | ADMIN:ORG_MANAGE |  |
-| PUT /risk/staff/:id | RISK:STAFF_MANAGE |  |
+| PUT /risk/indicators/:kod/limits | RISK:LIMIT_EDIT |  |
+| PUT /risk/scenarios/:kod | RISK:LIMIT_EDIT |  |
+| PUT /risk/team/:id | RISK:STAFF_MANAGE |  |
+| PUT /risk/team/:id/status | RISK:STAFF_MANAGE |  |
 | PUT /takvim/tatiller/:id | ADMIN:PARAM_EDIT |  |

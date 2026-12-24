@@ -23,7 +23,7 @@ const DURUM_ETIKETLERI: Record<string, string> = { AKTIF: 'Aktif', TAKIPTE: 'Tak
 const ODEME_ETIKETLERI: Record<string, string> = {
     TAKSIT_ODEMESI: 'Taksit Ödemesi', TAKSIT: 'Taksit Ödemesi', ODEME: 'Ödeme', PESINAT: 'Peşinat',
     ORGANIZASYON_UCRETI: 'Organizasyon Ücreti', CAYMA_IADESI: 'Cayma İadesi', FESIH_IADESI: 'Fesih İadesi',
-    IADE: 'İade', TAHSISAT_ODEMESI: 'Tahsisat Ödemesi', GECIKME: 'Gecikme Kaydı',
+    IADE: 'İade', TAHSISAT_ODEMESI: 'Tahsisat Ödemesi',
 };
 const ALACAKLI_ETIKETLERI: Record<string, string> = {
     MUSTERI: 'Müşteri', SATICI: 'Satıcı', UCUNCU_TARAF: 'Üçüncü Taraf', GERCEK_KISI: 'Gerçek Kişi',

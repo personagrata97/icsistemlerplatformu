@@ -293,7 +293,7 @@ function AuditStaffPageContent() {
         e.preventDefault();
         if (!editingStaff) return;
         if (!declarationForm.agreedToTerms) {
-            showToast('Lütfen taahhüt beyanını onaylayın.', 'warning');
+            showToast('Taahhüt beyanını onaylayın.', 'warning');
             return;
         }
 
@@ -384,12 +384,12 @@ function AuditStaffPageContent() {
 
         // Temel doğrulama
         if (!file.type.startsWith('image/')) {
-            showToast('Lütfen geçerli bir resim dosyası seçiniz.', 'error');
+            showToast('Geçerli bir resim dosyası seçin.', 'error');
             return;
         }
 
         if (file.size > 2 * 1024 * 1024) { // 2MB
-            showToast('Dosya boyutu 2MB\'dan küçük olmalıdır.', 'error');
+            showToast('Dosya 2 MB\'tan büyük olamaz.', 'error');
             return;
         }
 
@@ -525,7 +525,7 @@ function AuditStaffPageContent() {
                 showToast('Kariyer kaydı güncellendi.', 'success');
             } else {
                 if (!editingStaff?.id) {
-                    showToast('Personel ID bulunamadı. Lütfen sayfayı yenileyip tekrar deneyin.', 'error');
+                    showToast('Personel ID bulunamadı. Sayfayı yenileyip tekrar deneyin.', 'error');
                     return;
                 }
                 await auditApi.addStaffPromotion(editingStaff.id, {
@@ -678,7 +678,7 @@ function AuditStaffPageContent() {
         e.preventDefault();
         
         if (!bulkTrainingForm.name.trim() || !bulkTrainingForm.provider.trim() || !bulkTrainingForm.startDate || !bulkTrainingForm.endDate) {
-            showToast('Lütfen zorunlu alanları (Eğitim Adı, Sağlayıcı ve Tarihler) doldurun.', 'error');
+            showToast('Zorunlu alanları (Eğitim Adı, Sağlayıcı ve Tarihler) doldurun.', 'error');
             return;
         }
         
@@ -1401,7 +1401,7 @@ function AuditStaffPageContent() {
                                                 onChange={val => setFormData({ ...formData, title: val })}
                                                 options={TITLES.map(t => ({ value: t, label: t }))}
                                                 disabled={isViewMode || !canManage}
-                                                placeholder="Seçiniz..."
+                                                placeholder="Seçin..."
                                             />
                                         </FormField>
                                         <FormField label="Rol">
@@ -1410,7 +1410,7 @@ function AuditStaffPageContent() {
                                                 onChange={val => setFormData({ ...formData, role: val })}
                                                 options={STAFF_ROLES.map(r => ({ value: r, label: r }))}
                                                 disabled={isViewMode || !canManage}
-                                                placeholder="Seçiniz..."
+                                                placeholder="Seçin..."
                                             />
                                         </FormField>
                                     </div>
@@ -1457,7 +1457,7 @@ function AuditStaffPageContent() {
                                                     onChange={(val) => setFormData({ ...formData, temporaryUnit: val as string })}
                                                     options={getNestedDepartmentOptions()}
                                                     disabled={isViewMode || !canManage}
-                                                    placeholder="Birim Seçiniz"
+                                                    placeholder="Birim Seçin"
                                                 />
                                             </FormField>
                                             <div className="grid grid-cols-2 gap-4">
@@ -1481,7 +1481,7 @@ function AuditStaffPageContent() {
                                                     value={formData.temporaryAssignmentDetails || ''}
                                                     onChange={(e) => setFormData({ ...formData, temporaryAssignmentDetails: e.target.value })}
                                                     disabled={isViewMode || !canManage}
-                                                    placeholder="Örn: Kredi Tahsis Birimi'ne Kıdemli Uzman ünvanıyla, süreç optimizasyonu projesine destek amacıyla 6 aylığına görevlendirilmiştir."
+                                                    placeholder="Örn: Kredi Tahsis Müdürlüğünde 6 ay geçici görev"
                                                 />
                                             </FormField>
                                         </div>
@@ -1489,7 +1489,7 @@ function AuditStaffPageContent() {
 
                                     {formData.passiveReason === 'Diğer' && (
                                         <div className="animate-in slide-in-from-top-2 duration-200 pt-2">
-                                            <FormField label="Lütfen 'Diğer' nedenini açıklayınız" required>
+                                            <FormField label="Lütfen 'Diğer' nedenini açıklayın" required>
                                                 <FormTextarea
                                                     value={formData.otherPassiveReasonDetails || ''}
                                                     onChange={(e) => setFormData({ ...formData, otherPassiveReasonDetails: e.target.value })}
@@ -1603,7 +1603,7 @@ function AuditStaffPageContent() {
                                             { value: 'Rusça - İleri (C1/C2)', label: 'Rusça - İleri (C1/C2)' },
                                             { value: 'Arapça - İleri (C1/C2)', label: 'Arapça - İleri (C1/C2)' }
                                         ]}
-                                        placeholder="Dil ve seviye seçiniz..."
+                                        placeholder="Dil ve seviye seçin..."
                                     />
                                 </FormField>
                             </div>
@@ -1614,7 +1614,7 @@ function AuditStaffPageContent() {
                                         <div className="flex items-center gap-2">
                                             <Shield className="text-primary" size={16} />
                                             <span className="text-sm text-primary font-medium">
-                                                Yetkinlikler, <span className="font-bold border-b border-primary/30 cursor-pointer hover:border-primary transition-colors" onClick={() => { setIsModalOpen(false); router.push('/audit/staff/skills'); }}>Yetkinlik Matrisi</span> üzerinden takip edilmektedir.
+                                                Yetkinlikler, <span className="font-bold border-b border-primary/30 cursor-pointer hover:border-primary transition-colors" onClick={() => { setIsModalOpen(false); router.push('/audit/staff/skills'); }}>Yetkinlik Matrisi</span> ekranından izlenir.
                                             </span>
                                         </div>
                                     </div>
@@ -1923,10 +1923,10 @@ function AuditStaffPageContent() {
                                             {declarationForm.hasFinancialLink && (
                                                 <div className="animate-in slide-in-from-top-2 duration-200 mt-3 pt-3 border-t border-slate-100">
                                                     <FormTextarea 
-                                                        label="Lütfen İlişki ve Çıkar Detaylarını Giriniz:"
+                                                        label="İlişki ve Çıkar Detaylarını Girin:"
                                                         className="text-sm bg-white" 
                                                         rows={2} 
-                                                        placeholder="Örn: X AŞ'de eşimin %5 hisse ortaklığı bulunmaktadır..."
+                                                        placeholder="Eşimin X AŞ'de %5 payı var"
                                                         value={declarationForm.financialDetails}
                                                         onChange={(e) => setDeclarationForm({ ...declarationForm, financialDetails: e.target.value })}
                                                         required
@@ -1961,10 +1961,10 @@ function AuditStaffPageContent() {
                                             {declarationForm.hasFamilyLink && (
                                                 <div className="animate-in slide-in-from-top-2 duration-200 mt-3 pt-3 border-t border-slate-100">
                                                     <FormTextarea 
-                                                        label="Lütfen Akrabalık ve Pozisyon Detaylarını Giriniz:"
+                                                        label="Akrabalık ve Pozisyon Detaylarını Girin:"
                                                         className="text-sm bg-white" 
                                                         rows={2} 
-                                                        placeholder="Örn: X Daire Müdürlüğünde öz ağabeyim birim müdürü olarak görev yapmaktadır..."
+                                                        placeholder="Ağabeyim X Müdürlüğünde birim müdürü"
                                                         value={declarationForm.familyDetails}
                                                         onChange={(e) => setDeclarationForm({ ...declarationForm, familyDetails: e.target.value })}
                                                         required
@@ -1994,7 +1994,7 @@ function AuditStaffPageContent() {
                                             {declarationForm.hasPreviousRole && (
                                                 <div className="animate-in slide-in-from-top-2 duration-200 mt-3 pt-3 border-t border-slate-100">
                                                     <FormTextarea 
-                                                        label="Lütfen Geçmiş Görev Detaylarını Giriniz:"
+                                                        label="Geçmiş Görev Detaylarını Girin:"
                                                         className="text-sm bg-white" 
                                                         rows={2} 
                                                         placeholder="Örn: Son 6 aya kadar Kredi Tahsis Birimi'nde Kıdemli Uzman olarak görev yapmaktaydım..."
@@ -2027,10 +2027,10 @@ function AuditStaffPageContent() {
                                             {declarationForm.hasConflict && (
                                                 <div className="animate-in slide-in-from-top-2 duration-200 mt-3 pt-3 border-t border-slate-100">
                                                     <FormTextarea 
-                                                        label="Lütfen Çıkar Çatışması Detaylarını Giriniz:"
+                                                        label="Çıkar Çatışması Detaylarını Girin:"
                                                         className="text-sm bg-white" 
                                                         rows={2} 
-                                                        placeholder="Örn: Denetim kapsamındaki X tedarikçi firmasının yönetim kurulu üyesiyle doğrudan yakınlığım vardır..."
+                                                        placeholder="X firmasının yönetim kurulu üyesiyle yakınlığım var"
                                                         value={declarationForm.conflictDetails}
                                                         onChange={(e) => setDeclarationForm({ ...declarationForm, conflictDetails: e.target.value })}
                                                         required
@@ -2089,7 +2089,7 @@ function AuditStaffPageContent() {
                                                             title={`${currentYear} Yılı Bağımsızlık Beyanı Geçerli`}
                                                             description={
                                                                 <>
-                                                                    <div>Personelin {currentYear} yılı yıllık bağımsızlık ve objektiflik beyanı incelenmiş ve onaylanmıştır. Herhangi bir çıkar çatışması veya bağımsızlık ihlali bulunmamaktadır.</div>
+                                                                    <div>Personelin {currentYear} yılı bağımsızlık beyanı onaylandı. Çıkar çatışması bildirilmedi.</div>
                                                                     <div className="mt-2 font-semibold">Onay Tarihi: {formatDate(currentYearDecl.reviewedAt || currentYearDecl.updated_at)} {currentYearDecl.reviewNotes ? `• Not: ${currentYearDecl.reviewNotes}` : ''}</div>
                                                                 </>
                                                             }
@@ -2104,7 +2104,7 @@ function AuditStaffPageContent() {
                                                             title={`${currentYear} Yılı İstisna Bildirimi / Riskli Beyan`}
                                                             description={
                                                                 <div className="space-y-2">
-                                                                    <p>Bu personel için {currentYear} yılı beyanında çıkar çatışması oluşturabilecek istisna veya ilişkiler bildirilmiştir. Denetim görevlendirmelerinde bu ilişkilerin gözetilmesi gerekmektedir.</p>
+                                                                    <p>Bu personel için {currentYear} yılı beyanında çıkar çatışması bildirildi. Görevlendirirken göz önünde bulundurun.</p>
                                                                     <div className="grid grid-cols-1 gap-1 text-xs">
                                                                         {currentYearDecl.hasFinancialLink && <div><strong>Finansal İlişki:</strong> {currentYearDecl.financialDetails}</div>}
                                                                         {currentYearDecl.hasFamilyLink && <div><strong>Akrabalık İlişkisi:</strong> {currentYearDecl.familyDetails}</div>}
@@ -2125,7 +2125,7 @@ function AuditStaffPageContent() {
                                                             title={`${currentYear} Yılı Beyanı İnceleniyor`}
                                                             description={
                                                                 <>
-                                                                    <div>Yıllık bağımsızlık beyanı başarıyla gönderilmiştir. Kurul Müdürü veya onaylayıcı yöneticinin incelemesi beklenmektedir.</div>
+                                                                    <div>Beyan gönderildi, müdürün incelemesi bekleniyor.</div>
                                                                     <div className="mt-2 font-semibold">Beyan Tarihi: {formatDate(currentYearDecl.declaredAt)}</div>
                                                                 </>
                                                             }
@@ -2141,8 +2141,8 @@ function AuditStaffPageContent() {
                                                         title={`${currentYear} Yılı Yıllık Beyanı Doldurulmamış`}
                                                         description={
                                                             user?.id === editingStaff.id 
-                                                                ? 'Bu yıla ait bağımsızlık ve objektiflik beyanınız henüz oluşturulmamıştır. Her yıl ocak ayında veya göreve başlandığında beyanın yenilenmesi gerekmektedir.'
-                                                                : 'Personel için bu yıla ait bağımsızlık ve objektiflik beyanı henüz oluşturulmamıştır. Personel tarafından beyan girişi yapılması beklenmektedir.'
+                                                                ? 'Bu yılın beyanını henüz vermediniz. Beyan her yıl ocak ayında ve göreve başlarken yenilenir.'
+                                                                : 'Personel bu yılın beyanını henüz vermedi.'
                                                         }
                                                         action={
                                                             user?.id === editingStaff.id ? (
@@ -2251,7 +2251,7 @@ function AuditStaffPageContent() {
                                                 data={declarations}
                                                 rowKey="id"
                                                 emptyTitle="Kayıt Bulunamadı"
-                                                emptyDescription="Henüz bağımsızlık beyanı kaydı bulunmamaktadır."
+                                                emptyDescription="Henüz bağımsızlık beyanı kaydı yok."
                                             />
                                         </div>
                                     </div>
@@ -2524,7 +2524,7 @@ function AuditStaffPageContent() {
             >
                 <div className="space-y-4">
                     <p className="text-sm text-gray-600">
-                        Bu izin talebini reddetmek üzeresiniz. Lütfen personele iletilmek üzere bir ret gerekçesi veya alternatif tarih önerisi yazın.
+                        Bu izin talebini reddetmek üzeresiniz. Personele iletilmek üzere bir ret gerekçesi veya alternatif tarih önerisi yazın.
                     </p>
                     <FormField label="Ret Gerekçesi / Yönetici Notu" required>
                         <FormTextarea

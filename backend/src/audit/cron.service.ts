@@ -3,7 +3,6 @@ import { ZamanlanmisGorev } from '../common/request-context';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../email/email.service';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
-import { RiskEngineService } from '../risk-engine/risk-engine.service';
 
 import { BULGU, TERMIN_IZLENEN } from './finding-workflow';
 import { FindingWorkflowService } from './finding-workflow.service';
@@ -15,7 +14,6 @@ export class CronService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly emailService: EmailService,
-        private readonly riskEngineService: RiskEngineService,
         private readonly findingWorkflow: FindingWorkflowService,
     ) { }
 
@@ -160,77 +158,6 @@ export class CronService {
         }
     }
 
-    // ============================================
-    // HAFTALIK RİSK TARAMASI (Risk Motoru → Denetim Planı Entegrasyonu)
-    // Her Pazartesi sabah 08:00'da çalışır
-    // ============================================
-    @ZamanlanmisGorev('0 8 * * 1', 'Haftalık risk taraması')
-    async handleWeeklyRiskScan() {
-        this.logger.log('Haftalık Risk Taraması başlıyor: Tasarruf Finansmanı KPI değerleri kontrol ediliyor...');
-
-        try {
-            const allKpis = await this.riskEngineService.calculateAllKpis();
-
-            // RED (Kritik) seviyesindeki KPI'ları filtrele
-            const criticalKpis = allKpis.filter(kpi => kpi.risk_seviyesi === 'RED');
-
-            if (criticalKpis.length === 0) {
-                this.logger.log('Haftalık risk taraması tamamlandı: Kritik seviyede KPI tespit edilmedi.');
-                return;
-            }
-
-            this.logger.warn(`DİKKAT: ${criticalKpis.length} adet KPI kritik seviyede!`);
-
-            // Her kritik KPI için AuditLog'a erken uyarı kaydı oluştur
-            for (const kpi of criticalKpis) {
-                const kpiAciklama = this.getKpiLabel(kpi.kpi_kodu);
-
-                await this.prisma.auditLog.create({
-                    data: {
-                        action: 'RISK_ERKEN_UYARI',
-                        details: `${kpiAciklama} göstergesi kritik seviyede (değer: ${kpi.deger}).`,
-                        targetType: 'RiskKpi',
-                        targetId: kpi.kpi_kodu,
-                        user: 'SYSTEM'
-                    }
-                });
-            }
-
-            // Teftiş Kurulu'na toplu bilgilendirme maili gönder
-            const kpiOzet = criticalKpis.map(kpi =>
-                `• ${this.getKpiLabel(kpi.kpi_kodu)}: Değer ${kpi.deger} (Kritik Seviye)`
-            ).join('\n');
-
-            const mailIcerigi = `Haftalık Otomatik Risk Taraması Sonucu\n\nAşağıdaki risk göstergeleri kritik seviyeye ulaşmıştır:\n\n${kpiOzet}\n\nBu göstergelere ilişkin denetlenebilir birimlerin denetim periyodunun sıklaştırılması veya acil denetim planlanması önerilmektedir.\n\nBu mesaj sistem tarafından otomatik oluşturulmuştur.`;
-
-            await this.emailService.sendGeneralEmail(
-                'teftiskurulumudurlugu@emlakkatilimtfs.com.tr',
-                `[Erken Uyarı] ${criticalKpis.length} Adet Kritik Risk Göstergesi Tespit Edildi`,
-                mailIcerigi
-            );
-
-            this.logger.log(`Haftalık risk taraması tamamlandı. ${criticalKpis.length} kritik KPI için erken uyarı oluşturuldu ve mail gönderildi.`);
-
-        } catch (error) {
-            this.logger.error('Haftalık risk taraması sırasında hata:', error);
-        }
-    }
-
-    // KPI kodlarını Türkçe etiketlere çevir
-    private getKpiLabel(kpiKodu: string): string {
-        const etiketler: Record<string, string> = {
-            'NPL': 'Takipteki Alacaklar Oranı (NPL)',
-            'LCR': 'Likidite Karşılama Oranı',
-            'TESLIMAT_BASKI': 'Teslimat Baskısı',
-            'KONSANTRASYON_BOLGE': 'Bölgesel Yoğunlaşma',
-            'KONSANTRASYON_VADE': 'Vade Yoğunlaşması',
-            'DPD_DAGILIM': 'Gecikme Gün Dağılımı (DPD)',
-            'TESLIMAT_YUKUMLULUGU': 'Teslimat Yükümlülüğü',
-            'IPTAL_ORANI': 'Sözleşme İptal Oranı',
-        };
-        return etiketler[kpiKodu] || kpiKodu;
-    }
-
     private async checkQualityAssessments() {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -290,7 +217,7 @@ export class CronService {
                 await this.emailService.sendGeneralEmail(
                     'teftiskurulumudurlugu@emlakkatilimtfs.com.tr',
                     `[KALİTE AKSİYON] Vade Hatırlatması: ${action.title}`,
-                    `İç Denetim Kalite Güvence Programı kapsamında tanımlanan "${action.title}" aksiyonunun vadesine ${daysLeft} gün kalmıştır.\n\nVade: ${action.dueDate.toLocaleDateString('tr-TR')}`
+                    `Kalite güvence programındaki "${action.title}" aksiyonunun vadesine ${daysLeft} gün kaldı.\n\nVade: ${action.dueDate.toLocaleDateString('tr-TR')}`
                 );
                 this.logger.log(`[KALİTE CRON] Aksiyon hatırlatması gönderildi: ${action.title} (${daysLeft} gün kala)`);
             }

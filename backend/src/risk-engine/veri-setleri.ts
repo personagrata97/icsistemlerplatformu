@@ -1,0 +1,246 @@
+import { gunAnahtari } from '../common/is-gunu';
+import { satirNo, sayiCoz, TabloSatiri, tarihCoz } from '../common/spreadsheet.util';
+import { bilancoHatasi, pozisyonHatasi } from './finansal-veri.service';
+
+/**
+ * Dosyadan yüklenen veri kümeleri. Şablon, sütun eşleştirme, denetim ve ekrandaki sütun rehberi bu tanımlardan üretilir.
+ * Sütun yalnızca adıyla tanınır; değerine bakılarak tahmin yürütülmez, eksik bilgi yerine varsayılan yazılmaz.
+ */
+type SutunTuru = 'metin' | 'kimlik' | 'tutar' | 'isaretliTutar' | 'tam' | 'tarih' | 'evetHayir' | 'secenek';
+
+export interface Sutun {
+    alan: string;
+    ad: string;
+    tur: SutunTuru;
+    zorunlu?: boolean;
+    aciklama: string;
+    ornek: string | number;
+    /** Kaynak sistemlerde aynı bilgi için kullanılan diğer başlıklar */
+    esAdlar?: string[];
+    /** Dosyadaki yazım → saklanan değer */
+    secenekler?: Record<string, string>;
+    enCok?: number;
+}
+export type Satir = Record<string, any>;
+export type VeriTuru = 'SOZLESME' | 'LIKIDITE' | 'BILANCO';
+export interface VeriSeti {
+    tur: VeriTuru;
+    ad: string;
+    aciklama: string;
+    sutunlar: Sutun[];
+    /** Aynı dosyada iki kez geçemeyecek alan */
+    anahtar: string;
+    denetle(s: Satir): string | null;
+}
+
+const tutar = (alan: string, ad: string, ornek: number, aciklama: string, ek: Partial<Sutun> = {}): Sutun => ({ alan, ad, tur: 'tutar', ornek, aciklama, ...ek });
+const tarih = (alan: string, ad: string, ornek: string, aciklama: string, ek: Partial<Sutun> = {}): Sutun => ({ alan, ad, tur: 'tarih', ornek, aciklama, ...ek });
+const zorunlu = true;
+
+const SOZLESME: VeriSeti = {
+    tur: 'SOZLESME', ad: 'Sözleşme Portföyü', anahtar: 'sozlesmeNo',
+    aciklama: 'Kayıtlı sözleşmeler güncellenir, yeni olanlar eklenir. Boş hücre eski bilgiyi silmez.',
+    sutunlar: [
+        { alan: 'sozlesmeNo', ad: 'Sözleşme No', tur: 'metin', zorunlu, enCok: 60, ornek: 'SZ-2026-0001', aciklama: '', esAdlar: ['Sözleşme Numarası', 'Sozlesme ID'] },
+        { alan: 'adSoyad', ad: 'Müşteri Adı / Ünvanı', tur: 'metin', zorunlu, enCok: 200, ornek: 'Örnek Müşteri', aciklama: '', esAdlar: ['Ad Soyad / Unvan', 'Ad Soyad / Ünvan', 'Müşteri Adı / Unvanı', 'Ad Soyad', 'Müşteri Adı', 'Müşteri', 'Unvan', 'Ünvan'] },
+        { alan: 'kimlikNo', ad: 'TCKN / VKN', tur: 'kimlik', zorunlu, ornek: '10000000146', aciklama: 'Sıfırla başlayan numaralar için hücreyi metin yapın', esAdlar: ['TC Kimlik / VKN', 'TCKN', 'VKN', 'TC Kimlik No', 'Kimlik No', 'Vergi No'] },
+        tutar('tutar', 'Sözleşme Tutarı (TL)', 2500000, 'Organizasyon ücreti hariç', { zorunlu, esAdlar: ['Toplam Tutar', 'Sözleşme Bedeli'] }),
+        { alan: 'vade', ad: 'Vade (Ay)', tur: 'tam', zorunlu, enCok: 600, ornek: 120, aciklama: 'Tasarruf ve finansman dönemi toplamı', esAdlar: ['Toplam Vade'] },
+        tarih('baslangic', 'Başlangıç Tarihi', '15.01.2026', '', { zorunlu, esAdlar: ['Sözleşme Tarihi'] }),
+        { alan: 'durum', ad: 'Durum', tur: 'secenek', zorunlu, ornek: 'Aktif', aciklama: 'Aktif, Takipte, Tamamlandı, İptal', esAdlar: ['Sözleşme Durumu'], secenekler: { Aktif: 'AKTIF', Takipte: 'TAKIPTE', Tamamlandı: 'TAMAMLANDI', İptal: 'IPTAL' } },
+        { alan: 'gecikmeGun', ad: 'Gecikme Günü', tur: 'tam', enCok: 20000, ornek: 0, aciklama: 'En eski ödenmemiş taksit, gecikme yoksa 0', esAdlar: ['Gecikme Gün Sayısı', 'Gecikme (Gün)'] },
+        tutar('gecikenTutar', 'Geciken Tutar (TL)', 0, ''),
+        tutar('taksit', 'Taksit Tutarı (TL)', 20833.33, 'Boşsa tutar vadeye bölünür', { esAdlar: ['Aylık Taksit'] }),
+        tarih('planlananTeslim', 'Planlanan Teslim Tarihi', '15.07.2030', 'Boşsa teslimat göstergelerine girmez', { esAdlar: ['Planlanan Tahsisat Tarihi'] }),
+        tarih('gerceklesenTeslim', 'Gerçekleşen Teslim Tarihi', '', '', { esAdlar: ['Teslim Tarihi', 'Tahsisat Tarihi'] }),
+        tarih('iptalTarihi', 'İptal Tarihi', '', 'Yalnızca iptal edilen sözleşmeler', { esAdlar: ['Fesih Tarihi', 'Cayma Tarihi'] }),
+        tarih('fesihTalepTarihi', 'Fesih Talep Tarihi', '', ''),
+        { alan: 'bolge', ad: 'Bölge', tur: 'metin', enCok: 80, ornek: 'Marmara', aciklama: '' },
+        { alan: 'sube', ad: 'Şube', tur: 'metin', enCok: 120, ornek: 'Kadıköy', aciklama: '' },
+        { alan: 'riskGrubu', ad: 'Risk Grubu Kodu', tur: 'metin', enCok: 60, ornek: '', aciklama: 'Eş, çocuk ve ortaklar için aynı kod' },
+        { alan: 'finansmanKonusu', ad: 'Finansman Konusu', tur: 'secenek', ornek: 'Konut', aciklama: 'Konut, Çatılı İş Yeri, Taşıt', secenekler: { Konut: 'KONUT', 'Çatılı İş Yeri': 'CATILI_IS_YERI', Taşıt: 'TASIT' } },
+        { alan: 'planTuru', ad: 'Plan Türü', tur: 'secenek', ornek: 'Müşteri Bazlı', aciklama: 'Çekilişli, Müşteri Bazlı', secenekler: { Çekilişli: 'CEKILISLI', 'Müşteri Bazlı': 'MUSTERI_BAZLI' } },
+        { alan: 'grupNo', ad: 'Grup No', tur: 'metin', enCok: 60, ornek: '', aciklama: 'Çekilişli sözleşmeler' },
+        { alan: 'grupAy', ad: 'Grup Tasarruf Ay Sayısı', tur: 'tam', enCok: 600, ornek: '', aciklama: 'Çekilişli sözleşmeler' },
+        { alan: 'cekilisteAdiOkundu', ad: 'Çekilişte Adı Okundu', tur: 'evetHayir', ornek: '', aciklama: 'Evet, Hayır' },
+        { alan: 'finansmanVadesi', ad: 'Finansman Vadesi (Ay)', tur: 'tam', enCok: 600, ornek: 65, aciklama: 'Tahsisattan sonraki dönem' },
+        tutar('enDusukTaksit', 'En Düşük Taksit (TL)', 20000, 'Peşinat hariç'),
+        tutar('enYuksekTaksit', 'En Yüksek Taksit (TL)', 22000, 'Peşinat hariç'),
+        tutar('organizasyonUcreti', 'Organizasyon Ücreti (TL)', 175000, ''),
+        tarih('hakedisTarihi', 'Tahsisat Hakediş Tarihi', '', ''),
+        { alan: 'konuDegisikligi', ad: 'Konu Değişikliği Sayısı', tur: 'tam', enCok: 100, ornek: 0, aciklama: '' },
+        { alan: 'tasarruftaTeminat', ad: 'Tasarrufta Teminat Alındı', tur: 'evetHayir', ornek: 'Hayır', aciklama: 'Evet, Hayır' },
+        tarih('teminatTarihi', 'Teminat Tesis Tarihi', '', ''),
+    ],
+    denetle(s) {
+        if (s.tutar <= 0) return 'Sözleşme tutarı sıfır olamaz.';
+        if (s.vade < 1) return 'Vade en az 1 ay olabilir.';
+        if (s.iptalTarihi && s.durum !== 'IPTAL') return 'İptal tarihi dolu, ancak durum İptal değil.';
+        const bugun = gunAnahtari(new Date());
+        for (const [alan, ad] of [['baslangic', 'Başlangıç tarihi'], ['gerceklesenTeslim', 'Gerçekleşen teslim tarihi'], ['iptalTarihi', 'İptal tarihi']]) if (s[alan] > bugun) return `${ad} ileri bir gün olamaz.`;
+        for (const [alan, ad] of [['planlananTeslim', 'Planlanan teslim tarihi'], ['gerceklesenTeslim', 'Gerçekleşen teslim tarihi'], ['iptalTarihi', 'İptal tarihi']]) if (s[alan] && s[alan] < s.baslangic) return `${ad} sözleşmenin başlangıcından önce olamaz.`;
+        if (s.enDusukTaksit != null && s.enYuksekTaksit != null && s.enDusukTaksit > s.enYuksekTaksit) return 'En düşük taksit en yüksek taksitten büyük olamaz.';
+        return null;
+    },
+};
+
+const LIKIDITE: VeriSeti = {
+    tur: 'LIKIDITE', ad: 'Günlük Likidite Pozisyonu', anahtar: 'tarih',
+    aciklama: 'Aynı gün yeniden yüklenirse eski kaydın yerine geçer.',
+    sutunlar: [
+        tarih('tarih', 'Tarih', '18.12.2026', '', { zorunlu, esAdlar: ['Pozisyon Tarihi'] }),
+        tutar('nakit', 'Nakit (TL)', 42000000, 'Kasa ve katılım hesapları', { zorunlu }),
+        tutar('likitVarlik', 'Likit Varlık (TL)', 38000000, '30 gün içindeki taksit ve ücret tahsilatı dahil', { zorunlu }),
+        tutar('teslimatYukumlulugu', '30 Günlük Teslimat Yükümlülüğü (TL)', 24000000, '', { zorunlu, esAdlar: ['Teslimat Yükümlülüğü'] }),
+        tutar('kisaVadeliYukumluluk', 'Kısa Vadeli Yükümlülük (TL)', 9000000, 'Cayma ve fesih iadeleri dahil', { zorunlu }),
+    ],
+    denetle: s => pozisyonHatasi(s as any),
+};
+
+const BILANCO: VeriSeti = {
+    tur: 'BILANCO', ad: 'Bilanço', anahtar: 'donemTarihi',
+    aciklama: 'Aynı dönem yeniden yüklenirse eski kaydın yerine geçer.',
+    sutunlar: [
+        tarih('donemTarihi', 'Dönem Tarihi', '30.09.2026', 'Dönemin son günü', { zorunlu, esAdlar: ['Bilanço Dönemi'] }),
+        tutar('odenmisSermaye', 'Ödenmiş Sermaye (TL)', 250000000, '', { zorunlu }),
+        tutar('yedekAkceler', 'Yedek Akçeler (TL)', 35000000, ''),
+        tutar('gecmisYilKarZarar', 'Geçmiş Yıl Kâr / Zararı (TL)', 18000000, 'Zarar eksi yazılır', { tur: 'isaretliTutar' }),
+        tutar('donemNetKarZarar', 'Dönem Net Kâr / Zararı (TL)', 12000000, 'Zarar eksi yazılır', { tur: 'isaretliTutar' }),
+        tutar('sermayeBenzeriKrediler', 'Sermaye Benzeri Krediler (TL)', 0, ''),
+        tutar('indirimKalemleri', 'İndirim Kalemleri (TL)', 5000000, 'Öz kaynaktan düşülür'),
+        tutar('tasarrufFonHavuzu', 'Tasarruf Fon Havuzu (TL)', 1850000000, 'Boşsa finansman oranı hesaplanmaz'),
+        tutar('disMaliYukumluluk', 'Banka ve Dış Mali Yükümlülükler (TL)', 45000000, 'Boşsa mali yükümlülük oranı hesaplanmaz', { esAdlar: ['Dış Mali Yükümlülük'] }),
+    ],
+    denetle: s => bilancoHatasi(s as any),
+};
+
+export const VERI_SETLERI: VeriSeti[] = [SOZLESME, LIKIDITE, BILANCO];
+
+// ---------------------------------------------------------------- Çözümleme
+
+/** Başlık karşılaştırması: harf büyüklüğü, Türkçe karakter, noktalama ve parantez içindeki birim fark yaratmaz. */
+export const sade = (metin: string) => metin.toLocaleLowerCase('tr-TR').replace(/\((tl|ay|gün|%)\)/g, '').replace(/ı/g, 'i').normalize('NFD').replace(/[^a-z0-9]/g, '');
+
+const adlar = (s: Sutun) => [s.ad, ...(s.esAdlar ?? [])].map(sade);
+const taninan = (set: VeriSeti, basliklar: string[]) => {
+    const sadeler = new Set(basliklar.map(sade));
+    return set.sutunlar.filter(s => adlar(s).some(a => sadeler.has(a)));
+};
+const enUygun = (basliklar: string[]) => VERI_SETLERI
+    .map(set => { const t = taninan(set, basliklar); return { set, puan: t.filter(s => s.zorunlu).length / set.sutunlar.filter(s => s.zorunlu).length + t.length / 1000 }; })
+    .sort((a, b) => b.puan - a.puan)[0];
+export const baslikPuani = (hucreler: string[]) => enUygun(hucreler.filter(Boolean)).puan;
+
+const rakam = (m: string) => [...m].map(Number);
+/** Kimlik ve vergi numarasının denetim hanesi; yanlış yazılmış numara başka bir müşteriye bağlanmasın diye bakılır. */
+export function kimlikGecerli(no: string): boolean {
+    const h = rakam(no);
+    if (/^[1-9]\d{10}$/.test(no)) {
+        const [tek, cift] = [h[0] + h[2] + h[4] + h[6] + h[8], h[1] + h[3] + h[5] + h[7]];
+        return (((tek * 7 - cift) % 10) + 10) % 10 === h[9] && h.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === h[10];
+    }
+    if (!/^\d{10}$/.test(no)) return false;
+    const toplam = h.slice(0, 9).reduce((t, x, i) => {
+        const a = (x + 9 - i) % 10;
+        return t + (a === 0 ? 0 : (a * 2 ** (9 - i)) % 9 || 9);
+    }, 0);
+    return (10 - (toplam % 10)) % 10 === h[9];
+}
+
+const gunMetni = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Hücreyi sütunun türüne çevirir; çevrilemezse nedenini döner. */
+function hucre(s: Sutun, ham: unknown): { deger?: any; hata?: string } {
+    const metin = String(ham ?? '').trim();
+    if (!metin) return s.zorunlu ? { hata: `${s.ad} boş.` } : { deger: null };
+    switch (s.tur) {
+        case 'metin': return metin.length > (s.enCok ?? 300) ? { hata: `${s.ad} en fazla ${s.enCok ?? 300} karakter olabilir.` } : { deger: metin };
+        case 'kimlik': {
+            const no = metin.replace(/\s/g, '');
+            if (!/^\d{10,11}$/.test(no)) return { hata: `${s.ad} 10 ya da 11 haneli değil; baştaki sıfır silinmiş olabilir.` };
+            return kimlikGecerli(no) ? { deger: no } : { hata: `${s.ad} geçerli bir numara değil.` };
+        }
+        case 'tarih': {
+            const iso = metin.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            const d = tarihCoz(iso ? `${iso[3]}.${iso[2]}.${iso[1]}` : metin);
+            return d && d.getFullYear() >= 1990 && d.getFullYear() <= 2100 ? { deger: gunMetni(d) } : { hata: `${s.ad} tarih değil; GG.AA.YYYY biçiminde yazın.` };
+        }
+        case 'evetHayir': {
+            const v = sade(metin);
+            return v === 'evet' ? { deger: true } : v === 'hayir' ? { deger: false } : { hata: `${s.ad} için Evet ya da Hayır yazın.` };
+        }
+        case 'secenek': {
+            const bulunan = Object.entries(s.secenekler!).find(([ad, kod]) => [sade(ad), sade(kod)].includes(sade(metin)));
+            return bulunan ? { deger: bulunan[1] } : { hata: `${s.ad} "${metin.slice(0, 40)}" olamaz. Seçenekler: ${Object.keys(s.secenekler!).join(', ')}` };
+        }
+        default: {
+            const n = sayiCoz(ham);
+            if (n === null) return { hata: `${s.ad} sayı değil.` };
+            if (s.tur !== 'isaretliTutar' && n < 0) return { hata: `${s.ad} eksi olamaz.` };
+            if (s.tur === 'tam' && !Number.isInteger(n)) return { hata: `${s.ad} için tam sayı girin.` };
+            return Math.abs(n) > (s.enCok ?? 1e13) ? { hata: `${s.ad} çok büyük.` } : { deger: n };
+        }
+    }
+}
+
+export interface DosyaRaporu {
+    tur: VeriTuru | null;
+    ad: string;
+    toplam: number;
+    kabul: number;
+    ret: number;
+    /** Reddedilen satırlar ve nedenleri; en çok AZAMI_HATA kadarı */
+    hatalar: { satir: number; neden: string }[];
+    eksikSutunlar: string[];
+    kullanilmayanSutunlar: string[];
+    yuklenebilir: boolean;
+}
+export const AZAMI_HATA = 200;
+
+export function dosyayiCozumle(satirlar: TabloSatiri[]): { rapor: DosyaRaporu; kayitlar: Satir[] } {
+    const dolu = satirlar.filter(s => Object.values(s).some(h => String(h ?? '').trim() !== ''));
+    const basliklar = Object.keys(satirlar[0] ?? {}).filter(b => !/^__EMPTY/.test(b));
+    const { set, puan } = enUygun(basliklar);
+    const rapor: DosyaRaporu = { tur: null, ad: 'Tanınmayan dosya', toplam: dolu.length, kabul: 0, ret: 0, hatalar: [], eksikSutunlar: [], kullanilmayanSutunlar: [], yuklenebilir: false };
+    if (puan < 0.3) return { rapor, kayitlar: [] };
+
+    const eslesme = new Map<Sutun, string>();
+    for (const s of set.sutunlar) {
+        // Asıl ad, eş addan önce gelir: "Planlanan Teslim Tarihi" varken "Teslim Tarihi" karışmaz.
+        const b = adlar(s).map(a => basliklar.find(x => sade(x) === a)).find(Boolean);
+        if (b) eslesme.set(s, b);
+    }
+    const kullanilan = new Set(eslesme.values());
+    Object.assign(rapor, {
+        tur: set.tur, ad: set.ad, eksikSutunlar: set.sutunlar.filter(s => s.zorunlu && !eslesme.has(s)).map(s => s.ad), kullanilmayanSutunlar: basliklar.filter(b => !kullanilan.has(b)),
+    });
+    if (rapor.eksikSutunlar.length) return { rapor, kayitlar: [] };
+
+    const kayitlar: Satir[] = [];
+    const gorulen = new Map<string, number>();
+    for (const ham of dolu) {
+        const no = satirNo(ham);
+        const kayit: Satir = {};
+        const nedenler: string[] = [];
+        for (const [s, baslik] of eslesme) {
+            const { deger, hata } = hucre(s, ham[baslik]);
+            if (hata) nedenler.push(hata);
+            else kayit[s.alan] = deger;
+        }
+        const anahtar = String(kayit[set.anahtar] ?? '');
+        if (!nedenler.length) {
+            const hata = gorulen.has(anahtar) ? `${set.sutunlar.find(s => s.alan === set.anahtar)!.ad} ${gorulen.get(anahtar)}. satırda da var.` : set.denetle(kayit);
+            if (hata) nedenler.push(hata);
+        }
+        if (nedenler.length) {
+            rapor.ret++;
+            if (rapor.hatalar.length < AZAMI_HATA) rapor.hatalar.push({ satir: no, neden: nedenler.join(' ') });
+        } else {
+            gorulen.set(anahtar, no);
+            kayitlar.push(kayit);
+        }
+    }
+    rapor.kabul = kayitlar.length;
+    rapor.yuklenebilir = kayitlar.length > 0;
+    return { rapor, kayitlar };
+}

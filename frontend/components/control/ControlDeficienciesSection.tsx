@@ -212,7 +212,7 @@ export default function ControlDeficienciesSection() {
                             <FormTextarea label="Düzeltici Aksiyon Planı:"
                                 className="w-full p-2.5 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                                 rows={3}
-                                placeholder="Düzeltici aksiyon planı ve çözüm adımlarını giriniz..."
+                                placeholder="Düzeltici aksiyon planı ve çözüm adımlarını girin..."
                                 value={actionPlanInput}
                                 onChange={(e) => setActionPlanInput(e.target.value)}
                             />

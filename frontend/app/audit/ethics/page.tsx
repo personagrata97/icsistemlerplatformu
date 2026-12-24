@@ -370,7 +370,7 @@ function EthicsPageContent() {
                                         accessor: 'status',
                                         value: filterStatus,
                                         onChange: setFilterStatus,
-                                        placeholder: 'Durum Seçiniz',
+                                        placeholder: 'Durum Seçin',
                                         baseOptions: [
                                             { value: 'Yeni', label: 'Yeni' },
                                             { value: 'İnceleniyor', label: 'İnceleniyor' },
@@ -383,7 +383,7 @@ function EthicsPageContent() {
                                         accessor: 'priority',
                                         value: filterPriority,
                                         onChange: setFilterPriority,
-                                        placeholder: 'Öncelik Seçiniz',
+                                        placeholder: 'Öncelik Seçin',
                                         baseOptions: [
                                             { value: 'Kritik', label: 'Kritik' },
                                             { value: 'Yüksek', label: 'Yüksek' },

@@ -76,7 +76,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
         // Segregation of Duties: Users cannot delete other users' timesheets
         const isEditable = isManager || entry.userId === user?.id || entry.isNew;
         if (!isEditable) {
-            showToast('Bu kaydı silme yetkiniz bulunmamaktadır.', 'warning');
+            showToast('Bu kaydı silme yetkiniz yok.', 'warning');
             return;
         }
 
@@ -107,7 +107,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
     const handleSave = async () => {
         const incomplete = entries.some(e => !e.activityType?.trim() || !e.date || Number(e.hours) <= 0);
         if (incomplete) {
-            showToast('Lütfen tüm efor satırlarında tarih, görev açıklaması ve süreyi (>0) eksiksiz giriniz.', 'warning');
+            showToast('Tüm efor satırlarında tarih, görev açıklaması ve süreyi (>0) eksiksiz girin.', 'warning');
             return;
         }
 
@@ -258,7 +258,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-in fade-in duration-300">
             <SectionHeader
                 title="Efor Çizelgesi"
-                subtitle="Denetim kapsamında harcanan günlük efor ve aktivite kayıtları"
+                subtitle="Denetimde çalışılan günler ve süreler"
                 icon={Clock}
                 rightContent={
                     canManageTimesheet ? (

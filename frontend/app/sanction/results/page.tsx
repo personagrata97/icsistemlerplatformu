@@ -372,8 +372,8 @@ function SanctionResultsPageContent() {
                 <div className="space-y-4">
                     <Alert
                         variant={overdueMasakCount > 0 ? 'error' : 'info'}
-                        title="5549 Sayılı Kanun — 10 İş Günü MASAK ŞİB Bildirim Süresi"
-                        description="Şüpheli işlemler öğrenildiği tarihten itibaren en geç 10 iş günü içinde MASAK'a (EMİS) bildirilmelidir. Sistem 5 TFŞ senaryosunu (Smurfing, 3. Şahıs/Doğrulanmamış IBAN, Kısa Döngü Devir/Erken Cayma, Yüksek Nakit, FATF Riskli Uyruk) otomatik tarar."
+                        title="MASAK'a bildirim süresi 10 iş günü"
+                        description="Süre, şüpheli işlemin öğrenildiği gün başlar (5549 sayılı Kanun)."
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -569,7 +569,7 @@ function SanctionResultsPageContent() {
                             label="Karar ve EMİS Referans Gerekçesi"
                             required
                             rows={3}
-                            placeholder="MASAK ŞİB referans numarası veya şüphesiz kapatma gerekçesini giriniz..."
+                            placeholder="MASAK ŞİB referans numarası veya şüphesiz kapatma gerekçesini girin..."
                             value={masakReason}
                             onChange={(e) => setMasakReason(e.target.value)}
                         />
@@ -596,7 +596,7 @@ function SanctionResultsPageContent() {
                             label="Muafiyet Kaldırma Gerekçesi"
                             required
                             rows={3}
-                            placeholder="Yeni istihbarat veya kimlik bilgisini yazınız..."
+                            placeholder="Yeni istihbarat veya kimlik bilgisini yazın..."
                             value={reopenReason}
                             onChange={(e) => setReopenReason(e.target.value)}
                         />
@@ -632,7 +632,7 @@ function SanctionResultsPageContent() {
                         <div>
                             <FormTextarea label="Karar Gerekçesi (Zorunlu)" className="text-xs"
                                 rows={3}
-                                placeholder="Eşleşmenin doğrulama veya yanlış eşleşme gerekçesini giriniz..."
+                                placeholder="Eşleşmenin doğrulama veya yanlış eşleşme gerekçesini girin..."
                                 value={reason}
                                 onChange={(e) => setReason(e.target.value)}
                             ></FormTextarea>

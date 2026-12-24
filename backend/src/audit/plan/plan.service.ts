@@ -299,7 +299,7 @@ export class PlanService {
         if (secim.satirId) {
             const satir = await this.prisma.auditPlanItem.findFirst({ where: { AND: [acilmamis, { id: secim.satirId }] } });
             if (!satir) throw new ConflictException('Bu plan satırından denetim açılamaz: plan yürürlükte değil ya da denetim daha önce açılmış.');
-            if (satir.auditableUnitId !== secim.birimId) throw new BadRequestException('Denetlenecek birim, plandaki birimle aynı olmalıdır.');
+            if (satir.auditableUnitId !== secim.birimId) throw new BadRequestException('Denetlenecek birim plandaki birimden farklı.');
             return satir;
         }
         const yil = (secim.baslangic ?? new Date()).getUTCFullYear();
@@ -363,8 +363,8 @@ export class PlanService {
         const startDate = s.startDate ? new Date(s.startDate) : null;
         const endDate = s.endDate ? new Date(s.endDate) : null;
         const year = plan.kind === PLAN_TURU.YILLIK ? plan.startYear : s.year;
-        if (year < plan.startYear || year > plan.endYear) throw new BadRequestException(`Yıl, ${plan.startYear}-${plan.endYear} arasında olmalıdır.`);
-        if (startDate && startDate.getUTCFullYear() !== year) throw new BadRequestException(`Başlangıç tarihi ${year} yılı içinde olmalıdır.`);
+        if (year < plan.startYear || year > plan.endYear) throw new BadRequestException(`Yıl, ${plan.startYear}-${plan.endYear} arasında olabilir.`);
+        if (startDate && startDate.getUTCFullYear() !== year) throw new BadRequestException(`Başlangıç tarihi ${year} yılı dışında olamaz.`);
         if (startDate && endDate && endDate < startDate) throw new BadRequestException('Bitiş tarihi başlangıçtan önce olamaz.');
         return { year, startDate, endDate };
     }

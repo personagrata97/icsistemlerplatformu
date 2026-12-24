@@ -138,7 +138,7 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
                                     </div>
                                 )
                             }))}
-                            emptyStateMessage="Bu dokümanın versiyon geçmişi bulunmamaktadır."
+                            emptyStateMessage="Bu dokümanın versiyon geçmişi yok."
                         />
                     </div>
                 )}

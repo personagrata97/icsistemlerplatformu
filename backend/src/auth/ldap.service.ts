@@ -27,7 +27,7 @@ export class LdapService {
         return process.env.LDAP_DOMAIN || 'emlakkatilimtfs.local';
     }
 
-    private get isEnabled(): boolean {
+    get etkin(): boolean {
         return process.env.LDAP_ENABLED === 'true';
     }
 
@@ -41,7 +41,7 @@ export class LdapService {
      * @returns true: dogrulama basarili, false: basarisiz
      */
     async authenticate(username: string, password: string): Promise<boolean> {
-        if (!this.isEnabled) {
+        if (!this.etkin) {
             this.logger.warn(
                 'LDAP dogrulamasi devre disi (LDAP_ENABLED=false). ' +
                 'IT ekibi .env dosyasindaki LDAP ayarlarini yapilandirmalidir.'

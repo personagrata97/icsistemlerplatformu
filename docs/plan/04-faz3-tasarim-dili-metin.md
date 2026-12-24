@@ -45,7 +45,7 @@ Mevcut durum (ekran gezintisinden): beş ayrı yan menü bileşeni (`AuditSideba
        - Portal → Ana Sayfa `/portal` · Bulgular `/portal/bulgular` [AUDIT:UNIT_RESPOND] · Kontrol Eksiklikleri `/portal/kontrol-eksiklikleri` [CONTROL:UNIT_RESPOND] · Risk Uyarıları `/portal/risk-uyarilari` [RISK:UNIT_RESPOND] · Çalışma Alanım `/portal/profile`
      - **Ayarlar**
        - Erişim → Kullanıcılar ve Roller `/settings` [ADMIN:USER_MANAGE] · Onay Bekleyenler `/settings/onaylar` [herhangi bir `*_APPROVE` yetkisi]
-       - Kurum → Kurum Kimliği `/settings/kurum` · Teşkilat Yapısı `/settings/organization` · Unvanlar `/settings/titles` [ADMIN:ORG_MANAGE]
+       - Kurum → Kurum Kimliği `/settings/kurum` · Teşkilat Yapısı `/settings/organization` · Ünvanlar `/settings/titles` [ADMIN:ORG_MANAGE]
        - Kurallar → Parametreler `/settings/parametreler` · İş Akışları `/settings/is-akislari` · Teftiş Ayarları `/settings/teftis` [AUDIT:GOVERNANCE_EDIT]
        - Sistem → Zamanlanmış İşler `/settings/zamanlanmis-isler` · Veri Aktarımı `/settings/veri-aktarimi` · Sistem İz Kayıtları `/settings/iz-kayitlari` [ADMIN:LOG_VIEW]
   4. Üst başlıktaki dişli menüsü her modülde aynı öğeleri içerir: `Bilgi Bankası`, `İz Kayıtları`, `Geri Dönüşüm Kutusu`. MASAK modülüne eklenir. Ayarlar modülünde dişli menüsü yoktur.
@@ -102,7 +102,7 @@ Mevcut durum (ekran gezintisinden): beş ayrı yan menü bileşeni (`AuditSideba
   | Ekran (yol) | Görülen | Yapılacak |
   |---|---|---|
   | `/` (giriş sonrası modül seçimi) | "Pharos Audit / Control / Risk / Sanction / Admin" | Modül adları: Teftiş, İç Kontrol, Risk Yönetimi, MASAK Uyum, Etik Hat, Ayarlar. Açıklamalar `frontend/lib/terminology.ts` içindeki `*ModuleDescription` metinleri; "Pharos" yalnızca ürün adı olarak üst başlıkta kalır. |
-  | `/login` | "Pharos / İç Sistemler Platformu", "Etik İhbar Hattı — Portala Git" | Logo ve kurum unvanı Ayarlar > Kurum Kimliği'nden. Etik kutusunun butonu `Etik Hatta Git`. Alt bilgi `© <YIL> <kurum tescilli unvanı>`. |
+  | `/login` | "Pharos / İç Sistemler Platformu", "Etik İhbar Hattı — Portala Git" | Logo ve kurum ünvanı Ayarlar > Kurum Kimliği'nden. Etik kutusunun butonu `Etik Hatta Git`. Alt bilgi `© <YIL> <kurum tescilli ünvanı>`. |
   | `/audit/quality` | "IIA GIAS 2024 (5 Alan / 15 İlke)", "Global Internal Audit Standards (2024)", "QAIP", "QAIP Yeterlilik Oranı", "IIA GIAS 2024 kontrol listesi güncellendi/yüklenemedi" | Atıflar kaldırılır. Başlık `Kalite Güvence ve Geliştirme Programı`; kontrol listesi adı `Kalite Değerlendirme Kontrol Listesi`; oran adı `Kalite Değerlendirme Uyum Oranı`. Kontrol listesi maddelerinin içeriği T-15'e göre. |
   | `/audit/universe` (Birleşik Güvence paneli) | "Salt-Okunur • IIA 2024 Standard 9.5" | `Salt okunur — diğer güvence birimlerinden gelen bilgi` |
   | `/audit/staff`, `/audit/profile` vb. | "Eğitim & CPE", "Mesleki Eğitim (CPE)", "CPE / Eğitim Saati", "CPE Raporu", "CPE Saati" | `Eğitim ve Gelişim`, `Mesleki Gelişim Eğitimi`, `Eğitim Saati`, `Eğitim Saati Raporu` |
@@ -115,7 +115,7 @@ Mevcut durum (ekran gezintisinden): beş ayrı yan menü bileşeni (`AuditSideba
   | `/control/inventory` | "6361 SK TFŞ Kontrol Kütüphanesi Yükle" butonu, "COSO / KCI" sütunu, "KCI: 0 / 0 Adet" | Buton canlıda gösterilmez (K-09). Sütun adı `COSO Bileşeni / Kontrol Göstergesi`; hücre `Gösterge: 0 / 0` |
   | `/control/rcsa` | Başlık "Birim Öz Değerlendirmeleri (RCSA) & COSO 2013", sekme "Öz Değerlendirmeler (RCSA)", "KCI & ToD / ToE İzleme" | Başlık `Birim Öz Değerlendirmeleri`; sekmeler `Öz Değerlendirmeler`, `5×5 Isı Haritası`, `Kontrol Göstergeleri ve Test İzleme` |
   | `/control/staff*` | Sekme "Denetçi Kadrosu & BKS", sicil sütununda kullanıcı adı (`compliance_user`), "Zaman Çizelgesi (Timesheet)" | Sekme `Kadro`; sicil sütununda `User.sicilNo` (boşsa `—`); başlık `Zaman Çizelgesi` |
-  | `/control/*`, `/risk/*`, `/sanction/*` profil | Sistem yöneticisine "Başmüfettiş" rozeti | Rozet kullanıcının unvan kaydından (Y-06); unvan yoksa rozet gösterilmez |
+  | `/control/*`, `/risk/*`, `/sanction/*` profil | Sistem yöneticisine "Başmüfettiş" rozeti | Rozet kullanıcının ünvan kaydından (Y-06); ünvan yoksa rozet gösterilmez |
   | `/risk` ve `/risk/cockpit` | İki ayrı "Risk Paneli" | R-09 |
   | `/risk` panel tablosu | Değer "-" iken seviye "Düşük"; gösterge kodları büyük harf alt çizgili (`CEKILISLI_GRUP_DOLULUK_ORANI`) | Değer yoksa seviye `Veri Yok` (A-01 `risk-seviye.VERI_YOK`). Kod sütunu kaldırılır, gösterge adı gösterilir; kod yalnızca detayda küçük gri metin |
   | `/risk/inventory` | Açıklama sütununda "Risk göstergesi açıklaması" yer tutucusu; "İzleme Dönemi" kartında değer yerine metin | Açıklama boşsa `—`. Kart: `Son Hesaplama` başlığı, değer son hesaplama tarihi |
@@ -129,7 +129,7 @@ Mevcut durum (ekran gezintisinden): beş ayrı yan menü bileşeni (`AuditSideba
   | `/sanction/edd` | Menüde yok; "EDD / KYK Uyum Kartı", "Müşteri KYC/AML Risk Skorlama" | Menüye eklenir (D-01); metinler terim sözlüğüne göre (MS-12) |
   | `/sanction/settings` | "Pharos Sanction - Dinamik Eşik ve Parametre Yönetimi", kod sütununda camelCase (`eslesmeKesinEsigi`), "500000 TL", "7 GÜN" | Başlık `Tarama Ayarları`; kod sütunu kaldırılır; değerler `500.000 TL`, `7 gün`, `95 puan` |
   | `/settings` | Yan menü yok; yetki adları "ADMIN modülünde APPROVE yetkisi", "ALL modülünde ALL yetkisi" | D-01 kabuğu; yetki adları G-05 kataloğundan; ALL kaldırılır |
-  | `/settings/titles` | "Kadro ve Ünvan Yönetimi", "Yeni Ünvan / Kadro Ekle", "Ünvan Adı", "Seviye #1" | `Kadro ve Unvan Yönetimi`, `Yeni Unvan Ekle`, `Unvan Adı`, `Kademe 1` |
+  | `/settings/titles` | "Kadro ve Ünvan Yönetimi", "Yeni Ünvan / Kadro Ekle", "Ünvan Adı", "Seviye #1" | `Kadro ve Ünvan Yönetimi`, `Yeni Ünvan Ekle`, `Ünvan Adı`, `Kademe 1` |
   | `/settings/organization` | "Kök Birim Ekle", "Ayarlara Dön" | `Üst Birim Ekle`; "Ayarlara Dön" kaldırılır (yan menü var) |
   | `/ethics` | "Teftiş Kurulu Etik İhbar Hattı" | E-06 |
   | Tüm modüller, İz Kayıtları | "YÖNETİCİ YETKİLİ ERİŞİM" kayıtları | G-01 |
@@ -166,6 +166,6 @@ Mevcut durum (ekran gezintisinden): beş ayrı yan menü bileşeni (`AuditSideba
      grep -rnE "akıllı|elit|kusursuz|devrim|tertemiz|mükemmel" -i frontend/app frontend/components backend/src --include=*.ts --include=*.tsx
      grep -rnE "Pharos (Audit|Control|Risk|Sanction|Admin)" frontend backend/src
      ```
-  2. `frontend/lib/terminology.ts` içindeki `TERMS` ve `MODULE_TERMS` sabitleri: birim adları ve unvanlar (`Teftiş Kurulu Müdürlüğü`, `Müfettiş Yardımcısı`, `Denetçi Yardımcısı` vb.) Ayarlar > Teşkilat ve Unvanlar'dan okunacak şekilde değiştirilir (Y-05, Y-06); dosyada yalnızca kurumdan bağımsız terimler kalır (`tespitAdi: 'Bulgu'` gibi). `auditModule: 'Pharos Audit'` gibi satırlar madde D-05 ilk satırına göre değiştirilir.
+  2. `frontend/lib/terminology.ts` içindeki `TERMS` ve `MODULE_TERMS` sabitleri: birim adları ve ünvanlar (`Teftiş Kurulu Müdürlüğü`, `Müfettiş Yardımcısı`, `Denetçi Yardımcısı` vb.) Ayarlar > Teşkilat ve Ünvanlar'dan okunacak şekilde değiştirilir (Y-05, Y-06); dosyada yalnızca kurumdan bağımsız terimler kalır (`tespitAdi: 'Bulgu'` gibi). `auditModule: 'Pharos Audit'` gibi satırlar madde D-05 ilk satırına göre değiştirilir.
 - **Kabul ölçütü:** Madde 1'deki aramaların kalan sonuçlarının tamamı `uygulama-notlari.md`'de "metin değil" diye gerekçelendirilmiştir.
 - **Bağımlılık:** D-05

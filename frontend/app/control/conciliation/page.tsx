@@ -107,7 +107,7 @@ function ControlConciliationPageContent() {
     const handleSubmitResponse = async (response: 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR') => {
         if (!selectedDeficiency) return;
         if ((response === 'KISMEN_KATILIYOR' || response === 'KATILMIYOR') && !unitResponseText.trim()) {
-            showToast('Lütfen yanıt gerekçenizi giriniz.', 'warning');
+            showToast('Yanıt gerekçenizi girin.', 'warning');
             return;
         }
         setSubmitting(true);
@@ -161,7 +161,7 @@ function ControlConciliationPageContent() {
 
     const handleUploadEvidence = async () => {
         if (!selectedDeficiency || !evidenceFileName.trim() || !evidenceDesc.trim()) {
-            showToast('Lütfen dosya adı ve açıklama alanlarını doldurunuz.', 'warning');
+            showToast('Dosya adı ve açıklama alanlarını doldurun.', 'warning');
             return;
         }
         setSubmitting(true);
@@ -527,7 +527,7 @@ function ControlConciliationPageContent() {
                                     rows={3}
                                     value={unitResponseText}
                                     onChange={(e) => setUnitResponseText(e.target.value)}
-                                    placeholder="Bulgulara ilişkin birim değerlendirmenizi veya itiraz gerekçenizi yazınız..."
+                                    placeholder="Bulgulara ilişkin birim değerlendirmenizi veya itiraz gerekçenizi yazın..."
                                 />
                                 <div className="flex flex-wrap justify-end gap-2">
                                     <Button variant="primary" size="sm" disabled={submitting} onClick={() => handleSubmitResponse('KATILIYOR')}>
@@ -605,7 +605,7 @@ function ControlConciliationPageContent() {
                             required={decisionType === 'UST_YONETIM'}
                             value={decisionReason}
                             onChange={(e) => setDecisionReason(e.target.value)}
-                            placeholder="Karar açıklamasını ve görüşlerinizi yazınız..."
+                            placeholder="Karar açıklamasını ve görüşlerinizi yazın..."
                             rows={3}
                         />
                     </div>
@@ -686,7 +686,7 @@ function ControlConciliationPageContent() {
                         {selectedEvidence.uploadedById === user?.id && (
                             <div className="p-3 bg-slate-100 border border-slate-300 text-slate-800 rounded-xl text-xs flex items-center gap-2 font-medium">
                                 <AlertTriangle size={16} className="text-amber-600 shrink-0" />
-                                <span>Kendi yüklediğiniz kanıtı onaylayamazsınız. Başka bir kontrol yöneticisinin incelemesi gerekmektedir.</span>
+                                <span>Kendi yüklediğiniz kanıtı onaylayamazsınız; başka bir kontrol yöneticisi incelesin.</span>
                             </div>
                         )}
 
@@ -707,7 +707,7 @@ function ControlConciliationPageContent() {
                                 required
                                 value={rejectionReason}
                                 onChange={(e) => setRejectionReason(e.target.value)}
-                                placeholder="Kanıtın neden yetersiz olduğunu yazınız..."
+                                placeholder="Kanıtın neden yetersiz olduğunu yazın..."
                                 rows={3}
                             />
                         )}

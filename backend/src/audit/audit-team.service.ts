@@ -84,7 +84,7 @@ export class AuditTeamService {
         if (denetim.status !== DENETIM.TASLAK) {
             if (uye.rol === EKIP_ROLU.GOZETIM) throw new BadRequestException('Gözetim sorumlusunu çıkarmak yerine denetim kaydından yeni sorumluyu seçin.');
             const kalan = await this.prisma.auditTeamMember.count({ where: { auditId, aktif: true, rol: { not: EKIP_ROLU.GOZETIM }, id: { not: memberId } } });
-            if (!kalan) throw new BadRequestException('Ekipte en az bir müfettiş kalmalıdır. Önce yerine geçecek kişiyi ekleyin.');
+            if (!kalan) throw new BadRequestException('Ekipte müfettiş kalmıyor. Önce yerine geçecek kişiyi ekleyin.');
         }
         await this.prisma.$transaction(async tx => {
             if (uye.rol === EKIP_ROLU.GOZETIM) await tx.audit.update({ where: { id: auditId }, data: { supervisorId: null } });

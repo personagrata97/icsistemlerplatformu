@@ -35,13 +35,13 @@ export class SessionService {
     /** @param arkaPlan Ekranın kendiliğinden yaptığı istek; oturumu canlı tutmaz. */
     async dogrula(anahtar: string | null, arkaPlan = false) {
         const oturum = anahtar && await this.prisma.userSession.findUnique({ where: { tokenHash: ozet(anahtar) }, include: { user: { include: ROLLERIYLE } } });
-        if (!oturum) throw new UnauthorizedException('Oturumunuz sona erdi. Lütfen yeniden giriş yapın.');
+        if (!oturum) throw new UnauthorizedException('Oturumunuz sona erdi. Yeniden giriş yapın.');
 
         const simdi = Date.now();
         const bosta = simdi - oturum.lastSeenAt.getTime();
         if (oturum.expiresAt.getTime() <= simdi || bosta > OTURUM.bostaKalmaDakika * DAKIKA || !oturum.user.isActive || oturum.user.isDeleted) {
             await this.kapat(oturum.id);
-            throw new UnauthorizedException('Oturumunuz sona erdi. Lütfen yeniden giriş yapın.');
+            throw new UnauthorizedException('Oturumunuz sona erdi. Yeniden giriş yapın.');
         }
         if (!arkaPlan && bosta > DAKIKA) {
             await this.prisma.userSession.updateMany({ where: { id: oturum.id }, data: { lastSeenAt: new Date(simdi) } });

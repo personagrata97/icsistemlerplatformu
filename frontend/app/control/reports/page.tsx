@@ -73,7 +73,7 @@ function downloadWordReport(report: ControlReportItem) {
     <tr><th>Hazırlayan</th><td>${escapeHtml(report.yazar)}</td></tr>
   </table>
   <h3>Rapor Özeti ve Değerlendirme</h3>
-  <div class="summary">${escapeHtml(report.icerik || 'İçerik belirtilmemiştir.')}</div>
+  <div class="summary">${escapeHtml(report.icerik || 'İçerik girilmemiş.')}</div>
 </body></html>`;
     const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
     dosyaIndir(blob, `${sanitizeTurkishFileName(report.ad || report.code || 'İç Kontrol Raporu')}.doc`);
@@ -138,12 +138,12 @@ function ControlReportsPageContent() {
             const liveSummary: ControlReportItem = {
                 id: 'live-control-summary',
                 code: `IKR-${new Date().getFullYear()}-CANLI`,
-                ad: `${new Date().getFullYear()} Dönemi Canlı İç Kontrol Etkinlik Özet Raporu`,
+                ad: `${new Date().getFullYear()} Dönemi İç Kontrol Özeti`,
                 birim: 'İç Kontrol ve Uyum Müdürlüğü',
                 tarih: new Date().toISOString(),
                 durum: 'ONAYLANDI',
-                yazar: 'Sistem (Otomatik)',
-                icerik: `Canlı veritabanı özetine göre sistemde ${statsRes?.totalControls ?? 0} aktif kontrol noktası, ${testCount} kontrol testi ve ${defCount} kontrol eksikliği kayıtlıdır. Genel kontrol etkinlik oranı %${Number(statsRes?.effectivenessRate ?? 0).toFixed(1)} olarak hesaplanmıştır.`,
+                yazar: 'Sistem',
+                icerik: `Sistemde ${statsRes?.totalControls ?? 0} aktif kontrol noktası, ${testCount} kontrol testi ve ${defCount} kontrol eksikliği kayıtlıdır. Kontrollerin etkinlik oranı %${Number(statsRes?.effectivenessRate ?? 0).toFixed(1)}.`,
                 isPersistedDoc: false,
             };
 
@@ -162,7 +162,7 @@ function ControlReportsPageContent() {
     const handleSaveReport = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newReport.ad.trim()) {
-            showToast('Lütfen rapor başlığını giriniz.', 'warning');
+            showToast('Rapor başlığını girin.', 'warning');
             return;
         }
         setSaving(true);

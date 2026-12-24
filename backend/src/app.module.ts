@@ -10,10 +10,8 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PrismaService } from './common/prisma.service'; // Keeping original import
 import { CommonModule } from './common/common.module';
 import { RiskEngineModule } from './risk-engine/risk-engine.module';
-import { ScenarioEngineModule } from './scenario-engine/scenario-engine.module';
 import { AlertSystemModule } from './alert-system/alert-system.module';
-import { ApiModule } from './api/api.module';
-import { LiquidityStressModule } from './liquidity-stress/liquidity-stress.module';
+import { EkipModule } from './ekip/ekip.module';
 import { AuditModule } from './audit/audit.module';
 import { PharosModule } from './pharos/pharos.module';
 import { ControlModule } from './control/control.module';
@@ -41,10 +39,8 @@ import { HealthController } from './health.controller';
         }),
         ThrottlerModule.forRoot(ISTEK_SINIRLARI),
         RiskEngineModule,
-        ScenarioEngineModule,
         AlertSystemModule,
-        ApiModule,
-        LiquidityStressModule,
+        EkipModule,
         AuditModule,
         PharosModule,
         ControlModule,

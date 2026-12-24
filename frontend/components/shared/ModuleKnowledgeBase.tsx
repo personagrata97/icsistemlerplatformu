@@ -377,7 +377,7 @@ export default function ModuleKnowledgeBase({
             >
                 {previewLoading ? (
                     <div className="py-16 text-center text-sm text-slate-500">
-                        Doküman içeriği hazırlanıyor, lütfen bekleyin...
+                        Doküman içeriği hazırlanıyor, bekleyin...
                     </div>
                 ) : previewDoc?.previewType === 'html' ? (
                     <iframe

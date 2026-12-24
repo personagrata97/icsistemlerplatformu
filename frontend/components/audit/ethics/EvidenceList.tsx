@@ -62,7 +62,7 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, takipKodu
                                     else dosyaIndir(blob, name);
                                 } catch (err) {
                                     console.error('Kanıt dosyası açılamadı:', err);
-                                    showToast('Dosya açılamadı. Lütfen yeniden deneyin.', 'error');
+                                    showToast('Dosya açılamadı. Yeniden deneyin.', 'error');
                                 }
                             };
  

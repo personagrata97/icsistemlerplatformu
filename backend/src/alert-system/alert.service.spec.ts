@@ -1,7 +1,7 @@
 import { ROL } from '../auth/permission-catalog';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { AlertService } from './alert.service';
-import { asilanLimit, gostergeDegeri, UYARI, uyariAkisi } from './uyari-akisi';
+import { UYARI, uyariAkisi } from './uyari-akisi';
 
 const limit = (karsilastirma: string, esik_deger: number, seviye: string) => ({ karsilastirma, esik_deger, seviye });
 
@@ -9,19 +9,6 @@ describe('Uyarı akışı', () => {
     const yonetici = rolKullanicisi(ROL.RISK_YONETICISI);
     const uzman = rolKullanicisi(ROL.RISK_UZMANI);
     const b = (durum: string, ek = {}) => ({ durum, bitmemisAksiyon: 0, tamamlananAksiyon: 0, normaleDondu: false, ...ek });
-
-    it('aşılan limitlerin en ağırı seçilir; hedef aralığı uyarı doğurmaz', () => {
-        const limitler = [limit('LT', 5, 'GREEN'), limit('GE', 10, 'YELLOW'), limit('GT', 15, 'RED')];
-        expect(asilanLimit(3, limitler)).toBeNull();
-        expect(asilanLimit(10, limitler)?.seviye).toBe('YELLOW');
-        expect(asilanLimit(16, limitler)?.seviye).toBe('RED');
-        expect(asilanLimit(95, [limit('LT', 120, 'YELLOW'), limit('LT', 100, 'RED')])?.seviye).toBe('RED');
-        expect(asilanLimit(100, [limit('LE', 100, 'RED')])?.seviye).toBe('RED');
-    });
-
-    it('değer kendi birimiyle yazılır', () => {
-        expect([gostergeDegeri(5.236, 'YUZDE'), gostergeDegeri(7500000, 'TUTAR'), gostergeDegeri(3, 'ADET')]).toEqual(['%5,24', '₺7.500.000', '3 adet']);
-    });
 
     it('uyarı, aksiyon tamamlanmadan ya da gösterge limitin içine dönmeden kapatılamaz', () => {
         expect(() => uyariAkisi.denetle('KAPAT', b(UYARI.ACIK), yonetici, null, 'Değerlendirildi.', 'Uyarı')).toThrow('kapatılabilir');
@@ -38,7 +25,7 @@ describe('Uyarı akışı', () => {
 });
 
 describe('AlertService', () => {
-    const acikUyari = { uyari_id: 'u1', durum: 'IN_ACTION', risk_seviyesi: 'YELLOW', normaleDonme: null };
+    const acikUyari = { uyari_id: 'u1', durum: 'IN_ACTION', risk_seviyesi: 'YELLOW', esik_deger: 3, normaleDonme: null };
     let prisma: any;
     let bildirim: any;
     let kanitlar: any;
@@ -72,6 +59,15 @@ describe('AlertService', () => {
         await servis.degerlendir('NPL', 6);
         expect(prisma.uyari.create).not.toHaveBeenCalled();
         expect(bildirim.notifyByPermission).toHaveBeenCalledTimes(2);
+    });
+
+    it('aynı seviyede bir sonraki eşik aşılırsa da bildirilir', async () => {
+        prisma.riskKpi.findUnique.mockResolvedValue({ kpi_kodu: 'LCR', aciklama: 'Likidite Yeterlilik Oranı', birim: 'YUZDE', limitler: [limit('LT', 200, 'YELLOW'), limit('LT', 120, 'YELLOW'), limit('LT', 100, 'RED')] });
+        prisma.uyari.findFirst.mockResolvedValue({ ...acikUyari, esik_deger: 200 });
+        await servis.degerlendir('LCR', 150);
+        expect(bildirim.notifyByPermission).not.toHaveBeenCalled();
+        await servis.degerlendir('LCR', 115);
+        expect(bildirim.notifyByPermission.mock.calls[0][1].description).toContain('alt sınır %120');
     });
 
     it('gösterge limitin içine dönünce uyarı kapanmaz, bir kez bildirilir', async () => {

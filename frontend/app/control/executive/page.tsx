@@ -245,7 +245,7 @@ function ControlExecutiveDashboardContent() {
                                         />
                                     ))}
                                     {yTests.length === 0 && yDefs.length === 0 && (
-                                        <p className="text-xs text-slate-500 py-4 text-center">Henüz kayıtlı kontrol faaliyeti bulunmamaktadır.</p>
+                                        <p className="text-xs text-slate-500 py-4 text-center">Henüz kayıtlı kontrol faaliyeti yok.</p>
                                     )}
                                 </div>
                             </DashboardWidget>
@@ -302,7 +302,7 @@ function ControlExecutiveDashboardContent() {
                                 <DashboardWidget title="Birim Bazlı Kontrol Etkinliği" icon={BarChart3}>
                                     <div className="space-y-3">
                                         {unitEffectiveness.length === 0 ? (
-                                            <p className="text-xs text-slate-500 py-4 text-center">Birim bazlı test verisi henüz oluşmamıştır.</p>
+                                            <p className="text-xs text-slate-500 py-4 text-center">Birimlere göre test sonucu henüz yok.</p>
                                         ) : unitEffectiveness.map((item) => (
                                             <div key={item.label} className="space-y-1">
                                                 <div className="flex justify-between text-xs">

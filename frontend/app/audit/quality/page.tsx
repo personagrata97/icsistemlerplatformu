@@ -501,7 +501,7 @@ function QualityAssurancePageContent() {
                     variant="error"
                     title="Dış Değerlendirme Süresi Doldu!"
                     description={
-                        <>Zorunlu 5 yıllık dış değerlendirme süresi <strong>{eqaInfo.daysLeft} gün</strong> önce dolmuştur.</>
+                        <>Zorunlu 5 yıllık dış değerlendirme süresi <strong>{eqaInfo.daysLeft} gün</strong> önce doldu.</>
                     }
                 />
             )}
@@ -737,7 +737,7 @@ function QualityAssurancePageContent() {
                                     <CheckCircle size={20} className="text-green-500" />
                                     <span className="font-medium">Kalite Güvence Programı</span>
                                 </div>
-                                <p className="text-sm text-gray-500">Kalite güvence ve iyileştirme programı oluşturulmuştur.</p>
+                                <p className="text-sm text-gray-500">Kalite güvence programı hazır.</p>
                             </div>
                             <div className="p-4 border rounded-lg bg-white">
                                 <div className="flex items-center gap-3 mb-2">
@@ -750,7 +750,7 @@ function QualityAssurancePageContent() {
                                 <p className="text-sm text-gray-500">
                                     {assessments.filter(a => a.type === 'İç').length > 0
                                         ? `${assessments.filter(a => a.type === 'İç').length} adet iç değerlendirme kaydı mevcut.`
-                                        : 'Henüz iç değerlendirme kaydı bulunmamaktadır.'
+                                        : 'Henüz iç değerlendirme kaydı yok.'
                                     }
                                 </p>
                             </div>
@@ -764,8 +764,8 @@ function QualityAssurancePageContent() {
                                 </div>
                                 <p className="text-sm text-gray-500">
                                     {metrics.length > 0
-                                        ? `${metrics.length} adet performans metriği aktif olarak izlenmektedir.`
-                                        : 'Henüz performans metriği tanımlanmamıştır.'
+                                        ? `${metrics.length} performans göstergesi izleniyor.`
+                                        : 'Henüz performans göstergesi tanımlanmamış.'
                                     }
                                 </p>
                             </div>
@@ -777,7 +777,7 @@ function QualityAssurancePageContent() {
                                     <span className="font-medium">Dış Değerlendirmeler</span>
                                 </div>
                                 <p className="text-sm text-gray-500">
-                                    {eqaInfo.status === 'NOT_FOUND' ? 'Henüz dış değerlendirme kaydı bulunmamaktadır.' :
+                                    {eqaInfo.status === 'NOT_FOUND' ? 'Henüz dış değerlendirme kaydı yok.' :
                                      eqaInfo.status === 'OVERDUE' ? `KRİTİK: Süre doldu! (Hedef: ${formatDate(eqaInfo.nextDate)})` :
                                      `Sonraki dış değerlendirme: ${formatDate(eqaInfo.nextDate)} (${eqaInfo.daysLeft} gün kaldı)`}
                                 </p>
@@ -1119,7 +1119,7 @@ function QualityAssurancePageContent() {
                     </div>
                     {assessments.length > 0 && (
                         <CustomSelect label="İlişkili Değerlendirme (isteğe bağlı)" value={actionForm.assessmentId} onChange={(val) => setActionForm({ ...actionForm, assessmentId: val as string })}
-                            options={[{ value: '', label: 'Seçiniz (opsiyonel)' }, ...assessments.map(a => ({ value: a.id, label: `${a.type} - ${formatDate(a.date)} (${a.assessor})` }))]}
+                            options={[{ value: '', label: 'Seçin (opsiyonel)' }, ...assessments.map(a => ({ value: a.id, label: `${a.type} - ${formatDate(a.date)} (${a.assessor})` }))]}
                         />
                     )}
                 </div>

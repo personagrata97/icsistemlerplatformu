@@ -81,13 +81,13 @@ export function hipergeometrikCdf(k: number, N: number, D: number, n: number): n
 
 function guvenKontrol(guvenDuzeyi: number): void {
     if (!Number.isFinite(guvenDuzeyi) || guvenDuzeyi <= 0 || guvenDuzeyi >= 1) {
-        throw new BadRequestException('Güven düzeyi %0 ile %100 arasında olmalıdır.');
+        throw new BadRequestException('Güven düzeyi %0 ile %100 arasında olabilir.');
     }
 }
 
 function evrenKontrol(evren: number | undefined): void {
     if (evren !== undefined && (!Number.isInteger(evren) || evren < 1)) {
-        throw new BadRequestException('Evren büyüklüğü en az 1 olan bir tam sayı olmalıdır.');
+        throw new BadRequestException('Evren büyüklüğü için 1 ya da daha büyük bir tam sayı girin.');
     }
 }
 
@@ -96,13 +96,13 @@ export function nitelikOrneklemBuyuklugu(g: NitelikBuyuklukGirdisi): NitelikBuyu
     guvenKontrol(g.guvenDuzeyi);
     evrenKontrol(g.evren);
     if (!Number.isFinite(g.tolereEdilebilirOran) || g.tolereEdilebilirOran <= 0 || g.tolereEdilebilirOran >= 1) {
-        throw new BadRequestException('Tolere edilebilir sapma oranı %0\'dan büyük, %100\'den küçük olmalıdır.');
+        throw new BadRequestException('Tolere edilebilir sapma oranı %0\'dan büyük, %100\'den küçük olabilir.');
     }
     if (!Number.isFinite(g.beklenenOran) || g.beklenenOran < 0) {
         throw new BadRequestException('Beklenen sapma oranı negatif olamaz.');
     }
     if (g.beklenenOran >= g.tolereEdilebilirOran) {
-        throw new BadRequestException('Beklenen sapma oranı tolere edilebilir orandan küçük olmalıdır.');
+        throw new BadRequestException('Beklenen sapma oranı, tolere edilebilir orandan büyük ya da ona eşit olamaz.');
     }
 
     const kabulEsigi = 1 - g.guvenDuzeyi + EPS;
@@ -164,10 +164,10 @@ export function nitelikUstSinir(p: { orneklem: number; sapma: number; guvenDuzey
 function sapmaKontrol(orneklem: number, sapma: number, evren?: number): void {
     evrenKontrol(evren);
     if (!Number.isInteger(orneklem) || orneklem < 1) {
-        throw new BadRequestException('Örneklem büyüklüğü en az 1 olmalıdır.');
+        throw new BadRequestException('Örneklem büyüklüğü en az 1 olabilir.');
     }
     if (!Number.isInteger(sapma) || sapma < 0) {
-        throw new BadRequestException('Sapma sayısı sıfır veya pozitif bir tam sayı olmalıdır.');
+        throw new BadRequestException('Sapma sayısı sıfır veya pozitif bir için tam sayı girin.');
     }
     if (sapma > orneklem) {
         throw new BadRequestException(`Sapma sayısı (${sapma}) örneklem büyüklüğünden (${orneklem}) fazla olamaz.`);
@@ -193,7 +193,7 @@ export function parasalBirimOrneklemBuyuklugu(p: {
 }): number {
     guvenKontrol(p.guvenDuzeyi);
     if (!(p.defterDegeri > 0) || !(p.tolereEdilebilirTutar > 0) || !(p.beklenenTutar >= 0)) {
-        throw new BadRequestException('Evren tutarı ve tolere edilebilir tutar sıfırdan büyük, beklenen hata tutarı sıfır veya pozitif olmalıdır.');
+        throw new BadRequestException('Evren tutarı ve tolere edilebilir tutar sıfır olamaz, beklenen hata tutarı eksi olamaz.');
     }
     const payda = p.tolereEdilebilirTutar - p.beklenenTutar * genisletmeKatsayisi(p.guvenDuzeyi);
     if (payda <= 0) {

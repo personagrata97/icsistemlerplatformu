@@ -95,7 +95,7 @@ export class DocumentsService {
     private assertDocumentAccess(doc: any, user?: any) {
         if (!doc) return;
         if (doc.category === 'TEFTIS_KURULU' && !this.hasAuditAccess(user)) {
-            throw new ForbiddenException('Bu gizli Teftiş Kurulu belgesine erişim veya işlem yetkiniz bulunmamaktadır.');
+            throw new ForbiddenException('Bu gizli Teftiş Kurulu belgesine erişim veya işlem yetkiniz yok.');
         }
     }
 
@@ -253,7 +253,7 @@ export class DocumentsService {
 
     async create(dto: CreateDocumentDto, user?: any) {
         if (dto.category === 'TEFTIS_KURULU' && !this.hasAuditAccess(user)) {
-            throw new ForbiddenException('Teftiş Kurulu kategorisinde belge oluşturma yetkiniz bulunmamaktadır.');
+            throw new ForbiddenException('Teftiş Kurulu kategorisinde belge oluşturma yetkiniz yok.');
         }
         const actorName = user?.displayName || user?.username || dto.uploadedBy || 'Sistem';
         let storedFileName: string | undefined;
@@ -303,7 +303,7 @@ export class DocumentsService {
         if (!doc) throw new NotFoundException('Doküman bulunamadı');
         this.assertDocumentAccess(doc, user);
         if (body.category === 'TEFTIS_KURULU' && !this.hasAuditAccess(user)) {
-            throw new ForbiddenException('Belgeyi Teftiş Kurulu kategorisine taşıma yetkiniz bulunmamaktadır.');
+            throw new ForbiddenException('Belgeyi Teftiş Kurulu kategorisine taşıma yetkiniz yok.');
         }
 
         const updateData: any = { version: (doc.version || 1) + 1 };
@@ -476,14 +476,14 @@ export class DocumentsService {
 
     async previewFile(id: string, user?: any) {
         if (!user) {
-            throw new UnauthorizedException('Bu belgeye erişebilmek için geçerli bir oturum açmanız gerekmektedir.');
+            throw new UnauthorizedException('Belgeyi açmak için oturum açın.');
         }
 
         const doc = await this.prisma.aiDocument.findUnique({ where: { id } });
         if (!doc) throw new NotFoundException('Belge bulunamadı');
 
         if (doc.category === 'TEFTIS_KURULU' && !this.hasAuditAccess(user)) {
-            throw new ForbiddenException('Bu gizli teftiş belgesine erişim yetkiniz bulunmamaktadır.');
+            throw new ForbiddenException('Bu gizli teftiş belgesine erişim yetkiniz yok.');
         }
 
         const filePath = this.resolveDocumentFilePath(doc);
@@ -528,7 +528,7 @@ export class DocumentsService {
     async serveFile(id: string, mode: 'download' | 'view', user?: any) {
         if (!user) {
             this.logger.warn(`[GÜVENLİK İHLALİ] Yetkisiz/Anonim belge erişim denemesi! Belge ID: ${id}`);
-            throw new UnauthorizedException('Bu belgeye erişebilmek için geçerli bir oturum açmanız gerekmektedir.');
+            throw new UnauthorizedException('Belgeyi açmak için oturum açın.');
         }
 
         const doc = await this.prisma.aiDocument.findUnique({ where: { id } });
@@ -537,7 +537,7 @@ export class DocumentsService {
         // Kategori bazlı erişim denetimi
         if (doc.category === 'TEFTIS_KURULU' && !this.hasAuditAccess(user)) {
             this.logger.warn(`[GÜVENLİK İHLALİ] Yetersiz yetki ile Teftiş Kurulu belgesi erişim denemesi! Kullanıcı: ${user.username}, Belge: ${doc.title}`);
-            throw new ForbiddenException('Bu gizli teftiş belgesine erişim yetkiniz bulunmamaktadır.');
+            throw new ForbiddenException('Bu gizli teftiş belgesine erişim yetkiniz yok.');
         }
 
         const filePath = this.resolveDocumentFilePath(doc);
@@ -610,7 +610,7 @@ export class DocumentsService {
         if (!doc) throw new NotFoundException('Doküman bulunamadı');
         this.assertDocumentAccess(doc, user);
         if (category === 'TEFTIS_KURULU' && !this.hasAuditAccess(user)) {
-            throw new ForbiddenException('Belgeyi Teftiş Kurulu kategorisine taşıma yetkiniz bulunmamaktadır.');
+            throw new ForbiddenException('Belgeyi Teftiş Kurulu kategorisine taşıma yetkiniz yok.');
         }
 
         // Mevcut versiyonu tarihçeye kaydet

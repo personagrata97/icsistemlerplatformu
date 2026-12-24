@@ -453,7 +453,7 @@ export class SanctionService {
     async runInstantScan(query: string, mode: string = 'ANLIK', calistiran: string = 'Sistem'): Promise<any> {
         const cleanQuery = (query || '').trim();
         if (!cleanQuery) {
-            throw new BadRequestException('Anlık tarama için müşteri adı veya TCKN/VKN giriniz.');
+            throw new BadRequestException('Anlık tarama için müşteri adı veya TCKN/VKN girin.');
         }
 
         const start = new Date();
@@ -953,7 +953,7 @@ export class SanctionService {
         const existing = await this.prisma.sanctionMatch.findUnique({ where: { id } });
         if (!existing) throw new NotFoundException('Eşleşme kaydı bulunamadı.');
         if (existing.durum !== 'ACIK' && existing.durum !== 'INCELEMEDE') {
-            throw new BadRequestException('Bu eşleşme zaten karara bağlanarak mühürlenmiştir; sonradan değiştirilemez.');
+            throw new BadRequestException('Bu eşleşme karara bağlanmış, değiştirilemez.');
         }
 
         const match = await this.prisma.sanctionMatch.update({
@@ -1028,7 +1028,7 @@ export class SanctionService {
                 controlId: control.id,
                 code,
                 title: `Yaptırım Listesi Eşleşmesi: ${musteriAd}`,
-                description: `Müşteri (${musteriAd} — Kimlik: ${maskedTckn}) ile yaptırım listesindeki kayıt doğrulanmıştır.\nListe: ${listeAd}\nSkor: %${match.skor}\nGerekçe: ${match.gerekce || '-'}\n\nMalvarlığı dondurma ve yasal süresi içinde MASAK bildirimi (ŞİB / Dondurma) başlatılmalıdır.`,
+                description: `Müşteri (${musteriAd} — Kimlik: ${maskedTckn}) ile yaptırım listesindeki kaydın aynı kişi olduğu doğrulandı.\nListe: ${listeAd}\nSkor: %${match.skor}\nGerekçe: ${match.gerekce || '-'}\n\nMalvarlığı dondurma ve yasal süresi içinde MASAK bildirimi (ŞİB / Dondurma) başlatılmalıdır.`,
                 severity: 'Kritik',
                 responsibleUnit: 'İç Kontrol ve Uyum Müdürlüğü',
                 status: 'Taslak',
@@ -1280,7 +1280,7 @@ export class SanctionService {
 
         const numVal = parseFloat(newDeger);
         if (isNaN(numVal)) {
-            throw new BadRequestException('Parametre değeri geçerli bir sayı olmalıdır.');
+            throw new BadRequestException('Parametre için sayı girin.');
         }
         if (param.minVal !== null && numVal < param.minVal) {
             throw new BadRequestException(`Parametre değeri minimum sınır olan ${param.minVal} değerinden küçük olamaz.`);

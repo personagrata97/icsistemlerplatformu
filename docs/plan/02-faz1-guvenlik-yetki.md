@@ -146,8 +146,8 @@ Faz sonunda sağlanmış olması gerekenler:
      | ETHICS | ROLE_APPROVE | Etik rollerinin atanmasını onaylama |
      | ADMIN | USER_MANAGE | Kullanıcı yönetimi |
      | ADMIN | ROLE_MANAGE | Rol ve yetki matrisi yönetimi |
-     | ADMIN | ORG_MANAGE | Teşkilat ve unvan tanımlarında taslak hazırlama |
-     | ADMIN | ORG_APPROVE | Teşkilat ve unvan tanımlarını onaylama |
+     | ADMIN | ORG_MANAGE | Teşkilat ve ünvan tanımlarında taslak hazırlama |
+     | ADMIN | ORG_APPROVE | Teşkilat ve ünvan tanımlarını onaylama |
      | ADMIN | PARAM_EDIT | Sistem parametrelerinde taslak hazırlama |
      | ADMIN | PARAM_APPROVE | Sistem parametrelerini onaylama |
      | ADMIN | LOG_VIEW | Sistem iz kayıtlarını görüntüleme |
@@ -343,7 +343,7 @@ Faz sonunda sağlanmış olması gerekenler:
   3. Zincir hesabını tek fonksiyona indir: `audit-log-chain.util.ts` içinde `appendChainedLog(tx, entry)`. Diğer iki kopya (`audit-log.service.ts` ve `auth.service.ts` içindeki) bu fonksiyonu çağırır. Fonksiyon, tek satırlık `AuditLogChainHead` tablosundaki son özeti satır kilidiyle (`SELECT ... FOR UPDATE`, MS SQL'de `WITH (UPDLOCK, ROWLOCK)`) okuyup aynı işlem (transaction) içinde günceller; böylece birden çok sunucu örneğinde de zincir tektir.
   4. `AuditLog` modelinde `update`, `updateMany`, `delete`, `deleteMany`, `upsert` işlemleri istemci uzantısında engellenir (`throw new Error('İz kayıtları değiştirilemez.')`). Onarım kodu silinir. Zincir kırılırsa yapılacak tek şey "Bütünlük Doğrula" ekranında kırık noktayı göstermektir.
   5. Varsayılan değerler: kullanıcı `Sistem`, hedef türü `Genel`.
-  6. `modelTranslator` sözlüğünü `backend/src/common/model-labels.ts` dosyasına taşı, `OrganizationNode` satırını sil, yazımları düzelt: `Unvan tanımı`, `Çalışma kâğıdı`, `Sıkılaştırılmış tedbir kaydı` (MS-12 cevabına göre).
+  6. `modelTranslator` sözlüğünü `backend/src/common/model-labels.ts` dosyasına taşı, `OrganizationNode` satırını sil, yazımları düzelt: `Ünvan tanımı`, `Çalışma kâğıdı`, `Sıkılaştırılmış tedbir kaydı` (MS-12 cevabına göre).
   7. `app.module.ts` 85-92. satırlardaki her isteğin tam adresini yazan günlük kaydı: sorgu dizgisi (query string) yazılmaz; `/audit/ethics` ile başlayan yollar hiç yazılmaz.
 - **Kabul ölçütü:** Bir bulgunun risk düzeyi değiştirildiğinde iz kaydında işlemi yapan kişinin kimliği, IP'si, eski ve yeni değer görünür. `prisma.auditLog.update(...)` çağrısı hata verir. İki eşzamanlı yazımla yapılan testte zincir doğrulaması geçer.
 - **Bağımlılık:** —

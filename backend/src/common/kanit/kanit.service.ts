@@ -89,7 +89,7 @@ export class KanitService {
     async gecersizKil(id: string, gerekce: string, user: any) {
         const kanit = await this.kararaUygun(id, user, 'Kendi yüklediğiniz kanıtı geçersiz kılamazsınız.');
         const metin = gerekce?.trim();
-        if (!metin) throw new BadRequestException('Kanıtı geçersiz kılmak için bir gerekçe belirtilmelidir.');
+        if (!metin) throw new BadRequestException('Kanıtın neden geçersiz sayıldığını yazın.');
         return this.karar(kanit, { gecersizMi: true, gecersizlikGerekcesi: metin, dogrulandiMi: false }, { gecersizMi: false }, metin);
     }
 

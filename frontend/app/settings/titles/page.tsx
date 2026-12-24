@@ -175,7 +175,7 @@ function JobTitlesPageContent() {
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 p-6 md:p-10">
             <PageHeader
-                title="Kadro ve Unvanlar"
+                title="Kadro ve Ünvanlar"
                 subtitle="Modül bazlı kurumsal kademe listesi, ünvan hiyerarşisi ve birim eşleştirmeleri"
             />
 
@@ -191,7 +191,7 @@ function JobTitlesPageContent() {
                 />
 
                 <Button onClick={handleOpenCreate} leftIcon={<Plus size={16} />} className="whitespace-nowrap shrink-0">
-                    Yeni Unvan
+                    Yeni Ünvan
                 </Button>
             </div>
 
@@ -220,7 +220,7 @@ function JobTitlesPageContent() {
                 onClearFilters={() => { setStatusFilter([]); setSelectedModule('all'); setSearchTerm(''); }}
                 emptyIcon={Briefcase}
                 emptyTitle="Tanımlı Ünvan Bulunamadı"
-                emptyDescription="Bu filtreye uygun aktif veya pasif bir kadro ünvanı bulunmamaktadır."
+                emptyDescription="Bu süzgece uyan ünvan yok."
                 columns={[
                     {
                         key: 'cadre',
@@ -301,7 +301,7 @@ function JobTitlesPageContent() {
             <Modal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
-                title={modalMode === 'create' ? 'Yeni Unvan' : 'Unvanı Düzenle'}
+                title={modalMode === 'create' ? 'Yeni Ünvan' : 'Ünvanı Düzenle'}
                 footer={
                     <ModalFooter
                         onCancel={() => setIsModalOpen(false)}

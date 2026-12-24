@@ -7,7 +7,7 @@ import { GIRIS } from './session-policy';
 import { oturumKullanicisi, OturumKullanicisi, RolleriyleKullanici, ROLLERIYLE } from './session-user';
 
 const HATALI = 'Kullanıcı adı veya şifre hatalı.';
-const KILITLI = 'Hesabınız çok sayıda hatalı deneme nedeniyle geçici olarak kilitlendi. Lütfen daha sonra tekrar deneyin.';
+const KILITLI = 'Hesabınız çok sayıda hatalı deneme nedeniyle geçici olarak kilitlendi. Daha sonra tekrar deneyin.';
 /** Kullanıcı bulunmadığında da şifre karşılaştırılır; yanıt süresinden kullanıcı adının varlığı anlaşılmasın. */
 const BOS_OZET = bcrypt.hashSync('-', 10);
 

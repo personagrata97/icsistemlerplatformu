@@ -1,302 +1,162 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
-import { apiClient } from '@/lib/api-client';
-import { riskApi } from '@/lib/risk-api';
-import { TFS_KPI_GUIDE } from '@/lib/risk-tfs-guide';
-import { PlayCircle, AlertTriangle, CheckCircle, BarChart3, RefreshCw } from 'lucide-react';
-import { clsx } from 'clsx';
-import { useRouter } from 'next/navigation';
-import Button from '@/components/ui/Button';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { Activity, SlidersHorizontal } from 'lucide-react';
+import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/Toast';
-import PageHeader from '@/components/ui/PageHeader';
-import SectionCard from '@/components/ui/SectionCard';
-import DataTable from '@/components/ui/DataTable';
-import StatusBadge from '@/components/ui/StatusBadge';
 import Badge from '@/components/ui/Badge';
-import Alert from '@/components/ui/Alert';
+import DataTable, { type Column } from '@/components/ui/DataTable';
+import FormInput from '@/components/ui/FormInput';
+import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import PageHeader from '@/components/ui/PageHeader';
+import PageToolbar from '@/components/ui/PageToolbar';
+import PercentInput from '@/components/ui/PercentInput';
+import RefreshButton from '@/components/ui/RefreshButton';
+import StatusBadge from '@/components/ui/StatusBadge';
+import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
+import { formatDate } from '@/lib/format-utils';
+import { riskApi } from '@/lib/risk-api';
+import { hesapIletisi, type Senaryo, type SenaryoKarsilastirmasi, type Varsayim } from '@/lib/risk-gosterge';
+import { gostergeDegeri } from '@/lib/risk-uyari';
 
-// Senaryo parametreleri — backend ScenarioParameters tipiyle uyumlu
-const scenarios = [
-    {
-        code: 'BAZ',
-        title: 'Baz Senaryo',
-        description: 'Mevcut ekonomik koşulların devam ettiği varsayımı.',
-        params: {
-            iptal_artis: 0,
-            gecikme_artis: 0,
-            teslimat_artis: 0,
-            likidite_dusus: 0,
-        },
-        displayParams: { iptal: '%0', gecikme: '%0', teslimat: '%0', likidite: '%0' },
-        color: 'bg-blue-50 border-blue-200',
-        iconColor: 'text-blue-600',
-    },
-    {
-        code: 'OLUMSUZ',
-        title: 'Olumsuz Senaryo',
-        description: 'Ekonomik daralma ve yüksek volatilite koşulları.',
-        params: {
-            iptal_artis: 0.20,
-            gecikme_artis: 0.15,
-            teslimat_artis: 0.10,
-            likidite_dusus: 0.12,
-        },
-        displayParams: { iptal: '%+20', gecikme: '%+15', teslimat: '%+10', likidite: '%-12' },
-        color: 'bg-red-50 border-red-200',
-        iconColor: 'text-red-600',
-    },
-    {
-        code: 'OLUMLU',
-        title: 'Olumlu Senaryo',
-        description: 'Ekonomik büyüme ve iyileşme beklentisi.',
-        params: {
-            iptal_artis: -0.10,
-            gecikme_artis: -0.08,
-            teslimat_artis: -0.05,
-            likidite_dusus: -0.12,
-        },
-        displayParams: { iptal: '%-10', gecikme: '%-8', teslimat: '%-5', likidite: '%+12' },
-        color: 'bg-green-50 border-green-200',
-        iconColor: 'text-green-600',
-    },
+type Satir = SenaryoKarsilastirmasi['gostergeler'][number];
+const VARSAYIMLAR: { alan: keyof Varsayim; ad: string; sutun: string; aciklama: string }[] = [
+    { alan: 'iptalArtisi', ad: 'İptal artışı', sutun: 'İptal', aciklama: 'İptal edilen sözleşme tutarındaki artış' },
+    { alan: 'gecikmeArtisi', ad: 'Gecikme artışı', sutun: 'Gecikme', aciklama: 'Her gecikme grubundan bir sonrakine geçen pay' },
+    { alan: 'teslimatArtisi', ad: 'Teslimat artışı', sutun: 'Teslimat', aciklama: 'Beklenen teslimat tutarındaki artış' },
+    { alan: 'likiditeDususu', ad: 'Likidite düşüşü', sutun: 'Likidite Düşüşü', aciklama: 'Nakit ve likit varlıklardaki azalma' },
 ];
+const oran = (o: number) => (o === 0 ? '-' : `${o > 0 ? '+' : '−'}%${Math.abs(o * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`);
 
-function ScenariosPageContent() {
+export default function SenaryoSayfasi() {
     const { showToast } = useToast();
-    const [running, setRunning] = useState(false);
-    const [runningCode, setRunningCode] = useState<string | null>(null);
-    const [lastRun, setLastRun] = useState<Date | null>(null);
-    const [compareLoading, setCompareLoading] = useState(true);
-    const [compareRows, setCompareRows] = useState<any[]>([]);
-    const [bilancoKaynagi, setBilancoKaynagi] = useState<string>('LIKIDITE_FALLBACK');
-    const router = useRouter();
+    const [veri, setVeri] = useState<SenaryoKarsilastirmasi | null>(null);
+    const [yukleniyor, setYukleniyor] = useState(true);
+    const [arama, setArama] = useState('');
+    const [duzenlenen, setDuzenlenen] = useState<Senaryo | 'yeni' | null>(null);
+    const [silinen, setSilinen] = useState<Senaryo | null>(null);
 
-    const loadComparison = useCallback(async () => {
-        setCompareLoading(true);
+    const oku = useCallback(async () => {
         try {
-            const res = await riskApi.compareScenarios();
-            setCompareRows(Array.isArray(res?.rows) ? res.rows : []);
-            setBilancoKaynagi(res?.bilanco_kaynagi || 'LIKIDITE_FALLBACK');
-        } catch (err) {
-            showToast(getUserErrorMessage(err, 'Karşılaştırmalı stres testi verisi alınamadı.'), 'error');
+            setVeri(await riskApi.getScenarios());
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Senaryolar okunamadı.'), 'error');
         } finally {
-            setCompareLoading(false);
+            setYukleniyor(false);
         }
     }, [showToast]);
+    useEffect(() => { oku(); }, [oku]);
 
-    useEffect(() => {
-        loadComparison();
-    }, [loadComparison]);
-
-    const handleRunAll = async () => {
+    const sil = async () => {
+        if (!silinen) return;
         try {
-            setRunning(true);
-
-            const result = await apiClient.runAllScenarios();
-            setLastRun(result.tarih ? new Date(result.tarih) : new Date());
-
-            showToast('Tüm senaryolar başarıyla çalıştırıldı!', 'success');
-
-            // 2 saniye bekle, sonra cockpit'e yönlendir
-            await new Promise(resolve => setTimeout(resolve, 2000));
-            router.push('/risk/cockpit');
-        } catch (error) {
-            console.error('Senaryolar çalıştırılamadı:', error);
-            showToast(getUserErrorMessage(error, 'Senaryo çalıştırma hatası! Backend bağlantısını kontrol edin.'), 'error');
-        } finally {
-            setRunning(false);
-            setRunningCode(null);
+            await riskApi.deleteScenario(silinen.senaryo_kodu);
+            showToast('Senaryo silindi.', 'success');
+            setSilinen(null);
+            await oku();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Senaryo silinemedi.'), 'error');
         }
     };
 
+    const senaryolar = veri?.senaryolar ?? [];
+    const aranan = arama.trim().toLocaleLowerCase('tr-TR');
+    const sutunlar: Column<Satir>[] = [
+        {
+            key: 'ad', header: 'Gösterge', grow: true, align: 'left', sortable: true, render: g => (
+                <div>
+                    <div className="text-sm font-semibold text-slate-900">{g.ad}</div>
+                    {g.not && <div className="text-xs text-slate-500 line-clamp-1">{g.not}</div>}
+                </div>
+            ),
+        },
+        ...senaryolar.map((s): Column<Satir> => ({
+            key: s.senaryo_kodu, header: s.gerceklesen ? 'Gerçekleşen' : s.ad, align: 'right', sortable: false, render: g => {
+                const r = g.sonuclar[s.senaryo_kodu];
+                if (!r || r.deger === null) return <span className="text-slate-400">-</span>;
+                return (
+                    <div className="flex items-center justify-end gap-2">
+                        <span className="text-sm font-semibold tabular-nums text-slate-900">{gostergeDegeri(r.deger, g.birim)}</span>
+                        {r.seviye && <StatusBadge type="risk" value={r.seviye} />}
+                    </div>
+                );
+            },
+        })),
+    ];
+
     return (
-        <div className="space-y-8">
-            <PageHeader
-                title="Senaryo ve Stres Testi"
-                subtitle="Baz, Olumsuz ve Şiddetli Stres Senaryo Simülasyonları"
+        <div className="space-y-6">
+            <PageHeader title="Senaryo Analizi" subtitle="Göstergelerin farklı varsayımlar altında alacağı değerler" />
+
+            <PageToolbar
+                searchPlaceholder="Gösterge ara..." searchValue={arama} onSearchChange={setArama} rightActions={<RefreshButton onClick={oku} />}
+                showAddButton addButtonText="Yeni Senaryo" addYetki="RISK:LIMIT_EDIT" onAddClick={() => setDuzenlenen('yeni')}
             />
 
-            <SectionCard
-                title="Tüm Senaryoları Çalıştır"
-                subtitle="Tüm risk motorları seçili parametrelerle yeniden hesaplanacak ve yeni risk skorları üretilecektir. Bu işlem birkaç saniye sürebilir."
-                icon={<PlayCircle size={16} />}
-                compact
-                actions={
-                    <Button
-                        yetki="RISK:CALCULATE"
-                        onClick={handleRunAll}
-                        isLoading={running}
-                        leftIcon={<PlayCircle size={16} />}
-                    >
-                        Analizi Başlat
-                    </Button>
-                }
-            >
-                {lastRun && (
-                    <p className="text-xs font-medium text-emerald-700 flex items-center gap-1.5 tabular-nums">
-                        <CheckCircle className="w-4 h-4" />
-                        Son çalıştırma: {lastRun.toLocaleTimeString('tr-TR')}
-                    </p>
-                )}
-            </SectionCard>
+            <DataTable<Satir>
+                title="Karşılaştırma" description={veri?.tarih ? `Son hesaplama: ${formatDate(veri.tarih)}` : undefined} icon={Activity}
+                data={(veri?.gostergeler ?? []).filter(g => g.ad.toLocaleLowerCase('tr-TR').includes(aranan))} rowKey="kod" loading={yukleniyor} columns={sutunlar}
+                hasActiveFilters={!!aranan} onClearFilters={() => setArama('')} emptyIcon={Activity} emptyTitle="Gösterge bulunamadı"
+            />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {scenarios.map((s) => (
-                    <div key={s.code} className={clsx('card border', s.color)}>
-                        <div className="flex items-start justify-between mb-4">
-                            <div>
-                                <h3 className="font-bold text-lg text-gray-900">{s.title}</h3>
-                                <span className="text-[10px] tabular-nums font-bold text-gray-400 uppercase tracking-widest">{s.code}</span>
-                            </div>
-                            <AlertTriangle className={clsx('w-6 h-6', s.iconColor)} />
-                        </div>
+            <DataTable<Senaryo>
+                title="Senaryolar" description="Varsayımlar gerçekleşen değerlere uygulanır. Limit uyarısı yalnızca gerçekleşen değerden doğar." icon={SlidersHorizontal}
+                data={senaryolar} rowKey="senaryo_kodu" loading={yukleniyor}
+                columns={[
+                    {
+                        key: 'ad', header: 'Senaryo', grow: true, align: 'left', sortable: false, render: s => (
+                            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">{s.ad}{s.gerceklesen && <Badge size="sm" variant="info">Gerçekleşen değerler</Badge>}</div>
+                        ),
+                    },
+                    ...VARSAYIMLAR.map((v): Column<Senaryo> => ({ key: v.alan, header: v.sutun, width: '140px', align: 'right', sortable: false, render: s => <span className="text-sm tabular-nums text-slate-700">{oran(s[v.alan])}</span> })),
+                    {
+                        key: 'actions', header: 'İşlemler', width: '90px', render: s => (s.gerceklesen ? null : (
+                            <TableActions items={[{ islem: 'duzenle', yetki: 'RISK:LIMIT_EDIT', onClick: () => setDuzenlenen(s) }, { islem: 'sil', yetki: 'RISK:LIMIT_EDIT', onClick: () => setSilinen(s) }]} />
+                        )),
+                    },
+                ]}
+            />
 
-                        <p className="text-sm text-gray-600 mb-6 min-h-[40px]">
-                            {s.description}
-                        </p>
-
-                        <div className="space-y-3 bg-white/50 p-4 rounded-lg">
-                            <div className="flex justify-between text-sm">
-                                <span className="text-gray-500">İptal Artışı:</span>
-                                <span className="font-semibold">{s.displayParams.iptal}</span>
-                            </div>
-                            <div className="flex justify-between text-sm">
-                                <span className="text-gray-500">Gecikme Artışı:</span>
-                                <span className="font-semibold">{s.displayParams.gecikme}</span>
-                            </div>
-                            <div className="flex justify-between text-sm">
-                                <span className="text-gray-500">Teslimat Baskısı:</span>
-                                <span className="font-semibold">{s.displayParams.teslimat}</span>
-                            </div>
-                            <div className="flex justify-between text-sm">
-                                <span className="text-gray-500">Likidite Değişimi:</span>
-                                <span className="font-semibold">{s.displayParams.likidite}</span>
-                            </div>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            <SectionCard
-                title="Çoklu Senaryo Karşılaştırmalı Stres Matrisi (Baz / Ilımlı / Ağır)"
-                subtitle="Yüksek enflasyon, erken cayma/ayrılma dalgası ve tahsilat yavaşlamasının 16 TFŞ risk göstergesi üzerindeki karşılaştırmalı şok etkisi"
-                icon={<BarChart3 size={18} className="text-primary" />}
-                actions={
-                    <div className="flex items-center gap-2">
-                        <Badge variant={bilancoKaynagi === 'GERCEK_BILANCO' ? 'success' : 'warning'} size="sm">
-                            {bilancoKaynagi === 'GERCEK_BILANCO' ? 'Kaynak: Gerçek Bilanço' : 'Kaynak: Likidite Yedeği'}
-                        </Badge>
-                        <Button variant="secondary" size="sm" leftIcon={<RefreshCw size={14} />} onClick={loadComparison} isLoading={compareLoading}>
-                            Matrisi Yenile
-                        </Button>
-                    </div>
-                }
-            >
-                <div className="space-y-4">
-                    <Alert
-                        variant="info"
-                        title="Konjonktürel TFŞ Stres Parametreleri"
-                        description="Ilımlı Stres: İptal +%15, Gecikme +%15, Teslimat +%15, Likidite -%10 | Ağır Stres: İptal +%30, Gecikme +%35, Teslimat +%30, Likidite -%25."
-                    />
-                    <DataTable
-                        loading={compareLoading}
-                        data={compareRows}
-                        rowKey="kpi_kodu"
-                        paginated={false}
-                        columns={[
-                            {
-                                key: 'kpi_kodu',
-                                header: 'TFŞ Risk Göstergesi',
-                                render: (r: any) => {
-                                    const guide = TFS_KPI_GUIDE[r.kpi_kodu];
-                                    return (
-                                        <div>
-                                            <div className="font-bold text-slate-900">{guide?.label || r.kpi_kodu}</div>
-                                            <div className="text-[11px] text-slate-500">{guide?.conjuncturalImpact || '-'}</div>
-                                        </div>
-                                    );
-                                }
-                            },
-                            {
-                                key: 'baz',
-                                header: 'Baz',
-                                align: 'right',
-                                width: '115px',
-                                render: (r: any) => (
-                                    <span className="font-semibold tabular-nums">
-                                        {r.kpi_kodu === 'TESLIMAT_YUKUMLULUGU'
-                                            ? `₺${Number(r.baz?.deger || 0).toLocaleString('tr-TR')}`
-                                            : r.kpi_kodu === 'VADE_SINIRI_MEVZUAT_UYUM'
-                                                ? Number(r.baz?.deger || 0)
-                                                : `%${Number(r.baz?.deger || 0).toFixed(2)}`}
-                                    </span>
-                                )
-                            },
-                            {
-                                key: 'ilimli',
-                                header: 'Ilımlı Stres',
-                                align: 'right',
-                                width: '125px',
-                                render: (r: any) => (
-                                    <span className="font-semibold tabular-nums text-amber-700">
-                                        {r.kpi_kodu === 'TESLIMAT_YUKUMLULUGU'
-                                            ? `₺${Number(r.ilimli?.deger || 0).toLocaleString('tr-TR')}`
-                                            : r.kpi_kodu === 'VADE_SINIRI_MEVZUAT_UYUM'
-                                                ? Number(r.ilimli?.deger || 0)
-                                                : `%${Number(r.ilimli?.deger || 0).toFixed(2)}`}
-                                    </span>
-                                )
-                            },
-                            {
-                                key: 'agir',
-                                header: 'Ağır Stres',
-                                align: 'right',
-                                width: '125px',
-                                render: (r: any) => (
-                                    <span className="font-bold tabular-nums text-red-700">
-                                        {r.kpi_kodu === 'TESLIMAT_YUKUMLULUGU'
-                                            ? `₺${Number(r.agir?.deger || 0).toLocaleString('tr-TR')}`
-                                            : r.kpi_kodu === 'VADE_SINIRI_MEVZUAT_UYUM'
-                                                ? Number(r.agir?.deger || 0)
-                                                : `%${Number(r.agir?.deger || 0).toFixed(2)}`}
-                                    </span>
-                                )
-                            },
-                            {
-                                key: 'delta_agir',
-                                header: 'Şok Farkı',
-                                align: 'right',
-                                width: '110px',
-                                render: (r: any) => (
-                                    <span className="text-xs font-semibold tabular-nums text-slate-600">
-                                        {Number(r.delta_agir) > 0 ? `+${r.delta_agir}` : r.delta_agir}
-                                    </span>
-                                )
-                            },
-                            {
-                                key: 'en_kritik_seviye',
-                                header: 'En Kritik Seviye',
-                                align: 'center',
-                                width: '130px',
-                                render: (r: any) => (
-                                    <StatusBadge
-                                        type="risk"
-                                        size="sm"
-                                        value={r.en_kritik_seviye === 'RED' ? 'Kritik' : r.en_kritik_seviye === 'YELLOW' ? 'Orta' : 'Düşük'}
-                                    />
-                                )
-                            }
-                        ]}
-                    />
-                </div>
-            </SectionCard>
+            {duzenlenen && <SenaryoPenceresi senaryo={duzenlenen === 'yeni' ? null : duzenlenen} onClose={() => setDuzenlenen(null)} onKaydedildi={() => { setDuzenlenen(null); oku(); }} />}
+            <ConfirmModal isOpen={!!silinen} onClose={() => setSilinen(null)} onConfirm={sil} title="Senaryoyu Sil" message={silinen ? `"${silinen.ad}" ve hesaplanmış sonuçları silinecek.` : ''} confirmText="Sil" variant="danger" />
         </div>
     );
 }
 
-export default function ScenariosPage() {
+function SenaryoPenceresi({ senaryo, onClose, onKaydedildi }: { senaryo: Senaryo | null; onClose: () => void; onKaydedildi: () => void }) {
+    const { showToast } = useToast();
+    const [ad, setAd] = useState(senaryo?.ad ?? '');
+    const [yuzde, setYuzde] = useState<Record<string, string>>(() => Object.fromEntries(VARSAYIMLAR.map(({ alan }) => [alan, senaryo ? String(Math.round(senaryo[alan] * 10000) / 100) : ''])));
+    const [bekliyor, setBekliyor] = useState(false);
+    const deger = (alan: keyof Varsayim) => Math.round(Number(yuzde[alan] || 0) * 100) / 10000;
+
+    const kaydet = async () => {
+        setBekliyor(true);
+        try {
+            const govde = { ad: ad.trim(), iptalArtisi: deger('iptalArtisi'), gecikmeArtisi: deger('gecikmeArtisi'), teslimatArtisi: deger('teslimatArtisi'), likiditeDususu: deger('likiditeDususu') };
+            showToast(...hesapIletisi('Senaryo kaydedildi.', await riskApi.saveScenario(govde, senaryo?.senaryo_kodu)));
+            onKaydedildi();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Senaryo kaydedilemedi.'), 'error');
+        } finally {
+            setBekliyor(false);
+        }
+    };
+
     return (
-        <ScenariosPageContent />
+        <Modal
+            isOpen onClose={onClose} title={senaryo ? 'Senaryoyu Düzenle' : 'Yeni Senaryo'} altBaslik={senaryo?.ad} size="md" isBusy={bekliyor}
+            footer={<ModalFooter onCancel={onClose} submitText="Kaydet" submitYetki="RISK:LIMIT_EDIT" loading={bekliyor} disabled={ad.trim().length < 3 || !VARSAYIMLAR.some(v => deger(v.alan))} onSubmit={kaydet} />}
+        >
+            <div className="space-y-4">
+                <FormInput label="Senaryo adı" required maxLength={80} value={ad} onChange={e => setAd(e.target.value)} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {VARSAYIMLAR.map(v => <PercentInput key={v.alan} label={v.ad} helperText={v.aciklama} value={yuzde[v.alan]} onChange={e => setYuzde(y => ({ ...y, [v.alan]: e.target.value }))} />)}
+                </div>
+                <p className="text-sm text-slate-500">İyileşme varsayımı için eksi değer yazın. Boş bırakılan varsayım gerçekleşen değerde kalır.</p>
+            </div>
+        </Modal>
     );
 }

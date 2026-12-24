@@ -172,7 +172,7 @@ const TimelineGroupComponent = ({ group, config }: { group: any, config: any }) 
     );
 };
 
-export default function Timeline({ events, emptyStateMessage = "Geçmiş kaydı bulunmamaktadır." }: TimelineProps) {
+export default function Timeline({ events, emptyStateMessage = "Geçmiş kaydı yok." }: TimelineProps) {
     if (!events || events.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center p-8 bg-slate-50 rounded-xl border border-slate-100 border-dashed text-center">

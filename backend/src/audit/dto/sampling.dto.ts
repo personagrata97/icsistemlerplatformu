@@ -9,51 +9,51 @@ export class CalculateSampleSizeDto {
     @IsOptional() @IsIn(['NITELIK', 'PARASAL'], { message: 'Hesap türü geçersiz.' })
     yontem?: 'NITELIK' | 'PARASAL';
 
-    @Type(() => Number) @IsIn(GUVEN_DUZEYLERI, { message: 'Güven düzeyi %90, %95 veya %99 olmalıdır.' })
+    @Type(() => Number) @IsIn(GUVEN_DUZEYLERI, { message: 'Güven düzeyi %90, %95 ya da %99 olabilir.' })
     guvenDuzeyi: number;
 
-    @ValidateIf(o => o.yontem !== 'PARASAL') @IsNumber({}, { message: 'Tolere edilebilir sapma oranı sayı olmalıdır.' })
+    @ValidateIf(o => o.yontem !== 'PARASAL') @IsNumber({}, { message: 'Tolere edilebilir sapma oranı için sayı girin.' })
     tolereEdilebilirOran?: number;
 
-    @IsOptional() @IsNumber({}, { message: 'Beklenen sapma oranı sayı olmalıdır.' })
+    @IsOptional() @IsNumber({}, { message: 'Beklenen sapma oranı için sayı girin.' })
     beklenenOran?: number;
 
-    @IsOptional() @IsInt({ message: 'Evren büyüklüğü tam sayı olmalıdır.' }) @Min(1, { message: 'Evren büyüklüğü en az 1 olmalıdır.' })
+    @IsOptional() @IsInt({ message: 'Evren büyüklüğü için tam sayı girin.' }) @Min(1, { message: 'Evren büyüklüğü en az 1 olabilir.' })
     evren?: number;
 
-    @ValidateIf(o => o.yontem === 'PARASAL') @IsNumber({}, { message: 'Evren tutarı sayı olmalıdır.' })
+    @ValidateIf(o => o.yontem === 'PARASAL') @IsNumber({}, { message: 'Evren tutarı için sayı girin.' })
     defterDegeri?: number;
 
-    @ValidateIf(o => o.yontem === 'PARASAL') @IsNumber({}, { message: 'Tolere edilebilir tutar sayı olmalıdır.' })
+    @ValidateIf(o => o.yontem === 'PARASAL') @IsNumber({}, { message: 'Tolere edilebilir tutar için sayı girin.' })
     tolereEdilebilirTutar?: number;
 
-    @IsOptional() @IsNumber({}, { message: 'Beklenen hata tutarı sayı olmalıdır.' })
+    @IsOptional() @IsNumber({}, { message: 'Beklenen hata tutarı için sayı girin.' })
     beklenenTutar?: number;
 }
 
 export class SecimKuraliDto {
     @IsIn(['filter', 'sort']) type: 'filter' | 'sort';
-    @IsString() @IsNotEmpty({ message: 'Kural kolonu seçilmelidir.' }) column: string;
+    @IsString() @IsNotEmpty({ message: 'Kuralın sütununu seçin.' }) column: string;
     @IsOptional() @IsIn(['>', '<', '=', '!=', 'contains', 'between'], { message: 'Filtre işlemi geçersiz.' }) operator?: string;
     @IsOptional() value?: string | string[];
     @IsOptional() @IsIn(['asc', 'desc']) direction?: 'asc' | 'desc';
 }
 
 class OrneklemParametreleriDto {
-    @IsString() @IsNotEmpty({ message: 'Örneklem oluşturmak için bir denetim seçilmelidir.' })
+    @IsString() @IsNotEmpty({ message: 'Örneklemin denetimini seçin.' })
     auditId: string;
 
-    @IsString() @IsNotEmpty({ message: 'Örnekleme yöntemi seçilmelidir.' })
+    @IsString() @IsNotEmpty({ message: 'Örnekleme yöntemini seçin.' })
     method: string;
 
-    @Type(() => Number) @IsInt({ message: 'Örneklem büyüklüğü tam sayı olmalıdır.' })
-    @Min(1, { message: 'Örneklem büyüklüğü en az 1 olmalıdır.' }) @Max(5000, { message: 'Örneklem büyüklüğü en fazla 5.000 olabilir.' })
+    @Type(() => Number) @IsInt({ message: 'Örneklem büyüklüğü için tam sayı girin.' })
+    @Min(1, { message: 'Örneklem büyüklüğü en az 1 olabilir.' }) @Max(5000, { message: 'Örneklem büyüklüğü en fazla 5.000 olabilir.' })
     sampleSize: number;
 
-    @IsOptional() @Type(() => Number) @IsIn(GUVEN_DUZEYLERI, { message: 'Güven düzeyi %90, %95 veya %99 olmalıdır.' })
+    @IsOptional() @Type(() => Number) @IsIn(GUVEN_DUZEYLERI, { message: 'Güven düzeyi %90, %95 ya da %99 olabilir.' })
     confidenceLevel?: number;
 
-    @IsOptional() @Type(() => Number) @IsNumber() @Min(0.1, { message: 'Tolere edilebilir sapma oranı en az %0,1 olmalıdır.' })
+    @IsOptional() @Type(() => Number) @IsNumber() @Min(0.1, { message: 'Tolere edilebilir sapma oranı en az %0,1 olabilir.' })
     @Max(50, { message: 'Tolere edilebilir sapma oranı en fazla %50 olabilir.' })
     errorRate?: number;
 
@@ -86,7 +86,7 @@ export class DatabaseSampleDto extends OrneklemParametreleriDto {
 }
 
 export class RecordSampleResultsDto {
-    @IsInt({ message: 'Sapma sayısı tam sayı olmalıdır.' }) @Min(0, { message: 'Sapma sayısı negatif olamaz.' })
+    @IsInt({ message: 'Sapma sayısı için tam sayı girin.' }) @Min(0, { message: 'Sapma sayısı negatif olamaz.' })
     deviationsFound: number;
 
     @IsOptional() @IsIn(['', 'Kabul', 'Red', 'Şartlı Kabul'], { message: 'Kanaat geçersiz.' })

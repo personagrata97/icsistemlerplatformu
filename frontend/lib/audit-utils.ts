@@ -327,101 +327,6 @@ export const INVESTIGATION_DISCIPLINARY_OPTIONS = [
     ...DISCIPLINARY_ACTIONS,
 ];
 
-// Skill Engine: Dinamik Yetkinlik Hesaplama Motoru (Auto-Scoring - Teammate/Pentana Standardı)
-export const calculateDynamicSkills = (row: AuditStaff) => {
-    // 1. Temel Puanlar (Yöneticinin manuel verdiği baz puanlar)
-    let baseSkills: Record<string, number> = {};
-    try {
-        baseSkills = JSON.parse(row.skills || '{}');
-    } catch (e) {
-        baseSkills = {};
-    }
-
-    const hybridSkills: Record<string, { total: number, base: number, bonus: number, reasons: string[] }> = {};
-    const keys = ['risk_assessment', 'it_audit', 'financial_audit', 'data_analysis', 'reporting_english'];
-    
-    // Eğitim (CPE) Puanı Hesaplama Algoritması İçin Veri Toplama
-    let dataHours = 0;
-    let itHours = 0;
-    let riskHours = 0;
-
-    const currentYear = new Date().getFullYear();
-
-    if (row.trainings && Array.isArray(row.trainings)) {
-        row.trainings.forEach(t => {
-            // Yıl Sonu Devir İşlemi: Yalnızca mevcut yıla ait CPE eğitimleri Dinamik Puanı etkiler
-            const tDateStr = t.date || t.startDate || t.endDate;
-            let tYear = currentYear; // Tarih yoksa varsayılan olarak kabul et
-            if (tDateStr) {
-                const d = new Date(tDateStr);
-                if (!isNaN(d.getTime())) {
-                    tYear = d.getFullYear();
-                }
-            }
-
-            // Geçmiş yıllara ait eğitimler arşivlenir, bu yılın Dinamik Çarpanına katılmaz
-            if (tYear !== currentYear) return;
-
-            const rawH = Number(t.duration || t.hours || t.cpeCredits || 0);
-            const h = Number.isFinite(rawH) && rawH > 0 ? rawH : 0;
-            const name = (t.name || t.title || '').toLocaleLowerCase('tr-TR');
-            if (name.includes('veri') || name.includes('data') || name.includes('sql') || name.includes('analiz') || name.includes('analitik') || name.includes('python') || name.includes('yapay zeka') || name.includes(' ai') || name.includes('machine learning') || name.includes('powerbi') || name.includes('tableau')) dataHours += h;
-            if (name.includes('siber') || name.includes('it ') || name.includes('bt ') || name.includes('bilgi') || name.includes('cyber') || name.includes('network') || name.includes('ağ') || name.includes('pentest')) itHours += h;
-            if (name.includes('risk') || name.includes('kontrol') || name.includes('mevzuat') || name.includes('uyum') || name.includes('compliance') || name.includes('fraud') || name.includes('suistimal') || name.includes('denetim') || name.includes('tfş') || name.includes('bddk')) riskHours += h;
-        });
-    }
-
-    keys.forEach(key => {
-        const rawBase = Number(baseSkills[key] || 0);
-        const base = Number.isFinite(rawBase) ? rawBase : 0;
-        let bonus = 0;
-        const reasons: string[] = [];
-
-        // Kıdem / Tecrübe Katsayısı
-        let titleBonus = 0;
-        if (row.title?.includes('Kıdemli')) {
-            titleBonus = 0.5;
-            reasons.push('Kıdem Katsayısı (+0.5)');
-        } else if (row.title?.includes('Başmüfettiş') || row.title?.includes('Müdür') || row.title?.includes('CAE') || row.title?.includes('Yönetici') || row.title?.includes('Başkan')) {
-            titleBonus = 1.0;
-            reasons.push('Yönetici Katsayısı (+1.0)');
-        } else {
-            reasons.push('Ünvan/Kıdem Katsayısı (+0.0)');
-        }
-        bonus += titleBonus;
-
-        // Eğitim (CPE) Bazlı Otomatik Katsayı Puan (Her 15 saatte +0.5)
-        let eduBonus = 0;
-        let eduName = '';
-        
-        if (key === 'data_analysis') {
-            eduBonus = Math.min(1.0, Math.floor(dataHours / 15) * 0.5);
-            eduName = 'Veri Analitiği Eğitimi (CPE)';
-        } else if (key === 'it_audit') {
-            eduBonus = Math.min(1.0, Math.floor(itHours / 15) * 0.5);
-            eduName = 'Siber Güvenlik Eğitimi (CPE)';
-        } else if (key === 'risk_assessment') {
-            eduBonus = Math.min(1.0, Math.floor(riskHours / 15) * 0.5);
-            eduName = 'Risk/Kontrol Eğitimi (CPE)';
-        } else if (key === 'financial_audit') {
-            eduName = 'Finansal Denetim Eğitimi (CPE)';
-        } else if (key === 'reporting_english') {
-            eduName = 'Raporlama Eğitimi (CPE)';
-        }
-
-        bonus += eduBonus;
-        reasons.push(`${eduName} (+${eduBonus.toFixed(1)})`);
-
-        // Final Puanı max limiti (4.0) aşamaz
-        let total = base + bonus;
-        if (total > 4.0) total = 4.0;
-
-        hybridSkills[key] = { base, bonus, total, reasons };
-    });
-
-    return hybridSkills;
-};
-
 export const exportMutabakatFormuPDF = async (finding: any, audit?: any) => {
     const { jsPDF } = await import('jspdf');
     const { default: autoTable } = await import('jspdf-autotable');
@@ -458,8 +363,8 @@ export const exportMutabakatFormuPDF = async (finding: any, audit?: any) => {
 
     const detailRows = [
         ['Bulgu Açıklaması', finding.description || 'Açıklama bulunmuyor.'],
-        ['Birim Yanıtı / Aksiyon Planı', finding.departmentResponse || finding.actionPlan || 'Henüz birim yanıtı girilmemiştir.'],
-        ['Müfettiş Değerlendirmesi', finding.rejectionNote || 'Birim yanıtı ve aksiyon takibi kapsamında değerlendirilmektedir.'],
+        ['Birim Yanıtı / Aksiyon Planı', finding.departmentResponse || finding.actionPlan || 'Birim henüz yanıt vermedi.'],
+        ['Müfettiş Değerlendirmesi', finding.rejectionNote || '-'],
     ];
 
     autoTable(doc, {

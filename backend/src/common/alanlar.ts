@@ -20,9 +20,9 @@ const bosuTemizle = () => Transform(({ value }) => (value === '' ? null : value)
 export const Metin = (ad: string, { zorunlu, enAz, enFazla = 300 }: Zorunluluk & { enAz?: number; enFazla?: number } = {}) => applyDecorators(
     Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)),
     ...bosDegilse(zorunlu),
-    IsString({ message: `${ad} metin olmalıdır.` }),
+    IsString({ message: `${ad} geçersiz.` }),
     MaxLength(enFazla, { message: `${ad} en fazla ${enFazla} karakter olabilir.` }),
-    ...(enAz ? [MinLength(enAz, { message: `${ad} en az ${enAz} karakter olmalıdır.` })] : zorunlu ? [IsNotEmpty({ message: `${ad} zorunludur.` })] : []),
+    ...(enAz ? [MinLength(enAz, { message: `${ad} için en az ${enAz} karakter yazın.` })] : zorunlu ? [IsNotEmpty({ message: `${ad} zorunludur.` })] : []),
 );
 export const UZUN_METIN = 10000;
 
@@ -44,7 +44,7 @@ export const Secenek = (ad: string, degerler: readonly string[], { zorunlu }: Zo
 export const Sayi = (ad: string, { zorunlu, enAz = 0, enCok = 1e15, tam }: Zorunluluk & { enAz?: number; enCok?: number; tam?: boolean } = {}) => applyDecorators(
     Transform(({ value }) => (typeof value === 'string' ? (value.trim() === '' ? null : Number(value)) : value)),
     ...bosDegilse(zorunlu),
-    tam ? IsInt({ message: `${ad} tam sayı olmalıdır.` }) : IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ad} sayı olmalıdır.` }),
+    tam ? IsInt({ message: `${ad} için tam sayı girin.` }) : IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${ad} için sayı girin.` }),
     Min(enAz, { message: enAz === 0 ? `${ad} sıfırdan küçük olamaz.` : `${ad} en az ${enAz} olabilir.` }),
     Max(enCok, { message: `${ad} en çok ${enCok.toLocaleString('tr-TR')} olabilir.` }),
 );
@@ -97,7 +97,7 @@ export function Kismi<T extends object>(Temel: Sinif<T>): Sinif<Partial<T>> {
 const VARSAYILAN_ILETI = /\b(must|should|cannot|nested property)\b/;
 /** İletisi yazılmamış kuralların Türkçe karşılığı */
 const KURAL: Record<string, string> = {
-    isNotEmpty: 'zorunludur', isDefined: 'zorunludur', isString: 'metin olmalıdır', isNumber: 'sayı olmalıdır', isInt: 'tam sayı olmalıdır', isBoolean: 'geçersiz',
+    isNotEmpty: 'zorunludur', isDefined: 'zorunludur', isString: 'geçersiz', isNumber: 'için sayı girin', isInt: 'için tam sayı girin', isBoolean: 'geçersiz',
     maxLength: 'çok uzun', minLength: 'çok kısa', isLength: 'uzunluğu geçersiz', min: 'çok küçük', max: 'çok büyük', isArray: 'geçersiz', arrayMinSize: 'zorunludur',
     arrayNotEmpty: 'zorunludur', arrayMaxSize: 'çok fazla kayıt içeriyor', isDateString: 'geçersiz',
 };

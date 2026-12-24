@@ -252,7 +252,7 @@ function CalendarPageContent() {
                                 label: 'Personel Filtresi',
                                 accessor: (s) => String(s.id),
                                 labelMap: Object.fromEntries(staffList.map(s => [String(s.id), s.name])),
-                                placeholder: 'Personel seçiniz...',
+                                placeholder: 'Personel seçin...',
                                 value: selectedStaffFilter,
                                 onChange: setSelectedStaffFilter,
                             },

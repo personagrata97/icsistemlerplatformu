@@ -73,7 +73,7 @@ describe('HttpExceptionFilter', () => {
     filter.catch(exception, mockArgumentsHost);
     expect(mockResponse.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Oturum süreniz doldu veya giriş yapmanız gerekiyor. Lütfen yeniden giriş yapınız.',
+        message: 'Oturumunuz sona erdi. Yeniden giriş yapın.',
       })
     );
   });
@@ -83,7 +83,7 @@ describe('HttpExceptionFilter', () => {
     filter.catch(exception, mockArgumentsHost);
     expect(mockResponse.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Bu işlem için yetkiniz bulunmamaktadır. Gerekli yetki için sistem yöneticinizle iletişime geçiniz.',
+        message: 'Bu işlem için yetkiniz yok. Yetki için sistem yöneticinize başvurun.',
       })
     );
   });
@@ -95,7 +95,7 @@ describe('HttpExceptionFilter', () => {
     expect(mockResponse.json).toHaveBeenCalledWith(
       expect.objectContaining({
         statusCode: 429,
-        message: 'Üst üste çok fazla mesaj gönderdiniz. Güvenlik koruması nedeniyle lütfen 1 dakika bekleyip tekrar deneyiniz.',
+        message: 'Kısa sürede çok mesaj gönderdiniz. Bir dakika sonra yeniden deneyin.',
       })
     );
   });
@@ -107,7 +107,7 @@ describe('HttpExceptionFilter', () => {
     expect(mockResponse.json).toHaveBeenCalledWith(
       expect.objectContaining({
         statusCode: 429,
-        message: 'Üst üste çok fazla istek gönderdiniz. Güvenlik sınırına ulaşıldı; lütfen 1 dakika bekleyip tekrar deneyiniz.',
+        message: 'Kısa sürede çok işlem yaptınız. Bir dakika sonra yeniden deneyin.',
       })
     );
   });

@@ -89,7 +89,9 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     // Eski kayıtlar için; belgeler artık ortak kanıt tablosunda
     RiskActionEvidence: h('Risk aksiyonu kanıtı', 'risk'),
     LikiditePozisyonu: h('Likidite pozisyonu', 'risk'),
-    BalanceSheet: h('Bilanço ve öz kaynak', 'risk'),
+    YetkinlikPuani: h('Yetkinlik puanı', 'audit', 'control'),
+    RiskBilanco: h('Bilanço', 'risk'),
+    BalanceSheet: h('Bilanço', 'risk'), // eski kayıtlar için
     Senaryo: h('Risk senaryosu', 'risk'),
     RiskStaff: h('Risk personeli', 'risk'),
     RiskTrash: h('Risk çöp kutusu', 'risk'), // eski kayıtlar için
@@ -117,7 +119,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     RolePermission: h('Rol yetkisi', 'settings'),
     Auth: h('Oturum', 'settings'),
     OrgUnit: h('Organizasyon birimi', 'settings'),
-    JobTitle: h('Unvan', 'settings'),
+    JobTitle: h('Ünvan', 'settings'),
     Holiday: h('Resmî tatil', 'settings'),
     AuditParameter: h('Sistem parametresi', 'settings'),
     GovernanceConfigVersion: h('Kurum parametreleri', 'settings', 'audit'),
@@ -133,7 +135,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
 export const KAYDI_TUTULMAYANLAR = new Set([
     'AuditLog', 'Notification', 'UserSession', 'EthicsIpLog',
     'DocumentHistory', 'AuditWorkpaperHistory',
-    'DocumentChunk', 'GunlukRiskOzet', 'LikiditeStresSonucu',
+    'DocumentChunk', 'GunlukRiskOzet',
     'Musteri', 'Sozlesme', 'OdemeHareketi', 'Teslimat',
     'SanctionScreening', 'SanctionScanResult', 'Evidence',
 ]);

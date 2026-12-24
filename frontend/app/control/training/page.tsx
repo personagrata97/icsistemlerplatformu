@@ -142,7 +142,7 @@ function ControlTrainingPageContent() {
     const handleSaveTraining = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!selectedUserId || !newTitle.trim()) {
-            showToast('Lütfen personel ve eğitim adını giriniz.', 'warning');
+            showToast('Personel ve eğitim adını girin.', 'warning');
             return;
         }
         setSaving(true);

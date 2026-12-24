@@ -195,7 +195,7 @@ export class MasakService {
                 if (c.devirVarMi && c.devirTarihi && startMs > 0) {
                     const days = (new Date(c.devirTarihi).getTime() - startMs) / (1000 * 3600 * 24);
                     if (days >= 0 && days <= 60) {
-                        const sebep = `Sözleşme (${c.sozlesme_id}) başlangıçtan itibaren ${Math.round(days)} gün içinde başka şahsa (${c.devralanAdSoyad || 'Belirsiz'}) devredilmiştir.`;
+                        const sebep = `Sözleşme (${c.sozlesme_id}) başlangıçtan itibaren ${Math.round(days)} gün içinde başka birine (${c.devralanAdSoyad || 'adı bilinmiyor'}) devredildi.`;
                         findings.push({
                             hareket_id: `DEVIR-${c.sozlesme_id}`,
                             tarih: new Date(c.devirTarihi),
@@ -213,7 +213,7 @@ export class MasakService {
                 } else if (c.fesihTalepTarihi && startMs > 0 && toplamTutar >= threshold) {
                     const days = (new Date(c.fesihTalepTarihi).getTime() - startMs) / (1000 * 3600 * 24);
                     if (days >= 0 && days <= 90) {
-                        const sebep = `Yüksek tutarlı (${toplamTutar.toLocaleString('tr-TR')} TL) sözleşme ${Math.round(days)}. günde erken fesih/cayma talebine konu edilmiştir (6361 SK m.39/A).`;
+                        const sebep = `Yüksek tutarlı (${toplamTutar.toLocaleString('tr-TR')} TL) sözleşme ${Math.round(days)}. günde fesih ya da cayma talebi geldi (6361 sayılı Kanun m.39/A).`;
                         findings.push({
                             hareket_id: `FESIH-${c.sozlesme_id}`,
                             tarih: new Date(c.fesihTalepTarihi),

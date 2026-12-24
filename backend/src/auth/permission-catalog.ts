@@ -101,7 +101,7 @@ export const YETKI_KATALOGU = {
         yetkiler: {
             USER_MANAGE: 'Kullanıcılara rol atama',
             ROLE_MANAGE: 'Rol ve yetki matrisini yönetme',
-            ORG_MANAGE: 'Organizasyon yapısını ve unvanları yönetme',
+            ORG_MANAGE: 'Organizasyon yapısını ve ünvanları yönetme',
             PARAM_EDIT: 'Kurum bilgilerini ve sistem parametrelerini düzenleme',
             LOG_VIEW: 'Sistem yönetimi işlem kayıtlarını görüntüleme',
         },

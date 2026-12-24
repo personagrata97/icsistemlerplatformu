@@ -88,13 +88,13 @@ describe('PrismaService', () => {
 
     it('tek satırlık işlemde de kayıt onaydan sonra yazılır', async () => {
       await db.$transaction(tx => yaz(tx, 'Tek'));
-      expect((await son()).details).toBe('Unvan eklendi (Tek).');
+      expect((await son()).details).toBe('Ünvan eklendi (Tek).');
     });
 
     it('dizi biçimindeki işlem de kaydedilir', async () => {
       await db.$transaction([yaz(db, 'Dizi 1'), yaz(db, 'Dizi 2')]);
       const detaylar = (await db.auditLog.findMany()).map(k => k.details);
-      expect(detaylar).toEqual(expect.arrayContaining(['Unvan eklendi (Dizi 1).', 'Unvan eklendi (Dizi 2).']));
+      expect(detaylar).toEqual(expect.arrayContaining(['Ünvan eklendi (Dizi 1).', 'Ünvan eklendi (Dizi 2).']));
     });
 
     it('verilen değişiklik verisindeki kişisel bilgiler gizlenir', async () => {
@@ -112,7 +112,7 @@ describe('PrismaService', () => {
       const { id } = await yaz(db);
       await baglamla(ayse, async () => await db.jobTitle.update({ where: { id }, data: { name: 'Müfettiş' } }));
       const k = await son();
-      expect(k).toMatchObject({ user: 'Ayşe Yılmaz', userId: 'u1', ipAddress: '10.0.0.5', kind: 'update', targetId: id, details: 'Unvan güncellendi (Müfettiş).' });
+      expect(k).toMatchObject({ user: 'Ayşe Yılmaz', userId: 'u1', ipAddress: '10.0.0.5', kind: 'update', targetId: id, details: 'Ünvan güncellendi (Müfettiş).' });
       expect(JSON.parse(k.changeData!)).toEqual({ name: { old: 'Uzman', new: 'Müfettiş' } });
     });
 
@@ -131,7 +131,7 @@ describe('PrismaService', () => {
       await db.jobTitle.updateMany({ where: { id: 'yok' }, data: { name: 'x' } });
       expect(await db.auditLog.count()).toBe(once);
       await db.jobTitle.delete({ where: { id } });
-      expect(await son()).toMatchObject({ kind: 'delete', user: 'Sistem', details: 'Unvan silindi (Silinecek).' });
+      expect(await son()).toMatchObject({ kind: 'delete', user: 'Sistem', details: 'Ünvan silindi (Silinecek).' });
       expect(JSON.parse((await son()).changeData!)).toMatchObject({ name: 'Silinecek' });
     });
 

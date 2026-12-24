@@ -288,7 +288,7 @@ export class SureUzatmaTalebiDto {
     requestedDeadline: string;
 
     @IsString()
-    @MinLength(20, { message: 'Uzatma gerekçesi en az 20 karakter olmalıdır.' })
+    @MinLength(20, { message: 'Uzatma gerekçesi için en az 20 karakter yazın.' })
     reason: string;
 
     @IsBoolean()
@@ -297,7 +297,7 @@ export class SureUzatmaTalebiDto {
 }
 
 export class SureUzatmaKarariDto {
-    @IsIn(['Onaylandı', 'Reddedildi'], { message: 'Karar "Onaylandı" ya da "Reddedildi" olmalıdır.' })
+    @IsIn(['Onaylandı', 'Reddedildi'], { message: 'Karar geçersiz.' })
     status: 'Onaylandı' | 'Reddedildi';
 
     @IsString()

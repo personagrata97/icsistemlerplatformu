@@ -440,7 +440,7 @@ export class ReportGeneratorService {
             if (!fs.existsSync(templatePath)) {
                 if (!fs.existsSync(templateDir)) fs.mkdirSync(templateDir, { recursive: true });
                 throw new HttpException(
-                    'Rapor şablonu (tasarruf_finans_rapor_sablonu.docx) bulunamadı. Lütfen uploads/templates dizinine şablonu ekleyin.',
+                    'Rapor şablonu (tasarruf_finans_rapor_sablonu.docx) bulunamadı. Uploads/templates dizinine şablonu ekleyin.',
                     HttpStatus.NOT_FOUND
                 );
             }

@@ -314,7 +314,7 @@ export class FindingService {
                 : gelen[alan];
             if (!duzenlenebilir && (ICERIK_ALANLARI as readonly string[]).includes(alan)) {
                 if (ayniDeger((finding as any)[alan], deger)) continue;
-                throw new BadRequestException(`"${finding.status}" durumundaki bulgunun içeriği değiştirilemez.${finding.notificationDate ? '' : ' Değişiklik için revizyon istenmelidir.'}`);
+                throw new BadRequestException(`"${finding.status}" durumundaki bulgunun içeriği değiştirilemez.${finding.notificationDate ? '' : ' Değişiklik için revizyon isteyin.'}`);
             }
             updateData[alan] = deger;
         }
@@ -387,14 +387,14 @@ export class FindingService {
                 <!-- Body -->
                 <div style="padding: 35px 30px;">
                     <div style="display: inline-block; background-color: ${BRAND_COLORS.primaryLight}; color: ${BRAND_COLORS.primary}; padding: 6px 14px; border-radius: 50px; font-size: 12px; font-weight: bold; margin-bottom: 20px;">
-                        ⚠️ RESMİ TEBLİĞ & HIZLI MUTABAKAT
+                        BULGU TEBLİĞİ
                     </div>
                     
                     <p style="font-size: 15px; margin-top: 0; color: #4a5568;">Sayın Birim Yöneticisi,</p>
                     
                     <p style="font-size: 14px; color: #4a5568;">
-                        İç denetim çalışmaları kapsamında tespit edilen ve tebliğ edilen bulguya ilişkin detaylar aşağıda bilgilerinize sunulmuştur. 
-                        Bulgu, <strong>Fast-Track (Hızlı Mutabakat)</strong> sürecine dahil edilmiş olup, dijital imza ve kriptografik mühürleme teknolojisi ile onayınız beklenmektedir.
+                        Biriminize tebliğ edilen bulgunun ayrıntıları aşağıdadır.
+                        Yanıtınızı aşağıdaki bağlantıdan verebilirsiniz.
                     </p>
                     
                     <!-- Details Box -->
@@ -432,7 +432,7 @@ export class FindingService {
                     </div>
                     
                     <p style="font-size: 11px; color: #a0aec0; text-align: center; margin-top: 30px;">
-                        Bu bağlantı size özel üretilmiş olup tek kullanımlıktır. Lütfen üçüncü şahıslarla paylaşmayınız.<br>
+                        Bu bağlantı size özel üretilmiş olup tek kullanımlıktır. Lütfen üçüncü şahıslarla paylaşmayın.<br>
                         Güvenlik gereği, mutabakat anında IP adresiniz ve işlem detaylarınız SHA-256 algoritması ile mühürlenecektir.
                     </p>
                 </div>
@@ -441,7 +441,7 @@ export class FindingService {
                 <div style="background-color: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #edf2f7; font-size: 11px; color: #718096;">
                     <strong>${ORG.companyFullName}</strong><br>
                     İç Sistemler Platformu • Denetim Yönetim Sistemi (AMS)<br>
-                    <span style="color: #a0aec0; font-size: 10px; display: inline-block; margin-top: 5px;">Bu e-posta sistem tarafından otomatik olarak üretilmiştir. Yanıtlamayınız.</span>
+                    <span style="color: #a0aec0; font-size: 10px; display: inline-block; margin-top: 5px;">Bu ileti otomatik gönderildi, yanıtlamayın.</span>
                 </div>
             </div>
         </div>
@@ -597,9 +597,9 @@ export class FindingService {
         if (!finding || finding.isDeleted) throw new NotFoundException('Bulgu bulunamadı.');
         if (!finding.dueDate) throw new BadRequestException('Termin tarihi olmayan bulgu için süre uzatma istenemez.');
         const yeni = new Date(data.requestedDeadline);
-        if (isNaN(yeni.getTime()) || yeni <= new Date()) throw new BadRequestException('Yeni tarih bugünden sonra olmalıdır.');
+        if (isNaN(yeni.getTime()) || yeni <= new Date()) throw new BadRequestException('Bugünden sonraki bir tarih seçin.');
         const eklenen = Math.ceil((yeni.getTime() - finding.dueDate.getTime()) / 86400000);
-        if (eklenen <= 0) throw new BadRequestException('Yeni tarih mevcut termin tarihinden sonra olmalıdır.');
+        if (eklenen <= 0) throw new BadRequestException('Yeni tarih mevcut termin tarihinden sonra olmalı.');
         if (isYearEndBlackout(yeni)) throw new BadRequestException('Yıl sonu raporlama dönemine termin verilemez. Başka bir tarih seçin.');
         const talepler = await this.prisma.extensionRequest.findMany({ where: { findingId: finding.id }, select: { status: true } });
         if (talepler.some(t => t.status === 'Beklemede')) throw new BadRequestException('Karar bekleyen bir süre uzatma talebi var.');
@@ -635,7 +635,7 @@ export class FindingService {
     }
 
     async handleExtensionRequest(requestId: string, status: string, notes: string, user: any) {
-        if (!['Onaylandı', 'Reddedildi'].includes(status)) throw new BadRequestException('Karar "Onaylandı" ya da "Reddedildi" olmalıdır.');
+        if (!['Onaylandı', 'Reddedildi'].includes(status)) throw new BadRequestException('Karar geçersiz.');
         const not = notes?.trim() || null;
         if (status === 'Reddedildi' && !not) throw new BadRequestException('Ret gerekçesi zorunludur.');
         const request = await this.prisma.extensionRequest.findUnique({ where: { id: requestId }, include: { finding: true } });
@@ -781,13 +781,13 @@ export class FindingService {
         }
 
         if (conciliation.signedAt) {
-            throw new ForbiddenException('Bu Hızlı Mutabakat bağlantısı daha önce kullanılmış ve dijital olarak mühürlenmiştir.');
+            throw new ForbiddenException('Bu bağlantı daha önce kullanılmış.');
         }
 
         if (finding.notificationDate) {
             const ageDays = (Date.now() - new Date(finding.notificationDate).getTime()) / (1000 * 60 * 60 * 24);
             if (ageDays > 30) {
-                throw new ForbiddenException('Bu Hızlı Mutabakat bağlantısının 30 günlük geçerlilik süresi dolmuştur. Lütfen Teftiş Kurulu ile iletişime geçiniz.');
+                throw new ForbiddenException('Bağlantının 30 günlük süresi dolmuş. Teftiş Kurulundan yeni bağlantı isteyin.');
             }
         }
 
@@ -898,7 +898,7 @@ export class FindingService {
 
         return {
             success: true,
-            message: 'Fast-Track mutabakat başarıyla tamamlanmış ve dijital olarak imzalanmıştır.',
+            message: 'Yanıtınız kaydedildi.',
             evidencePath: `/audit/findings/${findingId}/evidence/${evidenceFilename}`
         };
     }
@@ -983,7 +983,7 @@ export class FindingService {
         doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
         doc.text('Kök Neden Analizi:', 50, y + 26, { width: 120 });
         doc.font(fontR).fontSize(10).fillColor(colors.text);
-        doc.text(rootCause || 'Kök neden beyan edilmemiştir.', 175, y + 26, { width: W - 240, align: 'justify', lineGap: 2 });
+        doc.text(rootCause || 'Kök neden yazılmadı.', 175, y + 26, { width: W - 240, align: 'justify', lineGap: 2 });
 
         doc.font(fontB).fontSize(10).fillColor(colors.textSecondary);
         doc.text('Birim Yönetim Yanıtı:', 50, y + 54, { width: 120 });

@@ -39,7 +39,7 @@ export default function CustomSelect({
     value,
     onChange,
     options,
-    placeholder = 'Seçiniz...',
+    placeholder = 'Seçin...',
     label,
     required = false,
     isMulti = false,

@@ -91,7 +91,7 @@ export async function planBelgesiIndir(plan: PlanDetayi) {
     if (!onayli) {
         if (y > H - PDF_SAFE_BOTTOM - 110) { doc.addPage(); y = PDF_CONTENT_START_Y; }
         baslik('Onay');
-        tablo({ head: [['Adı Soyadı', 'Unvanı', 'Tarih', 'İmza'].map(yaz)], body: Array.from({ length: 3 }, () => ['', '', '', '']), styles: { font, minCellHeight: 30, lineColor: PDF_COLORS.border, lineWidth: 0.5 } });
+        tablo({ head: [['Adı Soyadı', 'Ünvanı', 'Tarih', 'İmza'].map(yaz)], body: Array.from({ length: 3 }, () => ['', '', '', '']), styles: { font, minCellHeight: 30, lineColor: PDF_COLORS.border, lineWidth: 0.5 } });
     }
 
     applyPdfTemplate(doc, yaz(plan.title), true);

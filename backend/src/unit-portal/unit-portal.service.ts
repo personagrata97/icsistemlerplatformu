@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ControlDeficiency, Evidence, Finding, Prisma } from '@prisma/client';
 import { AlertService, RISK_KANITI } from '../alert-system/alert.service';
-import { gostergeDegeri, UYARI, UYARI_BITTI } from '../alert-system/uyari-akisi';
+import { UYARI, UYARI_BITTI } from '../alert-system/uyari-akisi';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { AuditRiskService } from '../audit/audit-risk.service';
+import { gostergeDegeri } from '../risk-engine/limitler';
 import { AKSIYON, AKSIYON_BITTI, gelecekTermin } from '../common/aksiyon';
 import { KanitService } from '../common/kanit/kanit.service';
 import { dosyayiSakla, saklananDosya, saklananDosyayiSil } from '../common/yuklenen-dosya';

@@ -15,16 +15,18 @@ model Musteri {
   bolge       String
   sube        String
   tckn        String?         // Şifreli saklanır
+  kimlikOzeti String?         // TCKN ya da VKN'nin anahtarlı özeti; şifreli kimlik bununla aranır
   dogumTarihi DateTime?
   uyruk       String?         @default("TR")
   pasaportNo  String?
-  vergiNo     String?
+  vergiNo     String?         // Şifreli saklanır
   musteriTuru String          @default("GERCEK") // GERCEK | TUZEL
   risk_grubu_kodu String?     // Eş, çocuk ve ortaklıkları birleştiren kod; kaynak sistemden gelir
   created_at  DateTime        @default(now())
   sozlesmeler Sozlesme[]
   matches     SanctionMatch[]
 
+  @@index([kimlikOzeti])
   @@map("musteri")
 }
 
@@ -113,7 +115,9 @@ model Sozlesme {
   baslangic_tarihi          DateTime
   teslim_tarihi_planlanan   DateTime?
   teslim_tarihi_gerceklesen DateTime?
-  durum                     String
+  durum                     String          // AKTIF | TAKIPTE | TAMAMLANDI | IPTAL
+  gecikme_gun               Int?            // Bugünkü gecikme; boşsa kaynak bildirmemiştir
+  geciken_tutar             Decimal?
   iptal_durumu              Boolean         @default(false)
   iptal_tarihi              DateTime?
   iptal_nedeni              String?
@@ -145,6 +149,7 @@ model Sozlesme {
   @@index([musteri_id])
   @@index([durum])
   @@index([teslim_tarihi_planlanan])
+  @@index([gecikme_gun])
   @@map("sozlesme")
 }
 
@@ -154,7 +159,6 @@ model OdemeHareketi {
   tarih       DateTime
   tutar       Decimal
   tip         String
-  gecikme_gun             Int      @default(0)
   odemeYonu               String   @default("CIKIS")
   alacakliTuru            String   @default("MUSTERI")
   alacakliAdSoyad         String?
@@ -167,7 +171,6 @@ model OdemeHareketi {
 
   @@index([sozlesme_id])
   @@index([tarih])
-  @@index([gecikme_gun])
   @@map("odeme_hareketi")
 }
 
@@ -219,13 +222,17 @@ model RiskLimit {
   @@map("risk_limit")
 }
 
+// Stres varsayımları; 0.20 = %20 artış, eksi değer azalış. BAZ gerçekleşen değerdir, varsayımı yoktur.
 model Senaryo {
-  senaryo_kodu String           @id
-  ad           String
-  parametreler String
-  created_at   DateTime         @default(now())
-  ozetler      GunlukRiskOzet[]
-  uyarilar     Uyari[]
+  senaryo_kodu   String           @id @default(cuid())
+  ad             String           @unique
+  iptalArtisi    Float            @default(0)
+  gecikmeArtisi  Float            @default(0)
+  teslimatArtisi Float            @default(0)
+  likiditeDususu Float            @default(0)
+  created_at     DateTime         @default(now())
+  ozetler        GunlukRiskOzet[]
+  uyarilar       Uyari[]
 
   @@map("senaryo")
 }
@@ -235,8 +242,10 @@ model GunlukRiskOzet {
   tarih         DateTime
   senaryo_kodu  String
   kpi_kodu      String
-  deger         Decimal
-  risk_seviyesi String
+  deger         Decimal? // boşsa gösterge veri yetersizliğinden hesaplanamamıştır; nedeni veri_notu'nda
+  risk_seviyesi String?
+  veri_notu     String?
+  detay         String?  // JSON: hesabın kalemleri ve dağılımları (yalnızca gerçekleşen değer için)
   created_at    DateTime @default(now())
   kpi           RiskKpi  @relation(fields: [kpi_kodu], references: [kpi_kodu])
   senaryo       Senaryo  @relation(fields: [senaryo_kodu], references: [senaryo_kodu])
@@ -302,15 +311,24 @@ model RiskAction {
 }
 
 
-model LikiditeStresSonucu {
-  id            String   @id @default(cuid())
-  tarih         DateTime @default(now())
-  senaryo_ad    String
-  lcr_deger     Decimal
-  risk_seviyesi String
-  created_at    DateTime @default(now())
+model RiskBilanco {
+  id                     String    @id @default(cuid())
+  donemTarihi            DateTime  @unique
+  odenmisSermaye         Decimal
+  yedekAkceler           Decimal   @default(0)
+  gecmisYilKarZarar      Decimal   @default(0)
+  donemNetKarZarar       Decimal   @default(0)
+  sermayeBenzeriKrediler Decimal   @default(0)
+  indirimKalemleri       Decimal   @default(0)
+  tasarrufFonHavuzu      Decimal?  // girilmediyse finansman oranı hesaplanmaz
+  disMaliYukumluluk      Decimal?
+  kaydedenId             String?
+  kaydeden               User?     @relation("RiskBilancosu", fields: [kaydedenId], references: [id])
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @updatedAt
 
-  @@map("likidite_stres_sonucu")
+  @@index([kaydedenId])
+  @@map("risk_bilanco")
 }
 
 model Holiday {
@@ -1110,8 +1128,11 @@ model User {
   title               String?
   photoUrl            String?
   summary             String?
-  skills              String? // JSON string or comma separated
+  skills              String? // Kişinin kendi profiline yazdığı beceriler (JSON dizi)
   jobDescription      String?
+
+  yetkinlikPuanlari     YetkinlikPuani[] @relation("YetkinlikSahibi")
+  verilenYetkinlikPuani YetkinlikPuani[] @relation("YetkinlikDegerlendiren")
 
   deletedAudits      Audit[]                   @relation("DeletedAudits")
   supervisedAudits   Audit[]                   @relation("AuditSupervisor")
@@ -1141,6 +1162,7 @@ model User {
   verifiedAuditEvidences    Evidence[]             @relation("AuditEvidenceVerifier")
   atananRiskUyarilari       Uyari[]                @relation("RiskUyarisiAtanan")
   kapatilanRiskUyarilari    Uyari[]                @relation("RiskUyarisiKapatan")
+  riskBilancolari           RiskBilanco[]          @relation("RiskBilancosu")
   riskAksiyonlari           RiskAction[]           @relation("RiskAksiyonuOlusturan")
   declarations       IndependenceDeclaration[] @relation("UserDeclarations")
   reportedEthics     EthicsReport[]            @relation("ReportedEthics")
@@ -1417,7 +1439,7 @@ model QualityAssessment {
   date        DateTime
   assessor    String
   assessorOrg String?             // Dış değerlendirici kuruluşu
-  assessorTitle String?           // Dış değerlendirici unvanı
+  assessorTitle String?           // Dış değerlendirici ünvanı
   assessorCertifications String?  // Sertifikaları (CIA, CISA vb.)
   assessorExperience String?      // Mesleki deneyim özeti
   result      String
@@ -1779,6 +1801,23 @@ model UserTraining {
 
   @@index([isDeleted])
   @@map("user_training")
+}
+
+/// Müdürün verdiği yetkinlik puanları; alanın geçerli puanı en son kayıttır
+model YetkinlikPuani {
+  id              String   @id @default(cuid())
+  userId          String
+  modul           String // AUDIT | CONTROL
+  alan            String
+  puan            Int // 0-4
+  gerekce         String
+  degerlendirenId String?
+  tarih           DateTime @default(now())
+  user            User     @relation("YetkinlikSahibi", fields: [userId], references: [id], onDelete: Cascade)
+  degerlendiren   User?    @relation("YetkinlikDegerlendiren", fields: [degerlendirenId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([modul, userId, tarih])
+  @@map("yetkinlik_puani")
 }
 
 model TrainingBatch {

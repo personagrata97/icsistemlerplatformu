@@ -1,3 +1,4 @@
+import { EkipModule } from '../ekip/ekip.module';
 import { Module } from '@nestjs/common';
 import { AuditController } from './audit.controller';
 import { AuditService } from './audit.service';
@@ -34,7 +35,6 @@ import { AuditTeamService } from './audit-team.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { AuditTrashService } from './audit-trash.service';
 import { AuditRiskService } from './audit-risk.service';
-import { RiskEngineModule } from '../risk-engine/risk-engine.module';
 import { AuditStaffService } from './audit-staff.service';
 import { CronService } from './cron.service';
 import { DataRetentionService } from './data-retention.service';
@@ -58,7 +58,7 @@ import { CompanyDocumentController } from './company-document.controller';
 import { CompanyDocumentService } from './company-document.service';
 
 @Module({
-    imports: [EmailModule, PharosModule, RiskEngineModule, NotificationModule, ControlModule],
+    imports: [EmailModule, PharosModule, NotificationModule, ControlModule, EkipModule],
     controllers: [
         AuditController,
         TimesheetController,

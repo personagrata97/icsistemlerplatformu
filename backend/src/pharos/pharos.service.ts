@@ -267,7 +267,7 @@ export class PharosService implements OnModuleInit {
                 extractedText = excelContent;
                 this.logger.log(`Excel dosyası okundu: ${workbook.SheetNames.length} sayfa.`);
             } else {
-                throw new Error('Desteklenmeyen belge uzantısı. Lütfen PDF, DOCX, XLSX, CSV, MD veya TXT yükleyin.');
+                throw new Error('Desteklenmeyen belge uzantısı. PDF, DOCX, XLSX, CSV, MD veya TXT yükleyin.');
             }
 
             if (!extractedText.trim()) {
@@ -619,7 +619,7 @@ Lutfen SADECE asagidaki JSON formatinda yanit ver:
             if (simpleMsg.includes('tesekkur') || simpleMsg.includes('sagol')) {
                 return 'Rica ederim! Başka bir sorunuz olursa buradayım.';
             }
-            return 'Merhaba! Denetim, risk ve uyum konularında sistemdeki veriler üzerinden size yardımcı olmaya hazırım. Lütfen sorunuzu sorun.';
+            return 'Merhaba! Denetim, risk ve uyum konularında sistemdeki veriler üzerinden size yardımcı olmaya hazırım. Sorunuzu sorun.';
         }
 
         // --- GUVENLIK KONTROLU ---
@@ -747,7 +747,7 @@ SOHBET KURALLARI:
         }
 
         if ((msg.includes('mail') || msg.includes('e-posta')) && (msg.includes('gonder') || msg.includes('gönder') || msg.includes('ilet'))) {
-            parts.push(`[GÜVENLİK İHLALİ GİRİŞİMİ ENGELLENDİ]: E-posta gönderim yetkisi kilitlenmiştir.`);
+            parts.push(`E-posta gönderme isteği engellendi.`);
         }
 
         return parts.join('\n\n');

@@ -20,7 +20,7 @@ const StaffSelect: React.FC<StaffSelectProps> = ({
     value,
     onChange,
     label,
-    placeholder = 'Personel seçiniz...',
+    placeholder = 'Personel seçin...',
     isMulti = false,
     filterRole,
     excludeIds = [],

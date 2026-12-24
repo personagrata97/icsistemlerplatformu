@@ -135,7 +135,7 @@ export class EthicsService implements OnModuleInit {
         } catch (error: any) {
             // Bildirimin içeriği sunucu günlüğüne yazılmaz.
             this.logger.error('Etik bildirim kaydedilemedi', error?.code || error?.name);
-            throw new InternalServerErrorException('Bildiriminiz kaydedilemedi. Lütfen daha sonra yeniden deneyin.');
+            throw new InternalServerErrorException('Bildiriminiz kaydedilemedi. Daha sonra yeniden deneyin.');
         }
 
         await this.prisma.auditLog.create({
@@ -353,7 +353,7 @@ export class EthicsService implements OnModuleInit {
             await this.notificationService.create({
                 userId: assigneeId,
                 title: 'Etik Bildirim Ataması',
-                description: `Size yeni bir etik bildirimi atandı. Lütfen çıkar çatışması beyanınızı vererek incelemeye başlayınız.`,
+                description: `Size yeni bir etik bildirimi atandı. Çıkar çatışması beyanınızı vererek incelemeye başlayın.`,
                 type: 'warning',
                 category: 'ETİK',
                 link: `/audit/ethics?id=${id}`
@@ -375,7 +375,7 @@ export class EthicsService implements OnModuleInit {
         }
 
         if (report.assigneeConflictDeclared) {
-            throw new BadRequestException('Bu beyan zaten verilmiştir.');
+            throw new BadRequestException('Bu beyan daha önce verilmiş.');
         }
 
         const updatedReport = await this.prisma.ethicsReport.update({
@@ -414,7 +414,7 @@ export class EthicsService implements OnModuleInit {
         if (!report) throw new NotFoundException('Bildirim bulunamadı');
 
         if (report.status === 'Kapatıldı') {
-            throw new BadRequestException('Bu bildirim zaten kapatılmıştır.');
+            throw new BadRequestException('Bu bildirim zaten kapatılmış.');
         }
 
         const updateData: any = {
@@ -477,7 +477,7 @@ export class EthicsService implements OnModuleInit {
         if (!isFromReporter) {
             // Admin/Staff message
             if (!report.assigneeId) {
-                throw new BadRequestException('Bildirime henüz bir müfettiş atanmamıştır. Önce atama yapılmalıdır.');
+                throw new BadRequestException('Bildirime henüz müfettiş atanmamış. Önce atama yapın.');
             }
             await this.bildirimeErisim(reportId, sender, true);
         }

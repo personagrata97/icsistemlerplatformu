@@ -171,7 +171,7 @@ describe('denetim akışı servisi', () => {
 
     it('süre uzatma: geri tarih istenemez, onayda iki bitiş alanı da değişir, talebi açan karar veremez', async () => {
         prisma.audit.findFirst.mockResolvedValue(denetim({ status: DENETIM.SAHADA }));
-        await expect(servis.sureUzatmaIste('a1', { yeniBitis: '2026-02-01', gerekce: 'x' }, MUFETTIS)).rejects.toThrow('sonra olmalıdır');
+        await expect(servis.sureUzatmaIste('a1', { yeniBitis: '2026-02-01', gerekce: 'x' }, MUFETTIS)).rejects.toThrow('sonra olmalı');
         const talep = { id: 't1', auditId: 'a1', requestedById: 'mufettis', requestedEndDate: new Date('2026-03-01') };
         prisma.auditExtensionRequest.findFirst.mockResolvedValue(talep);
         await servis.uygula('a1', 'SURE_ONAY', undefined, MUDUR);
@@ -251,7 +251,7 @@ describe('denetim kaydı ve ekibi', () => {
     it('son müfettiş ve gözetim sorumlusu çıkarılamaz, müfettiş ekibi yönetemez', async () => {
         prisma.audit.findFirst.mockResolvedValue(kayit());
         prisma.auditTeamMember.findFirst.mockResolvedValue({ id: '1', userId: 'mufettis', rol: 'EKIP_UYESI', user: { displayName: 'A' } });
-        await expect(ekip.cikar('a1', '1', MUDUR)).rejects.toThrow('en az bir müfettiş');
+        await expect(ekip.cikar('a1', '1', MUDUR)).rejects.toThrow('müfettiş kalmıyor');
         prisma.auditTeamMember.findFirst.mockResolvedValue({ id: '3', userId: 'gozetmen', rol: 'GOZETIM', user: { displayName: 'V' } });
         await expect(ekip.cikar('a1', '3', MUDUR)).rejects.toThrow('yeni sorumluyu');
         await expect(ekip.ekle('a1', { userId: 'baska', rol: 'EKIP_UYESI' }, MUFETTIS)).rejects.toMatchObject({ status: 403 });

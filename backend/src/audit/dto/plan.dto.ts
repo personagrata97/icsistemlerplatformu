@@ -43,7 +43,7 @@ class PlanSatiriAlanlari {
     @IsOptional() @ValidateIf((_o, d) => d !== '') @IsISO8601({}, tarih)
     endDate?: string | null;
 
-    @IsOptional() @IsInt({ message: 'Planlanan gün tam sayı olmalıdır.' }) @Min(0, { message: 'Planlanan gün sıfırdan küçük olamaz.' })
+    @IsOptional() @IsInt({ message: 'Planlanan gün için tam sayı girin.' }) @Min(0, { message: 'Planlanan gün sıfırdan küçük olamaz.' })
     @Max(5000, { message: 'Planlanan gün en fazla 5000 olabilir.' })
     plannedDays?: number;
 

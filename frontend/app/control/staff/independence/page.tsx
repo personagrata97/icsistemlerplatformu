@@ -48,7 +48,7 @@ function ControlStaffIndependencePageContent() {
                     department: u.department || 'İç Kontrol ve Uyum Müdürlüğü',
                     period: decl?.period || `${currentYear} Yıllık`,
                     status,
-                    exceptionText: decl?.conflictDetails || (decl ? 'Çıkar çatışması veya istisna beyan edilmemiştir.' : 'Henüz beyan kaydı bulunmamaktadır.'),
+                    exceptionText: decl?.conflictDetails || (decl ? 'Çıkar çatışması bildirilmedi.' : 'Henüz beyan kaydı yok.'),
                     declaredAt: decl?.declaredAt || null,
                     declarationStatus: decl?.status || null,
                 };
@@ -197,11 +197,11 @@ function ControlStaffIndependencePageContent() {
 
                         {selectedStaff.declaredAt ? (
                             <div className="p-4 bg-emerald-50/60 border border-emerald-200 rounded-xl text-emerald-900 font-medium">
-                                ✓ Personel, {selectedStaff.period} dönemine ait bağımsızlık beyanını {formatDate(selectedStaff.declaredAt)} tarihinde dijital olarak imzalamıştır.
+                                ✓ Personel, {selectedStaff.period} dönemine ait bağımsızlık beyanını {formatDate(selectedStaff.declaredAt)} tarihinde verdi.
                             </div>
                         ) : (
                             <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 font-medium">
-                                ! Bu personel için henüz güncel dönem bağımsızlık beyanı kaydedilmemiştir.
+                                ! Bu personel bu dönemin beyanını henüz vermedi.
                             </div>
                         )}
                     </div>

@@ -69,7 +69,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
 
     const handleLinkDoc = async () => {
         if (!selectedDocId) {
-            showToast('Lütfen bir şirket dokümanı seçiniz.', 'warning');
+            showToast('Bir şirket dokümanı seçin.', 'warning');
             return;
         }
 
@@ -195,7 +195,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                                 value: d.id,
                                 label: `${d.kod} - ${d.ad} (v${d.versiyon})`
                             }))}
-                            placeholder="Şirket içi mevzuat veya doküman seçiniz..."
+                            placeholder="Şirket içi mevzuat veya doküman seçin..."
                         />
                     </div>
 

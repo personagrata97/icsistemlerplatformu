@@ -153,7 +153,7 @@ export default function CreateEthicsReportModal({
                         rows={4}
                         value={formData.description}
                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                        placeholder="Bildirim detaylarını buraya giriniz..."
+                        placeholder="Bildirim detaylarını buraya girin..."
                     />
 
                     <div className="space-y-1">

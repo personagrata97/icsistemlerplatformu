@@ -207,7 +207,7 @@ function ControlStaffCalendarPageContent() {
                         <div className="space-y-2">
                             <h4 className="font-bold text-slate-700">Kayıtlı İzin Planları ({selectedStaff.leaves?.length || 0})</h4>
                             {!selectedStaff.leaves || selectedStaff.leaves.length === 0 ? (
-                                <p className="text-slate-400 italic py-2">Kayıtlı izin planı bulunmamaktadır.</p>
+                                <p className="text-slate-400 italic py-2">Kayıtlı izin planı yok.</p>
                             ) : selectedStaff.leaves.map((l: any) => (
                                 <div key={l.id} className="p-2.5 bg-white border border-slate-200 rounded-lg flex justify-between items-center">
                                     <div>

@@ -37,8 +37,8 @@ Bir test, maddenin doğrudan sonucu olarak beklenen davranışı değiştiği i�
 
 1. Arayüzde, bildirimde, e-postada, PDF/Word/Excel çıktısında ve hata mesajında görünen her metin Türkçedir.
 2. TDK'nın güncel yazım kuralları esastır:
-   - Kurum türü kısaltması genel metinde **AŞ** yazılır (A.Ş. değil). Kurumun tescilli unvanı ise Ayarlar'daki kurum kimliğinden okunur; kod içine kurum adı yazılmaz.
-   - **unvan** yazılır (ünvan değil).
+   - Kurum türü kısaltması genel metinde **AŞ** yazılır (A.Ş. değil). Kurumun tescilli ünvanı ise Ayarlar'daki kurum kimliğinden okunur; kod içine kurum adı yazılmaz.
+   - **ünvan** yazılır ("unvan" değil; TDK 2023).
    - **kâğıt** (çalışma kâğıdı), **hâlihazırda** gibi düzeltme işaretli yazımlar korunur.
 3. Sayı biçimi: ondalık ayırıcı virgül, binlik ayırıcı nokta (`1.234.567,89`). Yüzde işareti sayıdan önce yazılır (`%12,5`). Para birimi sayının sonunda `₺` ya da `TL` (tüm sistemde tek biçim: `TL`).
 4. Tarih biçimi: `GG.AA.YYYY`, tarih-saat biçimi `GG.AA.YYYY SS:DD`. Ekranda ISO biçimi (`2026-12-18`) görünmez.
@@ -55,7 +55,7 @@ Soldaki ifade arayüz ve çıktı metinlerinde görüldüğü her yerde sağdaki
 |---|---|
 | Pharos Audit / Pharos Control / Pharos Risk / Pharos Sanction / Pharos Admin | Teftiş / İç Kontrol / Risk Yönetimi / MASAK Uyum / Ayarlar |
 | Dashboard, Cockpit, Overview | Panel (sayfa başlığında modül adıyla: "Teftiş Paneli") |
-| CAE, CAE Onayı Bekliyor | Teftiş Kurulu Başkanı unvanı Ayarlar'dan okunur; durum adı: "Kurul Başkanı Onayında" |
+| CAE, CAE Onayı Bekliyor | Teftiş Kurulu Başkanı ünvanı Ayarlar'dan okunur; durum adı: "Kurul Başkanı Onayında" |
 | KPI (risk modülünde) | Risk Göstergesi |
 | KRI | Risk Göstergesi |
 | KCI | Kontrol Göstergesi |
@@ -76,7 +76,7 @@ Soldaki ifade arayüz ve çıktı metinlerinde görüldüğü her yerde sağdaki
 | ISO Hafta | Hafta No |
 | Approved / Rejected / Pending / Draft (durum olarak görünüyorsa) | Onaylandı / Reddedildi / Bekliyor / Taslak |
 | GREEN / YELLOW / RED (ekranda görünüyorsa) | Normal / Uyarı / Limit Aşımı |
-| Ünvan | Unvan |
+| Unvan (u ile) | Ünvan |
 | A.Ş. | AŞ |
 | Çalışma kağıdı | Çalışma kâğıdı |
 | BKS (iç kontrol kadro sekmesinde) | Kaldırılır; sekme adı "Kadro" |
@@ -92,7 +92,7 @@ Soldaki ifade arayüz ve çıktı metinlerinde görüldüğü her yerde sağdaki
 4. Rol kodu karşılaştırması (`roles.includes('...')`, `role === '...'`) yazılmaz. Yetki kontrolü yalnızca yetki koduyla yapılır (Faz 1 `G-05`).
 5. Durum değerleri metin olarak yazılmaz; Faz 2 `A-01` ile oluşturulan durum sözlüğündeki sabitler kullanılır.
 6. Her yeni ya da değiştirilen backend ucunda (`@Post`, `@Put`, `@Patch`) gövde, `class-validator` dekoratörlü bir DTO sınıfıyla alınır. `@Body() data: any` yazılmaz.
-7. Kurum adı, birim adı, unvan, kişi adı, e-posta, alan adı (domain) kod içine yazılmaz.
+7. Kurum adı, birim adı, ünvan, kişi adı, e-posta, alan adı (domain) kod içine yazılmaz.
 8. Yeni veritabanı alanları MS SQL uyumlu tanımlanır (bkz. `12-faz11-temizlik-mssql.md` bölüm "Şema yazım kuralları").
 
 ## 5. Kişisel veri ve gizlilik kuralları

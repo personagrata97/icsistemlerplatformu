@@ -129,7 +129,7 @@ export class EmailService {
                             </div>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                             <p style="color: #6b7280; font-size: 11px;">
-                                Bu mesaj Pharos İç Sistemler Platformu tarafından otomatik olarak oluşturulmuş ve gönderilmiştir.
+                                Bu ileti Pharos İç Sistemler Platformundan otomatik gönderildi.
                             </p>
                         </div>
                     </div>
@@ -155,14 +155,14 @@ export class EmailService {
 
             const contentColor = isOverdue ? '#dc2626' : '#ea580c';
             const statusTextPlain = isOverdue
-                ? `aksiyon vadesi üzerinden ${daysCount} gün geçmiştir.`
-                : `aksiyon vadesine ${daysCount} gün kalmıştır.`;
+                ? `aksiyon vadesi üzerinden ${daysCount} gün geçti.`
+                : `aksiyon vadesine ${daysCount} gün kaldı.`;
             const statusTextHtml = isOverdue
-                ? `aksiyon vadesi üzerinden <strong>${this.escapeHtml(daysCount)} gün geçmiştir.</strong>`
-                : `aksiyon vadesine <strong>${this.escapeHtml(daysCount)} gün kalmıştır.</strong>`;
+                ? `aksiyon vadesi üzerinden <strong>${this.escapeHtml(daysCount)} gün geçti.</strong>`
+                : `aksiyon vadesine <strong>${this.escapeHtml(daysCount)} gün kaldı.</strong>`;
 
-            const plainContent = `Değerli Çalışma Arkadaşımız,\n\nSorumluluğunuzda bulunan aşağıda detayı verilen denetim bulgusunun ${statusTextPlain}\n\nLütfen ilgili bulguya ait aksiyonlarınızı en kısa sürede İç Sistemler Platformu üzerinden güncelleyiniz.\n\nBulgu Kodu: ${findingCode}\nBulgu Başlığı: ${findingTitle}\nÖngörülen Kapatma Tarihi: ${dueDate}`;
-            const htmlContent = `Değerli Çalışma Arkadaşımız,\n\nSorumluluğunuzda bulunan aşağıda detayı verilen denetim bulgusunun ${statusTextHtml}\n\nLütfen ilgili bulguya ait aksiyonlarınızı en kısa sürede İç Sistemler Platformu üzerinden güncelleyiniz.\n\nBulgu Kodu: ${this.escapeHtml(findingCode)}\nBulgu Başlığı: ${this.escapeHtml(findingTitle)}\nÖngörülen Kapatma Tarihi: ${this.escapeHtml(dueDate)}`;
+            const plainContent = `Değerli Çalışma Arkadaşımız,\n\nSorumluluğunuzda bulunan aşağıda detayı verilen denetim bulgusunun ${statusTextPlain}\n\nLütfen ilgili bulguya ait aksiyonlarınızı en kısa sürede İç Sistemler Platformu üzerinden güncelleyin.\n\nBulgu Kodu: ${findingCode}\nBulgu Başlığı: ${findingTitle}\nÖngörülen Kapatma Tarihi: ${dueDate}`;
+            const htmlContent = `Değerli Çalışma Arkadaşımız,\n\nSorumluluğunuzda bulunan aşağıda detayı verilen denetim bulgusunun ${statusTextHtml}\n\nLütfen ilgili bulguya ait aksiyonlarınızı en kısa sürede İç Sistemler Platformu üzerinden güncelleyin.\n\nBulgu Kodu: ${this.escapeHtml(findingCode)}\nBulgu Başlığı: ${this.escapeHtml(findingTitle)}\nÖngörülen Kapatma Tarihi: ${this.escapeHtml(dueDate)}`;
 
             await this.mailerService.sendMail({
                 to: this.sanitizeHeader(to),
@@ -184,7 +184,7 @@ export class EmailService {
                             </p>
                             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                             <p style="color: #6b7280; font-size: 11px; margin: 0; line-height: 1.4;">
-                                Bu e-posta, Emlak Katılım Tasarruf Finansman AŞ İç Sistemler Platformu tarafından otomatik olarak oluşturulmuştur.<br>
+                                Bu e-posta, Emlak Katılım Tasarruf Finansman AŞ İç Sistemler Platformundan otomatik gönderildi.<br>
                                 © ${new Date().getFullYear()} Emlak Katılım Tasarruf Finansman AŞ • Teftiş Kurulu Müdürlüğü
                             </p>
                         </div>
@@ -207,7 +207,7 @@ export class EmailService {
             const subject = `[KALİTE GÜVENCE] ${type} Değerlendirme Hatırlatması (${daysLeft} Gün)`;
             const content = `Sayın Yetkili,
 
-İç Denetim Kalite Güvence ve İyileştirme Programı kapsamında planlanan ${type} değerlendirmesinin vadesi yaklaşmaktadır.
+Kalite güvence programındaki ${type} değerlendirmesinin vadesi yaklaşıyor.
 
 Değerlendirme Türü: ${type}
 Planlanan Vade: ${dueDate}
@@ -265,7 +265,7 @@ Lütfen gerekli hazırlık çalışmalarını ve dokümantasyon hazırlıkların
                     </div>
                     <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
                     <p style="color: #6b7280; font-size: 12px; margin: 0;">
-                        Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Bildirim Hattı sistemi tarafından gönderilmiştir.
+                        Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Hat'tan otomatik gönderildi.
                         <br>Bildiriminizi, size verilen takip koduyla <a href="${etikAdresi()}">etik hat sayfasından</a> izleyebilir ve yanıtlayabilirsiniz.
                     </p>
                 </div>
@@ -282,7 +282,7 @@ ${'─'.repeat(40)}
 ${content}
 
 ${'─'.repeat(40)}
-Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Bildirim Hattı sistemi tarafından gönderilmiştir.
+Bu mesaj, Emlak Katılım Tasarruf Finansman AŞ Etik Hat'tan otomatik gönderildi.
 Bildiriminizi, size verilen takip koduyla ${etikAdresi()} adresinden izleyebilir ve yanıtlayabilirsiniz.
         `.trim();
     }
@@ -295,7 +295,7 @@ Bildiriminizi, size verilen takip koduyla ${etikAdresi()} adresinden izleyebilir
                 </div>
                 <div style="background: #f0fdf4; padding: 20px; border: 1px solid #bbf7d0; border-top: none; border-radius: 0 0 10px 10px;">
                     <p style="color: #166534; font-size: 16px;">
-                        Etik bildirimi sisteme başarıyla kaydedilmiştir.
+                        Etik bildiriminiz bize ulaştı.
                     </p>
                     <div style="background: white; border: 2px dashed #86efac; padding: 20px; text-align: center; border-radius: 8px; margin: 20px 0;">
                         <p style="color: #6b7280; margin: 0 0 5px 0; font-size: 12px;">TAKİP KODUNUZ</p>
@@ -304,7 +304,7 @@ Bildiriminizi, size verilen takip koduyla ${etikAdresi()} adresinden izleyebilir
                         </p>
                     </div>
                     <p style="color: #374151; font-size: 14px;">
-                        Bu kodu saklayınız. Bildirimin durumunu 
+                        Bu kodu saklayın. Bildirimin durumunu 
                         <a href="${etikAdresi()}" style="color: #059669;">
                             buradan
                         </a> 
@@ -325,11 +325,11 @@ Bildiriminizi, size verilen takip koduyla ${etikAdresi()} adresinden izleyebilir
 BİLDİRİMİNİZ ALINDI
 ${'─'.repeat(40)}
 
-Etik bildirimi sisteme başarıyla kaydedilmiştir.
+Etik bildiriminiz bize ulaştı.
 
 TAKİP KODUNUZ: ${trackingCode}
 
-Bu kodu saklayınız. Bildirimin durumunu takip etmek için 
+Bu kodu saklayın. Bildirimin durumunu takip etmek için 
 ${etikAdresi()} 
 adresini ziyaret edebilirsiniz.
 

@@ -117,7 +117,7 @@ export function checkDueDateCompliance(params: {
             isValid: true,
             maxDays: effectiveMaxDays,
             maxAllowedDate,
-            warning: effectiveMaxDays === 0 ? 'Bu kategori için aksiyonun derhal/aynı gün tamamlanması beklenmektedir.' : undefined
+            warning: effectiveMaxDays === 0 ? 'Bu kategorideki aksiyon aynı gün tamamlanır.' : undefined
         };
     }
 

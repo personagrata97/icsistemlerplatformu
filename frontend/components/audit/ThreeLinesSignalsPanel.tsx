@@ -225,7 +225,7 @@ export default function ThreeLinesSignalsPanel({ combinedAssurance, onImported }
                             label="Hedef Aktif Denetim"
                             value={selectedAuditId}
                             onChange={(val) => setSelectedAuditId(String(val))}
-                            placeholder="Denetim seçiniz..."
+                            placeholder="Denetim seçin..."
                             options={audits.map((a) => ({
                                 value: a.id,
                                 label: `${(a.auditCode || a.code) ? `[${a.auditCode || a.code}] ` : ''}${a.title} (${a.status})`,

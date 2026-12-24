@@ -21,7 +21,7 @@ export function anahtarHatalari(ortam: NodeJS.ProcessEnv = process.env): string[
         return tahminEdilebilir(deger) ? [`${ad} kurulum şablonundaki örnek değerle bırakılmış ya da tahmin edilebilir.`] : [];
     });
     const dolu = Object.keys(ANAHTARLAR).map(ad => ortam[ad]?.trim()).filter(Boolean);
-    if (new Set(dolu).size < dolu.length) hatalar.push('İki anahtar birbirinden farklı olmalıdır.');
+    if (new Set(dolu).size < dolu.length) hatalar.push('İki anahtar aynı olamaz.');
     return hatalar;
 }
 

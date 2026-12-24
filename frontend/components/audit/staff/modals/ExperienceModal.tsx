@@ -66,13 +66,13 @@ export default function ExperienceModal({
                             value={experienceForm.department}
                             onChange={val => setExperienceForm({ ...experienceForm, department: val as string })}
                             options={[{ value: 'Teftiş Kurulu Müdürlüğü', label: 'Teftiş Kurulu Müdürlüğü' }, { value: 'İç Kontrol ve Uyum Müdürlüğü', label: 'İç Kontrol ve Uyum Müdürlüğü' }, { value: 'Risk Yönetimi Müdürlüğü', label: 'Risk Yönetimi Müdürlüğü' }, { value: 'Mali İşler Direktörlüğü', label: 'Mali İşler Direktörlüğü' }, { value: 'Operasyon Direktörlüğü', label: 'Operasyon Direktörlüğü' }, { value: 'Bilgi Teknolojileri Müdürlüğü', label: 'Bilgi Teknolojileri Müdürlüğü' }]}
-                            placeholder="Birim seçiniz..."
+                            placeholder="Birim seçin..."
                         />
                         <FormInput
                             type="text"
                             value={experienceForm.department}
                             onChange={e => setExperienceForm({ ...experienceForm, department: e.target.value })}
-                            placeholder="Veya elle giriniz..."
+                            placeholder="Veya elle girin..."
                         />
                     </div>
                 </FormField>

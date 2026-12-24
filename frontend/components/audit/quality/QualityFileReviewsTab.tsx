@@ -63,7 +63,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
 
     const handleStartFromChecklist = async () => {
         if (!selectedAuditId) {
-            showToast('Lütfen kalite gözden geçirmesi yapılacak tamamlanmış denetimi seçiniz', 'warning');
+            showToast('Kalite gözden geçirmesi yapılacak tamamlanmış denetimi seçin', 'warning');
             return;
         }
         setIsCreating(true);
@@ -130,7 +130,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
             for (const item of activeReview.items) {
                 const state = itemStates[item.id] || item;
                 if (state.sonuc === 'Uygun Değil' && (!state.oneri || !state.oneri.trim())) {
-                    showToast(`"${item.kontrolBasligi}" maddesi "Uygun Değil" olarak işaretlenmiş, öneri giriniz!`, 'error');
+                    showToast(`"${item.kontrolBasligi}" maddesi "Uygun Değil" olarak işaretlenmiş, öneri girin!`, 'error');
                     return;
                 }
             }
@@ -390,7 +390,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
             >
                 <div className="space-y-4">
                     <div>
-                        <CustomSelect label="Tamamlanmış Denetim Seçiniz"
+                        <CustomSelect label="Tamamlanmış Denetim Seçin"
                             value={selectedAuditId}
                             onChange={(val) => setSelectedAuditId(val as string)}
                             options={completedAudits.map(a => ({

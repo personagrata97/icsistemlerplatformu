@@ -1,4 +1,4 @@
-# Emlak Katılım Tasarruf Finansman A.Ş. — İç Sistemler Platformu
+# Emlak Katılım Tasarruf Finansman AŞ — İç Sistemler Platformu
 ## Kurumsal IT Devir-Teslim, Kurulum, Veritabanı Geçişi ve Güvenlik Kılavuzu
 
 Bu doküman, **Pharos İç Sistemler Platformu**'nun (Teftiş Kurulu Müdürlüğü, İç Kontrol Müdürlüğü, Risk Yönetimi Müdürlüğü, Yaptırım/MASAK & Uyum, Etik Hat ve Yönetişim/Ayarlar) kurumsal IT ortamına (Test / UAT / Canlı) güvenli kurulumu, devreye alınması ve işletilmesi için **tek yetkili kurulum rehberi**dir.

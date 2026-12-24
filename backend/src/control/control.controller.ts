@@ -289,20 +289,6 @@ export class ControlController {
         return this.controlService.getControlStaff();
     }
 
-    @Post('staff')
-    @RequirePermissions('CONTROL:STAFF_MANAGE')
-    async createControlStaff(@Body() body: any, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.createControlStaff(body, userId);
-    }
-
-    @Put('staff/:id')
-    @RequirePermissions('CONTROL:STAFF_MANAGE')
-    async updateControlStaff(@Param('id') id: string, @Body() body: any, @Request() req: any) {
-        const userId = req.user?.id || req.user?.sub;
-        return this.controlService.updateControlStaff(id, body, userId);
-    }
-
     @Post('staff/:id/trainings')
     @RequirePermissions('CONTROL:STAFF_MANAGE')
     async addControlStaffTraining(@Param('id') id: string, @Body() body: any, @Request() req: any) {

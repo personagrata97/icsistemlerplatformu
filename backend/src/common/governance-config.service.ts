@@ -41,7 +41,7 @@ export class GovernanceConfigService implements OnModuleInit {
             throw new BadRequestException('Kurum kısa adı ve tam ünvanı boş olamaz.');
         }
         if (config.identity.bodyFontSizePt < 8 || config.identity.bodyFontSizePt > 14) {
-            throw new BadRequestException('Gövde yazı puntosu 8 ile 14 arasında olmalıdır.');
+            throw new BadRequestException('Gövde yazı puntosu 8 ile 14 arasında olabilir.');
         }
         if (config.workflow.coolingOffAssignmentYears < 0 || config.workflow.coolingOffConsultingYears < 0) {
             throw new BadRequestException('Bağımsızlık bekleme süreleri negatif olamaz.');
@@ -54,7 +54,7 @@ export class GovernanceConfigService implements OnModuleInit {
             if (rt.prefix !== null && rt.prefix !== '') {
                 const p = rt.prefix.trim().toLocaleUpperCase('tr-TR');
                 if (p.length !== 3) {
-                    throw new BadRequestException(`Rapor öneki ("${p}") yeknesaklık gereği tam 3 karakter olmalıdır (veya numarasız raporlar için boş bırakılmalıdır).`);
+                    throw new BadRequestException(`Rapor öneki ("${p}") 3 karakter olabilir. Rapora numara verilmeyecekse boş bırakın.`);
                 }
                 if (seenPrefixes.has(p)) {
                     throw new BadRequestException(`Tekrarlayan rapor öneki tespit edildi: "${p}".`);
@@ -606,7 +606,7 @@ export class GovernanceConfigService implements OnModuleInit {
             repairedCount: 0,
             details: zincir.valid
                 ? `${zincir.totalChecked} kayıt doğrulandı.`
-                : `Kayıtlar ${zincir.brokenAt.sequence}. sıradan başlayarak değiştirilmiş görünüyor (${zincir.brokenCount} kopukluk). Kayıtlar onarılmaz, bilgi güvenliği birimine bildirilmelidir.`,
+                : `Kayıtlar ${zincir.brokenAt.sequence}. sıradan başlayarak değiştirilmiş görünüyor (${zincir.brokenCount} kopukluk). Kayıtlara dokunmadan bilgi güvenliği birimine haber verin.`,
         });
 
         // 2. Gözden Geçirme Süresi Geçen Şirket Mevzuat Dokümanlarını Revizyonda Olarak İşaretle

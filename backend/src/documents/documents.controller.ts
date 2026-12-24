@@ -101,7 +101,7 @@ export class DocumentsController {
     async uploadFile(@UploadedFile('file') file: any, @Body() body: { category: string; title: string }, @Req() req: any) {
         if (!file) {
             this.logger.error('Dosya yüklenmedi!');
-            throw new HttpException('Dosya yüklenmedi! Lütfen bir dosya seçin.', HttpStatus.BAD_REQUEST);
+            throw new HttpException('Dosya yüklenmedi! Bir dosya seçin.', HttpStatus.BAD_REQUEST);
         }
         this.logger.log(`Dosya yükleniyor: ${file.originalname}, Kategori: ${body.category}`);
         try {

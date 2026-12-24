@@ -1,6 +1,6 @@
 import {
     ActivitySquare, ArrowRightCircle, Ban, CalendarPlus, CheckCircle, ClipboardCheck, Download, Edit2, Eye, FileDown, FileText, FileUp, Gavel, History, LucideIcon,
-    Maximize2, MessageSquare, MinusCircle, PauseCircle, RefreshCw, RotateCcw, Send, ShieldCheck, Trash2, Undo2, Upload, UserCheck, Users, XCircle,
+    Maximize2, MessageSquare, MinusCircle, PauseCircle, PlayCircle, RefreshCw, RotateCcw, Send, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Upload, UserCheck, Users, XCircle,
 } from 'lucide-react';
 
 export type IslemTonu = 'default' | 'success' | 'warning' | 'danger';
@@ -31,6 +31,7 @@ export const ISLEMLER = {
     reddet: i('Reddet', XCircle, 'danger'),
     // Değiştirme
     duzenle: i('Düzenle', Edit2),
+    limitDuzenle: i('Limitleri Düzenle', SlidersHorizontal),
     ata: i('Birime Ata', UserCheck),
     devret: i('Görevi Devret', Users),
     denetimAc: i('Denetimi Aç', CalendarPlus),
@@ -49,6 +50,7 @@ export const ISLEMLER = {
     // Geri alma ve kaldırma; menüde bir çizgiyle ayrılır
     geriYukle: i('Geri Yükle', RotateCcw),
     muafiyetiKaldir: i('Muafiyeti Kaldır', RotateCcw, 'warning'),
+    etkinlestir: i('Etkinleştir', PlayCircle, 'success'),
     pasifeAl: i('Pasife Al', PauseCircle, 'danger'),
     geriCek: i('Geri Çek', Undo2, 'danger'),
     iptalEt: i('İptal Et', Ban, 'danger'),

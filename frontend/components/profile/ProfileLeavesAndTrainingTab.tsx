@@ -214,7 +214,7 @@ export function ProfileLeavesTab({
                         label="Vekil Kişi (Opsiyonel)"
                         value={form.proxyUserId}
                         onChange={(v) => setForm({ ...form, proxyUserId: String(v) })}
-                        placeholder="Vekil seçiniz..."
+                        placeholder="Vekil seçin..."
                         options={[
                             { value: '', label: 'Vekil atanmayacak' },
                             ...workspace.colleagues.map((c) => ({

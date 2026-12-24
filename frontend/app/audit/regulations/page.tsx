@@ -188,7 +188,7 @@ function CompanyDocumentManagementPage() {
 
     const handleCreateDocument = async () => {
         if (!ad.trim() || !kod.trim()) {
-            showToast('Lütfen doküman adı ve kodunu giriniz.', 'warning');
+            showToast('Doküman adı ve kodunu girin.', 'warning');
             return;
         }
 
@@ -235,7 +235,7 @@ function CompanyDocumentManagementPage() {
 
     const handleUpdateVersion = async () => {
         if (!selectedDoc || !newVersion.trim()) {
-            showToast('Lütfen yeni versiyon numarasını giriniz.', 'warning');
+            showToast('Yeni versiyon numarasını girin.', 'warning');
             return;
         }
 
@@ -462,7 +462,7 @@ function CompanyDocumentManagementPage() {
             <PageToolbar
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
-                searchPlaceholder="Doküman adı veya kod arayınız..."
+                searchPlaceholder="Doküman adı veya kod arayın..."
                 onRefresh={loadData}
                 filters={
                     <DataFilterPanel
@@ -692,7 +692,7 @@ function CompanyDocumentManagementPage() {
                                 <EmptyState
                                     icon={FileText}
                                     title="Atıf Yapılmamış"
-                                    description="Bu dokümana henüz herhangi bir bulgudan atıf yapılmamıştır."
+                                    description="Bu belge henüz bir bulguda kullanılmamış."
                                 />
                             ) : (
                                 <div className="space-y-2 max-h-48 overflow-y-auto">

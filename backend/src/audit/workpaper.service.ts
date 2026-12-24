@@ -186,7 +186,7 @@ export class WorkpaperService {
         await this.assertAuditEditable(wp.auditId);
 
         if (wp.status === 'Onaylandı' || wp.status === 'Gözden Geçirildi') {
-            throw new ForbiddenException('Onaylanmış veya gözden geçirilmiş çalışma kağıdının üzerine yeni dosya yüklenemez. Önce revizyon talebi açılmalıdır.');
+            throw new ForbiddenException('Onaylanan ya da gözden geçirilen çalışma kâğıdına yeni dosya yüklenemez. Önce revizyon isteyin.');
         }
 
         // 1. Kilit kontrolü: Kilitliyse sadece kilitleyen kişi güncelleyebilir
@@ -267,7 +267,7 @@ export class WorkpaperService {
         if (!wp) throw new NotFoundException('Çalışma kağıdı bulunamadı.');
 
         if (wp.lockedById && wp.lockedById !== userId) {
-            throw new ConflictException('Bu çalışma kağıdı başka bir kullanıcı tarafından düzenlenmektedir. Lütfen kilidi kaldırmasını bekleyin.');
+            throw new ConflictException('Bu çalışma kâğıdını şu an başka biri düzenliyor.');
         }
 
         return this.prisma.auditWorkpaper.update({
@@ -317,7 +317,7 @@ export class WorkpaperService {
 
         // Kilitli bir çalışma kağıdı onaylanamaz
         if (wp.lockedById) {
-            throw new ConflictException('Düzenleme kilidi bulunan bir çalışma kağıdı gözden geçirilemez. Önce kilidi kaldırılmalıdır.');
+            throw new ConflictException('Çalışma kâğıdı düzenleniyor. Düzenleme bitince gözden geçirebilirsiniz.');
         }
 
         if (role === 'REVIEWER') {
@@ -475,7 +475,7 @@ export class WorkpaperService {
 
         // Gözden geçirilmiş veya Onaylanmış belgelerin silinmesini engelle
         if (wp.status === 'Gözden Geçirildi' || wp.status === 'Onaylandı') {
-            throw new ForbiddenException('Gözden geçirme tamamlanmış veya onaylanmış çalışma kağıtları silinemez. Lütfen yöneticinize başvurun.');
+            throw new ForbiddenException('Gözden geçirme tamamlanmış veya onaylanmış çalışma kağıtları silinemez. Yöneticinize başvurun.');
         }
 
         // Kilitli çalışma kağıdı silinemez

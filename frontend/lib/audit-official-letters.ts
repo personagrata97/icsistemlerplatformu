@@ -16,7 +16,7 @@ export interface OfficialLetterAuditor {
     role?: string;
 }
 
-/** Denetimde görevli müfettişler (ad ve unvan); gözetim sorumlusu ekip listesinde yer almaz. */
+/** Denetimde görevli müfettişler (ad ve ünvan); gözetim sorumlusu ekip listesinde yer almaz. */
 export function extractAssignedAuditors(audit: any, staffList: any[] = []): OfficialLetterAuditor[] {
     return ((audit?.team ?? []) as OfficialLetterAuditor[]).map(u => ({ ...u, title: u.title || staffList.find(s => s.id === u.id)?.title || '' }));
 }

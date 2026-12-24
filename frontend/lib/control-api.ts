@@ -158,22 +158,6 @@ export const controlApi = {
         return handleResponse(res);
     },
 
-    createStaff: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/control/staff`, {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-
-    updateStaff: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/control/staff/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data),
-        });
-        return handleResponse(res);
-    },
-
     addStaffTraining: async (staffId: string, data: any) => {
         const res = await istek(`${API_BASE_URL}/control/staff/${staffId}/trainings`, {
             method: 'POST',

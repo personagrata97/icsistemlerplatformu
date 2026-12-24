@@ -91,11 +91,6 @@ function ExecutiveDashboardContent() {
     };
 
     const {
-        sortedSkills,
-        weakestSkill,
-        strongestSkill,
-        minScore,
-        weakestSkillsList,
         pendingLeaves,
         activeLeaves,
         upcomingLeaves,
@@ -161,11 +156,6 @@ function ExecutiveDashboardContent() {
                     activeLeaves={activeLeaves}
                     upcomingLeaves={upcomingLeaves}
                     pendingDeclarations={pendingDeclarations}
-                    sortedSkills={sortedSkills}
-                    weakestSkill={weakestSkill}
-                    strongestSkill={strongestSkill}
-                    minScore={minScore}
-                    weakestSkillsList={weakestSkillsList}
                     staffs={stats?.staffs || []}
                     onDataChange={() => loadData(false)}
                 />

@@ -18,7 +18,7 @@ export class YanitDto {
     @IsIn(['KATILIYOR', 'KISMEN_KATILIYOR', 'KATILMIYOR'], { message: 'Görüşünüzü seçin.' })
     gorus: 'KATILIYOR' | 'KISMEN_KATILIYOR' | 'KATILMIYOR';
 
-    @Transform(kirp) @IsString() @MinLength(10, { message: 'Açıklama en az 10 karakter olmalıdır.' }) @MaxLength(4000)
+    @Transform(kirp) @IsString() @MinLength(10, { message: 'Açıklama için en az 10 karakter yazın.' }) @MaxLength(4000)
     aciklama: string;
 
     @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => AksiyonDto)
@@ -34,7 +34,7 @@ export class SureUzatmaDto {
     @IsDateString({}, { message: 'Geçerli bir tarih seçin.' })
     yeniTarih: string;
 
-    @Transform(kirp) @IsString() @MinLength(20, { message: 'Gerekçe en az 20 karakter olmalıdır.' }) @MaxLength(2000)
+    @Transform(kirp) @IsString() @MinLength(20, { message: 'Gerekçe için en az 20 karakter yazın.' }) @MaxLength(2000)
     gerekce: string;
 
     @IsOptional() @IsBoolean()

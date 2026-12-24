@@ -172,6 +172,24 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - Risk'in geri dönüşüm kutusu kaldırıldı: hiçbir işlem oraya kayıt düşürmüyordu. Likidite pozisyonunu silmek artık `RISK:DELETE` yetkisi ister.
 - Göstergeler ekranlarda koduyla değil adıyla görünür.
 
+## Risk göstergeleri, senaryolar ve veri yükleme (R-01, R-02, R-03)
+
+- **Tek hesap yeri:** 15 gösterge `backend/src/risk-engine/gostergeler.ts` içinde saf işlevlerle hesaplanır. Eski 12 ayrı hesaplayıcı, `api`, `liquidity-stress` ve `scenario-engine` klasörleri kaldırıldı; aynı oran üç yerde üç farklı hesaplanıyordu.
+- **Limitler** ekrandan, gerekçe yazılarak değişir; eşiklerin sırası denetlenir. Senaryolar ekrandan eklenir, baz senaryo silinemez.
+- **Veri yükleme:** Şablon, sütun tanımından üretilir. Dosya önce denetlenir, hatalı satırlar nedeniyle listelenir, sonra yüklenir. Verisi olmayan gösterge sıfır değil "hesaplanamadı" görünür.
+- **BDDK raporları:** Haftalık likidite ve aylık takipteki alacak raporu kayıtlı veriden üretilir. Kurum ve rapor kodları ortam değişkenindedir (`BDDK_*`).
+- **Ekranlar:** Ana Panel, Likidite ve Öz Kaynak, Sözleşme Portföyü, Senaryo Analizi. "Cockpit" ve "envanter" sayfaları aynı bilgiyi tekrarladığı için kaldırıldı.
+
+## Ortak ekip ve yetkinlik ekranı
+
+- Personel ekleme, eğitim ve yetkinlik `backend/src/ekip` ile `components/shared` içindedir. Modül yöneticisi yalnızca kendi ekibini yönetir.
+- Yetkinlik puanını yönetici gerekçesiyle verir; kişi yalnızca kendi puanını görür. Puanlar `yetkinlik_puani` tablosunda geçmişiyle durur. Ünvandan otomatik puan üretimi kaldırıldı.
+
+## Metin dili
+
+- Ekran metinlerinde "-malıdır", "-maktadır" kalıbı kullanılmaz; `backend/src/common/yazim.spec.ts` bunu, "ünvan" ve "AŞ" yazımını denetler. Resmî yazı, imzalı beyan ve rapor metinleri bu kuralın dışındadır.
+- Sayfanın kendini anlattığı renkli kutular kaldırıldı.
+
 ## Ekran kontrol listesi
 
 Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran bitmiş sayılmaz. Açık ve koyu temada, 1280, 1440, 1920 ve telefon genişliğinde bakılır.

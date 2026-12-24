@@ -135,7 +135,7 @@ export const exportAuditToPdf = async (auditData: any, findings: any[]) => {
             doc.setFont(font, 'normal');
             doc.setFontSize(10);
             doc.setTextColor(...PDF_COLORS.textMuted);
-            doc.text(sanitizePdfText('Bu denetime ait kayıtlı bulgu bulunmamaktadır.'), marginX, y);
+            doc.text(sanitizePdfText('Bu denetimde bulgu yok.'), marginX, y);
         }
 
         // Tüm sayfalara kurumsal dış çerçeve + header + footer uygula (1. sayfa kapak)
@@ -323,7 +323,7 @@ export const exportCorporateSummaryReportToPdf = async (report: {
             startY: y,
             margin: { left: marginX, right: marginX, bottom: PDF_SAFE_BOTTOM },
             head: [[sanitizePdfText('Değerlendirme ve Tespit Özeti')]],
-            body: [[sanitizePdfText(report.summary || 'Bu rapor kapsamında yürütülen kontroller ve değerlendirme sonuçları kurumsal standartlara uygun olarak tamamlanmıştır.')]],
+            body: [[sanitizePdfText(report.summary || '-')]],
             theme: 'grid',
             headStyles: {
                 font,

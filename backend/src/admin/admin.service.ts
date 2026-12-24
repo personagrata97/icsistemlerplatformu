@@ -175,11 +175,11 @@ export class AdminService {
             throw new BadRequestException('Yetki kapsamı geçersiz.');
         }
         if (actorId && await this.prisma.userRole.count({ where: { userId: actorId, roleId } })) {
-            throw new ForbiddenException('Kendi rolünüzün yetkilerini değiştiremezsiniz. Değişikliği başka bir sistem yöneticisi yapmalıdır.');
+            throw new ForbiddenException('Kendi rolünüzün yetkilerini değiştiremezsiniz. Değişikliği başka bir sistem yöneticisi yapabilir.');
         }
         const rolYonetimiKaliyor = katalogdaki.some(p => p.module === 'ADMIN' && p.action === 'ROLE_MANAGE');
         if (!rolYonetimiKaliyor && !(await this.baskaRolYoneticisiVar({ haricRolId: roleId }))) {
-            throw new BadRequestException('Bu değişiklikten sonra rolleri yönetebilecek kimse kalmıyor. En az bir etkin kullanıcıda bu yetki bulunmalıdır.');
+            throw new BadRequestException('Bu değişiklikten sonra rolleri yönetebilecek kimse kalmıyor. Bu yetkiyi önce başka birine verin.');
         }
 
         const onceki = await this.prisma.rolePermission.findMany({ where: { roleId }, include: { permission: true } });
@@ -290,14 +290,14 @@ export class AdminService {
         }
 
         if (user?.id === userId) {
-            throw new ForbiddenException('Kendi rollerinizi değiştiremezsiniz. Değişikliği başka bir sistem yöneticisi yapmalıdır.');
+            throw new ForbiddenException('Kendi rollerinizi değiştiremezsiniz. Değişikliği başka bir sistem yöneticisi yapabilir.');
         }
 
         const rolYonetimiKaliyor = await this.prisma.rolePermission.count({
             where: { roleId: { in: safeRoleIds }, permission: { module: 'ADMIN', action: 'ROLE_MANAGE' } },
         });
         if (!rolYonetimiKaliyor && !(await this.baskaRolYoneticisiVar({ haricKullaniciId: userId }))) {
-            throw new BadRequestException('Sistemde rolleri yönetebilecek en az bir etkin kullanıcı bulunmalıdır.');
+            throw new BadRequestException('Sistemde rolleri yönetebilecek kimse kalmıyor. Bu yetkiyi önce başka birine verin.');
         }
 
         const result = await this.prisma.$transaction(async (tx) => {

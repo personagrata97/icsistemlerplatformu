@@ -11,12 +11,12 @@ import { AuditLogService } from '../common/logs/audit-log.service';
 import { NotificationPayload, NotificationService } from '../common/notification/notification.service';
 import { buildPaginatedResponse, parsePaginationParams } from '../common/pagination.util';
 import { PrismaService } from '../common/prisma.service';
+import { altSinir, asilanLimit, dahaAgir, gostergeDegeri } from '../risk-engine/limitler';
+import { GERCEKLESEN } from '../risk-engine/senaryo';
 import { RiskAksiyonuDto, UyariAtaDto, UyariIslemDto, UyariListesiDto } from './alert.dto';
-import { asilanLimit, dahaAgir, gostergeDegeri, UYARI, UYARI_BITTI, UYARI_ISLEMLERI, uyariAkisi, UyariBaglami, UyariIslemi } from './uyari-akisi';
+import { UYARI, UYARI_BITTI, UYARI_ISLEMLERI, uyariAkisi, UyariBaglami, UyariIslemi } from './uyari-akisi';
 
 export const RISK_KANITI = 'RISK_AKSIYONU';
-/** Gerçekleşen değerlerin hesaplandığı senaryo; limit aşımı uyarıları yalnızca bundan doğar. */
-export const GERCEKLESEN = 'BAZ';
 const kisi = { select: { id: true, displayName: true, title: true } };
 const UYARI_ALANLARI = {
     kpi: { select: { aciklama: true, birim: true } }, atanan: kisi, kapatan: kisi,
@@ -99,14 +99,14 @@ export class AlertService implements OnModuleInit {
             return;
         }
 
-        if (asimdaKapanan && !dahaAgir(limit.seviye, asimdaKapanan.risk_seviyesi)) return;
+        if (asimdaKapanan && !dahaAgir(limit, { seviye: asimdaKapanan.risk_seviyesi, esik_deger: asimdaKapanan.esik_deger })) return;
         const esik = Number(limit.esik_deger);
-        const yon = limit.karsilastirma.startsWith('L') ? 'alt sınır' : 'üst sınır';
+        const yon = altSinir(limit) ? 'alt sınır' : 'üst sınır';
         const mesaj = `${kpi.aciklama} ${gostergeDegeri(deger, kpi.birim)} oldu; ${yon} ${gostergeDegeri(esik, kpi.birim)}.`;
         const olcum = { esik_deger: esik, gerceklesen_deger: deger, risk_seviyesi: limit.seviye, mesaj, sonOlcumTarihi: simdi };
         if (acik) {
             await this.prisma.uyari.update({ where: { uyari_id: acik.uyari_id }, data: { ...olcum, normaleDonme: null } });
-            if (!dahaAgir(limit.seviye, acik.risk_seviyesi) && !acik.normaleDonme) return;
+            if (!dahaAgir(limit, { seviye: acik.risk_seviyesi, esik_deger: acik.esik_deger }) && !acik.normaleDonme) return;
         }
         const id = acik?.uyari_id ?? (await this.prisma.uyari.create({ data: { ...olcum, kpi_kodu: kpiKodu, senaryo_kodu: GERCEKLESEN, durum: UYARI.ACIK } })).uyari_id;
         const bildirim: NotificationPayload = {

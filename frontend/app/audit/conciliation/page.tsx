@@ -57,7 +57,7 @@ function ConciliationPageContent() {
 
     const handleSaveInspectorOpinion = async () => {
         if (!selectedObjection || !auditNote.trim()) {
-            showToast('Lütfen değerlendirme notunuzu giriniz.', 'warning');
+            showToast('Değerlendirme notunuzu girin.', 'warning');
             return;
         }
         setSubmitting(true);
@@ -292,7 +292,7 @@ function ConciliationPageContent() {
                         <div className="space-y-1">
                             <FormTextarea label="Müfettiş ve Gözetim Değerlendirme Notu:"
                                 rows={3}
-                                placeholder="İtiraza ilişkin müfettiş görüşü veya gözetim karar gerekçesini giriniz..."
+                                placeholder="İtiraza ilişkin müfettiş görüşü veya gözetim karar gerekçesini girin..."
                                 value={auditNote}
                                 onChange={(e) => setAuditNote(e.target.value)}
                             />

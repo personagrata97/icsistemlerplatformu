@@ -1,5 +1,6 @@
 import FormTextarea from '@/components/ui/FormTextarea';
 import React, { useState } from 'react';
+import YetkinlikOzeti from '@/components/audit/executive/YetkinlikOzeti';
 import DashboardWidget from '@/components/ui/DashboardWidget';
 import DashboardListItem from '@/components/ui/DashboardListItem';
 import TableActions from '@/components/ui/TableActions';
@@ -15,7 +16,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Alert from '@/components/ui/Alert';
 import SectionHeader from '@/components/ui/SectionHeader';
-import { Calendar, Clock, UserCheck, Users, Target, Activity, CheckCircle, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Calendar, Clock, UserCheck, Users, Activity, CheckCircle, AlertTriangle, ArrowRight } from 'lucide-react';
 import DateDisplay from '@/components/ui/DateDisplay';
 import { formatDate } from '@/lib/audit-utils';
 import { auditApi } from '@/lib/audit-api';
@@ -29,11 +30,6 @@ type ExecutiveTeamProps = {
     activeLeaves: any[];
     upcomingLeaves: any[];
     pendingDeclarations: any[];
-    sortedSkills?: any[];
-    weakestSkill?: any;
-    strongestSkill?: any;
-    minScore?: number;
-    weakestSkillsList?: any[];
     staffs?: any[];
     onDataChange: () => void;
 };
@@ -43,11 +39,6 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
     activeLeaves, 
     upcomingLeaves, 
     pendingDeclarations,
-    sortedSkills = [],
-    weakestSkill,
-    strongestSkill,
-    minScore = 0,
-    weakestSkillsList = [],
     staffs = [],
     onDataChange
 }) => {
@@ -167,64 +158,9 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
 
     return (
         <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-300">
-            {/* 1. YETKİNLİK MATRİSİ (Skills) */}
-            {sortedSkills.length > 0 && (
-                <div className="mb-6">
-                    <DashboardWidget 
-                        widgetType="skills" 
-                        title="Teftiş Kurulu Yetkinlik Envanteri"
-                        icon={Target}
-                        color="indigo"
-                        infoTooltip="Tüm kadronun yetkinlik bazlı ortalama değerlendirme puanlarıdır. 4 üzerinden hesaplanır."
-                        actionHref="/audit/universe"
-                        actionLabel="Yetkinlik Matrisini Aç"
-                    >
-                        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4">
-                            {sortedSkills.map((skill, index) => {
-                                const isWeakest = skill.total === minScore;
-                                const isStrongest = skill.total === strongestSkill?.total;
-                                const percentage = (skill.total / 4) * 100;
-                                
-                                return (
-                                    <StatCard
-                                        key={index}
-                                        title={skill.label}
-                                        value={
-                                            <div className="flex items-baseline gap-1">
-                                                <span>{skill.total.toFixed(1)}</span>
-                                                <span className="text-gray-400 font-semibold text-[13px]">/ 4.0</span>
-                                            </div>
-                                        }
-                                        valueClassName={isWeakest ? "text-rose-600" : isStrongest ? "text-emerald-600" : "text-gray-900"}
-                                        color={isWeakest ? 'rose' : isStrongest ? 'emerald' : 'indigo'}
-                                        badgeText={isWeakest ? 'Gelişim Alanı' : isStrongest ? 'En Güçlü' : undefined}
-                                        badgeColor={isWeakest ? 'bg-rose-100 text-rose-700' : isStrongest ? 'bg-emerald-100 text-emerald-700' : undefined}
-                                        breakdowns={skill.breakdowns}
-                                    >
-                                        <div className="w-full bg-gray-200 rounded-full h-1.5 mt-2">
-                                            <div 
-                                                className={`h-1.5 rounded-full ${isWeakest ? 'bg-rose-500' : isStrongest ? 'bg-emerald-500' : 'bg-indigo-500'}`} 
-                                                style={{ width: `${percentage}%` }}
-                                            ></div>
-                                        </div>
-                                    </StatCard>
-                                );
-                            })}
-                        </div>
-                        {weakestSkill && (
-                            <div className="mt-4">
-                                <Alert 
-                                    variant="info" 
-                                    title="Öncelikli Gelişim Alanı" 
-                                    description={`Ekibinizin en düşük ortalamaya sahip yetkinlik ${weakestSkillsList.length > 1 ? 'alanları' : 'alanı'} olan ${weakestSkillsList.map(s => s.label).join(', ')} (${minScore}/4.0) için gelecek yılın eğitim planlamasında (CPE) öncelik verilmesi, kurumsal risk kapasitesini artıracaktır.`} 
-                                />
-                            </div>
-                        )}
-                    </DashboardWidget>
-                </div>
-            )}
+            <YetkinlikOzeti />
 
-            {/* 2. İŞ YÜKÜ VE KAPASİTE DAĞILIMI (Workload) */}
+            {/* İş yükü ve kapasite */}
             <div className="mb-6">
                 <DashboardWidget 
                     widgetType="actions"
@@ -260,7 +196,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 </DashboardWidget>
             </div>
 
-            {/* 3. İDARİ VE YASAL ONAYLAR (Inbox) */}
+            {/* İdari onaylar ve beyanlar */}
             <SectionHeader variant="plain" title="İdari Onaylar ve Beyanlar" icon={CheckCircle} />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <DashboardWidget 
@@ -624,7 +560,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                             rows={3}
                             value={declReviewNote}
                             onChange={(e) => setDeclReviewNote(e.target.value)}
-                            placeholder="Onay veya denetim atama kısıtı gerekçesini yazınız..."
+                            placeholder="Onay veya denetim atama kısıtı gerekçesini yazın..."
                         />
                         {reviewDeclaration.userId === currentUser?.id && (
                             <p className="text-[11px] font-medium text-amber-700">
@@ -678,7 +614,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                         <Alert 
                                             variant="error" 
                                             title="Tarih Çakışması" 
-                                            description="İlgili personelin atandığı denetimlerin bazılarında tarih çakışması bulunmaktadır."
+                                            description="Kişinin görevli olduğu denetimlerin tarihleri çakışıyor."
                                             icon={<AlertTriangle size={20} />}
                                         />
                                     )}

@@ -708,7 +708,7 @@ function EnhancedDueDiligencePageContent() {
                                 label="Karar Gerekçesi"
                                 required
                                 rows={3}
-                                placeholder="Kararın hukuki ve operasyonel dayanaklarını, incelenen belgeleri detaylı yazınız..."
+                                placeholder="Kararın hukuki ve operasyonel dayanaklarını, incelenen belgeleri detaylı yazın..."
                                 value={kararGerekcesi}
                                 onChange={e => setKararGerekcesi(e.target.value)}
                             />
@@ -740,7 +740,7 @@ function EnhancedDueDiligencePageContent() {
                         <FormTextarea
                             label="Üst Onay / Red Notu"
                             rows={3}
-                            placeholder="Onay veya iade gerekçenizi yazınız..."
+                            placeholder="Onay veya iade gerekçenizi yazın..."
                             value={approvalNote}
                             onChange={(e) => setApprovalNote(e.target.value)}
                         />

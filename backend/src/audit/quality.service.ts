@@ -703,13 +703,13 @@ export class QualityService {
         });
         if (!review) throw new NotFoundException('Kalite gözden geçirmesi bulunamadı.');
         if (review.durum === 'Tamamlandı') {
-            throw new BadRequestException('Bu kalite gözden geçirmesi zaten tamamlanmıştır.');
+            throw new BadRequestException('Bu kalite gözden geçirmesi daha önce tamamlanmış.');
         }
 
         // KURAL 3 kontrolü: Herhangi bir madde "Uygun Değil" ise önerisi var mı?
         const invalidItem = review.items.find(i => i.sonuc === 'Uygun Değil' && (!i.oneri || !i.oneri.trim()));
         if (invalidItem) {
-            throw new BadRequestException(`"${invalidItem.kontrolBasligi}" maddesi "Uygun Değil" olarak işaretlenmiş ancak öneri girilmemiştir.`);
+            throw new BadRequestException(`"${invalidItem.kontrolBasligi}" maddesini "Uygun Değil" işaretlediniz; öneri de yazın.`);
         }
 
         const updated = await this.prisma.qualityReview.update({

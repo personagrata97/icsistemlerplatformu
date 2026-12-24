@@ -25,7 +25,7 @@ describe('gizli anahtarlar', () => {
         expect(anahtarHatalari({ ...tam(), ENCRYPTION_KEY: rastgele().slice(0, 31) })[0]).toContain('32 karakterden kısa');
         expect(anahtarHatalari({ ...tam(), LOG_SIGNING_KEY: 'a'.repeat(64) })[0]).toContain('tahmin edilebilir');
         const ayni = rastgele();
-        expect(anahtarHatalari({ ...tam(), LOG_SIGNING_KEY: ayni, ENCRYPTION_KEY: ayni })).toEqual(['İki anahtar birbirinden farklı olmalıdır.']);
+        expect(anahtarHatalari({ ...tam(), LOG_SIGNING_KEY: ayni, ENCRYPTION_KEY: ayni })).toEqual(['İki anahtar aynı olamaz.']);
     });
 
     it('örnek anahtar yalnızca deneme kurulumunda kabul edilir', () => {

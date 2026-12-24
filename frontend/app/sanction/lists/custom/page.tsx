@@ -67,7 +67,7 @@ function CustomListPageContent() {
 
     const handleAddRecord = async () => {
         if (!name || !tckn) {
-            showToast('Lütfen kişi/kurum adı ve TCKN/VKN alanlarını doldurunuz.', 'warning');
+            showToast('Kişi/kurum adı ve TCKN/VKN alanlarını doldurun.', 'warning');
             return;
         }
         try {
@@ -229,7 +229,7 @@ function CustomListPageContent() {
                         <FormTextarea
                             label="Yasaklama Gerekçesi / Rapor Referansı"
                             rows={3}
-                            placeholder="Gerekçe ve uyum inceleme / karar numarasını belirtiniz..."
+                            placeholder="Gerekçe ve uyum inceleme / karar numarasını belirtin..."
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
                         />

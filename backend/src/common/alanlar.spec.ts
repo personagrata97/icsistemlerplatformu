@@ -41,6 +41,6 @@ describe('İstek gövdesi kuralları', () => {
     });
 
     it('iletisi yazılmamış kural da Türkçe söylenir', async () => {
-        await expect(gecir({ title: 5 }, Eski)).rejects.toThrow('Başlık metin olmalıdır.');
+        await expect(gecir({ title: 5 }, Eski)).rejects.toThrow('Başlık geçersiz.');
     });
 });

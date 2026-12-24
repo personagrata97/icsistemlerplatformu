@@ -61,7 +61,7 @@ export class AuditLogService {
         if (secilen(sorgu.targetType).length) kosullar.push({ targetType: { in: secilen(sorgu.targetType) } });
         if (sorgu.critical === 'true') kosullar.push(kritik);
         for (const gun of [sorgu.from, sorgu.to]) {
-            if (gun && (!/^\d{4}-\d{2}-\d{2}$/.test(gun) || isNaN(gunBasi(gun).getTime()))) throw new BadRequestException('Tarih GG.AA.YYYY biçiminde olmalıdır.');
+            if (gun && (!/^\d{4}-\d{2}-\d{2}$/.test(gun) || isNaN(gunBasi(gun).getTime()))) throw new BadRequestException('Tarihi GG.AA.YYYY biçiminde yazın.');
         }
         if (sorgu.from) kosullar.push({ date: { gte: gunBasi(sorgu.from) } });
         if (sorgu.to) kosullar.push({ date: { lt: new Date(gunBasi(sorgu.to).getTime() + 86400_000) } });

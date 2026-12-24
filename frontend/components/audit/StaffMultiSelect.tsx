@@ -18,7 +18,7 @@ const StaffMultiSelect: React.FC<StaffMultiSelectProps> = ({
     selectedIds,
     onChange,
     label = 'Müfettişler',
-    placeholder = 'Müfettiş Seçiniz...',
+    placeholder = 'Müfettiş Seçin...',
     disabledIds = []
 }) => {
     const options = useMemo(() => {

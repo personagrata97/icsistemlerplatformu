@@ -70,7 +70,7 @@ export function akisKur<I extends string, B extends { durum: string }, A, P exte
             const kural = notKurali(islem, ayar);
             const enAz = kural?.enAz ?? 1;
             if (kural?.zorunlu && (metin?.length ?? 0) < enAz) {
-                throw new BadRequestException(enAz > 1 ? `${kural.etiket} en az ${enAz} karakter olmalıdır.` : `${kural.etiket} zorunludur.`);
+                throw new BadRequestException(enAz > 1 ? `${kural.etiket} için en az ${enAz} karakter yazın.` : `${kural.etiket} zorunludur.`);
             }
             return metin;
         },

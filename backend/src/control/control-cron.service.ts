@@ -96,7 +96,7 @@ export class ControlCronService {
         if (def.responsibleUnit) {
           await this.notificationService.notifyByDepartment(def.responsibleUnit, {
               title: 'Aksiyon Termini Geçti',
-              description: `${def.code || def.id} numaralı eksiklik aksiyon termini geçmiştir! Lütfen acil aksiyon alın.`,
+              description: `${def.code || def.id} numaralı eksikliğin termini geçti.`,
               type: 'error',
               module: 'control',
               link: `/control/deficiencies?id=${def.id}`
@@ -105,7 +105,7 @@ export class ControlCronService {
 
         await this.notificationService.notifyByPermission('CONTROL:DEFICIENCY_DECIDE', {
             title: 'Gecikmiş Eksiklik',
-            description: `${def.responsibleUnit || 'Birim'} birimine ait ${def.code || def.id} numaralı eksikliğin termini geçmiştir.`,
+            description: `${def.responsibleUnit || 'Birim'} birimine ait ${def.code || def.id} numaralı eksikliğin termini geçti.`,
             type: 'error',
             module: 'control',
             link: `/control/deficiencies?id=${def.id}`

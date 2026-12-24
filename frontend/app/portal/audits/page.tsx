@@ -283,7 +283,7 @@ function UnitAuditsPageContent() {
                             {(!Array.isArray(selectedAudit.findings) || selectedAudit.findings.length === 0) ? (
                                 <EmptyState
                                     title="Tebliğ edilmiş bulgu bulunmuyor"
-                                    description="Bu denetim kapsamında biriminize tebliğ edilmiş aktif bir bulgu kaydı mevcut değildir."
+                                    description="Bu denetimde biriminize tebliğ edilmiş bulgu yok."
                                     variant="search"
                                     className="py-6"
                                 />

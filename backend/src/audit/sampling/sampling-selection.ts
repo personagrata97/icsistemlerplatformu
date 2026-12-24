@@ -111,7 +111,7 @@ export function sistematikSec<T>(evren: T[], n: number, rng: Rng): SecimSonucu<T
 }
 
 function grupla(evren: TabloSatiri[], kolon: string | undefined, yontem: string): Map<string, TabloSatiri[]> {
-    if (!kolon) throw new BadRequestException(`${yontem} seçim için gruplama kolonu belirtilmelidir.`);
+    if (!kolon) throw new BadRequestException(`${yontem} seçim için gruplama sütununu seçin.`);
     if (!(kolon in evren[0])) throw new BadRequestException(`"${kolon}" kolonu veri setinde bulunmuyor.`);
     const gruplar = new Map<string, TabloSatiri[]>();
     for (const satir of evren) {
@@ -159,7 +159,7 @@ export function kumeSec(evren: TabloSatiri[], n: number, kolon: string | undefin
  * Seçim aralığına eşit ya da ondan büyük kayıtlar kesin seçilir, kalanlar sabit aralıkla taranır.
  */
 export function parasalBirimSec(evren: TabloSatiri[], n: number, kolon: string | undefined, rng: Rng): SecimSonucu<TabloSatiri> {
-    if (!kolon) throw new BadRequestException('Parasal birim örneklemesi için tutar kolonu belirtilmelidir.');
+    if (!kolon) throw new BadRequestException('Parasal birim örneklemesi için tutar sütununu seçin.');
     if (!(kolon in evren[0])) throw new BadRequestException(`"${kolon}" kolonu veri setinde bulunmuyor.`);
 
     const tumu = evren.map(satir => ({ satir, tutar: sayiCoz(satir[kolon]) }));
@@ -194,7 +194,7 @@ export function parasalBirimSec(evren: TabloSatiri[], n: number, kolon: string |
     return {
         secilen: [...kesin, ...secilen],
         aciklama: `Kayıtlar "${kolon}" kolonundaki tutarla orantılı olasılıkla seçildi. Tutarı seçim aralığına ulaşan ${kesin.length} kayıt doğrudan, ${secilen.length} kayıt sabit aralıkla alındı.`
-            + (disarida > 0 ? ` Tutarı sıfır, negatif veya okunamayan ${disarida} kayıt bu yöntemin kapsamı dışındadır; ayrıca incelenmelidir.` : ''),
+            + (disarida > 0 ? ` Tutarı sıfır, negatif veya okunamayan ${disarida} kayıt seçime girmedi; bunları ayrıca inceleyin.` : ''),
     };
 }
 

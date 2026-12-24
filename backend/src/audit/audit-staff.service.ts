@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { EkipService } from '../ekip/ekip.service';
 import { yetkiliMi, yetkisiOlan } from '../auth/permission.util';
 import { ROL } from '../auth/permission-catalog';
 
@@ -22,11 +23,19 @@ export class AuditStaffService {
     constructor(
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
+        private ekip: EkipService,
         private notificationService?: NotificationService
     ) {}
 
     private yonetebilir(user: any): boolean {
         return yetkiliMi(user, 'AUDIT:STAFF_MANAGE');
+    }
+
+    /** Kişi kendi özlük kaydını, yönetici yalnızca denetim ekibindekilerin kaydını değiştirebilir. */
+    private async kayitYetkisi(user: any, kisiId: string, yalnizYonetici = false) {
+        if (!yalnizYonetici && user?.id === kisiId) return;
+        if (!this.yonetebilir(user)) throw new ForbiddenException('Başka bir personelin özlük kaydını değiştiremezsiniz.');
+        if (!(await this.ekip.ekipteMi(kisiId, 'AUDIT'))) throw new NotFoundException('Personel ekibinizde bulunamadı.');
     }
 
     /** Kadro ekranından yalnızca teftiş rolleri verilebilir; ekrandan rol adı ya da kodu gelebilir. */
@@ -204,13 +213,13 @@ export class AuditStaffService {
                 this.logger.warn('Failed to log staff creation: ' + e.message);
             }
 
-            return newUser;
+            return { id: newUser.id };
         } catch (error: any) {
             if (error.code === 'P2002') {
                 throw new ConflictException('Bu sicil numarası ile kayıtlı bir kullanıcı zaten mevcut.');
             }
             this.logger.error('Personel oluşturulurken hata:', error);
-            throw new Error('Personel oluşturulamadı. Lütfen tekrar deneyiniz.');
+            throw new Error('Personel oluşturulamadı. Tekrar deneyin.');
         }
     }
 
@@ -224,6 +233,7 @@ export class AuditStaffService {
             throw new ForbiddenException('Bu işlem sadece yöneticiler veya profil sahibi içindir.');
         }
 
+        if (!isSelfUpdate) await this.ekip.uyeBul('AUDIT', id);
         const staff = await this.prisma.user.findUnique({ where: { id } });
         if (!staff) throw new NotFoundException('Personel bulunamadı');
 
@@ -336,7 +346,7 @@ export class AuditStaffService {
     }
 
     async addStaffPromotion(id: string, data: any, user: any) {
-        if (!this.yonetebilir(user)) throw new ForbiddenException('Yetkisiz işlem. Sadece yöneticiler terfi ekleyebilir.');
+        await this.kayitYetkisi(user, id, true);
 
         const staff = await this.prisma.user.findUnique({ where: { id } });
         if (!staff) throw new NotFoundException('Personel bulunamadı');
@@ -386,8 +396,7 @@ export class AuditStaffService {
     async updateStaffPromotion(id: string, data: any, user: any) {
         const promo = await this.prisma.userPromotion.findUnique({ where: { id } });
         if (!promo) throw new NotFoundException('Terfi kaydı bulunamadı');
-        // Permission check
-        if (!this.yonetebilir(user)) throw new ForbiddenException('Yetkisiz işlem.');
+        await this.kayitYetkisi(user, promo.userId, true);
 
         try {
             const updatedPromo = await this.prisma.userPromotion.update({
@@ -421,7 +430,7 @@ export class AuditStaffService {
     async deleteStaffPromotion(id: string, user: any, reason?: string) {
         const promo = await this.prisma.userPromotion.findUnique({ where: { id } });
         if (!promo) throw new NotFoundException('Terfi kaydı bulunamadı');
-        if (!this.yonetebilir(user)) throw new ForbiddenException('Yetkisiz işlem.');
+        await this.kayitYetkisi(user, promo.userId, true);
         const finalReason = (reason || user?.reason || '').trim();
         if (!finalReason) throw new BadRequestException('Terfi kaydını silmek için gerekçe belirtilmesi zorunludur.');
 
@@ -454,9 +463,9 @@ export class AuditStaffService {
     /** Kişi kendi özgeçmişini, modül yöneticileri kendi ekiplerininkini açar; kariyer ayrıntısı kişiye ve kadroyu yönetene görünür. */
     async getStaffProfile(id: string, user?: any) {
         const isSelf = user?.id === id;
-        if (!isSelf && !yetkiliMi(user, 'AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE', 'CONTROL:STAFF_MANAGE', 'RISK:STAFF_MANAGE', 'SANCTION:MATCH_APPROVE')) {
-            throw new ForbiddenException('Yalnızca kendi özgeçmişinizi görüntüleyebilirsiniz.');
-        }
+        const ekipler = ([['AUDIT', 'AUDIT:STAFF_MANAGE', 'AUDIT:FINDING_SUPERVISE'], ['CONTROL', 'CONTROL:STAFF_MANAGE'], ['RISK', 'RISK:STAFF_MANAGE'], ['SANCTION', 'SANCTION:MATCH_APPROVE']] as const)
+            .filter(([, ...kodlar]) => yetkiliMi(user, ...kodlar)).map(([m]) => m);
+        if (!isSelf && !(await this.ekip.ekipteMi(id, ...ekipler))) throw new ForbiddenException('Yalnızca kendi özgeçmişinizi ve ekibinizdekilerin özgeçmişini görebilirsiniz.');
         const hasFullAccess = isSelf || this.yonetebilir(user);
         const staff = await this.prisma.user.findUnique({
             where: { id },
@@ -545,10 +554,7 @@ export class AuditStaffService {
     }
 
     async addStaffTraining(userId: string, data: any, user?: any) {
-        const actorId = user?.id || user?.sub || user?.userId;
-        if (!user || (!this.yonetebilir(user) && actorId !== userId)) {
-            throw new ForbiddenException('Yetkisiz işlem: Başka bir personelin eğitim bilgisini ekleyemezsiniz.');
-        }
+        await this.kayitYetkisi(user, userId);
 
         const training = await this.prisma.userTraining.create({
             data: {
@@ -580,10 +586,7 @@ export class AuditStaffService {
         const training = await this.prisma.userTraining.findUnique({ where: { id } });
         if (!training) throw new NotFoundException('Eğitim bulunamadı');
 
-        const actorId = user?.id || user?.sub || user?.userId;
-        if (!user || (!this.yonetebilir(user) && actorId !== training.userId)) {
-            throw new ForbiddenException('Yetkisiz işlem: Bu eğitim kaydını güncelleme yetkiniz bulunmamaktadır.');
-        }
+        await this.kayitYetkisi(user, training.userId);
 
         const updated = await this.prisma.userTraining.update({
             where: { id },
@@ -614,9 +617,7 @@ export class AuditStaffService {
     async deleteStaffTraining(id: string, user: any, reason?: string) {
         const training = await this.prisma.userTraining.findUnique({ where: { id } });
         if (!training) throw new NotFoundException('Eğitim bulunamadı');
-        if (!this.yonetebilir(user) && user.id !== training.userId) {
-            throw new ForbiddenException('Eğitim silme işlemi için yetkiniz bulunmamaktadır.');
-        }
+        await this.kayitYetkisi(user, training.userId);
         const finalReason = (reason || user?.reason || '').trim();
         if (!finalReason) throw new BadRequestException('Eğitim kaydını silmek için gerekçe belirtilmesi zorunludur.');
 
@@ -643,7 +644,7 @@ export class AuditStaffService {
     }
 
     async addStaffExperience(userId: string, data: any, user: any) {
-        if (!this.yonetebilir(user) && user.id !== userId) throw new ForbiddenException('Yetkisiz işlem.');
+        await this.kayitYetkisi(user, userId);
         try {
             const exp = await this.prisma.userExperience.create({
                 data: {
@@ -677,7 +678,7 @@ export class AuditStaffService {
     async updateStaffExperience(id: string, data: any, user: any) {
         const exp = await this.prisma.userExperience.findUnique({ where: { id } });
         if (!exp) throw new NotFoundException('Deneyim bulunamadı');
-        if (!this.yonetebilir(user) && user.id !== exp.userId) throw new ForbiddenException('Yetkisiz işlem.');
+        await this.kayitYetkisi(user, exp.userId);
 
         try {
             const updatedExp = await this.prisma.userExperience.update({
@@ -712,7 +713,7 @@ export class AuditStaffService {
     async deleteStaffExperience(id: string, user: any, reason?: string) {
         const exp = await this.prisma.userExperience.findUnique({ where: { id } });
         if (!exp) throw new NotFoundException('Deneyim bulunamadı');
-        if (!this.yonetebilir(user) && user.id !== exp.userId) throw new ForbiddenException('Yetkisiz işlem.');
+        await this.kayitYetkisi(user, exp.userId);
         const finalReason = (reason || user?.reason || '').trim();
         if (!finalReason) throw new BadRequestException('Deneyim kaydını silmek için gerekçe belirtilmesi zorunludur.');
 
@@ -742,7 +743,7 @@ export class AuditStaffService {
     }
 
     async addStaffEducation(userId: string, data: any, user: any) {
-        if (!this.yonetebilir(user) && user.id !== userId) throw new ForbiddenException('Yetkisiz işlem.');
+        await this.kayitYetkisi(user, userId);
         try {
             const edu = await this.prisma.userEducation.create({
                 data: {
@@ -775,7 +776,7 @@ export class AuditStaffService {
     async updateStaffEducation(id: string, data: any, user: any) {
         const edu = await this.prisma.userEducation.findUnique({ where: { id } });
         if (!edu) throw new NotFoundException('Eğitim bilgisi bulunamadı');
-        if (!this.yonetebilir(user) && user.id !== edu.userId) throw new ForbiddenException('Yetkisiz işlem.');
+        await this.kayitYetkisi(user, edu.userId);
 
         try {
             const updatedEdu = await this.prisma.userEducation.update({
@@ -809,7 +810,7 @@ export class AuditStaffService {
     async deleteStaffEducation(id: string, user: any, reason?: string) {
         const edu = await this.prisma.userEducation.findUnique({ where: { id } });
         if (!edu) throw new NotFoundException('Eğitim bilgisi bulunamadı');
-        if (!this.yonetebilir(user) && user.id !== edu.userId) throw new ForbiddenException('Yetkisiz işlem.');
+        await this.kayitYetkisi(user, edu.userId);
         const finalReason = (reason || user?.reason || '').trim();
         if (!finalReason) throw new BadRequestException('Öğrenim kaydını silmek için gerekçe belirtilmesi zorunludur.');
 
@@ -840,11 +841,11 @@ export class AuditStaffService {
 
     async deleteStaff(id: string, user: any) {
         if (!this.yonetebilir(user)) {
-            throw new ForbiddenException('Personel silme işlemi için yetkiniz bulunmamaktadır.');
+            throw new ForbiddenException('Personel silme işlemi için yetkiniz yok.');
         }
 
-        const staffUser = await this.prisma.user.findUnique({ where: { id } });
-        if (!staffUser) throw new Error('Personel bulunamadı');
+        if (user?.id === id) throw new ForbiddenException('Kendi hesabınızı silemezsiniz.');
+        const staffUser = await this.ekip.uyeBul('AUDIT', id);
 
         try {
             await this.prisma.user.update({
@@ -900,9 +901,7 @@ export class AuditStaffService {
     // --- LEAVE MANAGEMENT ---
 
     async addStaffLeave(userId: string, data: any, user: any) {
-        if (!this.yonetebilir(user) && user.id !== userId) {
-            throw new ForbiddenException('Yetkisiz işlem: Başka bir personelin izin bilgisini ekleyemezsiniz.');
-        }
+        await this.kayitYetkisi(user, userId);
 
         const leave = await this.prisma.userLeave.create({
             data: {
@@ -932,9 +931,7 @@ export class AuditStaffService {
         const leave = await this.prisma.userLeave.findUnique({ where: { id } });
         if (!leave) throw new NotFoundException('İzin bulunamadı');
 
-        if (!this.yonetebilir(user) && user.id !== leave.userId) {
-            throw new ForbiddenException('Yetkisiz işlem.');
-        }
+        await this.kayitYetkisi(user, leave.userId);
 
         const updated = await this.prisma.userLeave.update({
             where: { id },
@@ -983,9 +980,7 @@ export class AuditStaffService {
         const leave = await this.prisma.userLeave.findUnique({ where: { id } });
         if (!leave) throw new NotFoundException('İzin bulunamadı');
 
-        if (!this.yonetebilir(user) && user.id !== leave.userId) {
-            throw new ForbiddenException('İzin silme işlemi için yetkiniz bulunmamaktadır.');
-        }
+        await this.kayitYetkisi(user, leave.userId);
 
         const finalReason = (reason || user?.reason || '').trim();
         if (!finalReason) throw new BadRequestException('İzin kaydını silmek için gerekçe belirtilmesi zorunludur.');

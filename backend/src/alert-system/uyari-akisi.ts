@@ -49,21 +49,3 @@ export const UYARI_ISLEMLERI: Record<UyariIslemi, AkisIslemi<UyariBaglami, null,
 };
 
 export const uyariAkisi = akisKur(UYARI_ISLEMLERI);
-
-const ONEM: Record<string, number> = { YELLOW: 1, RED: 2 };
-const ASILDI: Record<string, (deger: number, esik: number) => boolean> = {
-    GT: (d, e) => d > e, GE: (d, e) => d >= e, LT: (d, e) => d < e, LE: (d, e) => d <= e, EQ: (d, e) => Math.abs(d - e) < 0.0001,
-};
-
-/** Değerin aştığı limitlerin en ağırı. GREEN satırları hedef aralığıdır, uyarı doğurmaz. */
-export function asilanLimit<L extends { karsilastirma: string; esik_deger: unknown; seviye: string }>(deger: number, limitler: L[]): L | null {
-    return limitler.filter(l => ONEM[l.seviye] && ASILDI[l.karsilastirma]?.(deger, Number(l.esik_deger)))
-        .sort((a, b) => ONEM[b.seviye] - ONEM[a.seviye])[0] ?? null;
-}
-export const dahaAgir = (yeni: string, eski: string) => (ONEM[yeni] ?? 0) > (ONEM[eski] ?? 0);
-
-/** Göstergenin değeri, birimiyle: %5,2 · ₺7.500.000 · 3 adet */
-export function gostergeDegeri(deger: number, birim: string): string {
-    const sayi = deger.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
-    return birim === 'YUZDE' ? `%${sayi}` : birim === 'TUTAR' ? `₺${sayi}` : birim === 'ADET' ? `${sayi} adet` : sayi;
-}

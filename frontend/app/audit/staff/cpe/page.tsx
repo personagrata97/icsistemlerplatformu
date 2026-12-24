@@ -6,6 +6,7 @@ import { auditApi } from '@/lib/audit-api';
 import { TrendingUp, TrendingDown, Minus, Clock, BookOpen } from 'lucide-react';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
+import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
 import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
@@ -241,31 +242,12 @@ function CpePageContent() {
                 />
             </div>
 
-            <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 p-4 rounded-2xl flex items-start gap-4 mb-2 shadow-sm">
-                <div className="bg-indigo-100 p-2.5 rounded-xl text-indigo-600 shrink-0 mt-0.5 shadow-inner">
-                    <TrendingUp size={24} />
-                </div>
-                <div className="w-full flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                    <div>
-                        <h4 className="font-bold text-indigo-900 text-sm mb-1">
-                            Yıllık Eğitim ve Gelişim Hedefi Takibi
-                        </h4>
-                        <p className="text-sm text-indigo-800/80 leading-relaxed max-w-none">
-                            Yıllık <strong>40 saatlik</strong> mesleki eğitim hedefinin altında kalan {belowTargetCount > 0 ? <strong className="text-rose-600">{belowTargetCount} personel</strong> : <strong>personel</strong>} bulunmaktadır. Planlamalarda bu durumu göz önünde bulundurabilirsiniz.
-                        </p>
-                    </div>
-                    {canManage && belowTargetCount > 0 && (
-                        <Button 
-                            variant="primary" 
-                            size="sm" 
-                            className="shrink-0 shadow-sm"
-                            onClick={() => setCpeFilterMode('below_target')}
-                        >
-                            İlgili Personeli Listele
-                        </Button>
-                    )}
-                </div>
-            </div>
+            {canManage && belowTargetCount > 0 && (
+                <Alert
+                    variant="warning" title={`${belowTargetCount} kişi yıllık 40 saatlik eğitim hedefinin altında`}
+                    action={<Button variant="secondary" size="sm" onClick={() => setCpeFilterMode('below_target')}>Listele</Button>}
+                />
+            )}
 
             <PageToolbar
                 searchPlaceholder="Personel veya ünvan ara..."
@@ -304,7 +286,7 @@ function CpePageContent() {
                                 label: 'Personel Filtresi',
                                 accessor: (s) => String(s.id),
                                 labelMap: Object.fromEntries(stats.map(s => [String(s.id), s.name])),
-                                placeholder: 'Personel seçiniz...',
+                                placeholder: 'Personel seçin...',
                                 value: selectedStaffFilter,
                                 onChange: setSelectedStaffFilter,
                             },
@@ -312,7 +294,7 @@ function CpePageContent() {
                                 id: 'title',
                                 label: 'Ünvan',
                                 accessor: 'title',
-                                placeholder: 'Ünvan seçiniz...',
+                                placeholder: 'Ünvan seçin...',
                                 value: selectedTitleFilter,
                                 onChange: setSelectedTitleFilter,
                             },

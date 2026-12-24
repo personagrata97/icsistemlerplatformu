@@ -1,6 +1,6 @@
 import {
     Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Briefcase, CalendarDays, Building2, Calendar, CheckSquare, ClipboardCheck, ClipboardList, Clock,
-    FileBarChart, FileCheck, FileSearch, FileSignature, FileText, Gauge, Globe, Inbox, Landmark, Layers, LayoutDashboard, List, LucideIcon,
+    FileBarChart, FileCheck, FileSearch, FileSignature, FileText, Globe, Inbox, Landmark, Layers, LayoutDashboard, List, LucideIcon,
     Network, Search, Send, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target, UserCircle, Users,
 } from 'lucide-react';
 import type { YetkiKodu } from './permission-codes';
@@ -126,14 +126,13 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
         yetki: ['RISK:VIEW'],
         digerSayfalar: { '/risk/knowledge-base': BILGI_BANKASI, '/risk/logs': ['RISK:LOG_VIEW'] },
         menu: [
-            ortak('risk', [{ href: '/risk/staff', ad: 'Risk Ekibi', simge: Users }], { href: '/risk/cockpit', altYollar: ['/risk'] }),
+            ortak('risk', [{ href: '/risk/staff', ad: 'Risk Ekibi', simge: Users }]),
             {
                 ad: 'Risk İzleme',
                 ogeler: [
-                    { href: '/risk/inventory', ad: 'Risk Göstergeleri', simge: Gauge },
                     { href: '/risk/liquidity', ad: 'Likidite ve Öz Kaynak', simge: Landmark },
-                    { href: '/risk/contracts', ad: 'Sözleşme ve Portföy Analizi', simge: FileText },
-                    { href: '/risk/scenarios', ad: 'Senaryo ve Stres Testi', simge: Activity },
+                    { href: '/risk/contracts', ad: 'Sözleşme Portföyü', simge: FileText },
+                    { href: '/risk/scenarios', ad: 'Senaryo Analizi', simge: Activity },
                 ],
             },
             {
@@ -188,7 +187,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                 ad: 'Kurum',
                 ogeler: [
                     { href: '/settings/organization', ad: 'Organizasyon Yapısı', simge: Network, yetki: ['ADMIN:ORG_MANAGE'] },
-                    { href: '/settings/titles', ad: 'Kadro ve Unvanlar', simge: Briefcase, yetki: ['ADMIN:ORG_MANAGE'] },
+                    { href: '/settings/titles', ad: 'Kadro ve Ünvanlar', simge: Briefcase, yetki: ['ADMIN:ORG_MANAGE'] },
                     { href: '/settings/governance', ad: 'Kurum Parametreleri', simge: Building2, yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
                     { href: '/settings/holidays', ad: 'Resmî Tatiller', simge: CalendarDays, yetki: ['ADMIN:PARAM_EDIT'] },
                 ],

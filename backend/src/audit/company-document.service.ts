@@ -58,7 +58,7 @@ export class CompanyDocumentService {
 
         const existing = await this.prisma.companyDocument.findFirst({ where: { kod } });
         if (existing) {
-            throw new BadRequestException(`"${kod}" kodlu şirket dokümanı zaten mevcut. Güncellemek için "Yeni Versiyon Yükle" seçeneğini kullanınız.`);
+            throw new BadRequestException(`"${kod}" kodlu şirket dokümanı zaten mevcut. Güncellemek için "Yeni Versiyon Yükle" seçeneğini kullanın.`);
         }
 
         const { storedName, sha256Hash } = this.saveLocalFile(file, kod, versiyon);

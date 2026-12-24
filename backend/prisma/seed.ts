@@ -1,7 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { gunAnahtari } from '../src/common/is-gunu';
 import { ROL } from '../src/auth/permission-catalog';
 import { yetkileriEsitle } from '../src/auth/permission-sync';
+import { GOSTERGELER } from '../src/risk-engine/gostergeler';
+import { GERCEKLESEN } from '../src/risk-engine/senaryo';
 import { demoBirimVerisi } from './demo-birim';
 
 const prisma = new PrismaClient();
@@ -154,108 +157,34 @@ async function main() {
     console.log('   - Ortak Demo Şifresi: Test1234!');
     console.log('   - Hesaplar: admin, mudur, mufettis, gozetmen, birim, risk_user, compliance_user');
 
-    // 1. KPI Tanımları
-    console.log('📊 KPI tanımları oluşturuluyor...');
-    try {
-        await prisma.uyari.deleteMany();
-        await prisma.gunlukRiskOzet.deleteMany();
-        await prisma.riskLimit.deleteMany();
-        await prisma.riskKpi.deleteMany();
-    } catch (e) { }
-    await prisma.riskKpi.createMany({
-        data: [
-            { kpi_kodu: 'NPL', aciklama: 'Takipteki Sözleşme Oranı', birim: 'YUZDE' },
-            { kpi_kodu: 'LCR', aciklama: 'Likidite Oranı', birim: 'YUZDE' },
-            { kpi_kodu: 'TESLIMAT_BASKI', aciklama: 'Teslimat Baskısı', birim: 'YUZDE' },
-            { kpi_kodu: 'KONSANTRASYON_BOLGE', aciklama: 'Bölge Konsantrasyonu', birim: 'YUZDE' },
-            { kpi_kodu: 'KONSANTRASYON_VADE', aciklama: 'Vade Konsantrasyonu', birim: 'YUZDE' },
-            { kpi_kodu: 'DPD_DAGILIM', aciklama: 'Gecikme Dağılımı (90+ Gün Oranı)', birim: 'YUZDE' },
-            { kpi_kodu: 'TESLIMAT_YUKUMLULUGU', aciklama: 'Teslimat Yükümlülüğü (30 Gün)', birim: 'TUTAR' },
-            { kpi_kodu: 'IPTAL_ORANI', aciklama: 'İptal Oranı', birim: 'YUZDE' },
-        ],
-    });
-
-    // 2. Risk Limitleri
-    console.log('⚠️ Risk limitleri oluşturuluyor...');
-    await prisma.riskLimit.createMany({
-        data: [
-            // NPL limitleri
-            { kpi_kodu: 'NPL', esik_deger: 3, karsilastirma: 'GT', seviye: 'YELLOW' },
-            { kpi_kodu: 'NPL', esik_deger: 5, karsilastirma: 'GT', seviye: 'RED' },
-
-            // LCR limitleri
-            { kpi_kodu: 'LCR', esik_deger: 120, karsilastirma: 'LT', seviye: 'YELLOW' },
-            { kpi_kodu: 'LCR', esik_deger: 100, karsilastirma: 'LT', seviye: 'RED' },
-
-            // Teslimat Baskısı limitleri
-            { kpi_kodu: 'TESLIMAT_BASKI', esik_deger: 60, karsilastirma: 'GT', seviye: 'YELLOW' },
-            { kpi_kodu: 'TESLIMAT_BASKI', esik_deger: 80, karsilastirma: 'GT', seviye: 'RED' },
-
-            // DPD limitleri
-            { kpi_kodu: 'DPD_DAGILIM', esik_deger: 3, karsilastirma: 'GT', seviye: 'YELLOW' },
-            { kpi_kodu: 'DPD_DAGILIM', esik_deger: 5, karsilastirma: 'GT', seviye: 'RED' },
-
-            // Teslimat Yükümlülüğü limitleri
-            { kpi_kodu: 'TESLIMAT_YUKUMLULUGU', esik_deger: 5000000, karsilastirma: 'GT', seviye: 'YELLOW' },
-            { kpi_kodu: 'TESLIMAT_YUKUMLULUGU', esik_deger: 7500000, karsilastirma: 'GT', seviye: 'RED' },
-
-            // İptal Oranı limitleri
-            { kpi_kodu: 'IPTAL_ORANI', esik_deger: 5, karsilastirma: 'LT', seviye: 'GREEN' },
-            { kpi_kodu: 'IPTAL_ORANI', esik_deger: 10, karsilastirma: 'GE', seviye: 'YELLOW' },
-            { kpi_kodu: 'IPTAL_ORANI', esik_deger: 15, karsilastirma: 'GT', seviye: 'RED' },
-        ],
-    });
-
-    // 3. Senaryolar
-    console.log('🎯 Senaryolar oluşturuluyor...');
+    // Risk göstergeleri, limitleri ve senaryoları; uygulama açılırken eksik kalanı da tamamlar.
+    await prisma.uyari.deleteMany();
+    await prisma.gunlukRiskOzet.deleteMany();
+    await prisma.riskLimit.deleteMany();
+    await prisma.riskKpi.deleteMany();
+    for (const g of GOSTERGELER) await prisma.riskKpi.create({ data: { kpi_kodu: g.kod, aciklama: g.ad, birim: g.birim, limitler: { create: g.limitler } } });
     await prisma.senaryo.createMany({
         data: [
-            {
-                senaryo_kodu: 'BAZ',
-                ad: 'Baz Senaryo',
-                parametreler: JSON.stringify({
-                    iptal_artis: 0,
-                    gecikme_artis: 0,
-                    teslimat_artis: 0,
-                    likidite_dusus: 0,
-                }),
-            },
-            {
-                senaryo_kodu: 'OLUMSUZ',
-                ad: 'Olumsuz Senaryo',
-                parametreler: JSON.stringify({
-                    iptal_artis: 0.20,
-                    gecikme_artis: 0.15,
-                    teslimat_artis: 0.10,
-                    likidite_dusus: 0.12,
-                }),
-            },
-            {
-                senaryo_kodu: 'OLUMLU',
-                ad: 'Olumlu Senaryo',
-                parametreler: JSON.stringify({
-                    iptal_artis: -0.10,
-                    gecikme_artis: -0.08,
-                    teslimat_artis: -0.05,
-                    likidite_artis: 0.12,
-                }),
-            },
+            { senaryo_kodu: GERCEKLESEN, ad: 'Baz Senaryo' },
+            { senaryo_kodu: 'OLUMSUZ', ad: 'Olumsuz Senaryo', iptalArtisi: 0.2, gecikmeArtisi: 0.15, teslimatArtisi: 0.1, likiditeDususu: 0.12 },
+            { senaryo_kodu: 'OLUMLU', ad: 'Olumlu Senaryo', iptalArtisi: -0.1, gecikmeArtisi: -0.08, teslimatArtisi: -0.05, likiditeDususu: -0.12 },
         ],
     });
 
     // 4. Örnek Müşteriler (15 adet)
     console.log('👥 Müşteriler oluşturuluyor...');
     const musteriler = [];
-    const bolgeler = ['MARMARA', 'EGE', 'AKDENIZ', 'IC_ANADOLU', 'KARADENIZ'];
-    const segmentler = ['BIREYSEL', 'TICARI', 'KURUMSAL'];
+    const bolgeler = ['Marmara', 'Ege', 'Akdeniz', 'İç Anadolu', 'Karadeniz'];
+    const segmentler = ['Bireysel', 'Bireysel', 'Kurumsal'];
 
     for (let i = 0; i < 15; i++) {
         const musteri = await prisma.musteri.create({
             data: {
                 ad_soyad: `Müşteri ${i + 1}`,
                 segment: segmentler[i % 3],
+                musteriTuru: i % 3 === 2 ? 'TUZEL' : 'GERCEK',
                 bolge: bolgeler[i % 5],
-                sube: `SUBE_${(i % 5) + 1}`,
+                sube: ['Kadıköy', 'İzmir', 'Antalya', 'Ankara', 'Samsun'][i % 5],
             },
         });
         musteriler.push(musteri);
@@ -290,6 +219,9 @@ async function main() {
                 baslangic_tarihi: baslangicTarihi,
                 teslim_tarihi_planlanan: teslimTarihiPlanlanan,
                 durum,
+                gecikme_gun: durum === 'TAKIPTE' ? 91 + Math.floor(Math.random() * 60) : durum === 'AKTIF' && Math.random() > 0.8 ? Math.floor(Math.random() * 20) : 0,
+                iptal_durumu: durum === 'IPTAL',
+                iptal_tarihi: durum === 'IPTAL' ? new Date(Date.now() - (i + 1) * 5 * 86400000) : null,
             },
         });
         sozlesmeler.push(sozlesme);
@@ -305,21 +237,12 @@ async function main() {
             const tarih = new Date(sozlesme.baslangic_tarihi);
             tarih.setMonth(tarih.getMonth() + j);
 
-            // Takipteki sözleşmelerde yüksek gecikme olsun
-            let gecikmeGun = 0;
-            if (sozlesme.durum === 'TAKIPTE') {
-                gecikmeGun = 90 + Math.floor(Math.random() * 60); // 90-150 gün
-            } else {
-                gecikmeGun = Math.random() > 0.8 ? Math.floor(Math.random() * 20) : 0;
-            }
-
             await prisma.odemeHareketi.create({
                 data: {
                     sozlesme_id: sozlesme.sozlesme_id,
                     tarih,
                     tutar: Number(sozlesme.taksit_tutari),
                     tip: 'ODEME',
-                    gecikme_gun: gecikmeGun,
                 },
             });
         }
@@ -339,10 +262,9 @@ async function main() {
 
     // 7. Likidite Pozisyonu (Son 3 gün)
     console.log('💵 Likidite pozisyonu oluşturuluyor...');
-    const bugun = new Date();
+    const bugun = new Date(`${gunAnahtari(new Date())}T00:00:00.000Z`);
     for (let i = 0; i < 3; i++) {
-        const tarih = new Date(bugun);
-        tarih.setDate(tarih.getDate() - i);
+        const tarih = new Date(bugun.getTime() - i * 86400000);
 
         await prisma.likiditePozisyonu.create({
             data: {
@@ -355,6 +277,11 @@ async function main() {
         });
     }
 
+
+    await prisma.riskBilanco.deleteMany();
+    await prisma.riskBilanco.create({
+        data: { donemTarihi: new Date('2026-09-30T00:00:00.000Z'), odenmisSermaye: 250000, yedekAkceler: 35000, gecmisYilKarZarar: 18000, donemNetKarZarar: 12000, indirimKalemleri: 5000, tasarrufFonHavuzu: 1850000, disMaliYukumluluk: 45000 },
+    });
 
     // 8. Denetim ve Bulgu Verileri
     console.log('🔍 Denetim ve bulgu verileri oluşturuluyor...');

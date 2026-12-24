@@ -180,20 +180,6 @@ function TimesheetPageContent() {
                 />
             </div>
 
-            <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 p-4 rounded-2xl flex items-start gap-4 mb-2 shadow-sm">
-                <div className="bg-indigo-100 p-2.5 rounded-xl text-indigo-600 shrink-0 mt-0.5 shadow-inner">
-                    <Clock size={24} />
-                </div>
-                <div className="w-full">
-                    <h4 className="font-bold text-indigo-900 text-sm mb-1">
-                        Aylık Efor İzleme ve Faturalandırma
-                    </h4>
-                    <p className="text-sm text-indigo-800/80 leading-relaxed max-w-none">
-                        Bu ekranda personelin ay içindeki çalışmaları <strong>Denetim</strong> ve <strong>İdari/Eğitim</strong> olarak ayrıştırılmaktadır. Sistem, her personelin günlük çalışma saatlerini (Timesheet) toplar ve onay durumlarını yansıtır. <em>Metrik kartlarına tıklayarak odaklanmak istediğiniz efor türünü veya onay durumunu filtreleyebilirsiniz.</em>
-                    </p>
-                </div>
-            </div>
-
             <PageToolbar
                 searchPlaceholder="Personel ara..."
                 searchValue={searchTerm}
@@ -225,7 +211,7 @@ function TimesheetPageContent() {
                                 label: 'Personel Filtresi',
                                 accessor: (s) => String(s.id),
                                 labelMap: Object.fromEntries(staffList.map(s => [String(s.id), s.name])),
-                                placeholder: 'Personel seçiniz...',
+                                placeholder: 'Personel seçin...',
                                 value: selectedStaffFilter,
                                 onChange: setSelectedStaffFilter,
                             },

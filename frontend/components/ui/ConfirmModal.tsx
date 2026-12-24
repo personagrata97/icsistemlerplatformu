@@ -38,7 +38,7 @@ export default function ConfirmModal({
     isLoading = false,
     requireReason = false,
     reasonLabel = 'Gerekçe (Zorunlu)',
-    reasonPlaceholder = 'Lütfen gerekçenizi giriniz...',
+    reasonPlaceholder = 'Gerekçenizi girin...',
     onReasonChange,
     children
 }: ConfirmModalProps) {

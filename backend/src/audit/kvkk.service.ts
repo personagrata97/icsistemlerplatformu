@@ -109,7 +109,7 @@ export class KvkkService {
                 await this.auditLogService.createLog({
                     user: 'Sistem (KVKK Otomatik İmha)',
                     action: 'KVKK_SURE_DOLDU',
-                    details: `"${policy.dataDescription}" kategorisindeki verilerin saklama süresi dolmuştur. İmha yöntemi: ${policy.destructionMethod}`,
+                    details: `"${policy.dataDescription}" kategorisindeki verilerin saklama süresi doldu. İmha yöntemi: ${policy.destructionMethod}`,
                     targetType: 'DataRetentionPolicy',
                     targetId: policy.id,
                 });
@@ -237,13 +237,13 @@ export class KvkkService {
         });
 
         if (overdueRequests.length > 0) {
-            this.logger.error(`KVKK UYARI: ${overdueRequests.length} adet veri sahibi başvurusu yasal süreyi aşmıştır!`);
+            this.logger.error(`KVKK UYARI: ${overdueRequests.length} veri sahibi başvurusunun yasal süresi geçti.`);
 
             for (const req of overdueRequests) {
                 await this.auditLogService.createLog({
                     user: 'Sistem (KVKK Süre Kontrolü)',
                     action: 'KVKK_SURE_ASIMI',
-                    details: `YASAL SÜRE AŞIMI: Başvuru ${req.requestCode} (${req.applicantName}) 30 günlük yasal yanıt süresi dolmuştur! Acil işlem gereklidir.`,
+                    details: `Süresi geçen başvuru: ${req.requestCode} (${req.applicantName}) 30 günlük yanıt süresi doldu.`,
                     targetType: 'DataSubjectRequest',
                     targetId: req.id,
                 });

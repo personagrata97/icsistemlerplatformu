@@ -62,6 +62,9 @@ services:
       LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:-}
       OLLAMA_HOST: ${OLLAMA_HOST:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:32b}
+      BDDK_KURUM_KODU: ${BDDK_KURUM_KODU:-}
+      BDDK_LYO_RAPOR_KODU: ${BDDK_LYO_RAPOR_KODU:-}
+      BDDK_NPL_RAPOR_KODU: ${BDDK_NPL_RAPOR_KODU:-}
     # Kullanıcılar arka uca yalnızca arayüz üzerinden ulaşır; bu kapı sunucunun kendisine açıktır (sağlık denetimi).
     ports:
       - "127.0.0.1:3001:3001"

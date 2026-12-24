@@ -57,7 +57,7 @@ export default function UnitScorecardModal({ isOpen, onClose, unitName }: UnitSc
                 <EmptyState
                     icon={AlertCircle}
                     title="Veri Bulunamadı"
-                    description="Bu birim için henüz atanmış bir bulgu veya denetim geçmişi bulunmadığından karne oluşturulamamıştır."
+                    description="Birimin henüz denetimi ya da bulgusu yok."
                 />
             ) : (
                 <div className="space-y-6">

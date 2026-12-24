@@ -287,7 +287,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
 
     const handleSaveOpinion = async () => {
         if (!selectedOpinion) {
-            showToast('Lütfen bir görüş türü seçiniz', 'warning');
+            showToast('Bir görüş türü seçin', 'warning');
             return;
         }
         try {
@@ -753,7 +753,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     </div>
                     <div className="w-full">
                         <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-                            Islak imzalı veya e-imzalı nihai denetim raporunu sisteme yükleyiniz. 
+                            Islak imzalı veya e-imzalı nihai denetim raporunu sisteme yükleyin. 
                             Bu dosya <span className="font-bold text-slate-900">"Nihai Rapor"</span> olarak işaretlenecektir.
                         </p>
                         <FileUpload 

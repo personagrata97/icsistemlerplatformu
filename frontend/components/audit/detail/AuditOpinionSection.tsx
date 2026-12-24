@@ -88,7 +88,7 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
                         value={selectedOpinion}
                         onChange={(val) => setSelectedOpinion(val as string)}
                         options={opinionOptions}
-                        placeholder="Görüş türü seçiniz..."
+                        placeholder="Görüş türü seçin..."
                         className="w-full"
                         disabled={isLocked}
                     />
@@ -110,7 +110,7 @@ const AuditOpinionSection: React.FC<AuditOpinionSectionProps> = ({
                         <AlertTriangle size={18} className="text-red-600 mt-0.5 shrink-0" />
                         <div>
                             <p className="text-sm font-semibold text-red-800">Uyumsuzluk Uyarısı!</p>
-                            <p className="text-xs text-red-700 mt-0.5">Sistemde {openCriticalCount} adet <strong>Açık Kritik</strong> riskli bulgu varken "Olumlu" görüş bildiriyorsunuz. Lütfen bu durumu Rapor Yönetici Özeti'nde gerekçelendirin.</p>
+                            <p className="text-xs text-red-700 mt-0.5">Sistemde {openCriticalCount} adet <strong>Açık Kritik</strong> riskli bulgu varken "Olumlu" görüş bildiriyorsunuz. Bu durumu Rapor Yönetici Özeti'nde gerekçelendirin.</p>
                         </div>
                     </div>
                 )}

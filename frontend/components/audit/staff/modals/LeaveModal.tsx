@@ -75,7 +75,7 @@ const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onSave, initia
                         onChange={val => setLeaveForm({ ...leaveForm, type: val as string })}
                         options={STAFF_LEAVE_TYPE_OPTIONS}
                         disabled={isViewMode}
-                        placeholder="İzin veya Geçici Görevlendirme Türü Seçiniz"
+                        placeholder="İzin veya Geçici Görevlendirme Türü Seçin"
                     />
                 </FormField>
 
@@ -103,7 +103,7 @@ const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onSave, initia
                             onChange={val => setLeaveForm({ ...leaveForm, proxyUserId: val as string })}
                             options={proxyOptions}
                             disabled={isViewMode}
-                            placeholder="Vekil Seçiniz (Opsiyonel)"
+                            placeholder="Vekil Seçin (Opsiyonel)"
                         />
                     </FormField>
                     <FormField label="Durum">

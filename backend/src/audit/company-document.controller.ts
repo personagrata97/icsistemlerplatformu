@@ -46,7 +46,7 @@ export class CompanyDocumentController {
         @Body() body: any,
         @Request() req: any,
     ) {
-        if (!file) throw new BadRequestException('Lütfen yüklenecek prosedür/mevzuat dosyasını seçiniz.');
+        if (!file) throw new BadRequestException('Yüklenecek prosedür/mevzuat dosyasını seçin.');
         return this.documentService.uploadDocumentAndAnalyze(file, body, req.user);
     }
 

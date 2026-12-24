@@ -148,7 +148,7 @@ export default function QualityMetrics() {
                 <Alert
                     variant="error"
                     title="Dış Değerlendirme Süresi Doldu!"
-                    description={`Zorunlu 5 yıllık dış değerlendirme süresi ${eqaInfo.daysLeft} gün önce dolmuştur.`}
+                    description={`Zorunlu 5 yıllık dış değerlendirme süresi ${eqaInfo.daysLeft} gün önce doldu.`}
                 />
             )}
             {eqaInfo.status === 'APPROACHING' && (

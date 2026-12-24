@@ -97,7 +97,7 @@ function ControlRCSAPageContent() {
     const handleSaveForm = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newForm.controlId || !newForm.department.trim()) {
-            showToast('Lütfen kontrol noktası ve ilgili birimi seçiniz.', 'warning');
+            showToast('Kontrol noktası ve ilgili birimi seçin.', 'warning');
             return;
         }
         setSubmitting(true);
@@ -377,8 +377,7 @@ function ControlRCSAPageContent() {
 
                     <Alert
                         variant={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'warning' : 'success'}
-                        title={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'KCI Eşik Aşımı Mevcut' : 'Tüm Anahtar Kontrol Göstergeleri (KCI) Eşik Dahilinde'}
-                        description="ToD (Tasarım Etkinliği) ve ToE (İşleyiş Etkinliği) testleri ile KCI değerleri eşzamanlı izlenir; eşik aşan kontroller için otomatik eksiklik veya iyileştirme aksiyonu açılmalıdır."
+                        title={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'Eşiğini aşan kontrol göstergeleri var' : 'Kontrol göstergeleri eşiklerin içinde'}
                     />
 
                     <DataTable

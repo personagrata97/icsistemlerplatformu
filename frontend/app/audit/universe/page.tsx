@@ -423,7 +423,7 @@ function AuditUniversePageContent() {
             id: Math.random().toString(),
             unitId: editingUnit?.id || 'new-unit',
             processName: newUnit.name || 'Genel Süreç',
-            riskName: 'Seçili kontrol için risk tanımı giriniz',
+            riskName: 'Seçili kontrol için risk tanımı girin',
             inherentRisk: 'Orta',
             controlName: c.name,
             controlType: c.type || c.automation || 'Manuel',
@@ -883,7 +883,7 @@ function AuditUniversePageContent() {
                     color="yellow"
                     icon={<CheckCircle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.dusuk / statsCounts.total) * 100)}` : "Evren Payı: %0"}
-                    infoTooltip="Risk iştahı çerçevesinde düşük seviyede risk barındıran süreç ve birimlerin sayısı."
+                    infoTooltip="Risk seviyesi düşük olan birimler"
                     active={filterRisk.includes('Düşük')}
                     onClick={() => toggleRiskFilter('Düşük')}
                 />
@@ -1497,7 +1497,7 @@ function AuditUniversePageContent() {
                                                             value={newUnit.name}
                                                             onChange={(val) => setNewUnit({ ...newUnit, name: val as string })}
                                                             options={['İç Kontrol ve Uyum Müdürlüğü', 'Risk Yönetimi Müdürlüğü', 'Mali İşler Direktörlüğü', 'Operasyon Direktörlüğü', 'Bilgi Teknolojileri Müdürlüğü', 'Muhasebe Servisi', 'Bütçe ve Raporlama Servisi', 'Finans Servisi', 'Operasyon Servisi', 'Tahsisat Servisi', 'Satış Servisi', 'CRM ve Performans Servisi'].map(d => ({ value: d, label: d }))}
-                                                            placeholder="Birim / Servis Seçiniz..."
+                                                            placeholder="Birim / Servis Seçin..."
                                                         />
                                                     </div>
                                                 ) : (

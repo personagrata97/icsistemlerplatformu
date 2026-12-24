@@ -38,7 +38,7 @@ describe('Örneklem seçimi', () => {
         const s = parasalBirimSec(satirlar, 5, 'T', rngOlustur(8));
         expect(s.secilen).toContain(satirlar[0]);
         expect(s.secilen).toHaveLength(5);
-        expect(s.aciklama).toContain('2 kayıt bu yöntemin kapsamı dışındadır');
+        expect(s.aciklama).toContain('2 kayıt seçime girmedi');
     });
 
     it('parasal birim: seçilme sıklığı tutarla orantılıdır', () => {

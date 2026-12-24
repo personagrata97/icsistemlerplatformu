@@ -21,7 +21,7 @@ Plan; kodu yazacak kişi ya da yapay zekâ **hiçbir karar vermeden**, yalnızca
 | 8 | [07-faz6-risk.md](07-faz6-risk.md) | Risk Yönetimi modülü | Faz 1-3 |
 | 9 | [08-faz7-masak.md](08-faz7-masak.md) | MASAK Uyum (yaptırım taraması) modülü | Faz 1-3 |
 | 10 | [09-faz8-etik.md](09-faz8-etik.md) | Etik Hat | Faz 1 (Faz 8'in E-01, E-02, E-03 maddeleri Faz 1 ile birlikte yapılır) |
-| 11 | [10-faz9-ayarlar-yonetisim-akis.md](10-faz9-ayarlar-yonetisim-akis.md) | Ayarlar, teşkilat, unvan, parametre merkezi, sürümlü iş akışları | Faz 2 |
+| 11 | [10-faz9-ayarlar-yonetisim-akis.md](10-faz9-ayarlar-yonetisim-akis.md) | Ayarlar, teşkilat, ünvan, parametre merkezi, sürümlü iş akışları | Faz 2 |
 | 12 | [11-faz10-entegrasyon.md](11-faz10-entegrasyon.md) | Kurum sistemleriyle (veritabanı, CRM, Qlik Sense) entegrasyona hazırlık | Faz 2 |
 | 13 | [12-faz11-temizlik-mssql.md](12-faz11-temizlik-mssql.md) | Repo temizliği, kurulum, MS SQL uyumu, teslim hazırlığı | Tüm fazlar |
 | — | [13-mevzuat-sorulari.md](13-mevzuat-sorulari.md) | Mevzuata dayanan ve kullanıcının onayı beklenen noktalar | **Bu dosyadaki maddeler cevaplanmadan ilgili plan maddeleri uygulanmaz** |

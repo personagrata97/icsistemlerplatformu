@@ -16,7 +16,7 @@ export class BeyanGuncelleDto {
 }
 
 export class BeyanOlusturDto extends BeyanGuncelleDto {
-    @IsOptional() @IsIn(BEYAN_TURLERI, { message: 'Beyan türü Yıllık ya da Görev Bazlı olmalıdır.' })
+    @IsOptional() @IsIn(BEYAN_TURLERI, { message: 'Beyan türü geçersiz.' })
     declarationType?: string;
     @IsOptional() @IsInt({ message: 'Yıl geçerli değil.' }) @Min(2000, { message: 'Yıl geçerli değil.' }) @Max(2100, { message: 'Yıl geçerli değil.' })
     year?: number;

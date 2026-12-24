@@ -51,7 +51,7 @@ export const PLAN_ISLEMLERI: Record<PlanIslemi, AkisIslemi<PlanBaglami, null, 'O
     ONAYLA: {
         ad: 'Onayla', kayit: 'Denetim planı onaylandı', kaynak: [PLAN.ONAYDA], yetki: ['AUDIT:PLAN_APPROVE'], gorunum: 'birincil', pencere: 'ONAY',
         engel: (b, k) => {
-            if (gonderen(b, k)) return 'Planı onaya siz gönderdiniz; onayı başka bir yetkili vermelidir.';
+            if (gonderen(b, k)) return 'Planı onaya siz gönderdiniz; başka bir yetkili onaylayabilir.';
             return b.belgeVar ? null : 'Onaydan önce imzalı plan belgesini yükleyin.';
         },
     },

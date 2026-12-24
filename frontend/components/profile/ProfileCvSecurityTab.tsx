@@ -199,7 +199,7 @@ export function ProfileCvSecurityTab({
         e.preventDefault();
         if (submitting) return;
         if (indForm.declarationType === 'Görev Bazlı' && !indForm.auditId && availableAudits.length > 0) {
-            showToast('Görev bazlı beyan için ilgili denetimi seçmeniz gerekmektedir.', 'warning');
+            showToast('Görev bazlı beyanın denetimini seçin.', 'warning');
             return;
         }
         setSubmitting(true);
@@ -287,7 +287,7 @@ export function ProfileCvSecurityTab({
                         />
                         <FormInput
                             label="Yetkinlikler / Uzmanlıklar"
-                            helperText="Virgülle ayırarak giriniz"
+                            helperText="Virgülle ayırarak girin"
                             value={profileForm.skills}
                             onChange={(e) => setProfileForm({ ...profileForm, skills: e.target.value })}
                             placeholder="Örn: İç Denetim, 6361 Mevzuatı, MASAK, Veri Analizi"
@@ -299,7 +299,7 @@ export function ProfileCvSecurityTab({
                         rows={3}
                         value={profileForm.summary}
                         onChange={(e) => setProfileForm({ ...profileForm, summary: e.target.value })}
-                        placeholder="Kısa mesleki özetinizi ve uzmanlık odak alanlarınızı yazınız..."
+                        placeholder="Kısa mesleki özetinizi ve uzmanlık odak alanlarınızı yazın..."
                     />
 
                     <div className="flex justify-end">
@@ -618,8 +618,8 @@ export function ProfileCvSecurityTab({
                         />
                     )}
                     <div className="flex flex-col gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-                        <Checkbox className="w-full" checked={indForm.hasFinancialLink} onChange={(v) => setIndForm({ ...indForm, hasFinancialLink: v })} label="Denetlenen/izlenen alanla finansal çıkar ilişkim bulunmaktadır" />
-                        <Checkbox className="w-full" checked={indForm.hasFamilyLink} onChange={(v) => setIndForm({ ...indForm, hasFamilyLink: v })} label="İlgili birimlerde birinci/ikinci derece yakınım görev yapmaktadır" />
+                        <Checkbox className="w-full" checked={indForm.hasFinancialLink} onChange={(v) => setIndForm({ ...indForm, hasFinancialLink: v })} label="Denetlenen ya da izlenen alanla finansal çıkar ilişkim var" />
+                        <Checkbox className="w-full" checked={indForm.hasFamilyLink} onChange={(v) => setIndForm({ ...indForm, hasFamilyLink: v })} label="İlgili birimlerde birinci ya da ikinci derece yakınım çalışıyor" />
                         <Checkbox className="w-full" checked={indForm.hasPreviousRole} onChange={(v) => setIndForm({ ...indForm, hasPreviousRole: v })} label="Son 2 yıl içinde ilgili iş biriminde icrai görev aldım" />
                     </div>
                     <FormTextarea
@@ -630,7 +630,7 @@ export function ProfileCvSecurityTab({
                         onChange={(e) => setIndForm({ ...indForm, conflictDetails: e.target.value })}
                         placeholder={
                             hasConflictSelected
-                                ? 'Beyan ettiğiniz çıkar çatışması veya önceki görev detaylarını yazınız...'
+                                ? 'Beyan ettiğiniz çıkar çatışması veya önceki görev detaylarını yazın...'
                                 : 'Varsa ek beyan veya açıklama girebilirsiniz...'
                         }
                     />

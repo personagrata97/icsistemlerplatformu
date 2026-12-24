@@ -1,0 +1,88 @@
+import { HAZIR_ROLLER, ROL } from '../auth/permission-catalog';
+import { EkipService } from './ekip.service';
+
+const rol = (kod: string) => {
+    const r = HAZIR_ROLLER.find(x => x.kod === kod)!;
+    return { role: { name: r.ad, isDeleted: false, permissions: r.yetkiler.map(y => ({ permission: { module: y.split(':')[0], action: y.split(':')[1] } })) } };
+};
+
+describe('Modül ekibi', () => {
+    let uye: any;
+    let prisma: any;
+    let servis: EkipService;
+    const kayitlar = { createLog: jest.fn() };
+    beforeEach(() => {
+        uye = { id: 'u1', displayName: 'Ayşe Kaya', isActive: true, roles: [rol(ROL.RISK_UZMANI)] };
+        prisma = {
+            user: {
+                findFirst: jest.fn(async () => uye), findUnique: jest.fn(async () => null), findUniqueOrThrow: jest.fn(async () => ({ department: 'Risk Yönetimi' })),
+                update: jest.fn(async () => ({ id: 'u1' })), create: jest.fn(async () => ({ id: 'yeni' })), count: jest.fn(async () => 1),
+            },
+            role: { findFirst: jest.fn(async () => ({ id: 'r1', name: 'Risk Uzmanı' })) },
+        };
+        servis = new EkipService(prisma, kayitlar as any, { etkin: true } as any);
+    });
+
+    it('ekipte olmayan kişinin kaydına ulaşılamaz', async () => {
+        uye = null;
+        await expect(servis.guncelle('RISK', 'yonetici', { displayName: 'Başka Ad' })).rejects.toThrow('ekibinizde bulunamadı');
+        await expect(servis.durumDegistir('RISK', 'yonetici', false, 'm1')).rejects.toThrow('ekibinizde bulunamadı');
+        expect(prisma.user.update).not.toHaveBeenCalled();
+        expect(prisma.user.findFirst.mock.calls[0][0].where.roles.some.role.permissions.some.permission).toEqual({ module: 'RISK', action: { not: 'UNIT_RESPOND' } });
+    });
+
+    it('başka modülde ya da sistem yönetiminde görevi olan kişi değiştirilemez', async () => {
+        for (const kod of [ROL.SISTEM_YONETICISI, ROL.TEFTIS_MUDURU, ROL.IC_KONTROL_UZMANI]) {
+            uye.roles = [rol(ROL.RISK_UZMANI), rol(kod)];
+            await expect(servis.guncelle('RISK', 'u1', { displayName: 'Ayşe Kaya' })).rejects.toThrow('sistem yöneticisi');
+        }
+    });
+
+    it('birim yanıtı verebilmek başka görev sayılmaz', async () => {
+        uye.roles = [rol(ROL.RISK_UZMANI), rol(ROL.BIRIM)];
+        await expect(servis.guncelle('RISK', 'u1', { displayName: 'Ayşe Kaya' })).resolves.toEqual({ id: 'u1' });
+    });
+
+    it('yeni kişi yöneticinin birimine ve uzman rolüne eklenir, kayıtlı kullanıcı adı değiştirilmez', async () => {
+        await servis.ekle('RISK', { displayName: 'Ali Can', username: 'Ali.Can', certifications: ['FRM', ' FRM ', ''] }, 'm1');
+        expect(prisma.user.create.mock.calls[0][0].data).toMatchObject({ username: 'ali.can', department: 'Risk Yönetimi', isAdUser: true, certifications: '["FRM"]', email: null });
+        expect(prisma.role.findFirst.mock.calls[0][0].where.code).toBe(ROL.RISK_UZMANI);
+        prisma.user.findUnique.mockResolvedValue({ id: 'x' });
+        await expect(servis.ekle('RISK', { displayName: 'Ali Can', username: 'admin' }, 'm1')).rejects.toThrow('kayıtlı');
+    });
+
+    it('kimse kendini pasife alamaz', async () => {
+        await expect(servis.durumDegistir('RISK', 'u1', false, 'u1')).rejects.toThrow('Kendi hesabınızı');
+    });
+});
+
+describe('Yetkinlik değerlendirmesi', () => {
+    const mudur = { id: 'm1', yetkiler: [] as string[] };
+    let kayitlar: any[];
+    let prisma: any;
+    let servis: EkipService;
+    beforeEach(() => {
+        kayitlar = [{ userId: 'u1', alan: 'RAPORLAMA', puan: 2 }];
+        prisma = { user: { count: jest.fn(async () => 1) }, yetkinlikPuani: { findMany: jest.fn(async () => kayitlar), createMany: jest.fn() } };
+        servis = new EkipService(prisma, { createLog: jest.fn() } as any, {} as any);
+    });
+    const ver = (puanlar: any[], id = 'u1') => servis.yetkinlikDegerlendir('CONTROL', id, { puanlar, gerekce: 'Dönem testlerinde gözlendi' }, mudur);
+
+    it('yalnızca değişen puan, gerekçesiyle yeni kayıt olur', async () => {
+        await ver([{ alan: 'RAPORLAMA', puan: 2 }, { alan: 'VERI_ANALIZI', puan: 3 }]);
+        expect(prisma.yetkinlikPuani.createMany.mock.calls[0][0].data).toEqual([{ userId: 'u1', modul: 'CONTROL', alan: 'VERI_ANALIZI', puan: 3, gerekce: 'Dönem testlerinde gözlendi', degerlendirenId: 'm1' }]);
+        await expect(ver([{ alan: 'RAPORLAMA', puan: 2 }])).rejects.toThrow('Değişen');
+    });
+
+    it('kendisi, ekip dışı kişi ve tanımsız ya da yinelenen alan değerlendirilemez', async () => {
+        await expect(ver([{ alan: 'RAPORLAMA', puan: 4 }], 'm1')).rejects.toThrow('Kendi yetkinliğinizi');
+        await expect(ver([{ alan: 'BILGI_SISTEMLERI', puan: 4 }])).rejects.toThrow('alanlarını');
+        await expect(ver([{ alan: 'RAPORLAMA', puan: 4 }, { alan: 'RAPORLAMA', puan: 1 }])).rejects.toThrow('alanlarını');
+        prisma.user.count.mockResolvedValue(0);
+        await expect(ver([{ alan: 'RAPORLAMA', puan: 4 }])).rejects.toThrow('ekibinizde');
+    });
+
+    it('yönetici olmayan başkasının geçmişini göremez', async () => {
+        await expect(servis.yetkinlikGecmisi('CONTROL', 'u2', { id: 'u1' })).rejects.toThrow('Yalnızca kendi');
+    });
+});

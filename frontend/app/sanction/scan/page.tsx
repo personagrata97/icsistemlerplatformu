@@ -28,7 +28,7 @@ function SanctionScanPageContent() {
 
     const handleRunScan = async () => {
         if (scanType !== 'PORTFOLIO' && !searchTerm.trim()) {
-            showToast('Anlık veya PEP taraması için müşteri adı veya TCKN/VKN giriniz.', 'warning');
+            showToast('Anlık veya PEP taraması için müşteri adı veya TCKN/VKN girin.', 'warning');
             return;
         }
         setLoading(true);

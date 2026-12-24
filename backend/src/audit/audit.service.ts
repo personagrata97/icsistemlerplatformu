@@ -1,4 +1,5 @@
-import { gostergeDegeri, UYARI_ADI, UYARI_BITTI } from '../alert-system/uyari-akisi';
+import { UYARI_ADI, UYARI_BITTI } from '../alert-system/uyari-akisi';
+import { gostergeDegeri } from '../risk-engine/limitler';
 import { Prisma } from '@prisma/client';
 import { ACIK_SAYILMAYAN, BULGU, SONUCLANMIS, gozetimGerekli } from './finding-workflow';
 import { ayniKisiMi, farkliKisiOlmali } from '../common/four-eyes.util';
@@ -264,7 +265,7 @@ export class AuditService {
             throw new BadRequestException('Saha çalışması başlayan denetimin türü, birimi, süreci ve takvimi değiştirilemez. Bitiş tarihi için süre uzatma talebi oluşturun.');
         }
         if (denetim.status !== DENETIM.TASLAK) {
-            if (!yeniUyeler.length) throw new BadRequestException('Ekipte en az bir müfettiş kalmalıdır.');
+            if (!yeniUyeler.length) throw new BadRequestException('Ekipte müfettiş kalmıyor.');
             if (!start || !end) throw new BadRequestException('Planlanan başlangıç ve bitiş tarihi zorunludur.');
             if (denetim.supervisorId && !gozetimId) throw new BadRequestException('Gözetim sorumlusu boş bırakılamaz; yerine geçecek kişiyi seçin.');
         }

@@ -28,14 +28,18 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     const isRiskType = type === 'risk' || type === 'priority' || type === 'severity' || type === 'control';
     const trafficMappedRisk =
         upperVal === 'RED' ? 'Kritik'
-        : upperVal === 'YELLOW' ? 'Orta'
-        : upperVal === 'GREEN' ? 'Düşük'
+        : upperVal === 'YELLOW' ? 'Erken Uyarı'
+        : upperVal === 'GREEN' ? 'Limit İçinde'
         : null;
 
     if (isRiskType) {
         const lower = displayValue.toLocaleLowerCase('tr-TR');
-        const resolvedLevel = trafficMappedRisk || normalizeRiskLevel(displayValue);
-        if (resolvedLevel) {
+        const resolvedLevel = normalizeRiskLevel(displayValue);
+        if (trafficMappedRisk) {
+            // Risk göstergesinin limitine göre durumu
+            badgeClass = upperVal === 'GREEN' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : getRiskSoftBadgeClass(upperVal === 'RED' ? 'Kritik' : 'Orta');
+            displayValue = trafficMappedRisk;
+        } else if (resolvedLevel) {
             badgeClass = getRiskSoftBadgeClass(resolvedLevel);
             displayValue = resolvedLevel;
         } else if (type === 'control') {

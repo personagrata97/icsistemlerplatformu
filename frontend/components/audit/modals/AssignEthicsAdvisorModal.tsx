@@ -57,7 +57,7 @@ export default function AssignEthicsAdvisorModal({
         // If reassignment (currentAssigneeId exists and is differentiating), require justification
         const isReassignment = currentAssigneeId && !assigneeIds.includes(currentAssigneeId);
         if (isReassignment && !justification.trim()) {
-            showToast('Lütfen görev değişikliği sebebini (gerekçe) belirtiniz.', 'warning');
+            showToast('Görev değişikliği sebebini (gerekçe) belirtin.', 'warning');
             return;
         }
 
@@ -87,7 +87,7 @@ export default function AssignEthicsAdvisorModal({
                 <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 flex gap-3">
                     <ShieldCheck className="text-blue-600 shrink-0 mt-0.5" size={20} />
                     <p className="text-sm text-blue-800">
-                        Bu bildirimi incelemek üzere bir Kurul Üyesi görevlendiriniz. Atanan kişi bildirim detaylarına erişebilecektir.
+                        Bu bildirimi incelemek üzere bir Kurul Üyesi görevlendirin. Atanan kişi bildirim detaylarına erişebilecektir.
                     </p>
                 </div>
 
@@ -101,7 +101,7 @@ export default function AssignEthicsAdvisorModal({
                             label: s.name || s.displayName || `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.username,
                             subtitle: s.title || 'Müfettiş'
                         }))}
-                        placeholder="İnceleme sorumlusu seçiniz..."
+                        placeholder="İnceleme sorumlusu seçin..."
                         showSearch
                     />
 
@@ -110,7 +110,7 @@ export default function AssignEthicsAdvisorModal({
                             <FormTextarea label="Değişiklik Gerekçesi" required
                                 value={justification}
                                 onChange={(e) => setJustification(e.target.value)}
-                                placeholder="Görevi neden devrettiğinizi/değiştirdiğinizi açıklayınız..." className="w-full h-20 resize-none text-sm"
+                                placeholder="Görevi neden devrettiğinizi/değiştirdiğinizi açıklayın..." className="w-full h-20 resize-none text-sm"
                             />
                             <p className="text-xs text-gray-500 mt-1">Eski sorumlu bu bildirime erişimini kaybedecektir.</p>
                         </div>

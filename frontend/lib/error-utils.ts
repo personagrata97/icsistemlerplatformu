@@ -41,28 +41,28 @@ const GENERIC_RAW_MESSAGES = new Set([
 export function getDefaultMessageForStatus(status?: number, fallback?: string): string {
     switch (status) {
         case 400:
-            return fallback || 'Girilen bilgiler eksik veya geçersiz. Lütfen alanları kontrol edip tekrar deneyiniz.';
+            return fallback || 'Girilen bilgiler eksik veya geçersiz. Alanları kontrol edip tekrar deneyin.';
         case 401:
-            return 'Oturum süreniz doldu veya giriş yapmanız gerekiyor. Lütfen yeniden giriş yapınız.';
+            return 'Oturum süreniz doldu veya giriş yapmanız gerekiyor. Yeniden giriş yapın.';
         case 403:
-            return 'Bu işlem için yetkiniz bulunmamaktadır. Gerekli yetki için sistem yöneticinizle iletişime geçiniz.';
+            return 'Bu işlem için yetkiniz yok. Yetki için sistem yöneticinize başvurun.';
         case 404:
-            return fallback || 'İstenen kayıt veya kaynak bulunamadı. Sayfayı yenileyip tekrar kontrol ediniz.';
+            return fallback || 'İstenen kayıt veya kaynak bulunamadı. Sayfayı yenileyip tekrar kontrol edin.';
         case 409:
-            return 'İşlem mevcut bir kayıt veya durumla çakışıyor. Lütfen güncel bilgileri kontrol ediniz.';
+            return 'İşlem mevcut bir kayıt veya durumla çakışıyor. Güncel bilgileri kontrol edin.';
         case 413:
-            return 'Yüklemeye çalıştığınız dosya izin verilen boyut sınırını aşıyor. Lütfen daha küçük bir dosya seçiniz.';
+            return 'Yüklemeye çalıştığınız dosya izin verilen boyut sınırını aşıyor. Daha küçük bir dosya seçin.';
         case 422:
-            return fallback || 'Gönderilen veriler doğrulanamadı. Lütfen zorunlu alanları kontrol ediniz.';
+            return fallback || 'Gönderilen veriler doğrulanamadı. Zorunlu alanları kontrol edin.';
         case 429:
-            return 'Üst üste çok fazla istek gönderdiniz. Güvenlik sınırına ulaşıldı; lütfen 1 dakika bekleyip tekrar deneyiniz.';
+            return 'Üst üste çok fazla istek gönderdiniz. Güvenlik sınırına ulaşıldı; 1 dakika bekleyip tekrar deneyin.';
         case 500:
         case 502:
         case 503:
         case 504:
-            return 'Sunucu tarafında geçici bir sorun oluştu. Lütfen biraz sonra tekrar deneyiniz; sorun sürerse teknik ekibe bildiriniz.';
+            return 'Sunucu tarafında geçici bir sorun oluştu. Biraz sonra tekrar deneyin; sorun sürerse teknik ekibe bildirin.';
         default:
-            return fallback || 'İşlem sırasında beklenmeyen bir hata oluştu. Lütfen tekrar deneyiniz.';
+            return fallback || 'İşlem sırasında beklenmeyen bir hata oluştu. Tekrar deneyin.';
     }
 }
 
@@ -87,15 +87,15 @@ function normalizeRawMessage(raw: string, status?: number, fallback?: string): s
     }
 
     if (lower === 'failed to fetch' || lower.includes('networkerror') || lower.includes('err_connection_refused')) {
-        return 'Sunucuya erişilemiyor. Lütfen ağ bağlantınızı kontrol edip tekrar deneyiniz.';
+        return 'Sunucuya erişilemiyor. Ağ bağlantınızı kontrol edip tekrar deneyin.';
     }
 
     if (lower.includes('loading chunk') || lower.includes('chunkloaderror') || lower.includes('dynamically imported module')) {
-        return 'Uygulama kaynakları güncellendi. Lütfen sayfayı yenileyip (F5) tekrar deneyiniz.';
+        return 'Uygulama kaynakları güncellendi. Sayfayı yenileyip (F5) tekrar deneyin.';
     }
 
     if (lower.includes('aborterror') || lower.includes('the user aborted a request')) {
-        return 'Sunucu yanıt vermedi (zaman aşımı). Lütfen tekrar deneyiniz.';
+        return 'Sunucu yanıt vermedi (zaman aşımı). Tekrar deneyin.';
     }
 
     if (GENERIC_RAW_MESSAGES.has(lower) || /^cannot (get|post|put|patch|delete) /i.test(trimmed)) {
@@ -161,7 +161,7 @@ export function getUserErrorMessage(error: unknown, fallback: string = 'İşlem 
                 : undefined;
 
         if (error.name === 'AbortError') {
-            return 'Sunucu yanıt vermedi (zaman aşımı). Lütfen tekrar deneyiniz.';
+            return 'Sunucu yanıt vermedi (zaman aşımı). Tekrar deneyin.';
         }
 
         const normalized = normalizeRawMessage(error.message, status, fallback);

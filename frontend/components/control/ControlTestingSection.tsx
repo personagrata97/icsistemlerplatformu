@@ -72,7 +72,7 @@ export default function ControlTestingSection() {
     const handleSaveTest = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newTest.controlId) {
-            showToast('Lütfen test edilecek kontrol noktasını seçiniz.', 'warning');
+            showToast('Test edilecek kontrol noktasını seçin.', 'warning');
             return;
         }
         setSaving(true);
@@ -307,7 +307,7 @@ export default function ControlTestingSection() {
                         rows={3}
                         value={newTest.description}
                         onChange={(e) => setNewTest({ ...newTest, description: e.target.value })}
-                        placeholder="Test kapsamı, gözlemlenen sapmalar ve kontrol etkinliği notlarını giriniz..."
+                        placeholder="Test kapsamı, gözlemlenen sapmalar ve kontrol etkinliği notlarını girin..."
                     />
                 </form>
             </Modal>

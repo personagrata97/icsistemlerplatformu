@@ -1,5 +1,6 @@
 import { ContractPeriodParameters, resolveContractPeriodParameters } from '../../savings-finance-rules';
 import { gunAnahtari, isGunuFarki, Tatiller } from '../../../common/is-gunu';
+import { aktifMi, ASGARI_GRUP_DOLULUGU, KONUT_AZAMI_VADE, riskGrubuAnahtari, TASIT_AZAMI_VADE, vadeSiniri } from '../../../common/sozlesme-kurallari';
 
 /**
  * Mevzuat kurallarının sözleşme, teslimat ve ödeme kayıtlarına uygulanması.
@@ -94,11 +95,8 @@ const CAYMA_IADE_SURESI_GUN = 14;
 const FESIH_IADE_SURESI_GUN = 180;
 const ASGARI_SURE_ORANI = 40;
 const PORTFOY_KOTASI = 5;
-const KONUT_AZAMI_VADE = 120;
-const TASIT_AZAMI_VADE = 60;
 const ORGANIZASYON_ASGARI_PESIN = 50;
 const ORGANIZASYON_AZAMI_TAKSIT = 4;
-const ASGARI_GRUP_DOLULUGU = 40;
 
 const GUN_MS = 86400000;
 
@@ -118,10 +116,6 @@ const tasinmaz = (s: SozlesmeKaydi) => s.finansmanKonusu === 'KONUT' || s.finans
 
 export function takvimGunFarki(baslangic: Date, bitis: Date): number {
     return Math.round((Date.parse(gunAnahtari(bitis)) - Date.parse(gunAnahtari(baslangic))) / GUN_MS);
-}
-
-export function aktifMi(s: { durum: string; iptal: boolean }): boolean {
-    return !s.iptal && (s.durum === 'AKTIF' || s.durum === 'TAKIPTE');
 }
 
 const k01: KuralFonksiyonu = (s, b) => {
@@ -228,14 +222,12 @@ const k08: KuralFonksiyonu = (s) => {
     if (s.finansmanKonusu && !KONU_ETIKETLERI[s.finansmanKonusu]) {
         return aykiri(`Finansman konusu "${s.finansmanKonusu}"; yalnızca konut, çatılı iş yeri ve taşıt finanse edilebilir.`);
     }
-    const enDusukSinir = s.finansmanKonusu && s.finansmanKonusu !== 'TASIT' ? KONUT_AZAMI_VADE : TASIT_AZAMI_VADE;
-    const enYuksekSinir = s.finansmanKonusu === 'TASIT' ? TASIT_AZAMI_VADE : KONUT_AZAMI_VADE;
-    // Finansman dönemi toplam vadeden uzun olamaz; toplam vade sınırın altındaysa kural sağlanmıştır.
-    const vade = s.finansmanVadesi ?? s.vade;
-    if (vade <= enDusukSinir) return UYGUN;
-    if (s.finansmanVadesi === null) return eksik('Finansman dönemi vadesi');
-    if (vade > enYuksekSinir) return aykiri(`${konu(s) || 'Sözleşme'} finansman vadesi ${vade} ay, azami ${enYuksekSinir} ay.`);
-    return eksik('Finansman konusu');
+    switch (vadeSiniri(s)) {
+        case 'UYGUN': return UYGUN;
+        case 'VADE_EKSIK': return eksik('Finansman dönemi vadesi');
+        case 'KONU_EKSIK': return eksik('Finansman konusu');
+        default: return aykiri(`${konu(s) || 'Sözleşme'} finansman vadesi ${s.finansmanVadesi} ay, azami ${s.finansmanKonusu === 'TASIT' ? TASIT_AZAMI_VADE : KONUT_AZAMI_VADE} ay.`);
+    }
 };
 
 const k09: KuralFonksiyonu = (s, b) => {
@@ -284,7 +276,7 @@ const k11: KuralFonksiyonu = (s, b) => {
     const uye = b.portfoy.grupUyeSayisi(s.grupNo);
     const doluluk = (uye / s.grupTasarrufAySayisi) * 100;
     return doluluk < ASGARI_GRUP_DOLULUGU
-        ? aykiri(`${s.grupNo} grubunun doluluğu ${yuzde(doluluk)} (${uye} üye / ${s.grupTasarrufAySayisi} ay, asgari ${yuzde(ASGARI_GRUP_DOLULUGU)}); eksik kısmın öz kaynakla tamamlanıp tamamlanmadığı kontrol edilmelidir.`)
+        ? aykiri(`${s.grupNo} grubunun doluluğu ${yuzde(doluluk)} (${uye} üye / ${s.grupTasarrufAySayisi} ay, asgari ${yuzde(ASGARI_GRUP_DOLULUGU)}); eksik kısım öz kaynakla tamamlanmış mı kontrol edin.`)
         : UYGUN;
 };
 
@@ -382,7 +374,7 @@ export function kuralDenetle(kuralId: string, s: SozlesmeKaydi, baglam: KuralBag
 
 export function portfoyOlustur(sozlesmeler: SozlesmeKaydi[], donemModu: DonemModu): Portfoy {
     const aktifler = sozlesmeler.filter(aktifMi);
-    const anahtar = (s: SozlesmeKaydi) => (s.riskGrubuKodu ? `G:${s.riskGrubuKodu}` : `M:${s.musteriId}`);
+    const anahtar = riskGrubuAnahtari;
     const gruplar = new Map<string, SozlesmeKaydi[]>();
     const uyeler = new Map<string, number>();
     const tahsisatlar = new Map<string, number>();

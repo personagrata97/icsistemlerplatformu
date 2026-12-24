@@ -348,7 +348,7 @@ export class ProgramService {
     /** Sorumlu yalnızca denetim ekibinden seçilir; ekip dışındaki kişinin beyanı alınmamıştır. */
     private async gorevliOlmali(denetim: Denetim, idler: Array<string | null | undefined>) {
         const ekip = this.gorevliler(denetim);
-        if (dolu(idler).some(id => !ekip.includes(id))) throw new BadRequestException('Sorumlu kişi denetim ekibinden seçilmelidir.');
+        if (dolu(idler).some(id => !ekip.includes(id))) throw new BadRequestException('Sorumlu kişiyi denetim ekibinden seçin.');
     }
 
     private async kontroller(denetim: Denetim, idler: Array<string | null | undefined>) {

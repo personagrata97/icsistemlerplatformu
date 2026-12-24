@@ -394,7 +394,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
 
         try {
             if (!form.auditId) {
-                showToast('Lütfen denetim seçin.', 'error');
+                showToast('Denetim seçin.', 'error');
                 setLoading(false);
                 return;
             }
@@ -510,7 +510,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     />
                     <CustomSelect
                         label="Kök Neden" value={form.rootCause} onChange={val => setForm({ ...form, rootCause: val as string })}
-                        options={secenek(form.rootCause && !KOK_NEDENLER.includes(form.rootCause) ? [form.rootCause, ...KOK_NEDENLER] : KOK_NEDENLER, 'Seçiniz')}
+                        options={secenek(form.rootCause && !KOK_NEDENLER.includes(form.rootCause) ? [form.rootCause, ...KOK_NEDENLER] : KOK_NEDENLER, 'Seçin')}
                     />
                     {form.rootCause === 'Diğer' && (
                         <FormTextarea label="Kök Neden Açıklaması" required rows={2} value={form.otherDescription} onChange={e => setForm({ ...form, otherDescription: e.target.value })} />
@@ -536,7 +536,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     <Kume ad="Değerlendirme">
                         <CustomSelect label="Risk Seviyesi" value={form.risk} onChange={val => setForm({ ...form, risk: val as string })} options={secenek(RISK_SEVIYELERI)} />
                         <CustomSelect
-                            label="Kategoriler" isMulti showSearch placeholder="Seçiniz"
+                            label="Kategoriler" isMulti showSearch placeholder="Seçin"
                             value={form.categories} onChange={val => setForm({ ...form, categories: val as string[] })}
                             options={secenek(Array.from(new Set([...RISK_CATEGORIES, ...form.categories])))}
                         />
@@ -549,7 +549,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                     </Kume>
 
                     <Kume ad="Çözüm ve termin">
-                        <CustomSelect label="Çözüm Kategorisi" value={form.solutionCategory} onChange={val => cozumKategorisiSec(val as string)} options={secenek([...SOLUTION_CATEGORIES], 'Seçiniz')} />
+                        <CustomSelect label="Çözüm Kategorisi" value={form.solutionCategory} onChange={val => cozumKategorisiSec(val as string)} options={secenek([...SOLUTION_CATEGORIES], 'Seçin')} />
                         <DatePicker label="Termin Tarihi" value={form.dueDate} onChange={dueDate => setForm({ ...form, dueDate })} error={!dueDateCompliance.isValid} />
                         {!dueDateCompliance.isValid && dueDateCompliance.error && <Alert size="sm" variant="error" title={dueDateCompliance.error} />}
                         {dueDateCompliance.isValid && dueDateCompliance.warning && <Alert size="sm" variant="warning" title={dueDateCompliance.warning} />}
@@ -567,7 +567,7 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                         {form.isRepeatFinding && (
                             <CustomSelect
                                 label="Önceki Bulgu" showSearch value={form.relatedFindingId} onChange={val => setForm({ ...form, relatedFindingId: val as string })}
-                                options={[{ value: '', label: 'Seçiniz' }, ...allFindings.filter(f => String(f.id) !== String(editFindingId ?? '')).map(f => ({ value: String(f.id), label: `${f.code ? `[${f.code}] ` : ''}${f.title}` }))]}
+                                options={[{ value: '', label: 'Seçin' }, ...allFindings.filter(f => String(f.id) !== String(editFindingId ?? '')).map(f => ({ value: String(f.id), label: `${f.code ? `[${f.code}] ` : ''}${f.title}` }))]}
                             />
                         )}
                     </Kume>
@@ -589,21 +589,21 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
                             <>
                                 <CustomSelect
                                     label="Süreç" showSearch value={form.processId} onChange={val => setForm({ ...form, processId: val as string, riskId: '', controlId: '' })}
-                                    options={[{ value: '', label: 'Seçiniz' }, ...processes.map(p => ({ value: p.id, label: p.name }))]}
+                                    options={[{ value: '', label: 'Seçin' }, ...processes.map(p => ({ value: p.id, label: p.name }))]}
                                 />
                                 <CustomSelect
                                     label="Risk" showSearch disabled={!form.processId} value={form.riskId} onChange={val => setForm({ ...form, riskId: val as string, controlId: '' })}
-                                    options={[{ value: '', label: 'Seçiniz' }, ...risks.map(r => ({ value: r.id, label: `${r.code ? `[${r.code}] ` : ''}${r.name} (${r.level})` }))]}
+                                    options={[{ value: '', label: 'Seçin' }, ...risks.map(r => ({ value: r.id, label: `${r.code ? `[${r.code}] ` : ''}${r.name} (${r.level})` }))]}
                                 />
                                 <CustomSelect
                                     label="Kontrol" showSearch disabled={!form.riskId} value={form.controlId} onChange={val => setForm({ ...form, controlId: val as string })}
-                                    options={[{ value: '', label: 'Seçiniz' }, ...controls.map(c => ({ value: c.id, label: `${c.code ? `[${c.code}] ` : ''}${c.name}` }))]}
+                                    options={[{ value: '', label: 'Seçin' }, ...controls.map(c => ({ value: c.id, label: `${c.code ? `[${c.code}] ` : ''}${c.name}` }))]}
                                 />
                             </>
                         )}
                         <CustomSelect
                             label="Çalışma Kâğıdı" showSearch disabled={!form.auditId} value={form.workingPaperRef} onChange={val => setForm({ ...form, workingPaperRef: val as string })}
-                            options={[{ value: '', label: 'Seçiniz' }, ...calismaKagitlari.map(k => ({ value: String(k.id), label: k.title || k.filename || 'Adsız çalışma kâğıdı' }))]}
+                            options={[{ value: '', label: 'Seçin' }, ...calismaKagitlari.map(k => ({ value: String(k.id), label: k.title || k.filename || 'Adsız çalışma kâğıdı' }))]}
                         />
                         <FormInput label="Etiketler" placeholder="Yazıp Enter'a basın" onKeyDown={etiketEkle} />
                         {form.tags.length > 0 && (

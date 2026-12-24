@@ -14,8 +14,9 @@ function tarihMetni(d: Date): string {
  * İlk sayfayı satır dizisine çevirir. Sayılar sayı olarak kalır (biçimlenmiş metne çevrilmez),
  * tarihler GG.AA.YYYY metnine çevrilir. CSV hücreleri metin olarak okunur; böylece "1.234,56"
  * gibi Türkçe yazımlar İngilizce sayı sanılmaz.
+ * Başlık ilk satırda olmayabilir: baslikPuani verilirse ilk 20 satırdan puanı en yüksek olan başlık sayılır.
  */
-export function tabloSatirlariniOku(buffer: Buffer, dosyaAdi = ''): TabloSatiri[] {
+export function tabloSatirlariniOku(buffer: Buffer, dosyaAdi = '', baslikPuani?: (hucreler: string[]) => number): TabloSatiri[] {
     if (!buffer || buffer.length === 0) {
         throw new BadRequestException('Yüklenen dosya boş veya okunamadı.');
     }
@@ -26,7 +27,13 @@ export function tabloSatirlariniOku(buffer: Buffer, dosyaAdi = ''): TabloSatiri[
     const sayfa = kitap.SheetNames[0] ? kitap.Sheets[kitap.SheetNames[0]] : undefined;
     if (!sayfa) throw new BadRequestException('Dosyada sayfa bulunamadı.');
 
-    const satirlar = XLSX.utils.sheet_to_json<TabloSatiri>(sayfa, { defval: '', raw: true });
+    let baslik = 0;
+    if (baslikPuani && sayfa['!ref']) {
+        const ilkler = XLSX.utils.sheet_to_json<unknown[]>(sayfa, { header: 1, defval: '', blankrows: true }).slice(0, 20);
+        const puanlar = ilkler.map(h => baslikPuani(h.map(x => String(x ?? ''))));
+        baslik = XLSX.utils.decode_range(sayfa['!ref']).s.r + Math.max(0, puanlar.indexOf(Math.max(...puanlar)));
+    }
+    const satirlar = XLSX.utils.sheet_to_json<TabloSatiri>(sayfa, { defval: '', raw: true, ...(baslik ? { range: baslik } : {}) });
     if (satirlar.length === 0) throw new BadRequestException('Dosyada veri satırı bulunamadı.');
     for (const satir of satirlar) {
         for (const k of Object.keys(satir)) {
@@ -58,6 +65,22 @@ export function sayiCoz(ham: unknown): number | null {
     }
     const n = Number(s);
     return Number.isFinite(n) ? n : null;
+}
+
+/** Satırın dosyadaki sıra numarası (başlık satırı dahil, 1'den başlar) */
+export const satirNo = (satir: TabloSatiri): number => Number((satir as { __rowNum__?: number }).__rowNum__ ?? 0) + 1;
+
+export interface SablonSutunu { ad: string; ornek: string | number; aciklama: string }
+/** Doldurulacak Excel şablonu: ilk sayfada başlıklar ve örnek satır, ikinci sayfada sütun açıklamaları */
+export function sablonYaz(sayfaAdi: string, sutunlar: SablonSutunu[]): Buffer {
+    const kitap = XLSX.utils.book_new();
+    const veri = XLSX.utils.aoa_to_sheet([sutunlar.map(s => s.ad), sutunlar.map(s => s.ornek)]);
+    veri['!cols'] = sutunlar.map(s => ({ wch: Math.max(s.ad.length, String(s.ornek).length) + 3 }));
+    XLSX.utils.book_append_sheet(kitap, veri, sayfaAdi);
+    const rehber = XLSX.utils.aoa_to_sheet([['Sütun', 'Açıklama'], ...sutunlar.map(s => [s.ad, s.aciklama])]);
+    rehber['!cols'] = [{ wch: 38 }, { wch: 110 }];
+    XLSX.utils.book_append_sheet(kitap, rehber, 'Açıklamalar');
+    return XLSX.write(kitap, { type: 'buffer', bookType: 'xlsx' });
 }
 
 /** GG.AA.YYYY metnini gün başına çevirir; geçersizse null. */

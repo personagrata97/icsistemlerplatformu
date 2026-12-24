@@ -7,7 +7,7 @@ export const UYARI_DURUMU: Record<string, string> = {
     OPEN: 'Yeni', ASSIGNED: 'Birim Yanıtı Bekleniyor', RESPONSE_SUBMITTED: 'Birim Yanıtladı', IN_ACTION: 'Aksiyon Sürüyor', CLOSED: 'Kapandı',
 };
 export const UYARI_ADIMLARI = Object.keys(UYARI_DURUMU);
-export const UYARI_SEVIYESI: Record<string, string> = { RED: 'Kritik', YELLOW: 'Orta' };
+export const UYARI_SEVIYESI: Record<string, string> = { RED: 'Kritik', YELLOW: 'Erken Uyarı' };
 
 export type UyariIslemi = 'BIRIME_ATA' | 'YANITI_IADE_ET' | 'AKSIYON_EKLE' | 'KAPAT';
 interface Kisi { id: string; displayName: string; title: string | null }
@@ -49,8 +49,8 @@ export type RiskAksiyonListesi = AksiyonListesi<RiskAksiyonu & { uyari: Pick<Ris
 /** Uyarı ya da eksiklik iletilebilecek birim ve yanıt verebilecek kişileri */
 export interface YanitBirimi { birim: string; kisiler: { id: string; ad: string; unvan: string | null }[] }
 
-/** Göstergenin değeri, birimiyle: %5,2 · ₺7.500.000 · 3 adet */
+/** Göstergenin değeri, birimiyle: %5,2 · 7.500.000 ₺ · 3 adet */
 export function gostergeDegeri(deger: string | number, birim: string): string {
     const sayi = Number(deger).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
-    return birim === 'YUZDE' ? `%${sayi}` : birim === 'TUTAR' ? `₺${sayi}` : birim === 'ADET' ? `${sayi} adet` : sayi;
+    return birim === 'YUZDE' ? `%${sayi}` : birim === 'TUTAR' ? `${sayi} ₺` : birim === 'ADET' ? `${sayi} adet` : sayi;
 }

@@ -55,7 +55,7 @@ describe('Örneklem hesapları', () => {
     });
 
     it('geçersiz girdileri reddeder', () => {
-        expect(() => nitelikOrneklemBuyuklugu({ guvenDuzeyi: 0.95, tolereEdilebilirOran: 0.05, beklenenOran: 0.05 })).toThrow('küçük olmalıdır');
+        expect(() => nitelikOrneklemBuyuklugu({ guvenDuzeyi: 0.95, tolereEdilebilirOran: 0.05, beklenenOran: 0.05 })).toThrow('ona eşit olamaz');
         expect(() => nitelikOrneklemBuyuklugu({ guvenDuzeyi: 0.95, tolereEdilebilirOran: 0, beklenenOran: 0 })).toThrow();
         expect(() => nitelikOrneklemBuyuklugu({ guvenDuzeyi: 0.95, tolereEdilebilirOran: 0.05, beklenenOran: 0.0499 })).toThrow('5.000');
         expect(() => nitelikUstSinir({ orneklem: 10, sapma: 11, guvenDuzeyi: 0.95 })).toThrow('fazla olamaz');

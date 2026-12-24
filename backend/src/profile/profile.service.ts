@@ -788,10 +788,9 @@ export class ProfileService {
         })).map(a => [a.id, a]));
         const acikAksiyonlar = aksiyonlarim.filter(a => !AKSIYON_BITTI.includes(a.durum));
         const geciken = acikAksiyonlar.filter(a => a.terminTarihi < terminSiniri()).length;
-        const seviye = (r?: string) => (r === 'RED' ? 'Kritik' : r === 'YELLOW' ? 'Orta' : 'Düşük');
         const approvals = belgeler.flatMap(b => {
             const a = belgeAksiyonlari.get(b.kaynakId);
-            return a ? [{ id: b.id, type: 'Belge İncelemesi', code: '', title: `${a.aksiyonTanimi}: ${b.ad}`, status: 'Doğrulama Bekliyor', risk: seviye(a.uyari.risk_seviyesi), href: `/risk/alerts/${a.alertId}` }] : [];
+            return a ? [{ id: b.id, type: 'Belge İncelemesi', code: '', title: `${a.aksiyonTanimi}: ${b.ad}`, status: 'Doğrulama Bekliyor', risk: a.uyari.risk_seviyesi, href: `/risk/alerts/${a.alertId}` }] : [];
         });
 
         return {
@@ -805,10 +804,10 @@ export class ProfileService {
             queue: { assignedCount: siradakiler.length, revisionCount: 0, approvalCount: approvals.length, revisions: [], approvals },
             tasks: siradakiler.map(a => ({
                 id: a.uyari_id, code: '', title: a.mesaj || a.kpi.aciklama, type: 'Limit Aşımı', department: a.birimId ?? 'Atanmadı', status: UYARI_ADI[a.durum] ?? a.durum,
-                riskLevel: seviye(a.risk_seviyesi), myRole: 'Risk Yönetimi', plannedEndDate: null, href: `/risk/alerts/${a.uyari_id}`,
+                riskLevel: a.risk_seviyesi, myRole: 'Risk Yönetimi', plannedEndDate: null, href: `/risk/alerts/${a.uyari_id}`,
             })),
             findings: aksiyonlarim.map(a => ({
-                id: a.id, code: '', title: a.aksiyonTanimi, risk: seviye(a.uyari.risk_seviyesi), status: AKSIYON_ADI[a.durum] ?? a.durum, dueDate: a.terminTarihi,
+                id: a.id, code: '', title: a.aksiyonTanimi, risk: a.uyari.risk_seviyesi, status: AKSIYON_ADI[a.durum] ?? a.durum, dueDate: a.terminTarihi,
                 department: a.uyari.birimId ?? '-', auditTitle: a.uyari.kpi.aciklama, href: `/risk/alerts/${a.alertId}`,
             })),
             actions: [],
@@ -1141,7 +1140,7 @@ export class ProfileService {
         });
         if (!leave) throw new NotFoundException('İzin kaydı bulunamadı.');
         if (leave.status === 'Onaylandı' || leave.status === 'Tamamlandı') {
-            throw new BadRequestException('Onaylanmış izin kaydı kendi ekranınızdan iptal edilemez. Lütfen yöneticinizle iletişime geçiniz.');
+            throw new BadRequestException('Onaylanmış izin kaydı kendi ekranınızdan iptal edilemez. Yöneticinizle iletişime geçin.');
         }
 
         const updated = await this.prisma.userLeave.update({
@@ -1175,7 +1174,7 @@ export class ProfileService {
         const start = new Date(data.startDate);
         const end = data.endDate ? new Date(data.endDate) : start;
         if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
-            throw new BadRequestException('Geçerli bir eğitim tarih aralığı giriniz.');
+            throw new BadRequestException('Geçerli bir eğitim tarih aralığı girin.');
         }
 
         const training = await this.prisma.userTraining.create({
@@ -1260,7 +1259,7 @@ export class ProfileService {
         const start = new Date(data.startDate);
         const end = !data.isCurrent && data.endDate ? new Date(data.endDate) : null;
         if (Number.isNaN(start.getTime()) || (end && (Number.isNaN(end.getTime()) || end < start))) {
-            throw new BadRequestException('Geçerli bir deneyim tarih aralığı giriniz.');
+            throw new BadRequestException('Geçerli bir deneyim tarih aralığı girin.');
         }
         const exp = await this.prisma.userExperience.create({
             data: {
@@ -1344,7 +1343,7 @@ export class ProfileService {
         }
         const hrs = Number(data.hours);
         if (!Number.isFinite(hrs) || hrs <= 0 || hrs > 24) {
-            throw new BadRequestException('Efor süresi 0 ile 24 saat arasında olmalıdır.');
+            throw new BadRequestException('Efor süresi 0 ile 24 saat arasında olabilir.');
         }
         const entry = await this.prisma.auditTimesheet.create({
             data: {

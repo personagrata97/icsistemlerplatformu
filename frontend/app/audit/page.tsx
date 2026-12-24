@@ -94,7 +94,7 @@ function AuditDashboardContent() {
                 list: filteredUnits
             });
         } else {
-            showToast('Bu risk seviyesinde birim bulunmamaktadır.', 'info');
+            showToast('Bu risk seviyesinde birim yok.', 'info');
         }
     };
 
@@ -154,7 +154,7 @@ function AuditDashboardContent() {
     if (loading) {
         return (
             <div className="flex items-center justify-center h-[calc(100vh-100px)] w-full">
-                <LoadingState message="Veriler yükleniyor, lütfen bekleyin..." className="bg-transparent" />
+                <LoadingState message="Veriler yükleniyor, bekleyin..." className="bg-transparent" />
             </div>
         );
     }

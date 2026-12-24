@@ -185,20 +185,6 @@ function IndependencePageContent() {
                 />
             </div>
 
-            <div className="bg-gradient-to-r from-rose-50 to-red-50 border border-rose-100 p-4 rounded-2xl flex items-start gap-4 mb-2 shadow-sm">
-                <div className="bg-rose-100 p-2.5 rounded-xl text-rose-600 shrink-0 mt-0.5 shadow-inner">
-                    <Shield size={24} />
-                </div>
-                <div className="w-full">
-                    <h4 className="font-bold text-rose-900 text-sm mb-1">
-                        Bağımsızlık ve Etik Beyanı İzleme
-                    </h4>
-                    <p className="text-sm text-rose-800/80 leading-relaxed max-w-none">
-                        Tüm denetim personelinin her yıl periyodik olarak bağımsızlık, tarafsızlık ve mesleki etik ilkelerine uyum beyanlarını elektronik ortamda yenilemesi gerekmektedir. Potansiyel çıkar çatışması bildirimleri sistem tarafından otomatik olarak risk havuzuna aktarılır ve ilgili personelin denetim planlamasındaki görevlendirmeleri bu kısıtlar çerçevesinde yönetilir.
-                    </p>
-                </div>
-            </div>
-
             <PageToolbar
                 searchPlaceholder="Personel ara..."
                 searchValue={searchTerm}
@@ -243,7 +229,7 @@ function IndependencePageContent() {
                             {
                                 id: 'staff',
                                 label: 'Personel Filtresi',
-                                placeholder: 'Personel seçiniz...',
+                                placeholder: 'Personel seçin...',
                                 showSearch: true,
                                 accessor: 'userId',
                                 value: selectedStaffFilter,

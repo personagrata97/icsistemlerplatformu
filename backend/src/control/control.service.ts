@@ -224,7 +224,7 @@ export class ControlService {
                     testId: test.id,
                     severity: data.result === 'ETKIN_DEGIL' ? 'Yüksek' : 'Orta',
                     title: `Test Sapması: ${control.title}`,
-                    description: `Yapılan ${test.period} dönemi kontrol testinde ${data.deviationCount || 1} adet sapma/uyumsuzluk tespit edilmiştir: "${data.description || 'Kontrol etkin çalışmamaktadır.'}"`,
+                    description: `Yapılan ${test.period} dönemi kontrol testinde ${data.deviationCount || 1} sapma bulundu: "${data.description || 'Kontrol etkin çalışmıyor.'}"`,
                     rootCause: 'Sistemsel/Operasyonel kontrol zafiyeti',
                     responsibleUnit: control.department,
                     status: 'Açık',
@@ -473,7 +473,7 @@ export class ControlService {
 
         await this.notificationService.notifyByDepartment(def.responsibleUnit, {
             title: 'Eksiklik Tebliğ Edildi',
-            description: `${def.code || def.id} numaralı eksiklik biriminize tebliğ edilmiştir. Aksiyon süreci başlamıştır.`,
+            description: `${def.code || def.id} numaralı eksiklik biriminize tebliğ edildi.`,
             type: 'error',
             module: 'control',
             link: `/control/deficiencies?id=${def.id}`
@@ -730,85 +730,6 @@ export class ControlService {
                 latestDeclaration: latestDecl,
             };
         });
-    }
-
-    async createControlStaff(data: any, actorId: string) {
-        const displayName = (data.displayName || data.name || `${data.firstName || ''} ${data.lastName || ''}`).trim();
-        if (!displayName) throw new BadRequestException('Ad Soyad zorunludur.');
-        const rolKodu = data.roleCode || ROL.IC_KONTROL_UZMANI;
-        if (![ROL.IC_KONTROL_UZMANI, ROL.IC_KONTROL_YONETICISI].includes(rolKodu)) throw new BadRequestException('Seçilen rol iç kontrol kadrosuna verilemez.');
-
-        const trMap: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', İ: 'i', ö: 'o', ş: 's', ü: 'u', Ç: 'c', Ğ: 'g', Ö: 'o', Ş: 's', Ü: 'u' };
-        const baseUsername = (data.username || displayName)
-            .split('')
-            .map((ch: string) => trMap[ch] || ch)
-            .join('')
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '.')
-            .replace(/^\.+|\.+$/g, '') || `kontrol_${Date.now()}`;
-
-        const existing = await this.prisma.user.findUnique({ where: { username: baseUsername } });
-        const username = existing ? `${baseUsername}.${Date.now().toString().slice(-4)}` : baseUsername;
-
-        const created = await this.prisma.user.create({
-            data: {
-                username,
-                displayName,
-                email: data.email || `${username}@emlakkatilimtfs.com.tr`,
-                department: data.department || 'İç Kontrol ve Uyum Müdürlüğü',
-                title: data.title || 'İç Kontrol Uzmanı',
-                phoneNumber: data.phoneNumber || data.phone || null,
-                registerNumber: data.registerNumber || data.employeeId || null,
-                jobStartDate: data.jobStartDate || data.hireDate || new Date().toISOString().split('T')[0],
-                isActive: data.isActive !== false && data.status !== 'Pasif',
-            }
-        });
-
-        const role = await this.prisma.role.findUnique({ where: { code: rolKodu } });
-        if (role) {
-            await this.prisma.userRole.create({ data: { userId: created.id, roleId: role.id } }).catch(() => {});
-        }
-
-        await this.auditLogService.createLog({
-            user: actorId,
-            action: 'KONTROL_PERSONELI_EKLENDI',
-            details: `İç Kontrol ve Uyum Müdürlüğü kadrosuna yeni personel eklendi: ${created.displayName}`,
-            targetType: 'ControlStaff',
-            targetId: created.id,
-        });
-
-        return created;
-    }
-
-    async updateControlStaff(id: string, data: any, actorId: string) {
-        const user = await this.prisma.user.findUnique({ where: { id } });
-        if (!user || user.isDeleted) throw new NotFoundException('Personel bulunamadı.');
-
-        const updateData: any = {};
-        if (data.displayName || data.name) updateData.displayName = data.displayName || data.name;
-        if (data.email !== undefined) updateData.email = data.email;
-        if (data.title !== undefined) updateData.title = data.title;
-        if (data.department !== undefined) updateData.department = data.department;
-        if (data.phoneNumber !== undefined || data.phone !== undefined) updateData.phoneNumber = data.phoneNumber ?? data.phone;
-        if (data.registerNumber !== undefined) updateData.registerNumber = data.registerNumber;
-        if (data.jobStartDate !== undefined || data.hireDate !== undefined) updateData.jobStartDate = data.jobStartDate ?? data.hireDate;
-        if (data.isActive !== undefined) updateData.isActive = Boolean(data.isActive);
-        if (data.status !== undefined) updateData.isActive = data.status !== 'Pasif';
-        if (data.skills !== undefined) {
-            updateData.skills = typeof data.skills === 'string' ? data.skills : JSON.stringify(data.skills);
-        }
-
-        const updated = await this.prisma.user.update({ where: { id }, data: updateData });
-
-        await this.auditLogService.createLog({
-            user: actorId,
-            action: 'KONTROL_PERSONELI_GUNCELLENDI',
-            details: `İç Kontrol personeli güncellendi: ${updated.displayName}${data.justification ? ` — Gerekçe: ${data.justification}` : ''}`,
-            targetType: 'ControlStaff',
-            targetId: id,
-        });
-
-        return updated;
     }
 
     async addControlStaffTraining(staffId: string, data: any, actorId: string) {

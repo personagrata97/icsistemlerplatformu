@@ -28,6 +28,6 @@ export class AksiyonDurumuDto {
     durum: string;
 
     @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-    @IsString() @MinLength(10, { message: 'Açıklama en az 10 karakter olmalıdır.' }) @MaxLength(2000)
+    @IsString() @MinLength(10, { message: 'Açıklama için en az 10 karakter yazın.' }) @MaxLength(2000)
     aciklama: string;
 }

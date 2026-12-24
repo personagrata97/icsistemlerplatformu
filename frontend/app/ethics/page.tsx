@@ -41,7 +41,7 @@ const AnonymousModal = ({ isOpen, onConfirm, onCancel }: { isOpen: boolean, onCo
             <div className="p-2 font-poppins">
                 <h4 className="text-slate-900 font-black mb-3 text-lg">Gizlilik ve İletişim Güvencesi</h4>
                 <p className="text-slate-600 leading-relaxed font-medium text-sm">
-                    Normal bildirimlerde kimlik bilgileriniz sadece Teftiş Kurulu'nun bu süreci yürütmekle görevlendirilmiş üye(ler)i ile paylaşılır; şirket içindeki diğer tüm birimlerin ve çalışanların bu bilgilere erişimi kesinlikle bulunmamaktadır. Anonim bildirimlerde ise kimliğinizi Teftiş Kurulu üyeleri dahil hiç kimse göremez. Size verilecek <strong className="text-slate-900 font-black">Takip Kodu</strong>, bildiriminizin durumunu takip etmenizi ve süreci inceleyen müfettişle anonim bir şekilde iletişim kurabilmenizi sağlar.
+                    Normal bildirimlerde kimlik bilgileriniz sadece Teftiş Kurulu'nun bu süreci yürütmekle görevlendirilmiş üye(ler)i ile paylaşılır; şirket içindeki diğer tüm birimlerin ve çalışanların bu bilgileri göremez. Anonim bildirimlerde ise kimliğinizi Teftiş Kurulu üyeleri dahil hiç kimse göremez. Size verilecek <strong className="text-slate-900 font-black">Takip Kodu</strong>, bildiriminizin durumunu takip etmenizi ve süreci inceleyen müfettişle anonim bir şekilde iletişim kurabilmenizi sağlar.
                 </p>
             </div>
         </Modal>
@@ -272,7 +272,7 @@ export default function PublicEthicsPortalPage() {
                         </div>
                         <h2 className="text-xl font-bold text-slate-900 mb-2">Bildiriminiz Alındı</h2>
                         <p className="text-slate-500 text-sm mb-6 leading-relaxed">
-                            Bildiriminiz başarıyla kaydedildi. Süreci takip etmek için aşağıdaki kodu saklayınız.
+                            Bildiriminiz başarıyla kaydedildi. Süreci takip etmek için aşağıdaki kodu saklayın.
                         </p>
                         <div className="bg-slate-50 p-5 rounded-xl border border-dashed border-slate-300 mb-6">
                             <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-2.5">Takip Kodunuz</p>
@@ -296,7 +296,7 @@ export default function PublicEthicsPortalPage() {
                             <div className="mt-4 flex flex-col gap-1.5 text-red-700 bg-red-50/80 p-3.5 rounded-lg border border-red-100 text-left">
                                 <div className="flex items-center gap-1.5 text-xs font-semibold">
                                     <AlertTriangle size={14} className="shrink-0 text-red-600" />
-                                    <span>Lütfen bu kodu kaybetmeyeceğiniz bir yere not ediniz.</span>
+                                    <span>Bu kodu kaybetmeyeceğiniz bir yere not edin.</span>
                                 </div>
                                 <p className="text-xs leading-relaxed text-red-700/90">
                                     Anonim bildirimlerde müfettişler ile iletişim kurabilmek ve bildiriminizi takip edebilmek için bu kod{' '}
@@ -331,7 +331,7 @@ export default function PublicEthicsPortalPage() {
                     <form onSubmit={handleSubmit(onSubmit)}>
                         <div className="bg-white rounded-[2rem] shadow-xl border border-slate-100 p-8">
                             <h2 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">Etik Bildirim Formu</h2>
-                            <p className="text-slate-500 mb-8 text-sm font-medium leading-relaxed">Lütfen aşağıdaki alanları eksiksiz doldurunuz.</p>
+                            <p className="text-slate-500 mb-8 text-sm font-medium leading-relaxed">Aşağıdaki alanları eksiksiz doldurun.</p>
 
                             <div className="mb-8 space-y-2">
                                 <label className="text-xs font-bold text-slate-500 block">1. Bildirim Tipi</label>
@@ -385,7 +385,7 @@ export default function PublicEthicsPortalPage() {
                                                 value={field.value}
                                                 onChange={field.onChange}
                                                 options={ETHICS_CATEGORIES}
-                                                placeholder="Seçiniz..."
+                                                placeholder="Seçin..."
                                                 error={!!errors.type}
                                             />
                                         )}
@@ -413,7 +413,7 @@ export default function PublicEthicsPortalPage() {
                                      label="Detaylı Açıklama"
                                      required
                                      rows={5}
-                                     placeholder="Lütfen olay yerini, zamanını, varsa şahitleri ve olayı detaylıca anlatınız..."
+                                     placeholder="Olay yerini, zamanını, varsa şahitleri ve olayı detaylıca anlatınız..."
                                      helperText="En az 50 karakter girmelisiniz"
                                      error={errors.description ? 'Gerekli karakter sayısına ulaşılmadı' : undefined}
                                      {...register('description', { required: true, minLength: 50 })}
@@ -604,7 +604,7 @@ export default function PublicEthicsPortalPage() {
                             <div className="p-6 flex-1 space-y-2.5 bg-slate-50/20 overflow-y-auto min-h-0 font-poppins custom-scrollbar">
                                 <div className="bg-slate-100 py-3 px-4 rounded-2xl rounded-tl-none shadow-sm border border-slate-200/50 max-w-[85%] font-poppins animate-in fade-in slide-in-from-top-1 duration-300">
                                     <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-                                        Bildiriminiz başarıyla alındı. Müfettişimiz konuyu incelemektedir. Bu hat üzerinden {reportDetails.anonymous ? 'anonim olarak' : 'bizimle'} iletişim kurabilir, sürece ek bilgi ve kanıt dosyaları ekleyebilirsiniz.
+                                        Bildiriminiz başarıyla alındı. Teftiş Kurulu bildiriminizi inceleyecek. Bu hat üzerinden {reportDetails.anonymous ? 'anonim olarak' : 'bizimle'} iletişim kurabilir, sürece ek bilgi ve kanıt dosyaları ekleyebilirsiniz.
                                     </p>
                                     <div className="mt-1.5 flex items-center gap-2">
                                         <div className="h-1.5 w-1.5 bg-primary rounded-full animate-pulse" />

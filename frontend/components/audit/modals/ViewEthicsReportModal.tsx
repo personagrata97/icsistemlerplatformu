@@ -205,7 +205,7 @@ export default function ViewEthicsReportModal({
         try {
             setProcessing(true);
             await auditApi.declareEthicsConflict(report!.id);
-            showToast('Çıkar çatışması bulunmadığı beyan edilmiştir. İnceleme başlatıldı.', 'success');
+            showToast('Çıkar çatışmanız olmadığını beyan ettiniz. İnceleme başladı.', 'success');
             loadFullData();
             onRefresh?.();
         } catch (error) {
@@ -236,18 +236,18 @@ export default function ViewEthicsReportModal({
 
     const handleClose = async () => {
         if (!outcome) {
-            showToast('Lütfen inceleme sonucunu seçiniz.', 'warning');
+            showToast('İnceleme sonucunu seçin.', 'warning');
             return;
         }
         if (!closingSummary.trim()) {
-            showToast('Lütfen kapanış özetini giriniz.', 'warning');
+            showToast('Kapanış özetini girin.', 'warning');
             return;
         }
 
         // Check if outcome requires an audit/report link
         const selectedOutcome = OUTCOME_OPTIONS.find(o => o.value === outcome);
         if (selectedOutcome?.requiresAudit && linkedAuditIds.length === 0) {
-            showToast('Bu sonuç için ilişkili bir denetim/rapor seçmeniz gerekmektedir.', 'warning');
+            showToast('Bu sonuç için ilgili denetimi ya da raporu seçin.', 'warning');
             return;
         }
 
@@ -398,7 +398,7 @@ export default function ViewEthicsReportModal({
                                             İnceleme Sorumlusu Çıkar Çatışması Beyanı
                                         </h4>
                                         <p className="text-sm text-red-800/80 mb-4 font-semibold leading-relaxed">
-                                            Sayın Müfettiş, bu etik bildiriminde inceleme sorumlusu olarak görevlendirildiniz. İnceleme detaylarına tam erişim sağlamak ve süreci başlatmak için herhangi bir çıkar çatışmanız olmadığını beyan etmeniz gerekmektedir.
+                                            Bu bildirimi incelemekle görevlendirildiniz. İçeriğini görmek için önce çıkar çatışmanız olup olmadığını beyan edin.
                                         </p>
                                         <Button
                                             onClick={handleDeclareConflict}
@@ -509,7 +509,7 @@ export default function ViewEthicsReportModal({
                                 {report.assigneeConflictDeclared && (
                                     <span className="text-[9px] text-green-600 font-bold flex items-center gap-1 leading-tight bg-green-50 px-2 py-1 rounded-md border border-green-100">
                                         <ShieldCheck size={12} className="shrink-0" />
-                                        <span>Çıkar çatışması bulunmadığı beyan edilmiştir</span>
+                                        <span>Çıkar çatışması olmadığı beyan edildi</span>
                                     </span>
                                 )}
                             </div>
@@ -675,7 +675,7 @@ export default function ViewEthicsReportModal({
                             </div>
                             <h4 className="text-base font-extrabold text-gray-800 mb-2">🔒 Erişim Kısıtlandı</h4>
                             <p className="text-sm text-gray-500 max-w-md mb-6 leading-relaxed">
-                                Bu bildirimle ilgili mesajlaşma paneline erişebilmek için öncelikle <b>Detaylar</b> sekmesinden çıkar çatışması bulunmadığını beyan etmeniz gerekmektedir.
+                                Mesajları görmek için önce <b>Detaylar</b> sekmesinde çıkar çatışması beyanınızı verin.
                             </p>
                             <Button
                                 onClick={() => setActiveTab('details')}
@@ -702,7 +702,7 @@ export default function ViewEthicsReportModal({
                                 ) : (
                                     <div className="h-full flex flex-col items-center justify-center text-gray-400 italic opacity-60">
                                         <MessageSquare size={32} className="mb-2" />
-                                        <span className="text-sm">Henüz mesaj bulunmamaktadır.</span>
+                                        <span className="text-sm">Henüz mesaj yok.</span>
                                     </div>
                                 )}
                             </div>
@@ -718,7 +718,7 @@ export default function ViewEthicsReportModal({
                                             }
                                         }
                                     }} className="flex-1 h-[46px] min-h-[46px] max-h-[100px] resize-none rounded-xl text-sm py-3 border-gray-200 focus:border-primary focus:ring-primary/20"
-                                    placeholder="Mesajınızı yazınız..."
+                                    placeholder="Mesajınızı yazın..."
                                 />
                                 <Tooltip content="Gönder">
                                     <Button
@@ -761,7 +761,7 @@ export default function ViewEthicsReportModal({
                             </div>
                             <h4 className="text-base font-extrabold text-gray-800 mb-2">🔒 Erişim Kısıtlandı</h4>
                             <p className="text-sm text-gray-500 max-w-md mb-6 leading-relaxed">
-                                Bu bildirimle ilgili inceleme notlarına erişebilmek için öncelikle <b>Detaylar</b> sekmesinden çıkar çatışması bulunmadığını beyan etmeniz gerekmektedir.
+                                Notları görmek için önce <b>Detaylar</b> sekmesinde çıkar çatışması beyanınızı verin.
                             </p>
                             <Button
                                 onClick={() => setActiveTab('details')}
@@ -816,7 +816,7 @@ export default function ViewEthicsReportModal({
                                 ) : (
                                     <div className="flex flex-col items-center justify-center py-8 text-gray-400">
                                         <Briefcase size={32} className="mb-2 opacity-40" />
-                                        <span className="text-xs">Henüz inceleme notu bulunmamaktadır.</span>
+                                        <span className="text-xs">Henüz inceleme notu yok.</span>
                                     </div>
                                 )}
                             </div>
@@ -825,7 +825,7 @@ export default function ViewEthicsReportModal({
                             <div className="flex gap-2 items-center">
                                 <FormTextarea
                                     id="investigation-notes" className="flex-1 h-12 min-h-[48px] resize-none rounded-lg text-sm py-3"
-                                    placeholder="Yeni not ekleyiniz..."
+                                    placeholder="Yeni not ekleyin..."
                                 />
                                 <Button
                                     onClick={async () => {
@@ -863,7 +863,7 @@ export default function ViewEthicsReportModal({
                             </div>
                             <h4 className="text-base font-extrabold text-gray-800 mb-2">🔒 Erişim Kısıtlandı</h4>
                             <p className="text-sm text-gray-500 max-w-md mb-6 leading-relaxed">
-                                Bu bildirimle ilgili kapatma paneline erişebilmek için öncelikle <b>Detaylar</b> sekmesinden çıkar çatışması bulunmadığını beyan etmeniz gerekmektedir.
+                                Bildirimi kapatmak için önce <b>Detaylar</b> sekmesinde çıkar çatışması beyanınızı verin.
                             </p>
                             <Button
                                 onClick={() => setActiveTab('details')}
@@ -877,7 +877,7 @@ export default function ViewEthicsReportModal({
                         <div className="space-y-6">
                             <div className="bg-amber-50 p-4 rounded-lg flex items-start gap-3 text-amber-700 text-sm">
                                 <AlertTriangle size={18} className="mt-0.5 flex-shrink-0" />
-                                <p>Bu işlem bildirimi kapatacaktır. Lütfen inceleme sonucunu ve kapanış özetini dikkatlice giriniz.</p>
+                                <p>Bu işlem bildirimi kapatacaktır. İnceleme sonucunu ve kapanış özetini dikkatlice girin.</p>
                             </div>
 
                             <div className="space-y-4">
@@ -886,7 +886,7 @@ export default function ViewEthicsReportModal({
                                     value={outcome}
                                     onChange={(v) => setOutcome(v as string)}
                                     options={OUTCOME_OPTIONS}
-                                    placeholder="Sonuç seçiniz..."
+                                    placeholder="Sonuç seçin..."
                                 />
 
                                 {/* Denetim/Rapor Seçici - Zorunluluk outcome'a göre değişir */}
@@ -899,7 +899,7 @@ export default function ViewEthicsReportModal({
                                         label: `${a.code || 'Kod Yok'} - ${a.title || 'Başlık Yok'}`,
                                         subtitle: `${a.type || 'Tür Yok'} | ${a.status || 'Durum Yok'}`
                                     }))}
-                                    placeholder="Bir veya birden fazla denetim seçiniz..."
+                                    placeholder="Bir veya birden fazla denetim seçin..."
                                     showSearch
                                     isMulti={true}
                                 />
@@ -926,7 +926,7 @@ export default function ViewEthicsReportModal({
                                     <FormTextarea label="Kapanış Özeti" required
                                         value={closingSummary}
                                         onChange={(e) => setClosingSummary(e.target.value)} className="w-full h-24 resize-none text-sm"
-                                        placeholder="İnceleme bulgularını ve sonucu özetleyiniz..."
+                                        placeholder="İnceleme bulgularını ve sonucu özetleyin..."
                                     />
                                 </div>
 
@@ -950,7 +950,7 @@ export default function ViewEthicsReportModal({
                                                         setDisciplinaryActionDetails(parts.join('|'));
                                                     }}
                                                     options={DISCIPLINARY_ACTIONS}
-                                                    placeholder="Seçiniz..."
+                                                    placeholder="Seçin..."
                                                 />
                                                 <div>
                                                     <FormInput label="Karar No / Referans"
@@ -981,7 +981,7 @@ export default function ViewEthicsReportModal({
                                                 <div>
                                                     <p className="text-xs text-blue-700 font-medium">Disiplin tutanağı nereye yüklenir?</p>
                                                     <p className="text-[11px] text-blue-600 mt-0.5">
-                                                        Disiplin tutanağı ve karar belgeleri, ilişkili denetim/inceleme raporunun ekler bölümüne yüklenmelidir.
+                                                        Disiplin tutanağını ve karar belgelerini ilgili raporun eklerine yükleyin.
                                                         {linkedAuditIds.length > 0 && <span className="font-semibold"> → Seçili raporlara ekleyebilirsiniz.</span>}
                                                     </p>
                                                 </div>

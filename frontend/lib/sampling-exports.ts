@@ -82,7 +82,7 @@ export async function orneklemPdf(o: Orneklem) {
             if (y > altSinir) { doc.addPage(); y = ust; }
             doc.setFontSize(8);
             doc.setTextColor(...tema.PDF_COLORS.textSecondary);
-            doc.text(`Veri setindeki ${kolonlar.length} kolonun ilk ${basilan.length} tanesi gösterilmiştir. Tamamı Excel çıktısındadır.`, ortak.margin.left, y);
+            doc.text(`Veri setindeki ${kolonlar.length} kolonun ilk ${basilan.length} tanesi gösteriliyor. Tamamı Excel çıktısında.`, ortak.margin.left, y);
         }
     }
     tema.applyPdfTemplate(doc, 'Örnekleme Raporu');

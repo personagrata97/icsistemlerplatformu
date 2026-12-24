@@ -123,7 +123,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
 
     const addSubject = () => {
         if (!newSubject.name.trim()) {
-            showToast('Lütfen ad soyad bilgisini girin.', 'error');
+            showToast('Ad soyad bilgisini girin.', 'error');
             return;
         }
         setSubjects([...subjects, newSubject]);
@@ -270,7 +270,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                         { value: 'Operasyonel Hata', label: 'Operasyonel Hata' },
                                         { value: 'Diğer', label: 'Diğer' }
                                     ]}
-                                    placeholder="Tür Seçiniz"
+                                    placeholder="Tür Seçin"
                                 />
                             </div>
 

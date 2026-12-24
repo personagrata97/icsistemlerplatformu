@@ -41,7 +41,7 @@ export default function ResumeReasonModal({
         if (e) e.preventDefault();
         const trimmed = reason.trim();
         if (!trimmed) {
-            showToast('Lütfen oluşturma nedenini belirtin', 'error');
+            showToast('Oluşturma nedenini belirtin', 'error');
             return;
         }
         if (onConfirm) {
@@ -79,7 +79,7 @@ export default function ResumeReasonModal({
                     </div>
                     <div>
                         <p className="text-gray-500 text-sm">
-                            Özgeçmiş raporu oluşturulmadan önce, kurumsal politika veya yasal mevzuat gereği talep nedenini belirtmeniz gerekmektedir.
+                            Özgeçmişi hangi amaçla aldığınızı yazın; işlem kaydına eklenir.
                         </p>
                     </div>
                 </div>

@@ -21,7 +21,7 @@ export async function yanitVerenBirimler(prisma: PrismaService, yetki: YetkiKodu
 /** Kaydın iletileceği birimi ve kişiyi denetler: birimde yanıt verebilecek biri olmalı, seçilen kişi o birimde çalışmalıdır. */
 export async function yanitBirimiDenetle(prisma: PrismaService, yetki: YetkiKodu, birim: string, kisiId?: string | null): Promise<void> {
     const kisiler = await prisma.user.findMany({ where: { ...etkinYetkili(yetki), isDeleted: false, department: birim }, select: { id: true } });
-    if (!kisiler.length) throw new BadRequestException(`${birim} biriminde yanıt verebilecek kullanıcı yok. Önce birimden bir kişiye yanıt yetkisi verilmelidir.`);
+    if (!kisiler.length) throw new BadRequestException(`${birim} biriminde yanıt verebilecek kullanıcı yok. Sistem yöneticisi önce birimden birine yanıt yetkisi versin.`);
     if (kisiId && !kisiler.some(k => k.id === kisiId)) throw new BadRequestException('Seçilen kişi bu birimde değil ya da yanıt verme yetkisi yok.');
 }
 

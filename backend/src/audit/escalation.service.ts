@@ -151,7 +151,7 @@ export class EscalationService {
 
             const icerik = `Eylem Planı Eskalasyon Bildirimi
 
-Aşağıdaki bulguya ait eylem planının termin süresi aşılmıştır:
+Aşağıdaki bulguya ait aksiyonun termini geçti:
 
 Bulgu Kodu: ${bulguKodu}
 Bulgu Başlığı: ${bulguBaslik}
@@ -160,9 +160,9 @@ Gecikme Süresi: ${diffDays} gün
 Eskalasyon Seviyesi: ${level} (${level === 1 ? 'Birim Bildirimi' : level === 2 ? 'Üst Yönetim Bildirimi' : 'Yönetim Kurulu Bildirimi'})
 ${department ? `İlgili Birim: ${department}` : ''}
 
-Lütfen ilgili eylem planının en kısa sürede tamamlanması için gerekli önlemleri alınız.
+Lütfen ilgili eylem planının en kısa sürede tamamlanması için gerekli önlemleri alın.
 
-Bu mesaj sistem tarafından otomatik olarak oluşturulmuştur.`;
+Bu ileti otomatik gönderildi.`;
 
             await this.emailService.sendGeneralEmail(toEmail, konu, icerik);
             this.logger.log(`Eskalasyon e-postası gönderildi: ${toEmail} (Seviye ${level})`);

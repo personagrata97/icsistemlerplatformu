@@ -66,7 +66,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
     const handleRequestRevisionSubmit = async () => {
         if (!revisionModal.workpaper) return;
         if (!revisionModal.note.trim()) {
-            showToast('Lütfen revizyon gerekçesini / açıklamasını yazınız.', 'warning');
+            showToast('Revizyon gerekçesini / açıklamasını yazın.', 'warning');
             return;
         }
         try {
@@ -585,7 +585,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                         rows={4}
                         value={revisionModal.note}
                         onChange={(e: any) => setRevisionModal(prev => ({ ...prev, note: e.target.value }))}
-                        placeholder="Eksik kanıt, yeniden hesaplama veya düzeltilmesi gereken hususları detaylı belirtiniz..."
+                        placeholder="Eksik kanıt, yeniden hesaplama veya düzeltilmesi gereken hususları detaylı belirtin..."
                     />
                 </div>
             </Modal>

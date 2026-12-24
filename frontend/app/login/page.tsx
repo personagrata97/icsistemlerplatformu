@@ -25,7 +25,7 @@ export default function LoginPage() {
 
     // Oturumu kapanan kullanıcı neden giriş ekranında olduğunu görür.
     useEffect(() => {
-        if (new URLSearchParams(window.location.search).has('sure')) showToast('Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.', 'info');
+        if (new URLSearchParams(window.location.search).has('sure')) showToast('Oturumunuzun süresi doldu. Yeniden giriş yapın.', 'info');
     }, [showToast]);
 
     const handleSubmit = async (e: React.FormEvent) => {

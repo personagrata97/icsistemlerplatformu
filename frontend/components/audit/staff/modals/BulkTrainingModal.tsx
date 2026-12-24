@@ -114,7 +114,7 @@ export default function BulkTrainingModal({
                                 value={bulkTrainingForm?.participantIds || bulkTrainingForm?.selectedStaffIds || []}
                                 onChange={(val) => setBulkTrainingForm({ ...bulkTrainingForm, participantIds: val as string[], selectedStaffIds: val as string[] })}
                                 options={(staffList || []).map((member: any) => ({ value: member.id, label: `${member.name || member.displayName || `${member.firstName || ''} ${member.lastName || ''}`} (${member.title || ''})` }))}
-                                placeholder="Personel seçiniz..."
+                                placeholder="Personel seçin..."
                             />
                         </div>
                     </div>

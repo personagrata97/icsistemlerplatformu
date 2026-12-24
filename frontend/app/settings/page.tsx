@@ -446,7 +446,7 @@ function SettingsPageContent() {
                                     value: selectedModules,
                                     onChange: setSelectedModules,
                                     baseOptions: modules,
-                                    placeholder: 'Modül seçiniz...',
+                                    placeholder: 'Modül seçin...',
                                 },
                             ]}
                         />
@@ -462,7 +462,7 @@ function SettingsPageContent() {
                                     value: selectedDepartments,
                                     onChange: setSelectedDepartments,
                                     baseOptions: departments.map(d => ({ value: d, label: d })),
-                                    placeholder: 'Birim seçiniz...',
+                                    placeholder: 'Birim seçin...',
                                 },
                             ]}
                         />
@@ -528,7 +528,7 @@ function SettingsPageContent() {
                                                 )}
                                             </h3>
                                             <p className="text-xs text-gray-500 mt-1">
-                                                {selectedRole.description || 'Bu rol için özel bir açıklama bulunmamaktadır.'}
+                                                {selectedRole.description || 'Bu rol için özel bir açıklama yok.'}
                                             </p>
                                         </div>
                                         {!selectedRole.isSystem && (
@@ -588,7 +588,7 @@ function SettingsPageContent() {
                                 </>
                             ) : (
                                 <div className="flex items-center justify-center h-full text-gray-400 text-sm">
-                                    Soldaki listeden bir rol seçiniz.
+                                    Soldaki listeden bir rol seçin.
                                 </div>
                             )}
                         </div>
@@ -624,7 +624,7 @@ function SettingsPageContent() {
                                         options={roles.map(r => ({ value: r.name, label: r.name }))}
                                         isMulti
                                         className="w-full max-w-sm text-xs"
-                                        placeholder="Rol atayınız..."
+                                        placeholder="Rol atayın..."
                                     />
                                 )
                             },
@@ -719,7 +719,7 @@ function SettingsPageContent() {
                         rowKey="id"
                         loading={loading}
                         emptyTitle="Geri Dönüşüm Kutusu Boş"
-                        emptyDescription="Silinmiş herhangi bir rol kaydı bulunmamaktadır."
+                        emptyDescription="Silinmiş rol yok."
                         emptyIcon={Trash2}
                         hoverable
                         paginated
@@ -771,7 +771,7 @@ function SettingsPageContent() {
                 isLoading={deleting}
                 requireReason={true}
                 reasonLabel="Silme Gerekçesi (Zorunlu)"
-                reasonPlaceholder="Rolün silinme nedenini ve gerekçesini belirtiniz..."
+                reasonPlaceholder="Rolün silinme nedenini ve gerekçesini belirtin..."
                 onReasonChange={setDeleteReason}
             />
 

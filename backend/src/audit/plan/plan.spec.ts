@@ -116,7 +116,7 @@ describe('Plan kaydı', () => {
 
     it('plan yılı dışındaki tarih ve aynı birimin aynı türde tekrarı reddedilir', async () => {
         const { servis } = kur(plan());
-        await expect(servis.satirEkle('p', [{ auditableUnitId: 'b', startDate: '2028-01-05' }], gozetmen)).rejects.toThrow('2027 yılı içinde');
+        await expect(servis.satirEkle('p', [{ auditableUnitId: 'b', startDate: '2028-01-05' }], gozetmen)).rejects.toThrow('2027 yılı dışında');
         await expect(servis.satirEkle('p', [{ auditableUnitId: 'b', startDate: '2027-05-05', endDate: '2027-04-01' }], gozetmen)).rejects.toThrow('Bitiş tarihi');
         await expect(servis.satirEkle('p', [{ auditableUnitId: 'b' }, { auditableUnitId: 'b' }], gozetmen)).rejects.toThrow('planda zaten var');
     });
@@ -148,7 +148,7 @@ describe('Plan kaydı', () => {
     it('denetim yalnızca yürürlükteki planın açılmamış satırına bağlanır', async () => {
         const { servis, prisma } = kur(null, [{ id: 's', auditableUnitId: 'b' }]);
         const secim = { birimId: 'b', tur: 'Şube Denetimi', baslangic: new Date('2027-03-01') };
-        await expect(servis.denetiminSatiri({ ...secim, satirId: 's', birimId: 'x' })).rejects.toThrow('aynı olmalıdır');
+        await expect(servis.denetiminSatiri({ ...secim, satirId: 's', birimId: 'x' })).rejects.toThrow('birimden farklı');
         await expect(servis.denetiminSatiri(secim)).resolves.toMatchObject({ id: 's' });
         prisma.auditPlanItem.findMany.mockResolvedValue([{ id: 's' }, { id: 't' }]);
         await expect(servis.denetiminSatiri(secim)).resolves.toBeNull();

@@ -215,7 +215,7 @@ export class SamplingService {
                 deviationsFound: sapma,
                 testResult: [
                     sapma > 0 ? `${sapma} kayıtta kural aykırılığı var.` : 'İncelenebilen kayıtlarda kural aykırılığı yok.',
-                    eksik > 0 ? `${eksik} kayıtta karar için gereken veri eksik; bu kayıtlar dosya üzerinden incelenmelidir.` : '',
+                    eksik > 0 ? `${eksik} kayıtta karar için gereken veri eksik; bu kayıtları dosyasından inceleyin.` : '',
                 ].filter(Boolean).join(' '),
                 notes: [
                     `Taranan kayıt: ${this.adet(satirlar.length)}; aykırı: ${this.adet(aykirilar.length)}; veri eksik: ${this.adet(eksikler)}.`,

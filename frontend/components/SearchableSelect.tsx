@@ -22,7 +22,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
     options,
     value,
     onChange,
-    placeholder = 'Seçiniz...',
+    placeholder = 'Seçin...',
     label,
     className = ''
 }) => {

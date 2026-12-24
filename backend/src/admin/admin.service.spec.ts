@@ -41,7 +41,7 @@ describe('AdminService', () => {
     it('sistemde rol yönetebilen kimse kalmayacaksa değişiklik reddedilir', async () => {
         const durum = { baskaYonetici: 0 };
         await expect(kur({}, durum).servis.updateRolePermissions('r1', yetki, ben)).rejects.toThrow('kimse kalmıyor');
-        await expect(kur({}, durum).servis.updateUserRoles('k2', ['r1'], ben)).rejects.toThrow('en az bir etkin kullanıcı');
+        await expect(kur({}, durum).servis.updateUserRoles('k2', ['r1'], ben)).rejects.toThrow('kimse kalmıyor');
         await expect(kur({}, { ...durum, rolYonetimi: 1 }).servis.updateUserRoles('k2', ['r1'], ben)).resolves.toBeDefined();
     });
 

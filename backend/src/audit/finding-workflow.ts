@@ -148,7 +148,7 @@ export const BULGU_ISLEMLERI: Record<BulguIslemi, AkisIslemi<BulguBaglami, Bulgu
     },
     TEBLIG_ET: {
         ad: 'Tebliğ Et', kayit: 'Bulgu tebliğ edildi', kaynak: [BULGU.TEBLIGE_HAZIR], yetki: ['AUDIT:EDIT'], gorunum: 'birincil', pencere: 'TEBLIG',
-        engel: b => (b.birimVar ? null : 'Tebliğ için bulgunun sorumlu birimi seçilmiş olmalıdır.'),
+        engel: b => (b.birimVar ? null : 'Tebliğ için önce sorumlu birimi seçin.'),
     },
     TAKIBE_AL: {
         ad: 'Takibe Al', kayit: 'Bulgu takibe alındı', kaynak: [BULGU.TEBLIG_EDILDI, BULGU.BIRIM_YANITLADI, BULGU.REVIZYON], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',

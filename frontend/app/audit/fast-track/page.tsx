@@ -88,7 +88,7 @@ function FastTrackPageContent() {
     // Fetch Details on mount if token is present
     useEffect(() => {
         if (!findingId || !token) {
-            setError('Geçersiz veya eksik parametreler. Lütfen tebliğ e-postasındaki bağlantıyı kullanın.');
+            setError('Geçersiz veya eksik parametreler. Tebliğ e-postasındaki bağlantıyı kullanın.');
             setLoading(false);
             return;
         }
@@ -175,7 +175,7 @@ function FastTrackPageContent() {
             });
 
             if (!res.ok) {
-                throw new Error('Kurumsal Dizin (SSO) kimlik doğrulaması başarısız. Lütfen bilgilerinizi kontrol edin.');
+                throw new Error('Kurumsal Dizin (SSO) kimlik doğrulaması başarısız. Bilgilerinizi kontrol edin.');
             }
 
             const profile = await res.json();
@@ -245,7 +245,7 @@ function FastTrackPageContent() {
             <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center text-slate-900 p-6">
                 <LoadingSpinner size="lg" className="mb-4" />
                 <p className="text-sm font-semibold tracking-wider text-slate-400">EMLAK KATILIM TASARRUF FİNANSMAN AŞ HIZLI MUTABAKAT PORTALI</p>
-                <p className="text-xs text-slate-500 mt-2">Güvenli veriler yükleniyor, lütfen bekleyin...</p>
+                <p className="text-xs text-slate-500 mt-2">Güvenli veriler yükleniyor, bekleyin...</p>
             </div>
         );
     }
@@ -258,7 +258,7 @@ function FastTrackPageContent() {
                     <h2 className="text-xl font-bold text-slate-900 mb-2">Erişim Engellendi</h2>
                     <p className="text-sm text-slate-400 mb-6">{error}</p>
                     <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-500 text-left">
-                        <strong>Yardım:</strong> Bu portal sadece yetkili yöneticilere gönderilen özel e-posta bağlantıları üzerinden çalışmaktadır. Lütfen bağlantınızı kontrol edin veya Teftiş Kurulu AMS yöneticisi ile irtibata geçin.
+                        <strong>Yardım:</strong> Bu portal sadece yetkili yöneticilere gönderilen özel e-posta bağlantıları üzerinden çalışmaktadır. Bağlantınızı kontrol edin veya Teftiş Kurulu AMS yöneticisi ile irtibata geçin.
                     </div>
                 </div>
             </div>
@@ -430,7 +430,7 @@ function FastTrackPageContent() {
                                         rows={4}
                                         value={rootCause}
                                         onChange={(e) => setRootCause(e.target.value)}
-                                        placeholder="Bulgunun ortaya çıkmasına zemin hazırlayan kök nedeni analiz ederek buraya yazınız..."
+                                        placeholder="Bulgunun ortaya çıkmasına zemin hazırlayan kök nedeni analiz ederek buraya yazın..."
                                         className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:border-[#0A7A4B] transition-all resize-none"
                                     />
                                 </div>
@@ -443,7 +443,7 @@ function FastTrackPageContent() {
                                         rows={4}
                                         value={response}
                                         onChange={(e) => setResponse(e.target.value)}
-                                        placeholder={isAgreed ? "Bulguya ve aksiyon planına ilişkin yönetim görüşünüzü buraya yazınız..." : "Bulguya katılmama gerekçenizi mevzuat, süreç veya fiili durum açıklamaları ile detaylıca giriniz..."}
+                                        placeholder={isAgreed ? "Bulguya ve aksiyon planına ilişkin yönetim görüşünüzü buraya yazın..." : "Bulguya katılmama gerekçenizi mevzuat, süreç veya fiili durum açıklamaları ile detaylıca girin..."}
                                         className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:border-[#0A7A4B] transition-all resize-none"
                                     />
                                 </div>
@@ -591,7 +591,7 @@ function FastTrackPageContent() {
                                 {isSealing ? 'Güvenlik Mührü İmzalanıyor...' : 'Dijital Olarak Mühürle ve Gönder'}
                             </Button>
                             {!isAgreed && !response && (
-                                <p className="text-xs text-amber-500 mt-2">Lütfen bulguya katılmama gerekçenizi doldurunuz.</p>
+                                <p className="text-xs text-amber-500 mt-2">Bulguya katılmama gerekçenizi doldurun.</p>
                             )}
                         </div>
                     </div>

@@ -9,7 +9,7 @@ export class TatilDto {
 
     @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
     @IsString({ message: 'Tatilin adını girin.' })
-    @Length(2, 100, { message: 'Tatilin adı 2 ile 100 karakter arasında olmalıdır.' })
+    @Length(2, 100, { message: 'Tatilin adı 2 ile 100 karakter arasında olabilir.' })
     ad: string;
 
     @IsIn(TATIL_TURLERI, { message: 'Tatil türünü seçin.' })

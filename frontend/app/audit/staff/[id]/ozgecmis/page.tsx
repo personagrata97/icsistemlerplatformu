@@ -108,7 +108,7 @@ function StaffProfilePageContent() {
         } catch (error: any) {
             console.error('Personel profili yükleme hatası:', error);
             const errorMessage = error.message === 'Failed to fetch'
-                ? 'Sunucuya erişilemiyor. Lütfen internet bağlantınızı kontrol ediniz.'
+                ? 'Sunucuya erişilemiyor. İnternet bağlantınızı kontrol edin.'
                 : 'Personel profili yüklenirken bir hata oluştu.';
             setError(errorMessage);
             showToast(errorMessage, 'error');
@@ -174,8 +174,8 @@ function StaffProfilePageContent() {
                             <AlertCircle size={14} />
                             <span>
                                 {isFromProfile
-                                    ? 'Bilgileri düzenlemek için Çalışma Alanım > Özgeçmiş & Güvenlik sekmesini kullanınız.'
-                                    : 'Bilgileri düzenlemek için Personel Listesi üzerinden "Düzenle" butonunu kullanınız.'}
+                                    ? 'Bilgileri düzenlemek için Çalışma Alanım > Özgeçmiş & Güvenlik sekmesini kullanın.'
+                                    : 'Bilgileri düzenlemek için Personel Listesi üzerinden "Düzenle" butonunu kullanın.'}
                             </span>
                         </div>
                         <Button

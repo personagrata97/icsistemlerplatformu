@@ -147,7 +147,7 @@ Bu fazın amacı, modüllerin her birinde ayrı ayrı yazılmış aynı işleri 
 
 - **Öncelik:** YÜKSEK
 - **Yer:** Yeni: `backend/src/common/change-request/`
-- **Sorun:** Parametre, eşik, teşkilat, unvan, iş akışı, rol değişiklikleri tek kişi tarafından yapılıp anında yürürlüğe giriyor (`governance-config.service.ts` yayın varsayılan `true`; `api/risk.controller.ts` `updateLimit`; `admin.service.ts`). Geçerlilik tarihi (ileri tarihte yürürlüğe girme) yok.
+- **Sorun:** Parametre, eşik, teşkilat, ünvan, iş akışı, rol değişiklikleri tek kişi tarafından yapılıp anında yürürlüğe giriyor (`governance-config.service.ts` yayın varsayılan `true`; `api/risk.controller.ts` `updateLimit`; `admin.service.ts`). Geçerlilik tarihi (ileri tarihte yürürlüğe girme) yok.
 - **Yapılacak:**
   1. Genel tablo:
      ```prisma
@@ -227,7 +227,7 @@ Bu fazın amacı, modüllerin her birinde ayrı ayrı yazılmış aynı işleri 
   - Arial, Microsoft'a ait lisanslı bir yazı tipidir; dosyalarının repoda dağıtılması lisans sorunu doğurur.
 - **Yapılacak:**
   1. Resmi belgeler (denetim raporu, kısmi rapor, bilgi notu, bulgu tebliğ yazısı, resmi yazılar, iç kontrol raporu, risk resmi raporları, MASAK raporları, etik sonuç raporu, özgeçmiş) yalnızca backend'de üretilir. Frontend bu belgeler için `apiDownload` çağırır. Frontend'de yalnızca tablo dışa aktarımı (Excel) kalır.
-  2. Backend'de `backend/src/common/documents/` altında tek bir belge motoru: `PdfBuilder` (pdfkit) ve `WordBuilder` (docx). Ortak öğeler tek yerde: kapak, kurum logosu ve tescilli unvanı (Ayarlar'dan), üst bilgi (belge adı, kod), alt bilgi (sayfa `n / toplam`, gizlilik derecesi, üretim tarihi), başlık düzeyleri, tablo stili, imza bloğu. Renkler `common/brand-colors.ts`'den.
+  2. Backend'de `backend/src/common/documents/` altında tek bir belge motoru: `PdfBuilder` (pdfkit) ve `WordBuilder` (docx). Ortak öğeler tek yerde: kapak, kurum logosu ve tescilli ünvanı (Ayarlar'dan), üst bilgi (belge adı, kod), alt bilgi (sayfa `n / toplam`, gizlilik derecesi, üretim tarihi), başlık düzeyleri, tablo stili, imza bloğu. Renkler `common/brand-colors.ts`'den.
   3. Yazı tipi: yazı tipi dosya yolu `PDF_FONT_REGULAR_PATH` ve `PDF_FONT_BOLD_PATH` ortam değişkenlerinden okunur. Repoda varsayılan olarak açık lisanslı **Noto Sans** (SIL Open Font License) `backend/assets/fonts/NotoSans-Regular.ttf`, `NotoSans-Bold.ttf` bulunur. Kurum Arial lisansına sahipse IT bu değişkenlerle Arial'i gösterir. Arial dosyaları repodan silinir.
   4. Yazı tipi yüklenemezse belge üretilmez ve kullanıcıya şu hata döner: `Belge yazı tipi yüklenemediği için oluşturulamadı. Lütfen sistem yöneticisine bildirin.` `sanitizePdfText` fonksiyonu silinir.
   5. Frontend'deki PDF/Word üretim dosyaları (madde başında listelenen frontend dosyaları), içerdikleri belge türleri backend'e taşındıktan sonra silinir. Taşıma sırası: (a) denetim raporu, (b) kısmi rapor, (c) bulgu tebliğ yazısı ve resmi yazılar (`audit-official-letters.ts`), (d) iç kontrol raporu, (e) özgeçmiş, (f) diğerleri.
@@ -239,7 +239,7 @@ Bu fazın amacı, modüllerin her birinde ayrı ayrı yazılmış aynı işleri 
 
 - **Öncelik:** ORTA
 - **Yer:** `frontend/lib/export-utils.ts` ve sayfalardaki "Dışa Aktar" butonları
-- **Yapılacak:** Tek fonksiyon: `exportTableToExcel({ dosyaAdi, sayfaAdi, sutunlar: [{ baslik, alan, tur: 'metin'|'sayi'|'para'|'yuzde'|'tarih'|'durum' }], satirlar })`. Kurallar: başlık satırı kalın ve dondurulmuş; `para` hücreleri `#.##0,00 "TL"`, `yuzde` `%0,0`, `tarih` `gg.aa.yyyy` hücre biçiminde gerçek sayı/tarih olarak yazılır (metin değil); `durum` sözlükten Türkçe ada çevrilir; dosya adı `<Sayfa adı>_<GG.AA.YYYY>.xlsx`; ilk satırın üstüne kurum unvanı, rapor adı ve üretim tarihi/kullanıcı bilgisi yazılır. Tüm "Dışa Aktar" butonları bu fonksiyonu kullanır.
+- **Yapılacak:** Tek fonksiyon: `exportTableToExcel({ dosyaAdi, sayfaAdi, sutunlar: [{ baslik, alan, tur: 'metin'|'sayi'|'para'|'yuzde'|'tarih'|'durum' }], satirlar })`. Kurallar: başlık satırı kalın ve dondurulmuş; `para` hücreleri `#.##0,00 "TL"`, `yuzde` `%0,0`, `tarih` `gg.aa.yyyy` hücre biçiminde gerçek sayı/tarih olarak yazılır (metin değil); `durum` sözlükten Türkçe ada çevrilir; dosya adı `<Sayfa adı>_<GG.AA.YYYY>.xlsx`; ilk satırın üstüne kurum ünvanı, rapor adı ve üretim tarihi/kullanıcı bilgisi yazılır. Tüm "Dışa Aktar" butonları bu fonksiyonu kullanır.
 - **Kabul ölçütü:** Dışa aktarılan dosya Excel'de açıldığında tutar sütunu toplanabilir (sayı biçiminde), tarihler sıralanabilir.
 - **Bağımlılık:** G-22 (exceljs)
 

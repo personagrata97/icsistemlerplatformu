@@ -67,7 +67,7 @@ export class AuditWorkflowService {
         DENETIM_AKISI.denetle('SURE_UZAT', baglam, user, getActiveGovernanceConfig().workflow, data.gerekce, 'Denetimin');
         if (!denetim.plannedEndDate) throw new BadRequestException('Denetimin planlanan bitiş tarihi yok.');
         const yeni = new Date(data.yeniBitis);
-        if (yeni <= denetim.plannedEndDate) throw new BadRequestException('Yeni bitiş tarihi şu anki bitiş tarihinden sonra olmalıdır.');
+        if (yeni <= denetim.plannedEndDate) throw new BadRequestException('Yeni bitiş tarihi şu anki bitiş tarihinden sonra olmalı.');
         const talep = await this.prisma.auditExtensionRequest.create({
             data: { auditId: id, currentEndDate: denetim.plannedEndDate, requestedEndDate: yeni, reason: data.gerekce.trim(), requestedById: user.id },
         });
