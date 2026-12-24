@@ -2,6 +2,7 @@ import { Injectable, ForbiddenException, BadRequestException, ConflictException,
 import { KanitBilgisiDto } from '../common/kanit/kanit.dto';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { NumaraService } from '../common/numara/numara.service';
 import { AuditRiskService } from './audit-risk.service';
 import { EmailService } from '../email/email.service';
 import * as fs from 'fs';
@@ -62,6 +63,7 @@ export class FindingService {
         private emailService: EmailService,
         private workflow: FindingWorkflowService,
         private kanitServisi: KanitService,
+        private numaralar: NumaraService,
     ) { }
 
     /** Virgülle ayrılmış süzgeçler; `ozet` istenirse sayı kartları ve süzgeç seçenekleri de döner. */
@@ -168,17 +170,6 @@ export class FindingService {
         };
     }
 
-    /** Aynı anda açılan ya da silinen kayıtlarda duran bir bulgunun numarası alınmışsa sıradaki numara denenir. */
-    private async siradakiKodlaOlustur(data: any, onek: string, sira: number) {
-        for (let deneme = 0; ; deneme++) {
-            try {
-                return await this.prisma.finding.create({ data: { ...data, code: `${onek}${String(sira + deneme).padStart(3, '0')}` } });
-            } catch (e: any) {
-                if (e?.code !== 'P2002' || deneme >= 50) throw e;
-            }
-        }
-    }
-
     async createFinding(data: any, user: any) {
         try {
             const audit = await this.prisma.audit.findFirst({
@@ -192,9 +183,7 @@ export class FindingService {
                 throw new BadRequestException('Tamamlanmış, raporlanmış veya iptal edilmiş denetime yeni bulgu eklenemez.');
             }
 
-            const kodOneki = `${audit.AuditableUnit?.code || audit.AuditableUnit?.name?.substring(0, 3).toLocaleUpperCase('tr-TR') || 'AUD'}-${new Date().getFullYear()}-`;
-            const mevcutKodlar = await this.prisma.finding.findMany({ where: { code: { startsWith: kodOneki } }, select: { code: true } });
-            const sonSira = Math.max(0, ...mevcutKodlar.map(b => parseInt(b.code!.slice(kodOneki.length), 10) || 0));
+            const kodOneki = audit.AuditableUnit?.code || audit.AuditableUnit?.name?.replace(/\s/g, '').slice(0, 3).toLocaleUpperCase('tr-TR');
 
             // Bulgu Takip Prosedürü Termin ve Yıl Sonu Validasyonu
             if (data.dueDate) {
@@ -275,7 +264,7 @@ export class FindingService {
                 recurringNote: autoRecurringNote,
             };
 
-            const finding = await this.siradakiKodlaOlustur(findingData, kodOneki, sonSira + 1);
+            const finding = await this.prisma.finding.create({ data: { ...findingData, code: await this.numaralar.sonraki('BULGU', { onek: kodOneki }) } });
 
             await this.auditLogService.createLog({ 
                 user: user.displayName || user.username,

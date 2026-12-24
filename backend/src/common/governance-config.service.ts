@@ -14,7 +14,6 @@ import {
 } from './governance-config.types';
 import { LogCheckService } from './logs/log-check.service';
 import { ORG, syncOrgFromGovernance } from './org-config';
-import { syncReportTypesFromGovernance } from './report-types';
 
 const MONTHS_TR: Record<string, number> = {
     'ocak': 1, 'şubat': 2, 'subat': 2, 'mart': 3, 'nisan': 4,
@@ -23,10 +22,6 @@ const MONTHS_TR: Record<string, number> = {
 };
 
 import { YAZI_TIPLERI, yaziTipi } from './belge/yazi-tipleri';
-
-/** Eski sürümde kaydedilmiş iki rapor adı düzgün Türkçe karşılığıyla okunur. */
-const ESKI_RAPOR_ADLARI: Record<string, string> = { 'Risk Değerlendirme / Matris': 'Risk Değerlendirme Raporu', 'Yıllık Plan İlerleme': 'Denetim Planı Gerçekleşme Raporu' };
-const eskiRaporAdlari = (c: any) => { for (const r of c?.reportTypes ?? []) if (ESKI_RAPOR_ADLARI[r.label]) r.label = ESKI_RAPOR_ADLARI[r.label]; };
 
 @Injectable()
 export class GovernanceConfigService implements OnModuleInit {
@@ -54,32 +49,13 @@ export class GovernanceConfigService implements OnModuleInit {
         if (config.workflow.coolingOffAssignmentYears < 0 || config.workflow.coolingOffConsultingYears < 0) {
             throw new BadRequestException('Bağımsızlık bekleme süreleri negatif olamaz.');
         }
-        const seenPrefixes = new Set<string>();
-        for (const rt of config.reportTypes || []) {
-            if (!rt.key || !rt.label) {
-                throw new BadRequestException('Rapor türü tanımında key ve label zorunludur.');
-            }
-            if (rt.prefix !== null && rt.prefix !== '') {
-                const p = rt.prefix.trim().toLocaleUpperCase('tr-TR');
-                if (p.length !== 3) {
-                    throw new BadRequestException(`Rapor öneki ("${p}") 3 karakter olabilir. Rapora numara verilmeyecekse boş bırakın.`);
-                }
-                if (seenPrefixes.has(p)) {
-                    throw new BadRequestException(`Tekrarlayan rapor öneki tespit edildi: "${p}".`);
-                }
-                seenPrefixes.add(p);
-                rt.prefix = p;
-            } else {
-                rt.prefix = null;
-            }
-        }
+
     }
 
     private applyConfigToRuntime(config: GovernanceConfig): void {
         setActiveGovernanceConfig(config);
         const active = getActiveGovernanceConfig();
         syncOrgFromGovernance(active.identity);
-        syncReportTypesFromGovernance(active.reportTypes);
     }
 
     async reloadActiveConfig(): Promise<GovernanceConfig> {
@@ -91,7 +67,7 @@ export class GovernanceConfigService implements OnModuleInit {
 
             if (activeRow) {
                 const parsed = JSON.parse(activeRow.configJson);
-                eskiRaporAdlari(parsed);
+                delete parsed.reportTypes; // Numara düzeni ayrı tabloda tutulur
                 const merged = deepMergeConfig(DEFAULT_GOVERNANCE_CONFIG, parsed);
                 this.applyConfigToRuntime(merged);
                 return merged;
@@ -463,30 +439,6 @@ export class GovernanceConfigService implements OnModuleInit {
                     proposedValue: fontSize,
                     evidenceSnippet: fontMatch[0].trim(),
                     confidence: 'HIGH',
-                });
-            }
-        }
-
-        // 4. Resmi 3-Harfli Rapor Önekleri (Örn: ŞUB-YYYY-NN veya ŞUB-2026-01)
-        const prefixRegex = /\b([A-ZÇĞİÖŞÜ]{3})-(?:YYYY|20\d{2})-(?:NN|\d{2})\b/g;
-        const foundPrefixes = new Set<string>();
-        let m: RegExpExecArray | null;
-        while ((m = prefixRegex.exec(text)) !== null) {
-            foundPrefixes.add(m[1].toLocaleUpperCase('tr-TR'));
-        }
-        if (foundPrefixes.size > 0) {
-            matchedSections.push(`Rapor Kod Formatı (${Array.from(foundPrefixes).join(', ')})`);
-            const existingPrefixes = new Set(current.reportTypes.map(r => r.prefix).filter(Boolean));
-            const newPrefixes = Array.from(foundPrefixes).filter(p => !existingPrefixes.has(p));
-            if (newPrefixes.length > 0) {
-                diffs.push({
-                    path: 'reportTypes.newPrefixes',
-                    section: 'Rapor Numaralandırma Standardı',
-                    label: 'Dokümanda Yeni 3-Harfli Rapor Öneği Tespit Edildi',
-                    currentValue: Array.from(existingPrefixes),
-                    proposedValue: newPrefixes,
-                    evidenceSnippet: `Dokümanda geçen yeni kodlar: ${newPrefixes.join(', ')}`,
-                    confidence: 'MEDIUM',
                 });
             }
         }

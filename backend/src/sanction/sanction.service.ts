@@ -1,3 +1,4 @@
+import { NumaraService } from '../common/numara/numara.service';
 import { Prisma } from '@prisma/client';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
@@ -27,6 +28,7 @@ export class SanctionService {
         private prisma: PrismaService,
         private notificationService: NotificationService,
         private auditLogService: AuditLogService,
+        private numaralar: NumaraService,
     ) {}
 
     async yenidenIncele(matchId: string, reason: string, username: string = 'Sistem') {
@@ -302,11 +304,7 @@ export class SanctionService {
         const listeAd = match.entity?.list?.ad || 'Yaptırım Listesi';
 
         // 2. Hat İç Kontrol ve Uyum Müdürlüğü kapsamında kontrol eksikliği kaydı oluştur
-        const currentYear = new Date().getFullYear();
-        const sequenceCount = await this.prisma.controlDeficiency.count({
-            where: { code: { startsWith: `UYM-${currentYear}-` } }
-        });
-        const code = `UYM-${currentYear}-${String(sequenceCount + 1).padStart(3, '0')}`;
+        const code = await this.numaralar.sonraki('KONTROL_EKSIKLIGI');
 
         // İlgili bir uyum kontrolü bul veya temel MASAK uyum kontrolünü kullan
         let control = await this.prisma.controlItem.findFirst({

@@ -2385,6 +2385,26 @@ model OrgUnit {
   @@map("org_unit")
 }
 
+/// Kayıt numaralarının kısaltması ve biçimi; satırı olmayan tür varsayılan düzenle numaralanır.
+model NumaraDuzeni {
+  anahtar String @id
+  onek    String
+  bicim   String
+  hane    Int
+
+  @@map("numara_duzeni")
+}
+
+/// Türün o yıl verilen son sırası; silinen kaydın numarası yeniden verilmez.
+model NumaraSayaci {
+  anahtar String
+  yil     Int
+  son     Int    @default(0)
+
+  @@id([anahtar, yil])
+  @@map("numara_sayaci")
+}
+
 /// Görülen kendi kutlaması ya da arkadaşa iletilen tebrik; ikisi de bir kez olur.
 model KutlamaKaydi {
   userId    String   @map("user_id")

@@ -17,6 +17,3 @@ export function takipKoduUret(): string {
  */
 export const takipKoduOzeti = (kod: string | null | undefined): string =>
     anahtarliOzet('etik-takip-kodu', String(kod ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase());
-
-/** Kurum içinde bildirimi anmak için kullanılan numara. */
-export const kayitNo = (yil: number, sira: number) => `ETK-${yil}-${String(sira).padStart(4, '0')}`;

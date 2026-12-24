@@ -12,12 +12,14 @@ import { JobProgressService } from './job-progress.service';
 import { JobProgressController } from './job-progress.controller';
 import { KanitController } from './kanit/kanit.controller';
 import { KanitService } from './kanit/kanit.service';
+import { NumaraController } from './numara/numara.controller';
+import { NumaraService } from './numara/numara.service';
 import { TakvimController } from './takvim/takvim.controller';
 import { TakvimService } from './takvim/takvim.service';
 
 @Global()
 @Module({
-    controllers: [LogsController, SecureFileController, GovernanceController, JobProgressController, KanitController, TakvimController],
+    controllers: [LogsController, SecureFileController, GovernanceController, JobProgressController, KanitController, TakvimController, NumaraController],
     providers: [
         PrismaService,
         AuditLogService,
@@ -26,11 +28,12 @@ import { TakvimService } from './takvim/takvim.service';
         JobProgressService,
         KanitService,
         TakvimService,
+        NumaraService,
         {
             provide: APP_INTERCEPTOR,
             useClass: AccessLogInterceptor,
         },
     ],
-    exports: [PrismaService, AuditLogService, GovernanceConfigService, JobProgressService, KanitService],
+    exports: [PrismaService, AuditLogService, GovernanceConfigService, JobProgressService, KanitService, NumaraService],
 })
 export class CommonModule { }

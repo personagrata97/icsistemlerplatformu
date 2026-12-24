@@ -14,7 +14,8 @@ import { PlanService } from './plan/plan.service';
 import { AuditWorkflowService } from './audit-workflow.service';
 import { calisabilir, DenetimBaglami, icerikDegisebilir, planDegisebilir, planlayabilir } from './denetim-akisi';
 import { EKIBIYLE, EKIP_ROLU, ekipGorunumu } from './denetim-ekibi';
-import { DENETIM_TURLERI, DENETIM_TURU_ONEKI } from './denetim-turleri';
+import { NumaraService } from '../common/numara/numara.service';
+import { DENETIM_TURLERI } from './denetim-turleri';
 import type { CreateAuditDto, UpdateAuditDto } from './dto/audit.dto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -39,6 +40,7 @@ export class AuditService {
         private ekipServisi: AuditTeamService,
         private denetimAkisi: AuditWorkflowService,
         private planServisi: PlanService,
+        private numaralar: NumaraService,
     ) { }
 
     private async getAuditTeamUserIds(auditId: string): Promise<string[]> {
@@ -150,22 +152,6 @@ export class AuditService {
                 code: 'PARALEL_DENETIM', message: `Bu birimde sonuçlanmamış bir denetim var: ${suren.auditCode || suren.title} (${suren.status}).`,
             });
         }
-    }
-
-    /** Merkezi denetim kodu üretici: Denetim türüne göre kurumsal ön-ek (SÜR-2026-01, ŞUB-2026-01 vb.) */
-    private async generateAuditCode(auditType?: string): Promise<string> {
-        const year = new Date().getFullYear();
-        const typePrefix = DENETIM_TURU_ONEKI[auditType ?? ''] ?? 'DEN';
-        const prefix = `${typePrefix}-${year}-`;
-        const existing = await this.prisma.audit.findMany({
-            where: { auditCode: { startsWith: prefix } },
-            select: { auditCode: true },
-        });
-        const maxSeq = (existing || []).reduce((max: number, a: any) => {
-            const n = parseInt(String(a?.auditCode || '').slice(prefix.length), 10);
-            return Number.isFinite(n) && n > max ? n : max;
-        }, 0);
-        return `${prefix}${String(maxSeq + 1).padStart(2, '0')}`;
     }
 
     async createAudit(data: CreateAuditDto, user: any) {
@@ -326,7 +312,7 @@ export class AuditService {
 
     private async denetimNumarasi(istenen: string | undefined, tur: string, haricId?: string) {
         const kod = istenen?.trim().toLocaleUpperCase('tr-TR');
-        if (!kod) return this.generateAuditCode(tur);
+        if (!kod) return this.numaralar.sonraki(`DENETIM:${tur}`);
         const var_ = await this.prisma.audit.findFirst({ where: { auditCode: kod, ...(haricId ? { id: { not: haricId } } : {}) }, select: { id: true } });
         if (var_) throw new ConflictException('Bu numarayla kayıtlı başka bir denetim var.');
         return kod;

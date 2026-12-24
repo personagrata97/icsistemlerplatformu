@@ -22,6 +22,7 @@ import TableActions from '@/components/ui/TableActions';
 import { useAuth } from '@/context/AuthContext';
 import useListe from '@/hooks/useListe';
 import { belgeIndir, type BelgeBicimi } from '@/lib/belgeler';
+import { cagir } from '@/lib/cagir';
 import { API_BASE_URL } from '@/lib/config';
 import { getUserErrorMessage, parseApiError } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
@@ -47,11 +48,6 @@ const bosForm = () => {
     const bas = new Date(b.getFullYear(), ceyrek * 3 - 3, 1), son = new Date(b.getFullYear(), ceyrek * 3, 0);
     return { ad: `${bas.getFullYear()} Yılı ${Math.floor(bas.getMonth() / 3) + 1}. Çeyrek İç Kontrol Raporu`, bas: gun(bas), son: gun(son), ozet: '' };
 };
-
-async function gonder(yol: string, method: string, govde?: unknown) {
-    const yanit = await istek(`${API_BASE_URL}/documents${yol}`, { method, ...(govde ? { body: JSON.stringify(govde) } : {}) });
-    if (!yanit.ok) throw await parseApiError(yanit, 'İşlem tamamlanamadı.');
-}
 
 export default function KontrolRaporlari() {
     const { showToast } = useToast();
@@ -93,11 +89,7 @@ export default function KontrolRaporlari() {
         }
     };
     const kaydet = () => yap(async () => {
-        const yil = form!.son.slice(0, 4);
-        const sira = Math.max(0, ...raporlar.map(r => Number(r.no.match(new RegExp(`^İKR-${yil}-(\\d+)$`))?.[1] ?? 0))) + 1;
-        const no = `İKR-${yil}-${String(sira).padStart(3, '0')}`;
-        const content = JSON.stringify({ code: no, bas: form!.bas, son: form!.son, ozet: form!.ozet.trim(), durum: 'TASLAK' });
-        await gonder('', 'POST', { title: form!.ad.trim(), category: 'IC_KONTROL_RAPOR', fileName: `${no}.json`, fileSize: content.length, mimeType: 'application/json', content, uploadedBy: user?.displayName || user?.username });
+        await cagir('control/belgeler/rapor', 'Rapor oluşturulamadı.', 'POST', { ...form!, ad: form!.ad.trim(), ozet: form!.ozet.trim() });
     }, 'Rapor oluşturuldu.', 'Rapor oluşturulamadı.');
     const sun = (r: Rapor) => yap(async () => { await imzaApi.kontrolRaporunuKomiteyeGonder(r.id); }, 'Rapor komiteye sunuldu olarak işaretlendi.', 'Rapor güncellenemedi.');
     const indir = (r: Rapor, bicim: BelgeBicimi) => belgeIndir.kontrolRaporu(r.id, bicim).catch(e => showToast(getUserErrorMessage(e, 'Rapor indirilemedi.'), 'error'));
@@ -180,7 +172,7 @@ export default function KontrolRaporlari() {
             )}
 
             <ConfirmModal
-                isOpen={!!silinecek} onClose={() => setSilinecek(null)} onConfirm={() => silinecek && yap(() => gonder(`/${silinecek.id}`, 'DELETE'), 'Rapor silindi.', 'Rapor silinemedi.')}
+                isOpen={!!silinecek} onClose={() => setSilinecek(null)} onConfirm={() => silinecek && yap(() => cagir(`documents/${silinecek.id}`, 'Rapor silinemedi.', 'DELETE').then(() => undefined), 'Rapor silindi.', 'Rapor silinemedi.')}
                 title="Raporu Sil" message={`"${silinecek?.ad ?? ''}" silinecek. Bu işlem geri alınamaz.`} confirmText="Sil" variant="danger"
             />
         </div>

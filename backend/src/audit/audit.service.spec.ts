@@ -1,3 +1,4 @@
+import { NumaraService } from '../common/numara/numara.service';
 import { ROL } from '../auth/permission-catalog';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -68,6 +69,7 @@ describe('AuditService Core Logic & Controls', () => {
             providers: [
                 AuditService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('NO-2026-001') } },
                 { provide: AuditLogService, useValue: mockAuditLog },
                 { provide: AuditRiskService, useValue: mockAuditRisk },
                 { provide: FindingService, useValue: mockFinding },

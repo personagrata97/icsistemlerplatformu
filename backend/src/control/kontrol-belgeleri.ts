@@ -1,12 +1,13 @@
-import { ConflictException, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, Post, Query, Request, Res } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, Post, Query, Request, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
-import { Secenek } from '../common/alanlar';
+import { Metin, Secenek, Tarih, UZUN_METIN } from '../common/alanlar';
 import { belgeKur, durumRengi, riskRengi, type Kolon, type Renk } from '../common/belge/belge';
 import { belgeKaydet } from '../common/belge/belge-kaydi';
 import { belgeyiGonder } from '../common/belge/gonder';
 import { wordKur, type BelgeYazici } from '../common/belge/word';
 import { AuditLogService } from '../common/logs/audit-log.service';
+import { NumaraService } from '../common/numara/numara.service';
 import { PrismaService } from '../common/prisma.service';
 import { yetkiliMi } from '../auth/permission.util';
 import { IMZA, ImzaService, type ImzaciTanimi } from '../imza/imza.service';
@@ -17,6 +18,13 @@ import { DocumentsService } from '../documents/documents.service';
 type Bicim = 'pdf' | 'docx';
 export class KontrolBelgesiDto {
     @Secenek('Dosya biçimi', ['pdf', 'docx']) bicim?: Bicim;
+}
+
+export class KontrolRaporuDto {
+    @Metin('Raporun adı', { zorunlu: true, enFazla: 200 }) ad: string;
+    @Tarih('Dönemin başlangıcı', { zorunlu: true }) bas: string;
+    @Tarih('Dönemin bitişi', { zorunlu: true }) son: string;
+    @Metin('Yönetici özeti', { enFazla: UZUN_METIN }) ozet?: string;
 }
 
 const SUNULDU = 'KURULA SUNULDU';
@@ -30,7 +38,15 @@ const kapali = (d: { status: string }) => ['Kapalı', 'Kapatıldı', 'İptal'].i
 /** İç kontrol raporları; sayılar ve listeler raporun alındığı andaki kayıtlardan yazılır. */
 @Injectable()
 export class KontrolBelgeleriService {
-    constructor(private readonly prisma: PrismaService, private readonly kayitlar: AuditLogService, private readonly dokumanlar: DocumentsService, private readonly imzalar: ImzaService) { }
+    constructor(private readonly prisma: PrismaService, private readonly kayitlar: AuditLogService, private readonly dokumanlar: DocumentsService, private readonly imzalar: ImzaService, private readonly numaralar: NumaraService) { }
+
+    async olustur({ ad, bas, son, ozet }: KontrolRaporuDto, user: any) {
+        if (bas > son) throw new BadRequestException('Dönemin bitişi başlangıcından önce olamaz.');
+        const no = await this.numaralar.sonraki('IC_KONTROL_RAPORU', { yil: Number(son.slice(0, 4)) });
+        const content = JSON.stringify({ code: no, bas: bas.slice(0, 10), son: son.slice(0, 10), ozet: ozet?.trim() ?? '', durum: 'TASLAK' });
+        const { id } = await this.dokumanlar.create({ title: ad.trim(), category: 'IC_KONTROL_RAPOR', fileName: `${no}.json`, fileSize: Buffer.byteLength(content), mimeType: 'application/json', content, uploadedBy: user.displayName }, user);
+        return { id, no };
+    }
 
     /** Ekranda kaydedilmiş rapor: başlığı ve yönetici özeti kullanıcının, kalan bölümler dönemin kayıtlarınındır. */
     async rapor(id: string, bicim: Bicim, user: any) {
@@ -128,6 +144,10 @@ export class KontrolBelgeleriService {
 @Controller('control/belgeler')
 export class KontrolBelgeleriController {
     constructor(private readonly belgeler: KontrolBelgeleriService) { }
+
+    @Post('rapor')
+    @RequirePermissions('DOCUMENT:MANAGE')
+    olustur(@Body() dto: KontrolRaporuDto, @Request() req: any) { return this.belgeler.olustur(dto, req.user); }
 
     @Get('imzalar')
     @RequirePermissions('CONTROL:VIEW')

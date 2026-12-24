@@ -204,7 +204,7 @@ describe('denetim kaydı ve ekibi', () => {
         prisma.$transaction = (is: any) => is(prisma);
         const gunluk = { createLog: jest.fn() } as any;
         ekip = new AuditTeamService(prisma, gunluk, new BagimsizlikService(prisma));
-        servis = new AuditService(prisma, gunluk, {} as any, {} as any, {} as any, ekip, {} as any, { denetiminSatiri: async () => null, satiraBagla: jest.fn() } as any);
+        servis = new AuditService(prisma, gunluk, {} as any, {} as any, {} as any, ekip, {} as any, { denetiminSatiri: async () => null, satiraBagla: jest.fn() } as any, { sonraki: async () => 'ŞUB-2026-01' } as any);
         jest.spyOn(servis, 'getAudit').mockResolvedValue({} as any);
     });
 

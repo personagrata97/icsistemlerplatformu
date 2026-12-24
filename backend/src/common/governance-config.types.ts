@@ -22,14 +22,6 @@ export interface GovernanceIdentityConfig {
     celebrationsEnabled: boolean;
 }
 
-export interface ReportTypeRule {
-    key: string;
-    prefix: string | null;
-    label: string;
-    shortLabel: string;
-    numberFormat: string; // Örn: "{PREFIX}-{YEAR}-{SEQ:2}"
-}
-
 export interface GovernanceWorkflowConfig {
     coolingOffAssignmentYears: number;     // Eski görev yaptığı birimde denetim yasağı (yıl)
     coolingOffConsultingYears: number;     // Danışmanlık yaptığı birimde güvence denetimi yasağı (yıl)
@@ -69,7 +61,6 @@ export interface GovernanceSamplingAndRiskConfig {
 export interface GovernanceConfig {
     schemaVersion: number;
     identity: GovernanceIdentityConfig;
-    reportTypes: ReportTypeRule[];
     workflow: GovernanceWorkflowConfig;
     findingPolicy: GovernanceFindingPolicyConfig;
     samplingAndRisk: GovernanceSamplingAndRiskConfig;
@@ -98,23 +89,6 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         logoFilePath: '/uploads/assets/logo.png',
         celebrationsEnabled: true,
     },
-    reportTypes: [
-        { key: 'SUBE_DENETIM', prefix: 'ŞUB', label: 'Şube Denetim Raporu', shortLabel: 'Şube Denetimi', numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}' },
-        { key: 'SUREC_DENETIM', prefix: 'SÜR', label: 'Süreç Denetim Raporu', shortLabel: 'Süreç Denetimi', numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}' },
-        { key: 'BILGI_SISTEMLERI', prefix: 'BİS', label: 'Bilgi Sistemleri Denetim Raporu', shortLabel: 'Bilgi Sistemleri', numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}' },
-        { key: 'INCELEME', prefix: 'İNC', label: 'İnceleme Raporu', shortLabel: 'İnceleme', numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}' },
-        { key: 'SORUSTURMA', prefix: 'SOR', label: 'Soruşturma Raporu', shortLabel: 'Soruşturma', numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}' },
-        { key: 'IZLEME', prefix: 'İZL', label: 'İzleme Raporu', shortLabel: 'İzleme', numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}' },
-        { key: 'DANISMANLIK', prefix: 'DAN', label: 'Danışmanlık Raporu', shortLabel: 'Danışmanlık', numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}' },
-        { key: 'BILGI_NOTU', prefix: 'BLG', label: 'Bilgi Notu', shortLabel: 'Bilgi Notu', numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}' },
-        { key: 'FAALIYET', prefix: null, label: 'Teftiş Kurulu Faaliyet Raporu', shortLabel: 'Faaliyet Raporu', numberFormat: '' },
-        { key: 'DENETIM_KOMITESI', prefix: null, label: 'Denetim Komitesi Sunumu', shortLabel: 'DK Sunumu', numberFormat: '' },
-        { key: 'YONETIM_KURULU', prefix: null, label: 'Yönetim Kurulu Raporu', shortLabel: 'YK Raporu', numberFormat: '' },
-        { key: 'BULGU_OZETI', prefix: null, label: 'Bulgu Özeti Raporu', shortLabel: 'Bulgu Özeti', numberFormat: '' },
-        { key: 'BULGU_YASLANDIRMA', prefix: null, label: 'Bulgu Yaşlandırma Raporu', shortLabel: 'Yaşlandırma', numberFormat: '' },
-        { key: 'RISK_DEGERLENDIRME', prefix: null, label: 'Risk Değerlendirme Raporu', shortLabel: 'Risk Değerlendirme', numberFormat: '' },
-        { key: 'PLAN_ILERLEME', prefix: null, label: 'Denetim Planı Gerçekleşme Raporu', shortLabel: 'Plan Gerçekleşme', numberFormat: '' },
-    ],
     workflow: {
         coolingOffAssignmentYears: 2,
         coolingOffConsultingYears: 1,

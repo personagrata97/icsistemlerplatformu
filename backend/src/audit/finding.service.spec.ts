@@ -1,3 +1,4 @@
+import { NumaraService } from '../common/numara/numara.service';
 import { ROL } from '../auth/permission-catalog';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -16,7 +17,7 @@ jest.mock('bcrypt', () => ({
 }));
 
 describe('FindingService', () => {
-    let service: FindingService;
+    let service: FindingService, module: TestingModule;
 
     const mockPrisma = {
         finding: {
@@ -63,10 +64,11 @@ describe('FindingService', () => {
     };
 
     beforeEach(async () => {
-        const module: TestingModule = await Test.createTestingModule({
+        module = await Test.createTestingModule({
             providers: [
                 FindingService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('NO-2026-001') } },
                 { provide: AuditLogService, useValue: mockAuditLog },
                 { provide: AuditRiskService, useValue: mockAuditRisk },
                 { provide: EmailService, useValue: mockEmail },
@@ -105,14 +107,15 @@ describe('FindingService', () => {
                 .rejects.toThrow('yeni bulgu eklenemez');
         });
 
-        it('numara alınmışsa sıradaki numarayı verir', async () => {
+        it('bulgu numarası denetlenen birimin koduyla istenir', async () => {
             mockPrisma.audit.findFirst.mockResolvedValue({ id: 'a1', status: 'Devam Ediyor', AuditableUnit: { code: 'BNK' } });
-            const yil = new Date().getFullYear();
-            mockPrisma.finding.findMany.mockResolvedValue([{ code: `BNK-${yil}-004` }]);
-            mockPrisma.finding.create.mockReset();
-            mockPrisma.finding.create.mockRejectedValueOnce({ code: 'P2002' }).mockResolvedValueOnce({ id: 'f1', title: 'T' });
+            mockPrisma.finding.findMany.mockResolvedValue([]);
+            mockPrisma.finding.create.mockResolvedValue({ id: 'f1', title: 'T' });
+            const sonraki = module.get<any>(NumaraService).sonraki as jest.Mock;
+            sonraki.mockResolvedValue('BNK-2026-005');
             await service.createFinding({ auditId: 'a1', title: 'T' }, mockUser);
-            expect(mockPrisma.finding.create.mock.calls.map(([a]: any) => a.data.code)).toEqual([`BNK-${yil}-005`, `BNK-${yil}-006`]);
+            expect(sonraki).toHaveBeenCalledWith('BULGU', { onek: 'BNK' });
+            expect(mockPrisma.finding.create.mock.calls.at(-1)[0].data.code).toBe('BNK-2026-005');
         });
 
         it('görevli olunmayan denetime bulgu açılamaz', async () => {

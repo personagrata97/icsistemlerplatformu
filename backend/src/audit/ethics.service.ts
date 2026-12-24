@@ -1,3 +1,4 @@
+import { NumaraService } from '../common/numara/numara.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException, InternalServerErrorException, OnModuleInit } from '@nestjs/common';
 import { ZamanlanmisGorev } from '../common/request-context';
@@ -8,7 +9,7 @@ import { EmailService } from '../email/email.service';
 import { NotificationService } from '../common/notification/notification.service';
 import { Prisma } from '@prisma/client';
 import { sifrele, sifreCoz, sifreliMi, SIFRE_COZULEMEDI } from '../common/field-crypto';
-import { kayitNo, TAKIP_KODU_BICIMI, takipKoduOzeti, takipKoduUret } from './ethics-code.util';
+import { TAKIP_KODU_BICIMI, takipKoduOzeti, takipKoduUret } from './ethics-code.util';
 import { ElleEtikBildirimDto, EtikBildirimDto } from './dto/ethics.dto';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { yetkiliMi } from '../auth/permission.util';
@@ -27,6 +28,7 @@ export class EthicsService implements OnModuleInit {
         private emailService: EmailService,
         private notificationService: NotificationService,
         private auditLogService: AuditLogService,
+        private numaralar: NumaraService,
     ) { }
 
     // SLA days based on priority
@@ -63,7 +65,7 @@ export class EthicsService implements OnModuleInit {
             await this.prisma.ethicsReport.update({
                 where: { id: r.id },
                 data: {
-                    recordNo: await this.siradakiKayitNo(r.created_at.getFullYear()),
+                    recordNo: await this.numaralar.sonraki('ETIK_BILDIRIM', { yil: r.created_at.getFullYear() }),
                     trackingCode: TAKIP_KODU_BICIMI.test(r.trackingCode) ? takipKoduOzeti(r.trackingCode) : r.trackingCode,
                     ...Object.fromEntries(SIFRELI_ALANLAR.map(alan => [alan, sifrele(sifreCoz(r[alan]))])),
                 },
@@ -76,13 +78,6 @@ export class EthicsService implements OnModuleInit {
             }
         }
         if (eskiler.length) this.logger.log(`${eskiler.length} eski etik bildirim yeni kayıt düzenine geçirildi.`);
-    }
-
-    private async siradakiKayitNo(yil: number): Promise<string> {
-        const son = await this.prisma.ethicsReport.findFirst({
-            where: { recordNo: { startsWith: `ETK-${yil}-` } }, orderBy: { recordNo: 'desc' }, select: { recordNo: true },
-        });
-        return kayitNo(yil, Number(son?.recordNo?.split('-')[2] ?? 0) + 1);
     }
 
     /** Kurum içine dönen bildirim: şifreli alanlar açılır, takip kodunun özeti ve e-posta kimliği çıkarılır. */
@@ -107,7 +102,7 @@ export class EthicsService implements OnModuleInit {
                         status: 'Yeni',
                         slaDeadline,
                         trackingCode: takipKoduOzeti(trackingCode),
-                        recordNo: await this.siradakiKayitNo(new Date().getFullYear()),
+                        recordNo: await this.numaralar.sonraki('ETIK_BILDIRIM'),
                     } as Prisma.EthicsReportUncheckedCreateInput,
                 });
                 // Kodun kendisi yalnızca bu dönüşte vardır; bildirim sahibine iletilir, saklanmaz.

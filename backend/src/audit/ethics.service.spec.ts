@@ -1,3 +1,4 @@
+import { NumaraService } from '../common/numara/numara.service';
 import { sifrele, sifreCoz } from '../common/field-crypto';
 import { TAKIP_KODU_BICIMI, takipKoduOzeti } from './ethics-code.util';
 import { ROL } from '../auth/permission-catalog';
@@ -44,6 +45,7 @@ describe('EthicsService Security & Encryption', () => {
             providers: [
                 EthicsService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('ETK-2026-0008') } },
                 { provide: AuditLogService, useValue: { getHistory: jest.fn().mockResolvedValue([]) } },
                 { provide: EmailService, useValue: mockEmail },
                 { provide: NotificationService, useValue: mockNotification },
@@ -67,7 +69,6 @@ describe('EthicsService Security & Encryption', () => {
 
     const bildirim = { type: 'Yolsuzluk', name: 'Ali Can', email: 'ali@test.com', description: 'İlişkili taraf işlemi', priority: 'Yüksek' };
     beforeEach(() => {
-        mockPrisma.ethicsReport.findFirst.mockResolvedValue({ recordNo: 'ETK-' + new Date().getFullYear() + '-0007' });
         mockPrisma.ethicsReport.create.mockImplementation(async ({ data }: any) => ({ id: 'e1', ...data }));
     });
 
@@ -77,7 +78,7 @@ describe('EthicsService Security & Encryption', () => {
         expect(sonuc.trackingCode).toMatch(TAKIP_KODU_BICIMI);
         expect(JSON.stringify(yazilan)).not.toMatch(new RegExp(`${sonuc.trackingCode}|Ali Can|ali@test|İlişkili`));
         expect(yazilan.trackingCode).toBe(takipKoduOzeti(` ${sonuc.trackingCode.toLowerCase().replace(/-/g, '')} `));
-        expect(sonuc.recordNo).toBe(`ETK-${new Date().getFullYear()}-0008`);
+        expect(sonuc.recordNo).toBe('ETK-2026-0008');
         expect(sifreCoz(yazilan.description)).toBe('İlişkili taraf işlemi');
         expect(mockEmail.sendReceiptConfirmation).toHaveBeenCalledWith('ali@test.com', sonuc.trackingCode);
     });

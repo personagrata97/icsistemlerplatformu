@@ -1,3 +1,4 @@
+import { NumaraService } from '../common/numara/numara.service';
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
@@ -24,6 +25,7 @@ export class ControlService {
         private prisma: PrismaService,
         private auditLogService: AuditLogService,
         private notificationService: NotificationService,
+        private numaralar: NumaraService,
     ) {}
 
     // ─── KONTROL ENVANTERİ ──────────────────────────────────────────────
@@ -114,8 +116,7 @@ export class ControlService {
     }
 
     async createControlItem(data: any, userId: string) {
-        const count = await this.prisma.controlItem.count();
-        const code = data.code || `KNT-2026-${String(count + 1).padStart(3, '0')}`;
+        const code = data.code?.trim() || await this.numaralar.sonraki('KONTROL');
 
         const item = await this.prisma.controlItem.create({
             data: {
@@ -208,8 +209,7 @@ export class ControlService {
         let autoDeficiency = null;
         // KURAL (ADIM 4): Kontrol testi sonucu ETKIN_DEGIL veya KISMEN_ETKIN ise OTOMATİK EKSİKLİK KAYDI OLUŞTUR
         if (data.result === 'ETKIN_DEGIL' || data.result === 'KISMEN_ETKIN') {
-            const defCount = await this.prisma.controlDeficiency.count();
-            const defCode = `EKS-2026-${String(defCount + 1).padStart(3, '0')}`;
+            const defCode = await this.numaralar.sonraki('KONTROL_EKSIKLIGI');
 
             autoDeficiency = await this.prisma.controlDeficiency.create({
                 data: {

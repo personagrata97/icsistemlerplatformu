@@ -1,5 +1,5 @@
 import {
-    Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Bell, BookOpen, Briefcase, Building2,
+    Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Bell, BookOpen, Briefcase, Building2, Hash,
     Calendar, CalendarDays, CheckSquare, ClipboardCheck, Clock, FileBarChart, FileCheck, FileSearch,
     FileSignature, FileText, Globe, History, Inbox, Landmark, Layers, LayoutDashboard, Lightbulb,
     ListChecks, Network, ScanLine, Search, Send, Settings, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
@@ -246,6 +246,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                     { href: '/settings/organization', ad: 'Organizasyon Yapısı', simge: Network, aciklama: 'Kurumun müdürlük, birim, servis ve şubeleri', yetki: ['ADMIN:ORG_MANAGE'] },
                     { href: '/settings/titles', ad: 'Kadro ve Ünvanlar', simge: Briefcase, aciklama: 'Modüllerin ünvan listesi ve sırası', yetki: ['ADMIN:ORG_MANAGE'] },
                     { href: '/settings/governance', ad: 'Kurum Parametreleri', simge: Building2, aciklama: 'Kurum bilgileri, onay kuralları ve bulgu süreleri', yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_EDIT', 'AUDIT:GOVERNANCE_PUBLISH'] },
+                    { href: '/settings/numbering', ad: 'Kayıt Numaraları', simge: Hash, aciklama: 'Denetim, bulgu, kontrol ve bildirim numaralarının düzeni', yetki: ['ADMIN:PARAM_EDIT', 'AUDIT:GOVERNANCE_PUBLISH', 'CONTROL:STAFF_MANAGE', 'ETHICS:ASSIGN'] },
                     { href: '/settings/holidays', ad: 'Resmî Tatiller', simge: CalendarDays, aciklama: 'Süre hesaplarında iş günü sayılmayan günler', yetki: ['ADMIN:PARAM_EDIT'] },
                 ],
             },

@@ -63,6 +63,7 @@ export const ALANLAR = {
     liste: 'Liste',
     listedekiAd: 'Listedeki Ad',
     modul: 'Modül',
+    kisaltma: 'Kısaltma',
     mufettis: 'Sorumlu Müfettiş',
     musteri: 'Müşteri',
     oncelik: 'Öncelik',

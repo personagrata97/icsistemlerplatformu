@@ -253,8 +253,6 @@ function KurumParametreleri() {
     const workflow = config.workflow || {};
     const findingPolicy = config.findingPolicy || {};
     const samplingAndRisk = config.samplingAndRisk || {};
-    const reportTypes = Array.isArray(config.reportTypes) ? config.reportTypes : [];
-    const raporTuruYaz = (key: string, degisen: Record<string, unknown>) => setConfig({ ...config, reportTypes: reportTypes.map((r: any) => (r.key === key ? { ...r, ...degisen } : r)) });
     const solutionCategories: string[] = Array.isArray(findingPolicy.solutionCategories) ? findingPolicy.solutionCategories : [];
 
     const navItems: { id: SubSection; label: string; icon: any }[] = [
@@ -403,30 +401,6 @@ function KurumParametreleri() {
                         </div>
                     </SectionCard>
 
-                    {/* Report Types & Prefixes Table */}
-                    {!yalnizKimlik && <DataTable
-                        title="Rapor Türleri ve Numara Kodları"
-                        description="Rapor numarasının başındaki kod; kodu olmayan türde boş bırakın"
-                        icon={Layers}
-                        rowKey="key"
-                        data={reportTypes}
-                        paginated
-                        itemsPerPage={10}
-                        columns={[
-                            {
-                                key: 'label', header: 'Rapor Adı', align: 'left', sortable: true, grow: true,
-                                render: (rt: any) => <FormInput type="text" maxLength={100} value={rt.label || ''} onChange={e => raporTuruYaz(rt.key, { label: e.target.value })} />,
-                            },
-                            {
-                                key: 'prefix', header: 'Kod', width: '120px', sortable: true,
-                                render: (rt: any) => <div className="mx-auto w-20"><FormInput type="text" maxLength={3} inputClassName="text-center" value={rt.prefix ?? ''} placeholder="Yok" onChange={e => raporTuruYaz(rt.key, { prefix: e.target.value.trim().toLocaleUpperCase('tr-TR') || null })} /></div>,
-                            },
-                            {
-                                key: 'ornek', header: 'Örnek Numara', width: '160px',
-                                render: (rt: any) => (rt.prefix ? <CodeBadge code={`${rt.prefix}-${new Date().getFullYear()}-01`} /> : <span className="text-sm text-slate-400">Numarasız</span>),
-                            },
-                        ]}
-                    />}
                 </div>
             )}
 

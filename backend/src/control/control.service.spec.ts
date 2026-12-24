@@ -1,3 +1,4 @@
+import { NumaraService } from '../common/numara/numara.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ControlService } from './control.service';
 import { PrismaService } from '../common/prisma.service';
@@ -55,6 +56,7 @@ describe('ControlService - Kontrol Testleri, Otomatik Eksiklik & Mutabakat AkÄ±Å
             providers: [
                 ControlService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('EKS-2026-006') } },
                 { provide: AuditLogService, useValue: mockAuditLogService },
                 { provide: NotificationService, useValue: mockNotificationService },
             ],
@@ -81,7 +83,6 @@ describe('ControlService - Kontrol Testleri, Otomatik Eksiklik & Mutabakat AkÄ±Å
                 result: 'ETKIN_DEGIL',
                 deviationCount: 3,
             });
-            mockPrisma.controlDeficiency.count.mockResolvedValue(5);
             mockPrisma.controlDeficiency.create.mockResolvedValue({
                 id: 'def-101',
                 code: 'EKS-2026-006',
@@ -126,7 +127,6 @@ describe('ControlService - Kontrol Testleri, Otomatik Eksiklik & Mutabakat AkÄ±Å
                 controlId: 'ctrl-001',
                 result: 'KISMEN_ETKIN',
             });
-            mockPrisma.controlDeficiency.count.mockResolvedValue(10);
             mockPrisma.controlDeficiency.create.mockResolvedValue({
                 id: 'def-102',
                 code: 'EKS-2026-011',

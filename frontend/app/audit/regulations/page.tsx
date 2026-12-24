@@ -153,19 +153,6 @@ function CompanyDocumentManagementPage() {
                     nextConfig.findingPolicy.unitResponseDeadlineDays = Number(diff.proposedValue);
                 } else if (diff.path === 'findingPolicy.branchBonusDays') {
                     nextConfig.findingPolicy.branchBonusDays = Number(diff.proposedValue);
-                } else if (diff.path === 'reportTypes.newPrefixes' && Array.isArray(diff.proposedValue)) {
-                    for (const pfx of diff.proposedValue) {
-                        const exists = nextConfig.reportTypes.some((rt: any) => rt.prefix === pfx);
-                        if (!exists) {
-                            nextConfig.reportTypes.push({
-                                key: `DOC_${pfx}`,
-                                prefix: pfx,
-                                label: `${pfx} Raporu`,
-                                shortLabel: pfx,
-                                numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}',
-                            });
-                        }
-                    }
                 }
             }
 

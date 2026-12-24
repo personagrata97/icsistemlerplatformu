@@ -9,7 +9,7 @@ import { ImzaService, type ImzaciTanimi } from '../../imza/imza.service';
 import { AuditLogService } from '../../common/logs/audit-log.service';
 import { ORG } from '../../common/org-config';
 import { PrismaService } from '../../common/prisma.service';
-import { generateReportNumber, REPORT_TYPES } from '../../common/report-types';
+import { NumaraService } from '../../common/numara/numara.service';
 import { saklananDosya } from '../../common/yuklenen-dosya';
 import { donemRaporu } from './donem-raporu';
 import type { BilgiNotuDto, DonemRaporuDto } from './rapor.dto';
@@ -21,7 +21,7 @@ const bugun = () => new Date().toLocaleDateString('tr-TR');
 /** Dönem raporları ve bilgi notları. Rapor bir kez hazırlanır; sonradan indirildiğinde içeriği değişmez. */
 @Injectable()
 export class RaporlarService {
-    constructor(private readonly prisma: PrismaService, private readonly kayitlar: AuditLogService, private readonly imzalar: ImzaService) { }
+    constructor(private readonly prisma: PrismaService, private readonly kayitlar: AuditLogService, private readonly imzalar: ImzaService, private readonly numaralar: NumaraService) { }
 
     /** Dönem raporu bütün denetimleri içerir; yetkisi olmayan kişi yalnızca kendi bilgi notlarını görür. */
     private gorulebilir(user: any): Prisma.GeneratedReportWhereInput {
@@ -70,9 +70,7 @@ export class RaporlarService {
 
     async bilgiNotu({ konu, ilgi, aciklama, sonuc }: BilgiNotuDto, user: any) {
         const yil = new Date().getFullYear(), hazirlayan = user.displayName || user.username;
-        // Silinen bilgi notunun numarası yeniden verilmez.
-        const oncekiler = await this.prisma.generatedReport.findMany({ where: { type: 'BILGI_NOTU', period: String(yil) }, select: { reportNo: true } });
-        const no = generateReportNumber(REPORT_TYPES.BILGI_NOTU?.prefix ?? 'BLG', Math.max(0, ...oncekiler.map(k => Number(k.reportNo?.split('-').pop()) || 0)) + 1, yil);
+        const no = await this.numaralar.sonraki('BILGI_NOTU', { yil });
         return this.kaydet({ ad: 'Bilgi Notu', kayit: no, hazirlayan }, async b => {
             b.belgeBasligi(konu, 'Bilgi Notu');
             b.bilgi([['Bilgi Notu No', no], ['Tarih', bugun()], ['İlgi', ilgi]]);

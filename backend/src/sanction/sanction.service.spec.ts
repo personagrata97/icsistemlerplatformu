@@ -1,3 +1,4 @@
+import { NumaraService } from '../common/numara/numara.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SanctionService } from './sanction.service';
 import { PrismaService } from '../common/prisma.service';
@@ -20,6 +21,7 @@ describe('SanctionService', () => {
             providers: [
                 SanctionService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: NumaraService, useValue: { sonraki: jest.fn().mockResolvedValue('NO-2026-001') } },
                 { provide: NotificationService, useValue: mockNotificationService },
                 { provide: AuditLogService, useValue: { createLog: jest.fn() } },
             ],

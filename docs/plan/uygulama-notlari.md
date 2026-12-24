@@ -306,3 +306,11 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - Bulgu kanıtları artık hiçbir arama belleğine alınmaz; önceki kod, bulgu ayrıca gizli işaretlenmedikçe kanıtı bütün denetim ve iç kontrol kullanıcılarının arayabildiği belleğe gönderiyordu.
 - Metni olmayan (taranmış) PDF'ler aranamaz, pencerede adlarıyla yazılır; bunun için D-05 (OCR) beklenir.
 - Modül adları kurumdaki adlarıyla: Teftiş Kurulu, İç Kontrol ve Uyum, Risk Yönetimi, MASAK Uyum. Tek kaynak `frontend/lib/navigation.ts`.
+
+## Kayıt numaraları (24.12.2026)
+
+- Bütün numaralar `backend/src/common/numara` servisinden alınır (`numaralar.sonraki('BULGU', { onek })`). Yeni bir kayıt türü `NUMARA_TURLERI` listesine eklenir; ayar ekranı, sıra ve benzersizlik oradan çalışır.
+- Sıra `numara_sayaci` tablosunda tür ve yıl bazında tutulur: silinen kaydın numarası yeniden verilmez, aynı anda açılan kayıtlar çakışmaz.
+- Kısaltma, biçim ve hane sayısı Ayarlar > Kayıt Numaraları'ndan değişir. Her modülün satırını kendi yöneticisi ya da sistem yöneticisi düzenler. Eski kayıtların numarası değişmez.
+- Kurum Parametreleri'ndeki eski rapor kodları denetim numaralarını etkilemiyordu; kodda başka bir liste vardı. Yeni denetimlerde kurumun tanımlı kısaltmaları kullanılır: bilgi teknolojileri BİS (önceden BT), takip İZL (önceden TAK).
+- İç Kontrol raporunun numarası tarayıcıda değil sunucuda verilir.
