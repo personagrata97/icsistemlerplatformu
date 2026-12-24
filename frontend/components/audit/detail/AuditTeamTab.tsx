@@ -8,6 +8,7 @@ import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatCard from '@/components/ui/StatCard';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import TableActions from '@/components/ui/TableActions';
 import DataTable, { Column } from '@/components/ui/DataTable';
@@ -253,16 +254,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                     </span>
                 }
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowAddModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleAddMember} disabled={isSubmitting}>
-                            {isSubmitting ? 'Atanıyor...' : 'Ekibe Ata'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowAddModal(false)} onSubmit={handleAddMember} submitText="Ekibe Ekle" loading={isSubmitting} />}
             >
                 <div className="space-y-4">
                     {errorMsg && (
@@ -317,16 +309,7 @@ const AuditTeamTab: React.FC<AuditTeamTabProps> = ({
                     </span>
                 }
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setEditingMember(null)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleUpdateMember} disabled={isSubmitting}>
-                            Kaydet
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setEditingMember(null)} onSubmit={handleUpdateMember} submitText="Kaydet" disabled={isSubmitting} />}
             >
                 <div className="space-y-4">
                     <div>

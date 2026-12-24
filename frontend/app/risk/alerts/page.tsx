@@ -444,7 +444,7 @@ function RiskAlertsContent() {
                     }
                     size="lg"
                     footer={
-                        <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
+                        <ModalFooter onCancel={() => setShowDetailModal(false)}>
                             {selectedAlert.durum !== 'CLOSED' && (
                                 <>
                                     {duzenleyebilir && selectedAlert.durum === 'OPEN' && (
@@ -552,7 +552,7 @@ function RiskAlertsContent() {
                         <ModalFooter
                             onCancel={() => setShowAssignModal(false)}
                             onSubmit={handleAssignAlert}
-                            submitText={submitting ? 'Atanıyor...' : 'Atamayı Kaydet'}
+                            submitText="Kaydet"
                             loading={submitting}
                         />
                     }
@@ -593,7 +593,7 @@ function RiskAlertsContent() {
                         <ModalFooter
                             onCancel={() => setShowCloseModal(false)}
                             onSubmit={handleCloseAlertWithEvidence}
-                            submitText={submitting ? 'Kapatılıyor...' : 'Uyarıyı Kapat'}
+                            submitText="Uyarıyı Kapat"
                             loading={submitting}
                         />
                     }
@@ -620,7 +620,7 @@ function RiskAlertsContent() {
                         <ModalFooter
                             onCancel={() => setShowUploadModal(false)}
                             onSubmit={handleUploadEvidence}
-                            submitText={submitting ? 'Yükleniyor...' : 'Kanıtı Yükle'}
+                            submitText="Yükle"
                             loading={submitting}
                         />
                     }
@@ -666,7 +666,7 @@ function RiskAlertsContent() {
                         <ModalFooter
                             onCancel={() => setShowApprovalModal(false)}
                             onSubmit={handleApproveEvidence}
-                            submitText={submitting ? 'İşleniyor...' : 'Kararı Kaydet'}
+                            submitText="Kararı Kaydet"
                             loading={submitting}
                             disabled={selectedEvidence.yukleyenId === user?.id}
                         />

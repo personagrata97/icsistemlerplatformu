@@ -18,6 +18,7 @@ import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -484,12 +485,7 @@ export function ProfileCvSecurityTab({
                 onClose={() => setShowExpModal(false)}
                 title="Yeni İş Deneyimi Ekle"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button type="button" variant="secondary" onClick={() => setShowExpModal(false)}>Vazgeç</Button>
-                        <Button type="submit" form="profile-exp-form" variant="primary" isLoading={submitting}>Kaydet</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowExpModal(false)} submitType="submit" submitForm="profile-exp-form" submitText="Kaydet" loading={submitting} />}
             >
                 <form id="profile-exp-form" onSubmit={handleAddExperience} className="space-y-4">
                     <FormInput
@@ -541,12 +537,7 @@ export function ProfileCvSecurityTab({
                 onClose={() => setShowEduModal(false)}
                 title="Yeni Öğrenim Bilgisi Ekle"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button type="button" variant="secondary" onClick={() => setShowEduModal(false)}>Vazgeç</Button>
-                        <Button type="submit" form="profile-edu-form" variant="primary" isLoading={submitting}>Kaydet</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowEduModal(false)} submitType="submit" submitForm="profile-edu-form" submitText="Kaydet" loading={submitting} />}
             >
                 <form id="profile-edu-form" onSubmit={handleAddEducation} className="space-y-4">
                     <FormInput
@@ -593,12 +584,7 @@ export function ProfileCvSecurityTab({
                 onClose={() => setShowIndModal(false)}
                 title="Bağımsızlık ve Tarafsızlık Beyanı İmzala"
                 size="lg"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button type="button" variant="secondary" onClick={() => setShowIndModal(false)}>Vazgeç</Button>
-                        <Button type="submit" form="profile-ind-form" variant="primary" isLoading={submitting}>Beyanı Onayla ve İmzala</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowIndModal(false)} submitType="submit" submitForm="profile-ind-form" submitText="Beyanı Onayla ve İmzala" loading={submitting} />}
             >
                 <form id="profile-ind-form" onSubmit={handleCreateIndependence} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

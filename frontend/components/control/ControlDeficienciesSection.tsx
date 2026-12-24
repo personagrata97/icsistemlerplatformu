@@ -10,6 +10,7 @@ import DateDisplay from '@/components/ui/DateDisplay';
 import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import LoadingState from '@/components/ui/LoadingState';
 import StructuredText from '@/components/ui/StructuredText';
 import { AlertOctagon, CheckCircle2, Clock, Sliders, RefreshCw } from 'lucide-react';
@@ -182,14 +183,9 @@ export default function ControlDeficienciesSection() {
                     title={`Kontrol Eksikliği Detayı - ${selectedDeficiency.code || selectedDeficiency.id}`}
                     size="lg"
                     footer={
-                        <div className="flex justify-between w-full">
-                            <Button yetki="CONTROL:EDIT" variant="secondary" onClick={() => handleUpdateStatus('Aksiyonda')} isLoading={submitting}>
-                                Aksiyona Al
-                            </Button>
-                            <Button yetki="CONTROL:DEFICIENCY_DECIDE" variant="primary" onClick={() => handleUpdateStatus('Kapalı')} isLoading={submitting}>
-                                Eksikliği Kapat
-                            </Button>
-                        </div>
+                        <ModalFooter onCancel={() => setSelectedDeficiency(null)} submitYetki="CONTROL:DEFICIENCY_DECIDE" submitText="Eksikliği Kapat" onSubmit={() => handleUpdateStatus('Kapalı')} loading={submitting}>
+                            <Button yetki="CONTROL:EDIT" variant="secondary" onClick={() => handleUpdateStatus('Aksiyonda')} disabled={submitting}>Aksiyona Al</Button>
+                        </ModalFooter>
                     }
                 >
                     <div className="space-y-4 text-xs text-gray-700">

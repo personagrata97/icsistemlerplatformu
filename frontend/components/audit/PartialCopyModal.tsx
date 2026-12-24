@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { useToast } from '@/components/Toast';
-import { FileText, Download, Layers, Building2 } from 'lucide-react';
+import { FileText, Layers, Building2 } from 'lucide-react';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { auditApi, API_BASE_URL } from '@/lib/audit-api';
 import { getAuditCode } from '@/lib/audit-utils';
@@ -105,14 +105,7 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
             onClose={onClose}
             title="Kısmi Nüsha ve Rapor Dağıtım Sihirbazı"
             size="md"
-            footer={
-                <div className="flex justify-end gap-3 w-full">
-                    <Button variant="secondary" onClick={onClose}>Vazgeç</Button>
-                    <Button variant="primary" isLoading={loading} leftIcon={<Download size={16} />} onClick={handleGenerate}>
-                        Nüsha Oluştur ve İndir
-                    </Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} onSubmit={handleGenerate} submitText="Nüsha Oluştur ve İndir" loading={loading} />}
         >
             <div className="space-y-6">
                 <div className="bg-primary/5 p-4 rounded-xl border border-primary/10 flex items-start gap-3">

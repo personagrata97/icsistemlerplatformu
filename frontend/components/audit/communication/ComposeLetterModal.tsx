@@ -3,6 +3,7 @@
 import React, { useState, useCallback } from 'react';
 import { AlertCircle, Download } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
@@ -152,32 +153,12 @@ export default function ComposeLetterModal({
             title="Resmi Yazı / Bildirim Oluştur"
             size="lg"
             footer={
-                <div className="flex flex-wrap justify-between items-center gap-3 w-full">
-                    <div>
-                        {isOfficialPdfType && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                isLoading={exportingPdf}
-                                leftIcon={<Download size={15} />}
-                                onClick={handleDownloadOfficialPdf}
-                            >
-                                {formData.type === 'ASSIGNMENT_LETTER'
-                                    ? 'Görevlendirme Yazısı (PDF)'
-                                    : 'Başlangıç & Kapsam Mektubu (PDF)'}
-                            </Button>
-                        )}
-                    </div>
-                    <div className="flex gap-3">
-                        <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
-                            İptal
-                        </Button>
-                        <Button type="submit" form="composeLetterForm" isLoading={loading}>
-                            Gönder & Kaydet
-                        </Button>
-                    </div>
-                </div>
+                <ModalFooter
+                    onCancel={onClose} submitType="submit" submitForm="composeLetterForm" submitText="Gönder" loading={loading}
+                    extraLeft={isOfficialPdfType && (
+                        <Button type="button" variant="secondary" isLoading={exportingPdf} leftIcon={<Download size={16} />} onClick={handleDownloadOfficialPdf}>PDF İndir</Button>
+                    )}
+                />
             }
         >
             <form id="composeLetterForm" onSubmit={handleSubmit} className="space-y-5">

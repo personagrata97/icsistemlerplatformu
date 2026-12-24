@@ -1,27 +1,19 @@
 'use client';
-import PageHeader from '@/components/ui/PageHeader';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 
 import { useState, useEffect } from 'react';
 import Button from '@/components/ui/Button';
-import TableActions from '@/components/ui/TableActions';
-import {
-    ArrowLeft, Calendar, User, FileText, Plus, MoreHorizontal, Download, Filter, Search,
-    Trash2, Edit2, X, CheckCircle, Clock, AlertCircle, Send, RotateCw, Mail, MessageSquare,
-    Check, XCircle, RefreshCw, ClipboardCheck, Users, Eye, Upload, Phone, File as FileIcon,
-    History as HistoryIcon, Award, Paperclip, Printer, PenTool, FileType, Save, ChevronDown,
-    RotateCcw, ExternalLink, Activity, Shield, ChevronRight, ChevronLeft
-} from 'lucide-react';
-import Link from 'next/link';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Calendar, FileText, CheckCircle, AlertCircle, Send, MessageSquare, Check, ClipboardCheck, Users, Upload, History as HistoryIcon, Paperclip, PenTool, RotateCcw, Activity, Shield } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
-import { getStatusBadgeClass, getRiskBadgeClass, formatDate, formatDateTime, calculateDuration, getStatusColor, getAuditCode } from '@/lib/audit-utils';
+import { formatDate, getAuditCode } from '@/lib/audit-utils';
 import { extractDownloadFileName, sanitizeTurkishFileName } from '@/lib/export-utils';
-import { auditApi, getWorkpaperUrl, Finding, AuditStaff, Workpaper, API_BASE_URL } from '@/lib/audit-api';
+import { auditApi, Finding, AuditStaff, Workpaper, API_BASE_URL } from '@/lib/audit-api';
 import { SONUCLANMIS } from '@/lib/finding-status';
 import StaffMultiSelect from '@/components/audit/StaffMultiSelect';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { useAuditTitle } from '@/context/AuditTitleContext';
@@ -35,8 +27,6 @@ import ConfirmModal from '@/components/ConfirmModal';
 import TestSteps from '@/components/audit/TestSteps';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { BackButton } from '@/components/ui/BackButton';
-import Tooltip from '@/components/ui/Tooltip';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import IndependenceQuickPanel from '@/components/audit/IndependenceQuickPanel';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { exportAuditToPdf } from '@/lib/pdf-export';
@@ -58,7 +48,6 @@ import AuditTimesheetTab from '@/components/audit/detail/AuditTimesheetTab';
 import CommunicationTimeline from '@/components/audit/communication/CommunicationTimeline';
 import ComposeLetterModal from '@/components/audit/communication/ComposeLetterModal';
 import MeetingMinutesModal from '@/components/audit/communication/MeetingMinutesModal';
-import AuditMeetingsTab from '@/components/audit/AuditMeetingsTab';
 import AuditPlanningTab from '@/components/audit/detail/AuditPlanningTab';
 import AuditProgramTab from '@/components/audit/detail/AuditProgramTab';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -504,8 +493,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         }
     };
 
-    const handleAddTeamMember = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleAddTeamMember = async (e?: React.FormEvent) => {
+        e?.preventDefault();
         try {
             if (selectedStaffIds.length === 0) {
                 showToast('Lütfen en az bir personel seçiniz', 'warning');
@@ -699,8 +688,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     };
 
     // Upload Final Report
-    const handleUploadFinalReport = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleUploadFinalReport = async (e?: React.FormEvent) => {
+        e?.preventDefault();
         if (!auditData || !finalReportFile) return;
 
         try {
@@ -729,8 +718,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     };
 
     // Add Attachment
-    const handleAddAttachment = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleAddAttachment = async (e?: React.FormEvent) => {
+        e?.preventDefault();
         if (!auditData || !newAttachment.file) return;
 
         try {
@@ -748,8 +737,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     };
 
     // Add Report Attachment
-    const handleAddReportAttachment = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleAddReportAttachment = async (e?: React.FormEvent) => {
+        e?.preventDefault();
         if (!auditData || !newReportAttachment.file) return;
 
         try {
@@ -1349,22 +1338,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 onClose={() => setShowTeamModal(false)}
                 title="Ekip Üyesi Ekle"
                 size="lg"
-                footer={
-                    <div className="w-full flex justify-end gap-3">
-                        <Button variant="secondary" className="min-w-[120px]" onClick={() => setShowTeamModal(false)}>İptal</Button>
-                        <Button 
-                            onClick={(e) => {
-                                e.preventDefault();
-                                handleAddTeamMember(new Event('submit') as any);
-                            }} 
-                            variant="primary" 
-                            className="min-w-[160px] shadow-lg shadow-primary/20"
-                            disabled={selectedStaffIds.length === 0}
-                        >
-                            Ekibe Ekle ({selectedStaffIds.length})
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowTeamModal(false)} onSubmit={() => handleAddTeamMember()} submitText={`Ekibe Ekle (${selectedStaffIds.length})`} disabled={selectedStaffIds.length === 0} />}
             >
                 <div className="space-y-6">
                     <div className="flex flex-col gap-2">
@@ -1416,22 +1390,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 onClose={() => setShowAttachmentModal(false)}
                 title="Yeni Ek Ekle"
                 size="md"
-                footer={
-                    <div className="w-full flex justify-end gap-3">
-                        <Button variant="secondary" className="min-w-[120px]" onClick={() => setShowAttachmentModal(false)}>İptal</Button>
-                        <Button 
-                            onClick={(e) => {
-                                e.preventDefault();
-                                handleAddAttachment(new Event('submit') as any);
-                            }} 
-                            variant="primary" 
-                            className="min-w-[160px] shadow-lg shadow-primary/20"
-                            disabled={!newAttachment.file}
-                        >
-                            Dosyayı Yükle
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowAttachmentModal(false)} onSubmit={() => handleAddAttachment()} submitText="Yükle" disabled={!newAttachment.file} />}
             >
                 <div className="space-y-6">
                     <div className="flex flex-col gap-2">
@@ -1468,22 +1427,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 onClose={() => setShowReportAttachmentModal(false)}
                 title="Yeni Rapor Eki Ekle"
                 size="md"
-                footer={
-                    <div className="w-full flex justify-end gap-3">
-                        <Button variant="secondary" className="min-w-[120px]" onClick={() => setShowReportAttachmentModal(false)}>İptal</Button>
-                        <Button 
-                            onClick={(e) => {
-                                e.preventDefault();
-                                handleAddReportAttachment(new Event('submit') as any);
-                            }} 
-                            variant="primary" 
-                            className="min-w-[160px] shadow-lg shadow-primary/20"
-                            disabled={!newReportAttachment.file}
-                        >
-                            Rapor Ekini Yükle
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowReportAttachmentModal(false)} onSubmit={() => handleAddReportAttachment()} submitText="Yükle" disabled={!newReportAttachment.file} />}
             >
                 <div className="space-y-6">
                     <div className="flex flex-col gap-2">
@@ -1524,22 +1468,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 onClose={() => setShowUploadFinalModal(false)}
                 title="İmzalı Rapor Yükle"
                 size="md"
-                footer={
-                    <div className="w-full flex justify-end gap-3">
-                        <Button variant="secondary" className="min-w-[120px]" onClick={() => setShowUploadFinalModal(false)}>İptal</Button>
-                        <Button 
-                            onClick={(e) => {
-                                e.preventDefault();
-                                handleUploadFinalReport(new Event('submit') as any);
-                            }} 
-                            variant="primary" 
-                            className="min-w-[160px] shadow-lg shadow-primary/20"
-                            disabled={!finalReportFile}
-                        >
-                            Raporu Onayla ve Yükle
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowUploadFinalModal(false)} onSubmit={() => handleUploadFinalReport()} submitText="Yükle" disabled={!finalReportFile} />}
             >
                 <div className="flex flex-col items-center gap-6 text-center">
                     <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center text-primary mb-2 shadow-inner">
@@ -1617,30 +1546,14 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 }}
                 title="Aşama İade / Revizyon Gerekçesi"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
+                footer={<ModalFooter onCancel={() => {
                                 setPendingStatusReturn(null);
                                 setStatusJustificationInput('');
-                            }}
-                        >
-                            Vazgeç
-                        </Button>
-                        <Button
-                            variant="danger"
-                            disabled={!statusJustificationInput.trim()}
-                            onClick={() => {
+                            }} onSubmit={() => {
                                 if (pendingStatusReturn) {
                                     handleStatusUpdate(pendingStatusReturn, statusJustificationInput.trim());
                                 }
-                            }}
-                        >
-                            İade Et ve Bildir
-                        </Button>
-                    </div>
-                }
+                            }} submitText="İade Et ve Bildir" submitVariant="danger" disabled={!statusJustificationInput.trim()} />}
             >
                 <div className="space-y-4">
                     <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">

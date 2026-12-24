@@ -3,8 +3,7 @@ import PageHeader from '@/components/ui/PageHeader';
 
 
 import { useState, useEffect } from 'react';
-import { Settings, Save, Plus, Edit2, Trash2, Home, Network, ChevronRight, ChevronDown, ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import { Settings, Plus, Edit2, Trash2, Network, ChevronRight, ChevronDown } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -328,7 +327,7 @@ function OrganizationSettingsPageContent() {
                 footer={
                     <ModalFooter
                         onCancel={() => setIsModalOpen(false)}
-                        submitText={modalMode === 'create' ? 'Kaydet' : 'Güncelle'}
+                        submitText="Kaydet"
                         submitType="submit"
                         submitForm="org-unit-form"
                     />
@@ -412,7 +411,6 @@ function OrganizationSettingsPageContent() {
                 title="Birimi Sil"
                 message="Bu birimi ve ona bağlı tüm alt birimleri silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
                 confirmText="Sil"
-                cancelText="İptal"
                 type="danger"
             />
 

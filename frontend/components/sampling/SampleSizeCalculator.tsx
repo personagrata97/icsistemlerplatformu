@@ -14,7 +14,7 @@ export default function SampleSizeCalculator({ isOpen, onClose }: { isOpen: bool
     const parasal = tur === 'PARASAL';
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Örneklem Hesaplayıcı" size="lg" footer={<ModalFooter onCancel={onClose} cancelText="Kapat" />}>
+        <Modal isOpen={isOpen} onClose={onClose} title="Örneklem Hesaplayıcı" size="lg" footer={<ModalFooter onCancel={onClose} />}>
             <div className="space-y-4">
                 <SegmentedTabs
                     tabs={[{ id: 'NITELIK', label: 'Sapma Oranına Göre' }, { id: 'PARASAL', label: 'Tutara Göre' }]}

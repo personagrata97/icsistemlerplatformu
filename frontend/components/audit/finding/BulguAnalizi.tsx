@@ -52,7 +52,7 @@ export default function BulguAnalizi({ bulgu, denetimTuru, onClose, onUygula }: 
                 size="xl"
                 footer={
                     <ModalFooter
-                        onCancel={onClose} cancelText="Kapat" submitText={analiz && onUygula ? 'Önerileri Forma Aktar' : undefined}
+                        onCancel={onClose} submitText={analiz && onUygula ? 'Önerileri Forma Aktar' : undefined}
                         onSubmit={() => analiz && onUygula?.({ title: analiz.titleSuggestion || bulgu.title, riskLevel: analiz.riskLevel || bulgu.riskLevel })}
                     />
                 }

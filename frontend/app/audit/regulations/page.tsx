@@ -14,11 +14,12 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { FileUpload } from '@/components/ui/FileUpload';
 import Alert from '@/components/ui/Alert';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Checkbox from '@/components/ui/Checkbox';
 import { useToast } from '@/components/Toast';
 import { auditApi } from '@/lib/audit-api';
 import { useRouter } from 'next/navigation';
-import { FileText, Plus, Link, Layers, CheckCircle2 } from 'lucide-react';
+import { FileText, Plus, Link, Layers } from 'lucide-react';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import TableActions from '@/components/ui/TableActions';
 
@@ -531,16 +532,7 @@ function CompanyDocumentManagementPage() {
                 onClose={() => setShowCreateModal(false)}
                 title="Yeni Şirket Dokümanı ve Mevzuat Kaydı"
                 size="lg"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowCreateModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleCreateDocument} disabled={isSubmitting}>
-                            {isSubmitting ? 'Kaydediliyor...' : 'Dokümanı Kaydet'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowCreateModal(false)} onSubmit={handleCreateDocument} submitText="Kaydet" loading={isSubmitting} />}
             >
                 <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
@@ -622,16 +614,7 @@ function CompanyDocumentManagementPage() {
                 onClose={() => setShowVersionModal(false)}
                 title={selectedDoc ? `Versiyon ve Durum Güncelle: ${selectedDoc.kod}` : 'Versiyon ve Durum Güncelle'}
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowVersionModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleUpdateVersion} disabled={isSubmitting}>
-                            {isSubmitting ? 'Güncelleniyor...' : 'Versiyonu Güncelle'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowVersionModal(false)} onSubmit={handleUpdateVersion} submitText="Kaydet" loading={isSubmitting} />}
             >
                 {selectedDoc && (
                     <div className="space-y-4">
@@ -685,13 +668,7 @@ function CompanyDocumentManagementPage() {
                 onClose={() => setShowDetailModal(false)}
                 title={selectedDoc ? `${selectedDoc.kod} - ${selectedDoc.ad}` : 'Doküman Detayı'}
                 size="xl"
-                footer={
-                    <div className="flex justify-end w-full">
-                        <Button variant="secondary" onClick={() => setShowDetailModal(false)}>
-                            Kapat
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowDetailModal(false)} />}
             >
                 {selectedDoc && (
                     <div className="space-y-4">
@@ -740,22 +717,14 @@ function CompanyDocumentManagementPage() {
                 title={diffPreviewData ? `Çevrimdışı Mevzuat Kural Analizi: ${diffPreviewData.document?.kod || ''}` : 'Kural Analizi'}
                 size="xl"
                 footer={
-                    <div className="flex justify-end items-center w-full gap-2">
-                        <Button variant="secondary" onClick={() => setDiffPreviewData(null)}>
-                            Kapat
-                        </Button>
-                        {diffPreviewData?.diffs && diffPreviewData.diffs.length > 0 && (
-                            <Button
-                                yetki="AUDIT:GOVERNANCE_PUBLISH"
-                                variant="primary"
-                                leftIcon={<CheckCircle2 size={15} />}
-                                disabled={applyingDiffs || selectedDiffPaths.length === 0}
-                                onClick={handleApplySelectedDiffs}
-                            >
-                                {applyingDiffs ? 'Uygulanıyor...' : `Seçili ${selectedDiffPaths.length} Değişikliği Uygula`}
-                            </Button>
-                        )}
-                    </div>
+                    <ModalFooter
+                        onCancel={() => setDiffPreviewData(null)}
+                        submitText={diffPreviewData?.diffs?.length ? `Seçilenleri Uygula (${selectedDiffPaths.length})` : undefined}
+                        submitYetki="AUDIT:GOVERNANCE_PUBLISH"
+                        onSubmit={handleApplySelectedDiffs}
+                        loading={applyingDiffs}
+                        disabled={selectedDiffPaths.length === 0}
+                    />
                 }
             >
                 {diffPreviewData && (

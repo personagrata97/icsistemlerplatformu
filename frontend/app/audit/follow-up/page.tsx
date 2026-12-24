@@ -84,7 +84,7 @@ function AksiyonPenceresi({ aksiyon: a, onClose, onDegisti }: { aksiyon: BulguAk
             isOpen size="lg" isBusy={bekliyor} onClose={onClose} title="Aksiyon"
             footer={
                 <ModalFooter
-                    onCancel={onClose} cancelText="Kapat" loading={bekliyor}
+                    onCancel={onClose} loading={bekliyor}
                     extraLeft={<Link href={`/audit/findings/${a.findingId}`}><Button variant="secondary" leftIcon={<ExternalLink size={14} />}>Bulguya Git</Button></Link>}
                     {...(kararVerilebilir && { submitText: tamamlandi ? 'Yeniden Aç' : 'Tamamlandı', onSubmit: kaydet, disabled: aciklama.trim().length < 10 })}
                 />

@@ -418,7 +418,7 @@ function ControlRCSAPageContent() {
                         onCancel={() => setIsAddModalOpen(false)}
                         submitType="submit"
                         submitForm="control-rcsa-form"
-                        submitText={submitting ? 'Kaydediliyor...' : 'Öz Değerlendirmeyi Kaydet'}
+                        submitText="Kaydet"
                         loading={submitting}
                     />
                 }
@@ -485,7 +485,7 @@ function ControlRCSAPageContent() {
                 size="md"
                 footer={
                     verifyTarget ? (
-                        <ModalFooter onCancel={() => setVerifyTarget(null)} cancelText="Kapat">
+                        <ModalFooter onCancel={() => setVerifyTarget(null)}>
                             {verifyTarget.verificationResult !== 'Onaylandı' ? (
                                 <>
                                     <Button yetki="CONTROL:ASSESSMENT_REVIEW" variant="danger" leftIcon={<XCircle size={14} />} disabled={submitting} onClick={() => handleVerify('Reddedildi')}>Reddet</Button>

@@ -27,6 +27,7 @@ import LoadingState from '@/components/ui/LoadingState';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import DataTable from '@/components/ui/DataTable';
 import SectionCard from '@/components/ui/SectionCard';
 import { FileUpload } from '@/components/ui/FileUpload';
@@ -914,34 +915,17 @@ function KurumParametreleri() {
                 }}
                 title={uploadModalType === 'bundle' ? 'Parametre Dosyası Yükle' : 'Yeni Şirket Logosu Yükle (.png / .jpg)'}
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
+                footer={<ModalFooter onCancel={() => {
                                 setUploadModalType(null);
                                 setPendingUploadFile(null);
-                            }}
-                        >
-                            İptal
-                        </Button>
-                        <Button
-                            variant="primary"
-                            disabled={!pendingUploadFile || saving || uploadingLogo}
-                            isLoading={saving || uploadingLogo}
-                            onClick={() => {
+                            }} onSubmit={() => {
                                 if (!pendingUploadFile) return;
                                 if (uploadModalType === 'bundle') {
                                     handleImportBundleFile(pendingUploadFile);
                                 } else {
                                     handleUploadLogoFile(pendingUploadFile);
                                 }
-                            }}
-                        >
-                            Yükle ve Uygula
-                        </Button>
-                    </div>
-                }
+                            }} submitText="Yükle ve Uygula" loading={saving || uploadingLogo} disabled={!pendingUploadFile || saving || uploadingLogo} />}
             >
                 <FileUpload
                     multiple={false}

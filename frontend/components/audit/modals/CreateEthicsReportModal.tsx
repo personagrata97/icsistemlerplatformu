@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { ETHICS_CATEGORIES } from '@/lib/audit-utils';
-import Button from '@/components/ui/Button';
 import { Plus, Check, AlertCircle } from 'lucide-react';
 import { FileUpload } from '@/components/ui/FileUpload';
 import FormInput from '@/components/ui/FormInput';
@@ -79,28 +79,9 @@ export default function CreateEthicsReportModal({
                 </div>
             }
             size="lg"
-            footer={
-                <div className="flex justify-end gap-3 w-full">
-                    {successData ? (
-                        <Button onClick={handleClose} type="button" variant="primary">
-                            Kapat
-                        </Button>
-                    ) : (
-                        <>
-                            <Button onClick={handleClose} type="button" variant="secondary">
-                                İptal
-                            </Button>
-                            <Button
-                                onClick={handleSave}
-                                isLoading={loading}
-                                disabled={!formData.description}
-                                variant="primary"
-                            >
-                                Bildirimi Kaydet
-                            </Button>
-                        </>
-                    )}
-                </div>
+            footer={successData
+                ? <ModalFooter onCancel={handleClose} />
+                : <ModalFooter onCancel={handleClose} submitText="Kaydet" onSubmit={handleSave} loading={loading} disabled={!formData.description} />
             }
         >
             {successData ? (

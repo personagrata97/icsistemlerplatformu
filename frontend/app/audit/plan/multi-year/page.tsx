@@ -4,11 +4,10 @@ import FormTextarea from '@/components/ui/FormTextarea';
 
 import LoadingState from '@/components/ui/LoadingState';
 import Button from '@/components/ui/Button';
-import TableActions from '@/components/ui/TableActions';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Calendar, Plus, FileText, Trash2, Edit2, CheckCircle, ChevronRight, Download, AlertCircle } from 'lucide-react';
+import { Calendar, Plus, FileText, CheckCircle, Download, AlertCircle } from 'lucide-react';
 import { BackButton } from '@/components/ui/BackButton';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -17,10 +16,7 @@ import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import EmptyState from '@/components/ui/EmptyState';
-import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import { clsx } from 'clsx';
 import ConfirmModal from '@/components/ConfirmModal';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { sanitizeTurkishFileName } from '@/lib/export-utils';
@@ -335,7 +331,7 @@ function MultiYearPlanPageContent() {
                 footer={
                     <ModalFooter
                         onCancel={() => setIsCreateModalOpen(false)}
-                        submitText="Oluştur"
+                        submitText="Kaydet"
                         submitType="submit"
                         submitForm="multi-year-plan-create-form"
                     />

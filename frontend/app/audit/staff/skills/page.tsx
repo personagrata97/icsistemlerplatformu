@@ -557,7 +557,7 @@ function SkillsMatrixPageContent() {
                     <ModalFooter
                         onCancel={() => setSelectedStaff(null)}
                         cancelText={canEditStaff ? 'İptal' : 'Kapat'}
-                        submitText={canEditStaff ? 'Değişiklikleri Kaydet' : undefined}
+                        submitText={canEditStaff ? 'Kaydet' : undefined}
                         onSubmit={canEditStaff ? handleSaveSkills : undefined}
                         loading={saving}
                     />
@@ -659,7 +659,6 @@ function SkillsMatrixPageContent() {
                 footer={
                     <ModalFooter
                         onCancel={() => { setHistoryModalOpen(false); setHistoryStaff(null); }}
-                        cancelText="Kapat"
                     />
                 }
             >

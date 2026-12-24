@@ -12,7 +12,7 @@ import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import { Shield } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
@@ -295,11 +295,7 @@ function IndependencePageContent() {
                     </div>
                 }
                 size="md"
-                footer={
-                    <div className="flex justify-end w-full">
-                        <Button variant="secondary" onClick={() => setModalOpen(false)}>Kapat</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setModalOpen(false)} />}
             >
                 {selectedStaff && (
                     <div className="space-y-4 py-2">

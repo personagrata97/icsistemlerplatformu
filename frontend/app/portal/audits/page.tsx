@@ -11,6 +11,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import EmptyState from '@/components/ui/EmptyState';
 import { Download, ArrowRight } from 'lucide-react';
 import { useToast } from '@/components/Toast';
@@ -242,19 +243,9 @@ function UnitAuditsPageContent() {
                 title="Denetim Özeti ve Tebliğ Edilen Bulgular"
                 size="lg"
                 footer={
-                    <div className="flex justify-between items-center w-full">
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            leftIcon={<Download size={14} />}
-                            onClick={() => selectedAudit && handleDownloadSummaryPdf(selectedAudit)}
-                        >
-                            Rapor Özeti PDF İndir
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => setSelectedAudit(null)}>
-                            Kapat
-                        </Button>
-                    </div>
+                    <ModalFooter onCancel={() => setSelectedAudit(null)} cancelText="Kapat">
+                        <Button variant="secondary" leftIcon={<Download size={16} />} onClick={() => selectedAudit && handleDownloadSummaryPdf(selectedAudit)}>PDF İndir</Button>
+                    </ModalFooter>
                 }
             >
                 {selectedAudit && (

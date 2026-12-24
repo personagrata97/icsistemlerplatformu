@@ -12,7 +12,7 @@ import TableActions from '@/components/ui/TableActions';
 import { Calendar } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import Tooltip from '@/components/ui/Tooltip';
 import EntityIcon from '@/components/ui/EntityIcon';
@@ -306,11 +306,7 @@ function CalendarPageContent() {
                     </div>
                 }
                 size="md"
-                footer={
-                    <div className="flex justify-end w-full">
-                        <Button variant="secondary" onClick={() => setCalendarModalOpen(false)}>Kapat</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setCalendarModalOpen(false)} />}
             >
                 <div className="space-y-4 py-2">
                     <div className="flex justify-between items-center bg-emerald-50/50 p-4 rounded-xl border border-emerald-100">

@@ -9,6 +9,7 @@ import Badge from '@/components/ui/Badge';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -198,12 +199,7 @@ export function ProfileTimesheetTab({
                 onClose={() => setShowModal(false)}
                 title="Yeni Efor Kaydı Ekle"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button type="button" variant="secondary" onClick={() => setShowModal(false)}>Vazgeç</Button>
-                        <Button type="submit" form="profile-ts-form" variant="primary" isLoading={submitting}>Kaydet</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowModal(false)} submitType="submit" submitForm="profile-ts-form" submitText="Kaydet" loading={submitting} />}
             >
                 <form id="profile-ts-form" onSubmit={handleCreate} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

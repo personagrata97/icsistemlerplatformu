@@ -3,13 +3,14 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { acikBulguMu } from '@/lib/finding-status';
-import { Edit2, CheckCircle, MessageSquare, AlertTriangle, FileText, Link2, UserPlus, ShieldCheck, X, Paperclip, ExternalLink, Download, Send, History, Briefcase, ChevronDown, ChevronUp, Save, User, Clock, Copy } from 'lucide-react';
+import { CheckCircle, MessageSquare, AlertTriangle, FileText, Link2, UserPlus, ShieldCheck, ExternalLink, Send, History, Briefcase, User, Clock } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import HistoryTimeline from '@/components/shared/HistoryTimeline';
@@ -17,7 +18,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import Button from '@/components/ui/Button';
 import Switch from '@/components/ui/Switch';
-import { formatDate, formatDateTime, DISCIPLINARY_ACTIONS, renderSmartText } from '@/lib/audit-utils';
+import { formatDate, formatDateTime, DISCIPLINARY_ACTIONS } from '@/lib/audit-utils';
 import StaffMultiSelect from '@/components/audit/StaffMultiSelect';
 import EvidenceList from '@/components/audit/ethics/EvidenceList';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -344,39 +345,13 @@ export default function ViewEthicsReportModal({
             size="xl"
             footer={
                 activeTab === 'close' ? (
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button onClick={onClose} variant="secondary">İptal</Button>
-                        <Button
-                            onClick={handleClose}
-                            disabled={processing || isActionLocked || !outcome || !closingSummary.trim()}
-                            variant="primary"
-                            className="px-6 hover:bg-green-700 bg-green-600 border-none shadow-green-900/10"
-                            isLoading={processing}
-                        >
-                            Bildirimi Kapat
-                        </Button>
-                    </div>
+                    <ModalFooter onCancel={() => setActiveTab('details')} submitText="Bildirimi Kapat" onSubmit={handleClose} loading={processing} disabled={isActionLocked || !outcome || !closingSummary.trim()} />
                 ) : activeTab === 'assignment' ? (
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button onClick={() => setActiveTab('details')} variant="secondary">İptal</Button>
-                        <Button
-                            onClick={handleAssign}
-                            disabled={processing || selectedAssigneeIds.length === 0}
-                            className="px-6 bg-green-600 hover:bg-green-700 border-none text-white shadow-green-900/10"
-                            isLoading={processing}
-                        >
-                            Atamayı Tamamla
-                        </Button>
-                    </div>
+                    <ModalFooter onCancel={() => setActiveTab('details')} submitText="Ata" onSubmit={handleAssign} loading={processing} disabled={selectedAssigneeIds.length === 0} />
                 ) : (
-                    <div className="flex justify-end gap-3 w-full">
-                        {/* Manager Reassign Button */}
+                    <ModalFooter onCancel={onClose} cancelText="Kapat">
                         {atayabilir && (activeReport?.status === 'Yeni' || activeReport?.status === 'İnceleniyor') && (
-                            <Button
-                                onClick={() => setActiveTab('assignment')}
-                                variant="primary"
-                                className="bg-green-600 hover:bg-green-700 border-none text-white gap-2 px-4 shadow-sm"
-                            >
+                            <Button variant="secondary" onClick={() => setActiveTab('assignment')}>
                                 {activeReport?.status === 'Yeni' ? 'Müfettiş Ata' : 'Görevi Devret'}
                             </Button>
                         )}
@@ -387,21 +362,14 @@ export default function ViewEthicsReportModal({
                                     onStatusChange(activeReport, 'İnceleniyor');
                                     onClose();
                                 }}
-                                className="bg-blue-600 hover:bg-blue-700 text-white px-6 shadow-sm border-none"
                             >
                                 İncelemeye Al
                             </Button>
                         )}
                         {activeReport?.status === 'İnceleniyor' && kapatabilir && (
-                            <Button
-                                disabled={isActionLocked}
-                                onClick={() => setActiveTab('close')}
-                                className="bg-green-600 hover:bg-green-700 text-white px-6 shadow-sm"
-                            >
-                                Bildirimi Kapat
-                            </Button>
+                            <Button disabled={isActionLocked} onClick={() => setActiveTab('close')}>Bildirimi Kapat</Button>
                         )}
-                    </div>
+                    </ModalFooter>
                 )
             }
         >

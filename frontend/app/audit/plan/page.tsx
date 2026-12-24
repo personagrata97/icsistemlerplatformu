@@ -24,6 +24,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CodeBadge from '@/components/ui/CodeBadge';
 import { useAuth } from '@/context/AuthContext';
 
@@ -539,25 +540,7 @@ function AuditPlanPageContent() {
                     </div>
                 }
                 size="2xl"
-                footer={
-                    <div className="flex justify-end w-full gap-3">
-                        <Button
-                            variant="secondary"
-                            onClick={resetForm}
-                            disabled={loading}
-                        >
-                            İptal
-                        </Button>
-                        <Button
-                            type="submit"
-                            form="plan-form"
-                            isLoading={loading}
-                            className="px-8 shadow-md"
-                        >
-                            {editingPlan ? 'Güncelle' : 'Oluştur'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={resetForm} submitType="submit" submitForm="plan-form" submitText="Kaydet" loading={loading} />}
             >
                 <form id="plan-form" onSubmit={handleAddPlan} className="space-y-4">
                     {/* Yıl Bilgisi */}
@@ -619,11 +602,7 @@ function AuditPlanPageContent() {
                 onClose={() => { if (!uploading) setUploadPlanId(null); }}
                 title="Onaylı Plan Belgesi Yükle"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3">
-                        <Button variant="secondary" onClick={() => setUploadPlanId(null)} disabled={uploading}>Kapat</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setUploadPlanId(null)} />}
             >
                 {uploading ? (
                     <div className="py-6 flex justify-center">

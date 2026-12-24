@@ -260,7 +260,7 @@ function RiskTrashPageContent() {
                     title={`Silinen Risk Kaydı Detayı - ${selectedItem.id}`}
                     size="lg"
                     footer={
-                        <ModalFooter onCancel={() => setSelectedItem(null)} cancelText="Kapat">
+                        <ModalFooter onCancel={() => setSelectedItem(null)}>
                                                             <Button variant="primary" leftIcon={<RotateCcw size={14} />} onClick={() => { setConfirmRestore({ isOpen: true, item: selectedItem }); setSelectedItem(null); }}>
                                     Geri Yükle
                                 </Button>
@@ -313,7 +313,6 @@ function RiskTrashPageContent() {
                 title="Geri Dönüşüm Kutusunu Boşalt"
                 message={`Geri dönüşüm kutusundaki ${trashItems.length} kaydın tamamını kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`}
                 confirmText="Tümünü Kalıcı Sil"
-                cancelText="Vazgeç"
                 variant="danger"
                 onConfirm={handleEmptyTrash}
             />

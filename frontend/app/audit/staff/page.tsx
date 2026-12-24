@@ -16,6 +16,7 @@ import { useToast } from '@/components/Toast';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import TableActions, { type TableActionsItem } from '@/components/ui/TableActions';
 import FormField from '@/components/ui/FormField';
@@ -1306,42 +1307,17 @@ function AuditStaffPageContent() {
                 )}
                 size="xl"
                 footer={isViewMode ? (
-                    <div className="flex justify-between w-full">
-                        <div className="flex gap-2">
-                            {canManage && (
-                                <Button variant="danger" onClick={() => { setIsModalOpen(false); handleDeleteClick(editingStaff?.id || ''); }}>
-                                    Sil
-                                </Button>
-                            )}
-                        </div>
-                        <div className="flex gap-2">
-                            <Button variant="outline" onClick={() => { if(editingStaff) handleResumeClick(editingStaff); }}>
-                                Özgeçmiş
-                            </Button>
-                            {canEditStaff && <Button variant="secondary" onClick={() => setIsViewMode(false)}>Düzenle</Button>}
-                            <Button variant="primary" onClick={() => setIsModalOpen(false)}>
-                                Kapat
-                            </Button>
-                        </div>
-                    </div>
+                    <ModalFooter
+                        onCancel={() => setIsModalOpen(false)} cancelText="Kapat"
+                        extraLeft={canManage && (
+                            <Button variant="danger" onClick={() => { setIsModalOpen(false); handleDeleteClick(editingStaff?.id || ''); }}>Sil</Button>
+                        )}
+                    >
+                        <Button variant="secondary" onClick={() => { if (editingStaff) handleResumeClick(editingStaff); }}>Özgeçmiş</Button>
+                        {canEditStaff && <Button onClick={() => setIsViewMode(false)}>Düzenle</Button>}
+                    </ModalFooter>
                 ) : (
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button
-                            variant="secondary"
-                            onClick={() => setIsModalOpen(false)}
-                            disabled={loading}
-                        >
-                            İptal
-                        </Button>
-                        <Button
-                            type="submit"
-                            form="staff-form"
-                            disabled={loading}
-                            isLoading={loading}
-                        >
-                            {editingStaff ? 'Güncelle' : 'Kaydet'}
-                        </Button>
-                    </div>
+                    <ModalFooter onCancel={() => setIsModalOpen(false)} submitType="submit" submitForm="staff-form" submitText="Kaydet" loading={loading} />
                 )}
             >
                 <div className="mb-6 overflow-x-auto pb-1.5 scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent -mx-6 px-6">
@@ -2095,7 +2071,7 @@ function AuditStaffPageContent() {
                                     {/* FORM AKSİYONLARI */}
                                     <div className="flex gap-3 justify-end border-t pt-4">
                                         <Button type="button" variant="secondary" onClick={() => setIsDeclaring(false)} disabled={loading}>
-                                            İptal
+                                            Vazgeç
                                         </Button>
                                         <Button type="button" variant="primary" disabled={loading} isLoading={loading} onClick={(e) => handleCreateDeclaration(e as any)}>
                                             Beyanı Gönder ve İmzala
@@ -2215,7 +2191,7 @@ function AuditStaffPageContent() {
                                             />
                                             <div className="flex gap-2 justify-end">
                                                 <Button type="button" variant="secondary" size="sm" onClick={() => setReviewingDeclarationId(null)}>
-                                                    İptal
+                                                    Vazgeç
                                                 </Button>
                                                 <Button type="button" variant="danger" size="sm" onClick={() => handleReviewDeclaration(reviewingDeclarationId, 'Sorun Var')}>
                                                     Riskli/Sorunlu İşaretle
@@ -2556,12 +2532,7 @@ function AuditStaffPageContent() {
                 onClose={() => { setRejectLeaveId(null); setRejectReason(''); }}
                 title="İzin Talebini Reddet / İptal Et"
                 size="md"
-                footer={
-                    <div className="flex gap-3 justify-end w-full">
-                        <Button variant="secondary" onClick={() => { setRejectLeaveId(null); setRejectReason(''); }}>İptal</Button>
-                        <Button variant="danger" onClick={handleRejectLeaveSubmit} disabled={!rejectReason.trim()}>Reddet</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => { setRejectLeaveId(null); setRejectReason(''); }} onSubmit={handleRejectLeaveSubmit} submitText="Reddet" submitVariant="danger" disabled={!rejectReason.trim()} />}
             >
                 <div className="space-y-4">
                     <p className="text-sm text-gray-600">

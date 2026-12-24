@@ -164,7 +164,7 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
                 onClose={() => setSelectedAttachment(null)}
                 title="Çalışma Kâğıdı Detayı"
                 size="md"
-                footer={<ModalFooter onCancel={() => setSelectedAttachment(null)} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setSelectedAttachment(null)} />}
             >
                 {selectedAttachment && (
                     <div className="space-y-4">

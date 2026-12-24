@@ -3,11 +3,7 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 
 import React, { useState, useEffect } from 'react';
-import {
-    CheckCircle, XCircle, AlertTriangle, Play, FileText, Plus,
-    ChevronDown, ChevronRight, Search, Filter, Save, Upload, Trash2, X,
-    Send, Eye, MessageSquare, RotateCcw, ShieldCheck, PenTool, FolderOpen
-} from 'lucide-react';
+import { XCircle, AlertTriangle, FileText, Plus, ChevronDown, ChevronRight, Save, Trash2, Send, Eye, MessageSquare, RotateCcw, PenTool, FolderOpen } from 'lucide-react';
 import { auditApi, AuditTest, Control, Risk, Process } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import SectionHeader from '@/components/ui/SectionHeader';
@@ -15,6 +11,7 @@ import Alert from '@/components/ui/Alert';
 import LoadingState from '@/components/ui/LoadingState';
 import { useAuth } from '@/context/AuthContext';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Tooltip from '@/components/ui/Tooltip';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import CreateFindingModal from './CreateFindingModal';
@@ -603,19 +600,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                 onClose={() => setShowAddModal(false)}
                 title="Test Adımı Ekle (RCM)"
                 size="lg"
-                footer={
-                    <div className="w-full flex justify-end gap-3">
-                        <Button
-                            variant="primary"
-                            onClick={handleAddSelectedControls}
-                            disabled={selectedControls.length === 0}
-                            leftIcon={<Plus size={18} />}
-                            className="px-8 shadow-md hover:shadow-lg transition-all"
-                        >
-                            Seçilenleri Ekle ({selectedControls.length})
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowAddModal(false)} onSubmit={handleAddSelectedControls} submitText={`Seçilenleri Ekle (${selectedControls.length})`} disabled={selectedControls.length === 0} />}
             >
                         <div className="space-y-4">
                             <div>
@@ -707,26 +692,9 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                 title="Test İnceleme - Gözetim "
                 size="lg"
                 footer={
-                    <div className="w-full flex justify-between items-center">
-                        <p className="text-xs text-gray-400">Gözetim onayı, İç Denetim Kalite ve Gözetim Standartları gereği zorunludur.</p>
-                        <div className="flex gap-3">
-                            <Button
-                                variant="danger"
-                                onClick={() => { setReviewAction('revision'); handleSupervisorReview('revision'); }}
-                                leftIcon={<RotateCcw size={16} />}
-                            >
-                                Revizyon İste
-                            </Button>
-                            <Button
-                                variant="primary"
-                                onClick={() => { setReviewAction('approve'); handleSupervisorReview('approve'); }}
-                                leftIcon={<ShieldCheck size={16} />}
-                                className="shadow-lg shadow-primary/20"
-                            >
-                                Onayla (Sign-Off)
-                            </Button>
-                        </div>
-                    </div>
+                    <ModalFooter onCancel={() => { setShowReviewModal(false); setReviewNote(''); setReviewTargetTest(null); }} submitText="Onayla" onSubmit={() => { setReviewAction('approve'); handleSupervisorReview('approve'); }}>
+                        <Button variant="danger" onClick={() => { setReviewAction('revision'); handleSupervisorReview('revision'); }}>Revizyon İste</Button>
+                    </ModalFooter>
                 }
             >
                 {reviewTargetTest && (
@@ -752,7 +720,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                         <div>
                             <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
                                 <MessageSquare size={16} className="text-primary" />
-                                İnceleme Notu (Review Note)
+                                İnceleme Notu
                             </label>
                             <FormTextarea className="w-full h-28 text-sm resize-none"
                                 placeholder="Testle ilgili görüşünüz, eksik gördüğünüz noktalar veya düzeltme talepleriniz..."
@@ -770,13 +738,7 @@ export default function TestSteps({ auditId, unitId, onProgressUpdate }: TestSte
                 onClose={() => setShowUnitWarning(false)}
                 title="Eksik Bilgi Uyarısı"
                 size="sm"
-                footer={
-                    <div className="w-full flex justify-end">
-                        <Button variant="primary" onClick={() => setShowUnitWarning(false)}>
-                            Anladım
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowUnitWarning(false)} />}
             >
                 <div className="text-center py-4">
                     <AlertTriangle size={48} className="mx-auto text-orange-400 mb-4 opacity-80" />

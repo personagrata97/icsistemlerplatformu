@@ -1,14 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { FileText, Plus, CheckCircle, AlertTriangle, AlertCircle, Clock, User, ShieldCheck, ChevronRight, Save, X, RotateCcw } from 'lucide-react';
+import { FileText, Plus, CheckCircle, AlertCircle, Clock, User, ShieldCheck, ChevronRight, Save } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
-import PersonCell from '@/components/ui/PersonCell';
-import Tooltip from '@/components/ui/Tooltip';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import SectionHeader from '@/components/ui/SectionHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingState from '@/components/ui/LoadingState';
@@ -388,16 +386,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                 onClose={() => setShowCreateModal(false)}
                 title="Şablondan Kalite Gözden Geçirmesi Başlat"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowCreateModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleStartFromChecklist} disabled={isCreating}>
-                            {isCreating ? 'Oluşturuluyor...' : 'Gözden Geçirme Başlat'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowCreateModal(false)} onSubmit={handleStartFromChecklist} submitText="Gözden Geçirme Başlat" loading={isCreating} />}
             >
                 <div className="space-y-4">
                     <div>
@@ -436,16 +425,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                 onClose={() => setShowCompleteModal(false)}
                 title="Kalite Gözden Geçirmesini Tamamla"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowCompleteModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleCompleteReview}>
-                            Raporu Tamamla ve Onayla
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowCompleteModal(false)} onSubmit={handleCompleteReview} submitText="Tamamla" />}
             >
                 <div className="space-y-4">
                     <div>

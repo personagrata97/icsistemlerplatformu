@@ -15,9 +15,10 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import MoneyText from '@/components/ui/MoneyText';
 import Alert from '@/components/ui/Alert';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { ShieldAlert, XCircle, AlertOctagon, Calendar, ShieldCheck, Activity } from 'lucide-react';
+import { ShieldAlert, AlertOctagon, Calendar, ShieldCheck, Activity } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { sanctionApi } from '@/lib/sanction-api';
 import { formatDate } from '@/lib/audit-utils';
 import Pagination from '@/components/ui/Pagination';
@@ -545,12 +546,7 @@ function SanctionResultsPageContent() {
                     onClose={() => setSelectedMasakCase(null)}
                     title={`MASAK ŞİB Değerlendirme - ${selectedMasakCase.trackingCode}`}
                     size="md"
-                    footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="secondary" onClick={() => setSelectedMasakCase(null)}>İptal</Button>
-                            <Button variant="primary" onClick={handleMasakDecision}>Kararı Kaydet</Button>
-                        </div>
-                    }
+                    footer={<ModalFooter onCancel={() => setSelectedMasakCase(null)} onSubmit={handleMasakDecision} submitText="Kararı Kaydet" />}
                 >
                     <div className="space-y-4 text-xs text-slate-700">
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
@@ -586,12 +582,7 @@ function SanctionResultsPageContent() {
                     onClose={() => setSelectedWhitelistItem(null)}
                     title={`Beyaz Liste Muafiyetini Kaldır - ${selectedWhitelistItem.musteriAd}`}
                     size="md"
-                    footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="secondary" onClick={() => setSelectedWhitelistItem(null)}>İptal</Button>
-                            <Button variant="danger" onClick={handleReopenWhitelist}>Muafiyeti Kaldır & İncelemeye Al</Button>
-                        </div>
-                    }
+                    footer={<ModalFooter onCancel={() => setSelectedWhitelistItem(null)} onSubmit={handleReopenWhitelist} submitText="Muafiyeti Kaldır" submitVariant="danger" />}
                 >
                     <div className="space-y-4 text-xs text-slate-700">
                         <Alert
@@ -618,14 +609,9 @@ function SanctionResultsPageContent() {
                     title={`Yaptırım Eşleşme Karar Ekranı - ${selectedMatch.musteriAd}`}
                     size="md"
                     footer={
-                        <div className="flex justify-between w-full">
-                            <Button variant="secondary" leftIcon={<XCircle size={16} />} onClick={() => handleDecide('YANLIS_ESLESME')}>
-                                Yanlış Eşleşme (Kapat)
-                            </Button>
-                            <Button variant="danger" leftIcon={<AlertOctagon size={16} />} onClick={() => handleDecide('DOGRULANDI')}>
-                                Doğrula & Dondurma Süreci Başlat
-                            </Button>
-                        </div>
+                        <ModalFooter onCancel={() => setSelectedMatch(null)} submitVariant="danger" submitText="Doğrula ve Dondurma Sürecini Başlat" onSubmit={() => handleDecide('DOGRULANDI')}>
+                            <Button variant="secondary" onClick={() => handleDecide('YANLIS_ESLESME')}>Yanlış Eşleşme</Button>
+                        </ModalFooter>
                     }
                 >
                     <div className="space-y-4 text-sm text-gray-700">

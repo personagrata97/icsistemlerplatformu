@@ -1,15 +1,13 @@
 import React from 'react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Checkbox from '@/components/ui/Checkbox';
 import DatePicker from '@/components/ui/DatePicker';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import Tooltip from '@/components/ui/Tooltip';
 import { AlertCircle } from 'lucide-react';
 import FormField from '@/components/ui/FormField';
-import { organizationApi } from '@/lib/organization-api';
 
 interface ExperienceForm {
     companyName: string;
@@ -51,12 +49,7 @@ export default function ExperienceModal({
             onClose={onClose}
             title={isEditing ? "Deneyim Düzenle" : "Deneyim Ekle"}
             size="md"
-            footer={(
-                <div className="flex justify-end gap-3 w-full">
-                    <Button variant="secondary" onClick={onClose} disabled={loading}>İptal</Button>
-                    <Button type="submit" form="experience-form" disabled={loading} isLoading={loading}>Kaydet</Button>
-                </div>
-            )}
+            footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="experience-form" submitText="Kaydet" loading={loading} />}
         >
             <form id="experience-form" onSubmit={onSave} className="space-y-4">
                 <FormInput

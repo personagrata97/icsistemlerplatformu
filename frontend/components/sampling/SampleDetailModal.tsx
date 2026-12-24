@@ -9,6 +9,7 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import LoadingState from '@/components/ui/LoadingState';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { useToast } from '@/components/Toast';
 import { auditApi } from '@/lib/audit-api';
 import { formatDateTime } from '@/lib/audit-utils';
@@ -104,7 +105,7 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
             title={o?.title ?? 'Örneklem'}
             size="2xl"
             footer={
-                <div className="flex flex-wrap justify-end w-full gap-2">
+                <ModalFooter onCancel={onClose} cancelText="Kapat">
                     {o?.populationWorkpaperId && (
                         <>
                             <input
@@ -119,8 +120,7 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
                     )}
                     <Button variant="secondary" leftIcon={<FileSpreadsheet size={16} />} disabled={!o} isLoading={islem === 'excel'} onClick={() => calistir('excel', 'Excel oluşturulamadı.', () => orneklemExcel(o as Orneklem))}>Excel İndir</Button>
                     <Button variant="secondary" leftIcon={<FileText size={16} />} disabled={!o} isLoading={islem === 'pdf'} onClick={() => calistir('pdf', 'PDF oluşturulamadı.', () => orneklemPdf(o as Orneklem))}>PDF İndir</Button>
-                    <Button variant="secondary" onClick={onClose}>Kapat</Button>
-                </div>
+                </ModalFooter>
             }
         >
             {!o ? <LoadingState message="Örneklem yükleniyor..." className="py-16" /> : (

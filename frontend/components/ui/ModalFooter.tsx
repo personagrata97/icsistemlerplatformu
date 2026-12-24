@@ -6,12 +6,14 @@ import { clsx } from 'clsx';
 
 export interface ModalFooterProps {
     onCancel?: () => void;
+    /** Verilmezse: bilgi girilen pencerede "Vazgeç", yalnızca okunan pencerede "Kapat". */
     cancelText?: string;
     hideCancel?: boolean;
     onSubmit?: () => void;
     submitText?: string;
     submitType?: 'button' | 'submit';
     submitForm?: string;
+    submitYetki?: React.ComponentProps<typeof Button>['yetki'];
     submitVariant?: 'primary' | 'danger' | 'success' | 'warning' | 'secondary';
     loading?: boolean;
     disabled?: boolean;
@@ -23,12 +25,13 @@ export interface ModalFooterProps {
 
 export default function ModalFooter({
     onCancel,
-    cancelText = 'İptal',
+    cancelText,
     hideCancel = false,
     onSubmit,
     submitText,
     submitType = 'button',
     submitForm,
+    submitYetki,
     submitVariant = 'primary',
     loading = false,
     disabled = false,
@@ -43,7 +46,7 @@ export default function ModalFooter({
             <div className="flex flex-wrap items-center justify-end gap-2.5 ml-auto">
                 {!hideCancel && onCancel && (
                     <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
-                        {cancelText}
+                        {cancelText ?? (submitText || React.Children.toArray(children).length > 0 ? 'Vazgeç' : 'Kapat')}
                     </Button>
                 )}
                 {children}
@@ -51,6 +54,7 @@ export default function ModalFooter({
                     <Button
                         type={submitType}
                         form={submitForm}
+                        yetki={submitYetki}
                         variant={submitVariant}
                         onClick={submitType === 'submit' && !onSubmit ? undefined : onSubmit}
                         isLoading={loading}

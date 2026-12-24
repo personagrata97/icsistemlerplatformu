@@ -14,6 +14,7 @@ import TableActions, { type TableActionsItem } from '@/components/ui/TableAction
 import { auditApi } from '@/lib/audit-api';
 import { getRiskCardLightClass } from '@/lib/risk-colors';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { useToast } from '@/components/Toast';
 import useOnClickOutside from '@/hooks/useOnClickOutside';
@@ -1471,16 +1472,7 @@ function AuditUniversePageContent() {
                 onClose={handleCloseModal}
                 title={editingUnit ? 'Birimi Düzenle' : 'Yeni Birim Ekle'}
                 size="2xl"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={handleCloseModal} disabled={saving}>
-                            İptal
-                        </Button>
-                        <Button type="submit" form="unit-form" disabled={saving} isLoading={saving} className="px-8 shadow-md hover:shadow-lg transition-all min-w-[140px]">
-                            {editingUnit ? 'Güncelle' : 'Kaydet'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={handleCloseModal} submitType="submit" submitForm="unit-form" submitText="Kaydet" loading={saving} />}
             >
                 {/* Sekmeler */}
                 <div className="py-3 border-b bg-white overflow-x-auto custom-scrollbar -mx-6 -mt-6 px-6 mb-4 flex justify-center">

@@ -233,7 +233,7 @@ export default function ControlTestingSection() {
                         onCancel={() => setIsAddModalOpen(false)}
                         submitType="submit"
                         submitForm="control-testing-form"
-                        submitText={saving ? 'Kaydediliyor...' : 'Testi Kaydet'}
+                        submitText="Kaydet"
                         loading={saving}
                     />
                 }
@@ -318,7 +318,7 @@ export default function ControlTestingSection() {
                     onClose={() => setSelectedTest(null)}
                     title={`Kontrol Testi Detayı - ${selectedTest.control?.code || ''}`}
                     size="md"
-                    footer={<ModalFooter onCancel={() => setSelectedTest(null)} cancelText="Kapat" />}
+                    footer={<ModalFooter onCancel={() => setSelectedTest(null)} />}
                 >
                     <div className="space-y-3 text-xs">
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">

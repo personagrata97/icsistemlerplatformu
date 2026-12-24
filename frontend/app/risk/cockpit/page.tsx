@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, TrendingUp, Download, ShieldCheck, Upload, Activity, Database, Info, ArrowRight, FileText, BarChart3 } from 'lucide-react';
+import { AlertTriangle, Download, ShieldCheck, Upload, Activity, Info, ArrowRight, FileText, BarChart3 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import LoadingState from '@/components/ui/LoadingState';
 import Button from '@/components/ui/Button';
@@ -11,7 +11,6 @@ import StatCard from '@/components/ui/StatCard';
 import MoneyText from '@/components/ui/MoneyText';
 import { useToast } from '@/components/Toast';
 import DashboardWidget from '@/components/ui/DashboardWidget';
-import EmptyState from '@/components/ui/EmptyState';
 import Tooltip from '@/components/ui/Tooltip';
 import Link from 'next/link';
 
@@ -19,6 +18,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import SectionHeader from '@/components/ui/SectionHeader';
 import Alert from '@/components/ui/Alert';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Badge from '@/components/ui/Badge';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { riskApi } from '@/lib/risk-api';
@@ -481,11 +481,7 @@ function RiskCockpitPageContent() {
                     onClose={() => setSelectedKpiGuide(null)}
                     title={selectedKpiGuide.guide?.label || KPI_LABELS[selectedKpiGuide.kpi.kpi_kodu] || selectedKpiGuide.kpi.kpi_kodu}
                     size="lg"
-                    footer={
-                        <div className="flex justify-end w-full">
-                            <Button variant="primary" onClick={() => setSelectedKpiGuide(null)}>Kapat</Button>
-                        </div>
-                    }
+                    footer={<ModalFooter onCancel={() => setSelectedKpiGuide(null)} />}
                 >
                     <div className="space-y-4 text-xs text-slate-700">
                         <div className="flex flex-wrap items-center gap-2">

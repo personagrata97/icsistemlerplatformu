@@ -332,7 +332,7 @@ function RiskActionsContent() {
                     }
                     size="lg"
                     footer={
-                        <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
+                        <ModalFooter onCancel={() => setShowDetailModal(false)}>
                             {duzenleyebilir && (
                                 <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}>
                                     Kanıt Yükle
@@ -396,7 +396,7 @@ function RiskActionsContent() {
                         <ModalFooter
                             onCancel={() => setShowUploadModal(false)}
                             onSubmit={handleUploadEvidence}
-                            submitText={submitting ? 'Yükleniyor...' : 'Kanıtı Yükle'}
+                            submitText="Yükle"
                             loading={submitting}
                         />
                     }
@@ -442,7 +442,7 @@ function RiskActionsContent() {
                         <ModalFooter
                             onCancel={() => setShowApprovalModal(false)}
                             onSubmit={handleApproveEvidence}
-                            submitText={submitting ? 'İşleniyor...' : 'Kararı Kaydet'}
+                            submitText="Kararı Kaydet"
                             loading={submitting}
                             disabled={selectedEvidence.yukleyenId === user?.id}
                         />

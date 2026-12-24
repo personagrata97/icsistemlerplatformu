@@ -1,13 +1,12 @@
 import FormTextarea from '@/components/ui/FormTextarea';
 import React, { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import { UserPlus, ShieldCheck } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
-import Button from '@/components/ui/Button';
 
-import Switch from '@/components/ui/Switch';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface AssignEthicsAdvisorModalProps {
@@ -89,21 +88,7 @@ export default function AssignEthicsAdvisorModal({
                 </div>
             }
             size="md"
-            footer={
-                <div className="flex justify-end gap-3 w-full">
-                    <Button onClick={onClose} variant="secondary">
-                        İptal
-                    </Button>
-                    <Button
-                        onClick={handleAssign}
-                        isLoading={loading}
-                        disabled={assigneeIds.length === 0}
-                        className="px-6"
-                    >
-                        Atamayı Tamamla
-                    </Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} onSubmit={handleAssign} submitText="Ata" loading={loading} disabled={assigneeIds.length === 0} />}
         >
             <div className="space-y-6">
                 <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 flex gap-3">

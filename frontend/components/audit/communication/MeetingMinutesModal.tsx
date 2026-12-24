@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Users, Presentation, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -99,16 +99,7 @@ export default function MeetingMinutesModal({ isOpen, onClose, onSubmit, auditDe
             onClose={onClose}
             title="Saha Görevi Toplantısı / Tutanak"
             size="lg"
-            footer={
-                <div className="flex justify-end gap-3 w-full">
-                    <Button variant="secondary" onClick={onClose} disabled={loading}>
-                        İptal
-                    </Button>
-                    <Button onClick={handleSubmit} isLoading={loading}>
-                        Kaydet
-                    </Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="meetingMinutesForm" submitText="Kaydet" loading={loading} />}
         >
             <form id="meetingMinutesForm" onSubmit={handleSubmit} className="space-y-6">
 

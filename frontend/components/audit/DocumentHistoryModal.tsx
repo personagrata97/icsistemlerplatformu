@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, RotateCcw, FileText, Download, Check } from 'lucide-react';
+import { Clock, RotateCcw } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import { formatDateTime } from '@/lib/audit-utils';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import ConfirmModal from '@/components/ConfirmModal';
-import Timeline, { TimelineEvent } from '@/components/ui/Timeline';
+import Timeline from '@/components/ui/Timeline';
 import Tooltip from '@/components/ui/Tooltip';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { dosyaBoyutu } from '@/lib/format-utils';
@@ -82,17 +83,6 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
 
     if (!isOpen) return null;
 
-    const footer = (
-        <div className="flex justify-end w-full">
-            <Button
-                variant="secondary"
-                onClick={onClose}
-            >
-                Kapat
-            </Button>
-        </div>
-    );
-
     return (
         <Modal
             isOpen={isOpen}
@@ -104,7 +94,7 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
                 </div>
             }
             size="md"
-            footer={footer}
+            footer={<ModalFooter onCancel={onClose} />}
         >
             <div className="space-y-4">
                 <p className="text-sm text-gray-500 break-all bg-gray-50 p-3 rounded-lg border border-gray-100">
@@ -165,7 +155,6 @@ export default function DocumentHistoryModal({ isOpen, onClose, docId, docName, 
                 title="Versiyonu Geri Yükle"
                 message={`Dokümanı v${restoreConfirm?.version} sürümüne geri döndürmek istediğinize emin misiniz? Güncel versiyon arşivlenecektir.`}
                 confirmText="Geri Al"
-                cancelText="İptal"
                 type="warning"
             />
         </Modal>

@@ -9,6 +9,7 @@ import { FileUpload } from '@/components/ui/FileUpload';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import SectionCard from '@/components/ui/SectionCard';
 import SectionHeader from '@/components/ui/SectionHeader';
 import LoadingState from '@/components/ui/LoadingState';
@@ -219,16 +220,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                 onClose={() => setShowAddModal(false)}
                 title="Yeni Kanıt"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowAddModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleAttachEvidence} disabled={isSubmitting || !dosya}>
-                            {isSubmitting ? 'Kaydediliyor...' : 'Kanıtı Kaydet'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowAddModal(false)} onSubmit={handleAttachEvidence} submitText="Kaydet" loading={isSubmitting} disabled={!dosya} />}
             >
                 <div className="space-y-4">
                     <FileUpload
@@ -298,16 +290,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                 onClose={() => setShowLinkDocModal(false)}
                 title="Şirket Dokümanı ve Mevzuat Atfı Ekle"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowLinkDocModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleLinkDoc} disabled={isSubmitting}>
-                            {isSubmitting ? 'Ekleniyor...' : 'Atıf Ekle'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowLinkDocModal(false)} onSubmit={handleLinkDoc} submitText="Atıf Ekle" loading={isSubmitting} />}
             >
                 <div className="space-y-4">
                     <div>

@@ -18,6 +18,7 @@ import TableActions from '@/components/ui/TableActions';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ConfirmModal';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -182,12 +183,7 @@ export function ProfileLeavesTab({
                 onClose={closeModal}
                 title="Yeni İzin veya Geçici Görevlendirme Talebi"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button type="button" variant="secondary" onClick={closeModal}>Vazgeç</Button>
-                        <Button type="submit" form="profile-leave-form" variant="primary" isLoading={submitting}>Talebi Gönder</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={closeModal} submitType="submit" submitForm="profile-leave-form" submitText="Talebi Gönder" loading={submitting} />}
             >
                 <form id="profile-leave-form" onSubmit={handleCreateLeave} className="space-y-4">
                     <CustomSelect
@@ -465,12 +461,7 @@ export function ProfileTrainingTab({
                 onClose={() => setShowTrainingModal(false)}
                 title={isAudit ? 'Yeni Eğitim / CPE Kaydı Ekle' : 'Yeni Eğitim Kaydı Ekle'}
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button type="button" variant="secondary" onClick={() => setShowTrainingModal(false)}>Vazgeç</Button>
-                        <Button type="submit" form="profile-training-form" variant="primary" isLoading={submitting}>Kaydet</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowTrainingModal(false)} submitType="submit" submitForm="profile-training-form" submitText="Kaydet" loading={submitting} />}
             >
                 <form id="profile-training-form" onSubmit={handleAddTraining} className="space-y-4">
                     <FormInput
@@ -536,12 +527,7 @@ export function ProfileTrainingTab({
                 onClose={() => setShowCertModal(false)}
                 title="Yeni Mesleki Sertifika Ekle"
                 size="sm"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button type="button" variant="secondary" onClick={() => setShowCertModal(false)}>Vazgeç</Button>
-                        <Button type="submit" form="profile-cert-form" variant="primary" isLoading={submitting}>Ekle</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowCertModal(false)} submitType="submit" submitForm="profile-cert-form" submitText="Ekle" loading={submitting} />}
             >
                 <form id="profile-cert-form" onSubmit={handleAddCert} className="space-y-4">
                     <FormInput

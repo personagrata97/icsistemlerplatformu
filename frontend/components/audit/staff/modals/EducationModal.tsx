@@ -1,6 +1,6 @@
 import React from 'react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import FormField from '@/components/ui/FormField';
@@ -38,12 +38,7 @@ export default function EducationModal({
             onClose={onClose}
             title={isEditing ? "Eğitim Düzenle" : "Eğitim Ekle"}
             size="md"
-            footer={(
-                <div className="flex justify-end gap-3 w-full">
-                    <Button variant="secondary" onClick={onClose} disabled={loading}>İptal</Button>
-                    <Button type="submit" form="education-form" disabled={loading} isLoading={loading}>Kaydet</Button>
-                </div>
-            )}
+            footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="education-form" submitText="Kaydet" loading={loading} />}
         >
             <form id="education-form" onSubmit={onSave} className="space-y-4">
                 <FormInput

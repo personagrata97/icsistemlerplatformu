@@ -313,7 +313,7 @@ function RiskStaffPageContent() {
                 onClose={() => setDetailStaff(null)}
                 title={detailStaff ? `Personel Detayı - ${detailStaff.displayName}` : ''}
                 size="md"
-                footer={<ModalFooter onCancel={() => setDetailStaff(null)} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setDetailStaff(null)} />}
             >
                 {detailStaff && (
                     <DetailMetaGrid
@@ -340,7 +340,7 @@ function RiskStaffPageContent() {
                         onCancel={() => setIsAddModalOpen(false)}
                         submitType="submit"
                         submitForm="risk-staff-form"
-                        submitText={saving ? 'Kaydediliyor...' : 'Kaydet'}
+                        submitText="Kaydet"
                         loading={saving}
                     />
                 }
@@ -378,7 +378,6 @@ function RiskStaffPageContent() {
                 title="Personeli Kadrodan Çıkar"
                 message="Bu personel kaydını pasife almak istediğinize emin misiniz?"
                 confirmText="Pasife Al"
-                cancelText="Vazgeç"
                 variant="danger"
             />
         </div>

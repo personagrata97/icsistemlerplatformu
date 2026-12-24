@@ -17,6 +17,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ConfirmModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import PageToolbar from '@/components/ui/PageToolbar';
@@ -737,12 +738,7 @@ function SettingsPageContent() {
                     onClose={() => setShowNewRoleModal(false)}
                     title="Yeni Rol Ekle"
                     size="md"
-                    footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button variant="secondary" onClick={() => setShowNewRoleModal(false)}>Vazgeç</Button>
-                            <Button variant="primary" onClick={handleCreateRole} isLoading={saving}>Oluştur</Button>
-                        </div>
-                    }
+                    footer={<ModalFooter onCancel={() => setShowNewRoleModal(false)} onSubmit={handleCreateRole} submitText="Kaydet" loading={saving} />}
                 >
                     <div className="space-y-4">
                         <FormInput

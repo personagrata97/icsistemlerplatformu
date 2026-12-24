@@ -5,17 +5,14 @@ import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
-import Button from '@/components/ui/Button';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import StatusBadge from '@/components/ui/StatusBadge';
-import { ShieldAlert, User, Building2, Plus, Calendar } from 'lucide-react';
+import { User, Building2, Calendar } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { sanctionApi } from '@/lib/sanction-api';
 import { formatDate } from '@/lib/audit-utils';
 
@@ -210,12 +207,7 @@ function CustomListPageContent() {
                     onClose={() => setIsAddModalOpen(false)}
                     title="Yeni Dahili Yasaklı Kaydı Ekle"
                     size="md"
-                    footer={
-                        <div className="flex justify-end gap-3 w-full">
-                            <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>Vazgeç</Button>
-                            <Button variant="primary" leftIcon={<Plus size={16} />} onClick={handleAddRecord}>Kaydet ve Listeye Ekle</Button>
-                        </div>
-                    }
+                    footer={<ModalFooter onCancel={() => setIsAddModalOpen(false)} onSubmit={handleAddRecord} submitText="Listeye Ekle" />}
                 >
                     <div className="space-y-4 text-sm">
                         <FormInput

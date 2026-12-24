@@ -149,7 +149,7 @@ function ControlStaffTimesheetPageContent() {
                     onClose={() => setSelectedStaff(null)}
                     title={`Efor & Zaman Detayı - ${selectedStaff.name}`}
                     size="lg"
-                    footer={<ModalFooter onCancel={() => setSelectedStaff(null)} cancelText="Kapat" />}
+                    footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
                 >
                     <div className="p-4 space-y-3 text-xs">
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">

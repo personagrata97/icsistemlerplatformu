@@ -246,7 +246,7 @@ function ControlSkillsPageContent() {
                     <ModalFooter
                         onCancel={() => setSelectedStaff(null)}
                         onSubmit={handleSaveSkills}
-                        submitText="Değerlendirmeyi Kaydet"
+                        submitText="Kaydet"
                         loading={saving}
                     />
                 }

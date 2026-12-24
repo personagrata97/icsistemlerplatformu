@@ -9,6 +9,7 @@ import HistoryTimeline from '@/components/shared/HistoryTimeline';
 import Button from '@/components/ui/Button';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import SectionHeader from '@/components/ui/SectionHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -36,19 +37,22 @@ export default function FindingDetailModal({ isOpen, onClose, finding, onDegisti
             title="Bulgu Detayı"
             size="2xl"
             footer={
-                <div className="flex flex-wrap items-start justify-between gap-3 w-full">
-                    <div className="flex gap-2">
-                        <Button variant="secondary" onClick={onClose}>Kapat</Button>
-                        <Link href={`/audit/findings/${finding.id}`}>
-                            <Button variant="secondary" leftIcon={<FileText size={16} />}>Bulgu Sayfası</Button>
-                        </Link>
-                    </div>
+                <ModalFooter
+                    extraLeft={
+                        <>
+                            <Button variant="secondary" onClick={onClose}>Kapat</Button>
+                            <Link href={`/audit/findings/${finding.id}`}>
+                                <Button variant="secondary" leftIcon={<FileText size={16} />}>Tam Sayfada Aç</Button>
+                            </Link>
+                        </>
+                    }
+                >
                     <BulguIslemleri
                         bulgu={finding}
                         onDegisti={() => { onDegisti(); onClose(); }}
                         onDuzenle={onEdit && (() => onEdit(finding))}
                     />
-                </div>
+                </ModalFooter>
             }
         >
             {/* Rich Header Content */}

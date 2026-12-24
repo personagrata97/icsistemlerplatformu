@@ -7,19 +7,15 @@ import { TrendingUp, FolderOpen, Activity as ActivityIcon } from 'lucide-react';
 import RiskHeatmap from '@/components/audit/RiskHeatmap';
 import AuditActionCards from '@/components/audit/AuditActionCards';
 import { BULGU, bulguListesi, ACIK_SAYILMAYAN } from '@/lib/finding-status';
-import Link from 'next/link';
 import ActionLink from '@/components/ui/ActionLink';
 import LoadingState from '@/components/ui/LoadingState';
 import { auditApi } from '@/lib/audit-api';
-import RefreshButton from '@/components/ui/RefreshButton';
 import { useToast } from '@/components/Toast';
-import { formatDate, formatDateTime, extractYear, filterByYear, getAuditCode } from '@/lib/audit-utils';
+import { formatDate, formatDateTime, getAuditCode } from '@/lib/audit-utils';
 import { getRiskDotColor } from '@/lib/risk-colors';
-import StatusBadge from '@/components/ui/StatusBadge';
 import { useRouter } from 'next/navigation';
 
 import StatCard from '@/components/ui/StatCard';
-import Tooltip from '@/components/ui/Tooltip';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -27,14 +23,10 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import PageHeader from '@/components/ui/PageHeader';
 import SectionHeader from '@/components/ui/SectionHeader';
-import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import PageToolbar from '@/components/ui/PageToolbar';
-import CodeBadge from '@/components/ui/CodeBadge';
 import DashboardListItem from '@/components/ui/DashboardListItem';
 import DashboardWidget from '@/components/ui/DashboardWidget';
 import Badge from '@/components/ui/Badge';
-import EntityIcon from '@/components/ui/EntityIcon';
 
 import EmptyState from '@/components/ui/EmptyState';
 
@@ -614,7 +606,7 @@ function AuditDashboardContent() {
                 onClose={() => setHeatmapModal({ ...heatmapModal, isOpen: false })}
                 title="Risk Kategorisi Detayı"
                 size="md"
-                footer={<ModalFooter onCancel={() => setHeatmapModal({ ...heatmapModal, isOpen: false })} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setHeatmapModal({ ...heatmapModal, isOpen: false })} />}
             >
                 <div className="mb-4">
                     <p className="text-sm text-gray-500 mb-2 font-medium">Seçilen Risk Seviyesi:</p>

@@ -1,8 +1,8 @@
 import FormTextarea from '@/components/ui/FormTextarea';
 import React, { useState } from 'react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
-import Button from '@/components/ui/Button';
 import { useToast } from '@/components/Toast';
 
 interface IndependenceExceptionModalProps {
@@ -60,12 +60,7 @@ export default function IndependenceExceptionModal({ isOpen, onClose, onSubmit }
             onClose={onClose}
             title="İstisna / Çıkar Çatışması Bildirimi"
             size="lg"
-            footer={
-                <div className="flex justify-end gap-3 w-full">
-                    <Button variant="outline" onClick={onClose} disabled={loading}>İptal</Button>
-                    <Button variant="primary" onClick={handleSubmit} isLoading={loading}>Bildirimi Gönder</Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} onSubmit={handleSubmit} submitText="Bildirimi Gönder" loading={loading} />}
         >
             <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-lg text-sm mb-4">

@@ -8,10 +8,9 @@ import FormTextarea from '@/components/ui/FormTextarea';
 import StaffSelect from '@/components/audit/StaffSelect';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import DatePicker from '@/components/ui/DatePicker';
 import SectionCard from '@/components/ui/SectionCard';
-import { organizationApi } from '@/lib/organization-api';
 import { calculateDynamicSkills, formatDate } from '@/lib/audit-utils';
 
 interface CreateAuditModalProps {
@@ -324,30 +323,7 @@ export default function CreateAuditModal({ isOpen, onClose, onSuccess, staffList
             onClose={onClose}
             title={isEditMode ? 'Denetimi Düzenle' : 'Yeni Denetim Planla'}
             size="xl"
-            footer={
-                <div className="flex justify-between w-full items-center">
-                    <div></div>
-                    <div className="flex gap-3">
-                        <Button
-                            variant="secondary"
-                            type="button"
-                            onClick={onClose}
-                            disabled={loading}
-                        >
-                            İptal
-                        </Button>
-                        <Button
-                            type="submit"
-                            form="createAuditForm"
-                            isLoading={loading}
-                            disabled={loading}
-                            className="min-w-[150px]"
-                        >
-                            {isEditMode ? 'Değişiklikleri Kaydet' : 'Denetimi Oluştur'}
-                        </Button>
-                    </div>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="createAuditForm" submitText="Kaydet" loading={loading} />}
         >
             {/* Tabs */}
             <div className="mb-6">

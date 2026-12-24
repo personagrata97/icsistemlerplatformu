@@ -1,7 +1,7 @@
 import FormInput from '@/components/ui/FormInput';
 import React, { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 
 interface ResourcePlanningModalProps {
@@ -41,13 +41,7 @@ export default function ResourcePlanningModal({
             onClose={onClose}
             title="Kaynak Planla"
             size="md"
-            footer={
-                <div className="flex justify-end w-full">
-                    <Button onClick={handleAdd} variant="primary" className="px-6 shadow-md">
-                        Ekle
-                    </Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} onSubmit={handleAdd} submitText="Ekle" />}
         >
             <div className="space-y-4">
                 <div>

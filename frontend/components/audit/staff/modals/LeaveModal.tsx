@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
-import { Save } from 'lucide-react';
-import FormInput from '@/components/ui/FormInput';
+import ModalFooter from '@/components/ui/ModalFooter';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DatePicker from '@/components/ui/DatePicker';
@@ -65,16 +63,11 @@ const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onSave, initia
             onClose={onClose}
             title={initialData ? (isViewMode ? 'İzin ve Görevlendirme Detayı' : 'İzin / Geçici Görevlendirme Düzenle') : 'Yeni İzin veya Geçici Görevlendirme Ekle'}
             size="2xl"
-            footer={
-                !isViewMode && (
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={onClose}>İptal</Button>
-                        <Button variant="primary" onClick={handleSubmit} leftIcon={<Save size={16} />}>Kaydet</Button>
-                    </div>
-                )
-            }
+            footer={isViewMode
+                ? <ModalFooter onCancel={onClose} />
+                : <ModalFooter onCancel={onClose} submitType="submit" submitForm="leave-form" submitText="Kaydet" />}
         >
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <form id="leave-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
                 <FormField label="Kayıt Türü (İzin / Geçici Görevlendirme)" required>
                     <CustomSelect
                         value={leaveForm.type}

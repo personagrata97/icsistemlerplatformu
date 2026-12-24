@@ -57,7 +57,7 @@ export const GlobalModalPresenter = () => {
       footer={
         <ModalFooter
           onCancel={handleCancel}
-          cancelText={modalState.cancelText || 'İptal'}
+          cancelText={modalState.cancelText}
           hideCancel={modalState.type === 'INFO'}
           onSubmit={handleConfirm}
           submitText={modalState.confirmText || 'Onayla'}

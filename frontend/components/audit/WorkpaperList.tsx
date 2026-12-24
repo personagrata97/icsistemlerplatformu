@@ -404,7 +404,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 onClose={() => setShowTemplatesModal(false)}
                 title="Şablon Seçiniz"
                 size="lg"
-                footer={<ModalFooter onCancel={() => setShowTemplatesModal(false)} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setShowTemplatesModal(false)} />}
             >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {templates.map((tpl) => (
@@ -468,7 +468,6 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 footer={
                     <ModalFooter
                         onCancel={() => setHistoryModal({ ...historyModal, isOpen: false })}
-                        cancelText="Kapat"
                     />
                 }
             >
@@ -548,7 +547,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                             setReuploadWpId(null);
                             setPendingWpFile(null);
                         }}
-                        submitText="Yükle ve Kaydet"
+                        submitText="Kaydet"
                         loading={loading}
                         disabled={!pendingWpFile || loading}
                         onSubmit={() => {
@@ -579,7 +578,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 footer={
                     <ModalFooter
                         onCancel={() => setRevisionModal({ isOpen: false, workpaper: null, note: '', submitting: false })}
-                        submitText="Revizyon İste ve İade Et"
+                        submitText="Revizyona İade Et"
                         loading={revisionModal.submitting}
                         disabled={revisionModal.submitting}
                         onSubmit={handleRequestRevisionSubmit}
@@ -609,7 +608,6 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 footer={
                     <ModalFooter
                         onCancel={() => setNotesModal({ isOpen: false, workpaper: null })}
-                        cancelText="Kapat"
                     />
                 }
             >

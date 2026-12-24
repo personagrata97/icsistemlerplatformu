@@ -203,7 +203,7 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
                 ]}
             />
 
-            <Modal isOpen={!!secilen} onClose={() => setSecilen(null)} size="lg" title={secilen?.actionLabel || ''} footer={<ModalFooter onCancel={() => setSecilen(null)} cancelText="Kapat" />}>
+            <Modal isOpen={!!secilen} onClose={() => setSecilen(null)} size="lg" title={secilen?.actionLabel || ''} footer={<ModalFooter onCancel={() => setSecilen(null)} />}>
                 {secilen && (
                     <div className="space-y-5">
                         <DetailMetaGrid

@@ -181,7 +181,7 @@ function ControlStaffIndependencePageContent() {
                     onClose={() => setSelectedStaff(null)}
                     title={`Bağımsızlık & Etik Beyan Detayı - ${selectedStaff.name}`}
                     size="lg"
-                    footer={<ModalFooter onCancel={() => setSelectedStaff(null)} cancelText="Kapat" />}
+                    footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
                 >
                     <div className="p-4 space-y-4 text-xs">
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">

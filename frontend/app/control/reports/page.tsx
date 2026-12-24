@@ -380,7 +380,7 @@ function ControlReportsPageContent() {
                     title={`Rapor Detayı - ${selectedReport.code}`}
                     size="lg"
                     footer={
-                        <ModalFooter onCancel={() => setSelectedReport(null)} cancelText="Kapat">
+                        <ModalFooter onCancel={() => setSelectedReport(null)}>
                             <Button variant="secondary" leftIcon={<FileText size={14} />} onClick={() => downloadWordReport(selectedReport)}>Word İndir</Button>
                             <Button variant="primary" leftIcon={<Download size={14} />} onClick={async () => {
                                 await exportCorporateSummaryReportToPdf({
@@ -434,7 +434,7 @@ function ControlReportsPageContent() {
                         onCancel={() => setIsAddModalOpen(false)}
                         submitType="submit"
                         submitForm="control-report-form"
-                        submitText={saving ? 'Kaydediliyor...' : 'Raporu Kaydet'}
+                        submitText="Kaydet"
                         loading={saving}
                     />
                 }
@@ -481,7 +481,6 @@ function ControlReportsPageContent() {
                 title="Raporu Sil"
                 message={confirmDeleteReport ? `"${confirmDeleteReport.ad}" (${confirmDeleteReport.code}) raporunu silmek istediğinize emin misiniz? Bu işlem geri alınamaz.` : ''}
                 confirmText="Sil"
-                cancelText="Vazgeç"
                 variant="danger"
             />
         </div>

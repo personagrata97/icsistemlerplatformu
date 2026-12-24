@@ -550,7 +550,7 @@ function TrashPageContent() {
                 isOpen={showViewModal && !!selectedItem}
                 onClose={() => setShowViewModal(false)}
                 size="lg"
-                footer={<ModalFooter onCancel={() => setShowViewModal(false)} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setShowViewModal(false)} />}
                 title={
                     selectedItem && (
                         <div>

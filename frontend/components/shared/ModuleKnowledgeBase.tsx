@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { LucideIcon, Download, FileText, Eye } from 'lucide-react';
+import { LucideIcon, FileText } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -9,6 +9,7 @@ import DataTable from '@/components/ui/DataTable';
 import TableActions from '@/components/ui/TableActions';
 import PageToolbar from '@/components/ui/PageToolbar';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import FormInput from '@/components/ui/FormInput';
 import { FileUpload } from '@/components/ui/FileUpload';
@@ -361,42 +362,17 @@ export default function ModuleKnowledgeBase({
                 title={previewDoc?.title || previewDoc?.fileName || 'Doküman Önizleme'}
                 size="xl"
                 footer={
-                    <div className="flex items-center justify-between w-full gap-3">
-                        <div className="text-xs text-slate-500">
-                            {previewDoc && (
-                                <span>
-                                    Yükleyen: <strong className="text-slate-700">{previewDoc.uploadedBy || 'Sistem'}</strong>
-                                    {' • '}
-                                    Tarih: <strong className="text-slate-700"><DateDisplay date={previewDoc.uploadedAt || previewDoc.createdAt} /></strong>
-                                    {' • '}
-                                    Boyut: <strong className="text-slate-700">{dosyaBoyutu(previewDoc.fileSize)}</strong>
-                                </span>
-                            )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                            {previewBlobUrl && (
-                                <Button
-                                    variant="secondary"
-                                    onClick={() => window.open(previewBlobUrl, '_blank', 'noopener,noreferrer')}
-                                    leftIcon={<Eye size={15} />}
-                                >
-                                    Yeni Sekmede Aç
-                                </Button>
-                            )}
-                            {previewDoc && (
-                                <Button
-                                    variant="primary"
-                                    onClick={() => handleDownload(previewDoc)}
-                                    leftIcon={<Download size={15} />}
-                                >
-                                    Bilgisayara İndir
-                                </Button>
-                            )}
-                            <Button variant="secondary" onClick={closePreviewModal}>
-                                Kapat
-                            </Button>
-                        </div>
-                    </div>
+                    <ModalFooter
+                        onCancel={closePreviewModal} cancelText="Kapat"
+                        submitText={previewDoc ? 'İndir' : undefined} onSubmit={() => previewDoc && handleDownload(previewDoc)}
+                        extraLeft={previewDoc && (
+                            <p className="text-xs text-slate-500">
+                                {previewDoc.uploadedBy || 'Sistem'} • <DateDisplay date={previewDoc.uploadedAt || previewDoc.createdAt} /> • {dosyaBoyutu(previewDoc.fileSize)}
+                            </p>
+                        )}
+                    >
+                        {previewBlobUrl && <Button variant="secondary" onClick={() => window.open(previewBlobUrl, '_blank', 'noopener,noreferrer')}>Yeni Sekmede Aç</Button>}
+                    </ModalFooter>
                 }
             >
                 {previewLoading ? (
@@ -440,28 +416,11 @@ export default function ModuleKnowledgeBase({
                 }}
                 title="Bilgi Bankası Dokümanı Yükle"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
+                footer={<ModalFooter onCancel={() => {
                                 setShowUploadModal(false);
                                 setPendingDocFile(null);
                                 setPendingDocTitle('');
-                            }}
-                        >
-                            İptal
-                        </Button>
-                        <Button
-                            variant="primary"
-                            disabled={!pendingDocFile || loading}
-                            isLoading={loading}
-                            onClick={handleConfirmUpload}
-                        >
-                            Yükle ve Kaydet
-                        </Button>
-                    </div>
-                }
+                            }} onSubmit={handleConfirmUpload} submitText="Kaydet" loading={loading} disabled={!pendingDocFile} />}
             >
                 <div className="space-y-4">
                     <FormInput
@@ -488,7 +447,6 @@ export default function ModuleKnowledgeBase({
                 title="Dokümanı Sil"
                 message={`"${confirmDeleteDoc?.name || confirmDeleteDoc?.title}" dokümanını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`}
                 confirmText="Sil"
-                cancelText="Vazgeç"
                 variant="danger"
             />
         </div>

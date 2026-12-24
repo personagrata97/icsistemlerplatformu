@@ -1,17 +1,16 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ClipboardCheck, Plus, CheckCircle2, Clock, AlertCircle, User, Edit3, ChevronRight, FileText, Check, X, ListChecks, Send, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ClipboardCheck, Plus, CheckCircle2, AlertCircle, Edit3, ListChecks, Send, RotateCcw, ShieldCheck } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
-import PersonCell from '@/components/ui/PersonCell';
 import { auditApi } from '@/lib/audit-api';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/context/AuthContext';
 import Modal from '@/components/ui/Modal';
-import Tooltip from '@/components/ui/Tooltip';
+import ModalFooter from '@/components/ui/ModalFooter';
 import SectionHeader from '@/components/ui/SectionHeader';
 import LoadingState from '@/components/ui/LoadingState';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -437,16 +436,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                 onClose={() => setShowAddProgramModal(false)}
                 title="Yeni Denetim Programı Başlığı"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowAddProgramModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleCreateProgram}>
-                            Program Oluştur
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowAddProgramModal(false)} onSubmit={handleCreateProgram} submitText="Kaydet" />}
             >
                 <div className="space-y-4">
                     <div>
@@ -484,16 +474,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                 onClose={() => setShowAddStepModal(false)}
                 title="Test Adımı Ekle"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setShowAddStepModal(false)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleAddStep}>
-                            Test Adımını Kaydet
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowAddStepModal(false)} onSubmit={handleAddStep} submitText="Kaydet" />}
             >
                 <div className="space-y-4">
                     <div>
@@ -532,16 +513,7 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                 onClose={() => setEditingStep(null)}
                 title="Test Sonucu ve Değerlendirme"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => setEditingStep(null)}>
-                            İptal
-                        </Button>
-                        <Button variant="primary" onClick={handleUpdateStep}>
-                            Sonucu Kaydet
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setEditingStep(null)} onSubmit={handleUpdateStep} submitText="Kaydet" />}
             >
                 <div className="space-y-4">
                     <div>
@@ -577,26 +549,10 @@ const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
                 }}
                 title="Program İçin Revizyon İste"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-2 w-full">
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
+                footer={<ModalFooter onCancel={() => {
                                 setRevisionModalProgram(null);
                                 setRevisionNote('');
-                            }}
-                        >
-                            Vazgeç
-                        </Button>
-                        <Button
-                            variant="danger"
-                            disabled={!revisionNote.trim() || !!submittingApprovalId}
-                            onClick={handleReturnProgramForRevision}
-                        >
-                            Revizyona İade Et
-                        </Button>
-                    </div>
-                }
+                            }} onSubmit={handleReturnProgramForRevision} submitText="Revizyona İade Et" submitVariant="danger" disabled={!revisionNote.trim() || !!submittingApprovalId} />}
             >
                 <div className="space-y-4">
                     <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">

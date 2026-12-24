@@ -1,4 +1,3 @@
-import FormInput from '@/components/ui/FormInput';
 import React, { useState } from 'react';
 import { FileText, Calendar, Layout, AlertTriangle, TrendingUp, PieChart, Clock } from 'lucide-react';
 import { useToast } from '@/components/Toast';
@@ -6,7 +5,7 @@ import { auditApi } from '@/lib/audit-api';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Checkbox from '@/components/ui/Checkbox';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { getUserErrorMessage } from '@/lib/error-utils';
 
 interface ReportGenerationModalProps {
@@ -74,27 +73,12 @@ export default function ReportGenerationModal({ isOpen, onClose, onGenerate }: R
         }
     };
 
-    const footer = (
-        <div className="flex justify-end w-full">
-            <Button
-                type="button"
-                onClick={handleSubmit}
-                disabled={loading}
-                isLoading={loading}
-                variant="primary"
-                className="min-w-[120px]"
-            >
-                {loading ? 'Oluşturuluyor...' : 'Rapor Oluştur'}
-            </Button>
-        </div>
-    );
-
     return (
         <Modal
             isOpen={isOpen}
             onClose={onClose}
             title="Yeni Denetim Raporu Oluştur"
-            footer={footer}
+            footer={<ModalFooter onCancel={onClose} submitText="Rapor Oluştur" onSubmit={handleSubmit} loading={loading} />}
             size="md"
         >
             <div className="space-y-5">

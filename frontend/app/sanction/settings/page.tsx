@@ -8,10 +8,10 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
 import SectionCard from '@/components/ui/SectionCard';
 import { DateDisplay } from '@/components/ui/DateDisplay';
-import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import ConfirmModal from '@/components/ConfirmModal';
-import { Sliders, Save } from 'lucide-react';
+import { Sliders } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 
 import { useEffect } from 'react';
@@ -164,14 +164,7 @@ function SanctionSettingsPageContent() {
                     onClose={() => setSelectedParam(null)}
                     title={`Parametre Düzenle - ${selectedParam.ad}`}
                     size="md"
-                    footer={
-                        <div className="flex justify-between w-full">
-                            <Button variant="secondary" onClick={() => setSelectedParam(null)}>İptal</Button>
-                            <Button variant="primary" leftIcon={<Save size={16} />} onClick={() => setIsConfirmOpen(true)}>
-                                Güncelle & Kaydet
-                            </Button>
-                        </div>
-                    }
+                    footer={<ModalFooter onCancel={() => setSelectedParam(null)} onSubmit={() => setIsConfirmOpen(true)} submitText="Kaydet" />}
                 >
                     <div className="space-y-4 text-xs text-gray-700">
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">

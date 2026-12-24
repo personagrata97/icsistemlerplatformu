@@ -160,6 +160,23 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
     };
     // -----------------------
 
+    const beyaniSonuclandir = async (status: 'Onaylandı' | 'Sorun Var') => {
+        if (!reviewDeclaration) return;
+        setIsReviewingDecl(true);
+        try {
+            await auditApi.reviewIndependenceDeclaration(reviewDeclaration.id, { status, reviewNotes: declReviewNote.trim() || undefined });
+            if (status === 'Onaylandı') showToast('Bağımsızlık beyanı onaylandı.', 'success');
+            else showToast('Çıkar çatışması ve atama kısıtı kaydedildi.', 'warning');
+            setReviewDeclaration(null);
+            setDeclReviewNote('');
+            onDataChange();
+        } catch (err) {
+            showToast(getUserErrorMessage(err, 'Bağımsızlık beyanı güncellenemedi.'), 'error');
+        } finally {
+            setIsReviewingDecl(false);
+        }
+    };
+
     const handleApproveLeaveSubmit = async () => {
         if (!reviewLeave) return;
         setIsProcessing(true);
@@ -470,26 +487,9 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 title="İzin Talebi Detayı"
                 size="md"
                 footer={
-                    <div className="flex flex-wrap gap-2 justify-end w-full">
-                        <Button variant="secondary" onClick={() => { setReviewLeave(null); setLeaveManagerNote(''); }} disabled={isProcessing}>
-                            Vazgeç
-                        </Button>
-                        <Button
-                            variant="danger"
-                            onClick={handleRejectLeaveSubmit}
-                            isLoading={isProcessing}
-                            disabled={!leaveManagerNote.trim()}
-                        >
-                            Reddet
-                        </Button>
-                        <Button
-                            variant="primary"
-                            onClick={handleApproveLeaveSubmit}
-                            isLoading={isProcessing}
-                        >
-                            Onayla
-                        </Button>
-                    </div>
+                    <ModalFooter onCancel={() => { setReviewLeave(null); setLeaveManagerNote(''); }} submitText="Onayla" onSubmit={handleApproveLeaveSubmit} loading={isProcessing}>
+                        <Button variant="danger" onClick={handleRejectLeaveSubmit} disabled={isProcessing || !leaveManagerNote.trim()}>Reddet</Button>
+                    </ModalFooter>
                 }
             >
                 {reviewLeave && (
@@ -563,12 +563,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 onClose={() => { setRejectLeave(null); setRejectReason(''); }}
                 title="İzin Talebini Reddet"
                 size="md"
-                footer={
-                    <div className="flex gap-3 justify-end w-full">
-                        <Button variant="secondary" onClick={() => { setRejectLeave(null); setRejectReason(''); }} disabled={isProcessing}>Vazgeç</Button>
-                        <Button variant="danger" onClick={handleRejectLeaveSubmit} isLoading={isProcessing} disabled={!rejectReason.trim()}>Reddet</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => { setRejectLeave(null); setRejectReason(''); }} onSubmit={handleRejectLeaveSubmit} submitText="Reddet" submitVariant="danger" loading={isProcessing} disabled={!rejectReason.trim()} />}
             >
                 {rejectLeave && (
                     <div className="space-y-4">
@@ -613,66 +608,17 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 title="Bağımsızlık Beyanı Detayı"
                 size="lg"
                 footer={
-                    <div className="flex flex-wrap justify-end gap-2 w-full">
-                        <Button variant="secondary" onClick={() => { setReviewDeclaration(null); setDeclReviewNote(''); }} disabled={isReviewingDecl}>
-                            Kapat
+                    <ModalFooter
+                        onCancel={() => { setReviewDeclaration(null); setDeclReviewNote(''); }}
+                        submitText="Beyanı Onayla" onSubmit={() => beyaniSonuclandir('Onaylandı')} loading={isReviewingDecl} disabled={reviewDeclaration?.userId === currentUser?.id}
+                    >
+                        <Button
+                            variant="danger" onClick={() => beyaniSonuclandir('Sorun Var')}
+                            disabled={isReviewingDecl || reviewDeclaration?.userId === currentUser?.id || !declReviewNote.trim()}
+                        >
+                            Atamayı Engelle
                         </Button>
-                        {reviewDeclaration && (
-                            <>
-                                <Button
-                                    variant="danger"
-                                    disabled={isReviewingDecl || reviewDeclaration.userId === currentUser?.id || !declReviewNote.trim()}
-                                    onClick={async () => {
-                                        if (!declReviewNote.trim()) {
-                                            showToast('Çıkar çatışması / atama kısıtı kararı için gerekçe yazmanız zorunludur.', 'warning');
-                                            return;
-                                        }
-                                        setIsReviewingDecl(true);
-                                        try {
-                                            await auditApi.reviewIndependenceDeclaration(reviewDeclaration.id, {
-                                                status: 'Sorun Var',
-                                                reviewNotes: declReviewNote.trim(),
-                                            });
-                                            showToast('Çıkar çatışması / denetim atama kısıtı kaydedildi.', 'warning');
-                                            setReviewDeclaration(null);
-                                            setDeclReviewNote('');
-                                            onDataChange();
-                                        } catch (err) {
-                                            showToast(getUserErrorMessage(err, 'Bağımsızlık beyanı güncellenemedi.'), 'error');
-                                        } finally {
-                                            setIsReviewingDecl(false);
-                                        }
-                                    }}
-                                >
-                                    Çıkar Çatışması / Atamayı Engelle
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    isLoading={isReviewingDecl}
-                                    disabled={isReviewingDecl || reviewDeclaration.userId === currentUser?.id}
-                                    onClick={async () => {
-                                        setIsReviewingDecl(true);
-                                        try {
-                                            await auditApi.reviewIndependenceDeclaration(reviewDeclaration.id, {
-                                                status: 'Onaylandı',
-                                                reviewNotes: declReviewNote.trim() || undefined,
-                                            });
-                                            showToast('Bağımsızlık beyanı onaylandı.', 'success');
-                                            setReviewDeclaration(null);
-                                            setDeclReviewNote('');
-                                            onDataChange();
-                                        } catch (err) {
-                                            showToast(getUserErrorMessage(err, 'Bağımsızlık beyanı onaylanamadı.'), 'error');
-                                        } finally {
-                                            setIsReviewingDecl(false);
-                                        }
-                                    }}
-                                >
-                                    Beyanı Onayla
-                                </Button>
-                            </>
-                        )}
-                    </div>
+                    </ModalFooter>
                 }
             >
                 {reviewDeclaration && (
@@ -751,7 +697,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 onClose={() => setSelectedStaffForTimeline(null)}
                 title={selectedStaffForTimeline ? `${selectedStaffForTimeline.displayName || selectedStaffForTimeline.firstName} - Aktif Görev Takvimi` : 'Görev Takvimi'}
                 size="xl"
-                footer={<ModalFooter onCancel={() => setSelectedStaffForTimeline(null)} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setSelectedStaffForTimeline(null)} />}
             >
                 {selectedStaffForTimeline && (
                     <div className="space-y-4">
@@ -863,14 +809,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 onClose={() => { setReassignAuditData(null); setSelectedNewStaffIds([]); }}
                 title="Görevi Devret"
                 size="md"
-                footer={
-                    <div className="flex justify-end gap-3 w-full">
-                        <Button variant="secondary" onClick={() => { setReassignAuditData(null); setSelectedNewStaffIds([]); }} disabled={isProcessing}>İptal</Button>
-                        <Button variant="primary" onClick={handleReassignTask} disabled={selectedNewStaffIds.length === 0 || isProcessing}>
-                            {isProcessing ? 'Devrediliyor...' : 'Görevi Devret'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => { setReassignAuditData(null); setSelectedNewStaffIds([]); }} onSubmit={handleReassignTask} submitText="Görevi Devret" loading={isProcessing} disabled={selectedNewStaffIds.length === 0} />}
             >
                 <div className="space-y-4">
                     <p className="text-sm text-gray-600">

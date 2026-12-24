@@ -34,7 +34,7 @@ export default function ExtensionModal({ onClose, onConfirm, termin, ikinciUzatm
             isOpen onClose={onClose} title="Süre Uzatma Talebi" size="md" isBusy={bekliyor}
             footer={
                 <ModalFooter
-                    onCancel={onClose} submitText="Talep Gönder" loading={bekliyor}
+                    onCancel={onClose} submitText="Talebi Gönder" loading={bekliyor}
                     disabled={!yeniTarih || gerekce.trim().length < EN_AZ || (ikinciUzatma && !gmyOnayi)}
                     onSubmit={() => onConfirm({ yeniTarih, gerekce: gerekce.trim(), gmyOnayi })}
                 />

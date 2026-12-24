@@ -321,7 +321,7 @@ function ControlStaffPageContent() {
                 onClose={() => setSelectedStaff(null)}
                 title={selectedStaff ? `Personel Profili - ${selectedStaff.displayName}` : ''}
                 size="md"
-                footer={<ModalFooter onCancel={() => setSelectedStaff(null)} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
             >
                 {selectedStaff && (
                     <div className="space-y-3 text-xs">
@@ -360,7 +360,7 @@ function ControlStaffPageContent() {
                         onCancel={() => setIsAddModalOpen(false)}
                         submitType="submit"
                         submitForm="control-staff-form"
-                        submitText={saving ? 'Kaydediliyor...' : 'Kaydet'}
+                        submitText="Kaydet"
                         loading={saving}
                     />
                 }
@@ -388,7 +388,6 @@ function ControlStaffPageContent() {
                 title="Personeli Pasife Al"
                 message="Bu personel kaydını pasife almak istediğinize emin misiniz?"
                 confirmText="Pasife Al"
-                cancelText="Vazgeç"
                 variant="danger"
             />
         </div>

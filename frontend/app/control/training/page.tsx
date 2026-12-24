@@ -308,7 +308,7 @@ function ControlTrainingPageContent() {
                         onCancel={() => setIsAddModalOpen(false)}
                         submitType="submit"
                         submitForm="control-training-form"
-                        submitText={saving ? 'Kaydediliyor...' : 'Eğitimi Kaydet'}
+                        submitText="Kaydet"
                         loading={saving}
                     />
                 }
@@ -335,7 +335,7 @@ function ControlTrainingPageContent() {
                 onClose={() => setSelectedTraining(null)}
                 title={selectedTraining ? `Eğitim Detayı - ${selectedTraining.code}` : ''}
                 size="md"
-                footer={<ModalFooter onCancel={() => setSelectedTraining(null)} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setSelectedTraining(null)} />}
             >
                 {selectedTraining && (
                     <div className="space-y-3 text-xs">
@@ -354,7 +354,7 @@ function ControlTrainingPageContent() {
                 onClose={() => setSelectedPerson(null)}
                 title={selectedPerson ? `Eğitim Özeti - ${selectedPerson.ad}` : ''}
                 size="md"
-                footer={<ModalFooter onCancel={() => setSelectedPerson(null)} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setSelectedPerson(null)} />}
             >
                 {selectedPerson && (
                     <DetailMetaGrid

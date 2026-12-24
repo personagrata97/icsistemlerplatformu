@@ -1,5 +1,4 @@
 'use client';
-import RefreshButton from '@/components/ui/RefreshButton';
 import PageHeader from '@/components/ui/PageHeader';
 
 import React, { useState, useEffect } from 'react';
@@ -7,9 +6,7 @@ import StatCard from '@/components/ui/StatCard';
 import PageToolbar from '@/components/ui/PageToolbar';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
-import EmptyState from '@/components/ui/EmptyState';
 import DataTable from '@/components/ui/DataTable';
-import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Badge from '@/components/ui/Badge';
@@ -19,8 +16,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import LoadingState from '@/components/ui/LoadingState';
-import Pagination from '@/components/ui/Pagination';
-import { Layers, CheckCircle2, Sliders, Activity, Plus, RefreshCw, BookOpen } from 'lucide-react';
+import { Layers, CheckCircle2, Sliders, Activity, Plus, BookOpen } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { controlApi } from '@/lib/control-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -374,7 +370,7 @@ function ControlInventoryPageContent() {
                 footer={
                     <ModalFooter
                         onCancel={() => setIsAddModalOpen(false)}
-                        submitText="Veritabanına Kaydet"
+                        submitText="Kaydet"
                         submitType="submit"
                         submitForm="control-inventory-add-form"
                         loading={submitting}
@@ -461,7 +457,7 @@ function ControlInventoryPageContent() {
                 footer={
                     <ModalFooter
                         onCancel={() => setCosoModalTarget(null)}
-                        submitText="COSO / KCI Kaydet"
+                        submitText="Kaydet"
                         submitType="submit"
                         submitForm="control-coso-kci-form"
                         loading={submitting}

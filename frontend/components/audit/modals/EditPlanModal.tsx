@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
@@ -38,13 +38,7 @@ export default function EditPlanModal({
             onClose={onClose}
             title="Planı Düzenle"
             size="lg"
-            footer={
-                <div className="flex justify-end w-full">
-                    <Button onClick={handleSave} variant="primary" className="px-6 shadow-md">
-                        Güncelle
-                    </Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} onSubmit={handleSave} submitText="Kaydet" />}
         >
             <div className="space-y-4">
                 <FormInput

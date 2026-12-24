@@ -229,7 +229,6 @@ function ControlTrashPageContent() {
                     footer={
                         <ModalFooter
                             onCancel={() => setSelectedItem(null)}
-                            cancelText="Kapat"
                             onSubmit={() => {
                                 setConfirmRestore({ isOpen: true, item: selectedItem });
                                 setSelectedItem(null);

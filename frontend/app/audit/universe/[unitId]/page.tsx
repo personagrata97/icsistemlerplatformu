@@ -738,19 +738,7 @@ function UnitRcmPageContent() {
                 onClose={() => setShowProcessModal(false)}
                 title={isEditing ? 'Süreci Düzenle' : 'Yeni Süreç'}
                 size="md"
-                footer={
-                    <div className="flex justify-end w-full">
-                        <Button
-                            type="button"
-                            onClick={handleSaveProcess}
-                            className="px-8 shadow-md hover:shadow-lg transition-all min-w-[120px]"
-                            disabled={saving}
-                        >
-                            {saving ? <RefreshCw className="animate-spin mr-2" size={22} /> : null}
-                            {saving ? 'Kaydediliyor...' : 'Kaydet'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowProcessModal(false)} onSubmit={handleSaveProcess} submitText="Kaydet" loading={saving} />}
             >
                 <div className="space-y-4">
                     <div>
@@ -788,19 +776,7 @@ function UnitRcmPageContent() {
                 onClose={() => setShowRiskModal(false)}
                 title={isEditing ? 'Riski Düzenle' : 'Yeni Risk'}
                 size="md"
-                footer={
-                    <div className="flex justify-end w-full">
-                        <Button
-                            type="button"
-                            onClick={handleSaveRisk}
-                            className="px-8 shadow-md hover:shadow-lg transition-all min-w-[120px]"
-                            disabled={saving}
-                        >
-                            {saving ? <RefreshCw className="animate-spin mr-2" size={22} /> : null}
-                            {saving ? 'Kaydediliyor...' : 'Kaydet'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowRiskModal(false)} onSubmit={handleSaveRisk} submitText="Kaydet" loading={saving} />}
             >
                 <div className="space-y-4">
                     <div className="grid grid-cols-3 gap-4">
@@ -869,19 +845,7 @@ function UnitRcmPageContent() {
                 onClose={() => setShowControlModal(false)}
                 title={isEditing ? 'Kontrol Kartını Düzenle' : 'Yeni Kontrol Kartı'}
                 size="lg"
-                footer={
-                    <div className="flex justify-end w-full">
-                        <Button
-                            type="button"
-                            onClick={handleSaveControl}
-                            className="px-8 shadow-md hover:shadow-lg transition-all min-w-[120px]"
-                            disabled={saving}
-                        >
-                            {saving ? <RefreshCw className="animate-spin mr-2" size={18} /> : null}
-                            {saving ? 'Kaydediliyor...' : 'Kaydet'}
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setShowControlModal(false)} onSubmit={handleSaveControl} submitText="Kaydet" loading={saving} />}
             >
                 <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
@@ -982,7 +946,7 @@ function UnitRcmPageContent() {
                 onClose={() => setShowTemplateModal(false)}
                 title="Şablondan Süreç & Risk & Kontrol Yükle"
                 size="lg"
-                footer={<ModalFooter onCancel={() => setShowTemplateModal(false)} cancelText="Kapat" />}
+                footer={<ModalFooter onCancel={() => setShowTemplateModal(false)} />}
             >
                 <div className="space-y-4">
                     <div className="bg-blue-50 border border-blue-200 text-blue-800 p-4 rounded-lg flex items-start gap-3">

@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react';
 import { apiClient } from '@/lib/api-client';
 import { FileText, Wallet, MapPin, User, Calendar, AlertCircle, CheckCircle } from 'lucide-react';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import Button from '@/components/ui/Button';
 import Pagination from '@/components/ui/Pagination';
 
 import DataTable from '@/components/ui/DataTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import MoneyText from '@/components/ui/MoneyText';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { formatDate } from '@/lib/audit-utils';
 import TableActions from '@/components/ui/TableActions';
 
@@ -238,13 +238,7 @@ function ContractsPageContent() {
                 onClose={() => setSelectedContract(null)}
                 title="Sözleşme Detayı"
                 size="md"
-                footer={
-                    <div className="flex justify-end w-full">
-                        <Button variant="secondary" onClick={() => setSelectedContract(null)}>
-                            Kapat
-                        </Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setSelectedContract(null)} />}
             >
                 {selectedContract && (
                     <div className="space-y-5">

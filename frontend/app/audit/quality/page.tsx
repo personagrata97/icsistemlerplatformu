@@ -10,6 +10,7 @@ import SectionHeader from '@/components/ui/SectionHeader';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import StatCard from '@/components/ui/StatCard';
 import { auditApi } from '@/lib/audit-api';
@@ -1055,7 +1056,7 @@ function QualityAssurancePageContent() {
 
             {/* Metrik Modal */}
             <Modal isOpen={showMetricModal} onClose={() => setShowMetricModal(false)} title={editingMetric ? 'Metrik Güncelle' : 'Yeni Metrik Ekle'}
-                footer={<div className="flex justify-end w-full"><Button onClick={handleSaveMetric}>Kaydet</Button></div>}>
+                footer={<ModalFooter onCancel={() => setShowMetricModal(false)} onSubmit={handleSaveMetric} submitText="Kaydet" />}>
                 <div className="space-y-4">
                     <FormInput label="Metrik Adı" type="text" value={metricForm.name} onChange={e => setMetricForm({ ...metricForm, name: e.target.value })} placeholder="Örn: Denetim Planına Uyum" />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1071,7 +1072,7 @@ function QualityAssurancePageContent() {
 
             {/* Değerlendirme Modal */}
             <Modal isOpen={showAssessmentModal} onClose={() => setShowAssessmentModal(false)} title={editingAssessment ? 'Değerlendirme Güncelle' : 'Yeni Değerlendirme Ekle'}
-                footer={<div className="flex justify-end w-full"><Button onClick={handleSaveAssessment}>Kaydet</Button></div>}>
+                footer={<ModalFooter onCancel={() => setShowAssessmentModal(false)} onSubmit={handleSaveAssessment} submitText="Kaydet" />}>
                 <div className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <CustomSelect label="Tür" value={assessmentForm.type} onChange={(val) => setAssessmentForm({ ...assessmentForm, type: val as any })} options={[{ value: 'İç', label: 'İç Değerlendirme' }, { value: 'Dış', label: 'Dış Değerlendirme' }]} />
@@ -1104,7 +1105,7 @@ function QualityAssurancePageContent() {
 
             {/* Aksiyon Modal */}
             <Modal isOpen={showActionModal} onClose={() => setShowActionModal(false)} title={editingAction ? 'Aksiyon Güncelle' : 'Yeni İyileştirme Aksiyonu'}
-                footer={<div className="flex justify-end w-full"><Button onClick={handleSaveAction}>Kaydet</Button></div>}>
+                footer={<ModalFooter onCancel={() => setShowActionModal(false)} onSubmit={handleSaveAction} submitText="Kaydet" />}>
                 <div className="space-y-4">
                     <FormInput label="Aksiyon Başlığı" type="text" value={actionForm.title} onChange={e => setActionForm({ ...actionForm, title: e.target.value })} placeholder="Örn: Denetim prosedürlerini güncelle" />
                     <FormTextarea label="Açıklama" rows={3} value={actionForm.description} onChange={e => setActionForm({ ...actionForm, description: e.target.value })} />

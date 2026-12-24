@@ -1,9 +1,9 @@
 import FormTextarea from '@/components/ui/FormTextarea';
 import React, { useState } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
-import Button from '@/components/ui/Button';
 
 interface DeleteRequestModalProps {
     isOpen: boolean;
@@ -39,18 +39,7 @@ export default function DeleteRequestModal({ isOpen, onClose, onConfirm, title, 
             onClose={onClose}
             title={title}
             size="sm"
-            footer={
-                <div className="flex justify-end gap-3 w-full">
-                    <Button onClick={onClose} variant="secondary">İptal</Button>
-                    <Button
-                        onClick={handleSubmit}
-                        disabled={!reason}
-                        variant="danger"
-                    >
-                        Talebi Gönder
-                    </Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} onSubmit={handleSubmit} submitText="Talebi Gönder" submitVariant="danger" disabled={!reason} />}
         >
             <div className="space-y-4">
                 <div className="flex items-start gap-3 p-3 bg-red-50 text-red-700 rounded-lg text-sm">

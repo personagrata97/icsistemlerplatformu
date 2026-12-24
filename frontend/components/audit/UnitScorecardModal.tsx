@@ -48,7 +48,7 @@ export default function UnitScorecardModal({ isOpen, onClose, unitName }: UnitSc
             onClose={onClose}
             title={`${unitName} - Birim Karnesi (SLA Performansı)`}
             size="lg"
-            footer={<ModalFooter onCancel={onClose} cancelText="Kapat" />}
+            footer={<ModalFooter onCancel={onClose} />}
         >
             {loading ? (
                 <div className="py-10 flex justify-center"><LoadingSpinner size="md" /></div>

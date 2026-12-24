@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
-import { Trash2, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
+import React from 'react';
+import { AlertCircle } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
-import { formatDateTime } from '@/lib/audit-utils';
-import Tooltip from '@/components/ui/Tooltip';
+import ModalFooter from '@/components/ui/ModalFooter';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 import Button from '@/components/ui/Button';
 
@@ -32,11 +31,7 @@ export default function PendingDeletionsModal({ isOpen, onClose, items, onApprov
             onClose={onClose}
             title="Silinme Onayı Bekleyen Kayıtlar"
             size="lg"
-            footer={
-                <div className="flex justify-end gap-3 w-full">
-                    <Button variant="secondary" onClick={onClose}>Kapat</Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} />}
         >
             <div className="space-y-4">
                 <div className="bg-orange-50 p-3 rounded-lg flex items-start gap-3 text-orange-800 text-sm">

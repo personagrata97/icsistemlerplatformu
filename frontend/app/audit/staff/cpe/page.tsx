@@ -11,6 +11,7 @@ import LoadingState from '@/components/ui/LoadingState';
 import { useToast } from '@/components/Toast';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import TableActions from '@/components/ui/TableActions';
 import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
@@ -376,11 +377,7 @@ function CpePageContent() {
                     </div>
                 }
                 size="lg"
-                footer={
-                    <div className="flex justify-end w-full">
-                        <Button variant="secondary" onClick={() => setSelectedStaff(null)}>Kapat</Button>
-                    </div>
-                }
+                footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
             >
                 {selectedStaff && (
                     <div className="space-y-6">

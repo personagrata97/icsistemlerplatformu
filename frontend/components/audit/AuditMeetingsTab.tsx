@@ -164,7 +164,6 @@ export default function AuditMeetingsTab({ auditId }: { auditId: string }) {
                 title="Toplantıyı Sil"
                 message="Bu toplantıyı silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
                 confirmText="Sil"
-                cancelText="İptal"
                 type="danger"
             />
 

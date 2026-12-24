@@ -192,7 +192,7 @@ function ControlStaffCalendarPageContent() {
                     onClose={() => setSelectedStaff(null)}
                     title={`Kapasite & İzin Takvimi - ${selectedStaff.name}`}
                     size="lg"
-                    footer={<ModalFooter onCancel={() => setSelectedStaff(null)} cancelText="Kapat" />}
+                    footer={<ModalFooter onCancel={() => setSelectedStaff(null)} />}
                 >
                     <div className="p-4 space-y-4 text-xs">
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between items-center">

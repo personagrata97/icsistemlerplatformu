@@ -4,13 +4,9 @@ import FormInput from '@/components/ui/FormInput';
 import React, { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ETHICS_CATEGORIES, formatDate, formatDateTime } from '@/lib/audit-utils';
+import { ETHICS_CATEGORIES, formatDateTime } from '@/lib/audit-utils';
 import { getRiskDotColor, normalizeRiskLevel } from '@/lib/risk-colors';
-import {
-    Send, AlertTriangle, Shield, CheckCircle,
-    Search, MessageSquare, History, Lock, UserCheck, Copy, Check, ArrowLeft, Info, X,
-    ChevronDown, Paperclip
-} from 'lucide-react';
+import { Send, AlertTriangle, Shield, CheckCircle, Search, MessageSquare, History, Lock, UserCheck, Copy, Check, Info, X, Paperclip } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { usePathname } from 'next/navigation';
 import { BackButton } from '@/components/ui/BackButton';
@@ -24,6 +20,7 @@ import CustomSelect from '@/components/ui/CustomSelect';
 import Tooltip from '@/components/ui/Tooltip';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { EvidenceList } from '@/components/audit/ethics/EvidenceList';
@@ -46,22 +43,7 @@ const AnonymousModal = ({ isOpen, onConfirm, onCancel }: { isOpen: boolean, onCo
                     <span>Anonim Bildirim</span>
                 </div>
             }
-            footer={
-                <div className="flex items-center justify-end gap-4 w-full">
-                    <Button
-                        onClick={onCancel}
-                        variant="secondary"
-                    >
-                        Vazgeç
-                    </Button>
-                    <Button
-                        onClick={onConfirm}
-                        variant="primary"
-                    >
-                        Onayla ve Devam Et
-                    </Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onCancel} onSubmit={onConfirm} submitText="Onayla ve Devam Et" />}
         >
             <div className="p-2 font-poppins">
                 <h4 className="text-slate-900 font-black mb-3 text-lg">Gizlilik ve İletişim Güvencesi</h4>
@@ -795,16 +777,7 @@ export default function PublicEthicsPortalPage() {
                     onClose={() => setIsChatUploadModalOpen(false)}
                     title="Kanıt / Belge Ekle"
                     size="md"
-                    footer={
-                        <div className="flex justify-end gap-2 w-full">
-                            <Button variant="secondary" onClick={() => setIsChatUploadModalOpen(false)}>
-                                Kapat
-                            </Button>
-                            <Button variant="primary" onClick={() => setIsChatUploadModalOpen(false)}>
-                                Seçimi Onayla
-                            </Button>
-                        </div>
-                    }
+                    footer={<ModalFooter onCancel={() => setIsChatUploadModalOpen(false)} onSubmit={() => setIsChatUploadModalOpen(false)} submitText="Seçimi Onayla" />}
                 >
                     <FileUpload
                         key={chatUploadKey}

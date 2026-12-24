@@ -13,6 +13,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import CodeBadge from '@/components/ui/CodeBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import PageTabs from '@/components/shared/PageTabs';
 import LoadingState from '@/components/ui/LoadingState';
 import { Scale, Clock, CheckCircle2, AlertOctagon, ExternalLink } from 'lucide-react';
@@ -245,25 +246,15 @@ function ConciliationPageContent() {
                     title={`Bulgu İtirazı Değerlendirme - ${selectedObjection.id}`}
                     size="lg"
                     footer={
-                        (selectedObjection.durum === 'BEKLEMEDE' || selectedObjection.durum === 'INCELEMEDE') ? (
-                            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-                                <Button yetki="AUDIT:EDIT" variant="secondary" onClick={handleSaveInspectorOpinion} isLoading={submitting}>
-                                    Müfettiş Görüşü Kaydet
-                                </Button>
-                                <div className="flex items-center gap-2">
-                                    <Button yetki="AUDIT:FINDING_APPROVE" variant="danger" onClick={() => handleConfirmDecision('REDDEDILDI')} isLoading={submitting}>
-                                        İtirazı Reddet (Bulguyu Koru)
-                                    </Button>
-                                    <Button yetki="AUDIT:FINDING_APPROVE" variant="primary" onClick={() => handleConfirmDecision('KABUL_EDILDI')} isLoading={submitting}>
-                                        İtirazı Kabul Et (Riski Kabul Et)
-                                    </Button>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="flex justify-end w-full">
-                                <Button variant="secondary" onClick={() => setSelectedObjection(null)}>Kapat</Button>
-                            </div>
-                        )
+                        ['BEKLEMEDE', 'INCELEMEDE'].includes(selectedObjection.durum) ? (
+                            <ModalFooter
+                                onCancel={() => setSelectedObjection(null)}
+                                extraLeft={<Button yetki="AUDIT:EDIT" variant="secondary" onClick={handleSaveInspectorOpinion} isLoading={submitting}>Görüşü Kaydet</Button>}
+                                submitYetki="AUDIT:FINDING_APPROVE" submitText="İtirazı Kabul Et" onSubmit={() => handleConfirmDecision('KABUL_EDILDI')} loading={submitting}
+                            >
+                                <Button yetki="AUDIT:FINDING_APPROVE" variant="danger" onClick={() => handleConfirmDecision('REDDEDILDI')} disabled={submitting}>İtirazı Reddet</Button>
+                            </ModalFooter>
+                        ) : <ModalFooter onCancel={() => setSelectedObjection(null)} />
                     }
                 >
                     <div className="space-y-4 text-xs text-gray-700">

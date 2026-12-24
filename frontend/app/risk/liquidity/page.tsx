@@ -955,7 +955,7 @@ function RiskLiquidityPageContent() {
                 footer={
                     <ModalFooter
                         onCancel={() => setIsEntryModalOpen(false)}
-                        submitText="Kaydet ve LYO Hesapla"
+                        submitText="Kaydet"
                         submitType="submit"
                         submitForm="liquidity-entry-form"
                         loading={saving}

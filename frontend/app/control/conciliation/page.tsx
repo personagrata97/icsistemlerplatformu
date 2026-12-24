@@ -460,7 +460,7 @@ function ControlConciliationPageContent() {
                     }
                     size="lg"
                     footer={
-                        <ModalFooter onCancel={() => setShowDetailModal(false)} cancelText="Kapat">
+                        <ModalFooter onCancel={() => setShowDetailModal(false)}>
                             {duzenleyebilir && (selectedDeficiency.status === 'Taslak' || selectedDeficiency.status === 'Açık') && (
                                 <Button variant="primary" size="sm" onClick={() => handleSendToConciliation(selectedDeficiency.id)} disabled={submitting}>
                                     Mutabakata Gönder
@@ -587,7 +587,7 @@ function ControlConciliationPageContent() {
                         <ModalFooter
                             onCancel={() => setShowDecisionModal(false)}
                             onSubmit={handleDecideConciliation}
-                            submitText={submitting ? 'Kaydediliyor...' : 'Kararı Kaydet'}
+                            submitText="Kararı Kaydet"
                             loading={submitting}
                         />
                     }
@@ -627,7 +627,7 @@ function ControlConciliationPageContent() {
                         <ModalFooter
                             onCancel={() => setShowUploadModal(false)}
                             onSubmit={handleUploadEvidence}
-                            submitText={submitting ? 'Yükleniyor...' : 'Kanıtı Kaydet'}
+                            submitText="Kaydet"
                             loading={submitting}
                         />
                     }
@@ -673,7 +673,7 @@ function ControlConciliationPageContent() {
                         <ModalFooter
                             onCancel={() => setShowApprovalModal(false)}
                             onSubmit={handleApproveEvidence}
-                            submitText={submitting ? 'İşleniyor...' : 'Kararı Onayla'}
+                            submitText="Kaydet"
                             loading={submitting}
                             disabled={selectedEvidence.uploadedById === user?.id}
                         />

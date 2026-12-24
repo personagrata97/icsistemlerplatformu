@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Shield } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import FormInput from '@/components/ui/FormInput';
 import { useToast } from '@/components/Toast';
 
@@ -70,16 +70,7 @@ export default function ResumeReasonModal({
             onClose={onClose}
             title="Özgeçmiş Oluşturma Nedeni"
             size="md"
-            footer={
-                <div className="flex gap-3 w-full justify-end">
-                    <Button type="button" variant="secondary" onClick={onClose}>
-                        İptal
-                    </Button>
-                    <Button type="button" variant="primary" onClick={() => handleSubmit()}>
-                        Özgeçmişi Hazırla
-                    </Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} onSubmit={() => handleSubmit()} submitText="Özgeçmişi Hazırla" />}
         >
             <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="flex items-center gap-4">

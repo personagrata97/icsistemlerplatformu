@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 
 interface AddAuditToPlanModalProps {
@@ -30,13 +30,7 @@ export default function AddAuditToPlanModal({
             onClose={onClose}
             title="Plana Denetim Ekle"
             size="md"
-            footer={
-                <div className="flex justify-end w-full">
-                    <Button onClick={onAdd} variant="primary" className="px-6 shadow-md">
-                        Ekle
-                    </Button>
-                </div>
-            }
+            footer={<ModalFooter onCancel={onClose} onSubmit={onAdd} submitText="Ekle" />}
         >
             <div className="space-y-4">
                 <div className="form-group">

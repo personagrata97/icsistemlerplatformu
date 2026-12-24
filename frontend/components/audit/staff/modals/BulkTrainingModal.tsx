@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import Modal from '@/components/ui/Modal';
-import Button from '@/components/ui/Button';
-import Checkbox from '@/components/ui/Checkbox';
+import ModalFooter from '@/components/ui/ModalFooter';
 import DatePicker from '@/components/ui/DatePicker';
 import FormInput from '@/components/ui/FormInput';
 import CustomSelect from '@/components/ui/CustomSelect';
@@ -55,12 +54,7 @@ export default function BulkTrainingModal({
             onClose={onClose}
             title="Toplu Eğitim Tanımla"
             size="lg"
-            footer={(
-                <div className="flex justify-end gap-3 w-full">
-                    <Button variant="secondary" onClick={onClose} disabled={loading}>İptal</Button>
-                    <Button type="submit" form="bulk-training-form" disabled={loading} isLoading={loading}>Kaydı Oluştur</Button>
-                </div>
-            )}
+            footer={<ModalFooter onCancel={onClose} submitType="submit" submitForm="bulk-training-form" submitText="Kaydet" loading={loading} />}
         >
             <form id="bulk-training-form" onSubmit={onSave} className="space-y-6" noValidate>
                 <div className="flex items-start gap-2 p-3 mb-4 bg-blue-50/50 rounded-lg border border-blue-100 text-sm text-blue-700">

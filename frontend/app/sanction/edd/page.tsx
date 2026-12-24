@@ -14,13 +14,14 @@ import { DateDisplay } from '@/components/ui/DateDisplay';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import CustomSelect from '@/components/ui/CustomSelect';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import Badge from '@/components/ui/Badge';
 import Alert from '@/components/ui/Alert';
 import MoneyText from '@/components/ui/MoneyText';
 import ConfirmModal from '@/components/ConfirmModal';
-import { ShieldAlert, AlertOctagon, Send, UserCheck, ShieldCheck, Activity, RefreshCw } from 'lucide-react';
+import { ShieldAlert, AlertOctagon, UserCheck, ShieldCheck, Activity, RefreshCw } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 
 import { useEffect } from 'react';
@@ -598,14 +599,7 @@ function EnhancedDueDiligencePageContent() {
                     onClose={() => setSelectedSignal(null)}
                     title={`Genişletilmiş Durum Tespiti (EDD) İnceleme Kartı - ${selectedSignal.musteriAd}`}
                     size="xl"
-                    footer={
-                        <div className="flex justify-between w-full">
-                            <Button variant="secondary" onClick={() => setSelectedSignal(null)}>İptal</Button>
-                            <Button variant="danger" leftIcon={<Send size={16} />} onClick={handleSaveEDD}>
-                                EDD Kararını Kaydet & Onaya Gönder
-                            </Button>
-                        </div>
-                    }
+                    footer={<ModalFooter onCancel={() => setSelectedSignal(null)} onSubmit={handleSaveEDD} submitText="Onaya Gönder" submitVariant="danger" />}
                 >
                     <div className="space-y-6 text-sm text-gray-700">
                         {/* Upper Block */}
@@ -730,14 +724,9 @@ function EnhancedDueDiligencePageContent() {
                     title={`EDD Üst Onay Kararı - ${selectedEddForApproval.musteriAd || selectedEddForApproval.musteriId}`}
                     size="md"
                     footer={
-                        <div className="flex justify-between w-full">
-                            <Button variant="secondary" disabled={submitting} onClick={() => handleApproveEdd('REDDEDILDI')}>
-                                Reddet (İncelemeye İade Et)
-                            </Button>
-                            <Button variant="primary" disabled={submitting} onClick={() => handleApproveEdd('ONAYLANDI')}>
-                                {submitting ? 'Kaydediliyor...' : 'Üst Onay Ver'}
-                            </Button>
-                        </div>
+                        <ModalFooter onCancel={() => setSelectedEddForApproval(null)} submitText="Onayla" onSubmit={() => handleApproveEdd('ONAYLANDI')} loading={submitting}>
+                            <Button variant="danger" disabled={submitting} onClick={() => handleApproveEdd('REDDEDILDI')}>İncelemeye İade Et</Button>
+                        </ModalFooter>
                     }
                 >
                     <div className="space-y-4 text-xs text-slate-700">
