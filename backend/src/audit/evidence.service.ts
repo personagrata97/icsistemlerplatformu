@@ -2,11 +2,18 @@ import { Injectable, BadRequestException, ConflictException, NotFoundException }
 import { Evidence, Prisma } from '@prisma/client';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
-import * as fs from 'fs';
 import * as path from 'path';
 import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { farkliKisiOlmali } from '../common/four-eyes.util';
+import { dosyayiSakla, saklananDosya, saklananDosyayiSil } from '../common/yuklenen-dosya';
+import { BulguKanitiDto } from './dto/finding.dto';
 import { FollowUpService } from './follow-up.service';
+import { SAHA_DONEMI, SONUCA_ACIK } from './program/program-akisi';
+
+/** Kanıt dosyası en fazla 10 MB olabilir. */
+export const KANIT_YUKLEME = { limits: { fileSize: 10 * 1024 * 1024 } };
+const KANIT_KLASORU = 'evidence';
+const KANIT_UZANTILARI = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.png', '.jpg', '.jpeg', '.zip'];
 
 @Injectable()
 export class EvidenceService {
@@ -28,17 +35,16 @@ export class EvidenceService {
         const bulgu = gorulebilirBulgu(user);
         if (tur === 'BULGU') return (await this.prisma.finding.count({ where: { AND: [{ id, isDeleted: false }, bulgu] } })) > 0;
         if (tur === 'AKSIYON') return (await this.prisma.findingAction.count({ where: { id, finding: { AND: [{ isDeleted: false }, bulgu] } } })) > 0;
-        if (tur === 'PROGRAM_ADIMI') return (await this.prisma.auditProgramStep.count({ where: { id, program: { audit: gorulebilirDenetim(user) } } })) > 0;
+        if (tur === 'PROGRAM_ADIMI') return (await this.prisma.auditTest.count({ where: { id, program: { audit: gorulebilirDenetim(user) } } })) > 0;
         if (tur === 'CALISMA_KAGIDI') return (await this.prisma.auditWorkpaper.count({ where: { id, audit: gorulebilirDenetim(user) } })) > 0;
         return false;
     }
 
     async dosya(id: string, user: any): Promise<{ yol: string; ad: string }> {
         const kanit = await this.gorulebilirKanit(id, user);
-        const saklanan = path.basename(kanit.dosyaId ?? '');
-        const yol = path.join(process.cwd(), 'uploads', 'evidence', saklanan);
-        if (!saklanan || !fs.existsSync(yol)) throw new NotFoundException('Kanıt dosyası bulunamadı.');
-        const uzanti = path.extname(saklanan);
+        const yol = saklananDosya(KANIT_KLASORU, kanit.dosyaId);
+        if (!yol) throw new NotFoundException('Kanıt dosyası bulunamadı.');
+        const uzanti = path.extname(yol);
         return { yol, ad: kanit.ad.toLowerCase().endsWith(uzanti.toLowerCase()) ? kanit.ad : kanit.ad + uzanti };
     }
 
@@ -88,66 +94,58 @@ export class EvidenceService {
         return id ? this.prisma.finding.findUnique({ where: { id } }) : null;
     }
 
+    /** Kaydın kanıtları; görünürlüğü çağıran denetler. */
+    kaynaginKanitlari(kaynakTuru: string, kaynakIdler: string[]) {
+        const kisi = { select: { id: true, displayName: true, title: true } };
+        return this.prisma.evidence.findMany({
+            where: { kaynakTuru, kaynakId: { in: kaynakIdler } }, include: { yukleyen: kisi, dogrulayan: kisi }, orderBy: { createdAt: 'desc' },
+        });
+    }
+
+    /** Dosyayı saklar ve kanıt kaydını açar; kaydın çalışmaya açık olduğunu çağıran denetler. */
+    async ekle(kaynakTuru: string, kaynakId: string, dosya: Express.Multer.File | undefined, bilgi: BulguKanitiDto, user: any) {
+        const saklanan = dosyayiSakla(dosya, KANIT_KLASORU, KANIT_UZANTILARI);
+        try {
+            return await this.prisma.evidence.create({
+                data: {
+                    kaynakTuru, kaynakId, dosyaId: saklanan.dosya, ad: bilgi.ad?.trim() || saklanan.ad, aciklama: bilgi.aciklama?.trim() || null,
+                    kanitTuru: bilgi.kanitTuru || 'Belge', eldeEdilmeYontemi: bilgi.eldeEdilmeYontemi?.trim() || null, kaynagi: bilgi.kaynagi?.trim() || null, yukleyenId: user.id,
+                },
+            });
+        } catch (hata) {
+            saklananDosyayiSil(KANIT_KLASORU, saklanan.dosya);
+            throw hata;
+        }
+    }
+
+    /** Yanlış yüklenen test adımı kanıtını, hakkında karar verilmeden ve adım onaya gitmeden yükleyen kişi silebilir. */
+    async sil(id: string, user: any) {
+        const kanit = await this.gorulebilirKanit(id, user);
+        const adim = kanit.kaynakTuru === 'PROGRAM_ADIMI'
+            ? await this.prisma.auditTest.findUnique({ where: { id: kanit.kaynakId }, include: { program: { include: { audit: { select: { id: true, status: true } } } } } }) : null;
+        if (!adim || !SONUCA_ACIK.includes(adim.status) || !SAHA_DONEMI.includes(adim.program.audit.status)) throw new BadRequestException('Bu kanıt silinemez.');
+        if (kanit.yukleyenId !== user.id) throw new BadRequestException('Kanıtı yalnızca yükleyen kişi silebilir.');
+        const { count } = await this.prisma.evidence.deleteMany({ where: { id, dogrulandiMi: false, gecersizMi: false } });
+        if (count === 0) throw new ConflictException('Hakkında karar verilmiş kanıt silinemez.');
+        saklananDosyayiSil(KANIT_KLASORU, kanit.dosyaId);
+        await this.auditLogService.createLog({ action: 'Kanıt silindi', details: `"${adim.title}" adımından "${kanit.ad}" silindi.`, targetType: 'Audit', targetId: adim.program.audit.id });
+        return { success: true };
+    }
+
     async getEvidenceChain(bulguId: string, user: any) {
         const finding = await this.prisma.finding.findFirst({
-            where: { AND: [{ id: bulguId, isDeleted: false }, gorulebilirBulgu(user)] },
-            include: {
-                findingActions: true
-            }
+            where: { AND: [{ id: bulguId, isDeleted: false }, gorulebilirBulgu(user)] }, include: { findingActions: { select: { id: true, aksiyonTanimi: true } } },
         });
-
-        if (!finding) {
-            throw new NotFoundException('Bulgu bulunamadı.');
-        }
-
-        // Direct finding evidence
-        const directEvidences = await this.prisma.evidence.findMany({
-            where: { kaynakTuru: 'BULGU', kaynakId: bulguId },
-            include: {
-                yukleyen: { select: { id: true, displayName: true, email: true, title: true } },
-                dogrulayan: { select: { id: true, displayName: true, email: true, title: true } }
-            },
-            orderBy: { createdAt: 'desc' }
-        });
-
-        // Action evidences
-        const actionIds = (finding.findingActions || []).map(a => a.id);
-        const actionEvidences = actionIds.length > 0 ? await this.prisma.evidence.findMany({
-            where: { kaynakTuru: 'AKSIYON', kaynakId: { in: actionIds } },
-            include: {
-                yukleyen: { select: { id: true, displayName: true, email: true, title: true } },
-                dogrulayan: { select: { id: true, displayName: true, email: true, title: true } }
-            },
-            orderBy: { createdAt: 'desc' }
-        }) : [];
-
-        // Audit program step evidences if finding has auditId
-        let programStepEvidences: any[] = [];
-        if (finding.auditId) {
-            const steps = await this.prisma.auditProgramStep.findMany({
-                where: { program: { auditId: finding.auditId } }
-            });
-            const stepIds = steps.map(s => s.id);
-            if (stepIds.length > 0) {
-                programStepEvidences = await this.prisma.evidence.findMany({
-                    where: { kaynakTuru: 'PROGRAM_ADIMI', kaynakId: { in: stepIds } },
-                    include: {
-                        yukleyen: { select: { id: true, displayName: true, email: true, title: true } },
-                        dogrulayan: { select: { id: true, displayName: true, email: true, title: true } }
-                    },
-                    orderBy: { createdAt: 'desc' }
-                });
-            }
-        }
-
+        if (!finding) throw new NotFoundException('Bulgu bulunamadı.');
+        const [directEvidences, aksiyon, programStepEvidences] = await Promise.all([
+            this.kaynaginKanitlari('BULGU', [bulguId]),
+            this.kaynaginKanitlari('AKSIYON', finding.findingActions.map(a => a.id)),
+            finding.auditTestId ? this.kaynaginKanitlari('PROGRAM_ADIMI', [finding.auditTestId]) : [],
+        ]);
+        const actionEvidences = aksiyon.map(k => ({ ...k, aksiyon: finding.findingActions.find(a => a.id === k.kaynakId)?.aksiyonTanimi }));
         return {
-            findingId: bulguId,
-            findingTitle: finding.title,
-            findingCode: finding.code || finding.id,
-            directEvidences,
-            actionEvidences: actionEvidences.map(k => ({ ...k, aksiyon: finding.findingActions.find(a => a.id === k.kaynakId)?.aksiyonTanimi })),
-            programStepEvidences,
-            totalCount: directEvidences.length + actionEvidences.length + programStepEvidences.length
+            findingId: bulguId, findingTitle: finding.title, findingCode: finding.code || finding.id, directEvidences, actionEvidences, programStepEvidences,
+            totalCount: directEvidences.length + actionEvidences.length + programStepEvidences.length,
         };
     }
 }

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Camera, CheckCircle, Download, FileSpreadsheet, FileText, Image as ImageIcon, MessageSquare, Video, type LucideIcon } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import FormTextarea from '@/components/ui/FormTextarea';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -18,16 +19,19 @@ const TUR_SIMGESI: Record<string, LucideIcon> = {
 };
 
 /** Kanıtlar ve teftişin kanıt hakkındaki kararı. Bulgu ekranı ile Aksiyon Takibi aynı listeyi kullanır. */
-export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararVerilebilir = true }: {
+export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararVerilebilir = true, silinebilir = false }: {
     kanitlar: Kanit[]; bosMetin: string; onDegisti: () => void; kararVerilebilir?: boolean;
+    /** Yükleyen kişi, hakkında karar verilmemiş kanıtı silebilir */
+    silinebilir?: boolean;
 }) {
     const { user, yetkili } = useAuth();
     const { showToast } = useToast();
     const [bekliyor, setBekliyor] = useState(false);
     const [reddedilen, setReddedilen] = useState<Kanit | null>(null);
+    const [silinen, setSilinen] = useState<Kanit | null>(null);
     const [gerekce, setGerekce] = useState('');
     const degerlendirebilir = kararVerilebilir && yetkili('AUDIT:FINDING_SUPERVISE');
-    const kapat = () => { setReddedilen(null); setGerekce(''); };
+    const kapat = () => { setReddedilen(null); setSilinen(null); setGerekce(''); };
 
     const yap = async (islem: () => Promise<unknown>, mesaj: string) => {
         setBekliyor(true);
@@ -86,6 +90,9 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararVeril
                                         <Button size="sm" variant="secondary" disabled={bekliyor} onClick={() => setReddedilen(k)}>Geçersiz Kıl</Button>
                                     </>
                                 )}
+                                {silinebilir && kendi && !k.dogrulandiMi && !k.gecersizMi && (
+                                    <Button size="sm" variant="danger-outline" disabled={bekliyor} onClick={() => setSilinen(k)}>Sil</Button>
+                                )}
                                 {degerlendirebilir && kendi && !k.dogrulandiMi && !k.gecersizMi && <span className="text-xs text-slate-500">Kendi kaydınız, başka bir yetkili doğrular.</span>}
                             </div>
                         </li>
@@ -93,6 +100,11 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararVeril
                 })}
             </ul>
 
+            <ConfirmModal
+                isOpen={silinen !== null} type="danger" title="Kanıtı Sil" confirmText="Sil" isLoading={bekliyor} onClose={kapat}
+                message={`${silinen?.ad ?? ''} silinecek. Bu işlem geri alınamaz.`}
+                onConfirm={() => silinen && yap(() => auditApi.deleteEvidence(silinen.id), 'Kanıt silindi.')}
+            />
             {reddedilen && (
                 <Modal
                     isOpen size="md" isBusy={bekliyor} onClose={kapat} title="Kanıtı Geçersiz Kıl"

@@ -23,7 +23,12 @@ export interface DenetimBaglami {
     eksikAlanlar: string[];
     /** Bu denetim için onaylanmış bağımsızlık beyanı olmayan görevliler */
     beyaniEksikler: string[];
+    onayliProgram: number;
     onaysizProgram: number;
+    /** Sonucu girilip onaya gönderilmemiş test adımları */
+    bitmeyenAdim: number;
+    /** Onayı tamamlanmamış bütün test adımları */
+    onaysizAdim: number;
     /** Henüz müdür onayına ulaşmamış bulgu sayısı */
     hazirlananBulgu: number;
     /** Onayı tamamlanmamış bütün bulgular */
@@ -59,6 +64,12 @@ export const calisabilir = (b: DenetimBaglami, k: any): boolean =>
 
 const beyanEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.requireIndependenceDeclaration && b.beyaniEksikler.length
     ? `Onaylanmış bağımsızlık beyanı bekleniyor: ${b.beyaniEksikler.join(', ')}.` : null);
+const programEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => {
+    if (!ayar.requireApprovedProgramForFieldwork) return null;
+    if (b.onaysizProgram) return `Onayı tamamlanmamış ${b.onaysizProgram} çalışma programı var.`;
+    return b.onayliProgram ? null : 'Denetimin onaylı çalışma programı yok.';
+};
+const adimEngeli = (b: DenetimBaglami) => (b.onaysizAdim ? `Onayı tamamlanmamış ${b.onaysizAdim} test adımı var.` : null);
 const kagitEngeli = (b: DenetimBaglami, ayar: DenetimAyarlari) => (ayar.requireWorkpaperSupervisorSignOff && b.onaysizKagit
     ? `Gözetim onayı verilmemiş ${b.onaysizKagit} çalışma kâğıdı var.` : null);
 const iadeGerekcesi = { etiket: 'İade gerekçesi', zorunlu: (a: DenetimAyarlari) => a.requireJustificationOnStatusReturn };
@@ -77,15 +88,14 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
         ad: 'Denetimi Başlat', kayit: 'Denetim başlatıldı', kaynak: [DENETIM.PLANLANDI], yetki: ['AUDIT:EDIT'], gorunum: 'birincil', kosul: calisabilir,
         engel: (b, _k, ayar) => {
             if (b.eksikAlanlar.length) return `Başlatmadan önce doldurun: ${b.eksikAlanlar.join(', ')}.`;
-            return beyanEngeli(b, ayar) ?? (ayar.requireApprovedProgramForFieldwork && b.onaysizProgram
-                ? `Onayı tamamlanmamış ${b.onaysizProgram} çalışma programı var.` : null);
+            return beyanEngeli(b, ayar) ?? programEngeli(b, ayar);
         },
     },
     INCELEMEYE_GONDER: {
         ad: 'Gözden Geçirmeye Gönder', kayit: 'Denetim gözden geçirmeye gönderildi', kaynak: [DENETIM.SAHADA], yetki: ['AUDIT:EDIT'], gorunum: 'birincil',
         kosul: calisabilir,
         // Ekibe saha sırasında katılan kişinin beyanı da burada aranır.
-        engel: (b, _k, ayar) => beyanEngeli(b, ayar),
+        engel: (b, _k, ayar) => beyanEngeli(b, ayar) ?? (b.bitmeyenAdim ? `Sonucu onaya gönderilmemiş ${b.bitmeyenAdim} test adımı var.` : null),
     },
     SAHAYA_IADE: {
         ad: 'Sahaya İade Et', kayit: 'Denetim saha çalışmasına iade edildi', kaynak: [DENETIM.INCELEMEDE], yetki: ['AUDIT:FINDING_SUPERVISE'],
@@ -100,7 +110,7 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
                 return 'Müdür onayını verebilecek başka yetkili yok. Gözden geçirmeyi başka bir gözetim yetkilisi tamamlasın.';
             }
             if (ayar.closingRequiresAllFindingsApproved && b.hazirlananBulgu) return `Müdür onayına ulaşmamış ${b.hazirlananBulgu} bulgu var.`;
-            return kagitEngeli(b, ayar);
+            return adimEngeli(b) ?? kagitEngeli(b, ayar);
         },
     },
     MUDUR_IADE: {
@@ -114,7 +124,7 @@ export const DENETIM_ISLEMLERI: Record<DenetimIslemi, AkisIslemi<DenetimBaglami,
             if (ayniKisiMi(b.ekip, k.id)) return 'Ekibinde yer aldığınız denetimi onaylayamazsınız.';
             if (ayniKisiMi([b.gozdenGecirenId], k.id)) return 'Gözden geçirmesini yaptığınız denetimi ayrıca müdür olarak onaylayamazsınız.';
             if (ayar.closingRequiresAllFindingsApproved && b.onaysizBulgu) return `Onayı tamamlanmamış ${b.onaysizBulgu} bulgu var.`;
-            return beyanEngeli(b, ayar) ?? kagitEngeli(b, ayar);
+            return beyanEngeli(b, ayar) ?? adimEngeli(b) ?? kagitEngeli(b, ayar);
         },
     },
     YENIDEN_AC: {

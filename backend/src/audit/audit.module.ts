@@ -16,6 +16,8 @@ import { SamplingService } from './sampling.service';
 
 import { PlanController } from './plan/plan.controller';
 import { PlanService } from './plan/plan.service';
+import { ProgramController } from './program/program.controller';
+import { ProgramService } from './program/program.service';
 import { ReportGeneratorService } from './report-generator.service';
 import { PdfReportService } from './pdf-report.service';
 import { WordReportService } from './word-report.service';
@@ -65,6 +67,7 @@ import { CompanyDocumentService } from './company-document.service';
         IndependenceController,
         SamplingController,
         PlanController,
+        ProgramController,
         WorkpaperTemplateController,
         EthicsController,
         CommunicationController,
@@ -84,6 +87,7 @@ import { CompanyDocumentService } from './company-document.service';
         SamplingService,
         KuralEvreniService,
         PlanService,
+        ProgramService,
         ReportGeneratorService,
         PdfReportService,
         WordReportService,

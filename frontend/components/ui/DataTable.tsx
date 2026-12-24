@@ -241,6 +241,9 @@ export default function DataTable<T>({
         () => sutunlar.map(col => (col.key === ISLEM_SUTUNU ? { ...col, header: 'İşlemler', align: 'center' as const } : col)),
         [sutunlar]
     );
+    const growVar = columns.some(c => c.grow);
+    /** Kaydın adını taşıyan sütun koyu yazılır, kalan metin sütunları düz kalır */
+    const baslikSutunu = (columns.find(c => c.grow) ?? columns.find(c => !c.type && c.key !== ISLEM_SUTUNU))?.key;
     const isColSortable = React.useCallback(
         (col: Column<T>) => col.key !== ISLEM_SUTUNU && (onSort ? Boolean(col.sortable) : col.sortable !== false),
         [onSort]
@@ -411,7 +414,7 @@ export default function DataTable<T>({
             default:
                 const textVal = String(val);
                 return (
-                    <OverflowTooltip content={textVal} className="cell-title max-w-[200px] text-left hover:text-primary transition-colors inline-block">
+                    <OverflowTooltip content={textVal} className={`${col.key === baslikSutunu ? 'cell-title hover:text-primary transition-colors' : ''} max-w-[200px] text-left inline-block`}>
                         {highlightText(textVal)}
                     </OverflowTooltip>
                 );
@@ -584,6 +587,9 @@ export default function DataTable<T>({
                                                     <div className={`w-full flex items-center ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>
                                                         {rendered}
                                                     </div>
+                                                ) : growVar && !col.grow && typeof rendered === 'string' && rendered.length > 14 ? (
+                                                    /* Genişleyen sütun uzun metni tek kelimeye sıkıştırmasın */
+                                                    <span className="block min-w-[8.5rem]">{rendered}</span>
                                                 ) : rendered}
                                             </td>
                                         );

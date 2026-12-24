@@ -23,6 +23,8 @@ interface ModalProps {
     isBusy?: boolean;
     allowBackgroundDismiss?: boolean;
     onBackgroundDismiss?: () => void;
+    /** Pencere kapanmadan kaydedilebiliyorsa verilir: kaydedilmemiş değişiklik var mı? Verilmezse yazı yazılmasına bakılır. */
+    kaydedilmemis?: boolean;
 }
 
 export default function Modal({
@@ -38,6 +40,7 @@ export default function Modal({
     isBusy = false,
     allowBackgroundDismiss = false,
     onBackgroundDismiss,
+    kaydedilmemis,
 }: ModalProps) {
     const modalRef = useRef<HTMLDivElement>(null);
     const kimlik = useId();
@@ -48,7 +51,7 @@ export default function Modal({
 
     const handleAttemptClose = () => {
         if (!canDismiss) return;
-        if (yazildi.current && !isBusy) {
+        if ((kaydedilmemis ?? yazildi.current) && !isBusy) {
             setKapatmaSoruluyor(true);
             return;
         }

@@ -4,6 +4,13 @@ import { birimeAcikKosulu } from './finding-visibility';
 
 const HICBIRI = { id: { in: [] as string[] } };
 
+/** Yönetici kararı bekleyen ya da engel konmuş beyan */
+export const ENGELLI_BEYAN_DURUMLARI = ['Sorun Var', 'İnceleme Bekliyor', 'Reddedildi'];
+/** Çıkar çatışması bildirilen denetim, karar olumlu sonuçlanana kadar o kişiye hiçbir ekrandan görünmez. */
+const catismasiz = (user: any): Prisma.AuditWhereInput => ({
+    declarations: { none: { userId: String(user?.id || ''), status: { in: ENGELLI_BEYAN_DURUMLARI } } },
+});
+
 /** Kullanıcının görevli olduğu denetim: oluşturan, gözetim sorumlusu ya da ekip üyesi */
 function gorevliOldugu(user: any): Prisma.AuditWhereInput[] {
     const id = String(user?.id || user?.userId || '');
@@ -30,7 +37,7 @@ export function gorulebilirDenetim(user: any): Prisma.AuditWhereInput {
     if (!kapsam) return HICBIRI;
 
     const gorevli = gorevliOldugu(user);
-    const kosullar: Prisma.AuditWhereInput[] = [];
+    const kosullar: Prisma.AuditWhereInput[] = [catismasiz(user)];
     if (!yetkiliMi(user, 'AUDIT:CONFIDENTIAL_VIEW')) kosullar.push({ OR: [{ isConfidential: false }, ...gorevli] });
     if (kapsam === 'OWN') kosullar.push({ OR: [...gorevli, { findings: { some: { assignedUserId: user.id } } }] });
     if (kapsam === 'DEPARTMENT') {
@@ -52,7 +59,7 @@ export function gorulebilirBulgu(user: any): Prisma.FindingWhereInput {
     const gorevli: Prisma.FindingWhereInput[] = [
         { assignedUserId: user.id }, { submittedById: user.id }, { supervisorId: user.id }, { audit: { OR: gorevliOldugu(user) } },
     ];
-    const kosullar: Prisma.FindingWhereInput[] = [];
+    const kosullar: Prisma.FindingWhereInput[] = [{ audit: catismasiz(user) }];
     if (!yetkiliMi(user, 'AUDIT:CONFIDENTIAL_VIEW')) kosullar.push({ OR: [{ isConfidential: false, audit: { isConfidential: false } }, ...gorevli] });
     if (kapsam === 'OWN') kosullar.push({ OR: gorevli });
     if (kapsam === 'DEPARTMENT') {

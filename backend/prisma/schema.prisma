@@ -369,7 +369,6 @@ model Audit {
   confidentialityNote String?                                    // Gizlilik gerekçesi
   linkedEthicsReports EthicsReport[]            @relation("AuditToEthics")
   samples             AuditSample[]
-  AuditTest           AuditTest[]
   timesheets          AuditTimesheet[]
   workpaperFiles      AuditWorkpaper[]
   findings            Finding[]
@@ -545,7 +544,6 @@ model AuditProgram {
   aciklama      String?
   sorumluId     String?
   sorumlu       User?              @relation("ProgramSorumlu", fields: [sorumluId], references: [id])
-  durum         String             @default("Planlandı")
   onayDurumu    String             @default("Taslak") // Taslak, Kontrol Bekliyor, Müdür Onayında, Onaylandı, Revizyon Gerekli
   revisionNote  String?
   kontrolEdenId String?
@@ -557,7 +555,7 @@ model AuditProgram {
   createdById   String?
   submittedById String?
   planlananGun  Int                @default(0)
-  steps         AuditProgramStep[]
+  steps         AuditTest[]
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
 
@@ -565,27 +563,6 @@ model AuditProgram {
   @@index([sorumluId])
   @@index([onayDurumu])
   @@map("audit_program")
-}
-
-model AuditProgramStep {
-  id            String       @id @default(cuid())
-  programId     String
-  program       AuditProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
-  sira          Int          @default(1)
-  testAdimi     String
-  yontem        String?
-  beklenenKanit String?
-  sorumluId     String?
-  sorumlu       User?        @relation("StepSorumlu", fields: [sorumluId], references: [id])
-  durum         String       @default("Planlandı")
-  sonuc         String?
-  notlar        String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-
-  @@index([programId])
-  @@index([sorumluId])
-  @@map("audit_program_step")
 }
 
 model QualityReview {
@@ -931,45 +908,42 @@ model Control {
   @@map("control")
 }
 
+/// Çalışma programındaki test adımı: programda planlanır, sahada sonucu girilir, gözetimce onaylanır.
 model AuditTest {
-  id                     String    @id @default(cuid())
-  auditId                String
-  controlId              String
-  title                  String?
+  id                     String       @id @default(cuid())
+  programId              String
+  sira                   Int          @default(1)
+  title                  String
   procedure              String?
+  expectedEvidence       String?
+  assigneeId             String?
+  controlId              String?
+  sampleId               String?
   sampleSize             Int?
   designEffectiveness    String?
   operatingEffectiveness String?
   testResult             String?
-  testedBy               String?
+  conclusion             String?
+  status                 String       @default("Planlandı")
+  testedById             String?
+  submittedById          String?
   testDate               DateTime?
-  supervisorId           String?
-  supervisorApprovedAt   DateTime?
-  // notes                  String? // DELETED: Use ReviewNote relation
-  evidence               String?
-  created_at             DateTime  @default(now())
-  updated_at             DateTime  @updatedAt
-  audit                  Audit     @relation(fields: [auditId], references: [id], onDelete: Cascade)
-  control                Control   @relation(fields: [controlId], references: [id], onDelete: Cascade)
+  reviewerId             String?
+  reviewedAt             DateTime?
+  returnReason           String?
+  created_at             DateTime     @default(now())
+  updated_at             DateTime     @updatedAt
+  program                AuditProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  control                Control?     @relation(fields: [controlId], references: [id], onDelete: SetNull)
+  sample                 AuditSample? @relation(fields: [sampleId], references: [id], onDelete: SetNull)
+  assignee               User?        @relation("TestAssignee", fields: [assigneeId], references: [id])
+  testedBy               User?        @relation("TestTester", fields: [testedById], references: [id])
+  reviewer               User?        @relation("TestReviewer", fields: [reviewerId], references: [id])
+  findings               Finding[]
 
-  findings Finding[]
-
-  // Soft Delete
-  isDeleted      Boolean   @default(false)
-  deletedAt      DateTime?
-  deletedById    String?
-  deletionReason String?
-  deletedBy      User?     @relation("DeletedTests", fields: [deletedById], references: [id])
-
-  // Approval Fields
-  status     String       @default("Taslak") // Taslak, Onay Bekliyor, Onaylandı, Revize İste, Reddedildi
-  reviewerId String?
-  reviewedAt DateTime?
-  // revisionNotes String? // REMOVED: Use ReviewNote relation
-  notes      ReviewNote[]
-  reviewer   User?        @relation("TestReviewer", fields: [reviewerId], references: [id])
-  supervisor User?        @relation("TestSupervisor", fields: [supervisorId], references: [id])
-
+  @@index([programId])
+  @@index([controlId])
+  @@index([assigneeId])
   @@map("audit_test")
 }
 
@@ -1150,8 +1124,8 @@ model User {
   deletedWorkpapers  AuditWorkpaper[]          @relation("DeletedWorkpapers")
   approvedTimesheets AuditTimesheet[]          @relation("TimesheetApprover")
   testsReviewed      AuditTest[]               @relation("TestReviewer")
-  testsSupervised    AuditTest[]               @relation("TestSupervisor")
-  deletedTests       AuditTest[]               @relation("DeletedTests")
+  testsAssigned      AuditTest[]               @relation("TestAssignee")
+  testsPerformed     AuditTest[]               @relation("TestTester")
   deletedFindings    Finding[]                 @relation("DeletedFindings")
   reviewedFindings   Finding[]                 @relation("FindingReviewer")
   supervisedFindings Finding[]                 @relation("FindingSupervisor")
@@ -1162,7 +1136,6 @@ model User {
   assignedAuditPrograms     AuditProgram[]            @relation("ProgramSorumlu")
   controlledAuditPrograms   AuditProgram[]            @relation("ProgramKontrolEden")
   approvedAuditPrograms     AuditProgram[]            @relation("ProgramOnaylayan")
-  assignedAuditProgramSteps AuditProgramStep[]        @relation("StepSorumlu")
   conductedQualityReviews     QualityReview[]           @relation("ReviewerUser")
   assignedQualityReviewItems QualityReviewItem[]       @relation("ReviewItemSorumlu")
   uploadedAuditEvidences    Evidence[]             @relation("AuditEvidenceUploader")
@@ -1562,6 +1535,7 @@ model AuditSample {
   creatorId   String?
   creatorName String?
 
+  tests   AuditTest[]
   creator User? @relation("SampleCreator", fields: [creatorId], references: [id])
 
   @@map("audit_sample")
@@ -1912,19 +1886,16 @@ model ReviewNote {
   text        String
   authorId    String
   authorName  String
-  type        String // "BULGU", "TEST", "CALISMA_KAGIDI"
+  type        String // "BULGU", "CALISMA_KAGIDI"
   findingId   String?
-  testId      String?
   workpaperId String?
   created_at  DateTime @default(now())
 
   finding   Finding?        @relation(fields: [findingId], references: [id], onDelete: Cascade)
-  test      AuditTest?      @relation(fields: [testId], references: [id], onDelete: Cascade)
   workpaper AuditWorkpaper? @relation(fields: [workpaperId], references: [id], onDelete: Cascade)
   author    User?           @relation("UserReviewNotes", fields: [authorId], references: [id])
 
   @@index([findingId])
-  @@index([testId])
   @@index([workpaperId])
   @@map("review_note")
 }

@@ -117,7 +117,7 @@ export default function FindingDetailPage() {
                                 { label: 'Tebliğ Tarihi', value: bulgu.notificationDate && formatDate(bulgu.notificationDate) },
                                 ...(bulgu.auditTest ? [{
                                     label: 'Test Adımı',
-                                    value: <Link href={`/audit/audits/${bulgu.auditId}?tab=audit_program`} className="text-primary hover:underline">{bulgu.auditTest.title}</Link>,
+                                    value: <Link href={`/audit/audits/${bulgu.auditId}?tab=audit_program&adim=${bulgu.auditTest.id}`} className="text-primary hover:underline">{bulgu.auditTest.title}</Link>,
                                 }] : []),
                             ]}
                         />

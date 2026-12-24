@@ -23,7 +23,7 @@ const AYAR: DenetimAyarlari = {
 };
 const baglam = (ek: Partial<DenetimBaglami> = {}): DenetimBaglami => ({
     durum: DENETIM.PLANLANDI, olusturanId: 'mudur', gozetimSorumlusuId: 'gozetmen', ekip: ['mufettis'], onaylayanlar: ['mudur'], silmeOnaylayanlar: ['mudur'],
-    silmeTalepEdenId: null, gozdenGecirenId: null, eksikAlanlar: [], beyaniEksikler: [], onaysizProgram: 0, hazirlananBulgu: 0, onaysizBulgu: 0, onaysizKagit: 0,
+    silmeTalepEdenId: null, gozdenGecirenId: null, eksikAlanlar: [], beyaniEksikler: [], onayliProgram: 1, onaysizProgram: 0, bitmeyenAdim: 0, onaysizAdim: 0, hazirlananBulgu: 0, onaysizBulgu: 0, onaysizKagit: 0,
     tebligliBulgu: 0, bekleyenSureTalebi: null, ...ek,
 });
 const engeli = (islem: DenetimIslemi, b: DenetimBaglami, k: any, ayar = AYAR) => {
@@ -35,12 +35,20 @@ describe('denetim akışı', () => {
     it('beyan ve program tamamlanmadan saha başlamaz', () => {
         expect(engeli('BASLAT', baglam({ beyaniEksikler: ['Ayşe'] }), MUFETTIS)).toContain('Ayşe');
         expect(engeli('BASLAT', baglam({ onaysizProgram: 2 }), MUDUR)).toContain('2 çalışma programı');
+        expect(engeli('BASLAT', baglam({ onayliProgram: 0 }), MUFETTIS)).toContain('onaylı çalışma programı yok');
         expect(engeli('BASLAT', baglam(), MUFETTIS)).toBeNull();
         expect(engeli('BASLAT', baglam({ beyaniEksikler: ['Ayşe'], onaysizProgram: 1 }), MUFETTIS, { ...AYAR, requireIndependenceDeclaration: false, requireApprovedProgramForFieldwork: false })).toBeNull();
     });
 
     it('sahada ekibe katılan kişinin beyanı gözden geçirmeden önce aranır', () => {
         expect(engeli('INCELEMEYE_GONDER', baglam({ durum: DENETIM.SAHADA, beyaniEksikler: ['Ali'] }), MUFETTIS)).toContain('Ali');
+    });
+
+    it('test adımları bitmeden gözden geçirme, onaylanmadan müdür onayı istenemez', () => {
+        expect(engeli('INCELEMEYE_GONDER', baglam({ durum: DENETIM.SAHADA, bitmeyenAdim: 2 }), MUFETTIS)).toContain('2 test adımı');
+        expect(engeli('INCELEMEYE_GONDER', baglam({ durum: DENETIM.SAHADA, onaysizAdim: 2 }), MUFETTIS)).toBeNull();
+        expect(engeli('MUDURE_GONDER', baglam({ durum: DENETIM.INCELEMEDE, onaysizAdim: 1 }), GOZETMEN)).toContain('1 test adımı');
+        expect(engeli('TAMAMLA', baglam({ durum: DENETIM.MUDURDE, onaysizAdim: 1 }), MUDUR)).toContain('1 test adımı');
     });
 
     it('hiçbir işlem aşama atlayarak tamamlamaya götürmez', () => {
@@ -120,7 +128,7 @@ describe('denetim akışı servisi', () => {
             audit: { findFirst: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), update: jest.fn() },
             user: { findMany: jest.fn().mockResolvedValue([{ id: 'mudur' }]) },
             independenceDeclaration: { findMany: jest.fn().mockResolvedValue([{ userId: 'mufettis' }, { userId: 'gozetmen' }]) },
-            auditProgram: sayac(), finding: sayac(), auditWorkpaper: sayac(), auditTest: sayac(),
+            auditProgram: { count: jest.fn(async ({ where }: any) => (where.onayDurumu === 'Onaylandı' ? 1 : 0)) }, finding: sayac(), auditWorkpaper: sayac(), auditTest: sayac(),
             auditExtensionRequest: { findFirst: jest.fn().mockResolvedValue(null), updateMany: jest.fn().mockResolvedValue({ count: 1 }), create: jest.fn() },
             auditableUnit: { findUnique: jest.fn().mockResolvedValue({ auditCycle: 3 }), update: jest.fn() },
             notification: { createMany: jest.fn() },

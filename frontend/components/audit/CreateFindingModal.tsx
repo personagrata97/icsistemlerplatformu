@@ -24,6 +24,7 @@ interface CreateFindingModalProps {
     onSuccess?: (finding?: any) => void;
     preSelectedAuditId?: string | number;
     editFindingId?: string | number;
+    /** Düzenlenen bulgu; editFindingId yoksa yeni bulgunun hazır gelen alanları */
     initialFinding?: any;
 }
 
@@ -118,9 +119,9 @@ const CreateFindingModal: React.FC<CreateFindingModalProps> = ({ isOpen, onClose
         if (isOpen) {
             loadAudits();
             loadInspectors();
-            if (editFindingId && initialFinding) {
+            if (initialFinding) {
                 setForm({
-                    auditId: String(initialFinding.auditId),
+                    auditId: String(initialFinding.auditId ?? preSelectedAuditId ?? ''),
                     title: initialFinding.title || '',
                     risk: initialFinding.riskLevel || initialFinding.risk || 'Orta',
                     categories: Array.isArray(initialFinding.category)

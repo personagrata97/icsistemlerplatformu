@@ -153,7 +153,6 @@ export class ReportGeneratorService {
             include: {
                 findings: { where: { isDeleted: false } },
                 AuditableUnit: true,
-                AuditTest: { where: { isDeleted: false } }
             }
         });
         this.logger.debug(`${audits.length} denetim bulundu`);

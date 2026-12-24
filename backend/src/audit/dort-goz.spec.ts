@@ -1,6 +1,5 @@
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { ROL } from '../auth/permission-catalog';
-import { AuditService } from './audit.service';
 import { ConciliationService } from './conciliation-new.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 
@@ -96,42 +95,5 @@ describe('itiraz kararları', () => {
         prisma.findingObjection.findUnique.mockResolvedValue(itiraz());
         await expect(servis.decideObjection('i1', karar)).rejects.toThrow('daha önce karara bağlanmış');
         expect(akis.kendiliginden).not.toHaveBeenCalled();
-    });
-});
-
-describe('çalışma programı', () => {
-    let prisma: any; let servis: AuditService;
-    const program = (ek = {}) => ({ id: 'p1', auditId: 'a1', baslik: 'P', onayDurumu: 'Kontrol Bekliyor', createdById: 'mufettis', submittedById: 'mufettis', sorumluId: null, kontrolEdenId: null, audit: { id: 'a1', supervisorId: null }, ...ek });
-    beforeEach(() => {
-        jest.clearAllMocks();
-        prisma = {
-            auditProgram: { findUnique: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUniqueOrThrow: jest.fn().mockResolvedValue({}) },
-            audit: { findUnique: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-            finding: { count: jest.fn().mockResolvedValue(0) },
-            auditTeamMember: { findMany: jest.fn().mockResolvedValue([]) },
-            user: { findMany: jest.fn().mockResolvedValue([{ id: 'mudur' }]), count: jest.fn().mockResolvedValue(1) },
-        };
-        servis = new AuditService(prisma, {} as any, gunluk as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-        jest.spyOn(servis as any, 'notifyUsersInApp').mockResolvedValue(undefined);
-        jest.spyOn(servis as any, 'getAuditTeamUserIds').mockResolvedValue([]);
-    });
-
-    it('program: hazırlayan kontrol edemez, kontrol eden onaylayamaz, kontrol aşaması atlanamaz', async () => {
-        prisma.auditProgram.findUnique.mockResolvedValue(program({ createdById: 'gozetim' }));
-        await expect(servis.supervisorApproveProgram('p1', GOZETIM)).rejects.toThrow('kontrol edemezsiniz');
-        prisma.auditProgram.findUnique.mockResolvedValue(program());
-        await expect(servis.managerApproveProgram('p1', MUDUR)).rejects.toThrow('müdür onayı aşamasında değil');
-        prisma.auditProgram.findUnique.mockResolvedValue(program({ onayDurumu: 'Müdür Onayında', kontrolEdenId: 'mudur' }));
-        await expect(servis.managerApproveProgram('p1', MUDUR)).rejects.toThrow('onaylayamazsınız');
-        expect(prisma.auditProgram.updateMany).not.toHaveBeenCalled();
-    });
-
-    it('program: gözetim sorumlusu yoksa doğrudan müdür onayına gider', async () => {
-        prisma.auditProgram.findUnique.mockResolvedValue(program({ onayDurumu: 'Taslak' }));
-        await servis.submitProgramForControl('p1', MUFETTIS);
-        expect(prisma.auditProgram.updateMany.mock.calls[0][0].data.onayDurumu).toBe('Müdür Onayında');
-        prisma.auditProgram.findUnique.mockResolvedValue(program({ onayDurumu: 'Taslak', audit: { supervisorId: 'gozetim' } }));
-        await servis.submitProgramForControl('p1', MUFETTIS);
-        expect(prisma.auditProgram.updateMany.mock.calls[1][0].data.onayDurumu).toBe('Kontrol Bekliyor');
     });
 });

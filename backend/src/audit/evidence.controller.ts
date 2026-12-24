@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Body, Param, Res, Request } from '@nestjs/common';
+import { Controller, Delete, Get, Post, Body, Param, Res, Request } from '@nestjs/common';
 import { Response } from 'express';
 import { buildContentDisposition } from '../common/file-disposition.util';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import { KanitGecersizDto } from './dto/finding.dto';
 import { EvidenceService } from './evidence.service';
 
 @Controller('audit/evidence')
@@ -26,10 +27,16 @@ export class EvidenceController {
     @RequirePermissions('AUDIT:FINDING_SUPERVISE')
     async invalidateEvidence(
         @Param('id') id: string,
-        @Body('gerekce') gerekce: string,
+        @Body() dto: KanitGecersizDto,
         @Request() req: any
     ) {
-        return this.evidenceService.invalidateEvidence(id, gerekce, req.user);
+        return this.evidenceService.invalidateEvidence(id, dto.gerekce, req.user);
+    }
+
+    @Delete(':id')
+    @RequirePermissions('AUDIT:EDIT')
+    async deleteEvidence(@Param('id') id: string, @Request() req: any) {
+        return this.evidenceService.sil(id, req.user);
     }
 
     @Get('chain/:bulguId')

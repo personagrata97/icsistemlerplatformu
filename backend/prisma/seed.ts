@@ -21,7 +21,6 @@ async function main() {
         await prisma.auditConciliation.deleteMany();
         await prisma.findingAction.deleteMany();
         await prisma.finding.deleteMany();
-        await prisma.auditTest.deleteMany();
         await prisma.audit.deleteMany();
         await prisma.user.deleteMany();
         await prisma.role.deleteMany();

@@ -5,9 +5,7 @@ import { getActiveGovernanceConfig } from '../../common/governance-config.types'
 import { BEYAN_ARANMAZ_KEY } from '../decorators/independence-exempt.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { yetkiliMi } from '../permission.util';
-
-/** Yönetici kararı bekleyen ya da engel konmuş beyan */
-export const ENGELLI_BEYAN_DURUMLARI = ['Sorun Var', 'İnceleme Bekliyor', 'Reddedildi'];
+import { ENGELLI_BEYAN_DURUMLARI } from '../../audit/audit-access.util';
 
 /** Yıllık beyan denetim dosyalarında çalışanlardan aranır; beyanları inceleyen yöneticiden aranmaz. */
 export function yillikBeyanGerekliMi(user: any): boolean {

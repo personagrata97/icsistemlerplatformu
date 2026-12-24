@@ -2,11 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { FileCheck, Link, ListChecks, Plus, ShieldCheck } from 'lucide-react';
+import KanitEkleModal from '@/components/audit/finding/KanitEkleModal';
 import KanitListesi from '@/components/audit/finding/KanitListesi';
 import Button from '@/components/ui/Button';
 import FormInput from '@/components/ui/FormInput';
-import { FileUpload } from '@/components/ui/FileUpload';
-import FormTextarea from '@/components/ui/FormTextarea';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -37,12 +36,6 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
     const [showLinkDocModal, setShowLinkDocModal] = useState(false);
 
     // Form States
-    const [dosya, setDosya] = useState<File | null>(null);
-    const [ad, setAd] = useState('');
-    const [aciklama, setAciklama] = useState('');
-    const [kanitTuru, setKanitTuru] = useState('Belge');
-    const [eldeEdilmeYontemi, setEldeEdilmeYontemi] = useState('');
-    const [kaynagi, setKaynagi] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Link Doc Form
@@ -74,30 +67,6 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
         }
     };
 
-    const handleAttachEvidence = async () => {
-        if (!dosya) return;
-
-        setIsSubmitting(true);
-        try {
-            await auditApi.uploadFindingEvidence(findingId, dosya, {
-                ad: ad.trim() || dosya.name,
-                aciklama: aciklama.trim(),
-                kanitTuru,
-                eldeEdilmeYontemi: eldeEdilmeYontemi.trim(),
-                kaynagi: kaynagi.trim()
-            });
-
-            showToast('Kanıt eklendi.', 'success');
-            setShowAddModal(false);
-            resetAddForm();
-            loadEvidences();
-        } catch (error: any) {
-            showToast(getUserErrorMessage(error, 'Kanıt eklenemedi.'), 'error');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
     const handleLinkDoc = async () => {
         if (!selectedDocId) {
             showToast('Lütfen bir şirket dokümanı seçiniz.', 'warning');
@@ -122,15 +91,6 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
         } finally {
             setIsSubmitting(false);
         }
-    };
-
-    const resetAddForm = () => {
-        setDosya(null);
-        setAd('');
-        setAciklama('');
-        setKanitTuru('Belge');
-        setEldeEdilmeYontemi('');
-        setKaynagi('');
     };
 
     if (loading) {
@@ -209,80 +169,14 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                 </SectionCard>
             )}
             {programStepEvidences.length > 0 && (
-                <SectionCard title={`Denetim Programı Kanıtları (${programStepEvidences.length})`} subtitle="Aynı denetimin program adımlarına eklenen kanıtlar" icon={<FileCheck />}>
+                <SectionCard title={`Test Adımı Kanıtları (${programStepEvidences.length})`} subtitle="Bulgunun çıktığı test adımına eklenen kanıtlar" icon={<FileCheck />}>
                     <KanitListesi kanitlar={programStepEvidences} bosMetin="" onDegisti={loadEvidences} />
                 </SectionCard>
             )}
 
-            {/* Add Evidence Modal */}
-            <Modal
-                isOpen={showAddModal}
-                onClose={() => setShowAddModal(false)}
-                title="Kanıt Ekle"
-                size="md"
-                footer={<ModalFooter onCancel={() => setShowAddModal(false)} onSubmit={handleAttachEvidence} submitText="Kaydet" loading={isSubmitting} disabled={!dosya} />}
-            >
-                <div className="space-y-4">
-                    <FileUpload
-                        label="Dosya *"
-                        description="PDF, Word, Excel, görsel, metin ya da ZIP; en fazla 10 MB"
-                        accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.zip"
-                        multiple={false}
-                        onFileSelect={(files) => setDosya(files?.[0] || null)}
-                    />
-                    <div>
-                        <FormInput label="Kanıt Adı" helperText="Boş bırakılırsa dosya adı kullanılır"
-                            type="text"
-                            value={ad}
-                            onChange={e => setAd(e.target.value)}
-                            placeholder="Örn: 2026 2. Çeyrek Tahsisat ve Teslimat Komitesi Karar Tutanağı"
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <CustomSelect label="Kanıt Türü"
-                                value={kanitTuru}
-                                onChange={val => setKanitTuru(val as string)}
-                                options={[
-                                    { value: 'Belge', label: 'Belge / Doküman' },
-                                    { value: 'Ekran Görüntüsü', label: 'Ekran Görüntüsü' },
-                                    { value: 'Sistem Çıktısı', label: 'Sistem Çıktısı / Log' },
-                                    { value: 'Mülakat Notu', label: 'Mülakat / İfade Notu' },
-                                    { value: 'Fotoğraf', label: 'Fotoğraf' },
-                                    { value: 'Video', label: 'Video Kaydı' }
-                                ]}
-                            />
-                        </div>
-                        <div>
-                            <FormInput label="Kanıtın Kaynağı (Birim/Kişi)"
-                                type="text"
-                                value={kaynagi}
-                                onChange={e => setKaynagi(e.target.value)}
-                                placeholder="Örn: Tahsisat ve Teslimat Operasyon Müdürlüğü"
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <FormInput label="Elde Edilme Yöntemi"
-                            type="text"
-                            value={eldeEdilmeYontemi}
-                            onChange={e => setEldeEdilmeYontemi(e.target.value)}
-                            placeholder="Örn: Yerinde İnceleme / Sistem Sorgusu"
-                        />
-                    </div>
-
-                    <div>
-                        <FormTextarea label="Açıklama / Detay"
-                            rows={3}
-                            value={aciklama}
-                            onChange={e => setAciklama(e.target.value)}
-                            placeholder="Kanıtın bulguyu nasıl desteklediğine dair notlar..."
-                        />
-                    </div>
-                </div>
-            </Modal>
+            {showAddModal && (
+                <KanitEkleModal onClose={() => setShowAddModal(false)} onEklendi={loadEvidences} yukle={(dosya, bilgi) => auditApi.uploadFindingEvidence(findingId, dosya, bilgi)} />
+            )}
 
             {/* Link Company Document Modal */}
             <Modal

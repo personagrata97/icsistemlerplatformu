@@ -4,7 +4,7 @@ import { PrismaService } from '../common/prisma.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { getActiveGovernanceConfig } from '../common/governance-config.types';
 import { etkinYetkili } from '../auth/permission.util';
-import { gorulebilirDenetim } from './audit-access.util';
+import { ENGELLI_BEYAN_DURUMLARI, gorulebilirDenetim } from './audit-access.util';
 import { icerikDegisebilir, planlayabilir } from './denetim-akisi';
 import { DENETIM, DENETIM_ETKIN } from './denetim-durumu';
 import { EKIP_ROLU, EKIP_ROLU_ADI, EkipRolu } from './denetim-ekibi';
@@ -144,7 +144,7 @@ export class AuditTeamService {
         const ad = kisi.displayName || 'Seçilen kişi';
         const engelli = await this.prisma.independenceDeclaration.findFirst({
             where: {
-                userId: kisi.id, status: { in: ['İnceleme Bekliyor', 'Sorun Var', 'Reddedildi'] },
+                userId: kisi.id, status: { in: ENGELLI_BEYAN_DURUMLARI },
                 OR: [
                     ...(h.auditId ? [{ auditId: h.auditId }] : []),
                     { declarationType: 'Yıllık', year: new Date().getFullYear() },

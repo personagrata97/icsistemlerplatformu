@@ -1,574 +1,225 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { ClipboardCheck, Plus, CheckCircle2, AlertCircle, Edit3, ListChecks, Send, RotateCcw, ShieldCheck } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { ClipboardCheck, Edit2, ListPlus, Plus } from 'lucide-react';
+import ControlPickerModal from '@/components/audit/ControlPickerModal';
+import AdimPenceresi from '@/components/audit/program/AdimPenceresi';
+import { AdimModal, ProgramModal, type Gorevli } from '@/components/audit/program/ProgramModal';
+import AkisIslemleri from '@/components/ui/AkisIslemleri';
+import Alert from '@/components/ui/Alert';
 import Button from '@/components/ui/Button';
-import FormInput from '@/components/ui/FormInput';
-import FormTextarea from '@/components/ui/FormTextarea';
-import CustomSelect from '@/components/ui/CustomSelect';
-import { auditApi } from '@/lib/audit-api';
-import { useToast } from '@/components/Toast';
-import { useAuth } from '@/context/AuthContext';
-import Modal from '@/components/ui/Modal';
-import ModalFooter from '@/components/ui/ModalFooter';
-import SectionHeader from '@/components/ui/SectionHeader';
-import LoadingState from '@/components/ui/LoadingState';
-import StatusBadge from '@/components/ui/StatusBadge';
+import CodeBadge from '@/components/ui/CodeBadge';
+import ConfirmModal from '@/components/ui/ConfirmModal';
+import DataTable, { type Column } from '@/components/ui/DataTable';
 import EmptyState from '@/components/ui/EmptyState';
+import LoadingState from '@/components/ui/LoadingState';
+import PersonCell from '@/components/ui/PersonCell';
+import ProgressBar from '@/components/ui/ProgressBar';
+import SectionCard from '@/components/ui/SectionCard';
+import StatusBadge from '@/components/ui/StatusBadge';
+import TableActions from '@/components/ui/TableActions';
+import { useToast } from '@/components/Toast';
+import { ADIM, programApi, type CalismaProgrami, type ProgramAdimi, type ProgramIslemi, type ProgramListesi } from '@/lib/calisma-programi';
+import { getUserErrorMessage } from '@/lib/error-utils';
+import { formatDate } from '@/lib/format-utils';
 
-interface AuditProgramTabProps {
+const BASARILI: Record<ProgramIslemi, string> = {
+    SIL: 'Program silindi.',
+    GOZETIME_GONDER: 'Program gözetim onayına gönderildi.',
+    MUDURE_GONDER: 'Program müdür onayına gönderildi.',
+    GERI_CEK: 'Program geri çekildi.',
+    REVIZYON_ISTE: 'Program revizyona gönderildi.',
+    GOZETIM_ONAY: 'Gözetim onayı verildi.',
+    MUDUR_ONAY: 'Program onaylandı.',
+    REVIZYONA_AL: 'Program revizyona alındı.',
+};
+const ACIKLAMA: Partial<Record<ProgramIslemi, string>> = {
+    SIL: 'Program, içindeki test adımlarıyla birlikte silinir.',
+    REVIZYONA_AL: 'Program yeniden düzenlenebilir ve onayı baştan alınır. Girilmiş test sonuçları korunur.',
+};
+
+interface Props {
     auditId: string;
-    allStaff: any[];
-    canEdit?: boolean;
+    unitId: string | null;
+    gorevliler: Gorevli[];
+    /** Test sonucundan bulgu yazma penceresini açar */
+    onBulguAc?: (adim: ProgramAdimi) => void;
+    /** Program ya da adım değişince denetimin ilerlemesi ve akışı yeniden okunur */
+    onDegisti: () => void;
+    /** Artınca program yeniden okunur */
+    surum: number;
 }
 
-const AuditProgramTab: React.FC<AuditProgramTabProps> = ({
-    auditId,
-    allStaff = [],
-    canEdit = true
-}) => {
+type Pencere =
+    | { tur: 'program'; program: CalismaProgrami | null }
+    | { tur: 'adim'; program: CalismaProgrami; adim: ProgramAdimi | null }
+    | { tur: 'kontrol'; program: CalismaProgrami };
+
+/** Denetimin çalışma programı: test adımları burada planlanır, sahada yürütülür ve onaylanır. */
+export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc, onDegisti, surum }: Props) {
     const { showToast } = useToast();
-    const { yetkili } = useAuth();
-    const [programs, setPrograms] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
-
-    const isSupervisorRole = yetkili('AUDIT:PROGRAM_SUPERVISE');
-    const isManagerRole = yetkili('AUDIT:PROGRAM_APPROVE');
-
-    // Program Approval & Revision States
-    const [revisionModalProgram, setRevisionModalProgram] = useState<any | null>(null);
-    const [revisionNote, setRevisionNote] = useState('');
-    const [submittingApprovalId, setSubmittingApprovalId] = useState<string | null>(null);
-
-    // Create Program Modal
-    const [showAddProgramModal, setShowAddProgramModal] = useState(false);
-    const [programBaslik, setProgramBaslik] = useState('');
-    const [programAciklama, setProgramAciklama] = useState('');
-    const [programSorumluId, setProgramSorumluId] = useState('');
-    const [programPlanlananGun, setProgramPlanlananGun] = useState(3);
-
-    // Create Step Modal
-    const [showAddStepModal, setShowAddStepModal] = useState(false);
-    const [activeProgramId, setActiveProgramId] = useState<string | null>(null);
-    const [stepTestAdimi, setStepTestAdimi] = useState('');
-    const [stepYontem, setStepYontem] = useState('');
-    const [stepBeklenenKanit, setStepBeklenenKanit] = useState('');
-    const [stepSorumluId, setStepSorumluId] = useState('');
-
-    // Edit Step Result Modal
-    const [editingStep, setEditingStep] = useState<any | null>(null);
-    const [stepDurum, setStepDurum] = useState('Planlandı');
-    const [stepSonuc, setStepSonuc] = useState('');
-    const [stepNotlar, setStepNotlar] = useState('');
-
-    const loadPrograms = async () => {
-        setLoading(true);
-        try {
-            const data = await auditApi.getAuditProgram(auditId);
-            setPrograms(Array.isArray(data) ? data : []);
-        } catch (err) {
-            console.error('Failed to load audit programs:', err);
-        } finally {
-            setLoading(false);
-        }
+    const [liste, setListe] = useState<ProgramListesi | null>(null);
+    const [hata, setHata] = useState('');
+    const [pencere, setPencere] = useState<Pencere | null>(null);
+    /** Açık adım adreste (?adim=) durur: bağlantıyla açılır, yenilemede kaybolmaz. */
+    const acikAdim = useSearchParams().get('adim');
+    const setAcikAdim = (adimId: string | null) => {
+        const sorgu = new URLSearchParams(window.location.search);
+        if (adimId) sorgu.set('adim', adimId); else sorgu.delete('adim');
+        window.history.replaceState(null, '', `${window.location.pathname}?${sorgu}`);
     };
+    const [silinecek, setSilinecek] = useState<ProgramAdimi | null>(null);
+    const [bekliyor, setBekliyor] = useState(false);
 
-    useEffect(() => {
-        if (auditId) {
-            loadPrograms();
+    const yukle = useCallback(async () => {
+        try {
+            setListe(await programApi.liste(auditId));
+            setHata('');
+        } catch (e) {
+            setHata(getUserErrorMessage(e, 'Çalışma programı okunamadı.'));
         }
     }, [auditId]);
+    useEffect(() => { yukle(); }, [yukle, surum]);
 
-    const handleCreateProgram = async () => {
-        if (!programBaslik.trim()) {
-            showToast('Lütfen program başlığını giriniz', 'warning');
-            return;
-        }
+    const degisti = () => { yukle(); onDegisti(); };
+
+    const kontrolEkle = async (program: CalismaProgrami, kontroller: Array<{ id: string }>) => {
         try {
-            await auditApi.createAuditProgram(auditId, {
-                baslik: programBaslik,
-                aciklama: programAciklama,
-                sorumluId: programSorumluId || undefined,
-                planlananGun: Number(programPlanlananGun) || 0
-            });
-            showToast('Denetim programı başarıyla oluşturuldu', 'success');
-            setShowAddProgramModal(false);
-            setProgramBaslik('');
-            setProgramAciklama('');
-            setProgramSorumluId('');
-            loadPrograms();
-        } catch (err: any) {
-            showToast(err.message || 'Program oluşturulurken hata oluştu', 'error');
+            const { eklenen } = await programApi.adimEkle(program.id, kontroller.map(k => ({ controlId: k.id })));
+            showToast(`${eklenen} test adımı eklendi.`, 'success');
+            degisti();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Test adımları eklenemedi.'), 'error');
         }
     };
-
-    const handleAddStep = async () => {
-        if (!activeProgramId || !stepTestAdimi.trim()) {
-            showToast('Lütfen test adımını giriniz', 'warning');
-            return;
-        }
+    const sil = async () => {
+        if (!silinecek) return;
+        setBekliyor(true);
         try {
-            await auditApi.addAuditProgramStep(activeProgramId, {
-                testAdimi: stepTestAdimi,
-                yontem: stepYontem,
-                beklenenKanit: stepBeklenenKanit,
-                sorumluId: stepSorumluId || undefined
-            });
-            showToast('Program test adımı eklendi', 'success');
-            setShowAddStepModal(false);
-            setStepTestAdimi('');
-            setStepYontem('');
-            setStepBeklenenKanit('');
-            setStepSorumluId('');
-            loadPrograms();
-        } catch (err: any) {
-            showToast(err.message || 'Test adımı eklenirken hata oluştu', 'error');
-        }
-    };
-
-    const handleUpdateStep = async () => {
-        if (!editingStep) return;
-        try {
-            await auditApi.updateAuditProgramStep(editingStep.id, {
-                durum: stepDurum,
-                sonuc: stepSonuc,
-                notlar: stepNotlar
-            });
-            showToast('Test adımı sonucu güncellendi', 'success');
-            setEditingStep(null);
-            loadPrograms();
-        } catch (err: any) {
-            showToast(err.message || 'Güncelleme yapılırken hata oluştu', 'error');
-        }
-    };
-
-    const handleSubmitProgramForControl = async (programId: string) => {
-        setSubmittingApprovalId(programId);
-        try {
-            await auditApi.submitProgramForControl(programId);
-            showToast('Denetim programı gözetim kontrolüne gönderildi', 'success');
-            loadPrograms();
-        } catch (err: any) {
-            showToast(err.message || 'Program gözetim kontrolüne gönderilemedi', 'error');
+            await programApi.adimSil(silinecek.id);
+            showToast('Test adımı silindi.', 'success');
+            setSilinecek(null);
+            degisti();
+        } catch (e) {
+            showToast(getUserErrorMessage(e, 'Test adımı silinemedi.'), 'error');
         } finally {
-            setSubmittingApprovalId(null);
+            setBekliyor(false);
         }
     };
 
-    const handleSupervisorApproveProgram = async (programId: string) => {
-        setSubmittingApprovalId(programId);
-        try {
-            await auditApi.supervisorApproveProgram(programId);
-            showToast('Gözetim onayı verildi, yönetici onayına iletildi', 'success');
-            loadPrograms();
-        } catch (err: any) {
-            showToast(err.message || 'Gözetim onayı verilemedi', 'error');
-        } finally {
-            setSubmittingApprovalId(null);
-        }
-    };
+    if (hata) return <Alert variant="error" title="Çalışma programı açılamadı" description={hata} action={<Button size="sm" variant="secondary" onClick={yukle}>Yeniden Dene</Button>} />;
+    if (!liste) return <LoadingState message="Çalışma programı yükleniyor..." />;
 
-    const handleManagerApproveProgram = async (programId: string) => {
-        setSubmittingApprovalId(programId);
-        try {
-            await auditApi.managerApproveProgram(programId);
-            showToast('Denetim programı onaylandı', 'success');
-            loadPrograms();
-        } catch (err: any) {
-            showToast(err.message || 'Program onayı verilemedi', 'error');
-        } finally {
-            setSubmittingApprovalId(null);
-        }
-    };
+    const adimlar = liste.programlar.flatMap(p => p.adimlar);
+    const onayli = adimlar.filter(a => a.status === ADIM.ONAYLANDI).length;
+    const secilen = liste.programlar.flatMap(p => p.adimlar.map((a, i) => ({ adim: a, no: `${p.sira}.${i + 1}` }))).find(x => x.adim.id === acikAdim);
 
-    const handleReturnProgramForRevision = async () => {
-        if (!revisionModalProgram) return;
-        if (!revisionNote.trim()) {
-            showToast('Lütfen revizyon gerekçesini giriniz', 'warning');
-            return;
-        }
-        setSubmittingApprovalId(revisionModalProgram.id);
-        try {
-            await auditApi.returnProgramForRevision(revisionModalProgram.id, revisionNote.trim());
-            showToast('Denetim programı revizyon için müfettişe iade edildi', 'success');
-            setRevisionModalProgram(null);
-            setRevisionNote('');
-            loadPrograms();
-        } catch (err: any) {
-            showToast(err.message || 'Revizyon iade işlemi başarısız oldu', 'error');
-        } finally {
-            setSubmittingApprovalId(null);
-        }
-    };
-
-    const getApprovalBadge = (onayDurumu?: string) => {
-        const normalized =
-            onayDurumu === 'Yönetici Onayında' ? 'Müdür Onayında'
-            : onayDurumu === 'Gözetim Kontrolünde' ? 'Kontrol Bekliyor'
-            : (onayDurumu || 'Taslak');
-        return <StatusBadge type="approval" value={normalized} size="sm" />;
-    };
-
-    const getStatusBadge = (durum: string) => {
-        const normalized =
-            durum === 'Uygun' ? 'Tamamlandı'
-            : durum === 'Devam' ? 'Devam Ediyor'
-            : (durum || 'Planlandı');
-        return <StatusBadge value={normalized} size="sm" />;
-    };
-
-    if (loading) {
-        return <LoadingState message="Denetim programı yükleniyor..." />;
-    }
+    const sutunlar = (p: CalismaProgrami): Column<ProgramAdimi>[] => [
+        { key: 'sira', header: 'No', width: '64px', render: a => <span className="tabular-nums text-slate-500">{p.sira}.{p.adimlar.indexOf(a) + 1}</span> },
+        {
+            key: 'title', header: 'Test Adımı', grow: true, align: 'left',
+            render: a => (
+                <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 truncate">{a.title}</p>
+                    {(a.control || a.procedure) && (
+                        <p className="text-xs text-slate-500 truncate">{a.control ? [a.control.code, a.control.risk.name].filter(Boolean).join(' · ') : a.procedure}</p>
+                    )}
+                </div>
+            ),
+        },
+        { key: 'assignee', header: 'Sorumlu', sortValue: a => a.assignee?.displayName, render: a => <PersonCell size="sm" name={a.assignee?.displayName ?? undefined} /> },
+        { key: 'kanitSayisi', header: 'Kanıt', align: 'center', type: 'number' },
+        { key: 'findings', header: 'Bulgu', align: 'center', sortValue: a => a.findings.length, render: a => (a.findings.length ? a.findings.map(b => <CodeBadge key={b.id} code={b.code || 'Taslak'} size="sm" />) : '-') },
+        { key: 'testResult', header: 'Sonuç', render: a => (a.testResult ? <StatusBadge value={a.testResult} size="sm" /> : '-') },
+        { key: 'status', header: 'Durum', render: a => <StatusBadge value={a.status} size="sm" /> },
+        {
+            key: 'actions', header: '', render: a => (
+                <TableActions items={[
+                    { islem: 'incele', onClick: () => setAcikAdim(a.id) },
+                    { islem: 'duzenle', hidden: !p.duzenlenebilir, yetki: 'AUDIT:EDIT', onClick: () => setPencere({ tur: 'adim', program: p, adim: a }) },
+                    { islem: 'sil', hidden: !p.duzenlenebilir || a.status !== ADIM.PLANLANDI, yetki: 'AUDIT:EDIT', onClick: () => setSilinecek(a) },
+                ]} />
+            ),
+        },
+    ];
 
     return (
         <div className="space-y-5">
-            {/* Header */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                <SectionHeader
-                    title="Denetim Programı ve Test Adımları"
-                    subtitle="Saha çalışmasında uygulanacak denetim prosedürleri ve test adımlarının takibi"
-                    icon={ClipboardCheck}
-                    rightContent={
-                        canEdit ? (
-                            <Button size="sm" onClick={() => setShowAddProgramModal(true)} leftIcon={<Plus size={15} />}>
-                                Yeni Program
-                            </Button>
-                        ) : undefined
-                    }
-                    className="!border-b-0"
-                />
-            </div>
-
-            {/* Programs List */}
-            {programs.length > 0 ? (
-                programs.map((program: any, pIdx: number) => (
-                    <div key={program.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                        <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
-                            <div className="flex items-center gap-3">
-                                <span className="w-7 h-7 rounded-lg bg-primary text-white flex items-center justify-center font-bold text-xs">
-                                    {program.sira || pIdx + 1}
-                                </span>
-                                <div>
-                                    <h4 className="font-bold text-slate-800 text-sm">{program.baslik}</h4>
-                                    {program.aciklama && (
-                                        <p className="text-xs text-slate-500 mt-0.5">{program.aciklama}</p>
-                                    )}
-                                </div>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                                {getStatusBadge(program.durum)}
-                                {getApprovalBadge(program.onayDurumu)}
-                                {program.sorumlu && (
-                                    <span className="text-xs text-slate-600 bg-white px-2.5 py-1 rounded border border-slate-200 font-medium">
-                                        Sorumlu: {program.sorumlu.displayName || program.sorumlu.title}
-                                    </span>
-                                )}
-                                {program.kontrolEden && (
-                                    <span className="text-xs text-slate-600 bg-white px-2.5 py-1 rounded border border-slate-200">
-                                        Gözetim: {program.kontrolEden.displayName || program.kontrolEden.firstName}
-                                    </span>
-                                )}
-                                {program.onaylayan && (
-                                    <span className="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
-                                        Onay: {program.onaylayan.displayName || program.onaylayan.firstName}
-                                    </span>
-                                )}
-                                {canEdit && (!program.onayDurumu || program.onayDurumu === 'Taslak' || program.onayDurumu === 'Revizyon Gerekli') && (
-                                    <Button
-                                        size="sm"
-                                        variant="primary"
-                                        disabled={submittingApprovalId === program.id}
-                                        onClick={() => handleSubmitProgramForControl(program.id)}
-                                        leftIcon={<Send size={14} />}
-                                    >
-                                        Kontrole Gönder
-                                    </Button>
-                                )}
-                                {['Kontrol Bekliyor', 'Gözetim Kontrolünde'].includes(program.onayDurumu || '') && isSupervisorRole && (
-                                    <>
-                                        <Button
-                                            size="sm"
-                                            variant="primary"
-                                            disabled={submittingApprovalId === program.id}
-                                            onClick={() => handleSupervisorApproveProgram(program.id)}
-                                            leftIcon={<ShieldCheck size={14} />}
-                                        >
-                                            Gözetim Onayı
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant="danger"
-                                            disabled={submittingApprovalId === program.id}
-                                            onClick={() => {
-                                                setRevisionModalProgram(program);
-                                                setRevisionNote('');
-                                            }}
-                                            leftIcon={<RotateCcw size={14} />}
-                                        >
-                                            Revizyon İste
-                                        </Button>
-                                    </>
-                                )}
-                                {['Müdür Onayında', 'Yönetici Onayında'].includes(program.onayDurumu || '') && isManagerRole && (
-                                    <>
-                                        <Button
-                                            size="sm"
-                                            variant="primary"
-                                            disabled={submittingApprovalId === program.id}
-                                            onClick={() => handleManagerApproveProgram(program.id)}
-                                            leftIcon={<CheckCircle2 size={14} />}
-                                        >
-                                            Programı Onayla
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant="danger"
-                                            disabled={submittingApprovalId === program.id}
-                                            onClick={() => {
-                                                setRevisionModalProgram(program);
-                                                setRevisionNote('');
-                                            }}
-                                            leftIcon={<RotateCcw size={14} />}
-                                        >
-                                            Revizyon İste
-                                        </Button>
-                                    </>
-                                )}
-                                {canEdit && !['Onaylandı', 'Kontrol Bekliyor', 'Müdür Onayında'].includes(program.onayDurumu || '') && (
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() => {
-                                            setActiveProgramId(program.id);
-                                            setShowAddStepModal(true);
-                                        }}
-                                        leftIcon={<Plus size={14} />}
-                                    >
-                                        Test Adımı Ekle
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-
-                        {program.onayDurumu === 'Revizyon Gerekli' && program.revisionNote && (
-                            <div className="px-4 py-3 bg-red-50 border-b border-red-200 flex items-start gap-2.5">
-                                <AlertCircle size={16} className="text-red-600 shrink-0 mt-0.5" />
-                                <div className="text-xs text-red-800">
-                                    <span className="font-semibold">Revizyon Talebi Notu:</span> {program.revisionNote}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Steps List */}
-                        <div className="divide-y divide-slate-100">
-                            {program.steps && program.steps.length > 0 ? (
-                                program.steps.map((step: any, sIdx: number) => (
-                                    <div key={step.id} className="p-4 hover:bg-slate-50/50 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                        <div className="space-y-1 flex-1">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-xs tabular-nums font-bold text-slate-400">
-                                                    #{program.sira || pIdx + 1}.{step.sira || sIdx + 1}
-                                                </span>
-                                                <h5 className="font-semibold text-sm text-slate-800">{step.testAdimi}</h5>
-                                            </div>
-
-                                            {step.yontem && (
-                                                <p className="text-xs text-slate-600">
-                                                    <strong className="text-slate-700">Yöntem:</strong> {step.yontem}
-                                                </p>
-                                            )}
-
-                                            {step.beklenenKanit && (
-                                                <p className="text-xs text-slate-500 italic">
-                                                    Beklenen Kanıt: {step.beklenenKanit}
-                                                </p>
-                                            )}
-
-                                            {step.sonuc && (
-                                                <div className="mt-2 text-xs bg-slate-100 p-2 rounded border border-slate-200 text-slate-800">
-                                                    <strong className="text-slate-900">Test Sonucu:</strong> {step.sonuc}
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div className="flex items-center gap-3 shrink-0">
-                                            {getStatusBadge(step.durum)}
-                                            {canEdit && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="secondary"
-                                                    leftIcon={<Edit3 size={14} />}
-                                                    onClick={() => {
-                                                        setEditingStep(step);
-                                                        setStepDurum(step.durum || 'Planlandı');
-                                                        setStepSonuc(step.sonuc || '');
-                                                        setStepNotlar(step.notlar || '');
-                                                    }}
-                                                >
-                                                    Sonuç Gir
-                                                </Button>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))
-                            ) : (
-                                <div className="p-6 text-center text-xs text-slate-500 italic">
-                                    Bu program başlığı altında henüz tanımlanmış test adımı bulunmuyor.
-                                </div>
-                            )}
-                        </div>
+            <SectionCard
+                title="Çalışma Programı"
+                subtitle="Test adımları burada planlanır, sahada sonucu ve kanıtı girilir, gözetim onayıyla tamamlanır."
+                icon={<ClipboardCheck />}
+                actions={liste.eklenebilir && <Button size="sm" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setPencere({ tur: 'program', program: null })}>Yeni Program</Button>}
+            >
+                {adimlar.length > 0 ? (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                        <p className="text-sm text-slate-600 shrink-0"><b className="tabular-nums">{adimlar.length}</b> test adımının <b className="tabular-nums">{onayli}</b> tanesi onaylandı</p>
+                        <ProgressBar value={Math.round((onayli / adimlar.length) * 100)} colorClass="bg-emerald-500" />
                     </div>
-                ))
-            ) : (
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
+                ) : (
                     <EmptyState
-                        icon={ListChecks}
-                        title="Henüz Denetim Programı Tanımlanmadı"
-                        description="Saha çalışmasına başlamak için denetim programı başlıkları ve test adımlarını ekleyin."
+                        icon={ClipboardCheck} title={liste.programlar.length ? 'Test adımı eklenmedi' : 'Çalışma programı hazırlanmadı'}
+                        description={liste.programlar.length ? 'Programa adım ekleyin ya da birimin risk ve kontrol matrisinden kontrol seçin.' : 'Denetimde yapılacak çalışmaları konu başlıklarına ayırıp test adımlarını ekleyin.'}
                     />
-                </div>
+                )}
+            </SectionCard>
+
+            {liste.programlar.map(p => (
+                <SectionCard
+                    key={p.id} noPadding title={`${p.sira}. ${p.baslik}`} subtitle={p.aciklama ?? undefined}
+                    actions={
+                        <AkisIslemleri<ProgramIslemi, { islemler: CalismaProgrami['islemler'] }>
+                            kayit={p.baslik}
+                            surum={`${p.id}|${p.updatedAt}|${p.duzenlenebilir}|${p.islemler.map(i => `${i.islem}${i.engel ?? ''}`).join()}`}
+                            oku={async () => ({ islemler: p.islemler })}
+                            uygula={(islem, not) => programApi.islem(p.id, islem, not)}
+                            basarili={BASARILI}
+                            onDegisti={degisti}
+                            silmeAciklamasi=""
+                            aciklama={islem => ACIKLAMA[islem]}
+                            onceki={() => p.duzenlenebilir && (
+                                <Button variant="secondary" yetki="AUDIT:EDIT" leftIcon={<Edit2 size={16} />} onClick={() => setPencere({ tur: 'program', program: p })}>Düzenle</Button>
+                            )}
+                        />
+                    }
+                >
+                    <div className="px-5 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 border-b border-slate-100">
+                        <StatusBadge type="approval" value={p.onayDurumu} size="sm" />
+                        {p.sorumlu && <span>Sorumlu: <b>{p.sorumlu.displayName}</b></span>}
+                        {p.planlananGun ? <span>Planlanan: <b>{p.planlananGun} gün</b></span> : null}
+                        {p.kontrolEden && <span>Gözetim onayı: <b>{p.kontrolEden.displayName}</b>, {formatDate(p.kontrolTarihi)}</span>}
+                        {p.onaylayan && <span>Müdür onayı: <b>{p.onaylayan.displayName}</b>, {formatDate(p.onayTarihi)}</span>}
+                        {p.duzenlenebilir && (
+                            <span className="ml-auto flex flex-wrap gap-2">
+                                {unitId && <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<ListPlus size={14} />} onClick={() => setPencere({ tur: 'kontrol', program: p })}>Kontrol Ekle</Button>}
+                                <Button size="sm" variant="secondary" yetki="AUDIT:EDIT" leftIcon={<Plus size={14} />} onClick={() => setPencere({ tur: 'adim', program: p, adim: null })}>Adım Ekle</Button>
+                            </span>
+                        )}
+                    </div>
+                    {p.duzenlenebilir && p.revisionNote && (
+                        <div className="px-5 pt-4"><Alert variant="warning" size="sm" title="Revizyon gerekçesi" description={p.revisionNote} /></div>
+                    )}
+                    <DataTable
+                        data={p.adimlar} columns={sutunlar(p)} rowKey="id" itemUnit="adım" onRowClick={a => setAcikAdim(a.id)}
+                        emptyIcon={ClipboardCheck} emptyTitle="Test adımı yok" emptyDescription="Bu programa henüz test adımı eklenmedi." className="border-0 shadow-none rounded-none"
+                    />
+                </SectionCard>
+            ))}
+
+            {secilen && <AdimPenceresi key={secilen.adim.id} auditId={auditId} no={secilen.no} adim={secilen.adim} onClose={() => setAcikAdim(null)} onDegisti={degisti} onBulguAc={onBulguAc} />}
+            {pencere?.tur === 'program' && <ProgramModal auditId={auditId} program={pencere.program} gorevliler={gorevliler} onClose={() => setPencere(null)} onKaydedildi={degisti} />}
+            {pencere?.tur === 'adim' && <AdimModal program={pencere.program} adim={pencere.adim} gorevliler={gorevliler} onClose={() => setPencere(null)} onKaydedildi={degisti} />}
+            {pencere?.tur === 'kontrol' && (
+                <ControlPickerModal
+                    isOpen unitId={unitId ?? undefined} haricIds={pencere.program.adimlar.flatMap(a => a.controlId ?? [])} altBaslik={pencere.program.baslik}
+                    onClose={() => setPencere(null)} onAddControls={k => kontrolEkle(pencere.program, k)}
+                />
             )}
-
-            {/* Add Program Modal (Merkezi Modal) */}
-            <Modal
-                isOpen={showAddProgramModal}
-                onClose={() => setShowAddProgramModal(false)}
-                title="Yeni Denetim Programı"
-                size="md"
-                footer={<ModalFooter onCancel={() => setShowAddProgramModal(false)} onSubmit={handleCreateProgram} submitText="Kaydet" />}
-            >
-                <div className="space-y-4">
-                    <div>
-                        <FormInput label="Program Başlığı" required
-                            type="text"
-                            value={programBaslik}
-                            onChange={e => setProgramBaslik(e.target.value)}
-                            placeholder="Örn: Kredi Tahsis Süreçleri Kontrolü"
-                        />
-                    </div>
-
-                    <div>
-                        <FormTextarea label="Açıklama / Amaç"
-                            rows={3}
-                            value={programAciklama}
-                            onChange={e => setProgramAciklama(e.target.value)}
-                            placeholder="Program kapsamındaki amaçlar..."
-                        />
-                    </div>
-
-                    <div>
-                        <CustomSelect label="Sorumlu Müfettiş"
-                            value={programSorumluId}
-                            onChange={(val) => setProgramSorumluId(val as string)}
-                            options={allStaff.map(s => ({ value: s.id, label: s.name || s.displayName }))}
-                            placeholder="Sorumlu seçiniz..."
-                        />
-                    </div>
-                </div>
-            </Modal>
-
-            {/* Add Step Modal (Merkezi Modal) */}
-            <Modal
-                isOpen={showAddStepModal}
-                onClose={() => setShowAddStepModal(false)}
-                title="Test Adımı Ekle"
-                size="md"
-                footer={<ModalFooter onCancel={() => setShowAddStepModal(false)} onSubmit={handleAddStep} submitText="Kaydet" />}
-            >
-                <div className="space-y-4">
-                    <div>
-                        <FormTextarea label="Test Adımı Açıklaması" required
-                            rows={2}
-                            value={stepTestAdimi}
-                            onChange={e => setStepTestAdimi(e.target.value)}
-                            placeholder="Gerçekleştirilecek test adımını detaylı yazınız..."
-                        />
-                    </div>
-
-                    <div>
-                        <FormInput label="Test Yöntemi"
-                            helperText="Sorgulama, örnekleme, gözlem vb."
-                            type="text"
-                            value={stepYontem}
-                            onChange={e => setStepYontem(e.target.value)}
-                            placeholder="Örn: %100 Populasyon Veri Analizi"
-                        />
-                    </div>
-
-                    <div>
-                        <FormInput label="Beklenen Kanıt / Belge"
-                            type="text"
-                            value={stepBeklenenKanit}
-                            onChange={e => setStepBeklenenKanit(e.target.value)}
-                            placeholder="Örn: Kredi Onay Komitesi Karar Tutanağı"
-                        />
-                    </div>
-                </div>
-            </Modal>
-
-            {/* Edit Step Result Modal (Merkezi Modal) */}
-            <Modal
-                isOpen={!!editingStep}
-                onClose={() => setEditingStep(null)}
-                title="Test Sonucu"
-                size="md"
-                footer={<ModalFooter onCancel={() => setEditingStep(null)} onSubmit={handleUpdateStep} submitText="Kaydet" />}
-            >
-                <div className="space-y-4">
-                    <div>
-                        <CustomSelect label="Test Durumu"
-                            value={stepDurum}
-                            onChange={(val) => setStepDurum(val as string)}
-                            options={[
-                                { value: 'Planlandı', label: 'Planlandı' },
-                                { value: 'Devam Ediyor', label: 'Devam Ediyor' },
-                                { value: 'Tamamlandı', label: 'Tamamlandı (Uygun)' },
-                                { value: 'Bulgu Oluştu', label: 'Bulgu Oluştu' }
-                            ]}
-                        />
-                    </div>
-
-                    <div>
-                        <FormTextarea label="Test Sonucu / Tespiti"
-                            rows={4}
-                            value={stepSonuc}
-                            onChange={e => setStepSonuc(e.target.value)}
-                            placeholder="Yapılan test ve sonucunu açıklayınız..."
-                        />
-                    </div>
-                </div>
-            </Modal>
-
-            {/* Program Revizyon İste Modal */}
-            <Modal
-                isOpen={!!revisionModalProgram}
-                onClose={() => {
-                    setRevisionModalProgram(null);
-                    setRevisionNote('');
-                }}
-                title="Revizyona İade Et"
-                size="md"
-                footer={<ModalFooter onCancel={() => {
-                                setRevisionModalProgram(null);
-                                setRevisionNote('');
-                            }} onSubmit={handleReturnProgramForRevision} submitText="Revizyona İade Et" submitVariant="danger" disabled={!revisionNote.trim() || !!submittingApprovalId} />}
-            >
-                <div className="space-y-4">
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
-                        <strong>{revisionModalProgram?.baslik}</strong> programı revizyon için müfettişe iade edilecektir. Gerekçenizi açıkça belirtiniz.
-                    </div>
-                    <FormTextarea
-                        label="Revizyon Gerekçesi *"
-                        rows={4}
-                        value={revisionNote}
-                        onChange={(e) => setRevisionNote(e.target.value)}
-                        placeholder="Örn: Örnekleme adımı risk kapsamına göre güncellenmeli..."
-                    />
-                </div>
-            </Modal>
+            <ConfirmModal
+                isOpen={silinecek !== null} type="danger" title="Test Adımını Sil" confirmText="Sil" isLoading={bekliyor}
+                message={`"${silinecek?.title ?? ''}" adımı programdan silinecek.`} onClose={() => setSilinecek(null)} onConfirm={sil}
+            />
         </div>
     );
-};
-
-export default AuditProgramTab;
+}

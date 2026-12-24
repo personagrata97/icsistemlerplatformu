@@ -36,6 +36,7 @@ import Checkbox from '@/components/ui/Checkbox';
 import { AuditStaff } from '@/lib/audit-api';
 import UnitScorecardModal from '@/components/audit/UnitScorecardModal';
 import { FileUpload } from '@/components/ui/FileUpload';
+import { TEST_SONUCU } from '@/lib/calisma-programi';
 import ControlPickerModal from '@/components/audit/ControlPickerModal';
 import { getRiskScoreColor, getRiskLevelFromScore, getAuditCycleFromScore, formatDate } from '@/lib/audit-utils';
 import { sanitizeTurkishFileName } from '@/lib/export-utils';
@@ -96,7 +97,7 @@ interface AuditableUnit {
                     id: string;
                     testResult: string;
                     testDate: string;
-                    audit: { auditCode: string; title: string };
+                    program: { audit: { auditCode: string; title: string } };
                 }>;
             }>;
         }>;
@@ -160,7 +161,7 @@ const calculateResidualRisk = (unit: Partial<AuditableUnit>): number => {
     let discount = controlDiscount[unit.controlEffectiveness || 'Orta'] || 0.7;
 
     // --- Dinamik Test Sonucu Etkisi ---
-    // Eğer birim içinde 'Olumsuz' test sonucu varsa, kontrol indirimini cezalandır
+    // Eğer birim içinde başarısız test sonucu varsa, kontrol indirimini cezalandır
     let hasNegativeTest = false;
     let totalTests = 0;
     let negativeTests = 0;
@@ -171,7 +172,7 @@ const calculateResidualRisk = (unit: Partial<AuditableUnit>): number => {
                 const lastResult = c.tests?.[0]?.testResult;
                 if (lastResult) {
                     totalTests++;
-                    if (lastResult === 'Olumsuz') {
+                    if (lastResult === TEST_SONUCU.BASARISIZ) {
                         hasNegativeTest = true;
                         negativeTests++;
                     }
@@ -584,7 +585,7 @@ function AuditUniversePageContent() {
                             controlType: c.type,
                             effectiveness: c.effectiveness,
                             testResult: lastTest?.testResult,
-                            testAuditCode: lastTest?.audit?.auditCode,
+                            testAuditCode: lastTest?.program?.audit?.auditCode,
                             testDate: lastTest?.testDate
                         });
                     });
@@ -1974,7 +1975,7 @@ function AuditUniversePageContent() {
                                                     render: (row: any) => (
                                                         <div className="flex justify-center">
                                                             {row.testResult ? (
-                                                                <StatusBadge value={row.testResult} type="result" size="sm" />
+                                                                <StatusBadge value={row.testResult} size="sm" />
                                                             ) : (
                                                                 <span className="text-gray-400 text-[10px] italic">Test Edilmedi</span>
                                                             )}

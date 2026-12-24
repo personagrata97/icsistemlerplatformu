@@ -1,6 +1,7 @@
 import { ACIK_SAYILMAYAN, BULGU } from './finding-workflow';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import { ADIM, TEST_SONUCU } from './program/program-akisi';
 import { ControlService } from '../control/control.service';
 
 @Injectable()
@@ -127,24 +128,17 @@ export class AuditRiskService {
                 // Orta ve Düşük bulguları tarihçe cezasına katmıyoruz
             }
 
-            // --- ELITE & 3 HAT ENTEGRASYONU: DİNAMİK İÇ KONTROL TEST SONUCU ---
-            const unitTests = await this.prisma.auditTest.findMany({
-                where: {
-                    control: {
-                        risk: {
-                            process: {
-                                unitId: targetUnitId
-                            }
-                        }
-                    }
-                },
-                orderBy: { testDate: 'desc' },
-                select: { testResult: true }
+            // Denetimde test edilen kontroller: her kontrolün onaylanmış son test sonucu
+            const onayliTestler = await this.prisma.auditTest.findMany({
+                where: { status: ADIM.ONAYLANDI, testResult: { not: TEST_SONUCU.UYGULANAMADI }, control: { risk: { process: { unitId: targetUnitId } } } },
+                orderBy: { reviewedAt: 'desc' },
+                select: { testResult: true, controlId: true }
             });
+            const unitTests = onayliTestler.filter((t, i) => onayliTestler.findIndex(x => x.controlId === t.controlId) === i);
 
             let testPenalty = 0;
             if (unitTests.length > 0) {
-                const negativeTests = unitTests.filter(t => t.testResult === 'Olumsuz' || t.testResult === 'ETKIN_DEGIL').length;
+                const negativeTests = unitTests.filter(t => t.testResult === TEST_SONUCU.BASARISIZ).length;
                 const failRate = negativeTests / unitTests.length;
                 
                 if (failRate > 0.5) testPenalty = 20;

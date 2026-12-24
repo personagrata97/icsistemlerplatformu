@@ -8,6 +8,7 @@ import { gorulebilirDenetim } from './audit-access.util';
 import { calisabilir, DENETIM_AKISI, DENETIM_ISLEMLERI, DenetimBaglami, DenetimIslemi, icerikDegisebilir, planDegisebilir, planlayabilir } from './denetim-akisi';
 import { EKIP_ROLU } from './denetim-ekibi';
 import { DENETIM } from './denetim-durumu';
+import { ADIM, PROGRAM, SONUCA_ACIK } from './program/program-akisi';
 import { BULGU } from './finding-workflow';
 
 type EkipliAudit = Audit & { teamMembers: Array<{ userId: string; rol: string; user: { displayName: string | null } }> };
@@ -82,8 +83,8 @@ export class AuditWorkflowService {
 
     private async sahaIlerlemesi(auditId: string) {
         const [toplam, biten] = await Promise.all([
-            this.prisma.auditTest.count({ where: { auditId, isDeleted: false } }),
-            this.prisma.auditTest.count({ where: { auditId, isDeleted: false, status: { in: ['Tamamlandı', 'Onaylandı'] } } }),
+            this.prisma.auditTest.count({ where: { program: { auditId } } }),
+            this.prisma.auditTest.count({ where: { program: { auditId }, status: ADIM.ONAYLANDI } }),
         ]);
         return 25 + (toplam ? Math.round((biten / toplam) * 50) : 0);
     }
@@ -99,11 +100,14 @@ export class AuditWorkflowService {
         // İtirazı reddedildiği için birimden yanıt beklenen bulgu onaylı bulgudur.
         const onaysiz = (durumlar: string[]) => bulgu({ status: { in: durumlar }, NOT: { status: BULGU.REVIZYON, notificationDate: { not: null } } });
         const hazirlikta = [BULGU.TASLAK, BULGU.GOZETIMDE, BULGU.REVIZYON, BULGU.SILME_ONAYINDA];
-        const [onaylayanlar, silmeOnaylayanlar, beyanlar, onaysizProgram, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu, sureTalebi] = await Promise.all([
+        const [onaylayanlar, silmeOnaylayanlar, beyanlar, onayliProgram, onaysizProgram, bitmeyenAdim, onaysizAdim, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu, sureTalebi] = await Promise.all([
             this.yetkililer('AUDIT:AUDIT_APPROVE'),
             this.yetkililer('AUDIT:DELETE_APPROVE'),
             this.prisma.independenceDeclaration.findMany({ where: { auditId: id, status: 'Onaylandı' }, select: { userId: true } }),
-            this.prisma.auditProgram.count({ where: { auditId: id, onayDurumu: { not: 'Onaylandı' } } }),
+            this.prisma.auditProgram.count({ where: { auditId: id, onayDurumu: PROGRAM.ONAYLANDI } }),
+            this.prisma.auditProgram.count({ where: { auditId: id, onayDurumu: { not: PROGRAM.ONAYLANDI } } }),
+            this.prisma.auditTest.count({ where: { program: { auditId: id }, status: { in: SONUCA_ACIK } } }),
+            this.prisma.auditTest.count({ where: { program: { auditId: id }, status: { not: ADIM.ONAYLANDI } } }),
             onaysiz(hazirlikta),
             onaysiz([...hazirlikta, BULGU.MUDURDE]),
             this.prisma.auditWorkpaper.count({
@@ -134,7 +138,7 @@ export class AuditWorkflowService {
                 gozdenGecirenId: denetim.reviewedById,
                 eksikAlanlar: zorunlu.filter(([, deger]) => !deger).map(([ad]) => ad),
                 beyaniEksikler: denetim.teamMembers.filter(u => !beyanlar.some(b => b.userId === u.userId)).map(u => u.user.displayName || 'Kullanıcı'),
-                onaysizProgram, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu,
+                onayliProgram, onaysizProgram, bitmeyenAdim, onaysizAdim, hazirlananBulgu, onaysizBulgu, onaysizKagit, tebligliBulgu,
                 bekleyenSureTalebi: sureTalebi ? { isteyenId: sureTalebi.requestedById } : null,
             },
         };

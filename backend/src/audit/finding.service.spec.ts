@@ -2,6 +2,7 @@ import { ROL } from '../auth/permission-catalog';
 import { rolKullanicisi } from '../../test/rol-kullanicisi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { FindingService } from './finding.service';
+import { EvidenceService } from './evidence.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { PrismaService } from '../common/prisma.service';
 import { PharosService } from '../pharos/pharos.service';
@@ -42,7 +43,6 @@ describe('FindingService', () => {
             updateMany: jest.fn(),
         },
         extensionRequest: { findUnique: jest.fn(), updateMany: jest.fn() },
-        evidence: { create: jest.fn() },
         notification: { create: jest.fn() },
         auditConciliation: {
             upsert: jest.fn(),
@@ -54,6 +54,7 @@ describe('FindingService', () => {
     const mockAuditLog = { createLog: jest.fn(), getHistoryOf: jest.fn() };
     const mockAuditRisk = { updateOpenFindingsCount: jest.fn() };
     const mockEmail = { sendGeneralEmail: jest.fn() };
+    const mockKanit = { ekle: jest.fn() };
     const mockWorkflow = { denetle: jest.fn(), yurut: jest.fn(), kendiliginden: jest.fn() };
     const mockPdfReport = { generatePdf: jest.fn() };
 
@@ -74,6 +75,7 @@ describe('FindingService', () => {
                 { provide: EmailService, useValue: mockEmail },
                 { provide: PdfReportService, useValue: mockPdfReport },
                 { provide: FindingWorkflowService, useValue: mockWorkflow },
+                { provide: EvidenceService, useValue: mockKanit },
             ],
         }).compile();
 
@@ -164,7 +166,7 @@ describe('FindingService', () => {
         it('işlem yapılamıyorsa belge de kaydedilmez', async () => {
             mockWorkflow.denetle.mockRejectedValueOnce(new Error('yetkisiz'));
             await expect(service.acceptRisk('f1', 'Gerekçe', { originalname: 'k.pdf', buffer: Buffer.from('x') }, mockUser)).rejects.toThrow('yetkisiz');
-            expect(mockPrisma.evidence.create).not.toHaveBeenCalled();
+            expect(mockKanit.ekle).not.toHaveBeenCalled();
         });
     });
 

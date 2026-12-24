@@ -1,3 +1,4 @@
+import { Metin } from '../../common/alanlar';
 import { IsString, IsNotEmpty, IsOptional, IsBoolean, IsArray, IsIn, IsISO8601, MaxLength, MinLength } from 'class-validator';
 import { BULGU_ISLEMLERI, BulguIslemi } from '../finding-workflow';
 
@@ -332,4 +333,9 @@ export class BirimeMesajDto {
     @IsNotEmpty({ message: 'Mesaj boş olamaz.' })
     @MaxLength(4000, { message: 'Mesaj en fazla 4000 karakter olabilir.' })
     message: string;
+}
+
+export class KanitGecersizDto {
+    @Metin('Gerekçe', { zorunlu: true, enFazla: 2000 })
+    gerekce: string;
 }

@@ -6,7 +6,7 @@ import { AuditLogService } from '../common/logs/audit-log.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { DENETIM } from './denetim-durumu';
 import { SONUCLANMIS } from './finding-workflow';
-import { bulguKanitlariniSil, kanitDosyalariniSil } from './finding-cleanup';
+import { bulguKanitlariniSil, denetimKanitlariniSil, kanitDosyalariniSil } from './finding-cleanup';
 
 @Injectable()
 export class AuditTrashService {
@@ -121,12 +121,15 @@ export class AuditTrashService {
             changeData: JSON.stringify({ auditCode: audit.auditCode, title: audit.title, department: audit.department, status: audit.status })
         });
 
-        return this.prisma.$transaction(async (tx) => {
+        let dosyalar: string[] = [];
+        const silinen = await this.prisma.$transaction(async (tx) => {
+            dosyalar = await denetimKanitlariniSil(tx, [id]);
             await tx.finding.deleteMany({ where: { auditId: id } });
             await tx.auditWorkpaper.deleteMany({ where: { auditId: id } });
-            await tx.auditTest.deleteMany({ where: { auditId: id } });
             return tx.audit.delete({ where: { id } });
         });
+        await kanitDosyalariniSil(dosyalar);
+        return silinen;
     }
 
     async permanentDeleteFinding(id: string, user: any) {
@@ -196,9 +199,9 @@ export class AuditTrashService {
                 await tx.finding.deleteMany({ where: { id: { in: findingIds } } });
             }
             if (auditIds.length > 0) {
+                dosyalar.push(...await denetimKanitlariniSil(tx, auditIds));
                 await tx.finding.deleteMany({ where: { auditId: { in: auditIds } } });
                 await tx.auditWorkpaper.deleteMany({ where: { auditId: { in: auditIds } } });
-                await tx.auditTest.deleteMany({ where: { auditId: { in: auditIds } } });
                 await tx.audit.deleteMany({ where: { id: { in: auditIds } } });
             }
         });

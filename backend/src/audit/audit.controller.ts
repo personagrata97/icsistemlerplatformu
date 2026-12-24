@@ -5,6 +5,7 @@ import { Response } from 'express';
 import { AuditService } from './audit.service';
 import { AuditStaffService } from './audit-staff.service';
 import { ReportGeneratorService } from './report-generator.service';
+import { KANIT_YUKLEME } from './evidence.service';
 import { FindingService } from './finding.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { AuditTeamService } from './audit-team.service';
@@ -163,67 +164,6 @@ export class AuditController {
         @Request() req: any
     ) {
         return this.auditTeam.cikar(auditId, memberId, req.user);
-    }
-
-    // DENETİM PROGRAMI ENDPOINT'LERİ
-    @Get('audits/:auditId/program')
-    @RequirePermissions('AUDIT:VIEW')
-    async getAuditProgram(@Param('auditId') auditId: string) {
-        return this.auditService.getAuditProgram(auditId);
-    }
-
-    @Post('audits/:auditId/program')
-    @RequirePermissions('AUDIT:EDIT')
-    async createProgram(
-        @Param('auditId') auditId: string,
-        @Body() body: { baslik: string, aciklama?: string, sorumluId?: string, planlananGun?: number, sira?: number },
-        @Request() req: any
-    ) {
-        return this.auditService.createProgram(auditId, body, req.user);
-    }
-
-    @Post('program/:programId/step')
-    @RequirePermissions('AUDIT:EDIT')
-    async addProgramStep(
-        @Param('programId') programId: string,
-        @Body() body: { testAdimi: string, yontem?: string, beklenenKanit?: string, sorumluId?: string, sira?: number },
-        @Request() req: any
-    ) {
-        return this.auditService.addProgramStep(programId, body, req.user);
-    }
-
-    @Put('program-step/:stepId')
-    @RequirePermissions('AUDIT:EDIT')
-    async updateStepResult(
-        @Param('stepId') stepId: string,
-        @Body() body: { durum?: string, sonuc?: string, notlar?: string, sorumluId?: string },
-        @Request() req: any
-    ) {
-        return this.auditService.updateStepResult(stepId, body, req.user);
-    }
-
-    @Post('program/:programId/submit-control')
-    @RequirePermissions('AUDIT:EDIT')
-    async submitProgramForControl(@Param('programId') programId: string, @Request() req: any) {
-        return this.auditService.submitProgramForControl(programId, req.user);
-    }
-
-    @Post('program/:programId/supervisor-approve')
-    @RequirePermissions('AUDIT:PROGRAM_SUPERVISE', 'AUDIT:EDIT')
-    async supervisorApproveProgram(@Param('programId') programId: string, @Body() body: { note?: string }, @Request() req: any) {
-        return this.auditService.supervisorApproveProgram(programId, req.user, body?.note);
-    }
-
-    @Post('program/:programId/manager-approve')
-    @RequirePermissions('AUDIT:PROGRAM_APPROVE')
-    async managerApproveProgram(@Param('programId') programId: string, @Body() body: { note?: string }, @Request() req: any) {
-        return this.auditService.managerApproveProgram(programId, req.user, body?.note);
-    }
-
-    @Post('program/:programId/return-revision')
-    @RequirePermissions('AUDIT:PROGRAM_SUPERVISE', 'AUDIT:PROGRAM_APPROVE', 'AUDIT:EDIT')
-    async returnProgramForRevision(@Param('programId') programId: string, @Body() body: { note: string }, @Request() req: any) {
-        return this.auditService.returnProgramForRevision(programId, req.user, body?.note);
     }
 
     @Get('audits/:id/history')
@@ -531,15 +471,8 @@ export class AuditController {
     // FINDING EVIDENCE (File Upload)
     @Post('findings/:id/evidence')
     @RequirePermissions('AUDIT:EDIT')
-    @UseInterceptors(FileInterceptor('file', {
-        limits: { fileSize: 25 * 1024 * 1024 },
-        fileFilter: (req: any, file: any, callback: any) => {
-            const allowed = /\.(pdf|docx|doc|xlsx|xls|png|jpg|jpeg|txt|csv|zip)$/i;
-            if (!file.originalname.match(allowed)) return callback(new Error('İzin verilmeyen dosya biçimi!'), false);
-            callback(null, true);
-        }
-    }))
-    async uploadFindingEvidence(@Param('id') id: string, @Body() bilgi: BulguKanitiDto, @UploadedFile(new ParseFilePipeBuilder().addMaxSizeValidator({ maxSize: 10 * 1024 * 1024 }).build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY })) file: any, @Request() req: any) {
+    @UseInterceptors(FileInterceptor('file', KANIT_YUKLEME))
+    async uploadFindingEvidence(@Param('id') id: string, @Body() bilgi: BulguKanitiDto, @UploadedFile() file: Express.Multer.File, @Request() req: any) {
         return this.findingService.uploadEvidence(id, file, bilgi, req.user);
     }
 
@@ -618,7 +551,7 @@ export class AuditController {
 
     @Get('controls')
     @RequirePermissions('AUDIT:VIEW')
-    async getAllControls() { return this.auditService.getAllControls(); }
+    async getAllControls(@Query('unitId') unitId?: string) { return this.auditService.getAllControls(unitId); }
 
     @Get('risks/:riskId/controls')
     @RequirePermissions('AUDIT:VIEW')
@@ -632,19 +565,6 @@ export class AuditController {
     @Delete('controls/:id')
     @RequirePermissions('AUDIT:UNIVERSE_MANAGE')
     async deleteControl(@Param('id') id: string) { return this.auditService.deleteControl(id); }
-
-    @Get('audits/:auditId/tests')
-    @RequirePermissions('AUDIT:VIEW')
-    async getAuditTests(@Param('auditId') auditId: string) { return this.auditService.getAuditTests(auditId); }
-    @Post('tests')
-    @RequirePermissions('AUDIT:EDIT')
-    async createAuditTest(@Body() data: any) { return this.auditService.createAuditTest(data); }
-    @Put('tests/:id')
-    @RequirePermissions('AUDIT:EDIT')
-    async updateAuditTest(@Param('id') id: string, @Body() data: any) { return this.auditService.updateAuditTest(id, data); }
-    @Delete('tests/:id')
-    @RequirePermissions('AUDIT:EDIT')
-    async deleteAuditTest(@Param('id') id: string, @Request() req: any) { return this.auditService.deleteAuditTest(id, req.user); }
 
     // Staff Career & Education
     @BeyanAranmaz()
@@ -800,21 +720,6 @@ export class AuditController {
     @RequirePermissions('AUDIT:EDIT')
     async deleteAuditMeeting(@Param('meetingId') meetingId: string, @Req() req: any) {
         return this.auditService.deleteAuditMeeting(meetingId, req.user);
-    }
-
-    // ==========================================
-    // REVIEW NOTES (HISTORY)
-    // ==========================================
-    @Post('notes')
-    @RequirePermissions('AUDIT:EDIT')
-    async addReviewNote(@Body() data: { targetId: string, type: 'BULGU' | 'TEST' | 'CALISMA_KAGIDI', text: string }, @Request() req: any) {
-        return this.findingService.addReviewNote(data.targetId, data.type, data.text, req.user);
-    }
-
-    @Get('notes/:type/:targetId')
-    @RequirePermissions('AUDIT:VIEW')
-    async getReviewNotes(@Param('type') type: 'BULGU' | 'TEST' | 'CALISMA_KAGIDI', @Param('targetId') targetId: string) {
-        return this.findingService.getReviewNotes(targetId, type);
     }
 
     // ==========================================

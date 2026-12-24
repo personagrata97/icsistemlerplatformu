@@ -48,23 +48,7 @@ export class DataRetentionService {
                 this.logger.log(`[Retention] Fiziksel silinen bulgu sayısı (ve alt kayıtları): ${deletedFindings.count}`);
             }
 
-            // 3. Silinecek Testleri Tespit Et ve Sil
-            const testsToDelete = await this.prisma.auditTest.findMany({
-                where: { isDeleted: true, deletedAt: { lte: thirtyDaysAgo } },
-                select: { id: true }
-            });
-
-            if (testsToDelete.length > 0) {
-                const testIds = testsToDelete.map(t => t.id);
-                // NOT: AuditLog kayıtları WORM hash zincirini korumak için silinmez.
-
-                const deletedTests = await this.prisma.auditTest.deleteMany({
-                    where: { id: { in: testIds } }
-                });
-                this.logger.log(`[Retention] Fiziksel silinen test sayısı: ${deletedTests.count}`);
-            }
-
-            // 4. Silinmiş Çalışma Kağıtları (Fiziksel Dosyalar ile Birlikte)
+            // 3. Silinmiş Çalışma Kağıtları (Fiziksel Dosyalar ile Birlikte)
             const workpapersToDelete = await this.prisma.auditWorkpaper.findMany({
                 where: { isDeleted: true, deletedAt: { lte: thirtyDaysAgo } },
                 select: { id: true, fileUrl: true, auditId: true }

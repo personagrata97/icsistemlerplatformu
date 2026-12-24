@@ -134,6 +134,18 @@ Kontrol edilemeyen her nokta, nedeni ile birlikte bu dosyada açıkça yazılır
 - **Sonraya kalan:** Eğitim ve idari işler için ayrılan süre payı (Y-02), yaklaşan ama açılmamış denetim hatırlatması (T-16), panolarda plan gerçekleşmesi (T-14).
 - **Not:** `86df3de` kaydının başlığındaki "T-05" yanlıştır; iş T-06 ve T-19 kapsamındadır.
 
+## T-21: Çalışma programı ve saha testleri (24.12.2026)
+
+- **Tek kayıt, tek sekme:** Eskiden program adımları ve saha testleri ayrı tablolarda ve ayrı sekmelerdeydi, birbirini görmüyordu. Artık `audit_program` altında `audit_test` adımları vardır; adım planlanır, sahada sonucu ve kanıtı girilir, onaylanır, gerekirse aynı pencereden bulgu yazılır. Eski kayıtlar geçişte taşındı.
+- **Akışlar:** `backend/src/audit/program/program-akisi.ts`. Program: Taslak, gözetim onayı, müdür onayı, revizyon. Adım: sonuç girişi, onaya gönderme, onay ya da gerekçeli revizyon. Çalışan kendi adımını, hazırlayan kendi programını onaylayamaz.
+- **Denetim akışına bağı:** Onaylı program yokken saha başlamaz (ayar açıksa); sonucu onaya gönderilmemiş adım varken gözden geçirmeye, onaylanmamış adım varken müdüre gönderilemez.
+- **Tutarlılık kuralı:** Tasarımı ya da işleyişi etkin olmayan kontrolün testi "Başarılı" kaydedilemez.
+- **Bulgu bağı:** Testten yazılan bulgu, kontrolün risk ve sürecini kendiliğinden alır; kanıt zinciri yalnızca bulgunun kendi adımının kanıtlarını gösterir.
+- **Çıkar çatışması:** Çatışma bildiren kişi o denetimi hiçbir listede ve ekranda göremez (`catismasiz`).
+- **Ortak bileşenler:** `DataTable` içinde yalnızca kaydın adı koyu yazılır, uzun metin tek kelimeye sıkışmaz. `Modal` için `kaydedilmemis` özelliği eklendi.
+- **Sonraya kalan:** Programın PDF çıktısı, onay bekleyen adımların iş listesinde görünmesi (T-14).
+- **G-07 ara durumu:** Gövde kuralları (`common/alanlar.ts`) kuruldu. Henüz çevrilmemiş denetleyiciler `common/govde.spec.ts` içindeki `KALAN` listesindedir; liste boşalınca iş biter.
+
 ## Ekran kontrol listesi
 
 Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran bitmiş sayılmaz. Açık ve koyu temada, 1280, 1440, 1920 ve telefon genişliğinde bakılır.

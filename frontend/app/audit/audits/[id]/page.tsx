@@ -4,7 +4,7 @@ import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 
 import { useState, useEffect } from 'react';
-import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, Upload, History as HistoryIcon, Paperclip, PenTool, Activity } from 'lucide-react';
+import { FileText, AlertCircle, MessageSquare, ClipboardCheck, Users, Upload, History as HistoryIcon, Paperclip, Activity } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import WorkpaperList from '@/components/audit/WorkpaperList';
 import { getAuditCode } from '@/lib/audit-utils';
@@ -23,7 +23,6 @@ import FindingDetailModal from '@/components/modals/FindingDetailModal';
 import CustomSelect from '@/components/ui/CustomSelect';
 import LoadingState from '@/components/ui/LoadingState';
 import ConfirmModal from '@/components/ConfirmModal';
-import TestSteps from '@/components/audit/TestSteps';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
 import { BackButton } from '@/components/ui/BackButton';
 import IndependenceQuickPanel from '@/components/audit/IndependenceQuickPanel';
@@ -81,7 +80,7 @@ const opinionOptions = [
 const RAPOR_ASAMALARI: string[] = [DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.TAMAMLANDI];
 
 const SEKMELER = [
-    'overview', 'planning', 'team', 'audit_program', 'field_work', 'attachments', 'findings', 'communications', 'report', 'history',
+    'overview', 'planning', 'team', 'audit_program', 'attachments', 'findings', 'communications', 'report', 'history',
 ] as const;
 
 function AuditDetailPageContent({ params }: { params: { id: string } }) {
@@ -128,6 +127,8 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
     const [akis, setAkis] = useState<DenetimAkisi | null>(null);
     /** Ekip ya da beyan değişince akış engelleri yeniden okunur */
     const [akisSurumu, setAkisSurumu] = useState(0);
+    /** Test adımından bulgu yazılınca program yeniden okunur */
+    const [programSurumu, setProgramSurumu] = useState(0);
     const [attachments, setAttachments] = useState<Attachment[]>([]);
     const [reportAttachments, setReportAttachments] = useState<Attachment[]>([]);
     const [auditLogs, setAuditLogs] = useState<IslemKaydi[]>([]);
@@ -535,7 +536,9 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
         ? 'Bu denetimin ekibinde değilsiniz'
         : 'Önce bağımsızlık beyanınızın onaylanması gerekir';
 
-    const SENSITIVE_TABS = new Set(['planning', 'audit_program', 'field_work', 'attachments', 'findings']);
+    const gorevliler = ekip.map(u => ({ value: u.userId, label: u.user.displayName || 'Kullanıcı', subtitle: u.user.title ?? undefined }));
+
+    const SENSITIVE_TABS = new Set(['planning', 'audit_program', 'attachments', 'findings']);
     const CONFIDENTIAL_TABS = new Set(['report', 'history']);
     const isActiveTabForbidden =
         (isSensitiveTabBlocked && SENSITIVE_TABS.has(activeTab)) ||
@@ -565,8 +568,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                         { id: 'overview', label: 'Genel Bakış', icon: Activity },
                         { id: 'planning', label: 'Planlama', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
                         { id: 'team', label: 'Ekip', icon: Users },
-                        { id: 'audit_program', label: 'Program', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
-                        { id: 'field_work', label: 'Saha', icon: PenTool, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
+                        { id: 'audit_program', label: 'Çalışma Programı', icon: ClipboardCheck, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
                         { id: 'attachments', label: 'Çalışma Kâğıtları', icon: Paperclip, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
                         { id: 'findings', label: 'Bulgular', icon: AlertCircle, disabled: isSensitiveTabBlocked, disabledTooltip: blockedReason },
                         { id: 'communications', label: 'İletişim', icon: MessageSquare },
@@ -598,9 +600,12 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                     {effectiveTab === 'audit_program' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                             <AuditProgramTab
-                                auditId={id}
-                                allStaff={allStaff}
-                                canEdit={!denetimKapali(auditData.status)}
+                                auditId={id} unitId={auditData.auditableUnitId || null} gorevliler={gorevliler} surum={programSurumu}
+                                onDegisti={() => loadData(false)}
+                                onBulguAc={denetimKapali(auditData.status) ? undefined : adim => {
+                                    setSelectedFinding({ auditTestId: adim.id, description: adim.conclusion, risk: adim.control?.risk.level });
+                                    setShowFindingModal(true);
+                                }}
                             />
                         </div>
                     )}
@@ -615,16 +620,6 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                             onEditFinding={handleEditFinding}
                             onViewFinding={handleViewFinding}
                         />
-                        </div>
-                    )}
-
-                    {effectiveTab === 'field_work' && (
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                            <TestSteps
-                                auditId={id as string}
-                                unitId={auditData.unitId || auditData.auditableUnitId || ''}
-                                onProgressUpdate={() => loadData(false)}
-                            />
                         </div>
                     )}
 
@@ -743,7 +738,7 @@ function AuditDetailPageContent({ params }: { params: { id: string } }) {
                 <CreateFindingModal
                     isOpen={showFindingModal}
                     onClose={() => { setShowFindingModal(false); setSelectedFinding(null); }}
-                    onSuccess={() => { loadData(); gecmisiYenile(); }}
+                    onSuccess={() => { loadData(false); gecmisiYenile(); setProgramSurumu(s => s + 1); }}
                     preSelectedAuditId={id}
                     editFindingId={selectedFinding?.id}
                     initialFinding={selectedFinding}

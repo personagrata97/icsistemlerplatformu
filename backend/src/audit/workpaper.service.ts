@@ -246,7 +246,7 @@ export class WorkpaperService {
                     type: 'info',
                     category: 'Çalışma Kağıdı',
                     module: 'audit',
-                    link: `/audit/audits/${wp.auditId}?tab=workpapers`,
+                    link: `/audit/audits/${wp.auditId}?tab=attachments`,
                 },
             });
         }
@@ -343,7 +343,7 @@ export class WorkpaperService {
                         type: 'info',
                         category: 'Çalışma Kağıdı',
                         module: 'audit',
-                        link: `/audit/audits/${wp.auditId}?tab=workpapers`,
+                        link: `/audit/audits/${wp.auditId}?tab=attachments`,
                     },
                 });
             }
@@ -384,7 +384,7 @@ export class WorkpaperService {
                         type: 'success',
                         category: 'Çalışma Kağıdı',
                         module: 'audit',
-                        link: `/audit/audits/${wp.auditId}?tab=workpapers`,
+                        link: `/audit/audits/${wp.auditId}?tab=attachments`,
                     },
                 });
             }
@@ -456,7 +456,7 @@ export class WorkpaperService {
                     type: 'warning',
                     category: 'Çalışma Kağıdı Revizyonu',
                     module: 'audit',
-                    link: `/audit/audits/${wp.auditId}?tab=workpapers`,
+                    link: `/audit/audits/${wp.auditId}?tab=attachments`,
                 },
             });
         }

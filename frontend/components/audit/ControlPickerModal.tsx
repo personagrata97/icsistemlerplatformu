@@ -5,7 +5,9 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import CodeBadge from '@/components/ui/CodeBadge';
 import DataTable from '@/components/ui/DataTable';
 import Button from '@/components/ui/Button';
+import { useToast } from '@/components/Toast';
 import { auditApi } from '@/lib/audit-api';
+import { getUserErrorMessage } from '@/lib/error-utils';
 import { Shield, Plus } from 'lucide-react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -14,14 +16,20 @@ interface ControlPickerModalProps {
     isOpen: boolean;
     onClose: () => void;
     onAddControls: (selectedControls: any[]) => void;
+    /** Verilirse yalnızca bu birimin kontrolleri listelenir */
+    unitId?: string;
+    /** Zaten eklenmiş kontroller listelenmez */
+    haricIds?: string[];
+    altBaslik?: string;
 }
 
-export default function ControlPickerModal({ isOpen, onClose, onAddControls }: ControlPickerModalProps) {
+export default function ControlPickerModal({ isOpen, onClose, onAddControls, unitId, haricIds, altBaslik }: ControlPickerModalProps) {
     const [controls, setControls] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
     const [searchTerm, setSearchTerm] = useState('');
     const router = useRouter();
+    const { showToast } = useToast();
 
     useEffect(() => {
         if (isOpen) {
@@ -34,10 +42,10 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls }: C
     const loadControls = async () => {
         setLoading(true);
         try {
-            const data = await auditApi.getAllControls();
-            setControls(Array.isArray(data) ? data : []);
+            const data = await auditApi.getAllControls({ unitId });
+            setControls((Array.isArray(data) ? data : []).filter(k => !haricIds?.includes(k.id)));
         } catch (error) {
-            console.error('Kontrol kütüphanesi yüklenemedi:', error);
+            showToast(getUserErrorMessage(error, 'Kontroller okunamadı.'), 'error');
             setControls([]);
         } finally {
             setLoading(false);
@@ -50,11 +58,15 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls }: C
         onClose();
     };
 
+    const aranan = searchTerm.trim().toLocaleLowerCase('tr-TR');
+    const gorunen = controls.filter(k => [k.code, k.name, k.risk?.name, k.risk?.process?.name].some(x => String(x ?? '').toLocaleLowerCase('tr-TR').includes(aranan)));
+
     return (
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Kontrol Kütüphanesinden Ekle"
+            title="Kontrol Ekle"
+            altBaslik={altBaslik}
             size="2xl"
             footer={
                 <ModalFooter
@@ -70,17 +82,11 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls }: C
                 />
             }
         >
-            <div className="p-4 space-y-4">
-                <div className="flex items-center justify-between bg-white p-3 rounded-lg border border-gray-200">
-                    <SearchInput 
-                        value={searchTerm} 
-                        onChange={e => setSearchTerm(e.target.value)} 
-                        placeholder="Kütüphanede kontrol ara (isim, kod, kategori)..." 
-                    />
-                </div>
+            <div className="space-y-4">
+                <SearchInput value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Kod, kontrol, süreç ya da risk ara" />
                 
                 <DataTable
-                    data={controls}
+                    data={gorunen}
                     loading={loading}
                     rowKey="id"
                     selectable={true}
@@ -89,18 +95,18 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls }: C
                     searchTerm={searchTerm}
                     onClearFilters={() => setSearchTerm('')}
                     paginated={true}
-                    itemsPerPage={5}
+                    itemsPerPage={10}
                     columns={[
                         { key: 'code', header: 'Kod', sortable: true, render: (row: any) => <CodeBadge code={row.code || '-'} size="sm" /> },
-                        { key: 'name', header: 'Kontrol Adı', sortable: true, render: (row: any) => <span className="font-medium text-gray-800">{row.name}</span> },
-                        { key: 'category', header: 'Kategori', sortable: true },
-                        { key: 'type', header: 'Tip', sortable: true },
-                        { key: 'frequency', header: 'Sıklık', sortable: true },
-                        { key: 'automation', header: 'Otomasyon', sortable: true, align: 'center', render: (row: any) => <StatusBadge type="status" value={row.automation || 'Manuel'} size="sm" /> }
+                        { key: 'name', header: 'Kontrol', sortable: true, grow: true, align: 'left', render: (row: any) => <span className="font-medium text-gray-800">{row.name}</span> },
+                        { key: 'process', header: 'Süreç', render: (row: any) => row.risk?.process?.name ?? '-' },
+                        { key: 'risk', header: 'Risk', type: 'risk', render: (row: any) => (row.risk?.level ? <StatusBadge type="risk" value={row.risk.level} size="sm" /> : '-') },
+                        { key: 'type', header: 'Tür', sortable: true },
+                        { key: 'frequency', header: 'Sıklık', sortable: true }
                     ]}
                     emptyIcon={Shield}
-                    emptyTitle="Kütüphane Boş"
-                    emptyDescription="Merkezi kontrol kütüphanesinde henüz kontrol tanımlanmamış."
+                    emptyTitle="Eklenecek kontrol yok"
+                    emptyDescription={unitId ? 'Denetlenen birimin risk ve kontrol matrisinde eklenmemiş kontrol bulunmuyor.' : 'Henüz kontrol tanımlanmadı.'}
                     className="border border-gray-200 rounded-lg shadow-sm"
                 />
             </div>

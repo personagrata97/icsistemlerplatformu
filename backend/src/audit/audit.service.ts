@@ -26,9 +26,7 @@ import * as path from 'path';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
 import { isGunuSayisi } from '../common/is-gunu';
 import { DENETIM, DENETIM_ETKIN, denetimKapali } from './denetim-durumu';
-
-const programHazirlayanlari = (p: { createdById: string | null; submittedById: string | null; sorumluId: string | null }) =>
-    [p.createdById, p.submittedById, p.sorumluId];
+import { ADIM, PROGRAM } from './program/program-akisi';
 
 /** Denetim listesinin sıralanabildiği alanlar */
 const DENETIM_SIRALAMA = ['auditCode', 'title', 'type', 'status', 'plannedStartDate', 'plannedEndDate', 'department', 'riskLevel', 'created_at'];
@@ -583,13 +581,10 @@ export class AuditService {
                             controls: {
                                 include: {
                                     tests: {
-                                        orderBy: { testDate: 'desc' },
+                                        where: { status: ADIM.ONAYLANDI },
+                                        orderBy: { reviewedAt: 'desc' },
                                         take: 1,
-                                        include: {
-                                            audit: {
-                                                select: { auditCode: true, title: true }
-                                            }
-                                        }
+                                        select: { testResult: true, testDate: true, program: { select: { audit: { select: { auditCode: true, title: true } } } } }
                                     }
                                 }
                             }
@@ -1024,7 +1019,7 @@ export class AuditService {
                         select: { id: true, title: true, version: true, auditId: true, audit: { select: { auditCode: true, title: true } } },
                     }),
                     this.prisma.auditProgram.findMany({
-                        where: { onayDurumu: 'Revizyon Gerekli', sorumluId: currentUserId },
+                        where: { onayDurumu: PROGRAM.REVIZYON, audit: { isDeleted: false }, OR: [{ sorumluId: currentUserId }, { createdById: currentUserId }] },
                         take: 8,
                         orderBy: { updatedAt: 'desc' },
                         select: { id: true, baslik: true, revisionNote: true, auditId: true, audit: { select: { auditCode: true, title: true } } },
@@ -1065,8 +1060,8 @@ export class AuditService {
                     isSup
                         ? this.prisma.auditProgram.findMany({
                               where: {
-                                  onayDurumu: 'Kontrol Bekliyor',
-                                  ...(isMgr ? {} : { audit: { supervisorId: currentUserId } }),
+                                  onayDurumu: PROGRAM.KONTROLDE,
+                                  audit: { isDeleted: false, ...(isMgr ? {} : { supervisorId: currentUserId }) },
                               },
                               take: 8,
                               orderBy: { updatedAt: 'desc' },
@@ -1075,7 +1070,7 @@ export class AuditService {
                         : Promise.resolve([]),
                     isMgr
                         ? this.prisma.auditProgram.findMany({
-                              where: { onayDurumu: 'Müdür Onayında' },
+                              where: { onayDurumu: PROGRAM.MUDURDE, audit: { isDeleted: false } },
                               take: 8,
                               orderBy: { updatedAt: 'desc' },
                               select: { id: true, baslik: true, onayDurumu: true, auditId: true, audit: { select: { auditCode: true, title: true } } },
@@ -1225,8 +1220,10 @@ export class AuditService {
     }
 
     // Control
-    async getAllControls() {
+    async getAllControls(unitId?: string) {
         return this.prisma.control.findMany({
+            where: unitId ? { risk: { process: { unitId } } } : undefined,
+            orderBy: { code: 'asc' },
             include: { risk: { include: { process: { include: { unit: true } } } } }
         });
     }
@@ -1242,49 +1239,6 @@ export class AuditService {
     }
     async deleteControl(id: string) {
         return this.prisma.control.delete({ where: { id } });
-    }
-
-    // AuditTest
-    async getAuditTests(auditId: string) {
-        return this.prisma.auditTest.findMany({
-            where: { auditId },
-            include: { control: true } // Include control details
-        });
-    }
-    async createAuditTest(data: any) {
-        const adim = await this.prisma.auditTest.create({ data });
-        await this.denetimAkisi.ilerlemeyiGuncelle(adim.auditId);
-        return adim;
-    }
-    async updateAuditTest(id: string, data: any) {
-        const adim = await this.prisma.auditTest.update({ where: { id }, data });
-        await this.denetimAkisi.ilerlemeyiGuncelle(adim.auditId);
-        return adim;
-    }
-    async deleteAuditTest(id: string, user: any) {
-        const test = await this.prisma.auditTest.findUnique({ where: { id } });
-        if (!test) throw new Error('Test bulunamadı');
-
-        // Soft Delete
-        await this.prisma.auditTest.update({
-            where: { id },
-            data: {
-                isDeleted: true,
-                deletedAt: new Date(),
-                deletedById: user.id,
-                status: 'Silindi'
-            }
-        });
-        await this.denetimAkisi.ilerlemeyiGuncelle(test.auditId);
-
-        return this.auditLogService.createLog({ 
-            user: user.displayName || user.username,
-            action: 'Test Adımı Silindi',
-            details: `Test adımı "${test.title || test.procedure?.substring(0, 50)}" silindi.`,
-            targetType: 'AuditTest',
-            targetId: id,
-            changeData: test
-        });
     }
 
     async deleteWorkpaper(id: string, user: any) {
@@ -1314,303 +1268,6 @@ export class AuditService {
     // ==========================================
     // HELPER METHODS (Logs & Counters)
     // ==========================================
-
-    // ==================== DENETİM PROGRAMI METOTLARI ====================
-
-    async createProgram(auditId: string, data: { baslik: string, aciklama?: string, sorumluId?: string, planlananGun?: number, sira?: number }, currentUser: any) {
-        const audit = await this.prisma.audit.findUnique({
-            where: { id: auditId, isDeleted: false }
-        });
-        if (!audit) throw new NotFoundException('Denetim bulunamadı.');
-
-        const maxSira = await this.prisma.auditProgram.aggregate({
-            where: { auditId },
-            _max: { sira: true }
-        });
-        const sira = data.sira || ((maxSira._max.sira || 0) + 1);
-
-        const program = await this.prisma.auditProgram.create({
-            data: {
-                auditId,
-                baslik: data.baslik,
-                aciklama: data.aciklama || null,
-                sorumluId: data.sorumluId || null,
-                planlananGun: data.planlananGun || 0,
-                sira,
-                createdById: currentUser.id,
-                durum: 'Planlandı'
-            },
-            include: {
-                sorumlu: { select: { id: true, displayName: true, title: true } },
-                steps: true
-            }
-        });
-
-        return program;
-    }
-
-    async addProgramStep(programId: string, data: { testAdimi: string, yontem?: string, beklenenKanit?: string, sorumluId?: string, sira?: number }, currentUser: any) {
-        const program = await this.prisma.auditProgram.findUnique({
-            where: { id: programId }
-        });
-        if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
-
-        const maxSira = await this.prisma.auditProgramStep.aggregate({
-            where: { programId },
-            _max: { sira: true }
-        });
-        const sira = data.sira || ((maxSira._max.sira || 0) + 1);
-
-        const step = await this.prisma.auditProgramStep.create({
-            data: {
-                programId,
-                testAdimi: data.testAdimi,
-                yontem: data.yontem || null,
-                beklenenKanit: data.beklenenKanit || null,
-                sorumluId: data.sorumluId || null,
-                sira,
-                durum: 'Planlandı'
-            },
-            include: {
-                sorumlu: { select: { id: true, displayName: true, title: true } }
-            }
-        });
-
-        return step;
-    }
-
-    async updateStepResult(stepId: string, data: { durum?: string, sonuc?: string, notlar?: string, sorumluId?: string }, currentUser: any) {
-        const step = await this.prisma.auditProgramStep.findUnique({
-            where: { id: stepId },
-            include: { program: true }
-        });
-        if (!step) throw new NotFoundException('Program testi adımı bulunamadı.');
-
-        const updated = await this.prisma.auditProgramStep.update({
-            where: { id: stepId },
-            data: {
-                ...(data.durum ? { durum: data.durum } : {}),
-                ...(data.sonuc !== undefined ? { sonuc: data.sonuc } : {}),
-                ...(data.notlar !== undefined ? { notlar: data.notlar } : {}),
-                ...(data.sorumluId !== undefined ? { sorumluId: data.sorumluId } : {})
-            },
-            include: {
-                sorumlu: { select: { id: true, displayName: true, title: true } }
-            }
-        });
-
-        if (data.durum === 'Tamamlandı') {
-            const steps = await this.prisma.auditProgramStep.findMany({
-                where: { programId: step.programId }
-            });
-            const allDone = steps.every(s => s.durum === 'Tamamlandı');
-            if (allDone) {
-                await this.prisma.auditProgram.update({
-                    where: { id: step.programId },
-                    data: { durum: 'Tamamlandı' }
-                });
-            } else {
-                await this.prisma.auditProgram.update({
-                    where: { id: step.programId },
-                    data: { durum: 'Devam Ediyor' }
-                });
-            }
-        }
-
-        return updated;
-    }
-
-    async getAuditProgram(auditId: string) {
-        const programs = await this.prisma.auditProgram.findMany({
-            where: { auditId },
-            include: {
-                sorumlu: { select: { id: true, displayName: true, title: true, photoUrl: true } },
-                kontrolEden: { select: { id: true, displayName: true, title: true } },
-                onaylayan: { select: { id: true, displayName: true, title: true } },
-                steps: {
-                    include: {
-                        sorumlu: { select: { id: true, displayName: true, title: true, photoUrl: true } }
-                    },
-                    orderBy: { sira: 'asc' }
-                }
-            },
-            orderBy: { sira: 'asc' }
-        });
-
-        return programs;
-    }
-
-    async submitProgramForControl(programId: string, user: any) {
-        const program = await this.prisma.auditProgram.findUnique({
-            where: { id: programId },
-            include: { audit: true },
-        });
-        if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
-        if (!['Taslak', 'Revizyon Gerekli'].includes(program.onayDurumu)) {
-            throw new BadRequestException(`Yalnızca "Taslak" veya "Revizyon Gerekli" programlar kontrole sunulabilir. Mevcut durum: ${program.onayDurumu}`);
-        }
-
-        const [ekipGozetimi, onaylayanlar] = await Promise.all([
-            this.prisma.auditTeamMember.findMany({ where: { auditId: program.auditId, aktif: true, rol: 'GOZETIM' }, select: { userId: true } }),
-            this.prisma.user.findMany({ where: etkinYetkili('AUDIT:PROGRAM_APPROVE'), select: { id: true } }),
-        ]);
-        const hazirlayanlar = [...programHazirlayanlari(program), user.id];
-        const gozetimSorumlulari = [program.audit?.supervisorId, ...ekipGozetimi.map(e => e.userId)].filter((x): x is string => Boolean(x));
-        const mudurler = onaylayanlar.map(o => o.id);
-        if (!mudurler.some(id => !ayniKisiMi(hazirlayanlar, id))) {
-            throw new ForbiddenException('Bu program için onay verebilecek başka yetkili bulunmuyor.');
-        }
-        // Gözetim sorumlusu yoksa ya da programı kendisi hazırladıysa program doğrudan müdür onayına gider.
-        const kontrolVar = gozetimGerekli({ gozetimSorumlulari, hazirlayanlar, onaylayanlar: mudurler });
-        const updated = await this.programDurumuYaz(programId, program.onayDurumu, {
-            onayDurumu: kontrolVar ? 'Kontrol Bekliyor' : 'Müdür Onayında', submittedById: user.id, revisionNote: null,
-            kontrolEdenId: null, kontrolTarihi: null, onaylayanId: null, onayTarihi: null,
-        });
-
-        await this.auditLogService.createLog({
-            user: user.displayName || user.username,
-            action: 'Çalışma Programı Kontrole Sunuldu',
-            details: `"${program.baslik}" programı ${kontrolVar ? 'gözetim kontrolüne' : 'müdür onayına'} gönderildi.`,
-            targetType: 'AuditProgram',
-            targetId: programId,
-        });
-
-        await this.notifyUsersInApp((kontrolVar ? gozetimSorumlulari : mudurler).filter(id => !ayniKisiMi(hazirlayanlar, id)), {
-            title: kontrolVar ? 'Kontrol Bekleyen Çalışma Programı' : 'Müdür Onayı Bekleyen Çalışma Programı',
-            description: `${program.audit.auditCode || program.audit.title}: "${program.baslik}" ${kontrolVar ? 'kontrolünüzü' : 'onayınızı'} bekliyor.`,
-            type: 'info',
-            category: 'Çalışma Programı',
-            link: `/audit/audits/${program.auditId}?tab=program`,
-        });
-        return updated;
-    }
-
-    private async programDurumuYaz(id: string, mevcut: string, data: Prisma.AuditProgramUncheckedUpdateManyInput) {
-        const { count } = await this.prisma.auditProgram.updateMany({ where: { id, onayDurumu: mevcut }, data });
-        if (count === 0) throw new ConflictException('Çalışma programı bu sırada güncellendi. Sayfayı yenileyip tekrar deneyin.');
-        return this.prisma.auditProgram.findUniqueOrThrow({ where: { id } });
-    }
-
-    async supervisorApproveProgram(programId: string, user: any, note?: string) {
-        const program = await this.prisma.auditProgram.findUnique({
-            where: { id: programId },
-            include: { audit: true },
-        });
-        if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
-        if (program.onayDurumu !== 'Kontrol Bekliyor') {
-            throw new BadRequestException(`Program "Kontrol Bekliyor" aşamasında değil. Mevcut durum: ${program.onayDurumu}`);
-        }
-        if (!yetkiliMi(user, 'AUDIT:PROGRAM_SUPERVISE') && program.audit?.supervisorId !== user.id) {
-            throw new ForbiddenException('Çalışma programını yalnızca gözetim sorumlusu ya da müdür kontrol edebilir.');
-        }
-        const hazirlayanlar = programHazirlayanlari(program);
-        farkliKisiOlmali(hazirlayanlar, user.id, 'Kendi hazırladığınız çalışma programını kontrol edemezsiniz.');
-        const sonrakiOnaylayan = await this.prisma.user.count({
-            where: { AND: [etkinYetkili('AUDIT:PROGRAM_APPROVE'), { id: { notIn: [...hazirlayanlar, user.id].filter((x): x is string => Boolean(x)) } }] },
-        });
-        if (!sonrakiOnaylayan) throw new ForbiddenException('Müdür onayını verebilecek başka yetkili yok. Kontrolü başka bir gözetim yetkilisi yapsın.');
-
-        const updated = await this.programDurumuYaz(programId, program.onayDurumu, {
-            onayDurumu: 'Müdür Onayında', kontrolEdenId: user.id, kontrolTarihi: new Date(), revisionNote: note || null,
-        });
-
-        await this.auditLogService.createLog({
-            user: user.displayName || user.username,
-            action: 'Çalışma Programı Kontrol Edildi',
-            details: `"${program.baslik}" programı ${user.displayName || user.username} tarafından kontrol edildi, müdür onayına gönderildi.`,
-            targetType: 'AuditProgram',
-            targetId: programId,
-        });
-
-        const managers = await this.prisma.user.findMany({
-            where: etkinYetkili('AUDIT:PROGRAM_APPROVE'),
-            select: { id: true },
-        });
-        await this.notifyUsersInApp(managers.map(m => m.id), {
-            title: 'Müdür Onayı Bekleyen Çalışma Programı',
-            description: `"${program.audit.auditCode || program.audit.title}" → "${program.baslik}" nihai onayınızı bekliyor.`,
-            type: 'info',
-            category: 'Çalışma Programı',
-            link: `/audit/audits/${program.auditId}?tab=program`,
-        });
-
-        return updated;
-    }
-
-    async managerApproveProgram(programId: string, user: any, note?: string) {
-        const program = await this.prisma.auditProgram.findUnique({
-            where: { id: programId },
-            include: { audit: true },
-        });
-        if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
-        if (program.onayDurumu !== 'Müdür Onayında') {
-            throw new BadRequestException(`Program müdür onayı aşamasında değil. Mevcut durum: ${program.onayDurumu}`);
-        }
-        farkliKisiOlmali([...programHazirlayanlari(program), program.kontrolEdenId], user.id, 'Hazırladığınız veya kontrol ettiğiniz çalışma programını onaylayamazsınız.');
-        const updated = await this.programDurumuYaz(programId, program.onayDurumu, {
-            onayDurumu: 'Onaylandı', onaylayanId: user.id, onayTarihi: new Date(), revisionNote: note || null,
-        });
-
-        await this.auditLogService.createLog({
-            user: user.displayName || user.username,
-            action: 'Çalışma Programı Onaylandı',
-            details: `"${program.baslik}" programı Müdür tarafından onaylandı.`,
-            targetType: 'AuditProgram',
-            targetId: programId,
-        });
-
-        const teamIds = await this.getAuditTeamUserIds(program.auditId);
-        if (program.sorumluId) teamIds.push(program.sorumluId);
-        await this.notifyUsersInApp(teamIds, {
-            title: 'Çalışma Programı Onaylandı',
-            description: `"${program.baslik}" çalışma programı onaylandı. Saha çalışmasına geçebilirsiniz.`,
-            type: 'success',
-            category: 'Çalışma Programı',
-            link: `/audit/audits/${program.auditId}?tab=program`,
-        });
-
-        return updated;
-    }
-
-    async returnProgramForRevision(programId: string, user: any, note: string) {
-        if (!note || !note.trim()) {
-            throw new BadRequestException('Çalışma programı revizyon talebinde açıklama/gerekçe yazılması zorunludur.');
-        }
-        const program = await this.prisma.auditProgram.findUnique({
-            where: { id: programId },
-            include: { audit: true },
-        });
-        if (!program) throw new NotFoundException('Denetim programı bulunamadı.');
-        if (!yetkiliMi(user, 'AUDIT:PROGRAM_SUPERVISE', 'AUDIT:PROGRAM_APPROVE') && program.audit?.supervisorId !== user.id) {
-            throw new ForbiddenException('Programı revizyona iade etme yetkiniz yok.');
-        }
-        if (!['Kontrol Bekliyor', 'Müdür Onayında', 'Onaylandı'].includes(program.onayDurumu)) {
-            throw new BadRequestException(`"${program.onayDurumu}" durumundaki program için revizyon istenemez.`);
-        }
-        farkliKisiOlmali(programHazirlayanlari(program), user.id, 'Kendi hazırladığınız çalışma programı için revizyon isteyemezsiniz.');
-
-        const updated = await this.programDurumuYaz(programId, program.onayDurumu, { onayDurumu: 'Revizyon Gerekli', revisionNote: note.trim() });
-
-        await this.auditLogService.createLog({
-            user: user.displayName || user.username,
-            action: 'Çalışma Programı Revizyona İade Edildi',
-            details: `"${program.baslik}" iade edildi. Gerekçe: ${note.trim()}`,
-            targetType: 'AuditProgram',
-            targetId: programId,
-        });
-
-        const teamIds = await this.getAuditTeamUserIds(program.auditId);
-        if (program.sorumluId) teamIds.push(program.sorumluId);
-        await this.notifyUsersInApp(teamIds, {
-            title: 'Çalışma Programı İçin Revizyon İstendi',
-            description: `"${program.baslik}" (${user.displayName || user.username}): ${note.trim()}`,
-            type: 'warning',
-            category: 'Çalışma Programı Revizyonu',
-            link: `/audit/audits/${program.auditId}?tab=program`,
-        });
-
-        return updated;
-    }
 
     /**
      * IIA 2024 Global Internal Audit Standards (Standard 9.5 — Coordination and Reliance):

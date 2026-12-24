@@ -358,30 +358,6 @@ export interface Control {
     type?: string;
 }
 
-export interface AuditTest {
-    id: string;
-    auditId: string;
-    controlId: string;
-    title?: string;
-    procedure?: string;
-    sampleSize?: number;
-    designEffectiveness?: string;
-    operatingEffectiveness?: string;
-    testResult?: string;
-    testedBy?: string;
-    testDate?: string;
-    notes?: string;
-    evidence?: string;
-    status?: string;
-    reviewerId?: string;
-    reviewedAt?: string;
-    supervisorId?: string;
-    supervisorApprovedAt?: string;
-}
-
-
-
-
 export interface StaffExperience {
     id: string;
     company: string;
@@ -1099,67 +1075,6 @@ export const auditApi = {
         return handleResponse(res);
     },
 
-    // Audit Program Management
-    getAuditProgram: async (auditId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/program`);
-        return handleResponse(res);
-    },
-
-    createAuditProgram: async (auditId: string, data: { baslik: string, aciklama?: string, sorumluId?: string, planlananGun?: number }) => {
-        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/program`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    addAuditProgramStep: async (programId: string, data: { testAdimi: string, yontem?: string, beklenenKanit?: string, sorumluId?: string }) => {
-        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/step`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    updateAuditProgramStep: async (stepId: string, data: { durum?: string, sonuc?: string, notlar?: string, sorumluId?: string }) => {
-        const res = await istek(`${API_BASE_URL}/audit/program-step/${stepId}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-
-    submitProgramForControl: async (programId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/submit-control`, {
-            method: 'POST',
-        });
-        return handleResponse(res);
-    },
-
-    supervisorApproveProgram: async (programId: string, note?: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/supervisor-approve`, {
-            method: 'POST',
-            body: JSON.stringify({ note }),
-        });
-        return handleResponse(res);
-    },
-
-    managerApproveProgram: async (programId: string, note?: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/manager-approve`, {
-            method: 'POST',
-            body: JSON.stringify({ note }),
-        });
-        return handleResponse(res);
-    },
-
-    returnProgramForRevision: async (programId: string, note: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/program/${programId}/return-revision`, {
-            method: 'POST',
-            body: JSON.stringify({ note }),
-        });
-        return handleResponse(res);
-    },
-
     // Quality File Review API
     getQualityChecklists: async () => {
         const res = await istek(`${API_BASE_URL}/audit/quality/checklist-templates`);
@@ -1453,46 +1368,6 @@ export const auditApi = {
     deleteControl: async (id: string) => {
         const res = await istek(`${API_BASE_URL}/audit/controls/${id}`, {
             method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    // Audit Tests
-    getAuditTests: async (auditId: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/audits/${auditId}/tests`);
-        return handleResponse(res);
-    },
-    createAuditTest: async (data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/tests`, {
-            method: 'POST',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    updateAuditTest: async (id: string, data: any) => {
-        const res = await istek(`${API_BASE_URL}/audit/tests/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(data)
-        });
-        return handleResponse(res);
-    },
-    deleteAuditTest: async (id: string) => {
-        const res = await istek(`${API_BASE_URL}/audit/tests/${id}`, {
-            method: 'DELETE',
-        });
-        return handleResponse(res);
-    },
-
-    // Review Notes
-    createReviewNote: async (data: any) => {
-        const payload = {
-            targetId: data.targetId || data.testId || data.findingId || data.workpaperId,
-            type: data.type,
-            text: data.text,
-        };
-        const res = await istek(`${API_BASE_URL}/audit/notes`, {
-            method: 'POST',
-            body: JSON.stringify(payload)
         });
         return handleResponse(res);
     },
@@ -2140,6 +2015,11 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
+    deleteEvidence: async (id: string) => {
+        const res = await istek(`${API_BASE_URL}/audit/evidence/${id}`, { method: 'DELETE' });
+        return handleResponse(res);
+    },
+
     getEvidenceChain: async (bulguId: string) => {
         const res = await istek(`${API_BASE_URL}/audit/evidence/chain/${bulguId}`);
         return handleResponse(res);

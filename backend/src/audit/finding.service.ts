@@ -19,6 +19,8 @@ import { gorulebilirBulgu, gorulebilirDenetim } from './audit-access.util';
 import { aksiyonPlaniYaz, bitmemis } from './finding-action';
 import { birimeAcikMi } from './finding-visibility';
 import { BULGU, icerikDuzenlenebilir } from './finding-workflow';
+import { yuklenenDosyaAdi } from '../common/yuklenen-dosya';
+import { EvidenceService } from './evidence.service';
 import { FindingWorkflowService } from './finding-workflow.service';
 import { BulguKanitiDto, SureUzatmaTalebiDto } from './dto/finding.dto';
 import { denetimKapali } from './denetim-durumu';
@@ -57,6 +59,7 @@ export class FindingService {
         private emailService: EmailService,
         private pdfReportService: PdfReportService,
         private workflow: FindingWorkflowService,
+        private kanitServisi: EvidenceService,
     ) { }
 
     async getAllFindings(user: any, options?: PaginationParams & { search?: string; status?: string; risk?: string }) {
@@ -86,7 +89,7 @@ export class FindingService {
             skip,
             include: {
                 audit: { include: { AuditableUnit: true } },
-                auditTest: true,
+                auditTest: { select: { id: true, title: true } },
                 findingObjections: true,
                 extensionRequests: true,
                 assignedUser: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } },
@@ -114,7 +117,7 @@ export class FindingService {
             where: { id, isDeleted: false },
             include: {
                 audit: { include: { AuditableUnit: true } },
-                auditTest: true,
+                auditTest: { select: { id: true, title: true } },
                 findingActions: { orderBy: { created_at: 'asc' } },
                 findingObjections: { orderBy: { created_at: 'desc' } },
                 extensionRequests: true,
@@ -216,6 +219,11 @@ export class FindingService {
                 }
             }
 
+            const adim = data.auditTestId ? await this.prisma.auditTest.findFirst({
+                where: { id: data.auditTestId, program: { auditId: data.auditId } }, select: { control: { select: { id: true, riskId: true, risk: { select: { processId: true } } } } },
+            }) : null;
+            if (data.auditTestId && !adim) throw new BadRequestException('Seçilen test adımı bu denetime ait değil.');
+
             const findingData: any = {
                 auditId: data.auditId,
                 title: data.title,
@@ -239,9 +247,9 @@ export class FindingService {
                 actionPlan: data.actionPlan || null,
                 auditTestId: data.auditTestId || null,
                 workpaperId: data.workpaperId || data.workingPaperRef || null,
-                processId: data.processId || null,
-                riskId: data.riskId || null,
-                controlId: data.controlId || null,
+                processId: data.processId || adim?.control?.risk.processId || null,
+                riskId: data.riskId || adim?.control?.riskId || null,
+                controlId: data.controlId || adim?.control?.id || null,
                 reviewerId: data.reviewerId || null,
                 isRecurring: autoRecurring,
                 recurringFindingId: autoRecurringFindingId,
@@ -326,35 +334,16 @@ export class FindingService {
 
     /** Bulgu kanıtı: dosya sunucuya, kaydı ortak kanıt tablosuna yazılır. */
     async uploadEvidence(findingId: string, file: any, bilgi: BulguKanitiDto, user: any) {
-        if (!file) throw new BadRequestException('Dosya yüklenmedi.');
         const bulgu = await this.gorulebilirOlmali(findingId, user);
-        const ad = path.basename(Buffer.from(file.originalname || 'belge', 'latin1').toString('utf8')).replace(/[\\/:*?"<>|]/g, '_');
-        const saklanan = `${findingId}_${Date.now()}_${ad}`;
-        const klasor = path.join(process.cwd(), 'uploads', 'evidence');
-        const yol = path.join(klasor, saklanan);
-        await fs.promises.mkdir(klasor, { recursive: true });
-        await fs.promises.writeFile(yol, file.buffer);
-        try {
-            const kanit = await this.prisma.evidence.create({
-                data: {
-                    kaynakTuru: 'BULGU', kaynakId: findingId, dosyaId: saklanan, ad: bilgi.ad?.trim() || ad, aciklama: bilgi.aciklama?.trim() || null,
-                    kanitTuru: bilgi.kanitTuru || 'Belge', eldeEdilmeYontemi: bilgi.eldeEdilmeYontemi?.trim() || null,
-                    kaynagi: bilgi.kaynagi?.trim() || null, yukleyenId: user.id,
-                },
-            });
-            // Gizli bulgunun belgesi danışma belleğine alınmaz; oradaki içerik bütün müfettişlere açıktır.
-            if (!bulgu.isConfidential && /\.(pdf|docx|txt)$/i.test(ad)) {
-                this.pharosService.processDocument(file.buffer, ad, file.mimetype)
-                    .catch(e => this.logger.warn(`Kanıt belgesi belleğe alınamadı: ${e.message}`));
-            }
-            await this.auditLogService.createLog({
-                action: 'Kanıt eklendi', details: `"${kanit.ad}" kanıtı eklendi.`, targetType: 'Finding', targetId: findingId,
-            });
-            return kanit;
-        } catch (hata) {
-            await fs.promises.unlink(yol).catch(() => undefined);
-            throw hata;
+        const kanit = await this.kanitServisi.ekle('BULGU', findingId, file, bilgi, user);
+        const ad = yuklenenDosyaAdi(file);
+        // Gizli bulgunun belgesi danışma belleğine alınmaz; oradaki içerik bütün müfettişlere açıktır.
+        if (!bulgu.isConfidential && /\.(pdf|docx|txt)$/i.test(ad)) {
+            this.pharosService.processDocument(file.buffer, ad, file.mimetype)
+                .catch(e => this.logger.warn(`Kanıt belgesi belleğe alınamadı: ${e.message}`));
         }
+        await this.auditLogService.createLog({ action: 'Kanıt eklendi', details: `"${kanit.ad}" kanıtı eklendi.`, targetType: 'Finding', targetId: findingId });
+        return kanit;
     }
 
     private async gorulebilirOlmali(id: string, user: any) {
@@ -679,37 +668,6 @@ export class FindingService {
     }
 
     // ==================== REVIEW NOTES ====================
-
-    async addReviewNote(targetId: string, type: 'BULGU' | 'TEST' | 'CALISMA_KAGIDI', text: string, user: any) {
-        const noteData: any = {
-            text,
-            authorId: user.id,
-            authorName: user.displayName || user.username,
-            type
-        };
-
-        if (type === 'BULGU') noteData.findingId = targetId;
-        else if (type === 'TEST') noteData.testId = targetId;
-        else if (type === 'CALISMA_KAGIDI') noteData.workpaperId = targetId;
-
-        return this.prisma.reviewNote.create({
-            data: noteData,
-            include: { author: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } }
-        });
-    }
-
-    async getReviewNotes(targetId: string, type: 'BULGU' | 'TEST' | 'CALISMA_KAGIDI') {
-        const where: any = { type };
-        if (type === 'BULGU') where.findingId = targetId;
-        else if (type === 'TEST') where.testId = targetId;
-        else if (type === 'CALISMA_KAGIDI') where.workpaperId = targetId;
-
-        return this.prisma.reviewNote.findMany({
-            where,
-            include: { author: { select: { id: true, displayName: true, title: true, department: true, photoUrl: true } } },
-            orderBy: { created_at: 'desc' }
-        });
-    }
 
     // ==================== FAST-TRACK COMPLIANCE UPGRADES ====================
 
