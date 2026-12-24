@@ -112,10 +112,10 @@ function SanctionHistoryPageContent() {
                         sortable: true,
                         render: (item: any) => (
                             <div className="flex items-center gap-3">
-                                <div className="p-2 bg-gray-100 text-gray-700 rounded-lg shrink-0">
+                                <div className="p-2 bg-slate-100 text-slate-700 rounded-lg shrink-0">
                                     <Activity size={18} />
                                 </div>
-                                <span className="font-bold text-gray-900">{item.tetikleyici}</span>
+                                <span className="font-bold text-slate-900">{item.tetikleyici}</span>
                             </div>
                         )
                     },
@@ -125,7 +125,7 @@ function SanctionHistoryPageContent() {
                         width: '140px',
                         align: 'right',
                         render: (item: any) => (
-                            <span className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 px-2.5 py-1 rounded">
+                            <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded">
                                 {item.taranan?.toLocaleString('tr-TR')}
                             </span>
                         )
@@ -144,8 +144,8 @@ function SanctionHistoryPageContent() {
                         header: 'Zaman Damgası',
                         width: '160px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
-                                <Clock size={13} className="text-gray-400" />
+                            <div className="flex items-center gap-1.5 text-xs text-slate-600 tabular-nums">
+                                <Clock size={13} className="text-slate-400" />
                                 <span>{item.baslangic}</span>
                             </div>
                         )
@@ -155,7 +155,7 @@ function SanctionHistoryPageContent() {
                         header: 'İşlem Süresi',
                         width: '110px',
                         render: (item: any) => (
-                            <span className="tabular-nums text-xs text-gray-500">{item.sure}</span>
+                            <span className="tabular-nums text-xs text-slate-500">{item.sure}</span>
                         )
                     },
                     {
@@ -163,8 +163,8 @@ function SanctionHistoryPageContent() {
                         header: 'Çalıştıran Kullanıcı / Servis',
                         width: '180px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-700 font-medium">
-                                <User size={14} className="text-gray-400" />
+                            <div className="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
+                                <User size={14} className="text-slate-400" />
                                 <span>{item.calistiran}</span>
                             </div>
                         )

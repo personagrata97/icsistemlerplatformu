@@ -59,7 +59,7 @@ function renderInlineText(text: string): React.ReactNode {
             <span
                 key={`${match.index}-${formatted.display}`}
                 title={formatted.raw}
-                className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold tabular-nums"
+                className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-2xs font-semibold tabular-nums"
             >
                 {formatted.display}
             </span>
@@ -174,19 +174,19 @@ function renderViolationOrGenericItem(item: ParsedNumberedItem) {
                 className="rounded-lg border border-slate-200/80 bg-white p-3 space-y-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
             >
                 <div className="flex flex-wrap items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                    <span className="w-5 h-5 rounded-full bg-slate-800 text-white text-2xs font-bold flex items-center justify-center shrink-0 tabular-nums">
                         {item.index}
                     </span>
                     <span
                         title={formattedRef.raw}
-                        className="bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[11px] px-2 py-0.5 rounded tabular-nums"
+                        className="bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-2xs px-2 py-0.5 rounded tabular-nums"
                     >
                         {formattedRef.display}
                     </span>
                     {concisePeriod && (
                         <span
                             title={periodRaw}
-                            className="bg-blue-50/70 text-blue-700 border border-blue-200/70 text-[11px] font-medium px-2 py-0.5 rounded"
+                            className="bg-blue-50/70 text-blue-700 border border-blue-200/70 text-2xs font-medium px-2 py-0.5 rounded"
                         >
                             {concisePeriod}
                         </span>
@@ -199,7 +199,7 @@ function renderViolationOrGenericItem(item: ParsedNumberedItem) {
                         if (codeMatch) {
                             return (
                                 <div key={rIdx} className="flex items-start gap-2 text-xs text-slate-700 leading-relaxed">
-                                    <span className="bg-rose-50 text-rose-700 border border-rose-200/80 text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 mt-0.5 tabular-nums">
+                                    <span className="bg-red-50 text-red-700 border border-red-200/80 text-2xs font-bold px-1.5 py-0.5 rounded shrink-0 mt-0.5 tabular-nums">
                                         {codeMatch[1]}
                                     </span>
                                     <span className="break-words">{codeMatch[2]}</span>
@@ -222,7 +222,7 @@ function renderViolationOrGenericItem(item: ParsedNumberedItem) {
             key={`${item.index}-${item.rawBody.slice(0, 20)}`}
             className="flex items-start gap-2.5 text-sm text-slate-700 leading-relaxed"
         >
-            <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+            <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-2xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                 {item.index}
             </span>
             <div className="flex-1 min-w-0 break-words">{renderInlineText(item.rawBody)}</div>

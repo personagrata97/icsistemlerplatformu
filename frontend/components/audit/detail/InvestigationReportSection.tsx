@@ -208,14 +208,14 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
     };
 
     return (
-        <div className="rounded-2xl shadow-sm border border-gray-100 overflow-hidden bg-white">
+        <div className="rounded-2xl shadow-sm border border-slate-100 overflow-hidden bg-white">
             <SectionHeader
                 icon={ShieldAlert}
                 title="İnceleme & Soruşturma Raporlama Merkezi"
                 rightContent={
                     <div className="flex items-center gap-3">
                         {lastSaved && (
-                            <span className="text-[11px] text-emerald-600 font-semibold bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100 flex items-center gap-1">
+                            <span className="text-2xs text-emerald-600 font-semibold bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100 flex items-center gap-1">
                                 <CheckCircle size={12} />
                                 Senkronize ({lastSaved})
                             </span>
@@ -296,7 +296,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
 
                             <div className="space-y-2">
                                 <label className="flex items-center gap-1.5 text-xs font-semibold leading-5 text-slate-700 mb-1.5">
-                                    <Activity size={14} className="text-rose-500" /> Olası Disiplin Önerisi
+                                    <Activity size={14} className="text-red-500" /> Olası Disiplin Önerisi
                                 </label>
                                 <CustomSelect
                                     value={disciplinaryDecision}
@@ -372,14 +372,14 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                                                 <div>
                                                     <div className="text-sm font-bold text-slate-800">{s.name}</div>
                                                     <div className="flex items-center gap-2 mt-0.5">
-                                                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                                        <span className={`text-2xs font-bold px-1.5 py-0.5 rounded ${
                                                             s.role === 'İncelenen' ? 'bg-red-50 text-red-600' :
                                                             s.role === 'İhbarcı' ? 'bg-blue-50 text-blue-600' :
                                                             'bg-amber-50 text-amber-600'
                                                         }`}>
                                                             {s.role}
                                                         </span>
-                                                        <span className="text-[11px] text-slate-500 font-medium">{s.title || 'Ünvan Belirtilmedi'}</span>
+                                                        <span className="text-2xs text-slate-500 font-medium">{s.title || 'Ünvan Belirtilmedi'}</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -499,7 +499,7 @@ const InvestigationReportSection: React.FC<InvestigationReportSectionProps> = ({
                             <div className="pt-3">
                                 <Button 
                                     onClick={handlePrintPDF} 
-                                    className="gap-2 px-8 py-3 text-sm font-bold shadow-lg shadow-rose-500/20 bg-rose-600 hover:bg-rose-700 border-none rounded-xl"
+                                    className="gap-2 px-8 py-3 text-sm font-bold shadow-lg shadow-red-500/20 bg-red-600 hover:bg-red-700 border-none rounded-xl"
                                 >
                                     <Printer size={18} />
                                     PDF İndir

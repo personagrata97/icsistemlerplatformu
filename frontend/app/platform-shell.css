@@ -501,15 +501,7 @@ h6 {
     justify-content: center;
 }
 
-/* Standardized Table Styles (Based on Findings standards) */
-.table-container {
-    overflow-x: auto;
-    background: white;
-    border-radius: 0.75rem;
-    border: 1px solid var(--border);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-
+/* Tablolar: bütün listeler DataTable bileşeninden geçer, ölçü ve renkleri burada durur */
 .data-table {
     width: 100%;
     border-collapse: separate;
@@ -518,46 +510,60 @@ h6 {
 }
 
 .tbl-header {
-    background: #f9fafb;
-    padding: 0.875rem 1rem !important;
-    font-weight: 600 !important;
-    color: #4b5563 !important;
-    text-transform: none;
+    background: #f8fafc;
+    padding: 0.875rem 1rem;
+    font-weight: 600;
+    color: #475569;
     font-size: 0.75rem;
-    letter-spacing: 0.01em;
     border-bottom: 1px solid var(--border);
-    text-align: inherit;
     white-space: nowrap;
 }
 
 .tbl-row {
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     background-color: var(--white);
+    transition: background-color 0.15s;
+}
+
+.tbl-row.secili,
+.tbl-row:hover {
+    background-color: #f0fdf4;
 }
 
 .tbl-row:hover {
-    background-color: #f0fdf4 !important; /* Light primary tint */
     box-shadow: inset 4px 0 0 var(--primary);
 }
 
 .tbl-row td {
-    padding: 1rem !important;
-    border-bottom: 1px solid #f3f4f6;
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid #f1f5f9;
     vertical-align: middle;
-    text-align: inherit;
-    color: #374151;
+    color: #334155;
 }
 
 .tbl-row:last-child td {
     border-bottom: none;
 }
 
-/* Specific Cell Standards */
+/* Tablo ekrana sığmayınca İşlemler sütunu sağda sabit kalır */
+.data-table .tbl-islem {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+}
+
+.tbl-row .tbl-islem {
+    background-color: inherit;
+}
+
+.tasan .tbl-islem {
+    border-left: 1px solid var(--border);
+}
+
+/* Hücre içindeki ana satır, alt satır ve tarih */
 .cell-title {
     font-weight: 600;
-    color: #111827;
-    font-size: 0.9375rem;
-    transition: color 0.2s;
+    color: #1e293b;
+    font-size: 0.875rem;
 }
 
 .tbl-row:hover .cell-title {
@@ -566,36 +572,13 @@ h6 {
 
 .cell-subtitle {
     font-size: 0.75rem;
-    color: #6b7280;
-    margin-top: 0.25rem;
+    color: #64748b;
+    margin-top: 0.125rem;
 }
 
 .cell-date {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0.375rem;
-    color: #374151;
-    font-weight: 600;
-    font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
-    background-color: #f8fafc;
-    padding: 0.25rem 0.625rem;
-    border-radius: 0.375rem;
-    border: 1px solid #e2e8f0;
     white-space: nowrap;
-}
-
-.cell-user {
-    font-weight: 600;
-    color: #374151;
-    font-size: 0.875rem;
-}
-
-.cell-user-role {
-    font-size: 0.7rem;
-    color: #9ca3af;
-    letter-spacing: 0.02em;
 }
 
 /* Badge Enhancements */
@@ -1146,26 +1129,6 @@ input.form-input[class*="pl-"] {
     background-color: rgba(0, 156, 69, 0.1);
     padding: 0.125rem 0.375rem;
     border-radius: 0.25rem;
-}
-
-/* Table Title Cell Standard */
-.cell-title {
-    font-weight: 500;
-    color: #111827;
-}
-
-
-
-/* Table Text Cell Standard */
-.cell-text {
-    font-size: 0.875rem;
-    color: #374151;
-    font-weight: 500;
-}
-
-.cell-text-secondary {
-    font-size: 0.875rem;
-    color: #6b7280;
 }
 
 /* Action Button Standards */

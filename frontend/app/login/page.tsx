@@ -46,16 +46,16 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4 font-sans">
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 font-sans">
             <div className="fixed top-4 right-4 z-40">
-                <ThemeToggle className="bg-white border border-gray-200 shadow-sm rounded-xl h-10 w-10" />
+                <ThemeToggle className="bg-white border border-slate-200 shadow-sm rounded-xl h-10 w-10" />
             </div>
             <div className="w-full max-w-md">
-                <div className="bg-white border border-gray-200 rounded-2xl shadow-xl p-8">
+                <div className="bg-white border border-slate-200 rounded-2xl shadow-xl p-8">
                     <div className="text-center mb-8">
                         <Logo yukseklik={64} className="mx-auto mb-6" />
-                        <h1 className="text-2xl font-bold text-gray-900 mb-1">Pharos</h1>
-                        <p className="text-sm text-gray-500 font-medium">İç Sistemler Platformu</p>
+                        <h1 className="text-2xl font-bold text-slate-900 mb-1">Pharos</h1>
+                        <p className="text-sm text-slate-500 font-medium">İç Sistemler Platformu</p>
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-4">
@@ -85,19 +85,19 @@ export default function LoginPage() {
                                 type="button"
                                 aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
                                 onClick={() => setShowPassword(!showPassword)}
-                                className="absolute bottom-0 right-0 h-[42px] w-11 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600"
+                                className="absolute bottom-0 right-0 h-[42px] w-11 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600"
                             >
                                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                             </button>
                         </div>
-                        <p className="text-xs text-gray-500">Bilgisayarınızı açarken kullandığınız kullanıcı adı ve şifreyle giriş yapın.</p>
+                        <p className="text-xs text-slate-500">Bilgisayarınızı açarken kullandığınız kullanıcı adı ve şifreyle giriş yapın.</p>
                         <Button type="submit" variant="primary" isLoading={loading} className="w-full">
                             Giriş Yap
                         </Button>
                     </form>
                 </div>
 
-                <p className="mt-6 text-center text-sm text-gray-500">
+                <p className="mt-6 text-center text-sm text-slate-500">
                     Etik dışı bir durumu giriş yapmadan{' '}
                     <a
                         href={ETIK_ADRESI}
@@ -108,7 +108,7 @@ export default function LoginPage() {
                     </a>
                     {' '}üzerinden bildirebilirsiniz.
                 </p>
-                <p className="mt-2 text-center text-xs text-gray-400">© {new Date().getFullYear()} Emlak Katılım Tasarruf Finansman AŞ</p>
+                <p className="mt-2 text-center text-xs text-slate-400">© {new Date().getFullYear()} Emlak Katılım Tasarruf Finansman AŞ</p>
             </div>
         </div>
     );

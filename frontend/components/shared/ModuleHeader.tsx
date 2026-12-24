@@ -46,13 +46,13 @@ export default function ModuleHeader({
     const roleLabel = user?.roleNames?.join(', ') || 'Rol verilmemiş';
 
     return (
-        <header className="header bg-white border-b border-gray-200 gap-2">
+        <header className="header bg-white border-b border-slate-200 gap-2">
             <div className="flex items-center min-w-0">
                 {!hideSidebarToggle && (
                     <Tooltip content="Menüyü Aç/Kapat" position="bottom">
                         <button
                             onClick={onToggleSidebar}
-                            className="mr-1 sm:mr-4 p-2 text-gray-600 hover:text-primary rounded-lg transition-colors"
+                            className="mr-1 sm:mr-4 p-2 text-slate-600 hover:text-primary rounded-lg transition-colors"
                         >
                             <Menu size={24} />
                         </button>
@@ -63,11 +63,11 @@ export default function ModuleHeader({
                         <ShieldCheck size={24} strokeWidth={2.5} />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-base sm:text-xl font-bold text-gray-900 tracking-tight leading-tight truncate" id="page-title">
+                        <h1 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight leading-tight truncate" id="page-title">
                             {String(title || '')}
                         </h1>
                         {subtitle && (
-                            <p className="hidden lg:block text-xs text-gray-500 font-medium mt-0.5 truncate">{subtitle}</p>
+                            <p className="hidden lg:block text-xs text-slate-500 font-medium mt-0.5 truncate">{subtitle}</p>
                         )}
                     </div>
                 </div>
@@ -77,7 +77,7 @@ export default function ModuleHeader({
                 <Tooltip content="Modül Seçimi" position="bottom">
                     <Link
                         href="/"
-                        className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
+                        className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
                     >
                         <Home size={20} />
                     </Link>
@@ -87,26 +87,26 @@ export default function ModuleHeader({
                     <Tooltip content="Bilgi Bankası" position="bottom">
                         <Link
                             href={bilgiBankasi}
-                            className="p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
+                            className="p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors"
                         >
                             <BookOpen size={20} />
                         </Link>
                     </Tooltip>
                 )}
 
-                <div className="w-px h-6 bg-gray-200 mx-2 hidden md:block"></div>
+                <div className="w-px h-6 bg-slate-200 mx-2 hidden md:block"></div>
 
                 <ThemeToggle />
 
-                <NotificationDropdown textColor="text-gray-400" badgeRingColor="ring-white" />
+                <NotificationDropdown textColor="text-slate-400" badgeRingColor="ring-white" />
 
                 {user && (
-                    <div className="flex items-center gap-0.5 sm:gap-3 sm:pl-4 sm:border-l border-gray-200">
+                    <div className="flex items-center gap-0.5 sm:gap-3 sm:pl-4 sm:border-l border-slate-200">
                         <div className="text-right hidden md:block">
-                            <p className="text-sm font-semibold text-gray-800 leading-none">
+                            <p className="text-sm font-semibold text-slate-800 leading-none">
                                 {String(user.displayName || '')}
                             </p>
-                            <p className="text-xs text-gray-500 mt-1">{roleLabel}</p>
+                            <p className="text-xs text-slate-500 mt-1">{roleLabel}</p>
                         </div>
 
                         {(kayitlar || geriDonusum) && (
@@ -114,29 +114,29 @@ export default function ModuleHeader({
                                 <Tooltip content="Kayıtlar ve Geri Dönüşüm" position="bottom">
                                     <button
                                         onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-                                        className={`p-2 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors ${isSettingsOpen ? 'bg-primary/5 text-primary' : 'bg-gray-50'}`}
+                                        className={`p-2 text-slate-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors ${isSettingsOpen ? 'bg-primary/5 text-primary' : 'bg-slate-50'}`}
                                     >
                                         <Settings size={18} />
                                     </button>
                                 </Tooltip>
 
                                 {isSettingsOpen && (
-                                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-2xl border border-gray-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                                         <DropdownHeader title="Kayıtlar" />
                                         <div className="p-2 space-y-1">
                                             {kayitlar && (
                                                 <Link
                                                     href={kayitlar}
                                                     onClick={() => setIsSettingsOpen(false)}
-                                                    className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-primary/5 hover:text-primary rounded-lg transition-colors group"
+                                                    className="flex items-center gap-3 px-3 py-2 text-sm text-slate-700 hover:bg-primary/5 hover:text-primary rounded-lg transition-colors group"
                                                 >
                                                     <div className="flex items-center gap-3 w-full">
-                                                        <History size={16} className="text-gray-400 group-hover:text-primary transition-colors" />
+                                                        <History size={16} className="text-slate-400 group-hover:text-primary transition-colors" />
                                                         <span>İşlem Kayıtları</span>
                                                     </div>
                                                 </Link>
                                             )}
-                                            {kayitlar && geriDonusum && <div className="h-px bg-gray-100 my-1"></div>}
+                                            {kayitlar && geriDonusum && <div className="h-px bg-slate-100 my-1"></div>}
                                             {geriDonusum && (
                                                 <Link
                                                     href={geriDonusum}

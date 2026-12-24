@@ -14,7 +14,7 @@ const FormField: React.FC<FormFieldProps> = ({ label, required, children, error,
         <div className={`flex flex-col w-full ${className}`}>
             <FieldLabel label={label} required={required} error={!!error} />
             {children}
-            {error && <span className="text-xs font-medium text-rose-500 mt-1">{error}</span>}
+            {error && <span className="text-xs font-medium text-red-500 mt-1">{error}</span>}
         </div>
     );
 };

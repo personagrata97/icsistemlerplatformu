@@ -89,10 +89,10 @@ const formatTarget = (target: number, unit: string) => {
 
 const getStatusColor = (status: string) => {
     switch (status) {
-        case 'İyi': return 'bg-slate-100 text-slate-700 border-green-200';
-        case 'Uyarı': return 'bg-slate-100 text-slate-700 border-yellow-200';
+        case 'İyi': return 'bg-slate-100 text-slate-700 border-emerald-200';
+        case 'Uyarı': return 'bg-slate-100 text-slate-700 border-amber-200';
         case 'Kritik': return 'bg-slate-100 text-slate-700 border-red-200';
-        default: return 'bg-gray-100 text-gray-700 border-gray-200';
+        default: return 'bg-slate-100 text-slate-700 border-slate-200';
     }
 };
 
@@ -473,22 +473,22 @@ function QualityAssurancePageContent() {
                     active={activeTab === 'metrics' && filterStatus.includes('Kritik')}
                     onClick={() => { resetFilters(); setActiveTab('metrics'); setFilterStatus(['Kritik']); }}
                 />
-                <StatCard title="İç Değerlendirme" value={assessments.filter(a => a.type === 'İç').length} tone="info" icon={<ClipboardCheck size={20} />}
+                <StatCard title="İç Değerlendirme" value={assessments.filter(a => a.type === 'İç').length} icon={<ClipboardCheck size={20} />}
                     infoTooltip="Kurum içindeki kalite güvence ekibi tarafından yapılan denetim faaliyetlerinin sayısı."
                     active={activeTab === 'assessments' && filterType.includes('İç')}
                     onClick={() => { resetFilters(); setActiveTab('assessments'); setFilterType(['İç']); }}
                 />
-                <StatCard title="Dış Değerlendirme" value={assessments.filter(a => a.type === 'Dış').length} tone="planned" icon={<Shield size={20} />}
+                <StatCard title="Dış Değerlendirme" value={assessments.filter(a => a.type === 'Dış').length} icon={<Shield size={20} />}
                     infoTooltip="Bağımsız dış değerlendiriciler tarafından yapılan kalite değerlendirmelerinin sayısı."
                     active={activeTab === 'assessments' && filterType.includes('Dış')}
                     onClick={() => { resetFilters(); setActiveTab('assessments'); setFilterType(['Dış']); }}
                 />
-                <StatCard title="Açık Aksiyon" value={stats?.actions?.open || actions.filter(a => a.status === 'Açık' || a.status === 'Devam Ediyor').length} color="orange" icon={<ListChecks size={20} />}
+                <StatCard title="Açık Aksiyon" value={stats?.actions?.open || actions.filter(a => a.status === 'Açık' || a.status === 'Devam Ediyor').length} tone="warning" icon={<ListChecks size={20} />}
                     infoTooltip="Henüz tamamlanmamış ve süreci devam eden kalite iyileştirme planlarının sayısı."
                     active={activeTab === 'actions' && (filterStatus.includes('Açık') || filterStatus.includes('Devam Ediyor'))}
                     onClick={() => { resetFilters(); setActiveTab('actions'); setFilterStatus(['Açık', 'Devam Ediyor']); }}
                 />
-                <StatCard title="Gecikmiş Aksiyon" value={stats?.actions?.overdue || overdueActions.length} tone="critical" icon={<Clock size={20} />}
+                <StatCard title="Gecikmiş Aksiyon" value={stats?.actions?.overdue || overdueActions.length} tone="danger" icon={<Clock size={20} />}
                     infoTooltip="Hedef tarihi geçmiş olmasına rağmen henüz tamamlanmamış olan kalite iyileştirme planlarının sayısı."
                     active={activeTab === 'actions' && filterStatus.includes('Gecikmiş')}
                     onClick={() => { resetFilters(); setActiveTab('actions'); setFilterStatus(['Gecikmiş']); }}
@@ -648,7 +648,7 @@ function QualityAssurancePageContent() {
                                 title={`IIA GIAS 2024 (5 Alan / 15 İlke) & ${annualAssurance.year} Yıllık Güvence Özeti`}
                                 subtitle="Global Internal Audit Standards (2024) uyumluluğu ve yıllık iç denetim güvence görüşü"
                                 icon={Target}
-                                className="!mb-0 px-6 py-4 border-b border-gray-100 bg-white"
+                                className="!mb-0 px-6 py-4 border-b border-slate-100 bg-white"
                                 rightContent={
                                     <Button
                                         yetki="AUDIT:QUALITY_MANAGE"
@@ -682,25 +682,24 @@ function QualityAssurancePageContent() {
                                         title="Tamamlanan Denetim"
                                         value={`${annualAssurance.metrics?.completedAudits ?? 0} / ${annualAssurance.metrics?.totalAudits ?? 0}`}
                                         icon={CheckCircle}
-                                        color="emerald"
+                                        tone="success"
                                     />
                                     <StatCard
                                         title="Tekerrür Eden Bulgu"
                                         value={annualAssurance.metrics?.recurringFindings ?? 0}
                                         icon={AlertTriangle}
-                                        color={(annualAssurance.metrics?.recurringFindings ?? 0) > 0 ? 'amber' : 'blue'}
+                                        tone={(annualAssurance.metrics?.recurringFindings ?? 0) > 0 ? 'warning' : 'info'}
                                     />
                                     <StatCard
                                         title="QAIP Yeterlilik Oranı"
                                         value={`%${annualAssurance.metrics?.qaipPassRate ?? 100}`}
                                         icon={BarChart3}
-                                        color={(annualAssurance.metrics?.qaipPassRate ?? 100) >= 85 ? 'emerald' : 'amber'}
+                                        tone={(annualAssurance.metrics?.qaipPassRate ?? 100) >= 85 ? 'success' : 'warning'}
                                     />
                                     <StatCard
                                         title="Aktif GIAS 2024 İlkesi"
                                         value={`${annualAssurance.metrics?.giasSeededCount ?? 0} / 15`}
                                         icon={ListChecks}
-                                        color="purple"
                                     />
                                 </div>
 
@@ -711,10 +710,10 @@ function QualityAssurancePageContent() {
                                                 <Badge variant={d.status === 'Uyumlu' ? 'success' : 'warning'} size="sm">
                                                     {d.status}
                                                 </Badge>
-                                                <span className="text-[11px] text-slate-500 tabular-nums">{d.checklistPrinciplesCount} ilke</span>
+                                                <span className="text-2xs text-slate-500 tabular-nums">{d.checklistPrinciplesCount} ilke</span>
                                             </div>
                                             <div className="font-bold text-xs text-slate-900">{d.domain}</div>
-                                            <p className="text-[11px] text-slate-600 leading-relaxed">{d.desc}</p>
+                                            <p className="text-2xs text-slate-600 leading-relaxed">{d.desc}</p>
                                         </div>
                                     ))}
                                 </div>
@@ -728,26 +727,26 @@ function QualityAssurancePageContent() {
                             title="Kalite Uyum Durumu"
                             subtitle="Uluslararası İç Denetim Standartları (IIA) kalite güvence uyum özeti"
                             icon={Shield}
-                            className="!mb-0 px-6 py-4 border-b border-gray-100 bg-white"
+                            className="!mb-0 px-6 py-4 border-b border-slate-100 bg-white"
                         />
                         <div className="p-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="p-4 border rounded-lg bg-white">
                                 <div className="flex items-center gap-3 mb-2">
-                                    <CheckCircle size={20} className="text-green-500" />
+                                    <CheckCircle size={20} className="text-emerald-500" />
                                     <span className="font-medium">Kalite Güvence Programı</span>
                                 </div>
-                                <p className="text-sm text-gray-500">Kalite güvence programı hazır.</p>
+                                <p className="text-sm text-slate-500">Kalite güvence programı hazır.</p>
                             </div>
                             <div className="p-4 border rounded-lg bg-white">
                                 <div className="flex items-center gap-3 mb-2">
                                     {assessments.filter(a => a.type === 'İç').length > 0
-                                        ? <CheckCircle size={20} className="text-green-500" />
-                                        : <AlertTriangle size={20} className="text-yellow-500" />
+                                        ? <CheckCircle size={20} className="text-emerald-500" />
+                                        : <AlertTriangle size={20} className="text-amber-500" />
                                     }
                                     <span className="font-medium">İç Değerlendirmeler</span>
                                 </div>
-                                <p className="text-sm text-gray-500">
+                                <p className="text-sm text-slate-500">
                                     {assessments.filter(a => a.type === 'İç').length > 0
                                         ? `${assessments.filter(a => a.type === 'İç').length} adet iç değerlendirme kaydı mevcut.`
                                         : 'Henüz iç değerlendirme kaydı yok.'
@@ -757,26 +756,26 @@ function QualityAssurancePageContent() {
                             <div className="p-4 border rounded-lg bg-white">
                                 <div className="flex items-center gap-3 mb-2">
                                     {metrics.length > 0
-                                        ? <CheckCircle size={20} className="text-green-500" />
-                                        : <AlertTriangle size={20} className="text-yellow-500" />
+                                        ? <CheckCircle size={20} className="text-emerald-500" />
+                                        : <AlertTriangle size={20} className="text-amber-500" />
                                     }
                                     <span className="font-medium">Performans İzleme</span>
                                 </div>
-                                <p className="text-sm text-gray-500">
+                                <p className="text-sm text-slate-500">
                                     {metrics.length > 0
                                         ? `${metrics.length} performans göstergesi izleniyor.`
                                         : 'Henüz performans göstergesi tanımlanmamış.'
                                     }
                                 </p>
                             </div>
-                            <div className={`p-4 border rounded-lg ${eqaInfo.status === 'OVERDUE' ? 'bg-red-50 border-red-200' : eqaInfo.status === 'APPROACHING' ? 'bg-orange-50 border-orange-200' : 'bg-white'}`}>
+                            <div className={`p-4 border rounded-lg ${eqaInfo.status === 'OVERDUE' ? 'bg-red-50 border-red-200' : eqaInfo.status === 'APPROACHING' ? 'bg-amber-50 border-amber-200' : 'bg-white'}`}>
                                 <div className="flex items-center gap-3 mb-2">
-                                    {eqaInfo.status === 'GOOD' ? <CheckCircle size={20} className="text-green-500" /> :
-                                     eqaInfo.status === 'NOT_FOUND' ? <AlertTriangle size={20} className="text-yellow-500" /> :
-                                     <AlertTriangle size={20} className={eqaInfo.status === 'OVERDUE' ? 'text-red-500' : 'text-orange-500'} />}
+                                    {eqaInfo.status === 'GOOD' ? <CheckCircle size={20} className="text-emerald-500" /> :
+                                     eqaInfo.status === 'NOT_FOUND' ? <AlertTriangle size={20} className="text-amber-500" /> :
+                                     <AlertTriangle size={20} className={eqaInfo.status === 'OVERDUE' ? 'text-red-500' : 'text-amber-500'} />}
                                     <span className="font-medium">Dış Değerlendirmeler</span>
                                 </div>
-                                <p className="text-sm text-gray-500">
+                                <p className="text-sm text-slate-500">
                                     {eqaInfo.status === 'NOT_FOUND' ? 'Henüz dış değerlendirme kaydı yok.' :
                                      eqaInfo.status === 'OVERDUE' ? `KRİTİK: Süre doldu! (Hedef: ${formatDate(eqaInfo.nextDate)})` :
                                      `Sonraki dış değerlendirme: ${formatDate(eqaInfo.nextDate)} (${eqaInfo.daysLeft} gün kaldı)`}
@@ -818,38 +817,38 @@ function QualityAssurancePageContent() {
                         title="Performans Metrikleri (KPI)"
                         subtitle="Otomatik hesaplanan ve manuel izlenen kalite güvence performans göstergeleri"
                         icon={BarChart3}
-                        className="!mb-0 px-6 py-4 border-b border-gray-100 bg-white"
+                        className="!mb-0 px-6 py-4 border-b border-slate-100 bg-white"
                     />
                     <div className="p-6">
 
                     {/* IIA: Otomatik Hesaplanan Metrikler */}
                     {filteredMetrics.some(m => m.isAutoCalculated) && (
                         <>
-                            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-teal-200">
-                                <Activity size={16} className="text-teal-600" />
-                                <h4 className="text-sm font-bold text-teal-700">Otomatik Hesaplanan Metrikler</h4>
-                                <span className="text-[10px] bg-teal-100 text-teal-700 px-2 py-0.5 rounded-full font-semibold">Sistem tarafından</span>
+                            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-emerald-200">
+                                <Activity size={16} className="text-emerald-600" />
+                                <h4 className="text-sm font-bold text-emerald-700">Otomatik Hesaplanan Metrikler</h4>
+                                <span className="text-2xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">Sistem tarafından</span>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
                                 {filteredMetrics.filter(m => m.isAutoCalculated).map(metric => (
-                                    <div key={metric.id} className={`p-4 border rounded-lg bg-white hover:shadow-md transition-shadow group border-l-4 border-l-teal-500`}>
+                                    <div key={metric.id} className={`p-4 border rounded-lg bg-white hover:shadow-md transition-shadow group border-l-4 border-l-emerald-500`}>
                                         <div className="flex items-start justify-between mb-2">
                                             <div>
-                                                <div className="text-sm font-medium text-gray-700">{metric.name}</div>
-                                                <span className="text-[10px] font-bold bg-teal-100 text-teal-700 px-1.5 py-0.5 rounded mt-1 inline-block">Otomatik Hesaplanan</span>
+                                                <div className="text-sm font-medium text-slate-700">{metric.name}</div>
+                                                <span className="text-2xs font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded mt-1 inline-block">Otomatik Hesaplanan</span>
                                             </div>
                                             <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getStatusColor(metric.status)}`}>{metric.status}</span>
                                         </div>
                                         <div className="flex items-end gap-2 mb-2">
-                                            <span className="text-2xl font-bold text-gray-900">{formatMetricValue(metric.actual, metric.unit)}</span>
-                                            {metric.trend === 'up' && <TrendingUp size={16} className="text-green-500 mb-1" />}
+                                            <span className="text-2xl font-bold text-slate-900">{formatMetricValue(metric.actual, metric.unit)}</span>
+                                            {metric.trend === 'up' && <TrendingUp size={16} className="text-emerald-500 mb-1" />}
                                             {metric.trend === 'down' && <TrendingDown size={16} className="text-red-500 mb-1" />}
                                         </div>
-                                        <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
-                                            <div className={`h-full rounded-full transition-all duration-500 ${metric.actual >= metric.target ? 'bg-green-500' : metric.actual >= metric.target * 0.8 ? 'bg-yellow-500' : 'bg-red-500'}`}
+                                        <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                            <div className={`h-full rounded-full transition-all duration-500 ${metric.actual >= metric.target ? 'bg-emerald-500' : metric.actual >= metric.target * 0.8 ? 'bg-amber-500' : 'bg-red-500'}`}
                                                 style={{ width: `${Math.min(metric.target > 0 ? (metric.actual / metric.target) * 100 : 0, 100)}%` }} />
                                         </div>
-                                        <span className="text-xs text-gray-500 whitespace-nowrap">{formatTarget(metric.target, metric.unit)}</span>
+                                        <span className="text-xs text-slate-500 whitespace-nowrap">{formatTarget(metric.target, metric.unit)}</span>
                                     </div>
                                 ))}
                             </div>
@@ -859,16 +858,16 @@ function QualityAssurancePageContent() {
                     {/* Manuel Metrikler */}
                     {filteredMetrics.some(m => !m.isAutoCalculated) && (
                         <>
-                            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-                                <Target size={16} className="text-gray-600" />
-                                <h4 className="text-sm font-bold text-gray-600">Manuel Metrikler</h4>
-                                <span className="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-semibold">Kullanıcı girişi</span>
+                            <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-200">
+                                <Target size={16} className="text-slate-600" />
+                                <h4 className="text-sm font-bold text-slate-600">Manuel Metrikler</h4>
+                                <span className="text-2xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">Kullanıcı girişi</span>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 {filteredMetrics.filter(m => !m.isAutoCalculated).map(metric => (
                                     <div key={metric.id} className="p-4 border rounded-lg bg-white hover:shadow-md transition-shadow group">
                                         <div className="flex items-start justify-between mb-2">
-                                            <div className="text-sm font-medium text-gray-700">{metric.name}</div>
+                                            <div className="text-sm font-medium text-slate-700">{metric.name}</div>
                                             <div className="flex items-center gap-1">
                                                 <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${getStatusColor(metric.status)}`}>{metric.status}</span>
                                                 <div className="flex gap-1 ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -880,15 +879,15 @@ function QualityAssurancePageContent() {
                                             </div>
                                         </div>
                                         <div className="flex items-end gap-2 mb-2">
-                                            <span className="text-2xl font-bold text-gray-900">{formatMetricValue(metric.actual, metric.unit)}</span>
-                                            {metric.trend === 'up' && <TrendingUp size={16} className="text-green-500 mb-1" />}
+                                            <span className="text-2xl font-bold text-slate-900">{formatMetricValue(metric.actual, metric.unit)}</span>
+                                            {metric.trend === 'up' && <TrendingUp size={16} className="text-emerald-500 mb-1" />}
                                             {metric.trend === 'down' && <TrendingDown size={16} className="text-red-500 mb-1" />}
                                         </div>
-                                        <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
-                                            <div className={`h-full rounded-full transition-all duration-500 ${metric.actual >= metric.target ? 'bg-green-500' : metric.actual >= metric.target * 0.8 ? 'bg-yellow-500' : 'bg-red-500'}`}
+                                        <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                            <div className={`h-full rounded-full transition-all duration-500 ${metric.actual >= metric.target ? 'bg-emerald-500' : metric.actual >= metric.target * 0.8 ? 'bg-amber-500' : 'bg-red-500'}`}
                                                 style={{ width: `${Math.min(metric.target > 0 ? (metric.actual / metric.target) * 100 : 0, 100)}%` }} />
                                         </div>
-                                        <span className="text-xs text-gray-500 whitespace-nowrap">{formatTarget(metric.target, metric.unit)}</span>
+                                        <span className="text-xs text-slate-500 whitespace-nowrap">{formatTarget(metric.target, metric.unit)}</span>
                                     </div>
                                 ))}
                             </div>
@@ -896,7 +895,7 @@ function QualityAssurancePageContent() {
                     )}
 
                     {filteredMetrics.length === 0 && (
-                        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden min-h-[300px] flex items-center justify-center">
+                        <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden min-h-[300px] flex items-center justify-center">
                             <NoResultsState searchTerm={searchTerm} onClear={() => setSearchTerm('')} />
                         </div>
                     )}
@@ -915,8 +914,8 @@ function QualityAssurancePageContent() {
                                 key: 'type', header: 'Tür',
             sortable: true, width: '150px',
                                 render: (a: any) => (
-                                    <span className={clsx("text-[10px] font-black px-2.5 py-1 rounded-lg border",
-                                        a.type === 'İç' ? "bg-blue-50 text-blue-600 border-blue-100" : "bg-purple-50 text-purple-600 border-purple-100"
+                                    <span className={clsx("text-2xs font-black px-2.5 py-1 rounded-lg border",
+                                        a.type === 'İç' ? "bg-blue-50 text-blue-600 border-blue-100" : "bg-blue-50 text-blue-600 border-blue-100"
                                     )}>{a.type} Değerlendirme</span>
                                 )
                             },
@@ -933,7 +932,7 @@ function QualityAssurancePageContent() {
                                 key: 'score', header: 'Puan',
             sortable: true, width: '100px', align: 'center',
                                 render: (a: any) => (
-                                    <span className={clsx("text-sm font-black", a.score >= 90 ? "text-green-600" : a.score >= 70 ? "text-orange-500" : "text-red-500")}>
+                                    <span className={clsx("text-sm font-black", a.score >= 90 ? "text-emerald-600" : a.score >= 70 ? "text-amber-500" : "text-red-500")}>
                                         %{a.score}
                                     </span>
                                 )
@@ -943,7 +942,7 @@ function QualityAssurancePageContent() {
                             {
                                 key: 'nextDueDate', header: 'Sonraki Planlanan',
             sortable: true, width: '150px', align: 'center',
-                                render: (a: any) => a.nextDueDate ? <div className="cell-date justify-center opacity-70"><Calendar size={14} className="text-gray-400" />{formatDate(a.nextDueDate)}</div> : <span className="text-slate-300">-</span>
+                                render: (a: any) => a.nextDueDate ? <div className="cell-date">{formatDate(a.nextDueDate)}</div> : <span className="text-slate-300">-</span>
                             },
                             {
                                 key: 'actions', header: 'İşlemler',
@@ -969,7 +968,7 @@ function QualityAssurancePageContent() {
                         emptyIcon={FileText}
                         emptyTitle="Değerlendirme Bulunamadı"
                         emptyDescription="Kriterlere uygun herhangi bir kalite değerlendirme kaydı mevcut değil."
-                        className="shadow-sm border border-gray-100"
+                        className="shadow-sm border border-slate-100"
                         onClearFilters={() => setSearchTerm('')}
                         searchTerm={searchTerm}
                     />
@@ -985,12 +984,12 @@ function QualityAssurancePageContent() {
                         { key: 'title', header: 'Aksiyon Başlığı',
             sortable: true, render: (a: any) => <div className="cell-title">{a.title}</div> },
                         { key: 'responsible', header: 'Sorumlu',
-            sortable: true, width: '150px', render: (a: any) => <span className="text-sm text-gray-600">{a.responsible || '-'}</span> },
+            sortable: true, width: '150px', render: (a: any) => <span className="text-sm text-slate-600">{a.responsible || '-'}</span> },
                         {
                             key: 'priority', header: 'Öncelik',
             sortable: true, width: '120px', align: 'center',
                             render: (a: any) => (
-                                <StatusBadge type="priority" value={a.priority || 'Orta'} size="sm" />
+                                <StatusBadge type="risk" value={a.priority || 'Orta'} size="sm" />
                             )
                         },
                         {
@@ -1008,8 +1007,7 @@ function QualityAssurancePageContent() {
                             render: (a: any) => {
                                 const isOverdue = a.status !== 'Tamamlandı' && new Date(a.dueDate) < new Date();
                                 return a.dueDate ? (
-                                    <div className={clsx("cell-date justify-center", isOverdue && "text-red-600 font-bold")}>
-                                        <Calendar size={14} className={isOverdue ? "text-red-500" : "text-gray-400"} />
+                                    <div className={clsx("cell-date", isOverdue && "text-red-600 font-bold")}>
                                         {formatDate(a.dueDate)}
                                     </div>
                                 ) : <span className="text-slate-300">-</span>;
@@ -1046,7 +1044,7 @@ function QualityAssurancePageContent() {
                     emptyIcon={ListChecks}
                     emptyTitle="Aksiyon Bulunamadı"
                     emptyDescription="Kriterlere uygun herhangi bir iyileştirme aksiyonu kaydı mevcut değil."
-                    className="shadow-sm border border-gray-100"
+                    className="shadow-sm border border-slate-100"
                     onClearFilters={() => setSearchTerm('')}
                     searchTerm={searchTerm}
                 />
@@ -1084,8 +1082,8 @@ function QualityAssurancePageContent() {
                     </div>
 
                     {assessmentForm.type === 'Dış' && (
-                        <div className="bg-purple-50 p-4 rounded-xl border border-purple-100 space-y-4">
-                            <h4 className="text-sm font-semibold text-purple-800">Dış Değerlendirici Yetkinlik Bilgileri</h4>
+                        <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 space-y-4">
+                            <h4 className="text-sm font-semibold text-blue-800">Dış Değerlendirici Yetkinlik Bilgileri</h4>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <FormInput label="Ünvanı" type="text" value={assessmentForm.assessorTitle} onChange={e => setAssessmentForm({ ...assessmentForm, assessorTitle: e.target.value })} />
                                 <FormInput label="Sertifikaları" type="text" value={assessmentForm.assessorCertifications} onChange={e => setAssessmentForm({ ...assessmentForm, assessorCertifications: e.target.value })} placeholder="Örn: CIA, CISA, CRMA" />

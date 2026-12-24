@@ -248,7 +248,7 @@ function ControlConciliationPageContent() {
                 <div className="space-y-1">
                     <div className="flex items-center gap-2">
                         <CodeBadge code={row.code || row.id} />
-                        <span className="font-semibold text-sm text-slate-800 hover:text-teal-700 cursor-pointer" onClick={() => { setSelectedDeficiency(row); setShowDetailModal(true); }}>
+                        <span className="font-semibold text-sm text-slate-800 hover:text-emerald-700 cursor-pointer" onClick={() => { setSelectedDeficiency(row); setShowDetailModal(true); }}>
                             {row.title}
                         </span>
                     </div>
@@ -319,7 +319,6 @@ function ControlConciliationPageContent() {
                     title="Mutabakata Gönderilen"
                     value={deficienciesList.filter(d => d.status === 'Mutabakata Gönderildi').length}
                     icon={Send}
-                    color="blue"
                     active={!onlyPendingResponse && selectedStatus.length === 1 && selectedStatus[0] === 'Mutabakata Gönderildi'}
                     onClick={() => {
                         if (!onlyPendingResponse && selectedStatus.length === 1 && selectedStatus[0] === 'Mutabakata Gönderildi') {
@@ -334,7 +333,7 @@ function ControlConciliationPageContent() {
                     title="Birim Yanıtı Bekleyen"
                     value={deficienciesList.filter(d => d.unitResponse === 'BEKLEMEDE' && d.status === 'Mutabakata Gönderildi').length}
                     icon={Clock}
-                    color="amber"
+                    tone="warning"
                     active={onlyPendingResponse}
                     onClick={() => {
                         if (onlyPendingResponse) {
@@ -350,7 +349,6 @@ function ControlConciliationPageContent() {
                     title="Tebliğ Edilen & Aksiyonda"
                     value={deficienciesList.filter(d => d.status === 'Tebliğ Edildi' || d.status === 'Aksiyonda').length}
                     icon={ShieldCheck}
-                    color="indigo"
                     active={!onlyPendingResponse && selectedStatus.length === 2 && selectedStatus.includes('Tebliğ Edildi') && selectedStatus.includes('Aksiyonda')}
                     onClick={() => {
                         setOnlyPendingResponse(false);
@@ -365,7 +363,7 @@ function ControlConciliationPageContent() {
                     title="Kapanan Eksiklikler"
                     value={deficienciesList.filter(d => d.status === 'Kapalı').length}
                     icon={CheckCircle2}
-                    color="emerald"
+                    tone="success"
                     active={!onlyPendingResponse && selectedStatus.length === 1 && selectedStatus[0] === 'Kapalı'}
                     onClick={() => {
                         setOnlyPendingResponse(false);
@@ -553,7 +551,7 @@ function ControlConciliationPageContent() {
                                             <div>
                                                 <span className="font-bold text-slate-800">{ev.fileName}</span>
                                                 <p className="text-slate-500">{ev.description}</p>
-                                                <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-2">
+                                                <div className="text-2xs text-slate-400 mt-1 flex items-center gap-2">
                                                     <span>Yükleyen: <PersonCell name={ev.uploadedById || 'Birim Kullanıcısı'} /></span>
                                                     <span>• Durum: <StatusBadge type="status" value={ev.approvalStatus} /></span>
                                                 </div>

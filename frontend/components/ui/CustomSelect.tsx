@@ -283,7 +283,7 @@ export default function CustomSelect({
                         ${variantClass} ${sizeClass} ${variant === 'default' ? 'h-[42px] min-h-[42px]' : ''}
                         ${isOpen && variant === 'default' ? 'border-primary ring-4 ring-primary/10' : ''}
                         ${isOpen && variant !== 'default' ? 'ring-2 ring-primary/20 border-primary' : ''}
-                        ${error ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-200' : ''}
+                        ${error ? 'border-red-300 focus:border-red-500 focus:ring-red-200' : ''}
                         ${containerDynamicClass} 
                     `}
                     style={{ WebkitTapHighlightColor: 'transparent' }}
@@ -368,7 +368,7 @@ export default function CustomSelect({
                         )}
 
                         {isMulti && checkAllOption && (
-                            <div className="px-3 py-2 border-b border-gray-100 flex justify-between items-center bg-gray-50/30">
+                            <div className="px-3 py-2 border-b border-slate-100 flex justify-between items-center bg-slate-50/30">
                                 <button
                                     type="button"
                                     onClick={(e) => {
@@ -388,7 +388,7 @@ export default function CustomSelect({
                                             e.stopPropagation();
                                             onChange([]);
                                         }}
-                                        className="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2 py-1 flex items-center gap-1.5 rounded transition-colors"
+                                        className="text-xs font-semibold text-red-600 hover:bg-red-50 px-2 py-1 flex items-center gap-1.5 rounded transition-colors"
                                     >
                                         <X size={14} strokeWidth={2.5} />
                                         <span>Temizle</span>
@@ -399,7 +399,7 @@ export default function CustomSelect({
 
                         <div id={listId} role="listbox" aria-label={label || placeholder} aria-multiselectable={isMulti || undefined} className="p-1.5 overflow-y-auto custom-scrollbar flex-1 min-h-0">
                             {displayOptions.length === 0 ? (
-                                <div className="py-3 text-center text-xs text-gray-500">Sonuç bulunamadı</div>
+                                <div className="py-3 text-center text-xs text-slate-500">Sonuç bulunamadı</div>
                             ) : (
                                 displayOptions.map((option, index) => {
                                     const selected = isSelected(option.value);
@@ -423,8 +423,8 @@ export default function CustomSelect({
                                             <div className="flex items-center gap-3">
                                                 <div className={`
                                                     w-4 h-4 rounded-full border flex items-center justify-center flex-shrink-0 transition-all
-                                                    ${selected ? 'bg-primary border-primary' : 'border-gray-300 bg-white'}
-                                                    ${option.disabled ? 'bg-gray-100' : ''}
+                                                    ${selected ? 'bg-primary border-primary' : 'border-slate-300 bg-white'}
+                                                    ${option.disabled ? 'bg-slate-100' : ''}
                                                 `}>
                                                     {selected && <Check size={12} className="text-white" />}
                                                 </div>
@@ -432,7 +432,7 @@ export default function CustomSelect({
                                                     <span className={option.className ? option.className.split(' ').filter(c => c.startsWith('text-')).join(' ') : ''}>
                                                         {option.label}
                                                     </span>
-                                                    {option.subtitle && <span className="text-[10px] text-gray-400 font-normal">{option.subtitle}</span>}
+                                                    {option.subtitle && <span className="text-2xs text-slate-400 font-normal">{option.subtitle}</span>}
                                                 </div>
                                             </div>
                                         </div>

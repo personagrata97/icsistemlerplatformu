@@ -15,6 +15,8 @@ import { SamplingController } from './sampling.controller';
 import { KuralEvreniService } from './sampling/kural-evreni.service';
 import { SamplingService } from './sampling.service';
 
+import { BulguAdayiController } from './bulgu-adayi/bulgu-adayi.controller';
+import { BulguAdayiService } from './bulgu-adayi/bulgu-adayi.service';
 import { PlanController } from './plan/plan.controller';
 import { PlanService } from './plan/plan.service';
 import { ProgramController } from './program/program.controller';
@@ -67,6 +69,7 @@ import { CompanyDocumentService } from './company-document.service';
         IndependenceController,
         SamplingController,
         PlanController,
+        BulguAdayiController,
         ProgramController,
         WorkpaperTemplateController,
         EthicsController,
@@ -87,6 +90,7 @@ import { CompanyDocumentService } from './company-document.service';
         SamplingService,
         KuralEvreniService,
         PlanService,
+        BulguAdayiService,
         ProgramService,
         ReportGeneratorService,
         PdfReportService,

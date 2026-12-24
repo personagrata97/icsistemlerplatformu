@@ -60,7 +60,7 @@ export default function BirimPortaliPage() {
         { key: 'tebligTarihi', header: 'Tebliğ', type: 'date', sortable: true, width: '120px' },
         {
             key: 'sonTarih', header: 'Son Tarih', type: 'date', sortable: true, width: '150px',
-            render: k => k.sonTarih ? <span className={k.gecikti ? 'font-bold text-rose-700' : ''}>{formatDate(k.sonTarih)}{k.gecikti && <span className="block text-xs">Gecikti</span>}</span> : '-',
+            render: k => k.sonTarih ? <span className={k.gecikti ? 'font-bold text-red-700' : ''}>{formatDate(k.sonTarih)}{k.gecikti && <span className="block text-xs">Gecikti</span>}</span> : '-',
         },
         { key: 'asama', header: 'Durum', width: '150px', sortable: true, sortValue: k => ASAMA[k.asama].ad, render: k => <Badge variant={ASAMA[k.asama].renk}>{ASAMA[k.asama].ad}</Badge> },
     ];
@@ -70,9 +70,9 @@ export default function BirimPortaliPage() {
             <PageHeader title="Birime İletilenler" subtitle={`${user?.department ?? 'Biriminiz'} birimine iletilen bulgu, kontrol eksikliği ve risk uyarıları`} />
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 <StatCard title="Yanıt Bekleyen" icon={MessageSquare} tone="danger" {...kart('YANIT_BEKLIYOR')} />
-                <StatCard title="Geciken" icon={AlertTriangle} tone="critical" {...kart('GECIKEN')} />
-                <StatCard title="Aksiyonu Süren" icon={Clock} tone="warning" {...kart('AKSIYONDA')} />
-                <StatCard title="İncelenen" icon={SearchCheck} tone="info" {...kart('INCELEMEDE')} />
+                <StatCard title="Geciken" icon={AlertTriangle} tone="danger" {...kart('GECIKEN')} />
+                <StatCard title="Aksiyonu Süren" icon={Clock} {...kart('AKSIYONDA')} />
+                <StatCard title="İncelenen" icon={SearchCheck} {...kart('INCELEMEDE')} />
                 <StatCard title="Kapanan" icon={CheckCircle2} tone="success" {...kart('KAPANDI')} />
             </div>
             <SegmentedTabs

@@ -89,7 +89,7 @@ export default function SamplingDatabaseModal({ isOpen, onClose, onCreated, dene
             footer={<ModalFooter onCancel={onClose} onSubmit={olustur} submitText="Örneklemi Oluştur" loading={kaydediliyor} />}
         >
             <div className="space-y-5">
-                <p className="text-sm text-gray-600">Seçtiğiniz kaynaktaki kayıtlar mevzuat kurallarına göre denetlenir, ardından örneklem seçilir. Karar için gereken bilgisi olmayan kayıtlar &quot;Veri eksik&quot; olarak işaretlenir.</p>
+                <p className="text-sm text-slate-600">Seçtiğiniz kaynaktaki kayıtlar mevzuat kurallarına göre denetlenir, ardından örneklem seçilir. Karar için gereken bilgisi olmayan kayıtlar &quot;Veri eksik&quot; olarak işaretlenir.</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <CustomSelect label="Denetim" required value={denetim} onChange={v => setDenetim(v as string)} options={denetimler} placeholder="Denetim seçin" isSearchable />
                     <CustomSelect label="Veri Kaynağı" value={form.kaynak} onChange={v => degistir({ kaynak: v as Kaynak, kural: 'ALL', filtre: 'ALL', grup: '' })} options={KAYNAKLAR.map(({ value, label }) => ({ value, label }))} />
@@ -110,7 +110,7 @@ export default function SamplingDatabaseModal({ isOpen, onClose, onCreated, dene
                 </div>
 
                 {kural && (
-                    <div className="border border-gray-200 rounded-xl p-4 space-y-3 text-xs text-slate-700">
+                    <div className="border border-slate-200 rounded-xl p-4 space-y-3 text-xs text-slate-700">
                         <div className="flex items-start justify-between gap-3">
                             <span className="font-semibold text-sm text-slate-900">{kural.code} {kural.title}</span>
                             <StatusBadge type="risk" value={kural.riskLevel} size="sm" />
@@ -133,7 +133,7 @@ export default function SamplingDatabaseModal({ isOpen, onClose, onCreated, dene
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <CustomSelect label="Seçim Yöntemi" value={form.yontem} onChange={v => degistir({ yontem: v as string })} options={ORNEKLEME_YONTEMLERI.map(({ value, label }) => ({ value, label }))} />
-                                <p className="text-xs text-gray-500 mt-1.5">{form.yontem === 'Yargısal' ? 'En yüksek tutarlı kayıtlar seçilir. Sonuç evrene genellenemez.' : yontem.aciklama}</p>
+                                <p className="text-xs text-slate-500 mt-1.5">{form.yontem === 'Yargısal' ? 'En yüksek tutarlı kayıtlar seçilir. Sonuç evrene genellenemez.' : yontem.aciklama}</p>
                             </div>
                             {gruplu && <CustomSelect label="Gruplama Kolonu" required value={form.grup} onChange={v => degistir({ grup: v as string })} options={kaynak.gruplar.map(g => ({ value: g, label: g }))} placeholder="Kolon seçin" />}
                         </div>

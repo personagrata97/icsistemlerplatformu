@@ -121,7 +121,7 @@ function ConciliationPageContent() {
                     title="İncelemedeki İtirazlar"
                     value={objections.length}
                     icon={Scale}
-                    color="amber"
+                    tone="warning"
                     infoTooltip="Birimler tarafından yapılan ve incelemeye alınan toplam itiraz sayısı."
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
@@ -130,7 +130,7 @@ function ConciliationPageContent() {
                     title="Bekleyen İtirazlar"
                     value={pendingObjections}
                     icon={Clock}
-                    color="purple"
+                    tone="warning"
                     infoTooltip="Gözetim sorumlusu onayına sunulan ve karar bekleyen uzlaşmazlıklar."
                     active={statusFilter.length === 1 && statusFilter[0] === 'BEKLEMEDE'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'BEKLEMEDE' ? [] : ['BEKLEMEDE'])}
@@ -139,7 +139,7 @@ function ConciliationPageContent() {
                     title="Kabul Edilen İtirazlar"
                     value={acceptedObjections}
                     icon={CheckCircle2}
-                    color="emerald"
+                    tone="success"
                     infoTooltip="Müfettiş veya gözetim sorumlusu tarafından haklı bulunan itirazlar."
                     active={statusFilter.length === 1 && statusFilter[0] === 'KABUL_EDILDI'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'KABUL_EDILDI' ? [] : ['KABUL_EDILDI'])}
@@ -148,7 +148,7 @@ function ConciliationPageContent() {
                     title="Reddedilen İtirazlar"
                     value={rejectedObjections}
                     icon={AlertOctagon}
-                    color="red"
+                    tone="danger"
                     infoTooltip="Gerekçesi yetersiz görülerek bulgusu aynen korunan itirazlar."
                     active={statusFilter.length === 1 && statusFilter[0] === 'REDDEDILDI'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'REDDEDILDI' ? [] : ['REDDEDILDI'])}
@@ -201,8 +201,8 @@ function ConciliationPageContent() {
                             sortable: true,
                             render: (item: any) => (
                                 <div>
-                                    <div className="font-bold text-gray-900 text-sm">{item.finding?.title || 'Bulgu Başlığı'}</div>
-                                    <div className="text-xs text-gray-500 mt-1">
+                                    <div className="font-bold text-slate-900 text-sm">{item.finding?.title || 'Bulgu Başlığı'}</div>
+                                    <div className="text-xs text-slate-500 mt-1">
                                         İtiraz Eden: {item.itirazEden?.displayName || 'Belirtilmemiş'} • İtiraz Tarihi: {formatDate(item.itirazTarihi)}
                                     </div>
                                 </div>
@@ -258,10 +258,10 @@ function ConciliationPageContent() {
                         ) : <ModalFooter onCancel={() => setSelectedObjection(null)} />
                     }
                 >
-                    <div className="space-y-4 text-xs text-gray-700">
+                    <div className="space-y-4 text-xs text-slate-700">
                         <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-start justify-between gap-3">
                             <div className="space-y-1">
-                                <div className="font-bold text-gray-900 text-sm">{selectedObjection.finding?.title}</div>
+                                <div className="font-bold text-slate-900 text-sm">{selectedObjection.finding?.title}</div>
                                 <div><strong>İtiraz Eden:</strong> {selectedObjection.itirazEden?.displayName || 'Belirtilmemiş'} ({selectedObjection.itirazEden?.department || 'Birim'})</div>
                                 <div><strong>İtiraz Tarihi:</strong> {formatDate(selectedObjection.itirazTarihi)}</div>
                             </div>
@@ -277,9 +277,9 @@ function ConciliationPageContent() {
                             )}
                         </div>
 
-                        <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-1">
-                            <div className="font-bold text-gray-900">Birim İtiraz Gerekçesi:</div>
-                            <p className="text-gray-700 leading-relaxed">{selectedObjection.itirazGerekce}</p>
+                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                            <div className="font-bold text-slate-900">Birim İtiraz Gerekçesi:</div>
+                            <p className="text-slate-700 leading-relaxed">{selectedObjection.itirazGerekce}</p>
                         </div>
 
                         {selectedObjection.kararGerekce && (

@@ -134,7 +134,7 @@ function ExecutiveDashboardContent() {
                             activeTab={activeTab}
                             onChange={(id) => setActiveTab(id as any)}
                         />
-                        {lastUpdate && <p className="text-sm text-gray-500 font-medium hidden md:block border-l pl-4 border-gray-200">Son güncelleme: {lastUpdate}</p>}
+                        {lastUpdate && <p className="text-sm text-slate-500 font-medium hidden md:block border-l pl-4 border-slate-200">Son güncelleme: {lastUpdate}</p>}
                     </div>
                 }
                 filters={

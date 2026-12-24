@@ -110,7 +110,7 @@ export default function ExperienceModal({
                 </div>
                 <FormField label="Kariyer Detayları (Ünvan & Yıllar)">
                     <div className="flex items-center gap-1.5 mb-1.5 text-xs text-slate-500 font-medium bg-slate-50 p-2 rounded border border-slate-100">
-                        <AlertCircle size={14} className="text-indigo-500 shrink-0" />
+                        <AlertCircle size={14} className="text-blue-500 shrink-0" />
                         Şirket içi ünvan değişikliklerini ve tarihlerini buraya yazabilirsiniz.
                     </div>
                     <FormTextarea 

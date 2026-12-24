@@ -81,7 +81,7 @@ export default function KanitListesi({ kanitlar, bosMetin, onDegisti, kararYetki
                                     {[k.kanitTuru, k.kaynagi && `Kaynak: ${k.kaynagi}`, k.eldeEdilmeYontemi, `${k.yukleyen?.displayName ?? '-'}, ${formatDate(k.createdAt)}`].filter(Boolean).join(' · ')}
                                 </p>
                                 {k.dogrulandiMi && k.dogrulayan && <p className="text-xs text-emerald-700">Doğrulayan: {k.dogrulayan.displayName}, {formatDate(k.dogrulamaTarihi)}</p>}
-                                {k.gecersizMi && <p className="text-xs text-rose-700">Gerekçe: {k.gecersizlikGerekcesi}</p>}
+                                {k.gecersizMi && <p className="text-xs text-red-700">Gerekçe: {k.gecersizlikGerekcesi}</p>}
                             </div>
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
                                 {k.dosyaId && <Button size="sm" variant="secondary" leftIcon={<Download size={14} />} onClick={() => indir(k)}>İndir</Button>}

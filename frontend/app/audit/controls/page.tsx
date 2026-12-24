@@ -75,7 +75,6 @@ function ControlsPageContent() {
                     title="Toplam Kontrol"
                     value={stats.total}
                     icon={<Shield size={20} />}
-                    color="blue"
                     active={typeFilter.length === 0}
                     onClick={() => setTypeFilter([])}
                 />
@@ -83,7 +82,6 @@ function ControlsPageContent() {
                     title="Önleyici Kontroller"
                     value={stats.preventive}
                     icon={<ShieldCheck size={20} />}
-                    color="emerald"
                     active={typeFilter.length === 1 && typeFilter[0] === 'Önleyici'}
                     onClick={() => setTypeFilter(typeFilter.length === 1 && typeFilter[0] === 'Önleyici' ? [] : ['Önleyici'])}
                 />
@@ -91,7 +89,6 @@ function ControlsPageContent() {
                     title="Tespit Edici Kontroller"
                     value={stats.detective}
                     icon={<Target size={20} />}
-                    color="amber"
                     active={typeFilter.length === 1 && typeFilter[0] === 'Tespit Edici'}
                     onClick={() => setTypeFilter(typeFilter.length === 1 && typeFilter[0] === 'Tespit Edici' ? [] : ['Tespit Edici'])}
                 />
@@ -99,7 +96,6 @@ function ControlsPageContent() {
                     title="Düzeltici Kontroller"
                     value={stats.corrective}
                     icon={<AlertTriangle size={20} />}
-                    color="rose"
                     active={typeFilter.length === 1 && typeFilter[0] === 'Düzeltici'}
                     onClick={() => setTypeFilter(typeFilter.length === 1 && typeFilter[0] === 'Düzeltici' ? [] : ['Düzeltici'])}
                 />
@@ -155,15 +151,15 @@ function ControlsPageContent() {
                 itemsPerPage={20}
                 columns={[
                     { key: 'code', header: 'Kontrol Kodu',
-            sortable: true, render: (row: any) => <span className="tabular-nums text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-1 rounded">{row.code || '-'}</span> },
+            sortable: true, render: (row: any) => <span className="tabular-nums text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-1 rounded">{row.code || '-'}</span> },
                     { key: 'name', header: 'Kontrol Adı',
-            sortable: true, render: (row: any) => <span className="font-medium text-gray-800">{row.name}</span> },
+            sortable: true, render: (row: any) => <span className="font-medium text-slate-800">{row.name}</span> },
                     { key: 'type', header: 'Tür',
             sortable: true, render: (row: any) => row.type || '-' },
                     { key: 'frequency', header: 'Frekans',
             sortable: true, render: (row: any) => row.frequency || '-' },
                     { key: 'description', header: 'Açıklama',
-            sortable: true, render: (row: any) => <span className="text-gray-500 text-sm">{row.description || '-'}</span> }
+            sortable: true, render: (row: any) => <span className="text-slate-500 text-sm">{row.description || '-'}</span> }
                 ]}
             />
         </div>

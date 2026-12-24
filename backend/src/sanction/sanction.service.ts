@@ -978,9 +978,7 @@ export class SanctionService {
         return match;
     }
 
-    // IIA 2024 3-Savunma Hattı İzolasyonu:
-    // 2. Hat Uyum Birimi, 3. Hat Teftiş Kurulu (Audit/Finding) tablolarına doğrudan yazmaz.
-    // Kendi 2. hat ControlDeficiency kaydını açar ve Teftiş Kuruluna salt-okunur Combined Assurance bildirimi gönderir.
+    /** Doğrulanan eşleşme için İç Kontrolde eksiklik kaydı açar. Müşterinin adı ve kimliği yazılmaz: kayıt, MASAK yetkisi olmayanlara da açıktır. */
     async createFindingFromMatch(matchId: string, username: string = 'Sistem') {
         const match = await this.prisma.sanctionMatch.findUnique({
             where: { id: matchId },
@@ -992,8 +990,6 @@ export class SanctionService {
             throw new BadRequestException('Yalnızca doğrulanan eşleşmeler için uyum eksikliği/bildirimi oluşturulabilir.');
         }
 
-        const musteriAd = match.musteri?.ad_soyad || 'Bilinmeyen Müşteri';
-        const maskedTckn = this.maskIdentity(match.musteri?.tckn);
         const listeAd = match.entity?.list?.ad || 'Yaptırım Listesi';
 
         // 2. Hat İç Kontrol ve Uyum Müdürlüğü kapsamında kontrol eksikliği kaydı oluştur
@@ -1027,8 +1023,8 @@ export class SanctionService {
             data: {
                 controlId: control.id,
                 code,
-                title: `Yaptırım Listesi Eşleşmesi: ${musteriAd}`,
-                description: `Müşteri (${musteriAd} — Kimlik: ${maskedTckn}) ile yaptırım listesindeki kaydın aynı kişi olduğu doğrulandı.\nListe: ${listeAd}\nSkor: %${match.skor}\nGerekçe: ${match.gerekce || '-'}\n\nMalvarlığı dondurma ve yasal süresi içinde MASAK bildirimi (ŞİB / Dondurma) başlatılmalıdır.`,
+                title: 'Yaptırım listesinde doğrulanan müşteri eşleşmesi',
+                description: `Bir müşterinin ${listeAd} listesindeki kayıtla aynı kişi olduğu doğrulandı. Müşteri bilgisi MASAK Uyum modülündeki eşleşme kaydındadır.`,
                 severity: 'Kritik',
                 responsibleUnit: 'İç Kontrol ve Uyum Müdürlüğü',
                 status: 'Taslak',
@@ -1043,15 +1039,6 @@ export class SanctionService {
             targetType: 'SanctionMatch',
             targetId: matchId,
         });
-
-        // 3. Hat Teftiş Kuruluna Salt-Okunur Combined Assurance Bildirimi
-        await this.notificationService.notifyByPermission('AUDIT:PLAN_APPROVE', {
-            title: 'Doğrulanan Yaptırım Eşleşmesi Bildirimi',
-            description: `Uyum Birimi tarafından doğrulanan yaptırım eşleşmesi (${code} — ${listeAd}) kayıt altına alındı.`,
-            type: 'error',
-            module: 'audit',
-            link: '/audit/universe',
-        }).catch(() => undefined);
 
         return deficiency;
     }

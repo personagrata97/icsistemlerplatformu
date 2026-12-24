@@ -4,6 +4,7 @@ import { kanitFormu, type Kanit, type KanitBilgisi } from './kanit-api';
 import { yanitiIndir } from './dosya-indir';
 import type { AkisIslemi } from '@/components/ui/AkisIslemleri';
 import type { IslemKaydi } from './logs-api';
+import type { AdayAnahtari, AdayListesi } from './bulgu-adayi';
 // import { toast } from '@/components/Toast'; // Moved to components
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -2062,19 +2063,16 @@ export const auditApi = {
         });
         return handleResponse(res);
     },
-    getCombinedAssuranceSignals: async () => {
-        const res = await istek(`${API_BASE_URL}/audit/combined-assurance/signals`);
+    getFindingCandidates: async (suzgec: { page: number; pageSize: number; kaynak?: string; durum?: string; ara?: string; sortBy?: string; sortDir?: string }): Promise<AdayListesi> => {
+        const res = await istek(`${API_BASE_URL}/audit/finding-candidates?${sorguMetni(suzgec)}`);
         return handleResponse(res);
     },
-    importCombinedSignalToAudit: async (payload: {
-        sourceType: 'CONTROL_DEFICIENCY' | 'RISK_ALERT' | 'SANCTION_MATCH' | 'MASAK_STR';
-        sourceId: string;
-        targetAuditId: string;
-    }) => {
-        const res = await istek(`${API_BASE_URL}/audit/combined-assurance/import-to-audit`, {
-            method: 'POST',
-            body: JSON.stringify(payload),
-        });
+    openFindingFromCandidate: async (veri: AdayAnahtari & { denetimId: string; risk: string }): Promise<{ id: string; code: string | null }> => {
+        const res = await istek(`${API_BASE_URL}/audit/finding-candidates/finding`, { method: 'POST', body: JSON.stringify(veri) });
+        return handleResponse(res);
+    },
+    dismissFindingCandidate: async (veri: AdayAnahtari & { gerekce: string }) => {
+        const res = await istek(`${API_BASE_URL}/audit/finding-candidates/dismiss`, { method: 'POST', body: JSON.stringify(veri) });
         return handleResponse(res);
     },
 };

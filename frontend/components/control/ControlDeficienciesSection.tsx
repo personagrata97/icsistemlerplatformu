@@ -96,7 +96,6 @@ export default function ControlDeficienciesSection() {
                     title="Toplam Kontrol Eksikliği"
                     value={deficienciesList.length}
                     icon={AlertOctagon}
-                    color="red"
                     active={quickFilter === 'ALL'}
                     onClick={() => setQuickFilter('ALL')}
                 />
@@ -104,7 +103,6 @@ export default function ControlDeficienciesSection() {
                     title="Aksiyondaki Eksiklikler"
                     value={activeDeficiencies.length}
                     icon={Clock}
-                    color="amber"
                     active={quickFilter === 'ACTIVE'}
                     onClick={() => setQuickFilter(quickFilter === 'ACTIVE' ? 'ALL' : 'ACTIVE')}
                 />
@@ -112,7 +110,7 @@ export default function ControlDeficienciesSection() {
                     title="Kapatılan Eksiklikler"
                     value={closedDeficiencies.length}
                     icon={CheckCircle2}
-                    color="emerald"
+                    tone="success"
                     active={quickFilter === 'CLOSED'}
                     onClick={() => setQuickFilter(quickFilter === 'CLOSED' ? 'ALL' : 'CLOSED')}
                 />
@@ -120,7 +118,7 @@ export default function ControlDeficienciesSection() {
                     title="Kritik/Yüksek Eksiklikler"
                     value={deficienciesList.filter((d: any) => d.severity === 'Yüksek' || d.severity === 'Kritik').length}
                     icon={Sliders}
-                    color="purple"
+                    tone="danger"
                     active={quickFilter === 'HIGH'}
                     onClick={() => setQuickFilter(quickFilter === 'HIGH' ? 'ALL' : 'HIGH')}
                 />
@@ -153,7 +151,7 @@ export default function ControlDeficienciesSection() {
                         },
                         {
                             key: 'severity', header: 'Önem Seviyesi', width: '130px', render: (item: any) => (
-                                <StatusBadge value={item.severity || 'Orta'} type="severity" size="sm" />
+                                <StatusBadge value={item.severity || 'Orta'} type="risk" size="sm" />
                             )
                         },
                         { key: 'status', header: 'Durum', width: '140px', render: (item: any) => <StatusBadge value={item.status} type="status" /> },
@@ -189,15 +187,15 @@ export default function ControlDeficienciesSection() {
                         </ModalFooter>
                     }
                 >
-                    <div className="space-y-4 text-xs text-gray-700">
+                    <div className="space-y-4 text-xs text-slate-700">
                         <div className="p-3 bg-red-50 border border-red-200 rounded-xl space-y-1">
-                            <div className="font-bold text-gray-900 text-sm">{selectedDeficiency.title}</div>
+                            <div className="font-bold text-slate-900 text-sm">{selectedDeficiency.title}</div>
                             <div><strong>Sorumlu Birim:</strong> {selectedDeficiency.responsibleUnit || selectedDeficiency.control?.department}</div>
                             <div><strong>Önem Seviyesi:</strong> {selectedDeficiency.severity}</div>
                         </div>
 
-                        <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-1.5">
-                            <div className="font-bold text-gray-900">Eksiklik Açıklaması:</div>
+                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                            <div className="font-bold text-slate-900">Eksiklik Açıklaması:</div>
                             <StructuredText text={selectedDeficiency.description} />
                         </div>
 
@@ -210,7 +208,7 @@ export default function ControlDeficienciesSection() {
 
                         <div className="space-y-1">
                             <FormTextarea label="Düzeltici Aksiyon Planı:"
-                                className="w-full p-2.5 border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                                className="w-full p-2.5 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                                 rows={3}
                                 placeholder="Düzeltici aksiyon planı ve çözüm adımlarını girin..."
                                 value={actionPlanInput}

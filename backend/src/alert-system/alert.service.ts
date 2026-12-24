@@ -110,12 +110,12 @@ export class AlertService implements OnModuleInit {
         }
         const id = acik?.uyari_id ?? (await this.prisma.uyari.create({ data: { ...olcum, kpi_kodu: kpiKodu, senaryo_kodu: GERCEKLESEN, durum: UYARI.ACIK } })).uyari_id;
         const bildirim: NotificationPayload = {
-            title: limit.seviye === 'RED' ? 'Kritik Limit Aşımı' : 'Limit Aşımı', description: mesaj, type: limit.seviye === 'RED' ? 'error' : 'warning', module: 'risk',
+            title: limit.seviye === 'RED' ? 'Limit Aşımı' : 'Erken Uyarı', description: mesaj, type: limit.seviye === 'RED' ? 'error' : 'warning', module: 'risk',
         };
         await this.notificationService.notifyByPermission('RISK:ALERT_CLOSE', { ...bildirim, link: `/risk/alerts/${id}` });
-        // Teftiş kritik aşımlardan haberdar olur; bulguya dönüştürme kararını kendisi verir.
+        // Teftiş limit aşımından haberdar olur; bulguya dönüştürme kararını kendisi verir.
         if (limit.seviye === 'RED') {
-            await this.notificationService.notifyByPermission('AUDIT:PLAN_APPROVE', { ...bildirim, title: 'Risk Yönetimi: Kritik Limit Aşımı', module: 'audit', link: '/audit/universe' });
+            await this.notificationService.notifyByPermission('AUDIT:PLAN_APPROVE', { ...bildirim, title: 'Risk Yönetimi: Limit Aşımı', module: 'audit', link: '/audit/finding-candidates' });
         }
     }
 

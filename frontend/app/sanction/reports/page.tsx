@@ -102,7 +102,7 @@ function SanctionReportsPageContent() {
                                 <div className="p-2 bg-emerald-50 text-emerald-700 rounded-lg shrink-0">
                                     <FileText size={18}/>
                                 </div>
-                                <span className="font-bold text-gray-900">{item.ad || item.title || 'Yaptırım Raporu'}</span>
+                                <span className="font-bold text-slate-900">{item.ad || item.title || 'Yaptırım Raporu'}</span>
                             </div>
                         )
                     },
@@ -119,8 +119,7 @@ function SanctionReportsPageContent() {
                         header: 'Tarih',
                         width: '140px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500 tabular-nums">
-                                <Calendar size={13} className="text-gray-400" />
+                            <div className="flex items-center gap-1.5 text-xs text-slate-500 tabular-nums">
                                 <DateDisplay date={item.tarih || item.period || item.generatedAt} />
                             </div>
                         )
@@ -130,8 +129,8 @@ function SanctionReportsPageContent() {
                         header: 'Oluşturan',
                         width: '160px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-700 font-medium">
-                                <User size={14} className="text-gray-400" />
+                            <div className="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
+                                <User size={14} className="text-slate-400" />
                                 <span>{item.olusturan || item.generatedBy || 'Uyum Birimi'}</span>
                             </div>
                         )

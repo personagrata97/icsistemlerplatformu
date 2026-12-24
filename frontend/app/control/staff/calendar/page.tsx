@@ -100,17 +100,15 @@ function ControlStaffCalendarPageContent() {
                     title="Toplam Kadro"
                     value={staffCapacity.length}
                     icon={Users}
-                    color="blue"
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
                 />
-                <StatCard title="Ort. Kapasite Kullanımı" value={`%${avgCapacity}`} icon={Clock} color="emerald" />
-                <StatCard title="Aktif Test Yürüten" value={activeTestersCount} icon={Calendar} color="purple" />
+                <StatCard title="Ort. Kapasite Kullanımı" value={`%${avgCapacity}`} icon={Clock} />
+                <StatCard title="Aktif Test Yürüten" value={activeTestersCount} icon={Calendar} />
                 <StatCard
                     title="Planlanan İzinler"
                     value={plannedLeavesCount}
                     icon={Calendar}
-                    color="amber"
                     active={statusFilter.length === 1 && statusFilter[0] === 'İzinli'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'İzinli' ? [] : ['İzinli'])}
                 />
@@ -153,7 +151,7 @@ function ControlStaffCalendarPageContent() {
                                 <PersonCell name={row.name} size="md"/>
                                 <div>
                                     <div className="font-bold text-slate-900 text-xs">{row.name}</div>
-                                    <div className="text-[11px] text-slate-500">{row.title}</div>
+                                    <div className="text-2xs text-slate-500">{row.title}</div>
                                 </div>
                             </div>
                         ) },

@@ -100,7 +100,7 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
                     <Layers className="text-primary w-6 h-6 shrink-0 mt-0.5" />
                     <div>
                         <h4 className="text-xs font-bold text-primary">Kurumsal Rapor Standardı</h4>
-                        <p className="text-xs text-gray-600 mt-1">
+                        <p className="text-xs text-slate-600 mt-1">
                             Birim bazlı nüshalarda kişisel verilerin korunması ve görev ayrılığı ilkesi gereği yalnızca ilgili birime özel bulgular filtrelenir.
                             Bölüm numaraları (`3.2`) ve bağlam metinleri korunur.
                         </p>
@@ -137,7 +137,7 @@ export default function PartialCopyModal({ isOpen, onClose, reportId = 'IS.1.202
                             value={selectedUnit}
                             onChange={(val) => setSelectedUnit(val as string)}
                         />
-                        <p className="text-[11px] text-gray-400 mt-1">
+                        <p className="text-2xs text-slate-400 mt-1">
                             Seçilen birime türev numaralı (Örn: `İS.1.2026/TAHSİSAT`) kısmi nüsha basılacaktır.
                         </p>
                     </div>

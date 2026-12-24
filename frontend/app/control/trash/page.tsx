@@ -124,7 +124,7 @@ function ControlTrashPageContent() {
                     title="Toplam Silinen Kayıt"
                     value={trashItems.length}
                     icon={Trash2}
-                    color="rose"
+                    tone="neutral"
                     active={filterType.length === 0}
                     onClick={() => setFilterType([])}
                 />
@@ -132,7 +132,7 @@ function ControlTrashPageContent() {
                     title="Kontrol Noktaları"
                     value={trashItems.filter(t => t.entityType === 'control').length}
                     icon={ShieldX}
-                    color="blue"
+                    tone="neutral"
                     active={filterType.length === 1 && filterType[0] === 'control'}
                     onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'control' ? [] : ['control'])}
                 />
@@ -140,7 +140,7 @@ function ControlTrashPageContent() {
                     title="Test Kayıtları"
                     value={trashItems.filter(t => t.entityType === 'test').length}
                     icon={Trash2}
-                    color="emerald"
+                    tone="neutral"
                     active={filterType.length === 1 && filterType[0] === 'test'}
                     onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'test' ? [] : ['test'])}
                 />
@@ -148,7 +148,7 @@ function ControlTrashPageContent() {
                     title="Eksiklik Kayıtları"
                     value={trashItems.filter(t => t.entityType === 'deficiency').length}
                     icon={AlertTriangle}
-                    color="amber"
+                    tone="neutral"
                     active={filterType.length === 1 && filterType[0] === 'deficiency'}
                     onClick={() => setFilterType(filterType.length === 1 && filterType[0] === 'deficiency' ? [] : ['deficiency'])}
                 />
@@ -190,14 +190,14 @@ function ControlTrashPageContent() {
                     columns={[
                         { key: 'code', header: 'Kayıt Kodu', width: '150px', render: (item: any) => <CodeBadge code={item.code}/> },
                         { key: 'type', header: 'Tür', width: '180px', render: (item: any) => (
-                            <Badge variant="secondary" size="sm">
+                            <Badge variant="gray" size="sm">
                                 {ENTITY_LABELS[item.entityType] || item.type}
                             </Badge>
                         ) },
                         { key: 'title', header: 'Kayıt Başlığı & Silme Nedeni', sortable: true, render: (item: any) => (
                             <div>
                                 <div className="font-bold text-slate-900 text-xs">{item.title}</div>
-                                <div className="text-[11px] text-slate-500 font-medium mt-0.5">Neden: {item.reason} • Silen: {item.deletedBy}</div>
+                                <div className="text-2xs text-slate-500 font-medium mt-0.5">Neden: {item.reason} • Silen: {item.deletedBy}</div>
                             </div>
                         ) },
                         { key: 'deletedAt', header: 'Silinme Tarihi', type: 'date' as any, width: '160px' },
@@ -239,7 +239,7 @@ function ControlTrashPageContent() {
                     }
                 >
                     <div className="space-y-4 text-xs">
-                        <div className="bg-rose-50/60 p-4 rounded-xl border border-rose-200/80 space-y-2">
+                        <div className="bg-red-50/60 p-4 rounded-xl border border-red-200/80 space-y-2">
                             <h4 className="font-bold text-sm text-slate-900">{selectedItem.title}</h4>
                             <StatusBadge value={ENTITY_LABELS[selectedItem.entityType] || selectedItem.type} type="status" />
                         </div>

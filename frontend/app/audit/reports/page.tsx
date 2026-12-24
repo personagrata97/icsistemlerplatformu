@@ -149,7 +149,6 @@ function ReportsPageContent() {
                 <StatCard
                     title="Toplam Denetim"
                     value={stats.totalAudits}
-                    tone="total"
                     icon={<FileBarChart size={20} />}
                     onClick={() => router.push('/audit')}
                 />
@@ -171,14 +170,14 @@ function ReportsPageContent() {
                 <StatCard
                     title="Kapalı Bulgu"
                     value={stats.closedFindings}
-                    color="emerald"
+                    tone="success"
                     icon={<Shield size={20} />}
                     onClick={() => router.push('/audit/findings')}
                 />
                 <StatCard
                     title="Kritik Risk"
                     value={stats.criticalFindings}
-                    tone="critical"
+                    risk="Kritik"
                     icon={<Activity size={20} />}
                     onClick={() => router.push('/audit/findings')}
                 />
@@ -186,7 +185,6 @@ function ReportsPageContent() {
                 <StatCard
                     title="Ortalama Süre"
                     value={`${stats.avgDuration || 0} Gün`}
-                    tone="planned"
                     icon={<Activity size={20} />}
                 />
             </div>
@@ -235,7 +233,7 @@ function ReportsPageContent() {
                                     <div className={`p-2 rounded-lg shrink-0 ${isWord ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-red-600'}`}>
                                         <FileText size={18} />
                                     </div>
-                                    <span className="font-medium text-gray-900">{translateTitle(item.title)}</span>
+                                    <span className="font-medium text-slate-900">{translateTitle(item.title)}</span>
                                 </div>
                             );
                         }
@@ -245,7 +243,7 @@ function ReportsPageContent() {
                         header: 'Tür',
                         sortable: true,
                         render: (item: any) => (
-                            <span className="bg-gray-100 text-gray-700 py-1 px-2.5 rounded text-xs font-medium border border-gray-200">
+                            <span className="bg-slate-100 text-slate-700 py-1 px-2.5 rounded text-xs font-medium border border-slate-200">
                                 {REPORT_TYPE_LABELS[item.type] || item.type}
                             </span>
                         )
@@ -254,7 +252,7 @@ function ReportsPageContent() {
                         key: 'period',
                         header: 'Dönem',
                         sortable: true,
-                        render: (item: any) => <span className="tabular-nums text-gray-600">{item.period}</span>
+                        render: (item: any) => <span className="tabular-nums text-slate-600">{item.period}</span>
                     },
                     {
                         key: 'generatedBy',

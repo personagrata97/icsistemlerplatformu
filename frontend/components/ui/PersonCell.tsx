@@ -25,7 +25,7 @@ export const PersonCell: React.FC<PersonCellProps> = ({
     const initials = name.split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toLocaleUpperCase('tr-TR');
 
     const avatarSizeClass = size === 'sm' ? 'w-7 h-7 text-xs' : 'w-9 h-9 text-sm';
-    const titleTextSizeClass = size === 'sm' ? 'text-[11px]' : 'text-xs';
+    const titleTextSizeClass = size === 'sm' ? 'text-2xs' : 'text-xs';
 
     const subtitleText = [title, sicilNo ? `Sicil: ${sicilNo}` : null].filter(Boolean).join(' • ');
 

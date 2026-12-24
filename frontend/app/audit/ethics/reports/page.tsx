@@ -84,7 +84,6 @@ function EthicsReportsPageContent() {
                     title="Toplam Bildirim"
                     value={stats?.totalReports || 0}
                     icon={Shield}
-                    color="blue"
                     infoTooltip="Sisteme kaydedilen toplam etik ihbar ve bildirim sayısı"
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
@@ -93,7 +92,7 @@ function EthicsReportsPageContent() {
                     title="Açık Vakalar"
                     value={stats?.openReports || 0}
                     icon={AlertTriangle}
-                    color="amber"
+                    tone="warning"
                     infoTooltip="Henüz karara bağlanmamış incelemedeki vakalar"
                     active={statusFilter.length === 1 && statusFilter[0] === 'Yeni'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Yeni' ? [] : ['Yeni'])}
@@ -102,7 +101,6 @@ function EthicsReportsPageContent() {
                     title="İncelenen Vakalar"
                     value={stats?.investigating || 0}
                     icon={Users}
-                    color="purple"
                     infoTooltip="Müfettiş/Etik Kurul ataması yapılmış detaylı incelemedekiler"
                     active={statusFilter.length === 1 && statusFilter[0] === 'İnceleniyor'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'İnceleniyor' ? [] : ['İnceleniyor'])}
@@ -111,7 +109,7 @@ function EthicsReportsPageContent() {
                     title="Kapatılan Vakalar"
                     value={stats?.closedReports || 0}
                     icon={CheckCircle}
-                    color="emerald"
+                    tone="success"
                     infoTooltip="Karara bağlanarak arşive kaldırılan bildirimler"
                     active={statusFilter.length === 2 && statusFilter.includes('Sonuçlandı') && statusFilter.includes('Kapatıldı')}
                     onClick={() => setStatusFilter(

@@ -28,7 +28,7 @@ import { getUserErrorMessage } from '@/lib/error-utils';
 // Merkezi risk renk paletine (Düşük=Sarı, Orta=Turuncu, Yüksek=Kırmızı, Kritik=Bordo) delege eder
 const getRiskColor = (level: string | undefined) => {
     const norm = normalizeRiskLevel(level);
-    if (!norm) return { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-300' };
+    if (!norm) return { bg: 'bg-slate-100', text: 'text-slate-600', border: 'border-slate-300' };
     const p = RISK_PALETTE[norm];
     return { bg: p.cardLight, text: p.text, border: p.border };
 };
@@ -516,11 +516,11 @@ function UnitRcmPageContent() {
             <div className="flex items-center gap-4">
                 <BackButton href="/audit/universe" label="Denetim Evrenine Dön" />
                 <div className="flex-1">
-                    <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                         <Activity className="text-primary" size={24} />
                         {unit.name}
                     </h2>
-                    <p className="text-sm text-gray-500">Risk Kontrol Matrisi (RCM) - Süreç, Risk ve Kontrol Yönetimi</p>
+                    <p className="text-sm text-slate-500">Risk Kontrol Matrisi (RCM) - Süreç, Risk ve Kontrol Yönetimi</p>
                 </div>
                 {canManage && (
                     <div className="flex items-center gap-3">
@@ -545,8 +545,8 @@ function UnitRcmPageContent() {
             <div className="space-y-4">
                 {processes.length === 0 ? (
                     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 text-center py-12">
-                        <Activity size={48} className="mx-auto mb-4 text-gray-300" />
-                        <p className="text-gray-500 mb-4">Henüz tanımlanmış bir süreç yok.</p>
+                        <Activity size={48} className="mx-auto mb-4 text-slate-300" />
+                        <p className="text-slate-500 mb-4">Henüz tanımlanmış bir süreç yok.</p>
                         {canManage && (
                             <Button onClick={() => openProcessModal()} leftIcon={<Plus size={20} />}>
                                 Yeni Süreç
@@ -558,17 +558,17 @@ function UnitRcmPageContent() {
                         <div key={proc.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                             {/* Process Header */}
                             <div
-                                className="flex items-center justify-between p-4 bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors"
+                                className="flex items-center justify-between p-4 bg-slate-50 cursor-pointer hover:bg-slate-100 transition-colors"
                                 onClick={() => handleExpandProcess(proc.id)}
                             >
                                 <div className="flex items-center gap-3">
                                     {expandedProcess === proc.id ? (
-                                        <ChevronDown className="w-5 h-5 text-gray-500" />
+                                        <ChevronDown className="w-5 h-5 text-slate-500" />
                                     ) : (
-                                        <ChevronRight className="w-5 h-5 text-gray-500" />
+                                        <ChevronRight className="w-5 h-5 text-slate-500" />
                                     )}
                                     <Activity className="w-5 h-5 text-blue-600" />
-                                    <span className="font-semibold text-lg text-gray-800">{proc.name}</span>
+                                    <span className="font-semibold text-lg text-slate-800">{proc.name}</span>
                                     {proc.owner && (
                                         <StatusBadge value={proc.owner} type="status" />
                                     )}
@@ -596,7 +596,7 @@ function UnitRcmPageContent() {
                             {expandedProcess === proc.id && (
                                 <div className="p-4 border-t bg-white">
                                     {!proc.risks?.length ? (
-                                        <p className="text-sm text-gray-400 italic ml-8">Tanımlı risk yok.</p>
+                                        <p className="text-sm text-slate-400 italic ml-8">Tanımlı risk yok.</p>
                                     ) : (
                                         <div className="space-y-3 ml-4">
                                             {proc.risks?.map((risk: any) => {
@@ -604,17 +604,17 @@ function UnitRcmPageContent() {
                                                 return (
                                                     <div key={risk.id} className={`border rounded-lg ${riskColor.border} border-l-4`}>
                                                         <div
-                                                            className="flex items-center justify-between p-3 cursor-pointer hover:bg-gray-50 transition-colors"
+                                                            className="flex items-center justify-between p-3 cursor-pointer hover:bg-slate-50 transition-colors"
                                                             onClick={() => handleExpandRisk(risk.id)}
                                                         >
                                                             <div className="flex items-center gap-3">
                                                                 {expandedRisk === risk.id ? (
-                                                                    <ChevronDown className="w-4 h-4 text-gray-400" />
+                                                                    <ChevronDown className="w-4 h-4 text-slate-400" />
                                                                 ) : (
-                                                                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                                                                    <ChevronRight className="w-4 h-4 text-slate-400" />
                                                                 )}
                                                                 <AlertTriangle className={`w-4 h-4 ${riskColor.text}`} />
-                                                                <span className="font-medium text-gray-700">
+                                                                <span className="font-medium text-slate-700">
                                                                     {risk.code ? `[${risk.code}] ` : ''}{risk.name}
                                                                 </span>
                                                                 <StatusBadge value={risk.level || 'Belirsiz'} type="risk" size="sm" />
@@ -646,31 +646,31 @@ function UnitRcmPageContent() {
 
                                                         {/* CONTROLS LIST */}
                                                         {expandedRisk === risk.id && (
-                                                            <div className="p-3 border-t bg-gray-50">
+                                                            <div className="p-3 border-t bg-slate-50">
                                                                 {!risk.controls?.length ? (
-                                                                    <p className="text-xs text-gray-400 italic ml-8">Tanımlı kontrol yok.</p>
+                                                                    <p className="text-xs text-slate-400 italic ml-8">Tanımlı kontrol yok.</p>
                                                                 ) : (
                                                                     <div className="grid gap-3 ml-8">
                                                                         {risk.controls?.map((control: any) => (
                                                                             <div
                                                                                 key={control.id}
-                                                                                className="flex items-start justify-between p-3 border rounded-lg border-l-4 border-l-green-500 bg-white hover:shadow-sm transition-shadow"
+                                                                                className="flex items-start justify-between p-3 border rounded-lg border-l-4 border-l-emerald-500 bg-white hover:shadow-sm transition-shadow"
                                                                             >
                                                                                 <div className="flex-1">
                                                                                     <div className="flex items-center gap-2">
-                                                                                        <Shield className="w-4 h-4 text-green-600" />
-                                                                                        <span className="font-semibold text-gray-800 text-sm">
+                                                                                        <Shield className="w-4 h-4 text-emerald-600" />
+                                                                                        <span className="font-semibold text-slate-800 text-sm">
                                                                                             {control.code ? `[${control.code}] ` : ''}{control.name}
                                                                                         </span>
                                                                                     </div>
-                                                                                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-500">
-                                                                                        <span><strong className="text-gray-700">Sahibi:</strong> {control.owner || '-'}</span>
-                                                                                        <span><strong className="text-gray-700">Frekans:</strong> {control.frequency || '-'}</span>
-                                                                                        <span><strong className="text-gray-700">Tip:</strong> {control.type || '-'}</span>
-                                                                                        <span><strong className="text-gray-700">Metod:</strong> {control.method || '-'}</span>
+                                                                                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-500">
+                                                                                        <span><strong className="text-slate-700">Sahibi:</strong> {control.owner || '-'}</span>
+                                                                                        <span><strong className="text-slate-700">Frekans:</strong> {control.frequency || '-'}</span>
+                                                                                        <span><strong className="text-slate-700">Tip:</strong> {control.type || '-'}</span>
+                                                                                        <span><strong className="text-slate-700">Metod:</strong> {control.method || '-'}</span>
                                                                                     </div>
                                                                                     {control.description && (
-                                                                                        <p className="mt-2 text-xs text-gray-600">{control.description}</p>
+                                                                                        <p className="mt-2 text-xs text-slate-600">{control.description}</p>
                                                                                     )}
                                                                                 </div>
                                                                                 {canManage && (
@@ -968,15 +968,15 @@ function UnitRcmPageContent() {
                             >
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between">
-                                        <h3 className="font-bold text-gray-900 text-lg flex items-center gap-2">
+                                        <h3 className="font-bold text-slate-900 text-lg flex items-center gap-2">
                                             <Activity size={18} className="text-blue-600" />
                                             {tmpl.name}
                                         </h3>
-                                        <Badge variant="secondary" size="md">
+                                        <Badge variant="gray" size="md">
                                             {tmpl.owner}
                                         </Badge>
                                     </div>
-                                    <p className="text-sm text-gray-500">{tmpl.description}</p>
+                                    <p className="text-sm text-slate-500">{tmpl.description}</p>
 
                                     <div className="pt-2 flex items-center gap-4 text-xs">
                                         <Badge variant="danger" size="md" className="gap-1 font-medium">

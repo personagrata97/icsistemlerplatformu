@@ -121,7 +121,7 @@ function EuListPageContent() {
                         header: 'EU ID',
                         width: '130px',
                         render: (item: any) => (
-                            <code className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded">
+                            <code className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
                                 {item.euId}
                             </code>
                         )
@@ -135,7 +135,7 @@ function EuListPageContent() {
                                 <div className="p-2 bg-blue-50 text-blue-600 rounded-lg shrink-0">
                                     {item.tur === 'TUZEL' ? <Building2 size={18} /> : <User size={18} />}
                                 </div>
-                                <span className="font-bold text-gray-900">{item.adSoyad}</span>
+                                <span className="font-bold text-slate-900">{item.adSoyad}</span>
                             </div>
                         )
                     },
@@ -144,7 +144,7 @@ function EuListPageContent() {
                         header: 'Tür',
                         width: '100px',
                         render: (item: any) => (
-                            <span className="text-xs font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 rounded">
+                            <span className="text-xs font-semibold px-2 py-0.5 bg-slate-100 text-slate-700 rounded">
                                 {item.tur === 'TUZEL' ? 'Tüzel' : 'Gerçek'}
                             </span>
                         )
@@ -155,8 +155,7 @@ function EuListPageContent() {
                         header: 'Güncelleme Tarihi',
                         width: '150px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
-                                <Calendar size={13} className="text-gray-400" />
+                            <div className="flex items-center gap-1.5 text-xs text-slate-600 tabular-nums">
                                 <span>{formatDate(item.tarih)}</span>
                             </div>
                         )

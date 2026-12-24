@@ -14,7 +14,6 @@ import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
-import RefreshButton from '@/components/ui/RefreshButton';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
@@ -25,7 +24,7 @@ import type { Gosterge, Seviye, VeriDurumu } from '@/lib/risk-gosterge';
 import { gostergeDegeri } from '@/lib/risk-uyari';
 
 const VERISIZ = 'VERI_YOK';
-const SEVIYELER = [{ value: 'RED', label: 'Kritik' }, { value: 'YELLOW', label: 'Erken Uyarı' }, { value: 'GREEN', label: 'Limit İçinde' }, { value: VERISIZ, label: 'Hesaplanamadı' }];
+const SEVIYELER = [{ value: 'RED', label: 'Limit Aşımı' }, { value: 'YELLOW', label: 'Erken Uyarı' }, { value: 'GREEN', label: 'Limit İçinde' }, { value: VERISIZ, label: 'Hesaplanamadı' }];
 const AGIRLIK: Record<string, number> = { RED: 0, YELLOW: 1, [VERISIZ]: 2, GREEN: 3 };
 const seviyesi = (g: Gosterge) => g.seviye ?? VERISIZ;
 const HAFTA = 7 * 86400000;
@@ -117,26 +116,25 @@ export default function RiskPanosu() {
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Kritik Göstergeler" value={say('RED')} icon={AlertTriangle} color="red" infoTooltip="Kritik limitini aşan göstergeler" {...kart('RED')} />
-                <StatCard title="Erken Uyarıdakiler" value={say('YELLOW')} icon={Gauge} color="amber" infoTooltip="Erken uyarı eşiğini aşan, kritik limitine ulaşmayan göstergeler" {...kart('YELLOW')} />
-                <StatCard title="Hesaplanamayanlar" value={say(VERISIZ)} icon={HelpCircle} color="slate" infoTooltip="Verisi eksik olduğu için değeri bulunmayan göstergeler" {...kart(VERISIZ)} />
-                <StatCard title="Açık Uyarılar" value={acikUyari ?? '-'} icon={Bell} color="purple" infoTooltip="Kapatılmamış limit aşımı uyarıları" onClick={() => router.push('/risk/alerts')} />
+                <StatCard title="Limiti Aşanlar" value={say('RED')} icon={AlertTriangle} tone="danger" {...kart('RED')} />
+                <StatCard title="Erken Uyarıdakiler" value={say('YELLOW')} icon={Gauge} tone="warning" infoTooltip="Erken uyarı eşiğini geçen, limitini henüz aşmayan göstergeler" {...kart('YELLOW')} />
+                <StatCard title="Hesaplanamayanlar" value={say(VERISIZ)} icon={HelpCircle} tone="neutral" infoTooltip="Verisi eksik olduğu için değeri bulunmayan göstergeler" {...kart(VERISIZ)} />
+                <StatCard title="Açık Uyarılar" value={acikUyari ?? '-'} icon={Bell} tone="warning" onClick={() => router.push('/risk/alerts')} />
             </div>
 
-            <PageToolbar
+            <PageToolbar onRefresh={oku}
                 searchPlaceholder="Gösterge ara..." searchValue={arama} onSearchChange={setArama}
                 filters={
                     <DataFilterPanel
                         data={gostergeler} onClear={temizle}
                         fields={[
-                            { id: 'seviye', label: 'Risk Seviyesi', accessor: seviyesi, value: seviye, onChange: setSeviye, staticOptions: SEVIYELER },
+                            { id: 'seviye', label: 'Limit Durumu', accessor: seviyesi, value: seviye, onChange: setSeviye, staticOptions: SEVIYELER },
                             { id: 'alan', label: 'Alan', accessor: 'alan', value: alan, onChange: setAlan },
                         ]}
                     />
                 }
                 rightActions={
                     <>
-                        <RefreshButton onClick={oku} />
                         <Button variant="secondary" yetki="RISK:CALCULATE" leftIcon={<Calculator size={16} />} isLoading={hesaplaniyor} onClick={hesapla}>Yeniden Hesapla</Button>
                         <Button yetki="RISK:DATA_UPLOAD" leftIcon={<FileUp size={16} />} onClick={() => setYuklemeAcik(true)}>Dosyadan Yükle</Button>
                     </>
@@ -158,8 +156,8 @@ export default function RiskPanosu() {
                     { key: 'alan', header: 'Alan', width: '160px', align: 'left', sortable: true, render: g => <span className="text-sm text-slate-600">{g.alan}</span> },
                     { key: 'deger', header: 'Değer', width: '150px', align: 'right', sortable: false, render: g => <span className="text-sm font-semibold tabular-nums text-slate-900">{g.deger === null ? '-' : gostergeDegeri(g.deger, g.birim)}</span> },
                     { key: 'uyari', header: 'Erken Uyarı Eşiği', width: '150px', align: 'right', sortable: false, render: g => <Limit g={g} seviye="YELLOW" /> },
-                    { key: 'kritik', header: 'Kritik Limit', width: '130px', align: 'right', sortable: false, render: g => <Limit g={g} seviye="RED" /> },
-                    { key: 'seviye', header: 'Risk Seviyesi', width: '140px', align: 'center', sortable: true, sortValue: g => AGIRLIK[seviyesi(g)], render: g => (g.seviye ? <StatusBadge type="risk" value={g.seviye} /> : <Badge>Hesaplanamadı</Badge>) },
+                    { key: 'kritik', header: 'Limit', width: '130px', align: 'right', sortable: false, render: g => <Limit g={g} seviye="RED" /> },
+                    { key: 'seviye', header: 'Limit Durumu', width: '140px', align: 'center', sortable: true, sortValue: g => AGIRLIK[seviyesi(g)], render: g => (g.seviye ? <StatusBadge type="risk" value={g.seviye} /> : <Badge>Hesaplanamadı</Badge>) },
                     {
                         key: 'actions', header: 'İşlemler', width: '90px', render: g => (
                             <TableActions items={[{ islem: 'incele', onClick: () => ac(g.kod) }, { islem: 'limitDuzenle', yetki: 'RISK:LIMIT_EDIT', hidden: !g.limitler.length, onClick: () => setLimiti(g) }]} />

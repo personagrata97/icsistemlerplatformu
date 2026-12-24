@@ -84,9 +84,9 @@ export default function AuditsPage() {
 
     const sayi = (...d: string[]) => d.reduce((t, x) => t + (liste.durumSayilari[x] ?? 0), 0);
     const kartlar = [
-        { ad: 'Toplam Denetim', deger: sayi(...Object.keys(liste.durumSayilari)), simge: <FileText size={20} />, ton: 'total', durum: null },
-        { ad: 'Planlandı', deger: sayi(DENETIM.PLANLANDI), simge: <Calendar size={20} />, ton: 'planned', durum: DENETIM.PLANLANDI },
-        { ad: 'Devam Ediyor', deger: sayi(DENETIM.SAHADA), simge: <Activity size={20} />, ton: 'warning', durum: DENETIM.SAHADA },
+        { ad: 'Toplam Denetim', deger: sayi(...Object.keys(liste.durumSayilari)), simge: <FileText size={20} />, ton: 'info', durum: null },
+        { ad: 'Planlandı', deger: sayi(DENETIM.PLANLANDI), simge: <Calendar size={20} />, ton: 'neutral', durum: DENETIM.PLANLANDI },
+        { ad: 'Devam Ediyor', deger: sayi(DENETIM.SAHADA), simge: <Activity size={20} />, ton: 'info', durum: DENETIM.SAHADA },
         { ad: 'Tamamlandı', deger: sayi(DENETIM.TAMAMLANDI), simge: <CheckCircle size={20} />, ton: 'success', durum: DENETIM.TAMAMLANDI },
     ] as const;
 

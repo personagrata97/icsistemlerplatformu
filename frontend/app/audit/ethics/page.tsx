@@ -48,7 +48,7 @@ const getSlaStatus = (item: EthicsReport) => {
 
     if (diffDays < 0) return { text: `${Math.abs(diffDays)} gün gecikti`, color: 'text-red-600', isOverdue: true };
     if (diffDays <= 3) return { text: `${diffDays} gün kaldı`, color: 'text-amber-600', isOverdue: false };
-    return { text: `${diffDays} gün kaldı`, color: 'text-green-600', isOverdue: false };
+    return { text: `${diffDays} gün kaldı`, color: 'text-emerald-600', isOverdue: false };
 };
 
 const TYPE_MAP: Record<string, string> = {
@@ -286,7 +286,7 @@ function EthicsPageContent() {
                         <StatCard
                             title="Açık (Yeni)"
                             value={activeOpenCount}
-                            tone="danger"
+                            tone="warning"
                             icon={<AlertTriangle size={20} />}
                             active={filterStatus.includes('Yeni')}
                             onClick={() => {
@@ -300,7 +300,6 @@ function EthicsPageContent() {
                         <StatCard
                             title="İnceleniyor"
                             value={activeInvestigatingCount}
-                            tone="info"
                             icon={<Search size={20} />}
                             active={filterStatus.includes('İnceleniyor')}
                             onClick={() => {
@@ -328,7 +327,7 @@ function EthicsPageContent() {
                         <StatCard
                             title="Geciken"
                             value={activeOverdueCount}
-                            tone="planned"
+                            tone="danger"
                             icon={<AlertTriangle size={20} />}
                             active={filterOverdue}
                             onClick={() => setFilterOverdue(!filterOverdue)}
@@ -408,8 +407,8 @@ function EthicsPageContent() {
                                             <MessageSquare size={16} />
                                         </div>
                                         <div className="flex flex-col">
-                                            <span className="text-gray-900 font-semibold line-clamp-1">{TYPE_MAP[item.type] || item.type}</span>
-                                            <span className="text-[10px] text-gray-400 tabular-nums tracking-tighter uppercase">{item.recordNo || '-'}</span>
+                                            <span className="text-slate-900 font-semibold line-clamp-1">{TYPE_MAP[item.type] || item.type}</span>
+                                            <span className="text-2xs text-slate-400 tabular-nums tracking-tighter uppercase">{item.recordNo || '-'}</span>
                                         </div>
                                     </div>
                                 )
@@ -421,7 +420,7 @@ function EthicsPageContent() {
                                 width: '150px',
                                 render: (item: any) => {
                                     const srcName = item.source || 'Web Form';
-                                    return <span className="text-gray-600 font-medium">{SOURCE_MAP[srcName] || srcName}</span>;
+                                    return <span className="text-slate-600 font-medium">{SOURCE_MAP[srcName] || srcName}</span>;
                                 }
                             },
                             {
@@ -436,7 +435,6 @@ function EthicsPageContent() {
                                             <div className="cell-date mb-0.5">
                                                 {(item.created_at || item.date) ? (
                                                     <>
-                                                        <Calendar size={14} className="text-gray-400 shrink-0" />
                                                         {item.created_at ? formatDate(item.created_at) : item.date}
                                                     </>
                                                 ) : (
@@ -444,7 +442,7 @@ function EthicsPageContent() {
                                                 )}
                                             </div>
                                             {sla && (
-                                                <span className={`text-[10px] font-bold ${sla.color}`}>
+                                                <span className={`text-2xs font-bold ${sla.color}`}>
                                                     {sla.text}
                                                 </span>
                                             )}
@@ -505,7 +503,7 @@ function EthicsPageContent() {
                         emptyIcon={MessageSquare}
                         emptyTitle="Bildirim Bulunamadı"
                         emptyDescription="Arama kriterlerinize uygun veya sistemde kayıtlı bir etik bildirim bulunmuyor."
-                        className="shadow-sm border border-gray-100"
+                        className="shadow-sm border border-slate-100"
                         searchTerm={searchTerm}
                         onClearFilters={() => {
                             setSearchTerm('');

@@ -19,7 +19,7 @@ export interface SectionCardProps {
 
 /**
  * Merkezi kart bileşeni. Başlık ölçüleri SectionHeader ile birebir aynıdır:
- * px-5 py-3.5 • w-8 h-8 ikon kutusu • text-[15px] font-bold başlık • text-xs alt başlık.
+ * px-5 py-3.5 • w-8 h-8 ikon kutusu • text-baslik font-bold başlık • text-xs alt başlık.
  */
 export const SectionCard: React.FC<SectionCardProps> = ({
     title,
@@ -55,7 +55,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
                         </div>
                     )}
                     <div className="min-w-0">
-                        <h3 className="text-[15px] font-bold text-slate-900 tracking-tight leading-snug">
+                        <h3 className="text-baslik font-bold text-slate-900 tracking-tight leading-snug">
                             {title}
                         </h3>
                         {subtitle && (

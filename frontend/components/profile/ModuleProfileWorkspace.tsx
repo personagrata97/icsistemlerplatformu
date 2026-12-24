@@ -147,12 +147,12 @@ export default function ModuleProfileWorkspace({ module }: { module: ProfileModu
                                 {p.displayName}
                             </OverflowTooltip>
                             {p.title && (
-                                <Badge variant="primary" size="sm">
+                                <Badge variant="info" size="sm">
                                     {p.title}
                                 </Badge>
                             )}
                             {p.registerNumber && (
-                                <Badge variant="secondary" size="sm" className="tabular-nums">
+                                <Badge variant="gray" size="sm" className="tabular-nums">
                                     Sicil: {p.registerNumber}
                                 </Badge>
                             )}

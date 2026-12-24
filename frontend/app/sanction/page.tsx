@@ -76,7 +76,6 @@ function SanctionDashboardPageContent() {
                 <StatCard
                     title="Toplam Taranan Portföy"
                     value={(stats.totalCustomers ?? 0).toLocaleString('tr-TR')}
-                    color="blue"
                     icon={<Shield size={20} />}
                     active={statusFilter === 'ALL' && listFilter === 'ALL'}
                     onClick={() => { setStatusFilter('ALL'); setListFilter('ALL'); }}
@@ -84,7 +83,7 @@ function SanctionDashboardPageContent() {
                 <StatCard
                     title="Kritik Eşleşme Uyarısı"
                     value={stats.criticalMatches ?? 0}
-                    color="red"
+                    tone="danger"
                     icon={<AlertTriangle size={20} />}
                     active={statusFilter === 'ACIK'}
                     onClick={() => setStatusFilter(statusFilter === 'ACIK' ? 'ALL' : 'ACIK')}
@@ -92,7 +91,7 @@ function SanctionDashboardPageContent() {
                 <StatCard
                     title="İncelemedeki Kayıtlar"
                     value={stats.inReviewMatches ?? 0}
-                    color="yellow"
+                    tone="warning"
                     icon={<Search size={20} />}
                     active={statusFilter === 'INCELEMEDE'}
                     onClick={() => setStatusFilter(statusFilter === 'INCELEMEDE' ? 'ALL' : 'INCELEMEDE')}
@@ -100,7 +99,6 @@ function SanctionDashboardPageContent() {
                 <StatCard
                     title="Aktif Yaptırım Listeleri"
                     value={stats.activeLists ?? 0}
-                    color="green"
                     icon={<Database size={20} />}
                     href="/sanction/lists"
                 />

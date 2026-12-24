@@ -331,11 +331,11 @@ export function ProfileCvSecurityTab({
                                 <div key={exp.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-start justify-between gap-2">
                                     <div>
                                         <div className="text-xs font-bold text-slate-900">{exp.position} • {exp.companyName}</div>
-                                        <div className="text-[11px] text-slate-500 mt-0.5">
+                                        <div className="text-2xs text-slate-500 mt-0.5">
                                             <DateDisplay date={exp.startDate} /> – {exp.isCurrent ? 'Devam Ediyor' : <DateDisplay date={exp.endDate} />}
                                             {exp.department ? ` • ${exp.department}` : ''}
                                         </div>
-                                        {exp.description && <p className="text-[11px] text-slate-600 mt-1">{exp.description}</p>}
+                                        {exp.description && <p className="text-2xs text-slate-600 mt-1">{exp.description}</p>}
                                     </div>
                                     <Button
                                         type="button"
@@ -372,8 +372,8 @@ export function ProfileCvSecurityTab({
                                 <div key={ed.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-start justify-between gap-2">
                                     <div>
                                         <div className="text-xs font-bold text-slate-900">{ed.schoolName}</div>
-                                        <div className="text-[11px] text-slate-600 mt-0.5">{ed.department} ({ed.degree || 'Lisans'})</div>
-                                        {ed.graduationYear && <div className="text-[11px] text-primary font-semibold mt-0.5">Mezuniyet: {ed.graduationYear}</div>}
+                                        <div className="text-2xs text-slate-600 mt-0.5">{ed.department} ({ed.degree || 'Lisans'})</div>
+                                        {ed.graduationYear && <div className="text-2xs text-primary font-semibold mt-0.5">Mezuniyet: {ed.graduationYear}</div>}
                                     </div>
                                     <Button
                                         type="button"
@@ -634,7 +634,7 @@ export function ProfileCvSecurityTab({
                                 : 'Varsa ek beyan veya açıklama girebilirsiniz...'
                         }
                     />
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                    <p className="text-2xs text-slate-500 leading-relaxed">
                         Bu beyanı onaylayarak görevimi mesleki özen, bağımsızlık ve tarafsızlık ilkeleri çerçevesinde yürüteceğimi taahhüt ederim.
                     </p>
                 </form>

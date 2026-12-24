@@ -32,7 +32,7 @@ export default function RefreshButton({ onClick, className = '', title = 'Yenile
                 type="button"
                 onClick={handleClick}
                 disabled={isLoading}
-                className={`flex items-center justify-center w-9 h-9 rounded-lg transition-all text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed !shadow-sm bg-white hover:bg-gray-50 border border-gray-200 ${className}`}
+                className={`flex items-center justify-center w-9 h-9 rounded-lg transition-all text-slate-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed !shadow-sm bg-white hover:bg-slate-50 border border-slate-200 ${className}`}
             >
                 <RefreshCw
                     size={18}

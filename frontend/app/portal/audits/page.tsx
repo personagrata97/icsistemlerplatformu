@@ -167,8 +167,8 @@ function UnitAuditsPageContent() {
                         sortable: true,
                         render: (item: any) => (
                             <div>
-                                <div className="font-bold text-gray-900">{item.title}</div>
-                                <div className="text-[11px] text-gray-500 mt-0.5">
+                                <div className="font-bold text-slate-900">{item.title}</div>
+                                <div className="text-2xs text-slate-500 mt-0.5">
                                     Gözetim Sorumlusu: {item.supervisorUser?.displayName || item.supervisor || 'Teftiş Kurulu'}
                                 </div>
                             </div>
@@ -179,9 +179,9 @@ function UnitAuditsPageContent() {
                         header: 'Dönem / Tarih',
                         width: '190px',
                         render: (item: any) => (
-                            <div className="text-xs text-gray-600 tabular-nums">
+                            <div className="text-xs text-slate-600 tabular-nums">
                                 <div>{item.period || '-'}</div>
-                                <div className="text-[10px] text-gray-400">
+                                <div className="text-2xs text-slate-400">
                                     {formatDate(item.startDate || item.plannedStartDate)} - {formatDate(item.endDate || item.plannedEndDate)}
                                 </div>
                             </div>
@@ -195,7 +195,7 @@ function UnitAuditsPageContent() {
                         render: (item: any) => {
                             const count = Array.isArray(item.findings) ? item.findings.length : 0;
                             return (
-                                <span className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 px-2.5 py-1 rounded">
+                                <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded">
                                     {count} Bulgu
                                 </span>
                             );

@@ -293,13 +293,13 @@ export default function ModuleKnowledgeBase({
                         sortable: true,
                         render: (doc: any) => (
                             <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
-                                    <FileText className="text-gray-500 w-5 h-5" />
+                                <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
+                                    <FileText className="text-slate-500 w-5 h-5" />
                                 </div>
                                 <div className="flex flex-col">
                                     <span className="cell-title">{doc.name || doc.title}</span>
                                     {doc.fileName && doc.fileName !== (doc.name || doc.title) && (
-                                        <span className="text-[11px] text-slate-400">{doc.fileName}</span>
+                                        <span className="text-2xs text-slate-400">{doc.fileName}</span>
                                     )}
                                 </div>
                             </div>

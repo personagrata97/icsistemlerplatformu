@@ -52,6 +52,14 @@ export const RISK_PALETTE: Record<RiskLevel, RiskPaletteTokens> = {
     },
 };
 
+/** Seviye sayan kartların renkleri (StatCard `risk`) */
+export const RISK_KARTI: Record<RiskLevel, { zemin: string; kenar: string; simge: string; halka: string; secili: string }> = {
+    'Kritik': { zemin: 'bg-red-100', kenar: 'border-red-200', simge: 'bg-[#7f1d1d] text-white', halka: 'hover:ring-2 hover:ring-[#7f1d1d]', secili: 'ring-2 ring-[#7f1d1d]' },
+    'Yüksek': { zemin: 'bg-red-50', kenar: 'border-red-100', simge: 'bg-red-100 text-red-600', halka: 'hover:ring-2 hover:ring-red-500', secili: 'ring-2 ring-red-500' },
+    'Orta': { zemin: 'bg-orange-50', kenar: 'border-orange-100', simge: 'bg-orange-100 text-orange-600', halka: 'hover:ring-2 hover:ring-orange-500', secili: 'ring-2 ring-orange-500' },
+    'Düşük': { zemin: 'bg-yellow-50', kenar: 'border-yellow-100', simge: 'bg-yellow-100 text-yellow-700', halka: 'hover:ring-2 hover:ring-yellow-400', secili: 'ring-2 ring-yellow-400' },
+};
+
 export function normalizeRiskLevel(value?: string | null): RiskLevel | null {
     if (!value) return null;
     const raw = String(value).trim();
@@ -149,26 +157,4 @@ export const getRiskLevelFromScore = (score: number): RiskLevel => {
     if (score >= 65) return 'Yüksek';
     if (score >= 40) return 'Orta';
     return 'Düşük';
-};
-
-// Durum badge renkleri
-export const getStatusBadgeClass = (status: string): string => {
-    switch (status) {
-        case 'Tamamlandı':
-        case 'Kapatıldı':
-        case 'Onaylandı':
-            return 'bg-emerald-100 text-emerald-800';
-        case 'Devam Ediyor':
-        case 'Açık':
-        case 'İnceleniyor':
-            return 'bg-blue-100 text-blue-800';
-        case 'Beklemede':
-        case 'Taslak':
-            return 'bg-gray-100 text-gray-800';
-        case 'İptal':
-        case 'Reddedildi':
-            return 'bg-red-100 text-red-800';
-        default:
-            return 'bg-gray-100 text-gray-800';
-    }
 };

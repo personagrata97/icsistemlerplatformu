@@ -65,7 +65,7 @@ export default function BackgroundTaskTray() {
                         const elapsedSec = Math.max(0, Math.floor((nowMs - task.startedAt) / 1000));
                         const barColor =
                             task.status === 'failed'
-                                ? 'bg-rose-500'
+                                ? 'bg-red-500'
                                 : task.status === 'completed'
                                   ? 'bg-emerald-500'
                                   : 'bg-primary';
@@ -77,7 +77,7 @@ export default function BackgroundTaskTray() {
                                         {task.status === 'completed' ? (
                                             <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
                                         ) : task.status === 'failed' ? (
-                                            <XCircle size={15} className="text-rose-600 shrink-0" />
+                                            <XCircle size={15} className="text-red-600 shrink-0" />
                                         ) : (
                                             <Clock size={15} className="text-primary shrink-0" />
                                         )}
@@ -89,7 +89,7 @@ export default function BackgroundTaskTray() {
                                         <button
                                             type="button"
                                             onClick={() => dismissTask(task.jobId)}
-                                            className="p-0.5 text-slate-400 hover:text-rose-600 rounded transition-colors shrink-0"
+                                            className="p-0.5 text-slate-400 hover:text-red-600 rounded transition-colors shrink-0"
                                             aria-label="Kapat"
                                         >
                                             <X size={14} />
@@ -97,7 +97,7 @@ export default function BackgroundTaskTray() {
                                     )}
                                 </div>
 
-                                <p className="text-[11px] text-slate-600 leading-snug break-words">
+                                <p className="text-2xs text-slate-600 leading-snug break-words">
                                     {task.status === 'failed' && task.error ? task.error : task.stage}
                                 </p>
 
@@ -108,7 +108,7 @@ export default function BackgroundTaskTray() {
                                     />
                                 </div>
 
-                                <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+                                <div className="flex items-center justify-between text-2xs text-slate-500 tabular-nums">
                                     <span className="font-semibold text-slate-700">
                                         %{task.percent}
                                         {typeof task.totalItems === 'number' && task.totalItems > 0

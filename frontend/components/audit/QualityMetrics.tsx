@@ -106,7 +106,7 @@ export default function QualityMetrics() {
                 <StatCard
                     title="İyi Performans"
                     value={goodMetrics}
-                    color="green"
+                    tone="success"
                     icon={<CheckCircle size={20} />}
                     subtext={`${metrics.length} metrik izleniyor`}
                     infoTooltip="Hedefine ulaşan veya hedefini aşan metriklerin sayısıdır."
@@ -114,21 +114,21 @@ export default function QualityMetrics() {
                 <StatCard
                     title="Uyarı"
                     value={warningMetrics}
-                    color="yellow"
+                    tone="warning"
                     icon={<AlertTriangle size={20} />}
                     infoTooltip="Hedefin altında kalan ancak henüz kritik seviyeye ulaşmamış olan metriklerin sayısıdır."
                 />
                 <StatCard
                     title="Kritik"
                     value={criticalMetrics}
-                    color="red"
+                    tone="danger"
                     icon={<AlertCircle size={20} />}
                     infoTooltip="Hedefin çok uzağında kalarak acil aksiyon gerektiren metriklerin sayısıdır."
                 />
                 <StatCard
                     title="Açık Aksiyon"
                     value={openActions}
-                    color="orange"
+                    tone="warning"
                     icon={<ListChecks size={20} />}
                     subtext={overdueActions > 0 ? `${overdueActions} gecikmiş` : undefined}
                     infoTooltip="Henüz tamamlanmamış ve süreci devam eden kalite iyileştirme planlarının sayısı."
@@ -136,7 +136,6 @@ export default function QualityMetrics() {
                 <StatCard
                     title="Değerlendirme"
                     value={assessments.length}
-                    color="purple"
                     icon={<Shield size={20} />}
                     subtext={`${assessments.filter(a => a.type === 'İç').length} iç, ${assessments.filter(a => a.type === 'Dış').length} dış`}
                     infoTooltip="Kurum içindeki kalite güvence ekibi veya bağımsız dış denetçiler tarafından yapılan değerlendirmelerin toplam sayısı."
@@ -156,7 +155,7 @@ export default function QualityMetrics() {
                     variant="warning"
                     title="Dış Değerlendirme Yaklaşıyor"
                     description={`Bir sonraki zorunlu dış değerlendirmeye ${eqaInfo.daysLeft} gün kaldı.`}
-                    icon={<Clock size={24} className="text-orange-600" />}
+                    icon={<Clock size={24} className="text-amber-600" />}
                 />
             )}
 
@@ -170,7 +169,7 @@ export default function QualityMetrics() {
                 >
 
                     {metrics.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center py-8 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                        <div className="flex-1 flex items-center justify-center py-8 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                             <EmptyState
                                 variant="minimal"
                                 entityType="METRIC"
@@ -185,23 +184,23 @@ export default function QualityMetrics() {
                                     <div className="flex-1 min-w-0">
                                         <div className="flex justify-between text-sm mb-1 items-center">
                                             <div className="flex items-center gap-1.5 min-w-0 pr-2">
-                                                <span className="text-gray-700 font-medium truncate">{metric.name}</span>
+                                                <span className="text-slate-700 font-medium truncate">{metric.name}</span>
                                                 <Tooltip content={getMetricTooltip(metric.id, metric.target, metric.unit)} position="top">
-                                                    <Info size={14} className="text-gray-400 hover:text-primary cursor-help shrink-0 outline-none" />
+                                                    <Info size={14} className="text-slate-400 hover:text-primary cursor-help shrink-0 outline-none" />
                                                 </Tooltip>
                                             </div>
                                             <div className="flex items-center gap-2 shrink-0">
-                                                <span className="font-bold text-gray-900">{formatMetricValue(metric.actual, metric.unit)}</span>
-                                                {metric.trend === 'up' && <TrendingUp size={14} className="text-green-500" />}
+                                                <span className="font-bold text-slate-900">{formatMetricValue(metric.actual, metric.unit)}</span>
+                                                {metric.trend === 'up' && <TrendingUp size={14} className="text-emerald-500" />}
                                                 {metric.trend === 'down' && <TrendingDown size={14} className="text-red-500" />}
                                             </div>
                                         </div>
-                                        <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2 overflow-hidden">
+                                        <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
                                             {(() => {
                                                 const isLowerBetter = metric.id === 'auto-avg-duration' || metric.id === 'auto-open-critical' || metric.target === 0;
                                                 const barColor = isLowerBetter
-                                                    ? (metric.actual <= metric.target ? 'bg-green-500' : metric.actual <= Math.max(metric.target * 1.2, 2) ? 'bg-yellow-500' : 'bg-red-500')
-                                                    : (metric.actual >= metric.target ? 'bg-green-500' : metric.actual >= metric.target * 0.8 ? 'bg-yellow-500' : 'bg-red-500');
+                                                    ? (metric.actual <= metric.target ? 'bg-emerald-500' : metric.actual <= Math.max(metric.target * 1.2, 2) ? 'bg-amber-500' : 'bg-red-500')
+                                                    : (metric.actual >= metric.target ? 'bg-emerald-500' : metric.actual >= metric.target * 0.8 ? 'bg-amber-500' : 'bg-red-500');
                                                 const barWidth = isLowerBetter
                                                     ? (metric.actual <= metric.target ? 100 : Math.min(100, Math.max(15, metric.target > 0 ? (metric.target / metric.actual) * 100 : 100)))
                                                     : Math.min(metric.target > 0 ? (metric.actual / metric.target) * 100 : 0, 100);
@@ -220,7 +219,7 @@ export default function QualityMetrics() {
                                 </div>
                             ))}
                             {metrics.length > 6 && (
-                                <p className="text-xs text-gray-400 text-center pt-2">ve {metrics.length - 6} metrik daha...</p>
+                                <p className="text-xs text-slate-400 text-center pt-2">ve {metrics.length - 6} metrik daha...</p>
                             )}
                         </div>
                     )}
@@ -237,7 +236,7 @@ export default function QualityMetrics() {
                     >
 
                         {assessments.length === 0 ? (
-                            <div className="flex-1 flex items-center justify-center py-8 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <div className="flex-1 flex items-center justify-center py-8 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                                 <EmptyState
                                     variant="minimal"
                                     entityType="ACTIVITY"
@@ -253,10 +252,10 @@ export default function QualityMetrics() {
                                         icon={<StatusBadge value={assessment.type} />}
                                         title={assessment.assessor}
                                         rightContent={
-                                            <span className="text-xs text-gray-500 font-medium">{formatDate(assessment.date)}</span>
+                                            <span className="text-xs text-slate-500 font-medium">{formatDate(assessment.date)}</span>
                                         }
                                         status={assessment.result}
-                                        className="bg-gray-50/50"
+                                        className="bg-slate-50/50"
                                     />
                                 ))}
                             </div>
@@ -264,8 +263,8 @@ export default function QualityMetrics() {
 
                         {/* Dış Değerlendirme Durumu */}
                         {eqaInfo.lastDate && (
-                            <div className="mt-4 pt-3 border-t border-gray-100">
-                                <h4 className="text-sm font-bold text-gray-700 mb-2">Dış Değerlendirme Durumu (Her 5 Yılda Bir)</h4>
+                            <div className="mt-4 pt-3 border-t border-slate-100">
+                                <h4 className="text-sm font-bold text-slate-700 mb-2">Dış Değerlendirme Durumu (Her 5 Yılda Bir)</h4>
                                 <div className="flex items-center justify-between text-sm bg-blue-50 p-3 rounded-lg border border-blue-100 text-blue-800">
                                     <span className="flex items-center gap-2">
                                         <Clock size={16} />
@@ -282,7 +281,6 @@ export default function QualityMetrics() {
                         <DashboardWidget 
                             widgetType="actions"
                             title={`Gecikmiş Aksiyonlar (${overdueActions})`}
-                            color="red"
                             icon={Clock}
                             className="border-l-4 border-l-red-500"
                             actionHref="/audit/quality"

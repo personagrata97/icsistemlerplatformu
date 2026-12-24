@@ -15,7 +15,6 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import MoneyInput from '@/components/ui/MoneyInput';
 import MoneyText from '@/components/ui/MoneyText';
 import PageToolbar from '@/components/ui/PageToolbar';
-import RefreshButton from '@/components/ui/RefreshButton';
 import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -58,17 +57,16 @@ export default function BilancoSekmesi() {
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Son Bilanço Dönemi" value={son ? formatDate(son.donemTarihi) : '-'} icon={CalendarDays} color="blue" infoTooltip="Göstergeler bu dönemin bilançosuyla hesaplanır" />
-                <StatCard title="Öz Kaynak" value={son ? <MoneyText value={son.ozKaynak} compact /> : '-'} icon={Scale} color="emerald" infoTooltip="Sermaye, yedekler, kârlar ve sermaye benzeri kredilerin toplamından indirim kalemlerinin çıkarılmış hâli" />
-                <StatCard title="Ödenmiş Sermaye" value={son ? <MoneyText value={son.odenmisSermaye} compact /> : '-'} icon={Landmark} color="purple" />
-                <StatCard title="Tasarruf Fon Havuzu" value={son?.tasarrufFonHavuzu != null ? <MoneyText value={son.tasarrufFonHavuzu} compact /> : '-'} icon={Wallet} color="amber" />
+                <StatCard title="Son Bilanço Dönemi" value={son ? formatDate(son.donemTarihi) : '-'} icon={CalendarDays} infoTooltip="Göstergeler bu dönemin bilançosuyla hesaplanır" />
+                <StatCard title="Öz Kaynak" value={son ? <MoneyText value={son.ozKaynak} compact /> : '-'} icon={Scale} infoTooltip="Sermaye, yedekler, kârlar ve sermaye benzeri kredilerin toplamından indirim kalemlerinin çıkarılmış hâli" />
+                <StatCard title="Ödenmiş Sermaye" value={son ? <MoneyText value={son.odenmisSermaye} compact /> : '-'} icon={Landmark} />
+                <StatCard title="Tasarruf Fon Havuzu" value={son?.tasarrufFonHavuzu != null ? <MoneyText value={son.tasarrufFonHavuzu} compact /> : '-'} icon={Wallet} />
             </div>
 
-            <PageToolbar
+            <PageToolbar onRefresh={oku}
                 noSearch leftActions={<p className="text-sm text-slate-500">Öz kaynak, finansman ve borçlanma göstergeleri son dönem bilançosundan hesaplanır.</p>}
                 rightActions={
                     <>
-                        <RefreshButton onClick={oku} />
                         <Button variant="secondary" yetki="RISK:DATA_UPLOAD" leftIcon={<FileUp size={16} />} onClick={() => setYuklemeAcik(true)}>Dosyadan Yükle</Button>
                     </>
                 }

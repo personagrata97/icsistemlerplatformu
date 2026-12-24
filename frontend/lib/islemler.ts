@@ -37,7 +37,6 @@ export const ISLEMLER = {
     denetimAc: i('Denetimi Aç', CalendarPlus),
     planaEkle: i('Plana Ekle', CalendarPlus),
     denetimPlanla: i('Denetim Planla', CalendarPlus),
-    bulguyaAktar: i('Bulgu Taslağına Aktar', ArrowRightCircle),
     uyumKaydi: i('Uyum Kaydı Aç', ArrowRightCircle),
     kanitYukle: i('Kanıt Yükle', Upload),
     surumYukle: i('Yeni Sürüm Yükle', FileUp),

@@ -42,7 +42,7 @@ const PageToolbar: React.FC<PageToolbarProps> = ({
     noSearch = false
 }) => {
     return (
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6 bg-white/60 backdrop-blur-sm p-4 rounded-xl border border-gray-100 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300 relative z-20">
+        <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6 bg-white/60 backdrop-blur-sm p-4 rounded-xl border border-slate-100 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300 relative z-20">
             {/* Left Side: Search & Primary Filters */}
             <div className="flex flex-1 items-center gap-3 w-full md:w-auto">
                 {!noSearch && (

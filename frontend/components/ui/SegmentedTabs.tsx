@@ -38,13 +38,13 @@ export default function SegmentedTabs({ tabs, activeTab, onChange, className = '
                         disabled={tab.disabled}
                         title={tab.disabled ? tab.disabledTooltip : undefined}
                         className={`
-                            ${isDense ? 'px-2.5 py-1.5 text-xs gap-1.5' : 'px-3 py-1.5 text-[13px] gap-1.5'}
+                            ${isDense ? 'px-2.5 py-1.5 text-xs gap-1.5' : 'px-3 py-1.5 text-kart gap-1.5'}
                             font-semibold rounded-lg transition-all flex items-center whitespace-nowrap
                             ${isActive
                                 ? 'bg-white text-primary shadow-sm ring-1 ring-black/5'
                                 : tab.disabled
-                                    ? 'text-gray-400 opacity-60 cursor-not-allowed bg-slate-100/50'
-                                    : 'text-gray-500 hover:text-gray-800 hover:bg-slate-200/60'
+                                    ? 'text-slate-400 opacity-60 cursor-not-allowed bg-slate-100/50'
+                                    : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/60'
                             }
                         `}
                     >
@@ -55,15 +55,15 @@ export default function SegmentedTabs({ tabs, activeTab, onChange, className = '
                                     isActive
                                         ? 'text-primary shrink-0'
                                         : tab.disabled
-                                        ? 'text-gray-400 shrink-0'
-                                        : 'text-gray-500 shrink-0'
+                                        ? 'text-slate-400 shrink-0'
+                                        : 'text-slate-500 shrink-0'
                                 }
                             />
                         )}
                         <span>{tab.label}</span>
                         {countVal !== undefined && (
                             <span
-                                className={`px-1.5 py-0.5 text-[11px] font-semibold rounded-full leading-none ${
+                                className={`px-1.5 py-0.5 text-2xs font-semibold rounded-full leading-none ${
                                     isActive ? 'bg-primary/10 text-primary' : 'bg-slate-200 text-slate-600'
                                 }`}
                             >

@@ -312,7 +312,7 @@ export default function ViewEthicsReportModal({
 
         if (diffDays < 0) return { text: `${Math.abs(diffDays)} gün gecikti`, color: 'text-red-600 bg-red-50' };
         if (diffDays <= 3) return { text: `${diffDays} gün kaldı`, color: 'text-amber-600 bg-amber-50' };
-        return { text: `${diffDays} gün kaldı`, color: 'text-green-600 bg-green-50' };
+        return { text: `${diffDays} gün kaldı`, color: 'text-emerald-600 bg-emerald-50' };
     };
 
     const slaStatus = getSlaStatus();
@@ -378,7 +378,7 @@ export default function ViewEthicsReportModal({
                 {/* Linked Finding Badge */}
                 {report.linkedFindingId && (
                     <div className="flex justify-end -mt-2">
-                        <div className="bg-blue-50 text-blue-700 px-3 py-1 rounded-lg text-[10px] font-bold border border-blue-100 flex items-center gap-1 animate-pulse">
+                        <div className="bg-blue-50 text-blue-700 px-3 py-1 rounded-lg text-2xs font-bold border border-blue-100 flex items-center gap-1 animate-pulse">
                             <Link2 size={12} /> Bulgusu Mevcut
                         </div>
                     </div>
@@ -425,34 +425,34 @@ export default function ViewEthicsReportModal({
                         {/* Compact Header Grid */}
                         {/* Compact Header Grid - Row 1 */}
                         <div className="grid grid-cols-12 gap-3 mb-3">
-                            <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 col-span-3">
-                                <span className="text-[10px] font-bold text-gray-400 block mb-1">Şikayet Konusu</span>
+                            <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-3">
+                                <span className="text-2xs font-bold text-slate-400 block mb-1">Şikayet Konusu</span>
                                 <span className="font-bold text-slate-800 text-sm block truncate" title={r.type}>
                                     {r.type || 'Belirtilmemiş'}
                                 </span>
                             </div>
-                            <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 col-span-2">
-                                <span className="text-[10px] font-bold text-gray-400 block mb-1">Kaynak</span>
-                                <span className="font-bold text-gray-700 text-sm">{sourceMap[r.source] || r.source}</span>
+                            <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-2">
+                                <span className="text-2xs font-bold text-slate-400 block mb-1">Kaynak</span>
+                                <span className="font-bold text-slate-700 text-sm">{sourceMap[r.source] || r.source}</span>
                             </div>
-                            <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 col-span-3">
-                                <span className="text-[10px] font-bold text-gray-400 block mb-1">Tarih</span>
-                                <span className="font-bold text-gray-700 text-sm flex flex-col">
+                            <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-3">
+                                <span className="text-2xs font-bold text-slate-400 block mb-1">Tarih</span>
+                                <span className="font-bold text-slate-700 text-sm flex flex-col">
                                     <span>{formatDate(r.created_at || r.date)}</span>
-                                    <span className="text-[10px] text-gray-400 font-medium">
+                                    <span className="text-2xs text-slate-400 font-medium">
                                         {r.created_at ? formatDateTime(r.created_at).split(' - ')[1] : ''}
                                     </span>
                                 </span>
                             </div>
-                            <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 col-span-4 flex flex-col justify-between overflow-hidden">
+                            <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 col-span-4 flex flex-col justify-between overflow-hidden">
                                 <div>
-                                    <span className="text-[10px] font-bold text-gray-400 block mb-1">Bildiren</span>
-                                    <span className="font-bold text-gray-700 text-sm block">
+                                    <span className="text-2xs font-bold text-slate-400 block mb-1">Bildiren</span>
+                                    <span className="font-bold text-slate-700 text-sm block">
                                         {r.anonymous ? 'Anonim' : (r.name || r.reporterName || r.reporter?.displayName || 'Belirtilmemiş')}
                                     </span>
                                 </div>
                                 {!r.anonymous && (r.email || r.phone) && (
-                                    <div className="mt-1.5 pt-1.5 border-t border-gray-200/50 text-[10px] text-gray-500 font-medium space-y-1 animate-in fade-in duration-300">
+                                    <div className="mt-1.5 pt-1.5 border-t border-slate-200/50 text-2xs text-slate-500 font-medium space-y-1 animate-in fade-in duration-300">
                                         {r.email && (
                                             <OverflowTooltip content={`E-posta: ${r.email}`}>
                                                 <span
@@ -464,7 +464,7 @@ export default function ViewEthicsReportModal({
                                                         sel?.removeAllRanges();
                                                         sel?.addRange(range);
                                                     }}
-                                                    className="block break-all font-semibold text-gray-600 cursor-pointer select-all hover:text-primary transition-colors leading-normal"
+                                                    className="block break-all font-semibold text-slate-600 cursor-pointer select-all hover:text-primary transition-colors leading-normal"
                                                 >
                                                     E-posta: {r.email}
                                                 </span>
@@ -481,7 +481,7 @@ export default function ViewEthicsReportModal({
                                                         sel?.removeAllRanges();
                                                         sel?.addRange(range);
                                                     }}
-                                                    className="block break-all font-semibold text-gray-600 cursor-pointer select-all hover:text-primary transition-colors leading-normal"
+                                                    className="block break-all font-semibold text-slate-600 cursor-pointer select-all hover:text-primary transition-colors leading-normal"
                                                 >
                                                     Tel: {r.phone}
                                                 </span>
@@ -493,21 +493,21 @@ export default function ViewEthicsReportModal({
                         </div>
  
                         {/* Compact Header Grid - Row 2 (Full Width) */}
-                        <div className="bg-gray-50/50 p-3 rounded-xl border border-gray-100 mb-6 w-full">
-                            <span className="text-[10px] font-bold text-gray-400 block mb-1">İnceleme Sorumlusu</span>
+                        <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 mb-6 w-full">
+                            <span className="text-2xs font-bold text-slate-400 block mb-1">İnceleme Sorumlusu</span>
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
                                 <div>
                                     <span className="font-bold text-primary text-sm block">
                                         {r.assignee?.displayName || 'Atanmadı'}
                                     </span>
                                     {r.assignee?.title && (
-                                        <span className="text-[10px] text-gray-500 block font-medium">
+                                        <span className="text-2xs text-slate-500 block font-medium">
                                             {r.assignee.title}
                                         </span>
                                     )}
                                 </div>
                                 {report.assigneeConflictDeclared && (
-                                    <span className="text-[9px] text-green-600 font-bold flex items-center gap-1 leading-tight bg-green-50 px-2 py-1 rounded-md border border-green-100">
+                                    <span className="text-2xs text-emerald-600 font-bold flex items-center gap-1 leading-tight bg-emerald-50 px-2 py-1 rounded-md border border-emerald-100">
                                         <ShieldCheck size={12} className="shrink-0" />
                                         <span>Çıkar çatışması olmadığı beyan edildi</span>
                                     </span>
@@ -533,8 +533,8 @@ export default function ViewEthicsReportModal({
                         {((report.linkedAudits && report.linkedAudits.length > 0) || report.linkedAuditId) && (
                             <div className="mb-6 animate-in fade-in slide-in-from-left-4 duration-500">
                                 <div className="flex items-center gap-3 mb-3">
-                                    <span className="text-xs font-semibold text-gray-700 bg-gray-100 px-3 py-1 rounded-md">İlgili Denetimler ve Raporlar</span>
-                                    <div className="h-px bg-gray-100 flex-1"></div>
+                                    <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1 rounded-md">İlgili Denetimler ve Raporlar</span>
+                                    <div className="h-px bg-slate-100 flex-1"></div>
                                 </div>
 
                                 <div className="flex flex-col gap-3">
@@ -544,20 +544,20 @@ export default function ViewEthicsReportModal({
                                             <div
                                                 key={audit.id}
                                                 onClick={() => router.push(`/audit/audits/${audit.id}`)}
-                                                className="bg-white border border-gray-200 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:border-primary/50 hover:shadow-sm transition-all group"
+                                                className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:border-primary/50 hover:shadow-sm transition-all group"
                                             >
                                                 <div className="flex items-center gap-3">
                                                     <div className="p-2 bg-primary/10 text-primary rounded-lg group-hover:bg-primary group-hover:text-white transition-colors">
                                                         <Briefcase size={16} />
                                                     </div>
                                                     <div>
-                                                        <span className="text-[10px] font-bold text-gray-400 block">BAĞLI DENETİM</span>
-                                                        <span className="font-bold text-gray-900 text-sm">
+                                                        <span className="text-2xs font-bold text-slate-400 block">BAĞLI DENETİM</span>
+                                                        <span className="font-bold text-slate-900 text-sm">
                                                             {audit.code || 'Kod Yok'} - {audit.title || 'Başlık Yok'}
                                                         </span>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center gap-2 text-gray-500 font-medium text-xs bg-gray-50 px-2 py-1.5 rounded-lg border border-gray-100 group-hover:text-primary group-hover:bg-primary/5 group-hover:border-primary/20 transition-all">
+                                                <div className="flex items-center gap-2 text-slate-500 font-medium text-xs bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-100 group-hover:text-primary group-hover:bg-primary/5 group-hover:border-primary/20 transition-all">
                                                     Git <ExternalLink size={12} />
                                                 </div>
                                             </div>
@@ -567,20 +567,20 @@ export default function ViewEthicsReportModal({
                                         report.linkedAuditId && (
                                             <div
                                                 onClick={() => router.push(`/audit/audits/${report.linkedAuditId}`)}
-                                                className="bg-white border border-gray-200 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:border-primary/50 hover:shadow-sm transition-all group"
+                                                className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:border-primary/50 hover:shadow-sm transition-all group"
                                             >
                                                 <div className="flex items-center gap-3">
                                                     <div className="p-2 bg-primary/10 text-primary rounded-lg group-hover:bg-primary group-hover:text-white transition-colors">
                                                         <Briefcase size={16} />
                                                     </div>
                                                     <div>
-                                                        <span className="text-[10px] font-bold text-gray-400 block">BAĞLI DENETİM (ESKİ)</span>
-                                                        <span className="font-bold text-gray-900 text-sm">
+                                                        <span className="text-2xs font-bold text-slate-400 block">BAĞLI DENETİM (ESKİ)</span>
+                                                        <span className="font-bold text-slate-900 text-sm">
                                                             {audits.find(a => a.id === report.linkedAuditId)?.title || 'Denetim Detayı'}
                                                         </span>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center gap-2 text-gray-500 font-medium text-xs bg-gray-50 px-2 py-1.5 rounded-lg border border-gray-100 group-hover:text-primary group-hover:bg-primary/5 group-hover:border-primary/20 transition-all">
+                                                <div className="flex items-center gap-2 text-slate-500 font-medium text-xs bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-100 group-hover:text-primary group-hover:bg-primary/5 group-hover:border-primary/20 transition-all">
                                                     Git <ExternalLink size={12} />
                                                 </div>
                                             </div>
@@ -591,10 +591,10 @@ export default function ViewEthicsReportModal({
                         )}
                         <div className="mb-8">
                             <div className="flex items-center gap-3 mb-3">
-                                <span className="text-xs font-black text-gray-900 bg-gray-100 px-3 py-1 rounded-md">BİLDİRİM DETAYI</span>
-                                <div className="h-px bg-gray-100 flex-1"></div>
+                                <span className="text-xs font-black text-slate-900 bg-slate-100 px-3 py-1 rounded-md">BİLDİRİM DETAYI</span>
+                                <div className="h-px bg-slate-100 flex-1"></div>
                             </div>
-                            <div className="bg-white border border-gray-200 rounded-2xl p-6 text-gray-700 leading-relaxed shadow-sm min-h-[200px] text-base whitespace-pre-wrap">
+                            <div className="bg-white border border-slate-200 rounded-2xl p-6 text-slate-700 leading-relaxed shadow-sm min-h-[200px] text-base whitespace-pre-wrap">
                                 {report.description || 'Açıklama girilmemiş.'}
                             </div>
                         </div>
@@ -603,23 +603,23 @@ export default function ViewEthicsReportModal({
                         {report.linkedFindingId && (
                             <div className="mb-6 animate-in fade-in slide-in-from-left-4 duration-500">
                                 <div className="flex items-center gap-3 mb-3">
-                                    <span className="text-xs font-bold text-gray-700 bg-gray-100 px-3 py-1 rounded-md">İLGİLİ DENETİM BULGUSU</span>
-                                    <div className="h-px bg-gray-100 flex-1"></div>
+                                    <span className="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-md">İLGİLİ DENETİM BULGUSU</span>
+                                    <div className="h-px bg-slate-100 flex-1"></div>
                                 </div>
                                 <div
                                     onClick={() => router.push(`/audit/findings?id=${report.linkedFindingId}`)}
-                                    className="bg-white border border-gray-200 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all group"
+                                    className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all group"
                                 >
                                     <div className="flex items-center gap-3">
                                         <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-colors">
                                             <FileText size={16} />
                                         </div>
                                         <div>
-                                            <span className="text-[10px] font-bold text-gray-400 block">BAĞLI BULGU</span>
-                                            <span className="font-bold text-gray-900 text-sm">Bulgu ID: {report.linkedFindingId}</span>
+                                            <span className="text-2xs font-bold text-slate-400 block">BAĞLI BULGU</span>
+                                            <span className="font-bold text-slate-900 text-sm">Bulgu ID: {report.linkedFindingId}</span>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-2 text-gray-500 font-medium text-xs bg-gray-50 px-2 py-1.5 rounded-lg border border-gray-100 group-hover:text-blue-600 group-hover:bg-blue-50 group-hover:border-blue-200 transition-all">
+                                    <div className="flex items-center gap-2 text-slate-500 font-medium text-xs bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-100 group-hover:text-blue-600 group-hover:bg-blue-50 group-hover:border-blue-200 transition-all">
                                         Bulguya Git <ExternalLink size={12} />
                                     </div>
                                 </div>
@@ -633,7 +633,7 @@ export default function ViewEthicsReportModal({
                                     <ShieldCheck size={18} />
                                     <span className="text-sm font-bold tracking-tight">Disiplin İşlemi Detayı</span>
                                 </div>
-                                <div className="text-sm text-gray-700 italic border-l-2 border-red-200 pl-4 py-1">
+                                <div className="text-sm text-slate-700 italic border-l-2 border-red-200 pl-4 py-1">
                                     {report.disciplinaryActionDetails || 'Açıklama girilmemiş.'}
                                 </div>
                             </div>
@@ -669,38 +669,38 @@ export default function ViewEthicsReportModal({
                 {/* Messages Tab */}
                 {activeTab === 'messages' && (
                     isConflictRequiredAndNotDeclared ? (
-                        <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-gray-50/50 rounded-2xl border border-dashed border-gray-200 animate-in fade-in zoom-in-95 duration-500">
+                        <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-slate-50/50 rounded-2xl border border-dashed border-slate-200 animate-in fade-in zoom-in-95 duration-500">
                             <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center text-red-600 mb-4 shadow-sm border border-red-100 animate-bounce">
                                 <AlertTriangle size={28} />
                             </div>
-                            <h4 className="text-base font-extrabold text-gray-800 mb-2">🔒 Erişim Kısıtlandı</h4>
-                            <p className="text-sm text-gray-500 max-w-md mb-6 leading-relaxed">
+                            <h4 className="text-base font-extrabold text-slate-800 mb-2">🔒 Erişim Kısıtlandı</h4>
+                            <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
                                 Mesajları görmek için önce <b>Detaylar</b> sekmesinde çıkar çatışması beyanınızı verin.
                             </p>
                             <Button
                                 onClick={() => setActiveTab('details')}
                                 variant="secondary"
-                                className="text-xs font-bold px-4 border-gray-300 hover:bg-gray-100"
+                                className="text-xs font-bold px-4 border-slate-300 hover:bg-slate-100"
                             >
                                 Beyan Sayfasına Git
                             </Button>
                         </div>
                     ) : (
                         <div className="flex flex-col h-[350px]">
-                            <div className="flex-1 overflow-y-auto space-y-3 p-4 bg-gray-50/50 rounded-xl border border-gray-100 mb-3 custom-scrollbar">
+                            <div className="flex-1 overflow-y-auto space-y-3 p-4 bg-slate-50/50 rounded-xl border border-slate-100 mb-3 custom-scrollbar">
                                 {fullReport?.messages?.length > 0 ? (
                                     fullReport.messages.map((msg: any) => (
                                         <div key={msg.id} className={`flex flex-col ${msg.isFromReporter ? 'items-start' : 'items-end'}`}>
-                                            <div className={`max-w-[85%] px-4 py-3 rounded-2xl shadow-sm ${msg.isFromReporter ? 'bg-white text-gray-800 rounded-tl-none border border-gray-100' : 'bg-primary text-white rounded-tr-none'}`}>
+                                            <div className={`max-w-[85%] px-4 py-3 rounded-2xl shadow-sm ${msg.isFromReporter ? 'bg-white text-slate-800 rounded-tl-none border border-slate-100' : 'bg-primary text-white rounded-tr-none'}`}>
                                                 <p className="text-sm leading-relaxed">{msg.content}</p>
-                                                <p className={`text-[10px] mt-1.5 font-bold opacity-70 ${msg.isFromReporter ? 'text-primary' : 'text-white'}`}>
+                                                <p className={`text-2xs mt-1.5 font-bold opacity-70 ${msg.isFromReporter ? 'text-primary' : 'text-white'}`}>
                                                     {msg.isFromReporter ? 'Bildirim Sahibi' : (msg.sender?.displayName || 'Teftiş Kurulu')} • {formatDateTime(msg.created_at)}
                                                 </p>
                                             </div>
                                         </div>
                                     ))
                                 ) : (
-                                    <div className="h-full flex flex-col items-center justify-center text-gray-400 italic opacity-60">
+                                    <div className="h-full flex flex-col items-center justify-center text-slate-400 italic opacity-60">
                                         <MessageSquare size={32} className="mb-2" />
                                         <span className="text-sm">Henüz mesaj yok.</span>
                                     </div>
@@ -717,7 +717,7 @@ export default function ViewEthicsReportModal({
                                                 handleSendMessage();
                                             }
                                         }
-                                    }} className="flex-1 h-[46px] min-h-[46px] max-h-[100px] resize-none rounded-xl text-sm py-3 border-gray-200 focus:border-primary focus:ring-primary/20"
+                                    }} className="flex-1 h-[46px] min-h-[46px] max-h-[100px] resize-none rounded-xl text-sm py-3 border-slate-200 focus:border-primary focus:ring-primary/20"
                                     placeholder="Mesajınızı yazın..."
                                 />
                                 <Tooltip content="Gönder">
@@ -738,8 +738,8 @@ export default function ViewEthicsReportModal({
                 {/* Assignment Tab */}
                 {activeTab === 'assignment' && (
                     <div className="space-y-5 min-h-[380px]">
-                        <div className="bg-green-50 p-3 rounded-lg flex items-center gap-3 text-green-800 text-xs border border-green-100">
-                            <UserPlus size={16} className="shrink-0 text-green-600" />
+                        <div className="bg-emerald-50 p-3 rounded-lg flex items-center gap-3 text-emerald-800 text-xs border border-emerald-100">
+                            <UserPlus size={16} className="shrink-0 text-emerald-600" />
                             <p>Bildirimi inceleyecek müfettiş(ler)i seçerek atamayı tamamlayabilirsiniz.</p>
                         </div>
 
@@ -755,18 +755,18 @@ export default function ViewEthicsReportModal({
                 )}
                 {activeTab === 'investigation' && (
                     isConflictRequiredAndNotDeclared ? (
-                        <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-gray-50/50 rounded-2xl border border-dashed border-gray-200 animate-in fade-in zoom-in-95 duration-500">
+                        <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-slate-50/50 rounded-2xl border border-dashed border-slate-200 animate-in fade-in zoom-in-95 duration-500">
                             <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center text-red-600 mb-4 shadow-sm border border-red-100 animate-bounce">
                                 <AlertTriangle size={28} />
                             </div>
-                            <h4 className="text-base font-extrabold text-gray-800 mb-2">🔒 Erişim Kısıtlandı</h4>
-                            <p className="text-sm text-gray-500 max-w-md mb-6 leading-relaxed">
+                            <h4 className="text-base font-extrabold text-slate-800 mb-2">🔒 Erişim Kısıtlandı</h4>
+                            <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
                                 Notları görmek için önce <b>Detaylar</b> sekmesinde çıkar çatışması beyanınızı verin.
                             </p>
                             <Button
                                 onClick={() => setActiveTab('details')}
                                 variant="secondary"
-                                className="text-xs font-bold px-4 border-gray-300 hover:bg-gray-100"
+                                className="text-xs font-bold px-4 border-slate-300 hover:bg-slate-100"
                             >
                                 Beyan Sayfasına Git
                             </Button>
@@ -782,39 +782,39 @@ export default function ViewEthicsReportModal({
                             <div className="flex-1 overflow-y-auto space-y-3 mb-3 px-1.5 py-1 -mx-1.5 custom-scrollbar">
                                 {fullReport?.investigationNotes && fullReport.investigationNotes.length > 0 ? (
                                     fullReport.investigationNotes.map((note: any, idx: number) => (
-                                        <div key={note.id || idx} className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+                                        <div key={note.id || idx} className="bg-white rounded-xl border border-slate-100 p-4 shadow-sm">
                                             <div className="flex items-center justify-between mb-2">
                                                 <div className="flex items-center gap-2">
                                                     <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
                                                         <User size={14} className="text-blue-600" />
                                                     </div>
-                                                    <span className="text-sm font-bold text-gray-800">
+                                                    <span className="text-sm font-bold text-slate-800">
                                                         {note.author?.displayName || note.authorName || 'Teftiş Kurulu'}
                                                     </span>
                                                 </div>
-                                                <div className="flex items-center gap-1 text-[10px] text-gray-400">
+                                                <div className="flex items-center gap-1 text-2xs text-slate-400">
                                                     <Clock size={10} />
                                                     <span>{formatDateTime(note.createdAt || note.created_at)}</span>
                                                 </div>
                                             </div>
-                                            <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{note.content}</p>
+                                            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{note.content}</p>
                                         </div>
                                     ))
                                 ) : fullReport?.internalNotes ? (
                                     /* Legacy single note display */
-                                    <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+                                    <div className="bg-white rounded-xl border border-slate-100 p-4 shadow-sm">
                                         <div className="flex items-center justify-between mb-2">
                                             <div className="flex items-center gap-2">
                                                 <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
                                                     <User size={14} className="text-blue-600" />
                                                 </div>
-                                                <span className="text-sm font-bold text-gray-800">Teftiş Kurulu</span>
+                                                <span className="text-sm font-bold text-slate-800">Teftiş Kurulu</span>
                                             </div>
                                         </div>
-                                        <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{fullReport.internalNotes}</p>
+                                        <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{fullReport.internalNotes}</p>
                                     </div>
                                 ) : (
-                                    <div className="flex flex-col items-center justify-center py-8 text-gray-400">
+                                    <div className="flex flex-col items-center justify-center py-8 text-slate-400">
                                         <Briefcase size={32} className="mb-2 opacity-40" />
                                         <span className="text-xs">Henüz inceleme notu yok.</span>
                                     </div>
@@ -845,7 +845,7 @@ export default function ViewEthicsReportModal({
                                         }
                                     }}
                                     isLoading={processing}
-                                    className="h-12 px-4 rounded-lg flex items-center gap-2 shadow-sm font-extrabold text-[10px] shrink-0"
+                                    className="h-12 px-4 rounded-lg flex items-center gap-2 shadow-sm font-extrabold text-2xs shrink-0"
                                 >
                                     Not Ekle
                                 </Button>
@@ -857,18 +857,18 @@ export default function ViewEthicsReportModal({
                 {/* Close Tab */}
                 {activeTab === 'close' && (
                     isConflictRequiredAndNotDeclared ? (
-                        <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-gray-50/50 rounded-2xl border border-dashed border-gray-200 animate-in fade-in zoom-in-95 duration-500">
+                        <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-slate-50/50 rounded-2xl border border-dashed border-slate-200 animate-in fade-in zoom-in-95 duration-500">
                             <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center text-red-600 mb-4 shadow-sm border border-red-100 animate-bounce">
                                 <AlertTriangle size={28} />
                             </div>
-                            <h4 className="text-base font-extrabold text-gray-800 mb-2">🔒 Erişim Kısıtlandı</h4>
-                            <p className="text-sm text-gray-500 max-w-md mb-6 leading-relaxed">
+                            <h4 className="text-base font-extrabold text-slate-800 mb-2">🔒 Erişim Kısıtlandı</h4>
+                            <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
                                 Bildirimi kapatmak için önce <b>Detaylar</b> sekmesinde çıkar çatışması beyanınızı verin.
                             </p>
                             <Button
                                 onClick={() => setActiveTab('details')}
                                 variant="secondary"
-                                className="text-xs font-bold px-4 border-gray-300 hover:bg-gray-100"
+                                className="text-xs font-bold px-4 border-slate-300 hover:bg-slate-100"
                             >
                                 Beyan Sayfasına Git
                             </Button>
@@ -930,7 +930,7 @@ export default function ViewEthicsReportModal({
                                     />
                                 </div>
 
-                                <div className={`p-4 rounded-xl border transition-all ${disciplinaryAction ? 'bg-red-50 border-red-200' : 'bg-gray-50 border-gray-200 hover:border-gray-300'}`}>
+                                <div className={`p-4 rounded-xl border transition-all ${disciplinaryAction ? 'bg-red-50 border-red-200' : 'bg-slate-50 border-slate-200 hover:border-slate-300'}`}>
                                     <Switch
                                         checked={disciplinaryAction}
                                         onChange={setDisciplinaryAction}
@@ -980,7 +980,7 @@ export default function ViewEthicsReportModal({
                                                 <FileText size={14} className="text-blue-500 mt-0.5 flex-shrink-0" />
                                                 <div>
                                                     <p className="text-xs text-blue-700 font-medium">Disiplin tutanağı nereye yüklenir?</p>
-                                                    <p className="text-[11px] text-blue-600 mt-0.5">
+                                                    <p className="text-2xs text-blue-600 mt-0.5">
                                                         Disiplin tutanağını ve karar belgelerini ilgili raporun eklerine yükleyin.
                                                         {linkedAuditIds.length > 0 && <span className="font-semibold"> → Seçili raporlara ekleyebilirsiniz.</span>}
                                                     </p>

@@ -96,7 +96,7 @@ export default function ConfirmModal({
                     {getIcon()}
                 </div>
                 {message && (
-                    <p className="text-gray-600 text-sm leading-relaxed mb-4">
+                    <p className="text-slate-600 text-sm leading-relaxed mb-4">
                         {message}
                     </p>
                 )}

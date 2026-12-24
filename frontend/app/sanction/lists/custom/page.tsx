@@ -139,8 +139,8 @@ function CustomListPageContent() {
                                     {item.tur === 'TUZEL' ? <Building2 size={18} /> : <User size={18} />}
                                 </div>
                                 <div>
-                                    <span className="font-bold text-gray-900 block">{item.musteriAd}</span>
-                                    <span className="text-[11px] text-gray-400 tabular-nums">{item.tur === 'TUZEL' ? 'Tüzel Kişi' : 'Gerçek Kişi'}</span>
+                                    <span className="font-bold text-slate-900 block">{item.musteriAd}</span>
+                                    <span className="text-2xs text-slate-400 tabular-nums">{item.tur === 'TUZEL' ? 'Tüzel Kişi' : 'Gerçek Kişi'}</span>
                                 </div>
                             </div>
                         )
@@ -150,7 +150,7 @@ function CustomListPageContent() {
                         header: 'TCKN / VKN',
                         width: '150px',
                         render: (item: any) => (
-                            <code className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-md">
+                            <code className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
                                 {item.tckn}
                             </code>
                         )
@@ -159,7 +159,7 @@ function CustomListPageContent() {
                         key: 'gerekce',
                         header: 'Yasaklama Gerekçesi',
                         render: (item: any) => (
-                            <span className="text-xs text-gray-700 font-medium">{item.gerekce}</span>
+                            <span className="text-xs text-slate-700 font-medium">{item.gerekce}</span>
                         )
                     },
                     {
@@ -167,8 +167,8 @@ function CustomListPageContent() {
                         header: 'Ekleme Yapan',
                         width: '160px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-700 font-medium">
-                                <User size={14} className="text-gray-400" />
+                            <div className="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
+                                <User size={14} className="text-slate-400" />
                                 <span>{item.ekleyen}</span>
                             </div>
                         )
@@ -178,8 +178,7 @@ function CustomListPageContent() {
                         header: 'Tarih',
                         width: '130px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
-                                <Calendar size={13} className="text-gray-400" />
+                            <div className="flex items-center gap-1.5 text-xs text-slate-600 tabular-nums">
                                 <span>{formatDate(item.tarih)}</span>
                             </div>
                         )

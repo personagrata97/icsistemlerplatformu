@@ -56,10 +56,8 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     title="Disiplin İşlemi"
                     value={stats.disciplinaryCount || 0}
                     icon={<Gavel size={20} />}
-                    color="red"
+                    tone="danger"
                     subtext="Sonuçlanan dosyalardan"
-                    badgeText={`%${stats.closedReports > 0 ? Math.round(((stats.disciplinaryCount || 0) / stats.closedReports) * 100) : 0} Başarı`}
-                    badgeColor="text-red-600 bg-red-50"
                     infoTooltip="İncelenen ve ihlali doğrulanarak Disiplin Komitesi kararı/aksiyonu ile sonuçlanan bildirimlerin sayısı."
                 />
 
@@ -67,10 +65,7 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     title="Rapora Dönüşen"
                     value={stats.convertedToReport || 0}
                     icon={<FileText size={20} />}
-                    color="amber"
                     subtext="Resmi rapora bağlanan"
-                    badgeText="Denetim"
-                    badgeColor="text-amber-600 bg-amber-50"
                     infoTooltip="Yapılan inceleme neticesinde resmi denetim/soruşturma raporuna dönüştürülen etik ihbar sayısı."
                 />
 
@@ -78,7 +73,6 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     title="Birim Devri (İK vb.)"
                     value={stats.referrals || 0}
                     icon={<Users size={20} />}
-                    color="blue"
                     subtext="İlgili birimlere iletilen"
                     infoTooltip="Denetim komitesi dışında, aksiyon için yetkili departmanlara (İnsan Kaynakları vb.) yönlendirilen bildirimler."
                 />
@@ -87,10 +81,8 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     title="SLA Aşımı"
                     value={stats.overdueReports || 0}
                     icon={<AlertCircle size={20} />}
-                    color="purple"
+                    tone="danger"
                     subtext="Süresi geçen dosyalar"
-                    badgeText={stats.overdueReports > 0 ? "Aksiyon Al" : undefined}
-                    badgeColor="text-white bg-red-500 animate-pulse"
                     infoTooltip="Yönetmelikte belirlenen maksimum inceleme/sonuçlandırma süresini (SLA) aşmış olan bildirimlerin sayısı."
                 />
             </div>
@@ -104,7 +96,7 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                     icon={<CheckCircle2 size={16} />}
                     className="lg:col-span-2"
                     actions={
-                        <span className="px-2.5 py-1 bg-green-50 text-green-700 rounded-md border border-green-100 text-xs font-semibold">
+                        <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-md border border-emerald-100 text-xs font-semibold">
                             Kapatılan: {stats.closedReports}
                         </span>
                     }
@@ -132,7 +124,7 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                                 </BarChart>
                             </ResponsiveContainer>
                         ) : (
-                            <div className="h-full flex flex-col items-center justify-center text-gray-400">
+                            <div className="h-full flex flex-col items-center justify-center text-slate-400">
                                 <TrendingUp size={32} className="mb-2 opacity-50" />
                                 <p className="text-sm">Henüz kapanmış dosya verisi yok.</p>
                             </div>
@@ -171,7 +163,7 @@ export default function EthicsDashboard({ stats }: EthicsDashboardProps) {
                                 </PieChart>
                             </ResponsiveContainer>
                         ) : (
-                            <div className="h-full flex flex-col items-center justify-center text-gray-400">
+                            <div className="h-full flex flex-col items-center justify-center text-slate-400">
                                 <p className="text-sm">Veri yok.</p>
                             </div>
                         )}

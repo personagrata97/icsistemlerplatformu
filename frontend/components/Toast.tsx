@@ -74,7 +74,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                         className={clsx(
                             "bg-white border-l-4 rounded-lg shadow-xl pl-4 pr-3 py-4 flex items-start gap-3 w-full min-w-[280px] max-w-[420px] overflow-hidden pointer-events-auto ring-1 ring-black/5 transform transition-all duration-300 ease-out",
                             toast.type === 'success' ? "border-emerald-500" :
-                                toast.type === 'error' ? "border-rose-500" :
+                                toast.type === 'error' ? "border-red-500" :
                                     toast.type === 'warning' ? "border-amber-500" : "border-blue-500"
                         )}
                         style={{
@@ -86,7 +86,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                         <div className={clsx(
                             "mt-0.5 shrink-0",
                             toast.type === 'success' ? "text-emerald-500" :
-                                toast.type === 'error' ? "text-rose-500" :
+                                toast.type === 'error' ? "text-red-500" :
                                     toast.type === 'warning' ? "text-amber-500" : "text-blue-500"
                         )}>
                             {getIcon(toast.type)}
@@ -97,14 +97,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                             <h4 className={clsx(
                                 "text-sm font-bold mb-1",
                                 toast.type === 'success' ? "text-emerald-900" :
-                                    toast.type === 'error' ? "text-rose-900" :
+                                    toast.type === 'error' ? "text-red-900" :
                                         toast.type === 'warning' ? "text-amber-900" : "text-blue-900"
                             )}>
                                 {toast.type === 'success' ? 'Başarılı' :
                                     toast.type === 'error' ? 'Hata' :
                                         toast.type === 'warning' ? 'Uyarı' : 'Bilgi'}
                             </h4>
-                            <p className="text-sm text-gray-600 leading-relaxed font-medium break-words [overflow-wrap:anywhere]">
+                            <p className="text-sm text-slate-600 leading-relaxed font-medium break-words [overflow-wrap:anywhere]">
                                 {toast.message}
                             </p>
                         </div>
@@ -113,7 +113,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                         <Tooltip content="Kapat" position="top">
                             <button
                                 onClick={() => removeToast(toast.id)}
-                                className="shrink-0 text-gray-400 bg-gray-50 hover:bg-red-50 hover:text-red-600 p-1.5 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-red-500/10 shadow-sm"
+                                className="shrink-0 text-slate-400 bg-slate-50 hover:bg-red-50 hover:text-red-600 p-1.5 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-red-500/10 shadow-sm"
                                 aria-label="Kapat"
                             >
                                 <X size={16} />

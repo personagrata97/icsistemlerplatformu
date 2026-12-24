@@ -155,7 +155,7 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
                 {adimlar.length > 0 ? (
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                         <p className="text-sm text-slate-600 shrink-0"><b className="tabular-nums">{adimlar.length}</b> test adımının <b className="tabular-nums">{onayli}</b> tanesi onaylandı</p>
-                        <ProgressBar value={Math.round((onayli / adimlar.length) * 100)} colorClass="bg-emerald-500" />
+                        <ProgressBar value={Math.round((onayli / adimlar.length) * 100)} anlam="success" />
                     </div>
                 ) : (
                     <EmptyState
@@ -185,7 +185,7 @@ export default function AuditProgramTab({ auditId, unitId, gorevliler, onBulguAc
                     }
                 >
                     <div className="px-5 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 border-b border-slate-100">
-                        <StatusBadge type="approval" value={p.onayDurumu} size="sm" />
+                        <StatusBadge type="status" value={p.onayDurumu} size="sm" />
                         {p.sorumlu && <span>Sorumlu: <b>{p.sorumlu.displayName}</b></span>}
                         {p.planlananGun ? <span>Planlanan: <b>{p.planlananGun} gün</b></span> : null}
                         {p.kontrolEden && <span>Gözetim onayı: <b>{p.kontrolEden.displayName}</b>, {formatDate(p.kontrolTarihi)}</span>}

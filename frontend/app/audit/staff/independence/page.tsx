@@ -14,7 +14,7 @@ import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { Shield } from 'lucide-react';
+import { Shield, AlertTriangle, BarChart3, FileText } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 
 function IndependencePageContent() {
@@ -92,7 +92,7 @@ function IndependencePageContent() {
             align: 'center' as const,
             sortable: true,
             render: (row: any) => (
-                <Badge variant={row.conflict === 'Yok' ? 'secondary' : 'danger'} size="sm">
+                <Badge variant={row.conflict === 'Yok' ? 'gray' : 'danger'} size="sm">
                     {row.conflict}
                 </Badge>
             )
@@ -158,8 +158,7 @@ function IndependencePageContent() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard 
                     title="İmzalanan Beyanlar" 
-                    value={signedCount.toString()} 
-                    entityType="WORKPAPER"
+                    value={signedCount.toString()} icon={FileText}
                     tone="success"
                     subtext="2026 Yılı Dönemi" 
                     active={statusFilter === 'signed'}
@@ -167,18 +166,15 @@ function IndependencePageContent() {
                 />
                 <StatCard 
                     title="Çıkar Çatışması Bildirimi" 
-                    value={conflictCount.toString()} 
-                    entityType="RISK"
-                    tone="critical"
+                    value={conflictCount.toString()} icon={AlertTriangle}
+                    tone="danger"
                     subtext="İncelenmesi gerekenler" 
                     active={statusFilter === 'conflict'}
                     onClick={() => setStatusFilter('conflict')}
                 />
                 <StatCard 
                     title="Uyum Oranı" 
-                    value={`%${complianceRate}`} 
-                    entityType="METRIC"
-                    tone="info"
+                    value={`%${complianceRate}`} icon={BarChart3}
                     subtext="Kurum geneli beyan oranı" 
                     active={!statusFilter}
                     onClick={() => setStatusFilter('')}
@@ -268,7 +264,7 @@ function IndependencePageContent() {
                     setSelectedStaffFilter([]);
                     setPeriodFilter('');
                 }}
-                className="mt-4 shadow-sm border border-gray-100"
+                className="mt-4 shadow-sm border border-slate-100"
             />
 
             <Modal
@@ -281,14 +277,14 @@ function IndependencePageContent() {
             >
                 {selectedStaff && (
                     <div className="space-y-4 py-2">
-                        <div className={`flex justify-between items-center p-4 rounded-xl border ${selectedStaff.hasSigned ? 'bg-emerald-50 border-emerald-100' : 'bg-rose-50 border-rose-100'}`}>
+                        <div className={`flex justify-between items-center p-4 rounded-xl border ${selectedStaff.hasSigned ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}`}>
                             <div>
                                 <div className="text-sm font-medium mb-1">Durum</div>
-                                <div className={`text-lg font-bold ${selectedStaff.hasSigned ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                <div className={`text-lg font-bold ${selectedStaff.hasSigned ? 'text-emerald-700' : 'text-red-700'}`}>
                                     {selectedStaff.hasSigned ? 'İmzalandı' : 'Bekliyor / Eksik'}
                                 </div>
                             </div>
-                            <Shield size={32} className={selectedStaff.hasSigned ? 'text-emerald-200' : 'text-rose-200'} />
+                            <Shield size={32} className={selectedStaff.hasSigned ? 'text-emerald-200' : 'text-red-200'} />
                         </div>
                         
                         <div className="space-y-3">

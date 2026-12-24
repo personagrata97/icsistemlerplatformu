@@ -212,7 +212,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             align: 'left',
             render: (wp: any) => (
                 <div className="flex items-center">
-                    <FileText className="h-5 w-5 text-gray-400 mr-3" />
+                    <FileText className="h-5 w-5 text-slate-400 mr-3" />
                     <div>
                         <div className="cell-title group-hover:text-primary transition-colors">{wp.title}</div>
                         <div className="cell-subtitle flex items-center gap-2 mt-0.5">
@@ -231,8 +231,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             render: (wp: any) => (
                 <div className="flex flex-col gap-1.5">
                     <PersonCell name={wp.preparer?.displayName || 'Bilinmiyor'} className="!w-auto" />
-                    <div className="cell-date flex items-center gap-1.5 justify-start">
-                        <Calendar size={14} className="text-gray-400" />
+                    <div className="cell-date text-xs text-slate-500">
                         {formatDate(wp.preparedAt)}
                     </div>
                 </div>
@@ -252,7 +251,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                     <div className="flex flex-col items-center gap-1">
                         <div className="inline-flex items-center gap-1.5">
                             <StatusBadge value={label} size="sm" />
-                            <span className="text-[11px] font-semibold text-slate-500">v{wp.version || 1}</span>
+                            <span className="text-2xs font-semibold text-slate-500">v{wp.version || 1}</span>
                         </div>
                         {noteCount > 0 && (
                             <Button
@@ -261,7 +260,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                                 size="sm"
                                 leftIcon={<MessageSquare size={12} />}
                                 onClick={(e) => { e.stopPropagation(); setNotesModal({ isOpen: true, workpaper: wp }); }}
-                                className="!h-auto !py-0.5 !px-1.5 text-[11px] font-medium text-amber-700 hover:text-amber-900 hover:bg-amber-50 hover:underline"
+                                className="!h-auto !py-0.5 !px-1.5 text-2xs font-medium text-amber-700 hover:text-amber-900 hover:bg-amber-50 hover:underline"
                             >
                                 {noteCount} Revizyon Notu
                             </Button>
@@ -278,13 +277,12 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             render: (wp: any) => wp.reviewer ? (
                 <div className="flex flex-col gap-1.5">
                     <PersonCell name={wp.reviewer.displayName} className="!w-auto" />
-                    <div className="cell-date flex items-center gap-1.5 justify-start">
-                        <Calendar size={14} className="text-gray-400" />
+                    <div className="cell-date text-xs text-slate-500">
                         {formatDate(wp.reviewedAt)}
                     </div>
                 </div>
             ) : (
-                <span className="text-sm text-gray-400 px-3">-</span>
+                <span className="text-sm text-slate-400 px-3">-</span>
             )
         },
         {
@@ -295,13 +293,12 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
             render: (wp: any) => wp.supervisor ? (
                 <div className="flex flex-col gap-1.5">
                     <PersonCell name={wp.supervisor.displayName} className="!w-auto" />
-                    <div className="cell-date flex items-center gap-1.5 justify-start">
-                        <Calendar size={14} className="text-gray-400" />
+                    <div className="cell-date text-xs text-slate-500">
                         {formatDate(wp.supervisorApprovedAt)}
                     </div>
                 </div>
             ) : (
-                <span className="text-sm text-gray-400 px-3">-</span>
+                <span className="text-sm text-slate-400 px-3">-</span>
             )
         },
         {
@@ -339,7 +336,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
     if (loading && workpapers.length === 0 && !hasOpenModal) return <LoadingState message="Çalışma kâğıtları yükleniyor..." />;
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
             <SectionHeader
                 title="Çalışma Kâğıtları"
                 subtitle="Denetim süresince oluşturulan çalışma kâğıtları, şablonlar ve gözden geçirme notları"
@@ -384,7 +381,6 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 emptyDescription="Henüz çalışma kağıdı eklenmemiş."
                 className="border-none shadow-none rounded-none"
                 hoverable={true}
-                striped={true}
             />
 
             {/* Templates Selection Modal */}
@@ -399,17 +395,17 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                     {templates.map((tpl) => (
                         <div
                             key={tpl.id}
-                            className="p-4 border border-gray-200 rounded-lg hover:border-primary hover:bg-primary/5 cursor-pointer transition-all group"
+                            className="p-4 border border-slate-200 rounded-lg hover:border-primary hover:bg-primary/5 cursor-pointer transition-all group"
                             onClick={() => handleAddFromTemplate(tpl.id)}
                         >
                             <div className="flex items-start justify-between">
                                 <div className="flex gap-3">
-                                    <div className="p-2 bg-gray-100 rounded text-gray-600 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                                    <div className="p-2 bg-slate-100 rounded text-slate-600 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
                                         <FileText size={20} />
                                     </div>
                                     <div>
-                                        <h4 className="font-semibold text-gray-900">{tpl.name}</h4>
-                                        <p className="text-xs text-gray-500 mt-1">{tpl.description || 'Bilgi yok'}</p>
+                                        <h4 className="font-semibold text-slate-900">{tpl.name}</h4>
+                                        <p className="text-xs text-slate-500 mt-1">{tpl.description || 'Bilgi yok'}</p>
                                         <div className="flex gap-2 mt-2">
                                             <StatusBadge value={tpl.category} size="sm" />
                                             <StatusBadge value={tpl.format} size="sm" />
@@ -421,7 +417,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                     ))}
                     {templates.length === 0 && (
                         <div className="col-span-full text-center py-8">
-                            <p className="text-gray-500 mb-4">Henüz şablon bulunamadı.</p>
+                            <p className="text-slate-500 mb-4">Henüz şablon bulunamadı.</p>
                             <Button
                                 yetki="AUDIT:QUALITY_MANAGE"
                                 onClick={async () => {
@@ -469,8 +465,8 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                     <div className="space-y-4">
                         <div className="bg-blue-50/50 p-4 rounded-lg flex justify-between items-center border border-blue-100">
                             <div>
-                                <h4 className="font-semibold text-gray-800 text-sm">Güncel Versiyon (v{historyModal.workpaper?.version || 1})</h4>
-                                <p className="text-xs text-gray-500 mt-1">
+                                <h4 className="font-semibold text-slate-800 text-sm">Güncel Versiyon (v{historyModal.workpaper?.version || 1})</h4>
+                                <p className="text-xs text-slate-500 mt-1">
                                     En son {formatDate(historyModal.workpaper?.updated_at)} tarihinde güncellendi.
                                 </p>
                             </div>
@@ -485,21 +481,21 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                             </Button>
                         </div>
 
-                        <h4 className="font-medium text-gray-700 text-sm mt-4 border-b pb-2">Eski Versiyonlar ({historyModal.history.length})</h4>
+                        <h4 className="font-medium text-slate-700 text-sm mt-4 border-b pb-2">Eski Versiyonlar ({historyModal.history.length})</h4>
 
                         {historyModal.history.length === 0 ? (
-                            <div className="text-center py-6 text-gray-500 text-sm">Bu çalışma kâğıdı kaydına ait eski bir versiyon bulunmuyor.</div>
+                            <div className="text-center py-6 text-slate-500 text-sm">Bu çalışma kâğıdı kaydına ait eski bir versiyon bulunmuyor.</div>
                         ) : (
                             <div className="space-y-3 max-h-96 overflow-y-auto px-1.5 py-1 -mx-1.5">
                                 {historyModal.history.map((h, index) => (
-                                    <div key={h.id || index} className="p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition-colors flex justify-between items-start">
+                                    <div key={h.id || index} className="p-3 border border-slate-100 rounded-lg hover:bg-slate-50 transition-colors flex justify-between items-start">
                                         <div>
                                             <div className="flex items-center gap-2">
                                                 <StatusBadge value={`v${h.version}`} size="sm" />
-                                                <span className="text-sm font-medium text-gray-800">{h.storedFileName || historyModal.workpaper?.title}</span>
+                                                <span className="text-sm font-medium text-slate-800">{h.storedFileName || historyModal.workpaper?.title}</span>
                                             </div>
-                                            <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-500">
-                                                <span><span className="font-medium text-gray-700">İşlem:</span> {h.changeReason || 'Versiyon güncellendi'}</span>
+                                            <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-500">
+                                                <span><span className="font-medium text-slate-700">İşlem:</span> {h.changeReason || 'Versiyon güncellendi'}</span>
                                                 {h.createdAt && <span>• {formatDate(h.createdAt)}</span>}
                                             </div>
                                         </div>
@@ -577,7 +573,7 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                 }
             >
                 <div className="space-y-4">
-                    <p className="text-sm text-gray-600">
+                    <p className="text-sm text-slate-600">
                         Çalışma kağıdı <strong>Revizyon Bekliyor</strong> durumuna alınacak ve hazırlayan müfettişe bildirim gönderilecektir.
                     </p>
                     <FormTextarea
@@ -611,11 +607,11 @@ export default function WorkpaperList({ auditId, currentUser }: WorkpaperListPro
                                     <span>{n.authorName || 'İnceleyen'}</span>
                                     <span>{formatDate(n.created_at || n.createdAt)}</span>
                                 </div>
-                                <p className="text-sm text-gray-800 whitespace-pre-wrap">{n.text}</p>
+                                <p className="text-sm text-slate-800 whitespace-pre-wrap">{n.text}</p>
                             </div>
                         ))
                     ) : (
-                        <p className="text-sm text-gray-500 text-center py-6">Henüz revizyon notu bulunmuyor.</p>
+                        <p className="text-sm text-slate-500 text-center py-6">Henüz revizyon notu bulunmuyor.</p>
                     )}
                 </div>
             </Modal>

@@ -2,7 +2,7 @@
 
 import { dosyaIndir } from '@/lib/dosya-indir';
 import { useState, useEffect } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Briefcase, FolderOpen, PieChart, TrendingUp } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import LoadingState from '@/components/ui/LoadingState';
 import PageHeader from '@/components/ui/PageHeader';
@@ -19,7 +19,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import EntityIcon from '@/components/ui/EntityIcon';
 import DashboardWidget from '@/components/ui/DashboardWidget';
 import Checkbox from '@/components/ui/Checkbox';
-import { EntityType, ENTITY_CONFIG, getColorClasses } from '@/lib/entity-config';
+import type { EntityType } from '@/lib/entity-config';
 
 // Resmi Kurum Raporlama Türleri
 const REPORT_TYPES = [
@@ -223,32 +223,28 @@ function OfficialReportingPageContent() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
                 <StatCard
                     title="Toplam Denetim"
-                    value={totalAudits}
-                    entityType="AUDIT"
+                    value={totalAudits} icon={Briefcase}
                     subtext={`${completedAudits} tamamlandı`}
                     infoTooltip="Seçili dönem (yıl) içerisindeki onaylanmış toplam denetim sayısıdır."
                     onClick={() => router.push('/audit')}
                 />
                 <StatCard
                     title="Toplam Bulgu"
-                    value={totalFindings}
-                    entityType="FINDING"
+                    value={totalFindings} icon={FolderOpen}
                     subtext={`${openFindings} açık`}
                     infoTooltip="Dönem içerisindeki denetimlerden elde edilen veya raporlanmış olan toplam bulgu sayısıdır."
                     onClick={() => router.push('/audit/findings')}
                 />
                 <StatCard
                     title="Oluşturulan Rapor"
-                    value={reportHistory.length}
-                    entityType="REPORT"
+                    value={reportHistory.length} icon={PieChart}
                     subtext="Bu dönem"
                     infoTooltip="Resmi kurumlar için sistem üzerinden otomatik oluşturulmuş ve kaydedilmiş resmi rapor sayısıdır."
                     onClick={() => router.push('/audit/reports')}
                 />
                 <StatCard
                     title="Plan Uyum Oranı"
-                    value={totalAudits > 0 ? `%${Math.round((completedAudits / totalAudits) * 100)}` : '%0'}
-                    entityType="TREND"
+                    value={totalAudits > 0 ? `%${Math.round((completedAudits / totalAudits) * 100)}` : '%0'} icon={TrendingUp}
                     subtext="Gerçekleşme Oranı"
                     infoTooltip="Yıllık denetim planında yer alan denetimlerden tamamlananların yüzdesel oranıdır."
                     onClick={() => router.push('/audit')}
@@ -267,26 +263,18 @@ function OfficialReportingPageContent() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {REPORT_TYPES.map(report => {
                         const isGenerating = generatingReport === report.id;
-                        const config = ENTITY_CONFIG[report.entityType as EntityType];
-                        const colors = getColorClasses(config.color);
 
                         return (
                             <div
                                 key={report.id}
-                                className={`p-5 border rounded-2xl transition-all hover:shadow-md group ${colors.bg} ${colors.border}`}
+                                className="p-5 border border-slate-200 rounded-xl bg-white transition-shadow hover:shadow-md"
                             >
                                 <div className="flex items-start gap-3 mb-3">
-                                    <div className="p-2.5 bg-white/80 rounded-xl shadow-sm">
-                                        <EntityIcon type={report.entityType as EntityType} size={22} variant="text-only" />
-                                    </div>
+                                    <EntityIcon type={report.entityType as EntityType} />
                                     <div className="flex-1 min-w-0">
-                                        <h3 className="font-bold text-gray-900 text-sm">{report.name}</h3>
-                                        <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{report.description}</p>
+                                        <h3 className="font-bold text-slate-900 text-sm">{report.name}</h3>
+                                        <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{report.description}</p>
                                     </div>
-                                </div>
-
-                                <div className="mb-4">
-                                    {/* Regulation and Frequency removed as requested */}
                                 </div>
 
                                 <Button
@@ -294,7 +282,7 @@ function OfficialReportingPageContent() {
                                     disabled={isGenerating || !uretebilir}
                                     isLoading={isGenerating}
                                     variant="secondary"
-                                    className="w-full bg-white text-gray-700 border border-gray-200"
+                                    className="w-full"
                                     leftIcon={<Download size={14} />}
                                 >
                                     {isGenerating ? 'Oluşturuluyor...' : 'Rapor Oluştur'}
@@ -335,7 +323,7 @@ function OfficialReportingPageContent() {
                                 return (
                                     <div className="flex items-center gap-2">
                                         <EntityIcon type={eType as EntityType} size={16} variant="text-only" className="opacity-60" />
-                                        <span className="text-sm font-medium text-gray-800">{report.type}</span>
+                                        <span className="text-sm font-medium text-slate-800">{report.type}</span>
                                     </div>
                                 );
                             }
@@ -345,7 +333,7 @@ function OfficialReportingPageContent() {
                             header: 'Dönem',
                             sortable: true,
                             render: (report: any) => (
-                                <span className="text-sm text-gray-600 font-medium bg-gray-100 px-2 py-0.5 rounded">{report.period}</span>
+                                <span className="text-sm text-slate-600 font-medium bg-slate-100 px-2 py-0.5 rounded">{report.period}</span>
                             )
                         },
                         {

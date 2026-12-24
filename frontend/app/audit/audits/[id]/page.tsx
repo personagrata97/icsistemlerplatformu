@@ -66,13 +66,13 @@ interface Attachment {
 
 
 const opinionOptions = [
-    { value: "Olumlu - Etkin", label: "Olumlu (Etkin)", subtitle: "Kontroller etkin, riskler yeterli düzeyde yönetiliyor", className: "text-green-700 bg-green-50" },
-    { value: "Olumlu - Güçlü", label: "Olumlu (Güçlü)", subtitle: "Kontroller güçlü, iyileştirme fırsatları minimal", className: "text-green-700 bg-green-50" },
-    { value: "Gelişime Açık - Orta", label: "Gelişime Açık (Orta)", subtitle: "Orta düzeyde eksiklik, izleme gerekiyor", className: "text-yellow-700 bg-yellow-50" },
-    { value: "Gelişime Açık - Önemli", label: "Gelişime Açık (Önemli)", subtitle: "Önemli eksiklikler, yönetim eylemi gerekli", className: "text-yellow-700 bg-yellow-50" },
+    { value: "Olumlu - Etkin", label: "Olumlu (Etkin)", subtitle: "Kontroller etkin, riskler yeterli düzeyde yönetiliyor", className: "text-emerald-700 bg-emerald-50" },
+    { value: "Olumlu - Güçlü", label: "Olumlu (Güçlü)", subtitle: "Kontroller güçlü, iyileştirme fırsatları minimal", className: "text-emerald-700 bg-emerald-50" },
+    { value: "Gelişime Açık - Orta", label: "Gelişime Açık (Orta)", subtitle: "Orta düzeyde eksiklik, izleme gerekiyor", className: "text-amber-700 bg-amber-50" },
+    { value: "Gelişime Açık - Önemli", label: "Gelişime Açık (Önemli)", subtitle: "Önemli eksiklikler, yönetim eylemi gerekli", className: "text-amber-700 bg-amber-50" },
     { value: "Yetersiz - Zayıf", label: "Yetersiz (Zayıf)", subtitle: "Kontroller zayıf, ciddi riskler mevcut", className: "text-red-700 bg-red-50" },
     { value: "Yetersiz - Kritik", label: "Yetersiz (Kritik)", subtitle: "Acil müdahale gerektiren kritik zayıflıklar", className: "text-red-700 bg-red-50" },
-    { value: "Görüş Bildirilemedi", label: "Görüş Bildirilemedi", subtitle: "Kapsam kısıtlaması veya yetersiz kanıt", className: "text-gray-700 bg-gray-50" }
+    { value: "Görüş Bildirilemedi", label: "Görüş Bildirilemedi", subtitle: "Kapsam kısıtlaması veya yetersiz kanıt", className: "text-slate-700 bg-slate-50" }
 ];
 
 const RAPOR_ASAMALARI: string[] = [DENETIM.INCELEMEDE, DENETIM.MUDURDE, DENETIM.TAMAMLANDI];

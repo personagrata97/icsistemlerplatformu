@@ -16,7 +16,7 @@ export const FileChip: React.FC<FileChipProps> = ({ name, size, type, onDownload
     const getIcon = () => {
         const ext = name.split('.').pop()?.toLowerCase();
         if (['xlsx', 'xls', 'csv'].includes(ext || '')) return <FileSpreadsheet className="w-4 h-4 text-emerald-600" />;
-        if (['pdf'].includes(ext || '')) return <FileText className="w-4 h-4 text-rose-600" />;
+        if (['pdf'].includes(ext || '')) return <FileText className="w-4 h-4 text-red-600" />;
         return <FileIcon className="w-4 h-4 text-slate-500" />;
     };
 
@@ -26,7 +26,7 @@ export const FileChip: React.FC<FileChipProps> = ({ name, size, type, onDownload
             <div className="flex flex-col min-w-0 max-w-[200px]">
                 <span className="text-sm font-medium text-slate-700 truncate" title={name}>{name}</span>
                 {size !== undefined && (
-                    <span className="text-[10px] text-slate-500">{dosyaBoyutu(size)}</span>
+                    <span className="text-2xs text-slate-500">{dosyaBoyutu(size)}</span>
                 )}
             </div>
             
@@ -38,7 +38,7 @@ export const FileChip: React.FC<FileChipProps> = ({ name, size, type, onDownload
                         </button>
                     )}
                     {onRemove && (
-                        <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="p-1 text-slate-400 hover:text-rose-500 rounded hover:bg-rose-50 transition-colors" title="Sil">
+                        <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="p-1 text-slate-400 hover:text-red-500 rounded hover:bg-red-50 transition-colors" title="Sil">
                             <X size={14} />
                         </button>
                     )}

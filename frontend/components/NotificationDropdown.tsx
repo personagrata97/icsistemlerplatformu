@@ -27,7 +27,7 @@ interface NotificationDropdownProps {
 }
 
 export default function NotificationDropdown({
-    textColor = 'text-gray-400',
+    textColor = 'text-slate-400',
     badgeRingColor = 'ring-white'
 }: NotificationDropdownProps) {
     const router = useRouter();
@@ -150,7 +150,7 @@ export default function NotificationDropdown({
             case 'success': return <Check size={16} className="text-emerald-500" />;
             case 'warning': return <AlertTriangle size={16} className="text-amber-500" />;
             case 'info': return <Info size={16} className="text-blue-500" />;
-            default: return <Info size={16} className="text-gray-500" />;
+            default: return <Info size={16} className="text-slate-500" />;
         }
     };
 
@@ -167,7 +167,7 @@ export default function NotificationDropdown({
                 >
                     <Bell size={20} />
                     {unreadCount > 0 && (
-                        <span className={`absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full ring-2 ${badgeRingColor} flex items-center justify-center tabular-nums`}>
+                        <span className={`absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-2xs font-bold rounded-full ring-2 ${badgeRingColor} flex items-center justify-center tabular-nums`}>
                             {unreadCount}
                         </span>
                     )}
@@ -175,13 +175,13 @@ export default function NotificationDropdown({
             </Tooltip>
 
             {isOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-2xl border border-gray-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-2xl border border-slate-100 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                     <DropdownHeader title="Bildirimler">
                         <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); markAllAsRead(); }}
                             disabled={unreadCount === 0}
-                            className={`text-xs font-semibold px-2 py-0.5 rounded transition-colors ${unreadCount === 0 ? 'text-gray-400 opacity-50 cursor-not-allowed' : 'text-primary hover:bg-primary/5'}`}
+                            className={`text-xs font-semibold px-2 py-0.5 rounded transition-colors ${unreadCount === 0 ? 'text-slate-400 opacity-50 cursor-not-allowed' : 'text-primary hover:bg-primary/5'}`}
                         >
                             Tümünü Okundu İşaretle
                         </button>
@@ -193,26 +193,26 @@ export default function NotificationDropdown({
                                 <LoadingState message="Bildirimler yükleniyor..." />
                             </div>
                         ) : displayNotifications.length > 0 ? (
-                            <div className="divide-y divide-gray-100">
+                            <div className="divide-y divide-slate-100">
                                 {displayNotifications.map(notification => (
                                     <div
                                         key={notification.id}
                                         onClick={() => handleNotificationClick(notification)}
-                                        className={`p-4 hover:bg-gray-50 cursor-pointer transition-colors flex gap-3 ${!notification.isRead ? 'bg-blue-50/10' : ''}`}
+                                        className={`p-4 hover:bg-slate-50 cursor-pointer transition-colors flex gap-3 ${!notification.isRead ? 'bg-blue-50/10' : ''}`}
                                     >
-                                        <div className="mt-1 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-white border border-gray-100 shadow-sm">
+                                        <div className="mt-1 flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-white border border-slate-100 shadow-sm">
                                             {getIcon(notification.type || 'info')}
                                         </div>
                                         <div className="flex-1 min-w-0">
                                             <div className="flex justify-between items-start gap-2 mb-1">
-                                                <h4 className={`text-sm ${!notification.isRead ? 'font-bold text-gray-900' : 'font-medium text-gray-700'}`}>
+                                                <h4 className={`text-sm ${!notification.isRead ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>
                                                     {String(notification.title || '')}
                                                 </h4>
-                                                <span className="text-[11px] text-gray-400 whitespace-nowrap tabular-nums">
+                                                <span className="text-2xs text-slate-400 whitespace-nowrap tabular-nums">
                                                     {notification.createdAt ? formatDateTime(notification.createdAt) : ''}
                                                 </span>
                                             </div>
-                                            <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">
+                                            <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
                                                 {String(notification.description || '')}
                                             </p>
                                         </div>
@@ -224,14 +224,14 @@ export default function NotificationDropdown({
                             </div>
                         ) : (
                             <div className="py-12 text-center">
-                                <Bell size={40} className="mx-auto text-gray-200 mb-3" />
-                                <p className="text-gray-400 text-sm">Hiç bildiriminiz yok</p>
+                                <Bell size={40} className="mx-auto text-slate-200 mb-3" />
+                                <p className="text-slate-400 text-sm">Hiç bildiriminiz yok</p>
                             </div>
                         )}
                     </div>
 
                     {(notificationsPageRoute || notifications.length > 5) && (
-                        <div className="bg-gray-50 border-t border-gray-100">
+                        <div className="bg-slate-50 border-t border-slate-100">
                             {notificationsPageRoute ? (
                                 <Link
                                     href={notificationsPageRoute}

@@ -180,7 +180,7 @@ function OrganizationSettingsPageContent() {
 
     const renderTree = (nodes: OrgNode[], level = 0) => {
         return (
-            <div className={`space-y-2 ${level > 0 ? 'mt-2 ml-6 pl-4 border-l-2 border-gray-100' : ''}`}>
+            <div className={`space-y-2 ${level > 0 ? 'mt-2 ml-6 pl-4 border-l-2 border-slate-100' : ''}`}>
                 {nodes.map(node => {
                     const hasChildren = node.children && node.children.length > 0;
                     const isExpanded = expandedNodes.has(node.id);
@@ -188,7 +188,7 @@ function OrganizationSettingsPageContent() {
                     return (
                         <div key={node.id} className="animate-in fade-in zoom-in-95 duration-200">
                             <div
-                                className={`flex items-center justify-between p-3 bg-white border border-gray-100 rounded-xl hover:border-primary/30 hover:shadow-sm transition-all group ${hasChildren ? 'cursor-pointer' : ''}`}
+                                className={`flex items-center justify-between p-3 bg-white border border-slate-100 rounded-xl hover:border-primary/30 hover:shadow-sm transition-all group ${hasChildren ? 'cursor-pointer' : ''}`}
                                 onClick={hasChildren ? (e) => toggleExpand(node.id, e) : undefined}
                             >
                                 <div className="flex items-center gap-3">
@@ -197,7 +197,7 @@ function OrganizationSettingsPageContent() {
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            className="!w-6 !h-6 !p-0 bg-gray-50 text-gray-500 hover:bg-gray-200 hover:text-gray-900"
+                                            className="!w-6 !h-6 !p-0 bg-slate-50 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
                                             aria-label={isExpanded ? 'Daralt' : 'Genişlet'}
                                         >
                                             {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -207,11 +207,11 @@ function OrganizationSettingsPageContent() {
                                     )}
                                     <div className="flex flex-col">
                                         <div className="flex items-center gap-2">
-                                            <Network size={16} className={level === 0 ? "text-primary" : "text-gray-400"} />
-                                            <span className={`font-medium ${node.isActive === false ? 'text-gray-400 line-through' : level === 0 ? 'text-gray-900' : 'text-gray-700'}`}>
+                                            <Network size={16} className={level === 0 ? "text-primary" : "text-slate-400"} />
+                                            <span className={`font-medium ${node.isActive === false ? 'text-slate-400 line-through' : level === 0 ? 'text-slate-900' : 'text-slate-700'}`}>
                                                 {node.name}
                                             </span>
-                                            <Badge variant="secondary" size="sm">
+                                            <Badge variant="gray" size="sm">
                                                 {node.type}
                                             </Badge>
                                             {node.isActive === false && (
@@ -221,7 +221,7 @@ function OrganizationSettingsPageContent() {
                                             )}
                                         </div>
                                         {node.manager && (
-                                            <div className="text-xs text-gray-500 ml-6 flex gap-3 mt-1">
+                                            <div className="text-xs text-slate-500 ml-6 flex gap-3 mt-1">
                                                 <span>Yönetici: {node.manager}</span>
                                                 {node.riskScore && <span>• Risk: {node.riskScore}</span>}
                                             </div>
@@ -248,7 +248,7 @@ function OrganizationSettingsPageContent() {
                                             variant="ghost"
                                             size="sm"
                                             onClick={(e) => handleEdit(node, e)}
-                                            className="!px-2 !h-7 text-gray-600 hover:!bg-gray-100"
+                                            className="!px-2 !h-7 text-slate-600 hover:!bg-slate-100"
                                             aria-label="Düzenle"
                                         >
                                             <Edit2 size={16} />
@@ -300,7 +300,7 @@ function OrganizationSettingsPageContent() {
                 icon={<Network size={16} />}
                 compact
             >
-                <div className="bg-gray-50/50 rounded-xl p-5 border border-gray-100">
+                <div className="bg-slate-50/50 rounded-xl p-5 border border-slate-100">
                     {isLoading ? (
                         <LoadingState message="Organizasyon yapısı yükleniyor..." />
                     ) : hierarchy.length === 0 ? (

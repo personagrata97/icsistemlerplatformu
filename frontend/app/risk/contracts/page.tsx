@@ -14,7 +14,6 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import MoneyText from '@/components/ui/MoneyText';
 import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
-import RefreshButton from '@/components/ui/RefreshButton';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
@@ -63,13 +62,13 @@ export default function SozlesmePortfoyu() {
             <PageHeader title="Sözleşme Portföyü" subtitle="Risk göstergelerinin dayandığı tasarruf finansman sözleşmeleri" />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Aktif" value={say('AKTIF')} icon={FileText} color="blue" {...liste.kart('durum', ['AKTIF'])} />
-                <StatCard title="Takipte" value={say('TAKIPTE')} icon={AlertTriangle} color="red" {...liste.kart('durum', ['TAKIPTE'])} />
-                <StatCard title="Tamamlandı" value={say('TAMAMLANDI')} icon={CheckCircle2} color="emerald" {...liste.kart('durum', ['TAMAMLANDI'])} />
-                <StatCard title="İptal" value={say('IPTAL')} icon={Ban} color="slate" {...liste.kart('durum', ['IPTAL'])} />
+                <StatCard title="Aktif" value={say('AKTIF')} icon={FileText} {...liste.kart('durum', ['AKTIF'])} />
+                <StatCard title="Takipte" value={say('TAKIPTE')} icon={AlertTriangle} tone="danger" {...liste.kart('durum', ['TAKIPTE'])} />
+                <StatCard title="Tamamlandı" value={say('TAMAMLANDI')} icon={CheckCircle2} tone="success" {...liste.kart('durum', ['TAMAMLANDI'])} />
+                <StatCard title="İptal" value={say('IPTAL')} icon={Ban} tone="neutral" {...liste.kart('durum', ['IPTAL'])} />
             </div>
 
-            <PageToolbar
+            <PageToolbar onRefresh={liste.yenile}
                 searchPlaceholder="Sözleşme no ya da müşteri ara..." searchValue={liste.arama} onSearchChange={liste.setArama}
                 filters={
                     <DataFilterPanel
@@ -82,7 +81,6 @@ export default function SozlesmePortfoyu() {
                 }
                 rightActions={
                     <>
-                        <RefreshButton onClick={liste.yenile} />
                         <Button variant="secondary" yetki="RISK:EXPORT" leftIcon={<Download size={16} />} isLoading={indiriliyor} onClick={raporIndir}>Takipteki Alacak Raporu</Button>
                         <Button yetki="RISK:DATA_UPLOAD" leftIcon={<FileUp size={16} />} onClick={() => setYuklemeAcik(true)}>Dosyadan Yükle</Button>
                     </>
@@ -92,7 +90,7 @@ export default function SozlesmePortfoyu() {
             <DataTable<SozlesmeSatiri>
                 data={veri?.items ?? []} rowKey="no" onRowClick={s => setSecili(s.no)}
                 columns={[
-                    { key: 'no', header: 'Sözleşme No', width: '170px', align: 'left', sortable: true, render: s => <span className="text-sm font-medium tabular-nums text-slate-900">{s.no}</span> },
+                    { key: 'no', header: 'Sözleşme No', width: '170px', align: 'left', sortable: true, type: 'code' },
                     {
                         key: 'musteri', header: 'Müşteri', grow: true, align: 'left', sortable: true, render: s => (
                             <div>

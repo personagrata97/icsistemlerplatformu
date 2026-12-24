@@ -272,7 +272,7 @@ function EnhancedDueDiligencePageContent() {
                     title="Açık EDD İnceleme Sinyalleri"
                     value={openSignalsCount}
                     icon={ShieldAlert}
-                    color="red"
+                    tone="danger"
                     infoTooltip="Sistem tarafından otomatik üretilmiş açık yüksek riskli iç sinyaller"
                     active={riskFilter.length === 1 && riskFilter[0] === 'Yüksek'}
                     onClick={() => setRiskFilter(riskFilter.length === 1 && riskFilter[0] === 'Yüksek' ? [] : ['Yüksek'])}
@@ -281,7 +281,6 @@ function EnhancedDueDiligencePageContent() {
                     title="Toplam EDD Kaydı"
                     value={eddTotal}
                     icon={ShieldCheck}
-                    color="emerald"
                     infoTooltip="Uyum görevlisi tarafından denetlenebilir biçimde kayıt altına alınan vakalar"
                     active={riskFilter.length === 0}
                     onClick={() => setRiskFilter([])}
@@ -290,14 +289,14 @@ function EnhancedDueDiligencePageContent() {
                     title="Üst Onay Bekleyen Kararlar"
                     value={pendingUpperApprovalCount}
                     icon={AlertOctagon}
-                    color="amber"
+                    tone="warning"
                     infoTooltip="Şartlı Devam veya İşlemi Reddet / ŞİB kararı verilmiş ve 4-göz üst onayında bekleyenler"
                 />
                 <StatCard
                     title="Onaylanan / Tamamlanan EDD"
                     value={approvedEddCount}
                     icon={UserCheck}
-                    color="purple"
+                    tone="success"
                     infoTooltip="Üst onaydan geçen veya doğrudan tamamlanan EDD kararları"
                 />
             </div>
@@ -346,8 +345,8 @@ function EnhancedDueDiligencePageContent() {
                             sortable: true,
                             render: (item: any) => (
                                 <div>
-                                    <div className="font-bold text-gray-900">{item.musteriAd || item.musteriId}</div>
-                                    <div className="text-[11px] text-gray-500 tabular-nums">Kimlik/VKN: {item.tcknVkn || '-'}</div>
+                                    <div className="font-bold text-slate-900">{item.musteriAd || item.musteriId}</div>
+                                    <div className="text-2xs text-slate-500 tabular-nums">Kimlik/VKN: {item.tcknVkn || '-'}</div>
                                 </div>
                             )
                         },
@@ -356,8 +355,8 @@ function EnhancedDueDiligencePageContent() {
                             header: 'Tetiklenen İç Sinyal Kuralı',
                             render: (item: any) => (
                                 <div>
-                                    <div className="font-semibold text-gray-800">{item.kuralAd}</div>
-                                    <div className="text-[11px] text-red-700">{item.tetiklenmeSebebi || item.sebeb || '-'}</div>
+                                    <div className="font-semibold text-slate-800">{item.kuralAd}</div>
+                                    <div className="text-2xs text-red-700">{item.tetiklenmeSebebi || item.sebeb || '-'}</div>
                                 </div>
                             )
                         },
@@ -408,8 +407,8 @@ function EnhancedDueDiligencePageContent() {
                             header: 'Müşteri / VKN',
                             render: (item: any) => (
                                 <div>
-                                    <div className="font-bold text-gray-900">{item.musteriAd || item.musteriId}</div>
-                                    <div className="text-[11px] text-gray-500 tabular-nums">Kimlik/VKN: {item.tcknVkn || '-'}</div>
+                                    <div className="font-bold text-slate-900">{item.musteriAd || item.musteriId}</div>
+                                    <div className="text-2xs text-slate-500 tabular-nums">Kimlik/VKN: {item.tcknVkn || '-'}</div>
                                 </div>
                             )
                         },
@@ -437,7 +436,7 @@ function EnhancedDueDiligencePageContent() {
                             render: (item: any) => (
                                 <div className="text-xs text-slate-700">
                                     <div><strong>İnceleyen:</strong> {item.inceleyenUser || '-'}</div>
-                                    {item.onaylayanUser && <div className="text-[11px] text-emerald-700"><strong>Onaylayan:</strong> {item.onaylayanUser}</div>}
+                                    {item.onaylayanUser && <div className="text-2xs text-emerald-700"><strong>Onaylayan:</strong> {item.onaylayanUser}</div>}
                                 </div>
                             )
                         },
@@ -464,7 +463,7 @@ function EnhancedDueDiligencePageContent() {
                                     return <span className="text-xs text-slate-400">-</span>;
                                 }
                                 if (isSelf) {
-                                    return <span className="text-[11px] text-amber-700 font-medium">Üst onay bekliyor</span>;
+                                    return <span className="text-2xs text-amber-700 font-medium">Üst onay bekliyor</span>;
                                 }
                                 return <TableActions items={[{ islem: 'degerlendir', onClick: () => { setSelectedEddForApproval(item); setApprovalNote(''); } }]} />;
                             }
@@ -486,10 +485,10 @@ function EnhancedDueDiligencePageContent() {
                     />
 
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                        <StatCard title="Skorlanan Müşteri" value={kycSummary.total} icon={UserCheck} color="blue" />
-                        <StatCard title="Yüksek Risk (EDD Zorunlu)" value={kycSummary.yuksek} icon={ShieldAlert} color="red" />
-                        <StatCard title="Orta Risk" value={kycSummary.orta} icon={AlertOctagon} color="amber" />
-                        <StatCard title="Düşük Risk" value={kycSummary.dusuk} icon={ShieldCheck} color="emerald" />
+                        <StatCard title="Skorlanan Müşteri" value={kycSummary.total} icon={UserCheck} />
+                        <StatCard title="Yüksek Risk (EDD Zorunlu)" value={kycSummary.yuksek} icon={ShieldAlert} risk="Yüksek" />
+                        <StatCard title="Orta Risk" value={kycSummary.orta} icon={AlertOctagon} risk="Orta" />
+                        <StatCard title="Düşük Risk" value={kycSummary.dusuk} icon={ShieldCheck} risk="Düşük" />
                     </div>
 
                     <PageToolbar
@@ -531,7 +530,7 @@ function EnhancedDueDiligencePageContent() {
                                 render: (item: any) => (
                                     <div>
                                         <div className="font-bold text-slate-900">{item.musteriAd}</div>
-                                        <div className="text-[11px] text-slate-500 tabular-nums">
+                                        <div className="text-2xs text-slate-500 tabular-nums">
                                             {item.musteriTuru} • Uyruk: {item.uyruk} • {item.tckn}
                                         </div>
                                     </div>
@@ -602,7 +601,7 @@ function EnhancedDueDiligencePageContent() {
                     size="xl"
                     footer={<ModalFooter onCancel={() => setSelectedSignal(null)} onSubmit={handleSaveEDD} submitText="Onaya Gönder" submitVariant="danger" />}
                 >
-                    <div className="space-y-6 text-sm text-gray-700">
+                    <div className="space-y-6 text-sm text-slate-700">
                         {/* Upper Block */}
                         <div className="p-4 bg-red-50 border border-red-200 rounded-xl grid grid-cols-2 gap-3 text-xs">
                             <div><strong>Müşteri Künyesi:</strong> {selectedSignal.musteriAd} ({selectedSignal.tcknVkn})</div>
@@ -613,8 +612,8 @@ function EnhancedDueDiligencePageContent() {
 
                         {/* Checklist Block */}
                         <div>
-                            <div className="text-xs font-bold text-gray-900 mb-2">1. Resmî Araştırma Kontrol Listesi (Checklist)</div>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 bg-gray-50 p-3 rounded-xl text-xs border border-gray-200">
+                            <div className="text-xs font-bold text-slate-900 mb-2">1. Resmî Araştırma Kontrol Listesi (Checklist)</div>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl text-xs border border-slate-200">
                                 <Checkbox label="Ticaret Sicil Gazetesi" checked={ticaretSicil} onChange={checked => setTicaretSicil(checked)} />
                                 <Checkbox label="Resmî Gazete İlanları" checked={resmiGazete} onChange={checked => setResmiGazete(checked)} />
                                 <Checkbox label="TMSF Şirket Listesi" checked={tmsfListesi} onChange={checked => setTmsfListesi(checked)} />
@@ -673,7 +672,7 @@ function EnhancedDueDiligencePageContent() {
 
                         {/* Decision Block */}
                         <div>
-                            <div className="text-xs font-bold text-gray-900 mb-2">3. Uyum Görevlisi Kararı (İnsan Kararı Zorunludur)</div>
+                            <div className="text-xs font-bold text-slate-900 mb-2">3. Uyum Görevlisi Kararı (İnsan Kararı Zorunludur)</div>
                             <div className="flex flex-wrap gap-3 mb-3">
                                 <Button
                                     type="button"

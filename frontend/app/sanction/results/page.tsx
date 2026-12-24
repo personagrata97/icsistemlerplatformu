@@ -333,8 +333,7 @@ function SanctionResultsPageContent() {
                                 header: 'Tarih',
                                 width: '120px',
                                 render: (item: any) => (
-                                    <div className="flex items-center gap-1.5 text-xs text-gray-600 tabular-nums">
-                                        <Calendar size={13} className="text-gray-400" />
+                                    <div className="flex items-center gap-1.5 text-xs text-slate-600 tabular-nums">
                                         <span>{formatDate(item.tarih)}</span>
                                     </div>
                                 )
@@ -380,13 +379,12 @@ function SanctionResultsPageContent() {
                         <StatCard
                             title="Toplam MASAK ŞİB Vakası"
                             value={masakTotal}
-                            color="blue"
                             icon={Activity}
                             active={masakStatusFilter.length === 0}
                             onClick={() => { setMasakStatusFilter([]); setMasakPage(1); }}
                         />
-                        <StatCard title="SLA Kritik (<= 2 İş Günü)" value={criticalMasakCount} color="amber" icon={AlertOctagon} />
-                        <StatCard title="SLA Gecikmiş" value={overdueMasakCount} color="red" icon={ShieldAlert} />
+                        <StatCard title="SLA Kritik (<= 2 İş Günü)" value={criticalMasakCount} tone="danger" icon={AlertOctagon} />
+                        <StatCard title="SLA Gecikmiş" value={overdueMasakCount} tone="danger" icon={ShieldAlert} />
                     </div>
 
                     <PageToolbar
@@ -460,7 +458,7 @@ function SanctionResultsPageContent() {
                                                     ? `${Math.abs(item.remainingBusinessDays)} İş Günü Gecikti`
                                                     : `${item.remainingBusinessDays} İş Günü Kaldı`}
                                         </Badge>
-                                        <div className="text-[11px] text-slate-500 tabular-nums">Son: {item.slaDeadline || '-'}</div>
+                                        <div className="text-2xs text-slate-500 tabular-nums">Son: {item.slaDeadline || '-'}</div>
                                     </div>
                                 )
                             },
@@ -617,7 +615,7 @@ function SanctionResultsPageContent() {
                         </ModalFooter>
                     }
                 >
-                    <div className="space-y-4 text-sm text-gray-700">
+                    <div className="space-y-4 text-sm text-slate-700">
                         <div className="p-3 bg-red-50 text-red-800 rounded-lg border border-red-200">
                             <strong>Dikkat:</strong> MASAK ve 6415 sayılı Kanun gereği kararsız bırakılan uyarılarda kurum yükümlü tutulur. Karar gerekçesi denetim izine otomatik yazılır.
                         </div>

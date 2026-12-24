@@ -9,7 +9,7 @@ export interface ProfileWorkspaceKpi {
     label: string;
     value: string | number;
     unit?: string;
-    color?: string;
+    tone?: 'warning';
     tooltip?: string;
 }
 

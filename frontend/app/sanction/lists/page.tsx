@@ -107,7 +107,7 @@ function SanctionListsOverviewPageContent() {
                         header: 'Liste Kodu',
                         width: '210px',
                         render: (item: any) => (
-                            <code className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-md">
+                            <code className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
                                 {item.kod}
                             </code>
                         )
@@ -121,7 +121,7 @@ function SanctionListsOverviewPageContent() {
                                 <div className="p-2 bg-emerald-50 text-emerald-700 rounded-lg shrink-0">
                                     <Database size={18}/>
                                 </div>
-                                <span className="font-bold text-gray-900">{item.ad}</span>
+                                <span className="font-bold text-slate-900">{item.ad}</span>
                             </div>
                         )
                     },
@@ -130,7 +130,7 @@ function SanctionListsOverviewPageContent() {
                         header: 'Veri Kaynağı',
                         width: '200px',
                         render: (item: any) => (
-                            <span className="text-xs text-gray-700 font-medium">{item.kaynak}</span>
+                            <span className="text-xs text-slate-700 font-medium">{item.kaynak}</span>
                         )
                     },
                     {
@@ -139,7 +139,7 @@ function SanctionListsOverviewPageContent() {
                         width: '130px',
                         align: 'right',
                         render: (item: any) => (
-                            <span className="tabular-nums text-xs font-bold text-gray-800 bg-gray-100 px-2 py-0.5 rounded">
+                            <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
                                 {item.kayitSayisi?.toLocaleString('tr-TR')}
                             </span>
                         )
@@ -149,8 +149,8 @@ function SanctionListsOverviewPageContent() {
                         header: 'Son Güncelleme',
                         width: '160px',
                         render: (item: any) => (
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500 tabular-nums">
-                                <Clock size={13} className="text-gray-400" />
+                            <div className="flex items-center gap-1.5 text-xs text-slate-500 tabular-nums">
+                                <Clock size={13} className="text-slate-400" />
                                 <span>{item.sonGuncelleme}</span>
                             </div>
                         )

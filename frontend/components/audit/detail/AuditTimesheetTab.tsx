@@ -255,7 +255,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
     const personSummaryArray = Object.values(personSummary);
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-in fade-in duration-300">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden animate-in fade-in duration-300">
             <SectionHeader
                 title="Efor Çizelgesi"
                 subtitle="Denetimde çalışılan günler ve süreler"
@@ -275,7 +275,7 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
             />
 
             {personSummaryArray.length > 0 && (
-                <div className="p-4 bg-slate-50/50 border-b border-gray-100">
+                <div className="p-4 bg-slate-50/50 border-b border-slate-100">
                     <div className="text-xs font-semibold text-slate-500 mb-3">
                         Kişi Bazlı Efor Dağılımı
                     </div>
@@ -289,10 +289,10 @@ export default function AuditTimesheetTab({ auditId }: AuditTimesheetTabProps) {
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <p className="font-semibold text-slate-800 text-xs truncate leading-tight mb-1">{summary.name}</p>
-                                        <p className="text-[11px] text-slate-500 flex items-center gap-1.5 flex-wrap">
+                                        <p className="text-2xs text-slate-500 flex items-center gap-1.5 flex-wrap">
                                             <span className="font-bold text-primary tabular-nums">{summary.hours} saat</span>
                                             <span>•</span>
-                                            <span className="font-medium bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap tabular-nums">
+                                            <span className="font-medium bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-2xs whitespace-nowrap tabular-nums">
                                                 {days} Gün
                                             </span>
                                         </p>

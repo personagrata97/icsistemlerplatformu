@@ -79,17 +79,17 @@ export default function CreateEthicsReportModal({
         >
             {successData ? (
                 <div className="py-8 flex flex-col items-center text-center space-y-6">
-                    <div className="w-20 h-20 bg-green-50 text-green-600 rounded-full flex items-center justify-center">
+                    <div className="w-20 h-20 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center">
                         <Check size={40} />
                     </div>
                     <div className="space-y-2">
-                        <h3 className="text-xl font-bold text-gray-900">Bildirim Sisteme Kaydedildi</h3>
-                        <p className="text-gray-500 max-w-sm">
+                        <h3 className="text-xl font-bold text-slate-900">Bildirim Sisteme Kaydedildi</h3>
+                        <p className="text-slate-500 max-w-sm">
                             Bildirim sahibi sürecini aşağıdaki takip koduyla izleyebilir.
                         </p>
                     </div>
-                    <div className="p-4 bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl w-full max-w-xs transition-all hover:border-primary/30">
-                        <span className="text-xs text-gray-400 font-bold uppercase tracking-widest block mb-1">Takip Kodu</span>
+                    <div className="p-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl w-full max-w-xs transition-all hover:border-primary/30">
+                        <span className="text-xs text-slate-400 font-bold uppercase tracking-widest block mb-1">Takip Kodu</span>
                         <span className="text-2xl tabular-nums font-black text-primary tracking-wider">{successData.trackingCode}</span>
                     </div>
                     <p className="text-xs text-amber-600 font-medium bg-amber-50 p-3 rounded-xl border border-amber-100 flex gap-2 items-center">

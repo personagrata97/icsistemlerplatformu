@@ -9,7 +9,7 @@ import PageToolbar from '@/components/ui/PageToolbar';
 import StatCard from '@/components/ui/StatCard';
 import Badge from '@/components/ui/Badge';
 import TableActions from '@/components/ui/TableActions';
-import { Calendar } from 'lucide-react';
+import { Calendar, Activity, BarChart3, Briefcase, Users } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -74,7 +74,7 @@ function CalendarPageContent() {
             infoTooltip: 'Personelin şu anda aktif olarak atandığı veya yürüttüğü denetim görevleri.',
             sortable: true,
             render: (row: any) => {
-                if (row.status === 'İzinli' || row.status === 'İzinde') return <span className="text-gray-400 font-medium">-</span>;
+                if (row.status === 'İzinli' || row.status === 'İzinde') return <span className="text-slate-400 font-medium">-</span>;
                 
                 const isMultiple = row.name.includes('Yöneticisi') || row.name.includes('Başmüfettiş');
                 
@@ -91,7 +91,7 @@ function CalendarPageContent() {
                     <div className="flex flex-col gap-1.5 items-start max-w-[240px]">
                         <div className="flex items-center gap-2">
                             <EntityIcon type="AUDIT" size={14} />
-                            <span className="text-[13px] font-semibold text-slate-700 truncate" title={audits[0].name}>
+                            <span className="text-kart font-semibold text-slate-700 truncate" title={audits[0].name}>
                                 {audits[0].name}
                             </span>
                         </div>
@@ -103,7 +103,7 @@ function CalendarPageContent() {
                                     ))}
                                 </div>
                             }>
-                                <Badge variant="outline" className="text-[10px] cursor-help px-1.5 py-0.5" size="sm">
+                                <Badge variant="gray" className="text-2xs cursor-help px-1.5 py-0.5" size="sm">
                                     +{audits.length - 1} Görev Daha
                                 </Badge>
                             </Tooltip>
@@ -123,7 +123,7 @@ function CalendarPageContent() {
                     <div className="max-w-[130px] mx-auto">
                         <ProgressBar 
                             value={isLeave ? 0 : 85} 
-                            colorClass={isLeave ? 'bg-amber-400' : 'bg-emerald-500'} 
+                            anlam={isLeave ? 'warning' : 'success'} 
                         />
                     </div>
                 );
@@ -168,8 +168,7 @@ function CalendarPageContent() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <StatCard 
                     title="Aktif Personel" 
-                    value={staffList.filter(s => s.status !== 'İzinli' && s.status !== 'İzinde' && s.status !== 'Geçici Görevlendirmede').length.toString()} 
-                    entityType="USER"
+                    value={staffList.filter(s => s.status !== 'İzinli' && s.status !== 'İzinde' && s.status !== 'Geçici Görevlendirmede').length.toString()} icon={Users}
                     tone="success"
                     subtext="Sahada görevli müfettişler" 
                     active={statusFilter.length === 1 && statusFilter[0] === 'active'}
@@ -177,8 +176,7 @@ function CalendarPageContent() {
                 />
                 <StatCard 
                     title="İzindeki Personel" 
-                    value={staffList.filter(s => s.status === 'İzinli' || s.status === 'İzinde').length.toString()} 
-                    entityType="ACTIVITY"
+                    value={staffList.filter(s => s.status === 'İzinli' || s.status === 'İzinde').length.toString()} icon={Activity}
                     tone="warning"
                     subtext="Yıllık izinde olanlar" 
                     active={statusFilter.length === 1 && statusFilter[0] === 'leave'}
@@ -186,25 +184,21 @@ function CalendarPageContent() {
                 />
                 <StatCard 
                     title="Geçici Görevlendirme" 
-                    value={staffList.filter(s => s.status === 'Geçici Görevlendirmede' || s.status === 'Geçici Görevlendirme').length.toString()} 
-                    entityType="AUDIT"
-                    tone="planned"
+                    value={staffList.filter(s => s.status === 'Geçici Görevlendirmede' || s.status === 'Geçici Görevlendirme').length.toString()} icon={Briefcase}
                     subtext="Özel görev / eğitimde olanlar" 
                     active={statusFilter.length === 1 && statusFilter[0] === 'secondment'}
                     onClick={() => setStatusFilter(['secondment'])}
                 />
                 <StatCard 
                     title="Kapasite Kullanımı" 
-                    value="%85" 
-                    entityType="METRIC"
-                    tone="info"
+                    value="%85" icon={BarChart3}
                     subtext="Aylık ortalama efor" 
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
                 />
             </div>
 
-            <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-100 p-4 rounded-2xl flex items-start gap-4 mb-2 shadow-sm">
+            <div className="bg-gradient-to-r from-emerald-50 to-emerald-50 border border-emerald-100 p-4 rounded-2xl flex items-start gap-4 mb-2 shadow-sm">
                 <div className="bg-emerald-100 p-2.5 rounded-xl text-emerald-600 shrink-0 mt-0.5 shadow-inner">
                     <Calendar size={24} />
                 </div>
@@ -292,7 +286,7 @@ function CalendarPageContent() {
                     setStatusFilter([]);
                     setSelectedStaffFilter([]);
                 }}
-                className="mt-4 shadow-sm border border-gray-100"
+                className="mt-4 shadow-sm border border-slate-100"
             />
 
             {/* Calendar Modal */}

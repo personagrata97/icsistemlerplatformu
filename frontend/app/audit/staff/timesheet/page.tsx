@@ -13,7 +13,7 @@ import TableActions from '@/components/ui/TableActions';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
-import { Clock } from 'lucide-react';
+import { Clock, Activity, BarChart3, FileText } from 'lucide-react';
 import { auditApi } from '@/lib/audit-api';
 
 function TimesheetPageContent() {
@@ -69,7 +69,7 @@ function TimesheetPageContent() {
             align: 'center' as const,
             sortable: true,
             render: (row: any) => (
-                <Badge variant="primary" size="sm">{row.auditHours || 0} Saat</Badge>
+                <Badge variant="info" size="sm">{row.auditHours || 0} Saat</Badge>
             )
         },
         {
@@ -78,7 +78,7 @@ function TimesheetPageContent() {
             align: 'center' as const,
             sortable: true,
             render: (row: any) => (
-                <Badge variant="secondary" size="sm">{row.adminHours || 0} Saat</Badge>
+                <Badge variant="gray" size="sm">{row.adminHours || 0} Saat</Badge>
             )
         },
         {
@@ -153,27 +153,21 @@ function TimesheetPageContent() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard 
                     title="Toplam Gerçekleşen Efor" 
-                    value={`${totalAllHours.toLocaleString('tr-TR')} Saat`} 
-                    entityType="METRIC"
-                    tone="info"
+                    value={`${totalAllHours.toLocaleString('tr-TR')} Saat`} icon={BarChart3}
                     subtext="Son 30 günlük toplam çalışma" 
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
                 />
                 <StatCard 
                     title="Denetim Görevleri" 
-                    value={`${totalAuditHours.toLocaleString('tr-TR')} Saat`} 
-                    entityType="ACTIVITY"
-                    tone="success"
+                    value={`${totalAuditHours.toLocaleString('tr-TR')} Saat`} icon={Activity}
                     subtext={`%${auditSharePct} Görev Dağılımı`} 
                     active={statusFilter.length === 1 && statusFilter[0] === 'approved'}
                     onClick={() => setStatusFilter(['approved'])}
                 />
                 <StatCard 
                     title="İdari / Diğer" 
-                    value={`${totalAdminHours.toLocaleString('tr-TR')} Saat`} 
-                    entityType="WORKPAPER"
-                    tone="warning"
+                    value={`${totalAdminHours.toLocaleString('tr-TR')} Saat`} icon={FileText}
                     subtext="Eğitim, toplantı ve idari" 
                     active={statusFilter.length === 1 && statusFilter[0] === 'pending'}
                     onClick={() => setStatusFilter(['pending'])}
@@ -251,7 +245,7 @@ function TimesheetPageContent() {
                     setStatusFilter([]);
                     setSelectedStaffFilter([]);
                 }}
-                className="mt-4 shadow-sm border border-gray-100"
+                className="mt-4 shadow-sm border border-slate-100"
             />
 
             <Modal
@@ -264,23 +258,23 @@ function TimesheetPageContent() {
             >
                 {selectedStaff && (
                     <div className="space-y-4 py-2">
-                        <div className="flex justify-between items-center bg-indigo-50/50 p-4 rounded-xl border border-indigo-100">
+                        <div className="flex justify-between items-center bg-blue-50/50 p-4 rounded-xl border border-blue-100">
                             <div>
                                 <div className="text-sm text-slate-500 font-medium mb-0.5">Aylık Toplam Efor</div>
-                                <div className="text-2xl font-bold text-indigo-700">{selectedStaff.totalHours || 0} Saat</div>
+                                <div className="text-2xl font-bold text-blue-700">{selectedStaff.totalHours || 0} Saat</div>
                             </div>
-                            <Clock size={32} className="text-indigo-200" />
+                            <Clock size={32} className="text-blue-200" />
                         </div>
                         
                         <div className="space-y-3">
                             <h4 className="font-bold text-slate-700 text-sm border-b pb-2">Efor Dağılımı</h4>
                             <div className="flex justify-between items-center p-3 bg-white border border-slate-100 rounded-lg shadow-sm">
                                 <span className="font-semibold text-slate-600">Denetim Görevleri</span>
-                                <Badge variant="primary">{selectedStaff.auditHours || 0} Saat</Badge>
+                                <Badge variant="info">{selectedStaff.auditHours || 0} Saat</Badge>
                             </div>
                             <div className="flex justify-between items-center p-3 bg-white border border-slate-100 rounded-lg shadow-sm">
                                 <span className="font-semibold text-slate-600">İdari ve Eğitim</span>
-                                <Badge variant="secondary">{selectedStaff.adminHours || 0} Saat</Badge>
+                                <Badge variant="gray">{selectedStaff.adminHours || 0} Saat</Badge>
                             </div>
                         </div>
                     </div>

@@ -140,7 +140,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                             <div key={ref.id} className="p-3 bg-white rounded-lg border border-slate-200 flex items-start justify-between shadow-xs">
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2">
-                                        <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">
+                                        <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-2xs font-bold">
                                             {ref.dokuman?.kod || '-'}
                                         </span>
                                         <span className="font-semibold text-xs text-slate-800">
@@ -151,7 +151,7 @@ export default function FindingEvidenceTab({ findingId }: FindingEvidenceTabProp
                                         <p className="text-xs text-slate-600 italic">Madde/İhlal: {ref.aciklama}</p>
                                     )}
                                 </div>
-                                <span className="text-[10px] font-medium text-slate-400">
+                                <span className="text-2xs font-medium text-slate-400">
                                     {ref.dokuman?.tur}
                                 </span>
                             </div>

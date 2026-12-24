@@ -21,7 +21,7 @@ import { exportRecordsToExcel } from '@/lib/export-utils';
 import { ButunlukSonucu, IslemKaydi, IslemTuru, KayitModulu, KayitSayfasi, KayitSorgusu, logsApi } from '@/lib/logs-api';
 
 const TUR_RENGI: Record<IslemTuru, BadgeVariant> = {
-    create: 'success', update: 'info', delete: 'danger', status: 'warning', view: 'gray', login: 'secondary',
+    create: 'success', update: 'info', delete: 'danger', status: 'warning', view: 'gray', login: 'gray',
 };
 const SAYFA_BOYU = 20;
 const AZAMI_AKTARIM = 20_000;
@@ -132,13 +132,12 @@ export default function ModuleLogsPage({ module, modulAdi }: { module: KayitModu
             <PageHeader title="İşlem Kayıtları" subtitle="Kimin, ne zaman, hangi kayıtta ne yaptığı" />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Toplam Kayıt" value={ozet.total.toLocaleString('tr-TR')} icon={Database} tone="total" active={!critical && !from && !to} onClick={() => { setCritical(false); setFrom(''); setTo(''); setPage(1); }} />
-                <StatCard title="Bugünkü İşlem" value={ozet.today.toLocaleString('tr-TR')} icon={Clock} tone="success" active={bugunSecili} onClick={bugunuSec} />
+                <StatCard title="Toplam Kayıt" value={ozet.total.toLocaleString('tr-TR')} icon={Database} active={!critical && !from && !to} onClick={() => { setCritical(false); setFrom(''); setTo(''); setPage(1); }} />
+                <StatCard title="Bugünkü İşlem" value={ozet.today.toLocaleString('tr-TR')} icon={Clock} active={bugunSecili} onClick={bugunuSec} />
                 <StatCard title="Silme ve Yetki İşlemleri" value={ozet.critical.toLocaleString('tr-TR')} icon={AlertCircle} tone="warning" active={critical} onClick={() => suz(setCritical)(!critical)} />
                 <StatCard
                     title="Kayıt Bütünlüğü"
                     value={dogrulaniyor ? 'Kontrol ediliyor…' : !butunluk ? 'Kontrol et' : butunluk.valid ? 'Sağlam' : `${butunluk.brokenAt?.sequence}. kayıt tutarsız`}
-                    valueClassName="text-lg font-bold text-gray-800"
                     icon={!butunluk ? ShieldCheck : butunluk.valid ? CheckCircle : ShieldAlert}
                     tone={!butunluk ? 'neutral' : butunluk.valid ? 'success' : 'danger'}
                     infoTooltip="Bütün modüllerin kayıtlarını baştan sona kontrol eder; sonradan değiştirilen ya da silinen kayıt varsa gösterir."

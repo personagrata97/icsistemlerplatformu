@@ -47,14 +47,14 @@ export default function DevRoleSwitcher() {
     return (
         <div className="fixed bottom-4 right-4 z-50">
             {acik && (
-                <div className="absolute bottom-full right-0 mb-2 w-64 bg-white rounded-lg shadow-xl border border-gray-200 p-1">
+                <div className="absolute bottom-full right-0 mb-2 w-64 bg-white rounded-lg shadow-xl border border-slate-200 p-1">
                     {DENEME_KULLANICILARI.map(k => (
                         <button
                             key={k.username}
                             type="button"
                             disabled={bekleyen !== null}
                             onClick={() => gec(k)}
-                            className={`w-full text-left px-3 py-2 text-sm rounded hover:bg-primary/5 disabled:opacity-50 ${k.username === user.username ? 'font-bold text-primary' : 'text-gray-700'}`}
+                            className={`w-full text-left px-3 py-2 text-sm rounded hover:bg-primary/5 disabled:opacity-50 ${k.username === user.username ? 'font-bold text-primary' : 'text-slate-700'}`}
                         >
                             {bekleyen === k.username ? 'Geçiliyor...' : k.ad}
                         </button>

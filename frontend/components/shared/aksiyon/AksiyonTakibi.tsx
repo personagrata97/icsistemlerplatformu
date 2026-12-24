@@ -8,7 +8,6 @@ import AksiyonTermini from '@/components/shared/aksiyon/AksiyonTermini';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import DataTable from '@/components/ui/DataTable';
 import PageToolbar from '@/components/ui/PageToolbar';
-import RefreshButton from '@/components/ui/RefreshButton';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
@@ -45,18 +44,17 @@ export default function AksiyonTakibi<T extends Aksiyon>({ oku, kurallar, kayit,
     return (
         <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Takipteki Aksiyonlar" value={ozet?.acik ?? '-'} icon={Clock} color="blue" infoTooltip="Henüz tamamlanmamış aksiyonlar" {...liste.kart('durum', ['ACIK', 'KANIT_BEKLENIYOR'])} />
-                <StatCard title="Belgesi İncelenecekler" value={ozet?.incelemede ?? '-'} icon={FileCheck} color="amber" infoTooltip="Belgesi eklenmiş, karar bekleyen aksiyonlar" {...liste.kart('durum', ['KANIT_BEKLENIYOR'])} />
-                <StatCard title="Termini Geçenler" value={ozet?.geciken ?? '-'} icon={AlertTriangle} color="red" infoTooltip="Termin günü geçtiği halde tamamlanmamış aksiyonlar" {...liste.kart('durum', ['GECIKMIS'])} />
-                <StatCard title="Tamamlananlar" value={ozet?.tamamlanan ?? '-'} icon={CheckCircle2} color="emerald" infoTooltip="Belgesi kabul edilmiş ya da yerinde doğrulanmış aksiyonlar" {...liste.kart('durum', ['TAMAMLANDI'])} />
+                <StatCard title="Takipteki Aksiyonlar" value={ozet?.acik ?? '-'} icon={Clock} infoTooltip="Henüz tamamlanmamış aksiyonlar" {...liste.kart('durum', ['ACIK', 'KANIT_BEKLENIYOR'])} />
+                <StatCard title="Belgesi İncelenecekler" value={ozet?.incelemede ?? '-'} icon={FileCheck} tone="warning" infoTooltip="Belgesi eklenmiş, karar bekleyen aksiyonlar" {...liste.kart('durum', ['KANIT_BEKLENIYOR'])} />
+                <StatCard title="Termini Geçenler" value={ozet?.geciken ?? '-'} icon={AlertTriangle} tone="danger" infoTooltip="Termin günü geçtiği halde tamamlanmamış aksiyonlar" {...liste.kart('durum', ['GECIKMIS'])} />
+                <StatCard title="Tamamlananlar" value={ozet?.tamamlanan ?? '-'} icon={CheckCircle2} tone="success" infoTooltip="Belgesi kabul edilmiş ya da yerinde doğrulanmış aksiyonlar" {...liste.kart('durum', ['TAMAMLANDI'])} />
             </div>
 
-            <PageToolbar
+            <PageToolbar onRefresh={liste.yenile}
                 searchPlaceholder={aramaMetni}
                 searchValue={liste.arama}
                 onSearchChange={liste.setArama}
                 filters={<DataFilterPanel data={[]} onClear={liste.temizle} fields={[{ id: 'durum', label: 'Durum', accessor: () => null, value: liste.suzgec.durum, onChange: v => liste.suz('durum', v), staticOptions: SUZGECLER }]} />}
-                rightActions={<RefreshButton onClick={liste.yenile} />}
             />
 
             <DataTable<T>

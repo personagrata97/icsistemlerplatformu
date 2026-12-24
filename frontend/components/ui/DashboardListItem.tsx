@@ -31,7 +31,7 @@ export default function DashboardListItem({
     const Content = (
         <div
             onClick={onClick}
-            className={`flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg hover:border-emerald-300 hover:shadow-sm transition-all group ${onClick ? 'cursor-pointer' : ''} ${className}`}
+            className={`flex items-center justify-between p-3 bg-white border border-slate-100 rounded-lg hover:border-emerald-300 hover:shadow-sm transition-all group ${onClick ? 'cursor-pointer' : ''} ${className}`}
         >
             <div className="flex items-center gap-4 min-w-0 flex-1">
                 {code ? (
@@ -43,12 +43,12 @@ export default function DashboardListItem({
                         {icon}
                     </div>
                 ) : null}
-                <div className={`flex flex-col min-w-0 flex-1 py-0.5 ${hasLeftSlot ? 'border-l border-gray-100 pl-4' : 'pl-1'}`}>
-                    <OverflowTooltip content={title} className="text-sm text-gray-700 font-medium group-hover:text-emerald-600 transition-colors">
+                <div className={`flex flex-col min-w-0 flex-1 py-0.5 ${hasLeftSlot ? 'border-l border-slate-100 pl-4' : 'pl-1'}`}>
+                    <OverflowTooltip content={title} className="text-sm text-slate-700 font-medium group-hover:text-emerald-600 transition-colors">
                         {title}
                     </OverflowTooltip>
                     {subtitle && (
-                        <OverflowTooltip content={subtitle} className="text-xs text-gray-500 mt-0.5">
+                        <OverflowTooltip content={subtitle} className="text-xs text-slate-500 mt-0.5">
                             {subtitle}
                         </OverflowTooltip>
                     )}

@@ -82,7 +82,7 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, takipKodu
                                     case 'png':
                                     case 'jpg':
                                     case 'jpeg':
-                                        return 'bg-purple-50 text-purple-600 border-purple-100';
+                                        return 'bg-blue-50 text-blue-600 border-blue-100';
                                     default:
                                         return 'bg-slate-50 text-slate-500 border-slate-100';
                                 }
@@ -90,12 +90,12 @@ export const EvidenceList: React.FC<EvidenceListProps> = ({ evidences, takipKodu
  
                             return (
                                 <li key={i} className="flex items-center gap-2 text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100 shadow-sm hover:border-slate-200 transition-all hover:shadow-md">
-                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 border ${getBadgeStyle(extension)}`}>
+                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-2xs font-black shrink-0 border ${getBadgeStyle(extension)}`}>
                                         {extension || 'FILE'}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <p className="font-semibold text-xs text-slate-700 break-words">{name}</p>
-                                        <p className="text-[9px] text-slate-400 font-medium">{size}</p>
+                                        <p className="text-2xs text-slate-400 font-medium">{size}</p>
                                     </div>
                                     <div className="flex items-center pl-2 shrink-0">
                                         <TableActions

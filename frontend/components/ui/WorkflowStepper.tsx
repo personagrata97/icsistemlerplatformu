@@ -41,7 +41,7 @@ export default function WorkflowStepper({
         return (
             <div className={clsx('bg-slate-50 p-4 rounded-xl border border-slate-200', className)}>
                 {title && <h4 className="text-xs font-bold text-slate-700 mb-3">{title}</h4>}
-                <div className={clsx('grid gap-2 text-center text-[11px]', gridCols)}>
+                <div className={clsx('grid gap-2 text-center text-2xs', gridCols)}>
                     {normalizedSteps.map((item, idx) => {
                         const isDone = currentIndex >= idx;
                         const isCurrent = currentIndex === idx;
@@ -57,9 +57,9 @@ export default function WorkflowStepper({
                                         : 'bg-white border-slate-200 text-slate-400'
                                 )}
                             >
-                                <div className="text-[10px] font-semibold leading-tight">{item.label}</div>
+                                <div className="text-2xs font-semibold leading-tight">{item.label}</div>
                                 {item.detail !== undefined && item.detail !== null && (
-                                    <div className="mt-1 tabular-nums text-[10px]">{item.detail}</div>
+                                    <div className="mt-1 tabular-nums text-2xs">{item.detail}</div>
                                 )}
                             </div>
                         );
@@ -93,7 +93,7 @@ export default function WorkflowStepper({
                             </div>
                             <span
                                 className={clsx(
-                                    'text-[11px] mt-1.5 text-center leading-tight break-words',
+                                    'text-2xs mt-1.5 text-center leading-tight break-words',
                                     isCurrent ? 'text-primary font-semibold' : 'text-slate-500 font-medium'
                                 )}
                             >

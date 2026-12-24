@@ -16,8 +16,8 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import MoneyInput from '@/components/ui/MoneyInput';
 import MoneyText from '@/components/ui/MoneyText';
 import PageToolbar from '@/components/ui/PageToolbar';
-import RefreshButton from '@/components/ui/RefreshButton';
 import StatCard from '@/components/ui/StatCard';
+import type { Anlam } from '@/lib/anlam';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
@@ -27,7 +27,7 @@ import { lyoRaporuIndir } from '@/lib/risk-rapor';
 import { gostergeDegeri } from '@/lib/risk-uyari';
 
 const RENK: Record<Seviye, 'success' | 'warning' | 'danger'> = { GREEN: 'success', YELLOW: 'warning', RED: 'danger' };
-const KART: Record<Seviye, 'emerald' | 'amber' | 'red'> = { GREEN: 'emerald', YELLOW: 'amber', RED: 'red' };
+const KART: Record<Seviye, Anlam> = { GREEN: 'success', YELLOW: 'warning', RED: 'danger' };
 const oranYaz = (o: number | null | undefined) => (o == null ? '-' : gostergeDegeri(o, 'YUZDE'));
 
 function Durum({ durum, durumlar }: { durum: LyoDurumu | null; durumlar: LikiditeVerisi['durumlar'] }) {
@@ -87,17 +87,16 @@ export default function LikiditeSekmesi() {
             {izleme?.gerekceBildirimi && <Alert variant="warning" title="Gerekçe bildirimi gerekiyor" description={`Haftalık ortalama ${izleme.ardisikErkenUyari} haftadır %${veri!.esikler.ERKEN_UYARI}'ün altında. Gerekçesini BDDK'ya bildirin.`} />}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Haftalık Ortalama" value={oranYaz(hafta?.ortalama)} icon={Gauge} color={haftaDurumu ? KART[haftaDurumu.seviye] : 'slate'} subtext={hafta ? `${formatDate(hafta.baslangic)} - ${formatDate(hafta.bitis)}` : undefined} infoTooltip="Son pozisyon gününde biten yedi günün ortalaması" />
-                <StatCard title="Son Günlük Oran" value={oranYaz(son?.oran)} icon={Droplets} color="blue" subtext={son ? formatDate(son.tarih) : undefined} infoTooltip="Nakit girişlerinin nakit çıkışlarına oranı" />
-                <StatCard title="%200 Altında Geçen Hafta" value={izleme ? `${izleme.ardisikErkenUyari} / ${veri!.esikler.ARDISIK_HAFTA}` : '-'} icon={CalendarDays} color="amber" infoTooltip="Üst üste %200'ün altında kalan hafta sayısı; altı haftaya ulaşınca gerekçe bildirilir" />
-                <StatCard title="%100 Altında Kalan Hafta" value={izleme ? `${izleme.yillikIhlal} / ${veri!.esikler.YILLIK_IHLAL}` : '-'} icon={ShieldAlert} color="red" infoTooltip="Bu yıl asgari sınırın altında kapanan hafta sayısı ve bir yılda izin verilen en yüksek sayı" />
+                <StatCard title="Haftalık Ortalama" value={oranYaz(hafta?.ortalama)} icon={Gauge} tone={haftaDurumu ? KART[haftaDurumu.seviye] : 'neutral'} subtext={hafta ? `${formatDate(hafta.baslangic)} - ${formatDate(hafta.bitis)}` : undefined} infoTooltip="Son pozisyon gününde biten yedi günün ortalaması" />
+                <StatCard title="Son Günlük Oran" value={oranYaz(son?.oran)} icon={Droplets} subtext={son ? formatDate(son.tarih) : undefined} infoTooltip="Nakit girişlerinin nakit çıkışlarına oranı" />
+                <StatCard title="%200 Altında Geçen Hafta" value={izleme ? `${izleme.ardisikErkenUyari} / ${veri!.esikler.ARDISIK_HAFTA}` : '-'} icon={CalendarDays} tone="warning" infoTooltip="Üst üste %200'ün altında kalan hafta sayısı; altı haftaya ulaşınca gerekçe bildirilir" />
+                <StatCard title="%100 Altında Kalan Hafta" value={izleme ? `${izleme.yillikIhlal} / ${veri!.esikler.YILLIK_IHLAL}` : '-'} icon={ShieldAlert} tone="danger" infoTooltip="Bu yıl asgari sınırın altında kapanan hafta sayısı ve bir yılda izin verilen en yüksek sayı" />
             </div>
 
-            <PageToolbar
+            <PageToolbar onRefresh={oku}
                 noSearch leftActions={<p className="text-sm text-slate-500">Oran, nakit ve likit varlıkların kısa vadeli yükümlülükler ile 30 günlük teslimat toplamına bölümüdür.</p>}
                 rightActions={
                     <>
-                        <RefreshButton onClick={oku} />
                         <Button variant="secondary" yetki="RISK:EXPORT" leftIcon={<Download size={16} />} isLoading={indiriliyor} disabled={!son} onClick={raporIndir}>Haftalık Rapor</Button>
                         <Button variant="secondary" yetki="RISK:DATA_UPLOAD" leftIcon={<FileUp size={16} />} onClick={() => setYuklemeAcik(true)}>Dosyadan Yükle</Button>
                     </>

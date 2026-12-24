@@ -329,6 +329,7 @@ export const ALAN_ADLARI: Record<string, string> = {
     kontrolMetni: 'Kontrol metni',
     kaynakTuru: 'Kaynak türü',
     kaynakId: 'Kaynak kayıt',
+    bulguId: 'Bulgu',
     kanitTuru: 'Kanıt türü',
     eldeEdilmeYontemi: 'Elde edilme yöntemi',
     eldeEdilmeTarihi: 'Elde edilme tarihi',

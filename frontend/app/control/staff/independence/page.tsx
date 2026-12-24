@@ -85,7 +85,6 @@ function ControlStaffIndependencePageContent() {
                     title="Toplam Kadro"
                     value={declarations.length}
                     icon={ShieldCheck}
-                    color="blue"
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
                 />
@@ -93,7 +92,7 @@ function ControlStaffIndependencePageContent() {
                     title="Uyumlu Personel"
                     value={declarations.filter(d => d.status === 'Uyumlu').length}
                     icon={CheckCircle2}
-                    color="emerald"
+                    tone="success"
                     active={statusFilter.length === 1 && statusFilter[0] === 'Uyumlu'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Uyumlu' ? [] : ['Uyumlu'])}
                 />
@@ -101,7 +100,7 @@ function ControlStaffIndependencePageContent() {
                     title="İstisna Bildirimi"
                     value={declarations.filter(d => d.status === 'İstisna Mevcut').length}
                     icon={AlertTriangle}
-                    color="amber"
+                    tone="warning"
                     active={statusFilter.length === 1 && statusFilter[0] === 'İstisna Mevcut'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'İstisna Mevcut' ? [] : ['İstisna Mevcut'])}
                 />
@@ -109,7 +108,6 @@ function ControlStaffIndependencePageContent() {
                     title="Beyan Tamamlama Oranı"
                     value={`%${completionPct}`}
                     icon={Shield}
-                    color="purple"
                     active={statusFilter.length === 1 && statusFilter[0] === 'Bekliyor'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Bekliyor' ? [] : ['Bekliyor'])}
                 />
@@ -152,7 +150,7 @@ function ControlStaffIndependencePageContent() {
                                 <PersonCell name={row.name} size="md"/>
                                 <div>
                                     <div className="font-bold text-slate-900 text-xs">{row.name}</div>
-                                    <div className="text-[11px] text-slate-500">{row.title}</div>
+                                    <div className="text-2xs text-slate-500">{row.title}</div>
                                 </div>
                             </div>
                         ) },

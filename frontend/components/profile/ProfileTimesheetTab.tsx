@@ -100,9 +100,9 @@ export function ProfileTimesheetTab({
             {supportsTimesheet && (
                 <>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <StatCard title="Bu Yıl Toplam Efor" value={`${workspace.timesheets.yearlyHours} saat`} subtext="Kayıtlı çalışma süresi" icon={Clock} color="emerald" />
-                        <StatCard title="Onaylanan Efor" value={`${approvedHours} saat`} subtext="Yönetici onaylı" icon={Clock} color="blue" />
-                        <StatCard title="Taslak Efor" value={`${draftHours} saat`} subtext="Onaya gönderilebilir" icon={Clock} color="amber" />
+                        <StatCard title="Bu Yıl Toplam Efor" value={`${workspace.timesheets.yearlyHours} saat`} subtext="Kayıtlı çalışma süresi" icon={Clock} />
+                        <StatCard title="Onaylanan Efor" value={`${approvedHours} saat`} subtext="Yönetici onaylı" icon={Clock} tone="success" />
+                        <StatCard title="Taslak Efor" value={`${draftHours} saat`} subtext="Onaya gönderilebilir" icon={Clock} tone="neutral" />
                     </div>
 
                     <DataTable
@@ -149,7 +149,7 @@ export function ProfileTimesheetTab({
                                             />
                                         </div>
                                     ) : (
-                                        <span className="text-[11px] text-slate-400">Onaylı</span>
+                                        <span className="text-2xs text-slate-400">Onaylı</span>
                                     ),
                             },
                         ]}

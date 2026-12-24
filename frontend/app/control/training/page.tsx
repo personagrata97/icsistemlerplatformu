@@ -194,10 +194,10 @@ function ControlTrainingPageContent() {
             <PageHeader title="Eğitim & Gelişim Takibi" subtitle="İç kontrol personeli mesleki eğitim kayıtları ve gelişim saati takibi" />
             <PageTabs sekmeler="kontrolEkibi" />
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <StatCard title="Toplam Eğitim Kaydı" value={trainingList.length} icon={BookOpen} color="blue" />
-                <StatCard title="Toplam Eğitim Saati" value={`${totalHours} Saat`} icon={CheckCircle2} color="emerald" />
-                <StatCard title="İzlenen Personel" value={personnelTraining.length} icon={Calendar} color="amber" />
-                <StatCard title="Sertifikalı Personel" value={totalCertified} icon={Award} color="purple" />
+                <StatCard title="Toplam Eğitim Kaydı" value={trainingList.length} icon={BookOpen} />
+                <StatCard title="Toplam Eğitim Saati" value={`${totalHours} Saat`} icon={CheckCircle2} />
+                <StatCard title="İzlenen Personel" value={personnelTraining.length} icon={Calendar} />
+                <StatCard title="Sertifikalı Personel" value={totalCertified} icon={Award} />
             </div>
 
             <SegmentedTabs
@@ -264,12 +264,12 @@ function ControlTrainingPageContent() {
                     columns={[
                         { key: 'ad', header: 'Personel', sortable: true, render: (item: PersonnelRow) => (
                             <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-600 to-emerald-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
                                     {item.ad.split(' ').map((n) => n[0]).join('').slice(0, 2).toLocaleUpperCase('tr-TR')}
                                 </div>
                                 <div>
                                     <div className="font-bold text-slate-900 text-xs">{item.ad}</div>
-                                    <div className="text-[11px] text-slate-500">{item.unvan} • {item.birim}</div>
+                                    <div className="text-2xs text-slate-500">{item.unvan} • {item.birim}</div>
                                 </div>
                             </div>
                         ) },
@@ -277,12 +277,12 @@ function ControlTrainingPageContent() {
                             <div className="space-y-1">
                                 <span className="tabular-nums text-xs font-bold text-slate-800">{item.toplamSaat}s / {item.hedef}s</span>
                                 <div className="w-full bg-slate-100 rounded-full h-1.5">
-                                    <div className={`h-1.5 rounded-full transition-all ${(item.toplamSaat / item.hedef) >= 0.8 ? 'bg-emerald-500' : (item.toplamSaat / item.hedef) >= 0.5 ? 'bg-amber-500' : 'bg-rose-500'}`} style={{ width: `${Math.min((item.toplamSaat / item.hedef) * 100, 100)}%` }}/>
+                                    <div className={`h-1.5 rounded-full transition-all ${(item.toplamSaat / item.hedef) >= 0.8 ? 'bg-emerald-500' : (item.toplamSaat / item.hedef) >= 0.5 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${Math.min((item.toplamSaat / item.hedef) * 100, 100)}%` }}/>
                                 </div>
                             </div>
                         ) },
                         { key: 'tamamlanan', header: 'Eğitim Adedi', width: '110px', render: (item: PersonnelRow) => <span className="tabular-nums text-xs font-bold text-slate-700">{item.tamamlanan}</span> },
-                        { key: 'sertifika', header: 'Sertifika', width: '110px', render: (item: PersonnelRow) => <span className="tabular-nums text-xs font-bold text-indigo-700">{item.sertifika} Adet</span> },
+                        { key: 'sertifika', header: 'Sertifika', width: '110px', render: (item: PersonnelRow) => <span className="tabular-nums text-xs font-bold text-blue-700">{item.sertifika} Adet</span> },
                         { key: 'actions', header: 'İşlemler', width: '90px', render: (item: PersonnelRow) => (
                                 <TableActions items={[
                                     { islem: 'incele', onClick: () => setSelectedPerson(item) },

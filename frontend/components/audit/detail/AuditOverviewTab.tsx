@@ -59,17 +59,17 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
                     <SectionHeader title="Bulgu Durumları" icon={FileText} />
                     <div className="p-5">
                         <div className="grid grid-cols-3 gap-3">
-                            <div className="bg-gray-50 p-3 rounded-lg text-center border">
-                                <div className="text-xl font-bold text-gray-800 tabular-nums">{findings.length}</div>
-                                <div className="text-xs text-gray-500 mt-0.5">Toplam</div>
+                            <div className="bg-slate-50 p-3 rounded-lg text-center border">
+                                <div className="text-xl font-bold text-slate-800 tabular-nums">{findings.length}</div>
+                                <div className="text-xs text-slate-500 mt-0.5">Toplam</div>
                             </div>
                             <div className="bg-blue-50 p-3 rounded-lg text-center border border-blue-100">
                                 <div className="text-xl font-bold text-blue-600 tabular-nums">{findings.filter(f => ONAY_BEKLEYEN.includes(f.status)).length}</div>
                                 <div className="text-xs text-blue-600 mt-0.5">Onay Bekleyen</div>
                             </div>
-                            <div className="bg-green-50 p-3 rounded-lg text-center border border-green-100">
-                                <div className="text-xl font-bold text-green-600 tabular-nums">{findings.filter(f => SONUCLANMIS.includes(f.status)).length}</div>
-                                <div className="text-xs text-green-600 mt-0.5">Sonuçlanan</div>
+                            <div className="bg-emerald-50 p-3 rounded-lg text-center border border-emerald-100">
+                                <div className="text-xl font-bold text-emerald-600 tabular-nums">{findings.filter(f => SONUCLANMIS.includes(f.status)).length}</div>
+                                <div className="text-xs text-emerald-600 mt-0.5">Sonuçlanan</div>
                             </div>
                         </div>
                     </div>
@@ -92,31 +92,31 @@ const AuditOverviewTab: React.FC<AuditOverviewTabProps> = ({
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                             <div className="bg-primary/5 border border-primary/20 p-3 rounded-lg text-center">
                                 <div className="text-xl font-bold text-primary tabular-nums">{timesheetSummary.totalHours}</div>
-                                <div className="text-xs text-gray-500 mt-0.5">Toplam Saat</div>
+                                <div className="text-xs text-slate-500 mt-0.5">Toplam Saat</div>
                             </div>
-                            <div className="bg-gray-50 border border-gray-200 p-3 rounded-lg text-center">
-                                <div className="text-xl font-bold text-gray-700 tabular-nums">{timesheetSummary.entryCount}</div>
-                                <div className="text-xs text-gray-500 mt-0.5">Kayıt Sayısı</div>
+                            <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
+                                <div className="text-xl font-bold text-slate-700 tabular-nums">{timesheetSummary.entryCount}</div>
+                                <div className="text-xs text-slate-500 mt-0.5">Kayıt Sayısı</div>
                             </div>
                             <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg text-center">
                                 <div className="text-xl font-bold text-blue-600 tabular-nums">{timesheetSummary.byPerson?.length || 0}</div>
-                                <div className="text-xs text-gray-500 mt-0.5">Kişi</div>
+                                <div className="text-xs text-slate-500 mt-0.5">Kişi</div>
                             </div>
                             <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-center">
                                 <div className="text-xl font-bold text-emerald-600 tabular-nums">{timesheetSummary.byActivity?.length || 0}</div>
-                                <div className="text-xs text-gray-500 mt-0.5">Aktivite Türü</div>
+                                <div className="text-xs text-slate-500 mt-0.5">Aktivite Türü</div>
                             </div>
                         </div>
 
                         {/* Kişi Bazlı Dağılım */}
                         {timesheetSummary.byPerson?.length > 0 && (
                             <div className="space-y-2">
-                                <h4 className="text-xs font-semibold text-gray-600 flex items-center gap-1">
+                                <h4 className="text-xs font-semibold text-slate-600 flex items-center gap-1">
                                     <Users size={14} /> Kişi Bazlı Dağılım
                                 </h4>
                                 <div className="flex flex-wrap gap-2">
                                     {timesheetSummary.byPerson.map((p: any, idx: number) => (
-                                        <span key={idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-gray-50 border border-gray-200 rounded text-xs text-gray-700">
+                                        <span key={idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs text-slate-700">
                                             <span className="font-medium">{p.name}</span>
                                             <span className="text-primary font-bold tabular-nums">{p.hours}s</span>
                                         </span>

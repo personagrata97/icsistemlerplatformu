@@ -166,12 +166,11 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     widgetType="actions"
                     title="Personel İş Yükü ve Kapasite Dağılımı"
                     icon={Activity}
-                    color="sky"
                     infoTooltip="Kadroda bulunan personelin anlık aktif görev/denetim yoğunluğunu gösterir."
                 >
                     <div className="space-y-4">
                         {staffs.length === 0 ? (
-                            <div className="flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <div className="flex items-center justify-center py-6 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                                 <EmptyState variant="minimal" icon={Users} title="Kayıt Yok" description="Kadro verisi bulunamadı." />
                             </div>
                         ) : (
@@ -180,7 +179,6 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                     return (
                                         <CapacityCard 
                                             key={idx}
-                                            id={staff.id || idx}
                                             name={staff.displayName || staff.user?.displayName || staff.firstName || 'Personel'}
                                             title={staff.title || 'Müfettiş'}
                                             activeCount={staff.activeAssignmentsCount || 0}
@@ -204,11 +202,10 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     title="Onay Bekleyen İzinler"
                     infoTooltip="Yöneticinin onayını bekleyen güncel personel izin talepleri."
                     icon={Clock}
-                    color="amber"
                 >
                     <div className="space-y-2">
                         {pendingLeaves.length === 0 ? (
-                            <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <div className="flex-1 flex items-center justify-center py-6 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                                 <EmptyState variant="minimal" icon={Calendar} title="Bekleyen İzin Yok" description="Tüm izin talepleri yanıtlandı." />
                             </div>
                         ) : (
@@ -265,11 +262,10 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     title="Bağımsızlık Beyanları"
                     infoTooltip="Denetim atamaları öncesinde personelin sisteme girdiği bağımsızlık beyanları."
                     icon={UserCheck}
-                    color="purple"
                 >
                     <div className="space-y-2">
                         {pendingDeclarations.length === 0 ? (
-                            <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <div className="flex-1 flex items-center justify-center py-6 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                                 <EmptyState variant="minimal" icon={UserCheck} title="Beyan Beklemiyor" description="Onay bekleyen bağımsızlık beyanı yok." />
                             </div>
                         ) : (
@@ -304,12 +300,11 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     widgetType="actions"
                     title="Şu An İzinde Olanlar"
                     icon={Users}
-                    color="emerald"
                     infoTooltip="Bugün itibariyle aktif olarak izinde olan personelin listesi."
                 >
                     <div className="space-y-2">
                         {activeLeaves.length === 0 ? (
-                            <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <div className="flex-1 flex items-center justify-center py-6 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                                 <EmptyState variant="minimal" icon={Users} title="İzinde Personel Yok" description="Şu an tüm kadro aktif görevde." />
                             </div>
                         ) : activeLeaves.map((l, i) => (
@@ -332,14 +327,13 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                     widgetType="actions"
                     title="Yaklaşan İzinler (30 Gün)"
                     icon={Calendar}
-                    color="indigo"
                     infoTooltip="Önümüzdeki 30 gün içerisinde başlayacak onaylı izin planları."
                     actionHref="/audit/staff/calendar"
                     actionLabel="Tümünü Gör"
                 >
                     <div className="space-y-2">
                         {upcomingLeaves.length === 0 ? (
-                            <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <div className="flex-1 flex items-center justify-center py-6 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                                 <EmptyState variant="minimal" icon={Calendar} title="Yaklaşan İzin Yok" description="Önümüzdeki 30 gün için planlı izin bulunmuyor." />
                             </div>
                         ) : [...upcomingLeaves].sort((a, b) => new Date(a.sDate).getTime() - new Date(b.sDate).getTime()).slice(0, 5).map((l, i) => (
@@ -379,7 +373,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                 <span className="text-slate-500 block mb-0.5">Personel</span>
                                 <span className="font-bold text-slate-900">{reviewLeave.name}</span>
                                 {(reviewLeave.staffTitle || reviewLeave.staffDepartment) && (
-                                    <span className="block text-[11px] text-slate-500 mt-0.5">
+                                    <span className="block text-2xs text-slate-500 mt-0.5">
                                         {[reviewLeave.staffTitle, reviewLeave.staffDepartment].filter(Boolean).join(' • ')}
                                     </span>
                                 )}
@@ -563,7 +557,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                             placeholder="Onay veya denetim atama kısıtı gerekçesini yazın..."
                         />
                         {reviewDeclaration.userId === currentUser?.id && (
-                            <p className="text-[11px] font-medium text-amber-700">
+                            <p className="text-2xs font-medium text-amber-700">
                                 Kendi beyanınızı onaylayamazsınız.
                             </p>
                         )}
@@ -641,16 +635,16 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                                                             </a>
                                                         }
                                                         subtitle={assignment.role}
-                                                        className={assignment.isOverlapping ? 'border-rose-200 bg-rose-50/30' : ''}
+                                                        className={assignment.isOverlapping ? 'border-red-200 bg-red-50/30' : ''}
                                                         rightContent={
                                                             <div className="flex items-center gap-3">
                                                                 {hasValidDates ? (
-                                                                    <Badge variant={assignment.isOverlapping ? 'danger' : 'primary'} size="sm">
+                                                                    <Badge variant={assignment.isOverlapping ? 'danger' : 'info'} size="sm">
                                                                         <Calendar size={12} className="mr-1 inline-block"/> 
                                                                         {sDate} - {eDate}
                                                                     </Badge>
                                                                 ) : (
-                                                                    <Badge variant="outline" size="sm" className="text-slate-400">Planlanmadı</Badge>
+                                                                    <Badge variant="gray" size="sm" className="text-slate-400">Planlanmadı</Badge>
                                                                 )}
                                                                 
                                                                 <TableActions 
@@ -694,7 +688,7 @@ const ExecutiveTeam: React.FC<ExecutiveTeamProps> = ({
                 footer={<ModalFooter onCancel={() => { setReassignAuditData(null); setSelectedNewStaffIds([]); }} onSubmit={handleReassignTask} submitText="Görevi Devret" loading={isProcessing} disabled={selectedNewStaffIds.length === 0} />}
             >
                 <div className="space-y-4">
-                    <p className="text-sm text-gray-600">
+                    <p className="text-sm text-slate-600">
                         <strong>"{reassignAuditData?.auditTitle}"</strong> denetimindeki görevi devralacak kişiyi seçin. Dörtten az görevi olan personel listelenir.
                     </p>
                     <CustomSelect

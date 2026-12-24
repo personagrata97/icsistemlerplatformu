@@ -57,7 +57,7 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
                                 forwardedInputClass,
                                 textareaClassName,
                                 error
-                                    ? 'border-rose-300 text-rose-900 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
+                                    ? 'border-red-300 text-red-900 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
                                     : 'border-slate-200 text-slate-800 focus:border-primary focus:ring-4 focus:ring-primary/10 hover:border-slate-300 disabled:bg-slate-50 disabled:text-slate-500'
                             )}
                             {...props}
@@ -65,7 +65,7 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
                     )}
 
                     {error && !readOnlyView && (
-                        <div className="absolute right-3 top-3 flex items-start justify-center pointer-events-none text-rose-500">
+                        <div className="absolute right-3 top-3 flex items-start justify-center pointer-events-none text-red-500">
                             <AlertCircle size={16} />
                         </div>
                     )}
@@ -74,7 +74,7 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, FormTextareaProps>(
                 {(error || helperText) && (
                     <div className="flex items-center gap-1.5 mt-1">
                         {error ? (
-                            <span className="text-xs font-medium text-rose-500">{error}</span>
+                            <span className="text-xs font-medium text-red-500">{error}</span>
                         ) : (
                             <span className="text-xs text-slate-500">{helperText}</span>
                         )}

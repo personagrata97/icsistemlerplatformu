@@ -168,28 +168,27 @@ function FindingsPageInner() {
                 <StatCard
                     title="Toplam"
                     value={baseFindings.length}
-                    tone="total"
                     active={filterRisk.length === 0 && filterStatus.length === 0}
                     onClick={() => { setFilterRisk([]); setFilterStatus([]); }}
                 />
                 <StatCard
                     title="Kritik"
                     value={baseFindings.filter(f => f.riskLevel === 'Kritik').length}
-                    color="rose"
+                    risk="Kritik"
                     active={filterRisk.includes('Kritik')}
                     onClick={() => toggleRiskFilter('Kritik')}
                 />
                 <StatCard
                     title="Yüksek"
                     value={baseFindings.filter(f => f.riskLevel === 'Yüksek').length}
-                    color="red"
+                    risk="Yüksek"
                     active={filterRisk.includes('Yüksek')}
                     onClick={() => toggleRiskFilter('Yüksek')}
                 />
                 <StatCard
                     title="Orta"
                     value={baseFindings.filter(f => f.riskLevel === 'Orta').length}
-                    color="orange"
+                    risk="Orta"
                     active={filterRisk.includes('Orta')}
                     onClick={() => toggleRiskFilter('Orta')}
                 />

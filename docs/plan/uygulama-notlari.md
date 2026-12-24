@@ -206,3 +206,11 @@ Her sayfa, sekme ve pencere bu sorulardan geçer; biri bile "hayır" ise ekran b
 10. **Uç durumlar:** Hiç kayıt, tek kayıt, binlerce kayıt, çok uzun metin, bağlantı kesintisi, aynı anda iki kişinin işlemi.
 11. **Çıktılar:** PDF, Word ve Excel ekranla aynı bilgiyi mi veriyor, dosya adı anlamlı mı?
 12. **Bağlantılar:** Kayıttan ilgili denetime, bulguya, riske ve geçmişine gidilebiliyor mu? Veriyi üreten modülle bağı kurulu mu?
+
+## Renk ve gösterim (A-06) ile Bulgu Adayları (T-10)
+
+- **Renk:** `lib/anlam.ts` tek kaynaktır. Kırmızı limit aşımı, gecikme ve ret; turuncu bekleyen; yeşil tamamlanan; mavi süren iş ve bilgi; gri taslak, planlandı, iptal, veri yok ve sıfırdır. Risk seviyelerinin kendi ölçeği `lib/risk-colors.ts` içindedir. Ekranda elle renk sınıfı seçilmez.
+- **Kayıt no ve tarih:** Kayıt numaraları `CodeBadge` ya da tabloda `type: 'code'`, tarihler `type: 'date'` ile gösterilir. Tarihin yanında simge yoktur.
+- **Bulgu Adayları (`/audit/finding-candidates`):** Limitini aşan risk göstergeleri ile önemi yüksek ya da süresi geçmiş kontrol eksiklikleri listelenir. Bulgu açılıp açılmayacağına, hangi denetime yazılacağına ve risk seviyesine müfettiş karar verir. Gerek görülmediyse gerekçesi yazılır. Kaynak kayda yazılmaz.
+- **MASAK kayıtları aday listesine girmez:** Şüpheli işlem ve müşteri eşleşmeleri gizlidir; eski panel bunları denetim yetkisi olan herkese gösteriyordu. Eşleşmeden açılan kontrol eksikliğine müşteri adı ve kimlik numarası yazılmaz.
+- **Limit durumu:** Risk göstergelerinde Limit Aşımı, Erken Uyarı ve Limit İçinde adları kullanılır.

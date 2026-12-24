@@ -39,29 +39,29 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
         <div className="w-full h-full flex flex-col gap-6 p-4">
             <div className="flex items-center justify-between mb-2">
                 <div>
-                    <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                         <Shield className="text-primary w-6 h-6" />
                         Kurumsal Risk Isı Haritası (Heat Matrix)
                     </h3>
-                    <p className="text-sm text-gray-500 mt-1">Birimlerin risk seviyesi ve kategori bazlı dağılımı.</p>
+                    <p className="text-sm text-slate-500 mt-1">Birimlerin risk seviyesi ve kategori bazlı dağılımı.</p>
                 </div>
                 <div className="flex gap-4">
                     {LEVELS.map(level => (
                         <div key={level} className="flex items-center gap-1.5">
                             <div className={`w-3 h-3 rounded-full ${RISK_PALETTE[level].dot}`}></div>
-                            <span className="text-xs font-semibold text-gray-600">{level}</span>
+                            <span className="text-xs font-semibold text-slate-600">{level}</span>
                         </div>
                     ))}
                 </div>
             </div>
 
-            <div className="flex-1 min-h-[600px] overflow-auto border border-gray-100 rounded-2xl bg-white/50 backdrop-blur-md p-1">
+            <div className="flex-1 min-h-[600px] overflow-auto border border-slate-100 rounded-2xl bg-white/50 backdrop-blur-md p-1">
                 <table className="w-full h-full border-collapse">
                     <thead>
                         <tr>
-                            <th className="w-24 p-4 border-b border-r border-gray-200 bg-gray-50/50"></th>
+                            <th className="w-24 p-4 border-b border-r border-slate-200 bg-slate-50/50"></th>
                             {CATEGORIES.map(cat => (
-                                <th key={cat} className="p-4 border-b border-gray-100 bg-gray-50/30 text-xs font-bold text-gray-500 text-center">
+                                <th key={cat} className="p-4 border-b border-slate-100 bg-slate-50/30 text-xs font-bold text-slate-500 text-center">
                                     {cat}
                                 </th>
                             ))}
@@ -70,7 +70,7 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
                     <tbody>
                         {LEVELS.map(level => (
                             <tr key={level}>
-                                <td className="p-4 border-r border-gray-100 bg-gray-50/30 text-xs font-bold text-gray-700 text-center">
+                                <td className="p-4 border-r border-slate-100 bg-slate-50/30 text-xs font-bold text-slate-700 text-center">
                                     <div className={`px-2 py-1 rounded-md border ${RISK_PALETTE[level].cardLight}`}>
                                         {level}
                                     </div>
@@ -80,7 +80,7 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
                                     const count = cellItems.length;
 
                                     return (
-                                        <td key={cat} className="p-2 border border-gray-100 relative group min-w-[140px] transition-colors hover:bg-white/80">
+                                        <td key={cat} className="p-2 border border-slate-100 relative group min-w-[140px] transition-colors hover:bg-white/80">
                                             <div className="flex flex-wrap gap-2 justify-center content-start h-full p-2">
                                                 {count > 0 ? (
                                                     cellItems.map(item => (
@@ -90,7 +90,7 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
                                                             whileTap={{ scale: 0.95 }}
                                                             onClick={() => onItemClick?.(item)}
                                                             className={`
-                                                                relative px-3 py-1.5 rounded-lg text-[11px] font-bold 
+                                                                relative px-3 py-1.5 rounded-lg text-2xs font-bold 
                                                                 shadow-sm border border-white/40
                                                                 ${RISK_PALETTE[level].solidBadge}
                                                                 flex items-center gap-1.5 transition-all
@@ -99,16 +99,16 @@ export default function RiskMatrix({ items, onItemClick }: RiskMatrixProps) {
                                                             <div className="w-1.5 h-1.5 rounded-full bg-white/50"></div>
                                                             {item.name}
                                                             {item.openFindings > 0 && (
-                                                                <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-white text-gray-900 border border-gray-100 flex items-center justify-center text-[9px] shadow-sm">
+                                                                <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-white text-slate-900 border border-slate-100 flex items-center justify-center text-2xs shadow-sm">
                                                                     {item.openFindings}
                                                                 </span>
                                                             )}
                                                         </motion.button>
                                                     ))
                                                 ) : (
-                                                    <div className="flex flex-col items-center justify-center opacity-0 group-hover:opacity-10 transition-opacity absolute inset-0 text-gray-400">
+                                                    <div className="flex flex-col items-center justify-center opacity-0 group-hover:opacity-10 transition-opacity absolute inset-0 text-slate-400">
                                                         <CheckCircle2 size={24} />
-                                                        <span className="text-[10px] mt-1 font-bold">TEMİZ</span>
+                                                        <span className="text-2xs mt-1 font-bold">TEMİZ</span>
                                                     </div>
                                                 )}
                                             </div>

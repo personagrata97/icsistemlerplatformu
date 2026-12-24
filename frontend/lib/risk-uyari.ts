@@ -7,7 +7,7 @@ export const UYARI_DURUMU: Record<string, string> = {
     OPEN: 'Yeni', ASSIGNED: 'Birim Yanıtı Bekleniyor', RESPONSE_SUBMITTED: 'Birim Yanıtladı', IN_ACTION: 'Aksiyon Sürüyor', CLOSED: 'Kapandı',
 };
 export const UYARI_ADIMLARI = Object.keys(UYARI_DURUMU);
-export const UYARI_SEVIYESI: Record<string, string> = { RED: 'Kritik', YELLOW: 'Erken Uyarı' };
+export const UYARI_SEVIYESI: Record<string, string> = { RED: 'Limit Aşımı', YELLOW: 'Erken Uyarı' };
 
 export type UyariIslemi = 'BIRIME_ATA' | 'YANITI_IADE_ET' | 'AKSIYON_EKLE' | 'KAPAT';
 interface Kisi { id: string; displayName: string; title: string | null }

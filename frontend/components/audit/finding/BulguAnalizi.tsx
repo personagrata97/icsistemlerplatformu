@@ -61,34 +61,34 @@ export default function BulguAnalizi({ bulgu, denetimTuru, onClose, onUygula }: 
                     {!analiz ? (
                         <div className="flex flex-col items-center justify-center py-12 text-center">
                             <LoadingSpinner size="lg" className="mb-4" />
-                            <h4 className="text-lg font-semibold text-gray-700">Bulgu Analiz Ediliyor...</h4>
-                            <p className="text-gray-500 mt-2">İç mevzuat ve benzer bulgular taranıyor...</p>
+                            <h4 className="text-lg font-semibold text-slate-700">Bulgu Analiz Ediliyor...</h4>
+                            <p className="text-slate-500 mt-2">İç mevzuat ve benzer bulgular taranıyor...</p>
                         </div>
                     ) : analiz ? (
                         <div className="space-y-6">
                             {/* Risk Assessment */}
-                            <div className="flex gap-4 items-start bg-purple-50 p-4 rounded-xl border border-purple-100">
+                            <div className="flex gap-4 items-start bg-blue-50 p-4 rounded-xl border border-blue-100">
                                 <div className={`px-4 py-2 rounded-lg font-bold shadow-sm flex-shrink-0 ${getRiskBadgeClass(analiz.riskLevel)}`}>
                                     {analiz.riskLevel} Risk
                                 </div>
                                 <div>
-                                    <h4 className="font-semibold text-purple-900 mb-1">Risk Değerlendirmesi</h4>
-                                    <p className="text-purple-800 text-sm leading-relaxed">{analiz.riskReason}</p>
+                                    <h4 className="font-semibold text-blue-900 mb-1">Risk Değerlendirmesi</h4>
+                                    <p className="text-blue-800 text-sm leading-relaxed">{analiz.riskReason}</p>
                                 </div>
                             </div>
 
                             {/* Related Criteria/Legislation */}
                             {analiz.suggestedCriteria && analiz.suggestedCriteria.length > 0 && (
                                 <div>
-                                    <h4 className="font-semibold flex items-center gap-2 mb-3 text-gray-800">
+                                    <h4 className="font-semibold flex items-center gap-2 mb-3 text-slate-800">
                                         <BookOpen size={18} className="text-blue-600" /> İlgili Mevzuat ve Kriterler
                                     </h4>
                                     <div className="space-y-3">
                                         {analiz.suggestedCriteria.map((criteria, i) => (
                                             <div key={i} className="bg-white border rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow">
-                                                <p className="text-sm text-gray-800">{criteria.text}</p>
+                                                <p className="text-sm text-slate-800">{criteria.text}</p>
                                                 <div className="flex gap-2 mt-2">
-                                                    <span className="text-xs bg-gray-100 px-2 py-0.5 rounded text-gray-600 font-medium">{criteria.source}</span>
+                                                    <span className="text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-medium">{criteria.source}</span>
                                                     <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded border border-blue-100">{criteria.category}</span>
                                                 </div>
                                             </div>
@@ -100,7 +100,7 @@ export default function BulguAnalizi({ bulgu, denetimTuru, onClose, onUygula }: 
                             {/* Suggestions */}
                             {(analiz.titleSuggestion || (analiz.contentSuggestions && analiz.contentSuggestions.length > 0)) && (
                                 <div>
-                                    <h4 className="font-semibold flex items-center gap-2 mb-3 text-gray-800">
+                                    <h4 className="font-semibold flex items-center gap-2 mb-3 text-slate-800">
                                         <Lightbulb size={18} className="text-amber-500" /> İyileştirme Önerileri
                                     </h4>
                                     <div className="space-y-3">
@@ -113,7 +113,7 @@ export default function BulguAnalizi({ bulgu, denetimTuru, onClose, onUygula }: 
                                         {analiz.contentSuggestions?.map((sugg, i) => (
                                             <div key={i} className="flex gap-3 items-start">
                                                 <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-2 flex-shrink-0" />
-                                                <p className="text-sm text-gray-700">{sugg}</p>
+                                                <p className="text-sm text-slate-700">{sugg}</p>
                                             </div>
                                         ))}
                                     </div>

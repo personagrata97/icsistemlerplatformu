@@ -63,10 +63,10 @@ export default function PlanlarPage() {
             )}
             {yillik && (
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                    <StatCard title={`${buYil} Planındaki Denetim`} value={yillik.planlanan} icon={<FileText size={20} />} tone="total" onClick={() => router.push(`/audit/plan/${yillik.id}`)} />
-                    <StatCard title="Açılan" value={yillik.acilan} icon={<Activity size={20} />} tone="warning" />
+                    <StatCard title={`${buYil} Planındaki Denetim`} value={yillik.planlanan} icon={<FileText size={20} />} onClick={() => router.push(`/audit/plan/${yillik.id}`)} />
+                    <StatCard title="Açılan" value={yillik.acilan} icon={<Activity size={20} />} />
                     <StatCard title="Tamamlanan" value={yillik.tamamlanan} icon={<CheckCircle size={20} />} tone="success" />
-                    <StatCard title="Plan Gerçekleşmesi" value={yillik.oran === null ? '-' : `%${yillik.oran}`} icon={<CalendarRange size={20} />} tone="planned" infoTooltip="Plandaki denetimlerden tamamlananların payı. İptal edilen denetimler hesaba katılmaz." />
+                    <StatCard title="Plan Gerçekleşmesi" value={yillik.oran === null ? '-' : `%${yillik.oran}`} icon={<CalendarRange size={20} />} infoTooltip="Plandaki denetimlerden tamamlananların payı. İptal edilen denetimler hesaba katılmaz." />
                 </div>
             )}
 
@@ -108,7 +108,7 @@ export default function PlanlarPage() {
                     },
                     { key: 'planlanan', header: 'Denetim', type: 'number', width: '110px' },
                     { key: 'toplamGun', header: 'Planlanan Gün', type: 'number', width: '140px' },
-                    { key: 'oran', header: 'Gerçekleşme', width: '170px', sortValue: oran, render: p => (oran(p) === null ? <span className="text-gray-300">-</span> : <ProgressBar value={oran(p)!} />) },
+                    { key: 'oran', header: 'Gerçekleşme', width: '170px', sortValue: oran, render: p => (oran(p) === null ? <span className="text-slate-300">-</span> : <ProgressBar value={oran(p)!} />) },
                     { key: 'decisionDate', header: 'Karar Tarihi', type: 'date', width: '140px' },
                     { key: 'status', header: 'Durum', type: 'status', width: '180px' },
                     { key: 'actions', header: 'İşlemler', width: '120px', render: p => <TableActions items={[{ islem: 'incele', onClick: () => router.push(`/audit/plan/${p.id}`) }]} /> },

@@ -80,7 +80,7 @@ function SanctionScanPageContent() {
     return (
         <div className="space-y-6">
             <PageHeader title="Müşteri Tarama" subtitle="Gerçek ve tüzel kişi verilerinin uluslararası yaptırım listelerinde anlık sorgulanması" />
-            <div className="p-6 bg-white border border-gray-100 shadow-sm space-y-6 rounded-2xl">
+            <div className="p-6 bg-white border border-slate-100 shadow-sm space-y-6 rounded-2xl">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="md:col-span-2">
                         <FormInput label="Müşteri Ad Soyad veya TCKN / Vergi No"
@@ -105,7 +105,7 @@ function SanctionScanPageContent() {
                     </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+                <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
                     <Button variant="secondary" onClick={() => { setSearchTerm(''); setResults([]); setHasScanned(false); }}>Temizle</Button>
                     <Button yetki="SANCTION:SCREEN" variant="primary" isLoading={loading} leftIcon={<Search size={18} />} onClick={handleRunScan}>
                         Yaptırım Taramasını Başlat

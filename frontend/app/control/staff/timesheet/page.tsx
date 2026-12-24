@@ -64,17 +64,16 @@ function ControlStaffTimesheetPageContent() {
                     title="Toplam Girilen Efor"
                     value={`${totalHours.toLocaleString('tr-TR')} Saat`}
                     icon={Clock}
-                    color="blue"
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
                 />
-                <StatCard title="Kontrol & Saha Eforu" value={`${controlHours.toLocaleString('tr-TR')} Saat`} icon={CheckCircle2} color="emerald" />
-                <StatCard title="İdari / Eğitim Eforu" value={`${adminHours.toLocaleString('tr-TR')} Saat`} icon={Users} color="purple" />
+                <StatCard title="Kontrol & Saha Eforu" value={`${controlHours.toLocaleString('tr-TR')} Saat`} icon={CheckCircle2} />
+                <StatCard title="İdari / Eğitim Eforu" value={`${adminHours.toLocaleString('tr-TR')} Saat`} icon={Users} />
                 <StatCard
                     title="Onay Bekleyenler"
                     value={pendingCount}
                     icon={AlertTriangle}
-                    color="amber"
+                    tone="warning"
                     active={statusFilter.length === 1 && statusFilter[0] === 'Onay Bekliyor'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Onay Bekliyor' ? [] : ['Onay Bekliyor'])}
                 />
@@ -118,14 +117,14 @@ function ControlStaffTimesheetPageContent() {
                                 <PersonCell name={row.name} size="md"/>
                                 <div>
                                     <div className="font-bold text-slate-900 text-xs">{row.name}</div>
-                                    <div className="text-[11px] text-slate-500">{row.title}</div>
+                                    <div className="text-2xs text-slate-500">{row.title}</div>
                                 </div>
                             </div>
                         ) },
                         { key: 'department', header: 'Birim', render: (row: any) => <span className="text-xs font-semibold text-slate-700"><UnitBadge name={row.department} /></span> },
                         { key: 'totalHours', header: 'Toplam Efor', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded">{row.totalHours} Saat</span> },
                         { key: 'controlHours', header: 'Kontrol & Saha', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">{row.controlHours} Saat</span> },
-                        { key: 'adminHours', header: 'İdari / Eğitim', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded">{row.adminHours} Saat</span> },
+                        { key: 'adminHours', header: 'İdari / Eğitim', width: '120px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">{row.adminHours} Saat</span> },
                         { key: 'testCount', header: 'Aylık Test', width: '100px', render: (row: any) => <span className="tabular-nums text-xs font-semibold text-slate-700">{row.testCount || 0} Test</span> },
                         { key: 'status', header: 'Durum', width: '120px', render: (row: any) => <StatusBadge value={row.status} type="status" /> },
                         { key: 'actions', header: 'İşlemler', width: '90px', render: (row: any) => (
@@ -162,9 +161,9 @@ function ControlStaffTimesheetPageContent() {
                                 <span className="text-blue-800 font-bold block">Kontrol & Saha Eforu</span>
                                 <span className="text-xl font-bold text-blue-900">{selectedStaff.controlHours} Saat</span>
                             </div>
-                            <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl">
-                                <span className="text-purple-800 font-bold block">İdari / Eğitim Eforu</span>
-                                <span className="text-xl font-bold text-purple-900">{selectedStaff.adminHours} Saat</span>
+                            <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl">
+                                <span className="text-blue-800 font-bold block">İdari / Eğitim Eforu</span>
+                                <span className="text-xl font-bold text-blue-900">{selectedStaff.adminHours} Saat</span>
                             </div>
                             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
                                 <span className="text-emerald-800 font-bold block">Son 30 Gün Test</span>

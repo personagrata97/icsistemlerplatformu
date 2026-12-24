@@ -133,11 +133,11 @@ export default function ModuleNotificationsPage({
             case 'warning':
                 return <AlertTriangle size={20} className="text-amber-500" />;
             case 'error':
-                return <AlertTriangle size={20} className="text-rose-500" />;
+                return <AlertTriangle size={20} className="text-red-500" />;
             case 'info':
                 return <Info size={20} className="text-blue-500" />;
             default:
-                return <Info size={20} className="text-gray-500" />;
+                return <Info size={20} className="text-slate-500" />;
         }
     };
 
@@ -146,10 +146,10 @@ export default function ModuleNotificationsPage({
             <PageHeader title={title} subtitle={subtitle} />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Toplam Bildirim" value={notifications.length} icon={Bell} color="blue" />
-                <StatCard title="Okunmamış" value={unreadCount} icon={AlertTriangle} color="amber" />
-                <StatCard title="Uyarı & Kritik" value={warningCount} icon={AlertTriangle} color="rose" />
-                <StatCard title="Tamamlanan İşlemler" value={successCount} icon={Check} color="emerald" />
+                <StatCard title="Toplam Bildirim" value={notifications.length} icon={Bell} />
+                <StatCard title="Okunmamış" value={unreadCount} icon={AlertTriangle} tone="warning" />
+                <StatCard title="Uyarı & Kritik" value={warningCount} icon={AlertTriangle} tone="danger" />
+                <StatCard title="Tamamlanan İşlemler" value={successCount} icon={Check} tone="success" />
             </div>
 
             <div>
@@ -180,25 +180,25 @@ export default function ModuleNotificationsPage({
                 }
             />
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-[360px] flex flex-col">
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden min-h-[360px] flex flex-col">
                 {loading ? (
                     <div className="flex-1 flex items-center justify-center p-12">
                         <LoadingState message="Bildirimler yükleniyor..." className="bg-transparent" />
                     </div>
                 ) : filteredNotifications.length > 0 ? (
                     <>
-                        <div className="divide-y divide-gray-100 flex-1">
+                        <div className="divide-y divide-slate-100 flex-1">
                             {paginatedNotifications.map((n) => (
                                 <div
                                     key={n.id}
                                     onClick={() => handleNotificationClick(n)}
-                                    className={`p-4 flex flex-col sm:flex-row gap-3 hover:bg-gray-50 transition-colors group relative cursor-pointer ${
+                                    className={`p-4 flex flex-col sm:flex-row gap-3 hover:bg-slate-50 transition-colors group relative cursor-pointer ${
                                         !n.isRead ? 'bg-primary/[0.02]' : ''
                                     }`}
                                 >
                                     <div
                                         className={`flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center border shadow-sm transition-transform group-hover:scale-105 mt-1 ${
-                                            !n.isRead ? 'bg-white border-primary/20' : 'bg-gray-50 border-gray-100'
+                                            !n.isRead ? 'bg-white border-primary/20' : 'bg-slate-50 border-slate-100'
                                         }`}
                                     >
                                         {getIcon(n.type)}
@@ -208,22 +208,22 @@ export default function ModuleNotificationsPage({
                                             <div className="flex items-center gap-2.5 flex-wrap">
                                                 <h3
                                                     className={`text-sm ${
-                                                        !n.isRead ? 'font-bold text-gray-900' : 'font-semibold text-gray-700'
+                                                        !n.isRead ? 'font-bold text-slate-900' : 'font-semibold text-slate-700'
                                                     }`}
                                                 >
                                                     {String(n.title || '')}
                                                 </h3>
                                                 {n.category && (
-                                                    <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-[10px] font-semibold rounded">
+                                                    <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-2xs font-semibold rounded">
                                                         {String(n.category)}
                                                     </span>
                                                 )}
                                             </div>
-                                            <span className="text-xs text-gray-400 font-medium whitespace-nowrap">
+                                            <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
                                                 {n.createdAt ? formatDateTime(n.createdAt) : ''}
                                             </span>
                                         </div>
-                                        <p className="text-xs text-gray-600 leading-relaxed max-w-3xl pr-4">
+                                        <p className="text-xs text-slate-600 leading-relaxed max-w-3xl pr-4">
                                             {String(n.description || '')}
                                         </p>
                                     </div>

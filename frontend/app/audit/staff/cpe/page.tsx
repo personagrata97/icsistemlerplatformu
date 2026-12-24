@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { auditApi } from '@/lib/audit-api';
-import { TrendingUp, TrendingDown, Minus, Clock, BookOpen } from 'lucide-react';
+import { TrendingUp, TrendingDown, Minus, Clock, BookOpen, BarChart3, Users } from 'lucide-react';
 import PageToolbar from '@/components/ui/PageToolbar';
 import DataTable from '@/components/ui/DataTable';
 import Alert from '@/components/ui/Alert';
@@ -153,7 +153,7 @@ function CpePageContent() {
             render: (row: any) => {
                 if (!canManage && !checkIsSelf(row)) return <div className="text-slate-300 flex justify-center py-2"><Lock size={16} /></div>;
                 return (
-                    <Badge variant="gray" className="text-gray-500 font-medium">
+                    <Badge variant="gray" className="text-slate-500 font-medium">
                         {row.previousYearHours} Saat
                     </Badge>
                 );
@@ -171,7 +171,7 @@ function CpePageContent() {
                 const previous = row.previousYearHours;
                 return (
                     <div className="flex justify-center">
-                        <Badge variant={trend === 'up' ? 'success' : trend === 'down' ? 'danger' : 'secondary'} size="sm" className="gap-1 font-bold">
+                        <Badge variant={trend === 'up' ? 'success' : trend === 'down' ? 'danger' : 'gray'} size="sm" className="gap-1 font-bold">
                             {trend === 'up' && <TrendingUp size={14} />}
                             {trend === 'down' && <TrendingDown size={14} />}
                             {trend === 'neutral' && <Minus size={14} />}
@@ -217,8 +217,7 @@ function CpePageContent() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <StatCard
                     title="Toplam Mesleki Eğitim Süresi"
-                    value={`${totalCpe} Saat`}
-                    entityType="SKILL_IT"
+                    value={`${totalCpe} Saat`} icon={BookOpen}
                     subtext={`${selectedYear} Yılı Geneli`}
                     active={!cpeFilterMode}
                     onClick={() => setCpeFilterMode('')}
@@ -226,8 +225,7 @@ function CpePageContent() {
 
                 <StatCard
                     title="Kişi Başı Ortalama"
-                    value={`${avgCpe} Saat`}
-                    entityType="SKILL_FINANCE"
+                    value={`${avgCpe} Saat`} icon={BarChart3}
                     subtext="Kurum Ortalaması"
                     active={cpeFilterMode === 'above_avg'}
                     onClick={() => setCpeFilterMode(prev => prev === 'above_avg' ? '' : 'above_avg')}
@@ -235,8 +233,7 @@ function CpePageContent() {
 
                 <StatCard
                     title="Değerlendirilen Personel"
-                    value={`${activeStaffCount} Kişi`}
-                    entityType="AUDIT_FINDING"
+                    value={`${activeStaffCount} Kişi`} icon={Users}
                     subtext="Aktif Kadro"
                     onClick={() => setCpeFilterMode('')}
                 />
@@ -345,7 +342,7 @@ function CpePageContent() {
                     setSelectedStaffFilter([]);
                     setSelectedYear(currentYear.toString());
                 }}
-                className="mt-4 shadow-sm border border-gray-100"
+                className="mt-4 shadow-sm border border-slate-100"
             />
 
             {/* Detay Modalı */}
@@ -375,14 +372,14 @@ function CpePageContent() {
                                     )}
                                 </div>
                                 <div>
-                                    <div className="font-bold text-gray-900 text-lg">
+                                    <div className="font-bold text-slate-900 text-lg">
                                         {selectedStaff.name || selectedStaff.displayName || `${selectedStaff.firstName || ''} ${selectedStaff.lastName || ''}`.trim() || 'Personel'}
                                     </div>
-                                    <div className="text-sm text-gray-500">{selectedStaff.title || '-'}</div>
+                                    <div className="text-sm text-slate-500">{selectedStaff.title || '-'}</div>
                                 </div>
                             </div>
                             <div className="shrink-0 flex items-center gap-2">
-                                <span className="text-sm text-gray-500 font-medium">Toplam Süre:</span>
+                                <span className="text-sm text-slate-500 font-medium">Toplam Süre:</span>
                                 <Badge variant={selectedStaff.totalHours < 40 ? "warning" : "success"} size="md" className="font-bold">
                                     <Clock size={14} className="mr-1 inline-block" />
                                     {selectedStaff.totalHours} Saat
@@ -391,7 +388,7 @@ function CpePageContent() {
                         </div>
 
                         <div>
-                            <h3 className="font-bold text-gray-800 mb-3 flex items-center gap-2 px-1">
+                            <h3 className="font-bold text-slate-800 mb-3 flex items-center gap-2 px-1">
                                 <BookOpen size={18} className="text-primary" />
                                 Tamamlanan Eğitimler ({selectedStaff.trainings.length})
                             </h3>
@@ -405,11 +402,11 @@ function CpePageContent() {
                             ) : (
                                 <div className="space-y-3 max-h-[50vh] overflow-y-auto custom-scrollbar px-1.5 py-1 -mx-1.5">
                                     {selectedStaff.trainings.map((t: any, idx: number) => (
-                                        <div key={idx} className="flex justify-between items-center p-4 bg-white border border-gray-100 rounded-xl shadow-sm hover:border-primary/30 transition-colors">
+                                        <div key={idx} className="flex justify-between items-center p-4 bg-white border border-slate-100 rounded-xl shadow-sm hover:border-primary/30 transition-colors">
                                             <div>
-                                                <div className="font-bold text-gray-900">{t.name}</div>
-                                                <div className="text-sm text-gray-500 font-medium">{t.provider || 'Kurum İçi'}</div>
-                                                <div className="text-xs text-gray-400 mt-1">{formatDate(t.startDate)}</div>
+                                                <div className="font-bold text-slate-900">{t.name}</div>
+                                                <div className="text-sm text-slate-500 font-medium">{t.provider || 'Kurum İçi'}</div>
+                                                <div className="text-xs text-slate-400 mt-1">{formatDate(t.startDate)}</div>
                                             </div>
                                             <Badge variant="info" size="md" className="font-black text-sm">
                                                 +{t.hours || 0} Saat

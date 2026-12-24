@@ -98,7 +98,7 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls, uni
                     itemsPerPage={10}
                     columns={[
                         { key: 'code', header: 'Kod', sortable: true, render: (row: any) => <CodeBadge code={row.code || '-'} size="sm" /> },
-                        { key: 'name', header: 'Kontrol', sortable: true, grow: true, align: 'left', render: (row: any) => <span className="font-medium text-gray-800">{row.name}</span> },
+                        { key: 'name', header: 'Kontrol', sortable: true, grow: true, align: 'left', render: (row: any) => <span className="font-medium text-slate-800">{row.name}</span> },
                         { key: 'process', header: 'Süreç', render: (row: any) => row.risk?.process?.name ?? '-' },
                         { key: 'risk', header: 'Risk', type: 'risk', render: (row: any) => (row.risk?.level ? <StatusBadge type="risk" value={row.risk.level} size="sm" /> : '-') },
                         { key: 'type', header: 'Tür', sortable: true },
@@ -107,7 +107,7 @@ export default function ControlPickerModal({ isOpen, onClose, onAddControls, uni
                     emptyIcon={Shield}
                     emptyTitle="Eklenecek kontrol yok"
                     emptyDescription={unitId ? 'Denetlenen birimin risk ve kontrol matrisinde eklenmemiş kontrol bulunmuyor.' : 'Henüz kontrol tanımlanmadı.'}
-                    className="border border-gray-200 rounded-lg shadow-sm"
+                    className="border border-slate-200 rounded-lg shadow-sm"
                 />
             </div>
         </Modal>

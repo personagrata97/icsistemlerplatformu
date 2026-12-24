@@ -37,7 +37,7 @@ interface AuditTeamTabProps {
 }
 
 const ROLLER = [
-    { value: 'EKIP_BASKANI', label: 'Ekip Başkanı', renk: 'primary' },
+    { value: 'EKIP_BASKANI', label: 'Ekip Başkanı', renk: 'info' },
     { value: 'EKIP_UYESI', label: 'Ekip Üyesi', renk: 'gray' },
     { value: 'GOZETIM', label: 'Gözetim Sorumlusu', renk: 'success' },
 ] as const;

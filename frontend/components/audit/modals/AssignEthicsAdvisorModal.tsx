@@ -112,7 +112,7 @@ export default function AssignEthicsAdvisorModal({
                                 onChange={(e) => setJustification(e.target.value)}
                                 placeholder="Görevi neden devrettiğinizi/değiştirdiğinizi açıklayın..." className="w-full h-20 resize-none text-sm"
                             />
-                            <p className="text-xs text-gray-500 mt-1">Eski sorumlu bu bildirime erişimini kaybedecektir.</p>
+                            <p className="text-xs text-slate-500 mt-1">Eski sorumlu bu bildirime erişimini kaybedecektir.</p>
                         </div>
                     )}
                 </div>

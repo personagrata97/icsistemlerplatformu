@@ -791,7 +791,7 @@ function KurumParametreleri() {
                                             v{v.versionNumber}
                                         </span>
                                         <span className="font-semibold text-sm text-slate-800">{v.title}</span>
-                                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                        <span className={`px-2 py-0.5 rounded-full text-2xs font-semibold ${
                                             v.status === 'ACTIVE'
                                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                                 : 'bg-slate-100 text-slate-600'
@@ -883,11 +883,11 @@ function KurumParametreleri() {
                                         <div className="flex items-center justify-between">
                                             <span className="font-semibold text-xs text-slate-800">{chk.title}</span>
                                             {chk.affectedCount === 0 ? (
-                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                                <span className="inline-flex items-center gap-1 text-2xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
                                                     <CheckCircle2 size={12} /> Tutarlı
                                                 </span>
                                             ) : (
-                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                                                <span className="inline-flex items-center gap-1 text-2xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
                                                     <AlertTriangle size={12} /> {chk.affectedCount} Tespit / {chk.repairedCount} Onarıldı
                                                 </span>
                                             )}

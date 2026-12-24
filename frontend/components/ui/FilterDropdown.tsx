@@ -118,7 +118,7 @@ export function FilterDropdown({
             {isOpen && position.isCalculated && typeof document !== 'undefined' && createPortal(
                 <div 
                     ref={dropdownRef}
-                    className="fixed w-80 bg-white rounded-lg shadow-xl border border-gray-100 z-[9000] p-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col"
+                    className="fixed w-80 bg-white rounded-lg shadow-xl border border-slate-100 z-[9000] p-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col"
                     style={{
                         ...(position.top !== undefined ? { top: position.top } : {}),
                         ...(position.bottom !== undefined ? { bottom: position.bottom } : {}),
@@ -127,7 +127,7 @@ export function FilterDropdown({
                     }}
                 >
                     <div className="flex justify-between items-center mb-4 border-b pb-2 flex-shrink-0">
-                        <span className="font-semibold text-sm text-gray-800">Detaylı Filtreler</span>
+                        <span className="font-semibold text-sm text-slate-800">Detaylı Filtreler</span>
                         {onClear && (
                             <button
                                 type="button"
@@ -143,7 +143,7 @@ export function FilterDropdown({
                         {children}
                     </div>
 
-                    <div className="pt-3 mt-4 border-t border-gray-100 flex-shrink-0">
+                    <div className="pt-3 mt-4 border-t border-slate-100 flex-shrink-0">
                         <Button
                             onClick={handleApply}
                             className="w-full shadow-lg shadow-primary/20"

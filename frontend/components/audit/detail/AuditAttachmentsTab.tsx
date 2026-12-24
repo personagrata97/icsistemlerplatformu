@@ -60,11 +60,11 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
             render: (item) => (
                 <div className="flex items-center gap-2">
                     {isReportTab ? (
-                        <FileText size={16} className="text-gray-400 shrink-0" />
+                        <FileText size={16} className="text-slate-400 shrink-0" />
                     ) : (
-                        <Paperclip size={16} className="text-gray-400 shrink-0" />
+                        <Paperclip size={16} className="text-slate-400 shrink-0" />
                     )}
-                    <TruncatedText text={item.name} maxWidth="250px" className="font-medium text-gray-800" />
+                    <TruncatedText text={item.name} maxWidth="250px" className="font-medium text-slate-800" />
                 </div>
             )
         },
@@ -86,7 +86,7 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
             sortable: true,
             align: 'left',
             render: (item) => (
-                <TruncatedText text={item.description || '-'} maxWidth="300px" className="text-sm text-gray-500" />
+                <TruncatedText text={item.description || '-'} maxWidth="300px" className="text-sm text-slate-500" />
             )
         },
         {
@@ -113,7 +113,7 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
             width: '100px',
             render: (item) => {
                 const displaySize = (!item.size || item.size === 'Bilinmiyor') ? '-' : item.size;
-                return <span className="text-gray-500 font-medium">{displaySize}</span>;
+                return <span className="text-slate-500 font-medium">{displaySize}</span>;
             }
         },
         {
@@ -157,7 +157,6 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
                 emptyTitle={emptyTitle || 'Kayıt Bulunamadı'}
                 emptyDescription={emptyDescription || 'Denetim sürecinde elde edilen kanıtları ve belgeleri buradan yönetebilirsiniz.'}
                 hoverable={true}
-                striped={true}
                 paginated
                 itemsPerPage={10}
             />
@@ -171,34 +170,34 @@ const AuditAttachmentsTab: React.FC<AuditAttachmentsTabProps> = ({
             >
                 {selectedAttachment && (
                     <div className="space-y-4">
-                        <div className="p-4 bg-gray-50 rounded-lg flex items-start gap-3 border border-gray-100">
+                        <div className="p-4 bg-slate-50 rounded-lg flex items-start gap-3 border border-slate-100">
                             <div className="p-2 bg-white rounded shadow-sm shrink-0">
                                 <FileText size={24} className="text-primary" />
                             </div>
                             <div className="min-w-0 flex-1">
-                                <h4 className="font-semibold text-gray-800 break-all leading-tight">{selectedAttachment.name}</h4>
+                                <h4 className="font-semibold text-slate-800 break-all leading-tight">{selectedAttachment.name}</h4>
                                 <div className="flex items-center gap-2 mt-2">
                                     <StatusBadge value={selectedAttachment.type} size="sm" />
-                                    <span className="text-xs text-gray-500 font-medium">{selectedAttachment.size && selectedAttachment.size !== 'Bilinmiyor' ? selectedAttachment.size : '-'}</span>
+                                    <span className="text-xs text-slate-500 font-medium">{selectedAttachment.size && selectedAttachment.size !== 'Bilinmiyor' ? selectedAttachment.size : '-'}</span>
                                 </div>
                             </div>
                         </div>
 
                         {selectedAttachment.description && (
-                            <div className="p-4 border border-gray-100 rounded-lg">
-                                <p className="text-xs font-semibold text-gray-500 mb-1">Açıklama</p>
-                                <p className="text-sm text-gray-700">{selectedAttachment.description}</p>
+                            <div className="p-4 border border-slate-100 rounded-lg">
+                                <p className="text-xs font-semibold text-slate-500 mb-1">Açıklama</p>
+                                <p className="text-sm text-slate-700">{selectedAttachment.description}</p>
                             </div>
                         )}
 
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="p-4 border border-gray-100 rounded-lg">
-                                <p className="text-xs font-semibold text-gray-500 mb-1">Yükleyen</p>
-                                <p className="text-sm text-gray-700 font-medium">{selectedAttachment.uploadedBy}</p>
+                            <div className="p-4 border border-slate-100 rounded-lg">
+                                <p className="text-xs font-semibold text-slate-500 mb-1">Yükleyen</p>
+                                <p className="text-sm text-slate-700 font-medium">{selectedAttachment.uploadedBy}</p>
                             </div>
-                            <div className="p-4 border border-gray-100 rounded-lg">
-                                <p className="text-xs font-semibold text-gray-500 mb-1">Tarih</p>
-                                <p className="text-sm text-gray-700 font-medium">{selectedAttachment.uploadedAt}</p>
+                            <div className="p-4 border border-slate-100 rounded-lg">
+                                <p className="text-xs font-semibold text-slate-500 mb-1">Tarih</p>
+                                <p className="text-sm text-slate-700 font-medium">{selectedAttachment.uploadedAt}</p>
                             </div>
                         </div>
                     </div>

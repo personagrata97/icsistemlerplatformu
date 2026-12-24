@@ -16,7 +16,6 @@ import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import PageToolbar from '@/components/ui/PageToolbar';
 import PersonCell from '@/components/ui/PersonCell';
-import RefreshButton from '@/components/ui/RefreshButton';
 import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
@@ -77,13 +76,13 @@ export default function EkipListesi({ modul, yonetimYetkisi }: { modul: EkipModu
     return (
         <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Toplam Personel" value={ekip.length} icon={Users} color="blue" />
-                <StatCard title="Aktif Personel" value={aktifler.length} icon={ShieldCheck} color="emerald" active={yalnizAktif} onClick={() => setDurum(yalnizAktif ? [] : ['Aktif'])} />
-                <StatCard title="Mesleki Sertifika" value={aktifler.reduce((t, u) => t + u.certifications.length, 0)} icon={Award} color="purple" infoTooltip="Aktif personelin sertifika sayısı" />
-                <StatCard title="Tamamlanan Eğitim" value={`${aktifler.reduce((t, u) => t + u.egitimSaati, 0).toLocaleString('tr-TR')} saat`} icon={Clock} color="amber" infoTooltip="Aktif personelin tamamladığı eğitimlerin toplam süresi" />
+                <StatCard title="Toplam Personel" value={ekip.length} icon={Users} />
+                <StatCard title="Aktif Personel" value={aktifler.length} icon={ShieldCheck} tone="success" active={yalnizAktif} onClick={() => setDurum(yalnizAktif ? [] : ['Aktif'])} />
+                <StatCard title="Mesleki Sertifika" value={aktifler.reduce((t, u) => t + u.certifications.length, 0)} icon={Award} infoTooltip="Aktif personelin sertifika sayısı" />
+                <StatCard title="Tamamlanan Eğitim" value={`${aktifler.reduce((t, u) => t + u.egitimSaati, 0).toLocaleString('tr-TR')} saat`} icon={Clock} infoTooltip="Aktif personelin tamamladığı eğitimlerin toplam süresi" />
             </div>
 
-            <PageToolbar
+            <PageToolbar onRefresh={oku}
                 searchPlaceholder="Ad, ünvan, sicil no ya da e-posta ara..." searchValue={arama} onSearchChange={setArama}
                 filters={
                     <DataFilterPanel
@@ -91,7 +90,6 @@ export default function EkipListesi({ modul, yonetimYetkisi }: { modul: EkipModu
                         fields={[{ id: 'durum', label: 'Durum', accessor: durumu, value: durum, onChange: setDurum }, { id: 'unvan', label: 'Ünvan', accessor: 'title', value: unvan, onChange: setUnvan }]}
                     />
                 }
-                rightActions={<RefreshButton onClick={oku} />}
                 showAddButton addButtonText="Yeni Personel" addYetki={yonetimYetkisi} onAddClick={() => setDuzenlenen('yeni')}
             />
 

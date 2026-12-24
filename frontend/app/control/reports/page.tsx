@@ -265,7 +265,7 @@ function ControlReportsPageContent() {
                     title="Onaylanan / Sunulan"
                     value={reportsList.filter((r) => r.durum === 'ONAYLANDI' || r.durum === 'KURULA SUNULDU').length}
                     icon={FileBarChart}
-                    color="emerald"
+                    tone="success"
                     subtext="Onaylanan ve Kurula sunulan raporlar"
                     active={statusFilter.length === 2 && statusFilter.includes('ONAYLANDI') && statusFilter.includes('KURULA SUNULDU')}
                     onClick={() => setStatusFilter(
@@ -278,7 +278,7 @@ function ControlReportsPageContent() {
                     title="Hazırlanan Taslaklar"
                     value={reportsList.filter((r) => r.durum === 'TASLAK').length}
                     icon={CheckCircle2}
-                    color="amber"
+                    tone="neutral"
                     subtext="İnceleme aşamasındaki raporlar"
                     active={statusFilter.length === 1 && statusFilter[0] === 'TASLAK'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'TASLAK' ? [] : ['TASLAK'])}
@@ -287,7 +287,6 @@ function ControlReportsPageContent() {
                     title="Toplam Kontrol Raporu"
                     value={reportsList.length}
                     icon={Download}
-                    color="blue"
                     subtext="Kayıtlı ve canlı rapor sayısı"
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}

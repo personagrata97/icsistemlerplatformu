@@ -16,7 +16,6 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import PageToolbar from '@/components/ui/PageToolbar';
 import PersonCell from '@/components/ui/PersonCell';
 import RatingStars from '@/components/ui/RatingStars';
-import RefreshButton from '@/components/ui/RefreshButton';
 import StatCard from '@/components/ui/StatCard';
 import TableActions from '@/components/ui/TableActions';
 import Timeline from '@/components/ui/Timeline';
@@ -76,18 +75,17 @@ export default function YetkinlikMatrisi({ modul, yonetimYetkisi }: { modul: Yet
     return (
         <>
             {yonetici && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Değerlendirilen" value={`${degerlendirilen.length} / ${ekip.length}`} icon={Users} color="blue" infoTooltip="Değerlendirilen kişi sayısı ve aktif personel sayısı" />
-                <StatCard title="Ekip Ortalaması" value={yaz(ort(degerlendirilen.map(p => kisiOrtalamasi(p)!)))} icon={TrendingUp} color="emerald" />
-                <StatCard title="En Güçlü Alan" value={siralama.length ? siralama[siralama.length - 1].ad : '-'} icon={Award} color="purple" />
-                <StatCard title="Geliştirilecek Alan" value={siralama[0]?.ad ?? '-'} icon={TrendingDown} color="amber" infoTooltip="Ekip ortalaması en düşük olan yetkinlik" />
+                <StatCard title="Değerlendirilen" value={`${degerlendirilen.length} / ${ekip.length}`} icon={Users} infoTooltip="Değerlendirilen kişi sayısı ve aktif personel sayısı" />
+                <StatCard title="Ekip Ortalaması" value={yaz(ort(degerlendirilen.map(p => kisiOrtalamasi(p)!)))} icon={TrendingUp} />
+                <StatCard title="En Güçlü Alan" value={siralama.length ? siralama[siralama.length - 1].ad : '-'} icon={Award} />
+                <StatCard title="Geliştirilecek Alan" value={siralama[0]?.ad ?? '-'} icon={TrendingDown} tone="warning" infoTooltip="Ekip ortalaması en düşük olan yetkinlik" />
             </div>}
 
-            <PageToolbar
+            <PageToolbar onRefresh={oku}
                 searchPlaceholder="Ad ya da sicil no ara..." searchValue={arama} onSearchChange={setArama}
                 filters={<DataFilterPanel data={ekip} onClear={temizle} fields={[{ id: 'unvan', label: 'Ünvan', accessor: 'title', value: unvan, onChange: setUnvan }]} />}
                 rightActions={
                     <>
-                        <RefreshButton onClick={oku} />
                         {yonetici && <Button variant="secondary" leftIcon={<Download size={16} />} disabled={!gorunen.length} onClick={disaAktar}>Excel İndir</Button>}
                     </>
                 }

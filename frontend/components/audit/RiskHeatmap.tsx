@@ -46,7 +46,7 @@ export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
             <div className="flex flex-col items-center">
                 {/* Y-Axis Label */}
                 <div className="flex w-full">
-                    <div className="w-8 flex items-center justify-center -rotate-90 font-bold text-gray-500 text-xs tracking-wider whitespace-nowrap h-[300px]">
+                    <div className="w-8 flex items-center justify-center -rotate-90 font-bold text-slate-500 text-xs tracking-wider whitespace-nowrap h-[300px]">
                         DOĞAL RİSK
                     </div>
 
@@ -79,17 +79,17 @@ export default function RiskHeatmap({ units, onCellClick }: RiskHeatmapProps) {
 
                 {/* X-Axis Label */}
                 <div className="w-full pl-8">
-                    <div className="grid grid-cols-3 text-center text-xs font-bold text-gray-500 mb-1">
+                    <div className="grid grid-cols-3 text-center text-xs font-bold text-slate-500 mb-1">
                         <div>Zayıf</div>
                         <div>Orta</div>
                         <div>Güçlü</div>
                     </div>
-                    <div className="text-center text-xs font-bold text-gray-500 tracking-wider">
+                    <div className="text-center text-xs font-bold text-slate-500 tracking-wider">
                         KONTROL ETKİNLİĞİ
                     </div>
                 </div>
 
-                <div className="mt-6 flex items-start gap-2 text-xs text-gray-500 bg-gray-50 p-3 rounded-lg w-full">
+                <div className="mt-6 flex items-start gap-2 text-xs text-slate-500 bg-slate-50 p-3 rounded-lg w-full">
                     <Info size={16} className="text-primary shrink-0 mt-0.5" />
                     <p>
                         Bu matris, denetim evrenindeki birimlerin <strong>Doğal Risk</strong> ve <strong>Kontrol Etkinliği</strong> seviyelerine göre dağılımını gösterir.

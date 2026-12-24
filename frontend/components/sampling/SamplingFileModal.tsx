@@ -144,7 +144,7 @@ export default function SamplingFileModal({ isOpen, onClose, onCreated, denetiml
         >
             <ol className="flex items-center gap-2 mb-6">
                 {ADIMLAR.map(({ ad, simge: Simge }, i) => (
-                    <li key={ad} aria-current={i === adim ? 'step' : undefined} className={`flex flex-1 items-center gap-2 border-b-2 pb-2 text-xs font-semibold ${i <= adim ? 'border-primary text-primary' : 'border-gray-200 text-gray-400'}`}>
+                    <li key={ad} aria-current={i === adim ? 'step' : undefined} className={`flex flex-1 items-center gap-2 border-b-2 pb-2 text-xs font-semibold ${i <= adim ? 'border-primary text-primary' : 'border-slate-200 text-slate-400'}`}>
                         <Simge size={16} className="shrink-0" /> <span>{i + 1}. {ad}</span>
                     </li>
                 ))}
@@ -188,8 +188,8 @@ export default function SamplingFileModal({ isOpen, onClose, onCreated, denetiml
                     />
                     {kurallar.length === 0 && <EmptyState icon={Filter} title="Filtre eklenmedi" description="Seçim dosyadaki bütün kayıtlar arasından yapılır." />}
                     {kurallar.map(k => (
-                        <div key={k.id} className="flex flex-col md:flex-row md:items-center gap-3 border border-gray-200 bg-white p-3 rounded-lg">
-                            {k.type === 'filter' ? <Filter size={18} className="hidden md:block shrink-0 text-gray-400" /> : <ArrowDownAZ size={18} className="hidden md:block shrink-0 text-gray-400" />}
+                        <div key={k.id} className="flex flex-col md:flex-row md:items-center gap-3 border border-slate-200 bg-white p-3 rounded-lg">
+                            {k.type === 'filter' ? <Filter size={18} className="hidden md:block shrink-0 text-slate-400" /> : <ArrowDownAZ size={18} className="hidden md:block shrink-0 text-slate-400" />}
                             <div className="md:w-1/3">
                                 <CustomSelect value={k.column} options={kolonSecenekleri} isSearchable onChange={v => kuralDegistir(k.id, { column: v as string, operator: '=', value: '', secili: [], enAz: '', enCok: '' })} />
                             </div>
@@ -240,13 +240,13 @@ export default function SamplingFileModal({ isOpen, onClose, onCreated, denetiml
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <CustomSelect label="Seçim Yöntemi" value={yontem} onChange={v => { setYontem(v as string); setBuyukluk(''); }} options={ORNEKLEME_YONTEMLERI.map(({ value, label }) => ({ value, label }))} />
-                            <p className="text-xs text-gray-500 mt-1.5">{secili.aciklama}</p>
+                            <p className="text-xs text-slate-500 mt-1.5">{secili.aciklama}</p>
                         </div>
                         {gruplu && <CustomSelect label="Gruplama Kolonu" required value={grupKolonu} onChange={v => setGrupKolonu(v as string)} options={kolonSecenekleri} placeholder="Kolon seçin" isSearchable />}
                         {parasal && <CustomSelect label="Tutar Kolonu" required value={tutarKolonu} onChange={v => setTutarKolonu(v as string)} options={kolonlar.filter(k => k.tur === 'sayi').map(k => ({ value: k.ad, label: k.ad }))} placeholder="Kolon seçin" isSearchable />}
                     </div>
                     {(secili.istatistiksel || parasal) && (
-                        <div className="border border-gray-200 rounded-xl p-4">
+                        <div className="border border-slate-200 rounded-xl p-4">
                             <SampleSizeFields
                                 key={yontem + tutarKolonu}
                                 parasal={parasal}
@@ -256,14 +256,14 @@ export default function SamplingFileModal({ isOpen, onClose, onCreated, denetiml
                                 defterDegeri={kolon(tutarKolonu)?.toplam}
                                 onHesap={n => setBuyukluk(String(n))}
                             />
-                            {filtreVar && <p className="text-xs text-gray-500 mt-3">Hesap, filtreden önceki {adet(evren?.kayitSayisi)} kayıt üzerinden yapılır.</p>}
+                            {filtreVar && <p className="text-xs text-slate-500 mt-3">Hesap, filtreden önceki {adet(evren?.kayitSayisi)} kayıt üzerinden yapılır.</p>}
                         </div>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormInput label="Örneklem Büyüklüğü" required type="number" min="1" max="5000" value={buyukluk} onChange={e => setBuyukluk(e.target.value)} />
                     </div>
                     {yontem === 'Yargısal' && !kurallar.some(k => k.type === 'sort') && (
-                        <p className="text-xs text-gray-600">Filtreye uyan kayıtların tamamını seçmeyecekseniz önceki adımda bir sıralama ekleyin; listenin başındaki kayıtlar seçilir.</p>
+                        <p className="text-xs text-slate-600">Filtreye uyan kayıtların tamamını seçmeyecekseniz önceki adımda bir sıralama ekleyin; listenin başındaki kayıtlar seçilir.</p>
                     )}
                 </div>
             )}

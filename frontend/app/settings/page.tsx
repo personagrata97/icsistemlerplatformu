@@ -482,11 +482,11 @@ function SettingsPageContent() {
                 ) : undefined}
             />
 
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
                 {activeTab === 'roles' ? (
                     <div className="grid grid-cols-12 min-h-[500px]">
-                        <div className="col-span-12 lg:col-span-3 border-r border-gray-100 p-4 space-y-1.5">
-                            <div className="tbl-header !border-b-0 !bg-transparent !text-left !p-0 px-3 pb-2">
+                        <div className="col-span-12 lg:col-span-3 border-r border-slate-100 p-4 space-y-1.5">
+                            <div className="px-3 pb-2 text-xs font-semibold text-slate-600">
                                 Sistem Rolleri ({filteredRoles.length})
                             </div>
                             {filteredRoles.map((role) => (
@@ -497,19 +497,19 @@ function SettingsPageContent() {
  "w-full text-left px-4 py-3 rounded-lg transition-all flex items-center justify-between",
                                         selectedRoleId === role.id
                                             ? "bg-primary text-white shadow-lg shadow-primary/20"
-                                            : "hover:bg-gray-50 text-gray-700 font-medium"
+                                            : "hover:bg-slate-50 text-slate-700 font-medium"
                                     )}
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
-                                        <Shield size={16} className={selectedRoleId === role.id ? "text-white" : "text-gray-400"} />
+                                        <Shield size={16} className={selectedRoleId === role.id ? "text-white" : "text-slate-400"} />
                                         <div className="truncate">
                                             <div className="font-semibold text-xs leading-none mb-1">{role.name}</div>
-                                            <div className={clsx("text-[10px]", selectedRoleId === role.id ? "text-white/80" : "text-gray-400")}>
+                                            <div className={clsx("text-2xs", selectedRoleId === role.id ? "text-white/80" : "text-slate-400")}>
                                                 {(role.permissions || []).length} yetki tanımlı
                                             </div>
                                         </div>
                                     </div>
-                                    <ChevronRight size={14} className={selectedRoleId === role.id ? "text-white" : "text-gray-300"} />
+                                    <ChevronRight size={14} className={selectedRoleId === role.id ? "text-white" : "text-slate-300"} />
                                 </button>
                             ))}
                         </div>
@@ -517,17 +517,17 @@ function SettingsPageContent() {
                         <div className="col-span-12 lg:col-span-9 p-6">
                             {selectedRole ? (
                                 <>
-                                    <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
+                                    <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
                                         <div>
-                                            <h3 className="font-bold text-gray-800 text-lg flex items-center gap-2">
+                                            <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2">
                                                 {selectedRole.name}
                                                 {selectedRole.isSystem && (
-                                                    <span className="text-[10px] px-2 py-0.5 rounded bg-gray-100 text-gray-500 font-normal">
+                                                    <span className="text-2xs px-2 py-0.5 rounded bg-slate-100 text-slate-500 font-normal">
                                                         Sistem Rolü
                                                     </span>
                                                 )}
                                             </h3>
-                                            <p className="text-xs text-gray-500 mt-1">
+                                            <p className="text-xs text-slate-500 mt-1">
                                                 {selectedRole.description || 'Bu rol için özel bir açıklama yok.'}
                                             </p>
                                         </div>
@@ -546,7 +546,7 @@ function SettingsPageContent() {
                                     <div className="space-y-6">
                                         {filteredPermissions.length > 0 ? modules.filter(m => filteredPermissions.some(p => p.module === m.value)).map(m => (
                                         <section key={m.value}>
-                                        <h4 className="text-sm font-bold text-gray-800 mb-3">{m.label}</h4>
+                                        <h4 className="text-sm font-bold text-slate-800 mb-3">{m.label}</h4>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         {filteredPermissions.filter(p => p.module === m.value).map((perm) => {
                                             const selectedPerms = Array.isArray(selectedRole.permissions) ? selectedRole.permissions : [];
@@ -556,10 +556,10 @@ function SettingsPageContent() {
                                             return (
                                                 <div
                                                     key={perm.id}
-                                                    className="flex flex-col gap-2 p-4 rounded-lg bg-gray-50/60 hover:bg-gray-100/60 transition-colors"
+                                                    className="flex flex-col gap-2 p-4 rounded-lg bg-slate-50/60 hover:bg-slate-100/60 transition-colors"
                                                 >
                                                     <div className="flex items-center justify-between gap-3">
-                                                        <p className="flex-1 min-w-0 font-medium text-gray-700 text-sm">{perm.description}</p>
+                                                        <p className="flex-1 min-w-0 font-medium text-slate-700 text-sm">{perm.description}</p>
                                                         <Switch
                                                             checked={isActive}
                                                             onChange={() => togglePermission(selectedRoleId!, perm.id)}
@@ -571,7 +571,7 @@ function SettingsPageContent() {
                                                             onChange={(val) => updatePermissionScope(selectedRoleId!, perm.id, val as string)}
                                                             options={KAPSAMLAR}
                                                             isMulti={false}
-                                                            className="w-full text-[11px]"
+                                                            className="w-full text-2xs"
                                                         />
                                                     )}
                                                 </div>
@@ -580,14 +580,14 @@ function SettingsPageContent() {
                                         </div>
                                         </section>
                                         )) : (
-                                            <div className="col-span-full py-16 text-center border-2 border-dashed border-gray-100 rounded-xl">
-                                                <p className="text-gray-400 text-sm">Seçili kriterde yetki bulunamadı.</p>
+                                            <div className="col-span-full py-16 text-center border-2 border-dashed border-slate-100 rounded-xl">
+                                                <p className="text-slate-400 text-sm">Seçili kriterde yetki bulunamadı.</p>
                                             </div>
                                         )}
                                     </div>
                                 </>
                             ) : (
-                                <div className="flex items-center justify-center h-full text-gray-400 text-sm">
+                                <div className="flex items-center justify-center h-full text-slate-400 text-sm">
                                     Soldaki listeden bir rol seçin.
                                 </div>
                             )}
@@ -607,8 +607,8 @@ function SettingsPageContent() {
                                             {(u.displayName || u.username || '?').substring(0, 1).toLocaleUpperCase('tr-TR')}
                                         </div>
                                         <div className="min-w-0">
-                                            <div className="font-semibold text-gray-800 truncate">{u.displayName || u.username}</div>
-                                            <div className="text-xs text-gray-400">{u.email || u.username}</div>
+                                            <div className="font-semibold text-slate-800 truncate">{u.displayName || u.username}</div>
+                                            <div className="text-xs text-slate-400">{u.email || u.username}</div>
                                         </div>
                                     </div>
                                 )
@@ -634,7 +634,7 @@ function SettingsPageContent() {
                                 align: 'left',
                                 sortable: true,
                                 render: (u) => (
-                                    <span className="text-sm text-gray-700">{u.department || '—'}</span>
+                                    <span className="text-sm text-slate-700">{u.department || '—'}</span>
                                 )
                             }
                         ] as Column<UserRecord>[]}
@@ -669,8 +669,8 @@ function SettingsPageContent() {
                                             <Shield size={16} />
                                         </div>
                                         <div>
-                                            <div className="font-semibold text-gray-900">{r.name}</div>
-                                            <div className="text-[11px] text-gray-400 tabular-nums uppercase">{r.code}</div>
+                                            <div className="font-semibold text-slate-900">{r.name}</div>
+                                            <div className="text-2xs text-slate-400 tabular-nums uppercase">{r.code}</div>
                                         </div>
                                     </div>
                                 )
@@ -693,12 +693,12 @@ function SettingsPageContent() {
                                 sortable: true,
                                 render: (r) => (
                                     <div className="space-y-0.5">
-                                        <div className="flex items-center gap-1 text-xs text-gray-700 tabular-nums font-medium">
-                                            <Clock size={12} className="text-gray-400" />
+                                        <div className="flex items-center gap-1 text-xs text-slate-700 tabular-nums font-medium">
+                                            <Clock size={12} className="text-slate-400" />
                                             {formatDate(r.deletedAt)}
                                         </div>
-                                        <div className="text-[11px] text-gray-500">
-                                            Silen: <span className="font-semibold text-gray-700">{r.deletedBy || 'Bilinmiyor'}</span>
+                                        <div className="text-2xs text-slate-500">
+                                            Silen: <span className="font-semibold text-slate-700">{r.deletedBy || 'Bilinmiyor'}</span>
                                         </div>
                                     </div>
                                 )

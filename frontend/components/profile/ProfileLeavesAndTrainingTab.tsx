@@ -103,9 +103,9 @@ export function ProfileLeavesTab({
         <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <StatCard title={`${ls.year} Yıllık İzin Hakkım`} value={`${ls.entitledDays} gün`} subtext={`Kıdem: ${workspace.profile.seniorityLabel}`} icon={Calendar} tone="info" />
-                <StatCard title="Kullanılan İzin" value={`${ls.usedDays} gün`} subtext="Onaylanan yıllık izin" icon={CheckCircle2} tone="warning" />
-                <StatCard title="Onay Bekleyen" value={`${ls.pendingDays} gün`} subtext="Değerlendirmede" icon={Clock} tone="planned" />
-                <StatCard title="Kalan Yıllık İzin" value={`${ls.remainingDays} gün`} subtext="Kullanılabilir bakiye" icon={Calendar} tone="success" />
+                <StatCard title="Kullanılan İzin" value={`${ls.usedDays} gün`} subtext="Onaylanan yıllık izin" icon={CheckCircle2} />
+                <StatCard title="Onay Bekleyen" value={`${ls.pendingDays} gün`} subtext="Değerlendirmede" icon={Clock} tone="warning" />
+                <StatCard title="Kalan Yıllık İzin" value={`${ls.remainingDays} gün`} subtext="Kullanılabilir bakiye" icon={Calendar} />
             </div>
 
             <DataTable
@@ -156,7 +156,7 @@ export function ProfileLeavesTab({
                                     />
                                 </div>
                             ) : (
-                                <span className="text-[11px] text-slate-400">Salt okunur</span>
+                                <span className="text-2xs text-slate-400">Salt okunur</span>
                             ),
                     },
                 ]}
@@ -351,9 +351,8 @@ export function ProfileTrainingTab({
                     value={isAudit ? `${ts.cpeCompletedHours} / ${ts.cpeTargetHours} saat` : `${ts.cpeCompletedHours} saat`}
                     subtext={isAudit ? `Hedefin %${ts.cpeProgressPercent}'i` : 'Yıl içi tamamlanan eğitim toplamı'}
                     icon={GraduationCap}
-                    color="emerald"
                 />
-                <StatCard title="Planlanan Eğitim" value={`${ts.cpePlannedHours} saat`} subtext="Takvimdeki eğitimler" icon={Clock} tone="warning" />
+                <StatCard title="Planlanan Eğitim" value={`${ts.cpePlannedHours} saat`} subtext="Takvimdeki eğitimler" icon={Clock} />
                 <StatCard
                     title="Mesleki Sertifikalarım"
                     value={ts.certificates.length}
@@ -367,7 +366,6 @@ export function ProfileTrainingTab({
                                 : 'CICA, CRMA, SPL vb.'
                     }
                     icon={Award}
-                    tone="planned"
                 />
             </div>
 
@@ -410,7 +408,7 @@ export function ProfileTrainingTab({
                                     />
                                 </div>
                             ) : (
-                                <span className="text-[11px] text-slate-400">Kurum ataması</span>
+                                <span className="text-2xs text-slate-400">Kurum ataması</span>
                             ),
                     },
                 ]}
@@ -436,8 +434,8 @@ export function ProfileTrainingTab({
                                 <div key={c.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-start justify-between gap-2">
                                     <div>
                                         <div className="text-xs font-bold text-slate-800">{c.name}</div>
-                                        <div className="text-[11px] text-slate-500 mt-0.5">{c.provider || 'Kurum belirtilmedi'}</div>
-                                        {c.date && <div className="text-[11px] text-primary font-semibold mt-1">{c.date}</div>}
+                                        <div className="text-2xs text-slate-500 mt-0.5">{c.provider || 'Kurum belirtilmedi'}</div>
+                                        {c.date && <div className="text-2xs text-primary font-semibold mt-1">{c.date}</div>}
                                     </div>
                                     <Button
                                         type="button"

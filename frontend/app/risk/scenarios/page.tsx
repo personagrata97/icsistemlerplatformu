@@ -12,7 +12,6 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import PageHeader from '@/components/ui/PageHeader';
 import PageToolbar from '@/components/ui/PageToolbar';
 import PercentInput from '@/components/ui/PercentInput';
-import RefreshButton from '@/components/ui/RefreshButton';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TableActions from '@/components/ui/TableActions';
 import { getUserErrorMessage } from '@/lib/error-utils';
@@ -78,7 +77,7 @@ export default function SenaryoSayfasi() {
                 if (!r || r.deger === null) return <span className="text-slate-400">-</span>;
                 return (
                     <div className="flex items-center justify-end gap-2">
-                        <span className="text-sm font-semibold tabular-nums text-slate-900">{gostergeDegeri(r.deger, g.birim)}</span>
+                        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-slate-900">{gostergeDegeri(r.deger, g.birim)}</span>
                         {r.seviye && <StatusBadge type="risk" value={r.seviye} />}
                     </div>
                 );
@@ -90,8 +89,8 @@ export default function SenaryoSayfasi() {
         <div className="space-y-6">
             <PageHeader title="Senaryo Analizi" subtitle="Göstergelerin farklı varsayımlar altında alacağı değerler" />
 
-            <PageToolbar
-                searchPlaceholder="Gösterge ara..." searchValue={arama} onSearchChange={setArama} rightActions={<RefreshButton onClick={oku} />}
+            <PageToolbar onRefresh={oku}
+                searchPlaceholder="Gösterge ara..." searchValue={arama} onSearchChange={setArama}
                 showAddButton addButtonText="Yeni Senaryo" addYetki="RISK:LIMIT_EDIT" onAddClick={() => setDuzenlenen('yeni')}
             />
 

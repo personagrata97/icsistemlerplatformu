@@ -138,32 +138,32 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
                             ] : []),
                             ['Oluşturan', `${o.creatorName || 'Sistem'}, ${formatDateTime(o.created_at)}`],
                         ].map(([ad, deger]) => (
-                            <div key={ad}><dt className="text-xs text-gray-500">{ad}</dt><dd className="text-sm font-semibold text-gray-900 mt-0.5">{deger}</dd></div>
+                            <div key={ad}><dt className="text-xs text-slate-500">{ad}</dt><dd className="text-sm font-semibold text-slate-900 mt-0.5">{deger}</dd></div>
                         ))}
                     </dl>
-                    {o.notes && <p className="text-sm text-gray-600 border-l-2 border-gray-200 pl-3">{o.notes}</p>}
+                    {o.notes && <p className="text-sm text-slate-600 border-l-2 border-slate-200 pl-3">{o.notes}</p>}
 
                     <section className="space-y-3">
-                        <h4 className="text-sm font-bold text-gray-900">Seçilen Kayıtlar</h4>
+                        <h4 className="text-sm font-bold text-slate-900">Seçilen Kayıtlar</h4>
                         <DataTable columns={kolonlar} data={kayitlar} rowKey={s => String(s['#'])} paginated itemsPerPage={10} emptyTitle="Seçilen kayıt bulunamadı" emptyDescription="Bu örneklemde kayıt listesi tutulmamış." />
                     </section>
 
-                    <section className="space-y-4 border-t border-gray-200 pt-5">
-                        <h4 className="text-sm font-bold text-gray-900">Sonuç</h4>
+                    <section className="space-y-4 border-t border-slate-200 pt-5">
+                        <h4 className="text-sm font-bold text-slate-900">Sonuç</h4>
                         <dl className="grid grid-cols-2 md:grid-cols-4 gap-4">
                             {[
                                 ['Bulunan Sapma', sapmaBelli(o) ? adet(o.deviationsFound) : 'Girilmedi', ''],
                                 ['Gözlenen Sapma Oranı', yuzde(o.observedDeviationRate), ''],
-                                ['Üst Sapma Sınırı', yuzde(o.upperDeviationRate), o.upperDeviationRate == null ? '' : ustSinirAsildi ? 'text-red-600' : 'text-green-600'],
+                                ['Üst Sapma Sınırı', yuzde(o.upperDeviationRate), o.upperDeviationRate == null ? '' : ustSinirAsildi ? 'text-red-600' : 'text-emerald-600'],
                                 ['Evrende En Çok', o.projectedPopulationErrors == null ? '-' : `${adet(o.projectedPopulationErrors)} sapma`, ''],
                                 ['Örneklem Yeterliliği', o.sampleAdequacy ?? '-', ''],
                                 ['Kanaat', kanaatAdi(o.conclusions), ''],
                             ].map(([ad, deger, renk]) => (
-                                <div key={ad}><dt className="text-xs text-gray-500">{ad}</dt><dd className={`text-base font-bold mt-0.5 ${renk || 'text-gray-900'}`}>{deger}</dd></div>
+                                <div key={ad}><dt className="text-xs text-slate-500">{ad}</dt><dd className={`text-base font-bold mt-0.5 ${renk || 'text-slate-900'}`}>{deger}</dd></div>
                             ))}
                         </dl>
                         {o.upperDeviationRate == null && sapmaBelli(o) && (
-                            <p className="text-xs text-gray-500">{yontem?.istatistiksel ? 'Yalnızca aykırı kayıtlar seçildiği ya da verisi eksik kayıt bulunduğu için evrene ilişkin oran hesaplanmadı.' : 'Bu yöntemin sonucu evrene genellenemez.'}</p>
+                            <p className="text-xs text-slate-500">{yontem?.istatistiksel ? 'Yalnızca aykırı kayıtlar seçildiği ya da verisi eksik kayıt bulunduğu için evrene ilişkin oran hesaplanmadı.' : 'Bu yöntemin sonucu evrene genellenemez.'}</p>
                         )}
 
                         {acik ? (
@@ -181,13 +181,13 @@ export default function SampleDetailModal({ id, onClose, onChanged, duzenleyebil
                                 <FormTextarea label="Değerlendirme" value={form.degerlendirme} maxLength={4000} onChange={e => setForm({ ...form, degerlendirme: e.target.value })} placeholder="Sapmaların nedeni ve kanaatinizin gerekçesi" />
                                 <div className="flex justify-end"><Button variant="primary" onClick={sonucKaydet} isLoading={islem === 'kaydet'}>Sonucu Kaydet</Button></div>
                             </div>
-                        ) : o.testResult && <p className="text-sm text-gray-700 whitespace-pre-line">{o.testResult}</p>}
+                        ) : o.testResult && <p className="text-sm text-slate-700 whitespace-pre-line">{o.testResult}</p>}
 
                         {sapmaBelli(o) && Number(o.deviationsFound) > 0 && (o.findingId ? (
                             <Button variant="secondary" leftIcon={<Eye size={16} />} onClick={() => router.push(`/audit/findings/${o.findingId}`)}>Oluşturulan Bulguyu Aç</Button>
                         ) : acik && (
-                            <div className="flex flex-wrap items-center justify-between gap-3 border border-rose-200 bg-rose-50 rounded-lg p-3">
-                                <p className="text-sm font-semibold text-rose-800">{adet(o.deviationsFound)} sapma var. Taslak bulgu oluşturabilirsiniz.</p>
+                            <div className="flex flex-wrap items-center justify-between gap-3 border border-red-200 bg-red-50 rounded-lg p-3">
+                                <p className="text-sm font-semibold text-red-800">{adet(o.deviationsFound)} sapma var. Taslak bulgu oluşturabilirsiniz.</p>
                                 <Button variant="danger" size="sm" leftIcon={<AlertCircle size={14} />} onClick={bulguOlustur} isLoading={islem === 'bulgu'}>Bulgu Oluştur</Button>
                             </div>
                         ))}

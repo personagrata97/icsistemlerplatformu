@@ -105,7 +105,7 @@ export default function VeriYuklemePenceresi({ tur = 'SOZLESME', onClose, onYukl
                                         data={set.sutunlar} rowKey="ad"
                                         columns={[
                                             { key: 'ad', header: 'Sütun', sortable: false, width: '260px', align: 'left', render: s => <span className="text-sm font-medium text-slate-800">{s.ad}</span> },
-                                            { key: 'zorunlu', header: 'Zorunlu', sortable: false, width: '110px', align: 'center', render: s => (s.zorunlu ? <Badge size="sm" variant="primary">Zorunlu</Badge> : <span className="text-slate-400">-</span>) },
+                                            { key: 'zorunlu', header: 'Zorunlu', sortable: false, width: '110px', align: 'center', render: s => (s.zorunlu ? <Badge size="sm" variant="info">Zorunlu</Badge> : <span className="text-slate-400">-</span>) },
                                             { key: 'aciklama', header: 'Açıklama', sortable: false, grow: true, align: 'left', render: s => <span className="whitespace-normal text-sm text-slate-600">{s.aciklama}</span> },
                                         ]}
                                     />

@@ -77,15 +77,15 @@ export default function EmptyState({
     const variantStyles = {
         default: {
             container: 'py-12',
-            icon: 'text-gray-300',
-            title: 'text-gray-700',
-            description: 'text-gray-500'
+            icon: 'text-slate-300',
+            title: 'text-slate-700',
+            description: 'text-slate-500'
         },
         search: {
             container: 'py-8',
             icon: 'text-blue-200',
-            title: 'text-gray-600',
-            description: 'text-gray-400'
+            title: 'text-slate-600',
+            description: 'text-slate-400'
         },
         error: {
             container: 'py-12',
@@ -95,9 +95,9 @@ export default function EmptyState({
         },
         minimal: {
             container: 'py-6',
-            icon: 'text-gray-200',
-            title: 'text-gray-500 text-sm',
-            description: 'text-gray-400 text-xs'
+            icon: 'text-slate-200',
+            title: 'text-slate-500 text-sm',
+            description: 'text-slate-400 text-xs'
         }
     }[variant];
 

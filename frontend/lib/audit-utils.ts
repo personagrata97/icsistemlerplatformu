@@ -37,104 +37,6 @@ export const filterByYear = (items: any[], dateFieldPriorities: string[], select
     });
 };
 
-// Eski Durum Renkleri - HEX formatı (stil nitelikleri için)
-export const getStatusColor = (status: string): string => {
-    switch (status) {
-        case 'Devam Ediyor': return '#3b82f6';
-        case 'Planlandı': return '#8b5cf6';
-        case 'Taslak': return '#94a3b8';
-        case 'İptal Edildi': return '#ef4444';
-        case 'Gözden Geçirme': return '#8b5cf6';
-        case 'Müdür Onayında': return '#f59e0b';
-        case 'Açık': return '#ef4444';
-        case 'Kapalı': return '#10b981';
-        case 'Onaylandı': return '#10b981';
-        case 'Risk Kabul Edildi': return '#8b5cf6';
-        case 'Onayda': return '#f59e0b';
-        case 'Reddedildi': return '#ef4444';
-        case 'Yeni': return '#3b82f6';
-        case 'İnceleniyor': return '#f59e0b';
-        case 'Etkin': return '#10b981';
-        case 'Gelişime Açık': return '#f59e0b';
-        case 'Yetersiz': return '#ef4444';
-
-        // Bulgu Özel Durumları
-        case 'Gözden Geçirme Bekliyor': return '#a855f7'; // Purple-500 (Supervisor Review)
-        case 'Onay Bekliyor': return '#f59e0b'; // Amber
-        case 'Kapalı (Mutabık Değil)': return '#ea580c'; // Dark Orange
-        case 'Tebliğ Edildi': return '#8b5cf6'; // Violet (Matching StatusBadge)
-        case 'Birim Yanıtladı': return '#06b6d4'; // Cyan
-        case 'Takip Ediliyor': return '#3b82f6'; // Blue (Monitoring)
-        case 'Doğrulama Bekliyor': return '#f97316'; // Orange
-        case 'Revizyon Gerekli': return '#f59e0b'; // Amber
-        case 'Risk Kabul Edildi': return '#f97316'; // Orange
-        case 'Cevaplandı': return '#06b6d4'; // Cyan
-        case 'Mutabık Değil': return '#f97316'; // Orange
-        case 'Düzeltme İstendi': return '#f59e0b'; // Amber
-        case 'Tekrar Tebliğ Onayda': return '#d946ef'; // Pink/Fuchsia
-        case 'İptal': return '#ef4444'; // Red
-        case 'Denetim Esnasında Giderildi': return '#14b8a6'; // Teal
-
-        default: return '#64748b'; // Gray-500
-    }
-};
-
-// Unified Status Badge Classes - SINGLE SOURCE OF TRUTH for Tailwind classes
-export const getStatusBadgeClass = (status: string): string => {
-    switch (status) {
-        // Taslak / Başlangıç Durumları
-        case 'Taslak': return 'bg-gray-100 text-gray-600';
-        case 'Açık': return 'bg-red-100 text-red-600';
-
-        // Onay Akışı
-        case 'Gözden Geçirme Bekliyor': return 'bg-purple-100 text-purple-700 border-purple-200';
-        case 'Onay Bekliyor': return 'bg-amber-100 text-amber-700';
-        case 'Gözden Geçirme': return 'bg-purple-100 text-purple-700';
-        case 'Onaylandı': return 'bg-green-100 text-green-700';
-        case 'Reddedildi': return 'bg-red-100 text-red-600';
-        case 'Düzeltme İstendi': return 'bg-red-100 text-red-600';
-
-        // Tebliğ Durumları
-        case 'Tebliğ Edildi': return 'bg-violet-100 text-violet-800 border-violet-200';
-        case 'Birim Yanıtladı': return 'bg-cyan-100 text-cyan-800 border-cyan-200';
-        case 'Cevaplandı': return 'bg-cyan-100 text-cyan-800 border-cyan-200';
-
-        // İzleme Durumu (UDS Uyumlu)
-        case 'Takip Ediliyor': return 'bg-blue-100 text-blue-800 border-blue-200';
-
-        // Doğrulama Durumları
-        case 'Doğrulama Bekliyor': return 'bg-orange-100 text-orange-800 border-orange-200';
-        case 'Revizyon Gerekli': return 'bg-amber-100 text-amber-800 border-amber-200';
-
-        // Kapalı Durumlar
-        case 'Tamamlandı': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-        case 'Kapalı': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-        case 'Kapalı (Mutabık Değil)': return 'bg-emerald-50 text-emerald-700 border-emerald-100';
-
-        // Risk / İstisna Durumları
-        case 'Risk Kabul Edildi': return 'bg-orange-100 text-orange-800 border-orange-200';
-        case 'Mutabık Değil': return 'bg-orange-100 text-orange-800 border-orange-200';
-
-        // Denetim Esnasında Giderilen Bulgular
-        case 'Denetim Esnasında Giderildi': return 'bg-teal-100 text-teal-800 border-teal-200';
-
-        // Denetim Durumları
-        case 'Devam Ediyor': return 'bg-blue-100 text-blue-800 border-blue-200';
-        case 'Planlandı': return 'bg-indigo-100 text-indigo-800 border-indigo-200';
-
-        // İptal Durumları
-        case 'İptal': return 'bg-red-100 text-red-800 border-red-200';
-        case 'İptal Edildi': return 'bg-red-100 text-red-800 border-red-200';
-
-        // Diğer
-        case 'Yeni': return 'bg-blue-100 text-blue-800 border-blue-200';
-        case 'İnceleniyor': return 'bg-amber-100 text-amber-800 border-amber-200';
-        case 'Tekrar Tebliğ Onayda': return 'bg-fuchsia-100 text-fuchsia-700';
-
-        default: return 'bg-gray-100 text-gray-600';
-    }
-};
-
 // Risk Renkleri - Merkezi frontend/lib/risk-colors.ts Tek Kaynağına Delege Edilir
 // (Düşük=Sarı, Orta=Turuncu, Yüksek=Kırmızı, Kritik=Bordo)
 export const getRiskColor = getRiskColorHex;
@@ -161,9 +63,9 @@ export const renderSmartText = (text: string): React.ReactNode[] | null => {
     const parts = text.split(/([\w.-]+@[\w.-]+\.\w+)|(".*?")|([A-Z]{2,4}-\d{4}-\d{3,4})|(Alıcı:|Sorumlu:|Gerekçe:|Açıklama:)/g);
     return parts.map((part, i) => {
         if (!part) return null;
-        if (/^[\w.-]+@[\w.-]+\.\w+$/.test(part)) return React.createElement('a', { key: i, href: `mailto:${part}`, className: "font-bold text-indigo-600 hover:text-indigo-800 hover:underline" }, part);
+        if (/^[\w.-]+@[\w.-]+\.\w+$/.test(part)) return React.createElement('a', { key: i, href: `mailto:${part}`, className: "font-bold text-blue-600 hover:text-blue-800 hover:underline" }, part);
         if (/^".*"$/.test(part)) return React.createElement('span', { key: i, className: "font-bold text-slate-900 bg-slate-100/50 px-1 rounded mx-0.5" }, part);
-        if (/^[A-Z]{2,4}-\d{4}-\d{3,4}$/.test(part)) return React.createElement('span', { key: i, className: "inline-flex items-center px-1.5 py-0.5 bg-slate-200/70 text-slate-700 text-[11px] font-bold rounded font-mono mx-0.5 border border-slate-300/50" }, part);
+        if (/^[A-Z]{2,4}-\d{4}-\d{3,4}$/.test(part)) return React.createElement('span', { key: i, className: "inline-flex items-center px-1.5 py-0.5 bg-slate-200/70 text-slate-700 text-2xs font-bold rounded font-mono mx-0.5 border border-slate-300/50" }, part);
         if (/^(Alıcı:|Sorumlu:|Gerekçe:|Açıklama:)$/.test(part)) return React.createElement('span', { key: i, className: "font-extrabold text-slate-800" }, part);
         return React.createElement('span', { key: i }, part);
     });

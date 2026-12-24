@@ -78,7 +78,7 @@ export default function ResumeReasonModal({
                         <Shield size={24} />
                     </div>
                     <div>
-                        <p className="text-gray-500 text-sm">
+                        <p className="text-slate-500 text-sm">
                             Özgeçmişi hangi amaçla aldığınızı yazın; işlem kaydına eklenir.
                         </p>
                     </div>

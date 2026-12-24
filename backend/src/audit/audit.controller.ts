@@ -56,22 +56,6 @@ export class AuditController {
         return this.auditService.getExecutiveStats(req.user, year);
     }
 
-    // IIA 2024 STANDARD 9.5 — SALT-OKUNUR BİRLEŞİK GÜVENCE (2. HAT SİNYALLERİ)
-    @Get('combined-assurance/signals')
-    @RequirePermissions('AUDIT:VIEW')
-    async getCombinedAssuranceSignals(@Request() req: any) {
-        return this.auditService.getCombinedAssuranceSignals(req.user);
-    }
-
-    @Post('combined-assurance/import-to-audit')
-    @RequirePermissions('AUDIT:CREATE')
-    async importCombinedSignalToAudit(
-        @Body() body: { sourceType: 'CONTROL_DEFICIENCY' | 'RISK_ALERT' | 'SANCTION_MATCH' | 'MASAK_STR'; sourceId: string; targetAuditId: string },
-        @Request() req: any,
-    ) {
-        return this.auditService.importCombinedSignalToAudit(body, req.user);
-    }
-
     @Post('reports/generate')
     @RequirePermissions('AUDIT:EXPORT')
     async generateReport(@Body() data: { type: string, period: string, templateId?: string, includeWatermark?: boolean }, @Request() req: any) {

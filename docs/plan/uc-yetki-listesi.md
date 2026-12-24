@@ -66,7 +66,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/audits/:id/history | AUDIT:VIEW |  |
 | GET /audit/audits/:id/workflow | AUDIT:VIEW |  |
 | GET /audit/audits/:id/workpapers/:filename | AUDIT:VIEW |  |
-| GET /audit/combined-assurance/signals | AUDIT:VIEW |  |
 | GET /audit/company-documents | DOCUMENT:VIEW |  |
 | GET /audit/company-documents/:id | DOCUMENT:VIEW |  |
 | GET /audit/company-documents/:id/download | DOCUMENT:VIEW |  |
@@ -84,6 +83,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /audit/evidence/chain/:bulguId | AUDIT:VIEW |  |
 | GET /audit/executive/stats | AUDIT:VIEW |  |
 | GET /audit/extension-requests | AUDIT:VIEW |  |
+| GET /audit/finding-candidates | AUDIT:CREATE |  |
 | GET /audit/findings | AUDIT:VIEW |  |
 | GET /audit/findings/:findingId/conciliation-messages | AUDIT:VIEW |  |
 | GET /audit/findings/:id | AUDIT:VIEW |  |
@@ -251,7 +251,6 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/audits/:id/extension | AUDIT:EDIT |  |
 | POST /audit/audits/:id/workflow | AUDIT:VIEW |  |
 | POST /audit/audits/:id/workpapers | AUDIT:EDIT |  |
-| POST /audit/combined-assurance/import-to-audit | AUDIT:CREATE |  |
 | POST /audit/company-documents | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/:id/upload-version | DOCUMENT:MANAGE |  |
 | POST /audit/company-documents/:id/version | DOCUMENT:MANAGE |  |
@@ -269,6 +268,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /audit/ethics/query/evidence | Herkese açık |  |
 | POST /audit/ethics/query/message | Herkese açık |  |
 | POST /audit/extension-requests | AUDIT:EDIT |  |
+| POST /audit/finding-candidates/dismiss | AUDIT:CREATE |  |
+| POST /audit/finding-candidates/finding | AUDIT:CREATE |  |
 | POST /audit/findings | AUDIT:CREATE |  |
 | POST /audit/findings/:findingId/conciliation-messages | AUDIT:EDIT |  |
 | POST /audit/findings/:id/accept-risk | AUDIT:FINDING_APPROVE |  |

@@ -23,8 +23,8 @@ export default function ThemeToggle({ variant = 'default', className = '' }: The
 
     const variantStyles =
         variant === 'dark-bar'
-            ? 'text-gray-300 hover:text-white hover:bg-parlak/10 border border-transparent hover:border-white/15'
-            : 'text-gray-400 hover:text-primary hover:bg-primary/5 border border-transparent';
+            ? 'text-slate-300 hover:text-white hover:bg-parlak/10 border border-transparent hover:border-white/15'
+            : 'text-slate-400 hover:text-primary hover:bg-primary/5 border border-transparent';
 
     return (
         <Tooltip content={label} position="bottom">

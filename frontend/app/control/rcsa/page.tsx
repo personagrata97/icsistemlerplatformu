@@ -1,5 +1,6 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
+import { getRiskDotColor, getRiskSoftBadgeClass, type RiskLevel } from '@/lib/risk-colors';
 import PageHeader from '@/components/ui/PageHeader';
 import DataFilterPanel from '@/components/ui/DataFilterPanel';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -169,12 +170,7 @@ function ControlRCSAPageContent() {
         ? Math.round(normalizedRows.reduce((acc, row) => acc + row.score, 0) / normalizedRows.length)
         : 0;
 
-    const heatCellClass = (score: number) => {
-        if (score >= 20) return 'bg-rose-900 text-white border-rose-950';
-        if (score >= 15) return 'bg-red-100 text-red-900 border-red-300';
-        if (score >= 10) return 'bg-orange-100 text-orange-900 border-orange-300';
-        return 'bg-amber-50 text-amber-900 border-amber-200';
-    };
+    const seviye = (puan: number): RiskLevel => (puan >= 20 ? 'Kritik' : puan >= 15 ? 'Yüksek' : puan >= 10 ? 'Orta' : 'Düşük');
 
     const renderHeatmap = (title: string, subtitle: string, cells: any[]) => (
         <SectionCard title={title} subtitle={subtitle} icon={<Grid3X3 size={18} className="text-primary" />}>
@@ -184,20 +180,19 @@ function ControlRCSAPageContent() {
                         <div
                             key={`${cell.likelihood}-${cell.impact}`}
                             title={cell.controlCodes?.length > 0 ? cell.controlCodes.join(', ') : `Olasılık ${cell.likelihood} × Etki ${cell.impact}`}
-                            className={`p-2.5 rounded-lg border text-center transition-all ${heatCellClass(cell.score)}`}
+                            className={`p-2.5 rounded-lg border text-center transition-all ${getRiskSoftBadgeClass(seviye(cell.score))}`}
                         >
-                            <div className="text-[10px] opacity-80 tabular-nums">
+                            <div className="text-2xs opacity-80 tabular-nums">
                                 O{cell.likelihood}×E{cell.impact} ({cell.score})
                             </div>
                             <div className="text-base font-bold tabular-nums mt-0.5">{cell.count}</div>
                         </div>
                     ))}
                 </div>
-                <div className="flex flex-wrap gap-3 pt-2 text-[11px] text-slate-600">
-                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-amber-100 border border-amber-300 inline-block" /> Düşük (1–9)</span>
-                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-orange-100 border border-orange-300 inline-block" /> Orta (10–14)</span>
-                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-red-100 border border-red-300 inline-block" /> Yüksek (15–19)</span>
-                    <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-900 border border-rose-950 inline-block" /> Kritik (20–25)</span>
+                <div className="flex flex-wrap gap-3 pt-2 text-2xs text-slate-600">
+                    {([['Düşük', '1–9'], ['Orta', '10–14'], ['Yüksek', '15–19'], ['Kritik', '20–25']] as const).map(([ad, aralik]) => (
+                        <span key={ad} className="flex items-center gap-1"><span className={`w-3 h-3 rounded ${getRiskDotColor(ad)}`} /> {ad} ({aralik})</span>
+                    ))}
                 </div>
             </div>
         </SectionCard>
@@ -228,7 +223,6 @@ function ControlRCSAPageContent() {
                     title="Toplam RCSA Kaydı"
                     value={normalizedRows.length}
                     icon={FileCheck}
-                    color="blue"
                     active={statusFilter.length === 0}
                     onClick={() => setStatusFilter([])}
                 />
@@ -236,16 +230,15 @@ function ControlRCSAPageContent() {
                     title="Doğrulama Oranı"
                     value={`%${completionPct}`}
                     icon={CheckCircle2}
-                    color="emerald"
                     active={statusFilter.length === 1 && statusFilter[0] === 'Onaylandı'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Onaylandı' ? [] : ['Onaylandı'])}
                 />
-                <StatCard title="Ortalama Etkinlik Skoru" value={`%${avgScore}`} icon={ShieldCheck} color="purple" />
+                <StatCard title="Ortalama Etkinlik Skoru" value={`%${avgScore}`} icon={ShieldCheck} />
                 <StatCard
                     title="Doğrulama Bekleyen"
                     value={pendingCount}
                     icon={Clock}
-                    color="amber"
+                    tone="warning"
                     active={statusFilter.length === 1 && statusFilter[0] === 'Doğrulama Bekliyor'}
                     onClick={() => setStatusFilter(statusFilter.length === 1 && statusFilter[0] === 'Doğrulama Bekliyor' ? [] : ['Doğrulama Bekliyor'])}
                 />
@@ -321,7 +314,7 @@ function ControlRCSAPageContent() {
                                 key={c.component}
                                 title={c.component}
                                 value={`%${c.effectivenessRate}`}
-                                color={c.effectivenessRate >= 80 ? 'emerald' : c.effectivenessRate >= 50 ? 'amber' : 'red'}
+                                tone={c.effectivenessRate >= 80 ? 'success' : c.effectivenessRate >= 50 ? 'warning' : 'danger'}
                                 subtext={`${c.effectiveCount} / ${c.controlCount} kontrol etkin`}
                                 icon={ShieldCheck}
                             />
@@ -350,27 +343,24 @@ function ControlRCSAPageContent() {
                             title="Tasarım Etkinliği Testi (ToD)"
                             value={cosoData?.todToeSummary?.todCount ?? 0}
                             icon={FileCheck}
-                            color="blue"
                             subtext={`Etkin: ${cosoData?.todToeSummary?.todEffective ?? 0}`}
                         />
                         <StatCard
                             title="İşleyiş Etkinliği Testi (ToE)"
                             value={cosoData?.todToeSummary?.toeCount ?? 0}
                             icon={ShieldCheck}
-                            color="emerald"
                             subtext={`Etkin: ${cosoData?.todToeSummary?.toeEffective ?? 0}`}
                         />
                         <StatCard
                             title="KCI Eşiği Aşan Kontrol"
                             value={cosoData?.kciAlerts?.length ?? 0}
                             icon={Activity}
-                            color={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'red' : 'emerald'}
+                            tone={(cosoData?.kciAlerts?.length ?? 0) > 0 ? 'danger' : 'success'}
                         />
                         <StatCard
                             title="COSO 2013 İlkeleri"
                             value={cosoData?.cosoPrinciples?.length ?? 17}
                             icon={Grid3X3}
-                            color="purple"
                             subtext="5 Bileşen / 17 İlke kapsamı"
                         />
                     </div>

@@ -20,7 +20,7 @@ export default function ActionLink({
     const baseClasses = "group inline-flex items-center font-semibold transition-all duration-200 text-sm";
     const variantClasses = {
         primary: "text-primary hover:text-primary-hover",
-        secondary: "text-gray-600 hover:text-gray-900"
+        secondary: "text-slate-600 hover:text-slate-900"
     };
 
     const content = (

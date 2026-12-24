@@ -84,7 +84,7 @@ export default function PlanaDenetimEkle({ plan, onClose, onEklendi }: { plan: P
                                         <div className="text-left min-w-0">
                                             <div className="cell-title">{b.name}</div>
                                             <div className="flex flex-wrap gap-1 mt-1">
-                                                {b.planda && <Badge size="sm" variant="primary">Planda</Badge>}
+                                                {b.planda && <Badge size="sm" variant="info">Planda</Badge>}
                                                 {b.nedenler.map(n => <Badge key={n} size="sm" variant="warning">{n}</Badge>)}
                                             </div>
                                         </div>

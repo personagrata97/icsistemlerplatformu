@@ -38,7 +38,7 @@ export default function LoadingSpinner({
                 aria-label="Yükleniyor"
             />
             {text && (
-                <p className="text-sm text-gray-500 font-semibold tracking-tight animate-pulse">{text}</p>
+                <p className="text-sm text-slate-500 font-semibold tracking-tight animate-pulse">{text}</p>
             )}
         </div>
     );

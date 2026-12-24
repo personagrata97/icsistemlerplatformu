@@ -316,7 +316,7 @@ function TrashPageContent() {
                 <StatCard
                     title="Silinen Denetim"
                     value={deletedItems.audits.length}
-                    tone="info"
+                    tone="neutral"
                     icon={<FileText size={20} />}
                     infoTooltip="Kullanıcılar tarafından sistemden silinmiş ve kalıcı olarak silinmeyi/geri yüklenmeyi bekleyen denetim görevleridir."
                     active={selectedRecordTypes.includes('audits')}
@@ -325,7 +325,7 @@ function TrashPageContent() {
                 <StatCard
                     title="Silinen Bulgu"
                     value={deletedItems.findings.length}
-                    tone="critical"
+                    tone="neutral"
                     icon={<AlertTriangle size={20} />}
                     infoTooltip="Denetimler sırasında eklenmiş ancak sonradan geçersiz kılınarak silinen bulgu kayıtlarıdır."
                     active={selectedRecordTypes.includes('findings')}
@@ -334,7 +334,7 @@ function TrashPageContent() {
                 <StatCard
                     title="Silinen Etik"
                     value={deletedItems.ethics.length}
-                    tone="warning"
+                    tone="neutral"
                     icon={<AlertCircle size={20} />}
                     infoTooltip="Etik bildirim sisteminden silinen ancak kalıcı olarak yok edilmeyi bekleyen ihbar dosyalarıdır."
                     active={selectedRecordTypes.includes('ethics')}
@@ -343,7 +343,7 @@ function TrashPageContent() {
                 <StatCard
                     title="Silinen Plan"
                     value={deletedItems.plans.length}
-                    tone="planned"
+                    tone="neutral"
                     icon={<Calendar size={20} />}
                     infoTooltip="Denetim evreninden veya yıllık plandan silinmiş, aktif olmayan taslak planların sayısıdır."
                     active={selectedRecordTypes.includes('plans')}
@@ -456,7 +456,7 @@ function TrashPageContent() {
                                     </div>
                                 )}
                                 <Tooltip content={item.title}>
-                                    <span className="font-medium text-gray-900 group-hover:text-red-700 transition-colors truncate max-w-[400px]">
+                                    <span className="font-medium text-slate-900 group-hover:text-red-700 transition-colors truncate max-w-[400px]">
                                         {item.title}
                                     </span>
                                 </Tooltip>
@@ -556,44 +556,44 @@ function TrashPageContent() {
                 {selectedItem && (
                     <div className="space-y-6">
                         <section>
-                            <h4 className="text-sm font-semibold text-gray-900 mb-2">Açıklama / İçerik</h4>
-                            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 min-h-[100px]">
+                            <h4 className="text-sm font-semibold text-slate-900 mb-2">Açıklama / İçerik</h4>
+                            <div className="bg-slate-50 p-4 rounded-lg border border-slate-100 min-h-[100px]">
                                 <StructuredText text={selectedItem.description} emptyText="Açıklama yok." />
                             </div>
                         </section>
                         <div className="grid grid-cols-2 gap-6">
                             <section>
-                                <h4 className="text-sm font-semibold text-gray-900 mb-3">Kayıt Bilgileri</h4>
+                                <h4 className="text-sm font-semibold text-slate-900 mb-3">Kayıt Bilgileri</h4>
                                 <ul className="space-y-3">
-                                    <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Tür:</span><span className="font-semibold text-gray-900">{selectedItem.typeLabel || selectedItem.sourceType}</span></li>
-                                    <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Kod:</span><span className="font-semibold text-gray-900">{selectedItem.code || selectedItem.auditCode || '-'}</span></li>
-                                    <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Durum:</span><span className="text-gray-900">{selectedItem.status || '-'}</span></li>
-                                    {selectedItem.riskLevel && <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Risk:</span><span className="font-bold text-gray-900">{selectedItem.riskLevel}</span></li>}
-                                    {selectedItem.risk && !selectedItem.riskLevel && <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Risk:</span><span className="font-bold text-gray-900">{selectedItem.risk}</span></li>}
-                                    {(selectedItem.audit?.title || selectedItem.auditTitle) && <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Denetim:</span><span className="max-w-[200px] truncate text-right text-gray-900" title={selectedItem.audit?.title || selectedItem.auditTitle}>{selectedItem.audit?.title || selectedItem.auditTitle}</span></li>}
-                                    {selectedItem.period && <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Dönem:</span><span className="text-gray-900">{selectedItem.period}</span></li>}
-                                    {selectedItem.category && <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Kategori:</span><span className="text-gray-900">{selectedItem.category}</span></li>}
+                                    <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Tür:</span><span className="font-semibold text-slate-900">{selectedItem.typeLabel || selectedItem.sourceType}</span></li>
+                                    <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Kod:</span><span className="font-semibold text-slate-900">{selectedItem.code || selectedItem.auditCode || '-'}</span></li>
+                                    <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Durum:</span><span className="text-slate-900">{selectedItem.status || '-'}</span></li>
+                                    {selectedItem.riskLevel && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Risk:</span><span className="font-bold text-slate-900">{selectedItem.riskLevel}</span></li>}
+                                    {selectedItem.risk && !selectedItem.riskLevel && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Risk:</span><span className="font-bold text-slate-900">{selectedItem.risk}</span></li>}
+                                    {(selectedItem.audit?.title || selectedItem.auditTitle) && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Denetim:</span><span className="max-w-[200px] truncate text-right text-slate-900" title={selectedItem.audit?.title || selectedItem.auditTitle}>{selectedItem.audit?.title || selectedItem.auditTitle}</span></li>}
+                                    {selectedItem.period && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Dönem:</span><span className="text-slate-900">{selectedItem.period}</span></li>}
+                                    {selectedItem.category && <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Kategori:</span><span className="text-slate-900">{selectedItem.category}</span></li>}
                                 </ul>
                             </section>
                             <section>
-                                <h4 className="text-sm font-semibold text-gray-900 mb-3">Silme Bilgileri</h4>
+                                <h4 className="text-sm font-semibold text-slate-900 mb-3">Silme Bilgileri</h4>
                                 <ul className="space-y-3">
-                                    <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Silindiği Tarih:</span><span className="font-semibold text-gray-900">{formatDateTime(selectedItem.deletedAt)}</span></li>
-                                    <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Silen Kişi:</span><span className="font-semibold text-gray-900">{selectedItem.deletedBy?.name || 'Sistem'}</span></li>
-                                    <li className="flex justify-between text-sm items-center"><span className="text-gray-600 font-medium">Silen Rol:</span><span className="text-sm text-gray-700">{selectedItem.deletedBy?.roles?.map((r: any) => typeof r === 'string' ? r : (r.name || r.code)).join(', ') || '-'}</span></li>
+                                    <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Silindiği Tarih:</span><span className="font-semibold text-slate-900">{formatDateTime(selectedItem.deletedAt)}</span></li>
+                                    <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Silen Kişi:</span><span className="font-semibold text-slate-900">{selectedItem.deletedBy?.name || 'Sistem'}</span></li>
+                                    <li className="flex justify-between text-sm items-center"><span className="text-slate-600 font-medium">Silen Rol:</span><span className="text-sm text-slate-700">{selectedItem.deletedBy?.roles?.map((r: any) => typeof r === 'string' ? r : (r.name || r.code)).join(', ') || '-'}</span></li>
                                 </ul>
                             </section>
                         </div>
 
                         {/* Detailed Content Mapping */}
                         {(selectedItem.impact || selectedItem.recommendation || selectedItem.criteria || selectedItem.scope || selectedItem.objective || selectedItem.condition || selectedItem.cause) && (
-                            <section className="space-y-4 pt-4 border-t border-gray-100">
-                                <h4 className="text-sm font-semibold text-gray-900 mb-2">Detaylı Bilgiler</h4>
+                            <section className="space-y-4 pt-4 border-t border-slate-100">
+                                <h4 className="text-sm font-semibold text-slate-900 mb-2">Detaylı Bilgiler</h4>
                                 <div className="grid grid-cols-1 gap-4">
                                     {selectedItem.condition && (
                                         <div>
-                                            <label className="text-xs font-semibold text-gray-700 flex items-center gap-1 mb-1"><AlertCircle size={16} className="text-primary" /> Durum / Tespit</label>
-                                            <div className="p-3 bg-white rounded-lg border border-gray-200 shadow-sm"><StructuredText text={selectedItem.condition} /></div>
+                                            <label className="text-xs font-semibold text-slate-700 flex items-center gap-1 mb-1"><AlertCircle size={16} className="text-primary" /> Durum / Tespit</label>
+                                            <div className="p-3 bg-white rounded-lg border border-slate-200 shadow-sm"><StructuredText text={selectedItem.condition} /></div>
                                         </div>
                                     )}
                                     {selectedItem.impact && (
@@ -604,14 +604,14 @@ function TrashPageContent() {
                                     )}
                                     {selectedItem.cause && (
                                         <div>
-                                            <label className="text-xs font-semibold text-orange-600 flex items-center gap-1 mb-1"><AlertCircle size={16} /> Neden</label>
-                                            <div className="p-3 bg-orange-50 rounded-lg border border-orange-100 shadow-sm"><StructuredText text={selectedItem.cause} /></div>
+                                            <label className="text-xs font-semibold text-amber-600 flex items-center gap-1 mb-1"><AlertCircle size={16} /> Neden</label>
+                                            <div className="p-3 bg-amber-50 rounded-lg border border-amber-100 shadow-sm"><StructuredText text={selectedItem.cause} /></div>
                                         </div>
                                     )}
                                     {selectedItem.recommendation && (
                                         <div>
-                                            <label className="text-xs font-semibold text-green-700 flex items-center gap-1 mb-1"><RefreshCw size={16} /> Öneri</label>
-                                            <div className="p-3 bg-green-50 rounded-lg border border-green-100 shadow-sm"><StructuredText text={selectedItem.recommendation} /></div>
+                                            <label className="text-xs font-semibold text-emerald-700 flex items-center gap-1 mb-1"><RefreshCw size={16} /> Öneri</label>
+                                            <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-100 shadow-sm"><StructuredText text={selectedItem.recommendation} /></div>
                                         </div>
                                     )}
                                     {selectedItem.criteria && (
@@ -622,14 +622,14 @@ function TrashPageContent() {
                                     )}
                                     {selectedItem.objective && (
                                         <div>
-                                            <label className="text-xs font-semibold text-gray-700 flex items-center gap-1 mb-1">Denetim Amacı</label>
-                                            <div className="p-3 bg-white rounded-lg border border-gray-200 shadow-sm"><StructuredText text={selectedItem.objective} /></div>
+                                            <label className="text-xs font-semibold text-slate-700 flex items-center gap-1 mb-1">Denetim Amacı</label>
+                                            <div className="p-3 bg-white rounded-lg border border-slate-200 shadow-sm"><StructuredText text={selectedItem.objective} /></div>
                                         </div>
                                     )}
                                     {selectedItem.scope && (
                                         <div>
-                                            <label className="text-xs font-semibold text-gray-700 flex items-center gap-1 mb-1">Denetim Kapsamı</label>
-                                            <div className="p-3 bg-white rounded-lg border border-gray-200 shadow-sm"><StructuredText text={selectedItem.scope} /></div>
+                                            <label className="text-xs font-semibold text-slate-700 flex items-center gap-1 mb-1">Denetim Kapsamı</label>
+                                            <div className="p-3 bg-white rounded-lg border border-slate-200 shadow-sm"><StructuredText text={selectedItem.scope} /></div>
                                         </div>
                                     )}
                                 </div>
@@ -637,14 +637,14 @@ function TrashPageContent() {
                         )}
 
                         {/* Raw Data Toggle */}
-                        <section className="pt-4 border-t border-gray-100">
+                        <section className="pt-4 border-t border-slate-100">
                             <details className="group">
-                                <summary className="text-[10px] font-bold text-gray-400 cursor-pointer hover:text-gray-600 transition-colors list-none flex items-center gap-2">
+                                <summary className="text-2xs font-bold text-slate-400 cursor-pointer hover:text-slate-600 transition-colors list-none flex items-center gap-2">
                                     <ChevronDown size={14} className="group-open:rotate-180 transition-transform" />
                                     Tüm Ham Veri (Sistem Kaydı)
                                 </summary>
                                 <div className="mt-3">
-                                    <pre className="text-[10px] p-4 bg-slate-50 text-slate-700 rounded-xl overflow-x-auto max-h-[300px] shadow-inner thin-scrollbar border border-slate-200">
+                                    <pre className="text-2xs p-4 bg-slate-50 text-slate-700 rounded-xl overflow-x-auto max-h-[300px] shadow-inner thin-scrollbar border border-slate-200">
                                         {JSON.stringify(selectedItem, null, 2)}
                                     </pre>
                                 </div>

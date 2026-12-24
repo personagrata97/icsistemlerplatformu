@@ -1,5 +1,4 @@
 import React from 'react';
-import { Calendar } from 'lucide-react';
 
 export type DateFormatOption = 'date' | 'datetime' | 'relative' | Intl.DateTimeFormatOptions;
 
@@ -7,9 +6,7 @@ export interface DateDisplayProps {
     date?: string | Date | number | null;
     value?: string | Date | number | null;
     endDate?: string | Date | number | null;
-    showIcon?: boolean;
     className?: string;
-    iconSize?: number;
     format?: DateFormatOption;
 }
 
@@ -17,9 +14,7 @@ export const DateDisplay: React.FC<DateDisplayProps> = ({
     date,
     value,
     endDate,
-    showIcon = false,
     className = '',
-    iconSize = 14,
     format = 'date',
 }) => {
     const rawDate = date !== undefined ? date : value;
@@ -69,16 +64,7 @@ export const DateDisplay: React.FC<DateDisplayProps> = ({
     const endDateStr = endDate ? formatDateValue(endDate) : null;
     const finalStr = endDateStr && endDateStr !== '-' ? `${dateStr} - ${endDateStr}` : dateStr;
 
-    if (!showIcon) {
-        return <span className={`whitespace-nowrap font-medium tabular-nums ${className}`}>{finalStr}</span>;
-    }
-
-    return (
-        <div className={`inline-flex items-center gap-1.5 text-slate-600 ${className}`}>
-            <Calendar size={iconSize} className="text-slate-400 shrink-0" />
-            <span className="whitespace-nowrap font-medium tabular-nums">{finalStr}</span>
-        </div>
-    );
+    return <span className={`whitespace-nowrap tabular-nums ${className}`}>{finalStr}</span>;
 };
 
 export default DateDisplay;

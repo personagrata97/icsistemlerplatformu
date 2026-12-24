@@ -120,7 +120,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
             <div
                 className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl transition-all cursor-pointer bg-white
-                    ${dragActive ? 'border-primary bg-blue-50/50 scale-[1.01]' : 'border-gray-200 hover:border-primary hover:bg-gray-50'}
+                    ${dragActive ? 'border-primary bg-blue-50/50 scale-[1.01]' : 'border-slate-200 hover:border-primary hover:bg-slate-50'}
                     ${error ? 'border-red-300 bg-red-50' : ''}
                 `}
                 onDragEnter={handleDrag}
@@ -139,15 +139,15 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                 />
 
                 <div className="flex flex-col items-center text-center space-y-3 pointer-events-none">
-                    <div className={`p-3 rounded-full ${dragActive ? 'bg-blue-100 text-primary' : 'bg-gray-100 text-gray-400'}`}>
+                    <div className={`p-3 rounded-full ${dragActive ? 'bg-blue-100 text-primary' : 'bg-slate-100 text-slate-400'}`}>
                         <FileUp size={24} />
                     </div>
                     <div className="space-y-1">
-                        <p className="text-sm font-medium text-gray-700">
+                        <p className="text-sm font-medium text-slate-700">
                             {description}
                         </p>
                         {!description?.toUpperCase().includes('MB') && (
-                            <p className="text-xs text-gray-400">
+                            <p className="text-xs text-slate-400">
                                 (En fazla {maxSizeMB} MB)
                             </p>
                         )}
@@ -165,13 +165,13 @@ export const FileUpload: React.FC<FileUploadProps> = ({
             {!hideList && selectedFiles.length > 0 && (
                 <div className="mt-4 space-y-2">
                     {selectedFiles.map((file, i) => (
-                        <div key={i} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100 group hover:border-gray-200 transition-all">
+                        <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100 group hover:border-slate-200 transition-all">
                             <div className="flex items-center gap-3 overflow-hidden">
-                                <div className="p-2 bg-white rounded-lg border border-gray-100 text-blue-600">
+                                <div className="p-2 bg-white rounded-lg border border-slate-100 text-blue-600">
                                     <File size={16} />
                                 </div>
-                                <span className="text-sm text-gray-700 truncate font-medium">{file.name}</span>
-                                <span className="text-xs text-gray-400 whitespace-nowrap">{dosyaBoyutu(file.size)}</span>
+                                <span className="text-sm text-slate-700 truncate font-medium">{file.name}</span>
+                                <span className="text-xs text-slate-400 whitespace-nowrap">{dosyaBoyutu(file.size)}</span>
                             </div>
                             <button
                                 type="button"
@@ -180,7 +180,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                                     e.stopPropagation();
                                     removeFile(i);
                                 }}
-                                className="p-1 hover:bg-white hover:shadow-sm rounded-md text-gray-400 hover:text-red-500 transition-all"
+                                className="p-1 hover:bg-white hover:shadow-sm rounded-md text-slate-400 hover:text-red-500 transition-all"
                             >
                                 <X size={16} />
                             </button>

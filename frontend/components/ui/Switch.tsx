@@ -29,7 +29,7 @@ export default function Switch({
                     disabled={disabled}
                 />
                 <div
-                    className={`w-11 h-6 transition-colors duration-200 ease-in-out rounded-full shadow-inner ${checked ? activeColor : 'bg-gray-300'}`}
+                    className={`w-11 h-6 transition-colors duration-200 ease-in-out rounded-full shadow-inner ${checked ? activeColor : 'bg-slate-300'}`}
                 >
                     <div
                         className={`absolute top-1 left-1 bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${checked ? 'translate-x-5' : 'translate-x-0'} group-active:scale-95`}
@@ -37,7 +37,7 @@ export default function Switch({
                 </div>
             </div>
             {label && (
-                <span className={`text-sm font-bold tracking-tight transition-colors ${checked ? 'text-gray-900' : 'text-gray-500'}`}>
+                <span className={`text-sm font-bold tracking-tight transition-colors ${checked ? 'text-slate-900' : 'text-slate-500'}`}>
                     {label}
                 </span>
             )}

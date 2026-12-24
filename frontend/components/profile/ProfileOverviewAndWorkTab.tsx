@@ -108,7 +108,7 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                             value={kpi.value}
                             subtext={kpi.unit}
                             icon={Icon}
-                            color={(kpi.color as any) || 'emerald'}
+                            tone={kpi.tone}
                             infoTooltip={kpi.tooltip}
                         />
                     );
@@ -121,10 +121,9 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                     title={labels.queueAssignedLabel}
                     subtitle={`${tasks.length} aktif kayıt`}
                     icon={Briefcase}
-                    color="blue"
                 >
                     {tasks.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                        <div className="flex-1 flex items-center justify-center py-6 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                             <EmptyState
                                 variant="minimal"
                                 icon={Briefcase}
@@ -151,10 +150,9 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                     title={labels.queueRevisionLabel}
                     subtitle={`${queue.revisions.length} revizyon kaydı`}
                     icon={AlertTriangle}
-                    color="rose"
                 >
                     {queue.revisions.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                        <div className="flex-1 flex items-center justify-center py-6 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                             <EmptyState
                                 variant="minimal"
                                 icon={CheckCircle2}
@@ -181,10 +179,9 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                     title={labels.queueApprovalLabel}
                     subtitle={`${queue.approvals.length} onay kaydı`}
                     icon={Clock}
-                    color="amber"
                 >
                     {queue.approvals.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                        <div className="flex-1 flex items-center justify-center py-6 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                             <EmptyState
                                 variant="minimal"
                                 icon={CheckCircle2}
@@ -214,10 +211,9 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                     title="Yaklaşan ve Geciken Terminler"
                     subtitle="Açık kayıtların vade takibi"
                     icon={Clock}
-                    color="amber"
                 >
                     {upcomingDeadlines.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center py-6 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                        <div className="flex-1 flex items-center justify-center py-6 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                             <EmptyState
                                 variant="minimal"
                                 icon={CheckCircle2}
@@ -263,7 +259,6 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                               : 'Tamamlanan eğitim saatleri ve izin bakiyesi'
                     }
                     icon={ShieldAlert}
-                    color="emerald"
                 >
                     <div className="space-y-5">
                         <div>
@@ -293,22 +288,22 @@ export function ProfileOverviewTab({ workspace }: { workspace: ProfileWorkspaceD
                                     }}
                                 />
                             </div>
-                            <p className="text-[11px] text-slate-500 mt-1">
+                            <p className="text-2xs text-slate-500 mt-1">
                                 Planlanan ek eğitimler: {workspace.trainingSummary.cpePlannedHours} saat • Toplam sertifika: {workspace.trainingSummary.certificates.length}
                             </p>
                         </div>
 
                         <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100">
                             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-center">
-                                <div className="text-[11px] text-slate-500">Yıllık Hak</div>
+                                <div className="text-2xs text-slate-500">Yıllık Hak</div>
                                 <div className="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">{workspace.leaveSummary.entitledDays} gün</div>
                             </div>
                             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-center">
-                                <div className="text-[11px] text-slate-500">Kullanılan</div>
+                                <div className="text-2xs text-slate-500">Kullanılan</div>
                                 <div className="text-lg font-bold text-amber-600 mt-0.5 tabular-nums">{workspace.leaveSummary.usedDays} gün</div>
                             </div>
                             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 text-center">
-                                <div className="text-[11px] text-slate-500">Kalan İzin</div>
+                                <div className="text-2xs text-slate-500">Kalan İzin</div>
                                 <div className="text-lg font-bold text-emerald-600 mt-0.5 tabular-nums">{workspace.leaveSummary.remainingDays} gün</div>
                             </div>
                         </div>
@@ -382,7 +377,7 @@ export function ProfileTasksTab({ workspace }: { workspace: ProfileWorkspaceData
                     { key: 'title', header: 'Görev / Başlık', sortable: true, align: 'left', render: (r: any) => (
                         <div>
                             <div className="font-semibold text-slate-800 text-xs">{r.title}</div>
-                            <div className="text-[11px] text-slate-500">{[r.type, r.department].filter(Boolean).join(' • ')}</div>
+                            <div className="text-2xs text-slate-500">{[r.type, r.department].filter(Boolean).join(' • ')}</div>
                         </div>
                     )},
                     { key: 'myRole', header: 'Rolüm', sortable: true, render: (r: any) => <span className="text-xs text-slate-700 font-medium">{r.myRole || '-'}</span> },
@@ -520,7 +515,7 @@ export function ProfileTrackingTab({ workspace }: { workspace: ProfileWorkspaceD
                     { key: 'title', header: 'Başlık / Kapsam', sortable: true, align: 'left', render: (r: any) => (
                         <div>
                             <div className="font-semibold text-slate-800 text-xs">{r.title}</div>
-                            <div className="text-[11px] text-slate-500">{[r.auditTitle, r.department].filter(Boolean).join(' • ')}</div>
+                            <div className="text-2xs text-slate-500">{[r.auditTitle, r.department].filter(Boolean).join(' • ')}</div>
                         </div>
                     )},
                     { key: 'risk', header: 'Risk Düzeyi', sortable: true, render: (r: any) => <StatusBadge value={r.risk || 'Orta'} type="risk" size="sm" /> },

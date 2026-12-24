@@ -316,7 +316,7 @@ function CompanyDocumentManagementPage() {
                         <span className="tabular-nums text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
                             {row.kod}
                         </span>
-                        <span className="font-semibold text-sm text-slate-800 hover:text-teal-700 cursor-pointer" onClick={() => { setSelectedDoc(row); setShowDetailModal(true); }}>
+                        <span className="font-semibold text-sm text-slate-800 hover:text-emerald-700 cursor-pointer" onClick={() => { setSelectedDoc(row); setShowDetailModal(true); }}>
                             {row.ad}
                         </span>
                         {diffs.length > 0 && (
@@ -325,7 +325,7 @@ function CompanyDocumentManagementPage() {
                                 variant="warning"
                                 size="sm"
                                 onClick={() => openDiffPreview(row, { diffs })}
-                                className="!h-auto !px-2.5 !py-0.5 !rounded-full text-[11px] font-semibold !bg-amber-50 !text-amber-800 border border-amber-200 hover:!bg-amber-100 !shadow-none"
+                                className="!h-auto !px-2.5 !py-0.5 !rounded-full text-2xs font-semibold !bg-amber-50 !text-amber-800 border border-amber-200 hover:!bg-amber-100 !shadow-none"
                             >
                                 Kural Farkı İncele ({diffs.length})
                             </Button>
@@ -344,7 +344,7 @@ function CompanyDocumentManagementPage() {
                         {row.sha256Hash && (
                             <>
                                 <span>•</span>
-                                <span className="tabular-nums text-[10px] text-slate-500">SHA256: {String(row.sha256Hash).slice(0, 10)}</span>
+                                <span className="tabular-nums text-2xs text-slate-500">SHA256: {String(row.sha256Hash).slice(0, 10)}</span>
                             </>
                         )}
                     </div>
@@ -430,11 +430,11 @@ function CompanyDocumentManagementPage() {
                             {expiringDocs.map((doc: any) => (
                                 <div key={doc.id} className="p-3 bg-white rounded-lg border border-slate-200 shadow-xs flex justify-between items-start">
                                     <div>
-                                        <span className="tabular-nums text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
+                                        <span className="tabular-nums text-2xs font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
                                             {doc.kod}
                                         </span>
                                         <h5 className="font-bold text-xs text-slate-800 mt-1">{doc.ad}</h5>
-                                        <p className="text-[11px] text-slate-600 mt-0.5">
+                                        <p className="text-2xs text-slate-600 mt-0.5">
                                             Periyot: {doc.gozdenGecirmePeriyodu} Ay • v{doc.versiyon}
                                         </p>
                                     </div>
@@ -601,7 +601,7 @@ function CompanyDocumentManagementPage() {
                             description="Mevzuat veya prosedür dosyasını buraya bırakın ya da tıklayarak seçin"
                             onFileSelect={(files) => setDocFile(files?.[0] || null)}
                         />
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-2xs text-slate-500">
                             Dosya seçildiğinde yerel sunucuya SHA-256 doğrulamalı kaydedilir ve kural parametrelerindeki değişiklikler çevrimdışı olarak taranır.
                         </p>
                     </div>
@@ -649,7 +649,7 @@ function CompanyDocumentManagementPage() {
                                 description="Yeni versiyon dosyasını buraya bırakın veya tıklayarak seçin"
                                 onFileSelect={(files) => setVersionFile(files?.[0] || null)}
                             />
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-2xs text-slate-500">
                                 Yeni dosya yüklendiğinde mevcut sistem kurallarıyla karşılaştırma yapılır.
                             </p>
                         </div>
@@ -774,7 +774,7 @@ function CompanyDocumentManagementPage() {
                                                     <span className="text-emerald-700">Önerilen: <strong>{typeof diff.proposedValue === 'object' ? JSON.stringify(diff.proposedValue) : String(diff.proposedValue)}</strong></span>
                                                 </div>
                                                 {diff.evidenceSnippet && (
-                                                    <p className="text-[11px] text-slate-500 italic bg-slate-50 px-2.5 py-1.5 rounded border border-slate-100">
+                                                    <p className="text-2xs text-slate-500 italic bg-slate-50 px-2.5 py-1.5 rounded border border-slate-100">
                                                         Dokümandan Alıntı: &ldquo;{diff.evidenceSnippet}&rdquo;
                                                     </p>
                                                 )}

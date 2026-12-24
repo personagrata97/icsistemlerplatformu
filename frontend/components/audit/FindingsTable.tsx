@@ -43,20 +43,20 @@ const FindingsTable: React.FC<FindingsTableProps> = ({
                     <div className="cell-title w-full min-w-0">
                         <span className="line-clamp-2" title={finding.title}>{finding.title}</span>
                     </div>
-                    <div className="text-xs text-gray-500 flex items-center gap-2 mt-1 justify-start w-full min-w-0">
+                    <div className="text-xs text-slate-500 flex items-center gap-2 mt-1 justify-start w-full min-w-0">
                         <OverflowTooltip content={finding.audit?.title || ''} className="min-w-0">
                             {finding.audit?.title || (finding.auditId ? `Denetim #${finding.auditId}` : '')}
                         </OverflowTooltip>
                         {finding.category && (
                             <>
-                                <span className="w-1 h-1 rounded-full bg-gray-300 shrink-0"></span>
-                                <span className="truncate max-w-[150px] text-gray-500 shrink-0">{finding.category}</span>
+                                <span className="w-1 h-1 rounded-full bg-slate-300 shrink-0"></span>
+                                <span className="truncate max-w-[150px] text-slate-500 shrink-0">{finding.category}</span>
                             </>
                         )}
                         {finding.linkedEthicsReportId && (
                             <>
                                 <span className="w-1 h-1 rounded-full bg-blue-300 shrink-0"></span>
-                                <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 tracking-tight shrink-0">
+                                <span className="flex items-center gap-1 text-2xs font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 tracking-tight shrink-0">
                                     <Search size={10} /> Etik Bağlantılı
                                 </span>
                             </>

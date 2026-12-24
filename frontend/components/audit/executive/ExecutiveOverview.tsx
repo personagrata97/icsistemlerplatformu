@@ -37,7 +37,7 @@ const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                     actionLabel="Tümünü Gör"
                 >
                     {!stats?.recentFindings || stats.recentFindings.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center py-8 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                        <div className="flex-1 flex items-center justify-center py-8 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                             <EmptyState variant="minimal" entityType="FINDING" title="Kayıt Bulunamadı" description="Görüntülenecek bulgu kaydı bulunmuyor." />
                         </div>
                     ) : (
@@ -66,7 +66,7 @@ const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                     actionLabel="Tümünü Gör"
                 >
                     {!stats?.recentAudits || stats.recentAudits.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center py-8 bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                        <div className="flex-1 flex items-center justify-center py-8 bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                             <EmptyState variant="minimal" entityType="AUDIT" title="Kayıt Bulunamadı" description="Görüntülenecek denetim kaydı bulunmuyor." />
                         </div>
                     ) : (

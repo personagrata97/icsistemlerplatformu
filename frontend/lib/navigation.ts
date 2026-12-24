@@ -2,6 +2,7 @@ import {
     Activity, AlertCircle, AlertOctagon, AlertTriangle, Award, Briefcase, CalendarDays, Building2, Calendar, CheckSquare, ClipboardCheck, ClipboardList, Clock,
     FileBarChart, FileCheck, FileSearch, FileSignature, FileText, Globe, Inbox, Landmark, Layers, LayoutDashboard, List, LucideIcon,
     Network, Search, Send, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Target, UserCircle, Users,
+    Lightbulb,
 } from 'lucide-react';
 import type { YetkiKodu } from './permission-codes';
 
@@ -74,6 +75,7 @@ export const MODULLER: Record<ModulKodu, ModulTanimi> = {
                     { href: '/audit/audits', ad: 'Denetimler', simge: ClipboardCheck },
                     { href: '/audit/sampling', ad: 'Örnekleme', simge: Layers },
                     { href: '/audit/findings', ad: 'Bulgular ve Aksiyonlar', simge: AlertCircle, altYollar: ['/audit/conciliation', '/audit/follow-up'] },
+                    { href: '/audit/finding-candidates', ad: 'Bulgu Adayları', simge: Lightbulb, yetki: ['AUDIT:CREATE'] },
                 ],
             },
             {

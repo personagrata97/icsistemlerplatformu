@@ -23,7 +23,7 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
     const Icon = icon || (!hideIcon && title ? LayoutList : undefined);
     const baseVariantClasses =
         variant === 'card'
-            ? 'px-5 py-3.5 border-b border-gray-100 bg-white'
+            ? 'px-5 py-3.5 border-b border-slate-100 bg-white'
             : 'mb-3';
 
     return (
@@ -36,7 +36,7 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
                 )}
                 <div className="min-w-0">
                     {title && (
-                        <h3 className="text-[15px] font-bold text-slate-900 tracking-tight leading-snug">
+                        <h3 className="text-baslik font-bold text-slate-900 tracking-tight leading-snug">
                             {title}
                         </h3>
                     )}

@@ -24,7 +24,7 @@ interface ZamanCizelgesiProps {
 }
 
 const TON: Record<CizelgeTonu, [renk: string, ad: string]> = {
-    plan: ['bg-purple-400', 'Planlanan'], suruyor: ['bg-amber-500', 'Sürüyor'], tamam: ['bg-emerald-500', 'Tamamlandı'], gecikme: ['bg-orange-500', 'Gecikti'], pasif: ['bg-slate-300', 'İptal'],
+    plan: ['bg-blue-300', 'Planlanan'], suruyor: ['bg-blue-600', 'Sürüyor'], tamam: ['bg-emerald-500', 'Tamamlandı'], gecikme: ['bg-red-500', 'Gecikti'], pasif: ['bg-slate-300', 'İptal'],
 };
 const GUN = 86400000;
 const gun = (t: string | Date) => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
@@ -52,7 +52,7 @@ export default function ZamanCizelgesi({ satirlar, ilkAy, sonAy }: ZamanCizelges
                     <div className="w-56 shrink-0" />
                     <div className="relative flex-1 h-8">
                         {aylar.map(a => (
-                            <span key={a} className="absolute top-2 text-[11px] font-semibold text-slate-500 text-center truncate" style={{ left: `${yer(a)}%`, width: `${yer(ayBasi(a, 1)) - yer(a)}%` }}>
+                            <span key={a} className="absolute top-2 text-2xs font-semibold text-slate-500 text-center truncate" style={{ left: `${yer(a)}%`, width: `${yer(ayBasi(a, 1)) - yer(a)}%` }}>
                                 {new Date(a).toLocaleDateString('tr-TR', { month: 'short', timeZone: 'UTC', ...(birdenCokYil ? { year: '2-digit' } : {}) })}
                             </span>
                         ))}
@@ -64,11 +64,11 @@ export default function ZamanCizelgesi({ satirlar, ilkAy, sonAy }: ZamanCizelges
                         <div key={s.id} className={clsx('flex items-center border-b border-slate-100 last:border-0', s.onClick && 'cursor-pointer hover:bg-slate-50')} onClick={s.onClick}>
                             <div className="w-56 shrink-0 pr-4 py-2 min-w-0">
                                 <OverflowTooltip content={s.ad} className="text-xs font-semibold text-slate-800 block truncate">{s.ad}</OverflowTooltip>
-                                {s.alt && <span className="text-[11px] text-slate-500 block truncate">{s.alt}</span>}
+                                {s.alt && <span className="text-2xs text-slate-500 block truncate">{s.alt}</span>}
                             </div>
                             <div className="relative flex-1 self-stretch min-h-[44px]">
                                 {aylar.slice(1).map(a => <span key={a} className="absolute inset-y-0 w-px bg-slate-100" style={{ left: `${yer(a)}%` }} />)}
-                                {bugun >= bas && bugun < son && <span className="absolute inset-y-0 w-px bg-rose-400" style={{ left: `${yer(bugun)}%` }} />}
+                                {bugun >= bas && bugun < son && <span className="absolute inset-y-0 w-px bg-red-400" style={{ left: `${yer(bugun)}%` }} />}
                                 {ilk !== null && bitis !== null ? (
                                     <div className="absolute inset-y-0 flex items-center" style={{ left: `${yer(ilk)}%`, width: `max(8px, ${yer(bitis + GUN) - yer(ilk)}%)` }}>
                                         <Tooltip content={`${formatDate(s.ilk)} - ${formatDate(s.son)}`}>
@@ -84,7 +84,7 @@ export default function ZamanCizelgesi({ satirlar, ilkAy, sonAy }: ZamanCizelges
         </div>
         <div className="flex flex-wrap gap-4 mt-4 text-xs text-slate-600">
             {tonlar.map(t => <span key={t} className="inline-flex items-center gap-1.5"><span className={clsx('w-3 h-3 rounded', TON[t][0])} />{TON[t][1]}</span>)}
-            {bugun >= bas && bugun < son && <span className="inline-flex items-center gap-1.5"><span className="w-px h-3 bg-rose-400" />Bugün</span>}
+            {bugun >= bas && bugun < son && <span className="inline-flex items-center gap-1.5"><span className="w-px h-3 bg-red-400" />Bugün</span>}
         </div>
         </>
     );

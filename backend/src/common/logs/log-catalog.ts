@@ -40,6 +40,7 @@ export const KAYIT_TURLERI: Record<string, { ad: string; moduller: Sahip[] }> = 
     Evidence: h('Denetim kanıtı', 'audit'),
     Finding: h('Bulgu', 'audit'),
     FindingAction: h('Bulgu aksiyonu', 'audit'),
+    BulguAdayiKarari: h('Bulgu adayı', 'audit'),
     FindingObjection: h('Bulgu itirazı', 'audit'),
     ExtensionRequest: h('Bulgu süre uzatma talebi', 'audit'),
     AuditConciliation: h('Bulgu mutabakatı', 'audit'),

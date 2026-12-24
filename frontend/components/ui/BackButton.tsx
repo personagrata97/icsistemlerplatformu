@@ -41,7 +41,7 @@ export const BackButton: React.FC<BackButtonProps> = ({
 
     const baseClass = `
         group inline-flex items-center gap-2 
-        text-sm font-bold text-gray-500 
+        text-sm font-bold text-slate-500 
         hover:text-primary transition-colors 
         cursor-pointer
         ${className}

@@ -133,7 +133,7 @@ function SamplingPageContent() {
         {
             key: 'deviationsFound', header: 'Sonuç', sortable: true, align: 'center', width: '170px',
             render: o => (sapmaBelli(o)
-                ? <div><div className={`font-semibold ${o.deviationsFound ? 'text-rose-600' : 'text-emerald-600'}`}>{adet(o.deviationsFound ?? 0)} sapma</div>{o.conclusions && <div className="text-xs text-slate-500">{kanaatAdi(o.conclusions)}</div>}</div>
+                ? <div><div className={`font-semibold ${o.deviationsFound ? 'text-red-600' : 'text-emerald-600'}`}>{adet(o.deviationsFound ?? 0)} sapma</div>{o.conclusions && <div className="text-xs text-slate-500">{kanaatAdi(o.conclusions)}</div>}</div>
                 : <span className="text-slate-500">Sonuç bekleniyor</span>),
         },
         {
@@ -150,10 +150,10 @@ function SamplingPageContent() {
             <PageHeader title="Örnekleme" subtitle="Örneklem seçimi, test sonuçları ve değerlendirme" />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Toplam Örneklem" value={ozet.total} tone="total" icon={<Layers size={20} />} active={!durum.length && !kanaat.length} onClick={() => filtrele({ durum: [], kanaat: [] })} />
+                <StatCard title="Toplam Örneklem" value={ozet.total} icon={<Layers size={20} />} active={!durum.length && !kanaat.length} onClick={() => filtrele({ durum: [], kanaat: [] })} />
                 <StatCard title="Sonuç Bekleyen" value={ozet.selected} tone="warning" icon={<Target size={20} />} active={durum.includes('Seçildi')} onClick={() => filtrele({ durum: ['Seçildi'], kanaat: [] })} />
                 <StatCard title="Tamamlanan" value={ozet.completed} tone="success" icon={<CheckCircle size={20} />} active={durum.includes('Tamamlandı')} onClick={() => filtrele({ durum: ['Tamamlandı'], kanaat: [] })} />
-                <StatCard title="Kontrole Güvenilebilir" value={ozet.accepted} tone="planned" icon={<BarChart2 size={20} />} active={kanaat.includes('Kabul')} onClick={() => filtrele({ durum: [], kanaat: ['Kabul'] })} />
+                <StatCard title="Kontrole Güvenilebilir" value={ozet.accepted} tone="success" icon={<BarChart2 size={20} />} active={kanaat.includes('Kabul')} onClick={() => filtrele({ durum: [], kanaat: ['Kabul'] })} />
             </div>
 
             <PageToolbar

@@ -154,13 +154,13 @@ export default function DatePicker({ value, onChange, label, placeholder = "Tari
           'flex items-center w-full h-[42px] rounded-xl border px-3.5 text-sm font-medium outline-none focus:outline-none transition-all duration-200 select-none',
           disabled ? 'bg-slate-50 text-slate-400 cursor-not-allowed border-slate-200' : 'bg-white cursor-pointer',
           error
-              ? 'border-rose-300 text-rose-900 hover:border-rose-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10'
+              ? 'border-red-300 text-red-900 hover:border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
               : !disabled && 'border-slate-200 text-slate-800 hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10',
           isOpen && !error && !disabled ? 'border-primary ring-4 ring-primary/10' : '',
           className
         )}
       >
-        <CalendarIcon className={clsx("w-4 h-4 mr-2 shrink-0", disabled ? "text-slate-300" : (error ? "text-rose-400" : "text-slate-400"))} />
+        <CalendarIcon className={clsx("w-4 h-4 mr-2 shrink-0", disabled ? "text-slate-300" : (error ? "text-red-400" : "text-slate-400"))} />
         <span className={clsx("flex-1 truncate tabular-nums", !selectedDate && "text-slate-400 font-normal")}>
           {selectedDate ? format(selectedDate, "dd.MM.yyyy", { locale: tr }) : placeholder}
         </span>
@@ -195,7 +195,7 @@ export default function DatePicker({ value, onChange, label, placeholder = "Tari
 
               <div className="grid grid-cols-7 gap-1 mb-2">
                 {weekDays.map((day) => (
-                  <div key={day} className="text-center text-[10px] font-bold text-slate-400">
+                  <div key={day} className="text-center text-2xs font-bold text-slate-400">
                     {day}
                   </div>
                 ))}

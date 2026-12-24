@@ -30,7 +30,7 @@ export default function BulguIcerigi({ bulgu }: { bulgu: Finding }) {
     const bolumler = [
         { ad: 'Kriter', metin: bulgu.criteria, Ikon: Activity, kutu: 'bg-slate-50/50 border-slate-200/60', renk: 'text-slate-800 border-slate-100' },
         { ad: 'Kök Neden', metin: bulgu.rootCause, Ikon: AlertTriangle, kutu: 'bg-amber-50/45 border-amber-200/60', renk: 'text-amber-900 border-amber-200/50' },
-        { ad: 'Etki', metin: bulgu.effect, Ikon: AlertTriangle, kutu: 'bg-rose-50/45 border-rose-200/60', renk: 'text-rose-900 border-rose-200/50' },
+        { ad: 'Etki', metin: bulgu.effect, Ikon: AlertTriangle, kutu: 'bg-red-50/45 border-red-200/60', renk: 'text-red-900 border-red-200/50' },
         { ad: 'Müfettiş Önerisi', metin: bulgu.recommendation, Ikon: CheckCircle, kutu: 'bg-primary/5 border-primary/20', renk: 'text-primary border-primary/15' },
     ].filter(b => b.metin);
     const ekler = [

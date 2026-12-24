@@ -47,7 +47,7 @@ const secenek = (degerler: string[], bos?: string) => [...(bos ? [{ value: '', l
 function Kume({ ad, children }: { ad: string; children: React.ReactNode }) {
     return (
         <section className="space-y-3 py-4 first:pt-0 last:pb-0">
-            <h4 className="text-[13px] font-bold text-slate-900">{ad}</h4>
+            <h4 className="text-kart font-bold text-slate-900">{ad}</h4>
             {children}
         </section>
     );

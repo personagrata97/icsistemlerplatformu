@@ -7,7 +7,7 @@ import type { IslemKaydi } from '@/lib/logs-api';
 
 export default function AuditHistoryTab({ auditLogs }: { auditLogs: IslemKaydi[] }) {
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
             <SectionHeader
                 title="Süreç Geçmişi"
                 subtitle="Denetim, bulgu ve onay aşamalarına ait işlem kayıtları"

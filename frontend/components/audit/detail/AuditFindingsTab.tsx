@@ -28,7 +28,7 @@ const AuditFindingsTab: React.FC<AuditFindingsTabProps> = ({
     const canAddFinding = yetkili('AUDIT:CREATE') && !isLocked;
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
             <SectionHeader 
                 title="Bulgular" 
                 icon={AlertCircle} 

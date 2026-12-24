@@ -140,10 +140,10 @@ export default function Modal({
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
                     <div className="min-w-0 pr-4">
-                        <h3 id={`${kimlik}-baslik`} className="text-xl font-bold text-gray-800 truncate">{title}</h3>
-                        {altBaslik && <div className="text-sm text-gray-500 mt-0.5 break-words">{altBaslik}</div>}
+                        <h3 id={`${kimlik}-baslik`} className="text-xl font-bold text-slate-800 truncate">{title}</h3>
+                        {altBaslik && <div className="text-sm text-slate-500 mt-0.5 break-words">{altBaslik}</div>}
                     </div>
                     {!hideCloseButton && (
                         <Tooltip content={canDismiss ? (isBusy ? 'Arka Plana Al' : 'Kapat') : 'İşlem devam ediyor'} position="top">
@@ -153,8 +153,8 @@ export default function Modal({
                                 onClick={handleAttemptClose}
                                 className={`p-2 rounded-full transition-all focus:outline-none shadow-sm ${
                                     canDismiss
-                                        ? 'text-gray-400 bg-gray-50 hover:bg-red-50 hover:text-red-600 focus:ring-2 focus:ring-red-500/10'
-                                        : 'text-gray-300 bg-gray-50 cursor-not-allowed opacity-60'
+                                        ? 'text-slate-400 bg-slate-50 hover:bg-red-50 hover:text-red-600 focus:ring-2 focus:ring-red-500/10'
+                                        : 'text-slate-300 bg-slate-50 cursor-not-allowed opacity-60'
                                 }`}
                                 aria-label="Kapat"
                             >
@@ -178,7 +178,7 @@ export default function Modal({
                         </div>
                     </div>
                 ) : footer && (
-                    <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center shrink-0 rounded-b-xl">
+                    <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex items-center shrink-0 rounded-b-xl">
                         {footer}
                     </div>
                 )}

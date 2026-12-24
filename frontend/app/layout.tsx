@@ -65,7 +65,7 @@ export default function RootLayout({
                     }}
                 />
             </head>
-            <body className={`${poppins.variable} font-sans antialiased text-main-text bg-gray-50`}>
+            <body className={`${poppins.variable} font-sans antialiased text-main-text bg-slate-50`}>
                 <ThemeProvider>
                     <AuthProvider>
                         <PageTitleProvider>

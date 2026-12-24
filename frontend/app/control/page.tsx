@@ -1,5 +1,6 @@
 'use client';
 import { formatDate } from '@/lib/format-utils';
+import { getRiskDotColor } from '@/lib/risk-colors';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
@@ -130,7 +131,7 @@ function PharosControlDashboardContent() {
                 onRefresh={() => loadData(true)}
                 leftActions={
                     <div>
-                        <p className="text-sm text-gray-500 font-medium">
+                        <p className="text-sm text-slate-500 font-medium">
                             {lastUpdate ? `Son güncelleme: ${lastUpdate}` : 'Canlı veritabanı bağlantısı'}
                         </p>
                     </div>
@@ -149,16 +150,16 @@ function PharosControlDashboardContent() {
             {/* 1. SATIR: Acil Aksiyonlar */}
             <DashboardWidget widgetType="actions" variant="transparent">
                 <ActionCards kartlar={[
-                    { ad: 'Kontrol Testleri', aciklama: 'Seçilen dönemde yapılan kontrol testleri', sayi: yearTests.length, yol: '/control/testing', renk: 'gri', Ikon: ClipboardCheck },
-                    { ad: 'Uzlaşılamayan Eksiklikler', aciklama: 'Uyuşmazlıkta ya da üst yönetim değerlendirmesinde', sayi: pendingRevisions, yol: '/control/deficiencies', renk: 'kirmizi', Ikon: RotateCcw },
-                    { ad: 'Bekleyen Öz Değerlendirmeler', aciklama: 'İç kontrol incelemesi bekleyen birim formları', sayi: pendingApprovals, yol: '/control/rcsa', renk: 'mavi', Ikon: Clock },
-                    { ad: 'Aksiyon Bekleyen Eksiklikler', aciklama: 'Birimin aksiyonu başlatması beklenen eksiklikler', sayi: pendingNotifications, yol: '/control/deficiencies', renk: 'mor', Ikon: FileText },
+                    { ad: 'Kontrol Testleri', aciklama: 'Seçilen dönemde yapılan kontrol testleri', sayi: yearTests.length, yol: '/control/testing', anlam: 'info', Ikon: ClipboardCheck },
+                    { ad: 'Uzlaşılamayan Eksiklikler', aciklama: 'Uyuşmazlıkta ya da üst yönetim değerlendirmesinde', sayi: pendingRevisions, yol: '/control/deficiencies', anlam: 'warning', Ikon: RotateCcw },
+                    { ad: 'Bekleyen Öz Değerlendirmeler', aciklama: 'İç kontrol incelemesi bekleyen birim formları', sayi: pendingApprovals, yol: '/control/rcsa', anlam: 'warning', Ikon: Clock },
+                    { ad: 'Aksiyon Bekleyen Eksiklikler', aciklama: 'Birimin aksiyonu başlatması beklenen eksiklikler', sayi: pendingNotifications, yol: '/control/deficiencies', anlam: 'warning', Ikon: FileText },
                     {
-                        ad: 'Aksiyon Takibi', sayi: overdueActionsCount + dueSoonActionsCount, yol: '/control/deficiencies', renk: overdueActionsCount ? 'kirmizi' : 'turuncu', Ikon: AlertTriangle,
+                        ad: 'Aksiyon Takibi', sayi: overdueActionsCount + dueSoonActionsCount, yol: '/control/deficiencies', anlam: overdueActionsCount ? 'danger' : 'warning', Ikon: AlertTriangle,
                         vurgu: overdueActionsCount ? `${overdueActionsCount} Geciken` : undefined,
                         aciklama: dueSoonActionsCount ? `${dueSoonActionsCount} eksikliğin vadesi 15 gün içinde` : overdueActionsCount ? '' : 'Geciken ya da vadesi yaklaşan aksiyon yok',
                     },
-                    { ad: 'Doğrulama Bekleyenler', aciklama: 'Birimin gönderdiği kanıtı incelenecek eksiklikler', sayi: pendingVerification, yol: '/control/deficiencies', renk: 'yesil', Ikon: CheckCircle },
+                    { ad: 'Doğrulama Bekleyenler', aciklama: 'Birimin gönderdiği kanıtı incelenecek eksiklikler', sayi: pendingVerification, yol: '/control/deficiencies', anlam: 'warning', Ikon: CheckCircle },
                 ]} />
             </DashboardWidget>
 
@@ -169,25 +170,22 @@ function PharosControlDashboardContent() {
                         <StatCard
                             title="Kontrol Etkinlik Oranı"
                             value={`%${effectivenessRate}`}
-                            color="green"
                             infoTooltip="Yapılan testler sonucunda tasarımı ve işletimi etkin bulunan kontrollerin oranı."
                         />
                         <StatCard
                             title="KÖD Doğrulama Oranı"
                             value={`%${rcsaRate}`}
-                            color="blue"
                             infoTooltip="İş birimlerinin tamamladığı ve İç Kontrol tarafından doğrulanan RCSA oranı."
                         />
                         <StatCard
                             title="Toplam Kontrol Testi"
                             value={yearTests.length}
-                            color="orange"
                             infoTooltip="Seçili dönem içinde yürütülen toplam saha ve otomatik kontrol testi sayısı."
                         />
                         <StatCard
                             title="Kritik & Yüksek Eksiklik"
                             value={criticalCount + highCount}
-                            color="purple"
+                            tone="danger"
                             infoTooltip="Aksiyon takibi devam eden kritik ve yüksek seviyeli açık kontrol eksiklikleri."
                         />
                     </div>
@@ -200,10 +198,10 @@ function PharosControlDashboardContent() {
                 >
                     <div className="space-y-4">
                         {[
-                            { label: 'Kritik Önem', count: criticalCount, colorClass: 'bg-rose-900', percent: pct(criticalCount) },
-                            { label: 'Yüksek Önem', count: highCount, colorClass: 'bg-red-600', percent: pct(highCount) },
-                            { label: 'Orta Önem', count: mediumCount, colorClass: 'bg-orange-500', percent: pct(mediumCount) },
-                            { label: 'Düşük Önem', count: lowCount, colorClass: 'bg-yellow-500', percent: pct(lowCount) },
+                            { label: 'Kritik Önem', count: criticalCount, colorClass: getRiskDotColor('Kritik'), percent: pct(criticalCount) },
+                            { label: 'Yüksek Önem', count: highCount, colorClass: getRiskDotColor('Yüksek'), percent: pct(highCount) },
+                            { label: 'Orta Önem', count: mediumCount, colorClass: getRiskDotColor('Orta'), percent: pct(mediumCount) },
+                            { label: 'Düşük Önem', count: lowCount, colorClass: getRiskDotColor('Düşük'), percent: pct(lowCount) },
                         ].map((item) => (
                             <div
                                 key={item.label}
@@ -245,7 +243,7 @@ function PharosControlDashboardContent() {
                     ) : recentTests.map((t) => (
                         <DashboardListItem
                             key={t.id}
-                            icon={<EntityIcon type="AUDIT" variant="solid" size={16} />}
+                            icon={<EntityIcon type="AUDIT" size={16} />}
                             title={t.control?.title || 'Kontrol Testi'}
                             subtitle={
                                 <span className="text-xs text-slate-500 tabular-nums">

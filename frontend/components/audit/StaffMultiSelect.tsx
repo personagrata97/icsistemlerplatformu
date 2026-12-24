@@ -43,7 +43,7 @@ const StaffMultiSelect: React.FC<StaffMultiSelectProps> = ({
                 isMulti={true}
                 showSearch={true}
             />
-            <p className="text-xs text-gray-400 mt-1">Listeden birden fazla personel seçebilirsiniz.</p>
+            <p className="text-xs text-slate-400 mt-1">Listeden birden fazla personel seçebilirsiniz.</p>
         </div>
     );
 };

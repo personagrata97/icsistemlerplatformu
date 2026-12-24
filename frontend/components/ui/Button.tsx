@@ -33,8 +33,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
     const baseClasses = "inline-flex items-center justify-center whitespace-nowrap font-semibold transition-all active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none rounded-lg";
 
     const variants: Record<string, string> = {
-        primary: "bg-[#009c45] hover:bg-[#007a36] text-white shadow-md hover:shadow-lg hover:shadow-green-900/20",
-        success: "bg-[#009c45] hover:bg-[#007a36] text-white shadow-md hover:shadow-lg hover:shadow-green-900/20",
+        primary: "bg-[#009c45] hover:bg-[#007a36] text-white shadow-md hover:shadow-lg hover:shadow-emerald-900/20",
+        success: "bg-[#009c45] hover:bg-[#007a36] text-white shadow-md hover:shadow-lg hover:shadow-emerald-900/20",
         secondary: "bg-white text-slate-700 border border-slate-200 hover:border-slate-300 hover:bg-slate-50 shadow-sm",
         'danger-outline': "bg-white border border-red-200 text-red-700 hover:bg-red-50 hover:border-red-300",
         danger: "bg-red-600 hover:bg-red-700 text-white shadow-md hover:shadow-red-900/20",

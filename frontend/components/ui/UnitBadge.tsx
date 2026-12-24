@@ -9,7 +9,7 @@ export interface UnitBadgeProps {
 }
 
 export const UnitBadge: React.FC<UnitBadgeProps> = ({ name, type, code, className = '' }) => {
-    if (!name || name === '-') return <span className="text-gray-400">-</span>;
+    if (!name || name === '-') return <span className="text-slate-400">-</span>;
 
     return (
         <div className={`flex flex-col items-start gap-1 ${className}`}>
@@ -17,7 +17,7 @@ export const UnitBadge: React.FC<UnitBadgeProps> = ({ name, type, code, classNam
             {(type || code) && (
                 <div className="flex items-center gap-1.5">
                     {type && (
-                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-medium">
+                        <Badge variant="gray" className="text-2xs px-1.5 py-0 font-medium">
                             {type}
                         </Badge>
                     )}

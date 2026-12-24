@@ -316,7 +316,7 @@ const QualityFileReviewsTab: React.FC<QualityFileReviewsTabProps> = ({ onRefresh
                                 Şablondan Gözden Geçirme Başlat
                             </Button>
                         }
-                        className="!mb-0 px-6 py-4 border-b border-gray-100 bg-white"
+                        className="!mb-0 px-6 py-4 border-b border-slate-100 bg-white"
                     />
                     <div className="p-6">
 

@@ -66,68 +66,67 @@ export default function UnitScorecardModal({ isOpen, onClose, unitName }: UnitSc
                             title="Toplam Bulgu"
                             value={scorecard.toplamBulgu}
                             icon={<Target size={20} />}
-                            color="blue"
                             infoTooltip="Birimle ilişkilendirilmiş, tüm zamanlardaki açık veya kapalı toplam bulgu sayısıdır."
                         />
                         <StatCard
                             title="Açık Bulgu"
                             value={scorecard.acikBulgu}
                             icon={<AlertCircle size={20} />}
-                            color="red"
+                            tone="warning"
                             infoTooltip="Henüz aksiyon alınmamış, doğrulanmamış veya süreci devam eden bulgu sayısıdır."
                         />
                         <StatCard
                             title="Kapanan Bulgu"
                             value={scorecard.kapaliBulgu}
                             icon={<CheckCircle size={20} />}
-                            color="green"
+                            tone="success"
                             infoTooltip="Aksiyonu alınmış ve müfettiş tarafından onaylanarak tamamen kapatılmış bulgu sayısıdır."
                         />
                         <StatCard
                             title="Tekerrür"
                             value={scorecard.tekrarlayanBulgu}
                             icon={<TrendingUp size={20} />}
-                            color="orange"
+                            tone="warning"
                             infoTooltip="Geçmiş denetimlerde tespit edilip kapatılmasına rağmen, sonraki denetimlerde aynı birimde tekrar eden bulguların sayısıdır."
                         />
                     </div>
 
-                    <div className="bg-gray-50 border border-gray-200 rounded-xl p-5">
-                        <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                            <Clock size={18} className="text-gray-500" /> Hizmet Seviyesi (SLA) Metrikleri
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
+                        <h3 className="font-semibold text-slate-800 mb-4 flex items-center gap-2">
+                            <Clock size={18} className="text-slate-500" /> Hizmet Seviyesi (SLA) Metrikleri
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div>
-                                <p className="text-sm text-gray-500 mb-1">Ort. Cevaplanma Süresi</p>
-                                <div className="text-2xl font-bold text-gray-800">{scorecard.ortalamaCevaplanmaSuresi} <span className="text-sm font-normal text-gray-500">gün</span></div>
+                                <p className="text-sm text-slate-500 mb-1">Ort. Cevaplanma Süresi</p>
+                                <div className="text-2xl font-bold text-slate-800">{scorecard.ortalamaCevaplanmaSuresi} <span className="text-sm font-normal text-slate-500">gün</span></div>
                             </div>
                             <div>
-                                <p className="text-sm text-gray-500 mb-1">Ort. Giderilme Süresi</p>
-                                <div className="text-2xl font-bold text-gray-800">{scorecard.ortalamaGiderulmeSuresi} <span className="text-sm font-normal text-gray-500">gün</span></div>
+                                <p className="text-sm text-slate-500 mb-1">Ort. Giderilme Süresi</p>
+                                <div className="text-2xl font-bold text-slate-800">{scorecard.ortalamaGiderulmeSuresi} <span className="text-sm font-normal text-slate-500">gün</span></div>
                             </div>
                             <div>
-                                <p className="text-sm text-gray-500 mb-1">SLA Uyum Oranı</p>
-                                <div className="text-2xl font-bold text-green-600">%{scorecard.slaUyumOrani}</div>
+                                <p className="text-sm text-slate-500 mb-1">SLA Uyum Oranı</p>
+                                <div className="text-2xl font-bold text-emerald-600">%{scorecard.slaUyumOrani}</div>
                             </div>
                         </div>
                     </div>
 
                     <div>
-                        <h3 className="font-semibold text-gray-800 mb-3 flex items-center gap-2">
-                            <ShieldAlert size={18} className="text-gray-500" /> Risk Dağılımı
+                        <h3 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">
+                            <ShieldAlert size={18} className="text-slate-500" /> Risk Dağılımı
                         </h3>
                         <div className="flex gap-4">
                             {Object.entries(scorecard.riskDagilimi).map(([risk, count]) => (
                                 <div key={risk} className="bg-white border rounded-lg px-4 py-2 flex items-center gap-3">
                                     <span className={`w-3 h-3 rounded-full ${getRiskDotColor(risk)}`}></span>
                                     <div>
-                                        <div className="text-xs text-gray-500">{risk}</div>
-                                        <div className="font-bold text-gray-800">{count}</div>
+                                        <div className="text-xs text-slate-500">{risk}</div>
+                                        <div className="font-bold text-slate-800">{count}</div>
                                     </div>
                                 </div>
                             ))}
                             {Object.keys(scorecard.riskDagilimi).length === 0 && (
-                                <div className="text-sm text-gray-500 italic">Bulgu kaydı bulunmuyor.</div>
+                                <div className="text-sm text-slate-500 italic">Bulgu kaydı bulunmuyor.</div>
                             )}
                         </div>
                     </div>

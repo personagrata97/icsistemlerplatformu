@@ -159,7 +159,7 @@ function ControlExecutiveDashboardContent() {
                             activeTab={activeTab}
                             onChange={(id) => setActiveTab(id as any)}
                         />
-                        {lastUpdate && <p className="text-sm text-gray-500 font-medium hidden md:block border-l pl-4 border-gray-200">Son güncelleme: {lastUpdate}</p>}
+                        {lastUpdate && <p className="text-sm text-slate-500 font-medium hidden md:block border-l pl-4 border-slate-200">Son güncelleme: {lastUpdate}</p>}
                     </div>
                 }
                 filters={
@@ -181,10 +181,10 @@ function ControlExecutiveDashboardContent() {
                     {activeTab === 'overview' && (
                         <div className="space-y-6">
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                <StatCard title="Aktif Kontrol Noktası" value={totalControls} icon={Layers} color="blue" />
-                                <StatCard title="Tamamlanan Test" value={totalTests} icon={ShieldCheck} color="emerald" />
-                                <StatCard title="Açık Eksiklik" value={openDefs} icon={AlertOctagon} color="rose" />
-                                <StatCard title="Kontrol Etkinlik Oranı" value={`%${effectivenessPct}`} icon={TrendingUp} color="purple" />
+                                <StatCard title="Aktif Kontrol Noktası" value={totalControls} icon={Layers} />
+                                <StatCard title="Tamamlanan Test" value={totalTests} icon={ShieldCheck} tone="success" />
+                                <StatCard title="Açık Eksiklik" value={openDefs} icon={AlertOctagon} tone="warning" />
+                                <StatCard title="Kontrol Etkinlik Oranı" value={`%${effectivenessPct}`} icon={TrendingUp} />
                             </div>
 
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -193,7 +193,7 @@ function ControlExecutiveDashboardContent() {
                                         {[
                                             { label: 'Etkin Test Sonuçları', count: effectiveTests, total: Math.max(yTests.length, 1), color: 'bg-emerald-500' },
                                             { label: 'Kısmen Etkin / Gelişime Açık', count: partialTests, total: Math.max(yTests.length, 1), color: 'bg-amber-500' },
-                                            { label: 'Etkin Değil / Yetersiz', count: ineffectiveTests, total: Math.max(yTests.length, 1), color: 'bg-rose-500' },
+                                            { label: 'Etkin Değil / Yetersiz', count: ineffectiveTests, total: Math.max(yTests.length, 1), color: 'bg-red-500' },
                                         ].map((item) => (
                                             <div key={item.label} className="space-y-1">
                                                 <div className="flex justify-between text-xs">
@@ -256,10 +256,10 @@ function ControlExecutiveDashboardContent() {
                     {activeTab === 'team' && (
                         <div className="space-y-6">
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                <StatCard title="Kayıtlı Personel" value={controlTeamRows.length} icon={Users} color="blue" />
-                                <StatCard title="Aktif Kadro" value={controlTeamRows.filter((r) => r.durum === 'AKTİF').length} icon={Shield} color="purple" />
-                                <StatCard title="Ortalama Test/Kişi" value={controlTeamRows.length > 0 ? (totalTests / controlTeamRows.length).toFixed(1) : '0.0'} icon={BarChart3} color="emerald" />
-                                <StatCard title="Toplam Eğitim Saati" value={`${controlTeamRows.reduce((s, r) => s + r.egitimSaat, 0)}s`} icon={Award} color="amber" />
+                                <StatCard title="Kayıtlı Personel" value={controlTeamRows.length} icon={Users} />
+                                <StatCard title="Aktif Kadro" value={controlTeamRows.filter((r) => r.durum === 'AKTİF').length} icon={Shield} tone="success" />
+                                <StatCard title="Ortalama Test/Kişi" value={controlTeamRows.length > 0 ? (totalTests / controlTeamRows.length).toFixed(1) : '0.0'} icon={BarChart3} />
+                                <StatCard title="Toplam Eğitim Saati" value={`${controlTeamRows.reduce((s, r) => s + r.egitimSaat, 0)}s`} icon={Award} />
                             </div>
 
                             <DataTable
@@ -267,13 +267,13 @@ function ControlExecutiveDashboardContent() {
                                     { key: 'ad', header: 'Personel', sortable: true, render: (item: any) => (
                                         <div>
                                             <div className="font-bold text-slate-900 text-xs">{item.ad}</div>
-                                            <div className="text-[11px] text-slate-500">{item.unvan}</div>
+                                            <div className="text-2xs text-slate-500">{item.unvan}</div>
                                         </div>
                                     ) },
                                     { key: 'birim', header: 'Birim', width: '220px', render: (item: any) => <UnitBadge name={item.birim}/> },
                                     { key: 'testSayisi', header: 'Test Sayısı', width: '120px', sortable: true, render: (item: any) => <span className="tabular-nums text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">{item.testSayisi}</span> },
                                     { key: 'acikEksiklik', header: 'Birim Açık Eksikliği', width: '150px', render: (item: any) => (
-                                        <span className={`tabular-nums text-xs font-bold px-2 py-0.5 rounded ${item.acikEksiklik > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                                        <span className={`tabular-nums text-xs font-bold px-2 py-0.5 rounded ${item.acikEksiklik > 0 ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}>
                                             {item.acikEksiklik}
                                         </span>
                                     ) },
@@ -292,10 +292,10 @@ function ControlExecutiveDashboardContent() {
                     {activeTab === 'quality' && (
                         <div className="space-y-6">
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                <StatCard title="Genel Kontrol Etkinliği" value={`%${effectivenessPct}`} icon={TrendingUp} color="emerald" />
-                                <StatCard title="Açık / Toplam Eksiklik" value={`${openDefs} / ${yDefs.length}`} icon={Clock} color="blue" />
-                                <StatCard title="RCSA Doğrulama Uyumu" value={`%${rcsaCompliancePct}`} icon={CheckCircle2} color="purple" />
-                                <StatCard title="Kayıtlı Test Sayısı" value={totalTests} icon={ShieldCheck} color="amber" />
+                                <StatCard title="Genel Kontrol Etkinliği" value={`%${effectivenessPct}`} icon={TrendingUp} />
+                                <StatCard title="Açık / Toplam Eksiklik" value={`${openDefs} / ${yDefs.length}`} icon={Clock} />
+                                <StatCard title="RCSA Doğrulama Uyumu" value={`%${rcsaCompliancePct}`} icon={CheckCircle2} />
+                                <StatCard title="Kayıtlı Test Sayısı" value={totalTests} icon={ShieldCheck} />
                             </div>
 
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -310,7 +310,7 @@ function ControlExecutiveDashboardContent() {
                                                     <span className="font-bold text-slate-900 tabular-nums">%{item.score} ({item.total} test)</span>
                                                 </div>
                                                 <div className="w-full bg-slate-100 rounded-full h-2">
-                                                    <div className={`${item.score >= 85 ? 'bg-emerald-500' : item.score >= 60 ? 'bg-amber-500' : 'bg-rose-500'} h-2 rounded-full transition-all`} style={{ width: `${item.score}%` }} />
+                                                    <div className={`${item.score >= 85 ? 'bg-emerald-500' : item.score >= 60 ? 'bg-amber-500' : 'bg-red-500'} h-2 rounded-full transition-all`} style={{ width: `${item.score}%` }} />
                                                 </div>
                                             </div>
                                         ))}

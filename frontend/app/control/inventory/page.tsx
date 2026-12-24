@@ -198,7 +198,6 @@ function ControlInventoryPageContent() {
                     title="Toplam Kontrol Envanteri"
                     value={controlsList.length}
                     icon={Layers}
-                    color="blue"
                     infoTooltip="Sistemde kayıtlı toplam kontrol tanımı"
                     active={statusFilter === 'ALL' && typeFilter.length === 0}
                     onClick={() => { setStatusFilter('ALL'); setTypeFilter([]); }}
@@ -207,7 +206,7 @@ function ControlInventoryPageContent() {
                     title="Aktif Kontroller"
                     value={effectiveControls}
                     icon={CheckCircle2}
-                    color="emerald"
+                    tone="success"
                     infoTooltip="Sistemde aktif olarak çalışan kontroller"
                     active={statusFilter === 'Aktif'}
                     onClick={() => setStatusFilter(statusFilter === 'Aktif' ? 'ALL' : 'Aktif')}
@@ -216,7 +215,7 @@ function ControlInventoryPageContent() {
                     title="Gelişime Açık Kontroller"
                     value={controlsList.length - effectiveControls}
                     icon={Activity}
-                    color="amber"
+                    tone="warning"
                     infoTooltip="Testlerde aksama tespit edilmiş kontroller"
                     active={statusFilter === 'Pasif'}
                     onClick={() => setStatusFilter(statusFilter === 'Pasif' ? 'ALL' : 'Pasif')}
@@ -225,7 +224,6 @@ function ControlInventoryPageContent() {
                     title="Otomatik Kontrol Oranı"
                     value={`%${controlsList.length > 0 ? Math.round((controlsList.filter(c => c.yontem === 'Otomatik').length / controlsList.length) * 100) : 0}`}
                     icon={Sliders}
-                    color="purple"
                     infoTooltip="Sistemsel otomatik olarak yürütülen kontrollerin oranı"
                 />
             </div>
@@ -298,8 +296,8 @@ function ControlInventoryPageContent() {
                             sortable: true,
                             render: (item: any) => (
                                 <div>
-                                    <div className="font-bold text-gray-900 text-sm">{item.ad}</div>
-                                    <div className="text-xs text-gray-500 mt-0.5">Süreç: {item.surec} • Birim: {item.birim}</div>
+                                    <div className="font-bold text-slate-900 text-sm">{item.ad}</div>
+                                    <div className="text-xs text-slate-500 mt-0.5">Süreç: {item.surec} • Birim: {item.birim}</div>
                                 </div>
                             )
                         },
@@ -308,9 +306,9 @@ function ControlInventoryPageContent() {
                             header: 'Tür & Yöntem',
                             width: '180px',
                             render: (item: any) => (
-                                <div className="text-xs text-gray-700 space-y-0.5">
+                                <div className="text-xs text-slate-700 space-y-0.5">
                                     <div className="font-semibold text-blue-900">{item.tur}</div>
-                                    <div className="text-[10px] text-gray-500">{item.yontem} ({item.siklik})</div>
+                                    <div className="text-2xs text-slate-500">{item.yontem} ({item.siklik})</div>
                                 </div>
                             )
                         },
@@ -324,7 +322,7 @@ function ControlInventoryPageContent() {
                                 return (
                                     <div className="space-y-1">
                                         <Badge variant="info" size="sm">{meta.cosoComponent}</Badge>
-                                        <div className="text-[11px] text-slate-600 tabular-nums">
+                                        <div className="text-2xs text-slate-600 tabular-nums">
                                             <span className={meta.isKciBreached ? 'text-red-700 font-bold' : ''}>
                                                 KCI: {meta.kciActual} / {meta.kciThreshold} {meta.kciUnit}
                                             </span>

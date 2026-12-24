@@ -275,7 +275,7 @@ export default function PublicEthicsPortalPage() {
                             Bildiriminiz başarıyla kaydedildi. Süreci takip etmek için aşağıdaki kodu saklayın.
                         </p>
                         <div className="bg-slate-50 p-5 rounded-xl border border-dashed border-slate-300 mb-6">
-                            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest mb-2.5">Takip Kodunuz</p>
+                            <p className="text-2xs font-semibold text-slate-500 uppercase tracking-widest mb-2.5">Takip Kodunuz</p>
                             <div className="flex items-center justify-center gap-2.5 flex-wrap sm:flex-nowrap">
                                 <div className="text-xl sm:text-2xl tabular-nums font-bold text-primary tracking-wider select-all break-all">
                                     {trackingResult}
@@ -574,10 +574,10 @@ export default function PublicEthicsPortalPage() {
                         rightContent={
                             <div className="flex items-center gap-4 flex-wrap sm:flex-nowrap">
                                 <div className="bg-white px-5 py-2.5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Takip Kodu:</span>
+                                    <span className="text-2xs font-black text-slate-400 uppercase tracking-widest">Takip Kodu:</span>
                                     <span className="text-primary tabular-nums font-black text-lg">{sorgulananKod}</span>
                                 </div>
-                                <div className="bg-primary text-white px-5 py-2.5 rounded-2xl text-[10px] font-black shadow-lg shadow-primary/20">
+                                <div className="bg-primary text-white px-5 py-2.5 rounded-2xl text-2xs font-black shadow-lg shadow-primary/20">
                                     {reportDetails.status || 'YENİ'}
                                 </div>
                             </div>
@@ -596,7 +596,7 @@ export default function PublicEthicsPortalPage() {
                                     </div>
                                     <div>
                                         <h2 className="font-bold text-slate-800 text-base">İletişim ve Mesaj Geçmişi</h2>
-                                        <p className="text-[10px] text-slate-400 font-medium">Müfettiş ile karşılıklı soru, cevap ve bilgi paylaşımı</p>
+                                        <p className="text-2xs text-slate-400 font-medium">Müfettiş ile karşılıklı soru, cevap ve bilgi paylaşımı</p>
                                     </div>
                                 </div>
                             </div>
@@ -608,7 +608,7 @@ export default function PublicEthicsPortalPage() {
                                     </p>
                                     <div className="mt-1.5 flex items-center gap-2">
                                         <div className="h-1.5 w-1.5 bg-primary rounded-full animate-pulse" />
-                                        <span className="text-[9px] text-slate-400 font-black">SİSTEM MESAJI</span>
+                                        <span className="text-2xs text-slate-400 font-black">SİSTEM MESAJI</span>
                                     </div>
                                 </div>
 
@@ -618,7 +618,7 @@ export default function PublicEthicsPortalPage() {
                                             <p className="text-xs leading-relaxed font-semibold">{msg.content}</p>
                                             <div className="mt-1.5 flex items-center gap-2">
                                                 <div className={`h-1 w-3 ${msg.isAdmin ? 'bg-slate-400' : 'bg-white/80'} rounded-full`} />
-                                                <span className={`text-[9px] font-black ${msg.isAdmin ? 'text-slate-400' : 'text-white/70'}`}>
+                                                <span className={`text-2xs font-black ${msg.isAdmin ? 'text-slate-400' : 'text-white/70'}`}>
                                                     {msg.isAdmin ? 'MÜFETTİŞ' : 'SİZ'} • {formatDateTime(msg.createdAt || msg.created_at)}
                                                 </span>
                                             </div>
@@ -632,10 +632,10 @@ export default function PublicEthicsPortalPage() {
                                 {chatFile && chatFile.length > 0 && (
                                     <div className="flex flex-wrap gap-2 px-1 py-1 -mx-1 pb-2 animate-in slide-in-from-bottom-1 duration-200 max-h-16 overflow-y-auto custom-scrollbar">
                                         {Array.from(chatFile).map((file, i) => (
-                                            <div key={i} className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg text-[10px] font-bold border border-slate-200 transition-all shadow-sm">
+                                            <div key={i} className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg text-2xs font-bold border border-slate-200 transition-all shadow-sm">
                                                 <Paperclip size={10} className="text-slate-400 shrink-0" />
                                                 <span className="truncate max-w-[120px]">{file.name}</span>
-                                                <span className="text-[8px] text-slate-400 shrink-0">{dosyaBoyutu(file.size)}</span>
+                                                <span className="text-2xs text-slate-400 shrink-0">{dosyaBoyutu(file.size)}</span>
                                                 <Button
                                                     type="button"
                                                     variant="ghost"
@@ -733,15 +733,15 @@ export default function PublicEthicsPortalPage() {
                                         
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="col-span-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100/80">
-                                                <span className="text-[9px] font-black text-slate-400 block mb-0.5">Kategori</span>
+                                                <span className="text-2xs font-black text-slate-400 block mb-0.5">Kategori</span>
                                                 <span className="text-slate-800 font-bold text-sm block" title={mappedCategory}>{mappedCategory}</span>
                                             </div>
                                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100/80">
-                                                <span className="text-[9px] font-black text-slate-400 block mb-0.5">Tarih / Saat</span>
+                                                <span className="text-2xs font-black text-slate-400 block mb-0.5">Tarih / Saat</span>
                                                 <span className="text-slate-800 font-bold text-xs block">{formatDateTime(reportDetails.createdAt || reportDetails.created_at)}</span>
                                             </div>
                                             <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100/80">
-                                                <span className="text-[9px] font-black text-slate-400 block mb-0.5">Öncelik</span>
+                                                <span className="text-2xs font-black text-slate-400 block mb-0.5">Öncelik</span>
                                                 <span className="text-slate-800 font-bold text-xs flex items-center gap-1.5">
                                                     <span className={`w-2 h-2 rounded-full shrink-0 ${getRiskDotColor(reportDetails.priority)} ${normalizeRiskLevel(reportDetails.priority) === 'Kritik' ? 'shadow-sm shadow-red-950/40 animate-pulse' : ''}`} />
                                                     <span>{reportDetails.priority || 'Belirsiz'}</span>
@@ -750,7 +750,7 @@ export default function PublicEthicsPortalPage() {
                                         </div>
 
                                         <div>
-                                            <span className="text-[9px] font-black text-slate-400 tracking-[0.2em] block mb-1.5 pl-1">Bildirim Açıklaması</span>
+                                            <span className="text-2xs font-black text-slate-400 tracking-[0.2em] block mb-1.5 pl-1">Bildirim Açıklaması</span>
                                             <div className="text-slate-600 leading-relaxed text-xs bg-slate-50/70 p-5 rounded-2xl border border-slate-100 font-medium min-h-[140px] max-h-72 overflow-y-auto custom-scrollbar whitespace-pre-wrap">
                                                 {reportDetails.description}
                                             </div>

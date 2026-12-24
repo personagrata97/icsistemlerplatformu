@@ -60,7 +60,7 @@ export const SOZLESME_DURUMU: Record<string, string> = { AKTIF: 'Aktif', TAKIPTE
 export const GECIKME_ARALIKLARI = [
     { value: 'YOK', label: 'Gecikme yok' }, { value: '1-30', label: '1–30 gün' }, { value: '31-90', label: '31–90 gün' }, { value: '90+', label: '90 günden fazla' }, { value: 'BILINMIYOR', label: 'Bilgi yok' },
 ];
-export const LIMIT_ADI: Record<Seviye, string> = { RED: 'Kritik limit', YELLOW: 'Erken uyarı eşiği', GREEN: 'Hedef' };
+export const LIMIT_ADI: Record<Seviye, string> = { RED: 'Limit', YELLOW: 'Erken uyarı eşiği', GREEN: 'Hedef' };
 
 export const hesapIletisi = (kayit: string, { hesaplandi }: HesapSonucu): [string, 'success' | 'warning'] =>
     hesaplandi ? [`${kayit} Göstergeler yeniden hesaplandı.`, 'success'] : [`${kayit} Göstergeler yeniden hesaplanamadı; Ana Panel'den yeniden deneyin.`, 'warning'];

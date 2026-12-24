@@ -100,7 +100,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                         { label: 'Tebliğ Tarihi', value: kayit.tebligTarihi && formatDate(kayit.tebligTarihi) },
                         {
                             label: kaynak === 'KONTROL' && kayit.asama === 'YANIT_BEKLIYOR' ? 'Son Yanıt Tarihi' : 'Termin Tarihi',
-                            value: kayit.sonTarih && <span className={kayit.gecikti ? 'text-rose-700 font-bold' : ''}>{formatDate(kayit.sonTarih)}{kayit.gecikti && ' (gecikti)'}</span>,
+                            value: kayit.sonTarih && <span className={kayit.gecikti ? 'text-red-700 font-bold' : ''}>{formatDate(kayit.sonTarih)}{kayit.gecikti && ' (gecikti)'}</span>,
                         },
                         ...(kayit.denetim ? [{ label: 'Denetim', value: kayit.denetim }] : []),
                     ]}
@@ -164,7 +164,7 @@ export default function PortalKayitPage({ params }: { params: { kaynak: Kaynak; 
                                     <p className="text-sm font-semibold text-slate-800 break-all">{k.ad}</p>
                                     <p className="text-xs text-slate-500 mt-0.5">{formatDateTime(k.tarih)}{k.aciklama && k.aciklama !== k.ad && ` · ${k.aciklama}`}</p>
                                     {k.aksiyon && <p className="text-xs text-slate-600 mt-0.5">Aksiyon: {k.aksiyon}</p>}
-                                    {k.durum === 'RED' && k.redGerekcesi && <p className="text-xs text-rose-700 mt-1">Ret gerekçesi: {k.redGerekcesi}</p>}
+                                    {k.durum === 'RED' && k.redGerekcesi && <p className="text-xs text-red-700 mt-1">Ret gerekçesi: {k.redGerekcesi}</p>}
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Badge variant={BELGE_DURUMU[k.durum].renk}>{BELGE_DURUMU[k.durum].ad}</Badge>

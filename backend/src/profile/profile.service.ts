@@ -576,10 +576,10 @@ export class ProfileService {
 
         return {
             kpis: [
-                { key: 'activeTasks', label: 'Aktif Denetimlerim', value: queue.assignedCount, unit: 'görev', color: 'emerald', tooltip: 'Üzerinize atanan veya gözetim sorumlusu olduğunuz aktif denetimler' },
-                { key: 'openFindings', label: 'Açık Bulgularım', value: allMyFindings.filter((f) => !SONUCLANMIS.includes(f.status)).length, unit: 'bulgu', color: 'amber', tooltip: 'Hazırladığınız, atandığınız veya incelediğiniz açık bulgular' },
-                { key: 'avgDuration', label: 'Ort. Denetim / Kapatma Sürem', value: avgAuditDays !== null ? `${avgAuditDays} gün` : (avgFindingCloseDays !== null ? `${avgFindingCloseDays} gün` : '-'), unit: avgFindingCloseDays !== null && avgAuditDays !== null ? `Bulgu: ${avgFindingCloseDays} gün` : 'gerçekleşen', color: 'blue', tooltip: 'Tamamlanan denetim ve bulgu kayıtlarınızın ortalama gerçekleşme süresi' },
-                { key: 'onTime', label: 'Zamanında Tamamlama / Efor', value: onTimeRate !== null ? `%${onTimeRate}` : `${yearlyTimesheetHours} saat`, unit: onTimeRate !== null ? `${yearlyTimesheetHours} saat efor` : 'bu yıl', color: 'indigo', tooltip: 'Termin tarihine uyum oranınız ve yıllık toplam efor saatiniz' },
+                { key: 'activeTasks', label: 'Aktif Denetimlerim', value: queue.assignedCount, unit: 'görev', tooltip: 'Üzerinize atanan veya gözetim sorumlusu olduğunuz aktif denetimler' },
+                { key: 'openFindings', label: 'Açık Bulgularım', value: allMyFindings.filter((f) => !SONUCLANMIS.includes(f.status)).length, unit: 'bulgu', tone: 'warning', tooltip: 'Hazırladığınız, atandığınız veya incelediğiniz açık bulgular' },
+                { key: 'avgDuration', label: 'Ort. Denetim / Kapatma Sürem', value: avgAuditDays !== null ? `${avgAuditDays} gün` : (avgFindingCloseDays !== null ? `${avgFindingCloseDays} gün` : '-'), unit: avgFindingCloseDays !== null && avgAuditDays !== null ? `Bulgu: ${avgFindingCloseDays} gün` : 'gerçekleşen', tooltip: 'Tamamlanan denetim ve bulgu kayıtlarınızın ortalama gerçekleşme süresi' },
+                { key: 'onTime', label: 'Zamanında Tamamlama / Efor', value: onTimeRate !== null ? `%${onTimeRate}` : `${yearlyTimesheetHours} saat`, unit: onTimeRate !== null ? `${yearlyTimesheetHours} saat efor` : 'bu yıl', tooltip: 'Termin tarihine uyum oranınız ve yıllık toplam efor saatiniz' },
             ],
             metrics: {
                 avgAuditDays,
@@ -692,10 +692,10 @@ export class ProfileService {
 
         return {
             kpis: [
-                { key: 'controls', label: 'Kontrollerim & Testlerim', value: `${myControls.length} / ${myTests.length}`, unit: 'kontrol / test', color: 'emerald', tooltip: 'Sorumluluğunuzdaki kontrol maddeleri ve yürüttüğünüz kontrol testleri' },
-                { key: 'deficiencies', label: 'Açık Eksikliklerim', value: openDefs.length, unit: 'eksiklik', color: 'amber', tooltip: 'Takip ettiğiniz açık iç kontrol eksiklikleri' },
-                { key: 'avgClose', label: 'Ort. Eksiklik Kapatma Sürem', value: avgDeficiencyCloseDays !== null ? `${avgDeficiencyCloseDays} gün` : '-', unit: 'ortalama', color: 'blue', tooltip: 'Kapanan kontrol eksikliklerinin ortalama çözüm süresi' },
-                { key: 'effectiveness', label: 'Test Etkinlik / Efor', value: testEffectivenessRate !== null ? `%${testEffectivenessRate}` : `${yearlyTimesheetHours} saat`, unit: onTimeRate !== null ? `%${onTimeRate} zamanında` : `${yearlyTimesheetHours} saat efor`, color: 'indigo', tooltip: 'Etkin sonuçlanan test oranınız ve zamanında kapanma oranı' },
+                { key: 'controls', label: 'Kontrollerim ve Testlerim', value: `${myControls.length} / ${myTests.length}`, unit: 'kontrol / test', tooltip: 'Sorumluluğunuzdaki kontrol maddeleri ve yürüttüğünüz kontrol testleri' },
+                { key: 'deficiencies', label: 'Açık Eksikliklerim', value: openDefs.length, unit: 'eksiklik', tone: 'warning', tooltip: 'Takip ettiğiniz açık iç kontrol eksiklikleri' },
+                { key: 'avgClose', label: 'Ort. Eksiklik Kapatma Sürem', value: avgDeficiencyCloseDays !== null ? `${avgDeficiencyCloseDays} gün` : '-', unit: 'ortalama', tooltip: 'Kapanan kontrol eksikliklerinin ortalama çözüm süresi' },
+                { key: 'effectiveness', label: 'Test Etkinlik / Efor', value: testEffectivenessRate !== null ? `%${testEffectivenessRate}` : `${yearlyTimesheetHours} saat`, unit: onTimeRate !== null ? `%${onTimeRate} zamanında` : `${yearlyTimesheetHours} saat efor`, tooltip: 'Etkin sonuçlanan test oranınız ve zamanında kapanma oranı' },
             ],
             metrics: { avgDeficiencyCloseDays, testEffectivenessRate, onTimeRate, yearlyTimesheetHours },
             queue: {
@@ -795,10 +795,10 @@ export class ProfileService {
 
         return {
             kpis: [
-                { key: 'alerts', label: 'Sırası Bizde Olan Uyarılar', value: siradakiler.length, unit: 'uyarı', color: 'amber', tooltip: 'Birime atanacak, yanıtı değerlendirilecek ya da kapatılabilecek uyarılar' },
-                { key: 'approvals', label: 'İncelenecek Belgeler', value: approvals.length, unit: 'belge', color: 'blue', tooltip: 'Birimlerin aksiyonlar için eklediği, karar bekleyen belgeler' },
-                { key: 'actions', label: 'Eklediğim Aksiyonlar', value: acikAksiyonlar.length, unit: geciken ? `${geciken} aksiyonun termini geçti` : 'açık aksiyon', color: 'emerald', tooltip: 'Uyarılara eklediğiniz, henüz tamamlanmamış aksiyonlar' },
-                { key: 'closed', label: 'Kapattığım Uyarılar', value: kapattiklarim, unit: 'uyarı', color: 'indigo', tooltip: 'Değerlendirip kapattığınız uyarılar' },
+                { key: 'alerts', label: 'Sırası Bizde Olan Uyarılar', value: siradakiler.length, unit: 'uyarı', tone: 'warning', tooltip: 'Birime atanacak, yanıtı değerlendirilecek ya da kapatılabilecek uyarılar' },
+                { key: 'approvals', label: 'İncelenecek Belgeler', value: approvals.length, unit: 'belge', tooltip: 'Birimlerin aksiyonlar için eklediği, karar bekleyen belgeler' },
+                { key: 'actions', label: 'Eklediğim Aksiyonlar', value: acikAksiyonlar.length, unit: geciken ? `${geciken} aksiyonun termini geçti` : 'açık aksiyon', tooltip: 'Uyarılara eklediğiniz, henüz tamamlanmamış aksiyonlar' },
+                { key: 'closed', label: 'Kapattığım Uyarılar', value: kapattiklarim, unit: 'uyarı', tooltip: 'Değerlendirip kapattığınız uyarılar' },
             ],
             metrics: {},
             queue: { assignedCount: siradakiler.length, revisionCount: 0, approvalCount: approvals.length, revisions: [], approvals },
@@ -873,10 +873,10 @@ export class ProfileService {
 
         return {
             kpis: [
-                { key: 'openMatches', label: 'İnceleme Bekleyen Eşleşme', value: openMatches.length, unit: 'açık kayıt', color: 'amber', tooltip: 'Uyum Birimi incelemesi bekleyen açık yaptırım eşleşmeleri' },
-                { key: 'decisions', label: 'Karar Verdiğim Eşleşmeler', value: myMatches.length, unit: 'karar', color: 'emerald', tooltip: 'Tarafınızca sonuçlandırılan toplam yaptırım eşleşmesi sayısı' },
-                { key: 'avgDecision', label: 'Ort. Eşleşme Karar Sürem', value: avgMatchDecisionHours !== null ? `${avgMatchDecisionHours} saat` : '-', unit: 'ortalama', color: 'blue', tooltip: 'Eşleşme kaydının oluşması ile kararınız arasındaki ortalama süre' },
-                { key: 'edd', label: 'EDD Dosyalarım & Taramalar', value: `${myEddRecords.length} / ${myScreenings.length}`, unit: 'EDD / tarama', color: 'indigo', tooltip: 'İncelediğiniz EDD dosyaları ve başlattığınız tarama sayısı' },
+                { key: 'openMatches', label: 'İnceleme Bekleyen Eşleşme', value: openMatches.length, unit: 'açık kayıt', tone: 'warning', tooltip: 'Uyum Birimi incelemesi bekleyen açık yaptırım eşleşmeleri' },
+                { key: 'decisions', label: 'Karar Verdiğim Eşleşmeler', value: myMatches.length, unit: 'karar', tooltip: 'Tarafınızca sonuçlandırılan toplam yaptırım eşleşmesi sayısı' },
+                { key: 'avgDecision', label: 'Ort. Eşleşme Karar Sürem', value: avgMatchDecisionHours !== null ? `${avgMatchDecisionHours} saat` : '-', unit: 'ortalama', tooltip: 'Eşleşme kaydının oluşması ile kararınız arasındaki ortalama süre' },
+                { key: 'edd', label: 'İnceleme Dosyalarım ve Taramalarım', value: `${myEddRecords.length} / ${myScreenings.length}`, unit: 'dosya / tarama', tooltip: 'İncelediğiniz müşteri dosyaları ve başlattığınız tarama sayısı' },
             ],
             metrics: { avgMatchDecisionHours, avgEddDays, totalDecisions: myMatches.length },
             queue: {
@@ -972,10 +972,10 @@ export class ProfileService {
 
         return {
             kpis: [
-                { key: 'findings', label: 'Birim Açık Bulguları', value: openUnitFindings.length, unit: 'bulgu', color: 'amber', tooltip: 'Biriminize tebliğ edilen açık denetim bulguları' },
-                { key: 'defs', label: 'Birim Kontrol Eksiklikleri', value: openUnitDefs.length, unit: 'eksiklik', color: 'orange', tooltip: 'Biriminize iletilen açık iç kontrol eksiklikleri' },
-                { key: 'upcoming', label: '7 Gün İçindeki Terminler', value: upcomingDeadlines, unit: 'kayıt', color: 'rose', tooltip: 'Önümüzdeki 7 gün içinde vadesi dolacak aksiyonlar' },
-                { key: 'avgReply', label: 'Ort. Birim Yanıt Süresi', value: avgUnitResponseDays !== null ? `${avgUnitResponseDays} gün` : '-', unit: 'ortalama', color: 'blue', tooltip: 'Tebliğ edilen bulgulara ortalama yanıt verme süreniz' },
+                { key: 'findings', label: 'Birim Açık Bulguları', value: openUnitFindings.length, unit: 'bulgu', tone: 'warning', tooltip: 'Biriminize tebliğ edilen açık denetim bulguları' },
+                { key: 'defs', label: 'Birim Kontrol Eksiklikleri', value: openUnitDefs.length, unit: 'eksiklik', tone: 'warning', tooltip: 'Biriminize iletilen açık iç kontrol eksiklikleri' },
+                { key: 'upcoming', label: '7 Gün İçindeki Terminler', value: upcomingDeadlines, unit: 'kayıt', tone: 'warning', tooltip: 'Önümüzdeki 7 gün içinde vadesi dolacak aksiyonlar' },
+                { key: 'avgReply', label: 'Ort. Birim Yanıt Süresi', value: avgUnitResponseDays !== null ? `${avgUnitResponseDays} gün` : '-', unit: 'ortalama', tooltip: 'Tebliğ edilen bulgulara ortalama yanıt verme süreniz' },
             ],
             metrics: { avgUnitResponseDays, upcomingDeadlines },
             queue: {

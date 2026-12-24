@@ -15,10 +15,10 @@ export default function FieldLabel({ label, required, error, htmlFor, className 
         <label
             htmlFor={htmlFor}
             title={ad}
-            className={className || clsx('block text-xs font-semibold leading-5 min-h-[20px] mb-1.5', error ? 'text-rose-600' : 'text-slate-700')}
+            className={className || clsx('block text-xs font-semibold leading-5 min-h-[20px] mb-1.5', error ? 'text-red-600' : 'text-slate-700')}
         >
             {ad}
-            {(required || ad !== label) && <span className="text-rose-500 ml-0.5">*</span>}
+            {(required || ad !== label) && <span className="text-red-500 ml-0.5">*</span>}
         </label>
     );
 }

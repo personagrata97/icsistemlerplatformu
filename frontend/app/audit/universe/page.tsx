@@ -12,7 +12,7 @@ import Button from '@/components/ui/Button';
 import TableActions, { type TableActionsItem } from '@/components/ui/TableActions';
 
 import { auditApi } from '@/lib/audit-api';
-import { getRiskCardLightClass } from '@/lib/risk-colors';
+import { getRiskCardLightClass, getRiskDotColor, getRiskLevelFromScore, getRiskTextColor } from '@/lib/risk-colors';
 import Modal from '@/components/ui/Modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import SegmentedTabs from '@/components/ui/SegmentedTabs';
@@ -24,7 +24,6 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { NoResultsState, NoDataState } from '@/components/ui/EmptyState';
 import CodeBadge from '@/components/ui/CodeBadge';
 import RiskHeatmap from '@/components/audit/RiskHeatmap';
-import ThreeLinesSignalsPanel from '@/components/audit/ThreeLinesSignalsPanel';
 import RiskMatrix from '@/components/audit/RiskMatrix';
 import Pagination from '@/components/ui/Pagination';
 import StatCard from '@/components/ui/StatCard';
@@ -38,7 +37,7 @@ import UnitScorecardModal from '@/components/audit/UnitScorecardModal';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { TEST_SONUCU } from '@/lib/calisma-programi';
 import ControlPickerModal from '@/components/audit/ControlPickerModal';
-import { getRiskScoreColor, getRiskLevelFromScore, getAuditCycleFromScore, formatDate } from '@/lib/audit-utils';
+import { getRiskScoreColor, getAuditCycleFromScore, formatDate } from '@/lib/audit-utils';
 import { sanitizeTurkishFileName } from '@/lib/export-utils';
 import { useAuth } from '@/context/AuthContext';
 import FormInput from "@/components/ui/FormInput";
@@ -241,7 +240,7 @@ const TreeNode = ({ node, units, level, canManage, onEdit, onDelete, onViewRCM, 
     return (
         <div className="w-full">
             <div
-                className={`flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer border-l-2 ${level === 0 ? 'border-primary bg-blue-50/40 mt-2 mb-1' : 'border-transparent'}`}
+                className={`flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer border-l-2 ${level === 0 ? 'border-primary bg-blue-50/40 mt-2 mb-1' : 'border-transparent'}`}
                 style={{ paddingLeft: `${Math.max(8, (level) * 24)}px` }}
                 onClick={() => setIsOpen(!isOpen)}
             >
@@ -250,18 +249,18 @@ const TreeNode = ({ node, units, level, canManage, onEdit, onDelete, onViewRCM, 
                         <button
                             title={isOpen ? "Daralt" : "Genişlet"}
                             onClick={(e) => { e.stopPropagation(); setIsOpen(!isOpen); }}
-                            className="p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700 rounded transition-colors"
+                            className="p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 rounded transition-colors"
                         >
                             {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                         </button>
                     ) : (
-                        <div className="w-1.5 h-1.5 rounded-full bg-gray-300" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
                     )}
                 </div>
 
-                {level === 0 ? <Building size={16} className="text-primary flex-shrink-0" /> : <Briefcase size={14} className="text-gray-500 flex-shrink-0" />}
+                {level === 0 ? <Building size={16} className="text-primary flex-shrink-0" /> : <Briefcase size={14} className="text-slate-500 flex-shrink-0" />}
 
-                <span className={`font-medium text-sm flex-1 ${level === 0 ? 'text-gray-900' : 'text-gray-700'}`}>
+                <span className={`font-medium text-sm flex-1 ${level === 0 ? 'text-slate-900' : 'text-slate-700'}`}>
                     {node.title}
                 </span>
 
@@ -288,23 +287,23 @@ const TreeNode = ({ node, units, level, canManage, onEdit, onDelete, onViewRCM, 
                     {hasUnits && (
                         <div className="space-y-1 mb-2 mt-1" style={{ paddingLeft: `${(level + 1) * 24 + 12}px` }}>
                             {matchingUnits.map(unit => (
-                                <div key={unit.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 bg-white border border-gray-100 rounded-md shadow-sm hover:border-primary/40 transition-colors group">
+                                <div key={unit.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 bg-white border border-slate-100 rounded-md shadow-sm hover:border-primary/40 transition-colors group">
                                     <div className="flex items-start sm:items-center gap-3 mb-2 sm:mb-0">
-                                        <div className={`p-1.5 rounded-md ${unit.riskScore && unit.riskScore >= 85 ? 'bg-rose-100 text-rose-600' : unit.riskScore && unit.riskScore >= 65 ? 'bg-slate-100 text-slate-700' : unit.riskScore && unit.riskScore >= 40 ? 'bg-slate-100 text-slate-700' : 'bg-slate-100 text-slate-700'}`}>
+                                        <div className={`p-1.5 rounded-md ${unit.riskScore && unit.riskScore >= 85 ? 'bg-red-100 text-red-600' : unit.riskScore && unit.riskScore >= 65 ? 'bg-slate-100 text-slate-700' : unit.riskScore && unit.riskScore >= 40 ? 'bg-slate-100 text-slate-700' : 'bg-slate-100 text-slate-700'}`}>
                                             <Activity size={14} />
                                         </div>
                                         <div>
-                                            <p className="text-sm font-semibold text-gray-800 group-hover:text-primary transition-colors">{unit.name}</p>
+                                            <p className="text-sm font-semibold text-slate-800 group-hover:text-primary transition-colors">{unit.name}</p>
                                             <div className="flex items-center gap-2 mt-0.5">
-                                                <span className="text-[10px] uppercase font-bold tracking-wider text-gray-500">{unit.type}</span>
-                                                {unit.code && <CodeBadge code={unit.code} size="sm" variant="secondary" />}
+                                                <span className="text-2xs uppercase font-bold tracking-wider text-slate-500">{unit.type}</span>
+                                                {unit.code && <CodeBadge code={unit.code} size="sm" />}
                                             </div>
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-3 pl-9 sm:pl-0">
                                         <div className="flex flex-col items-end">
                                             <StatusBadge value={`${unit.riskScore || 0}`} type="risk" size="sm" />
-                                            {unit.auditCycle && <span className="text-[10px] text-gray-500 mt-1">Döngü: {unit.auditCycle} Yıl</span>}
+                                            {unit.auditCycle && <span className="text-2xs text-slate-500 mt-1">Döngü: {unit.auditCycle} Yıl</span>}
                                         </div>
                                         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                                             <TableActions
@@ -393,8 +392,6 @@ function AuditUniversePageContent() {
     // Real-world dynamic states for Document Upload and process matrix
     const [uploadedFiles, setUploadedFiles] = useState<any[]>([]);
     const [customRcmRows, setCustomRcmRows] = useState<any[]>([]);
-    const [combinedAssurance, setCombinedAssurance] = useState<any>(null);
-    const [showCombinedAssurance, setShowCombinedAssurance] = useState(false);
 
     const handleFileUpload = (files: FileList | null) => {
         if (!files || files.length === 0) return;
@@ -491,14 +488,12 @@ function AuditUniversePageContent() {
     const loadData = async (showOverlay = true) => {
         if (showOverlay) setLoading(true);
         try {
-            const [data, staffData, assuranceData] = await Promise.all([
+            const [data, staffData] = await Promise.all([
                 auditApi.getAuditableUnits(false),
                 auditApi.getStaff(),
-                auditApi.getCombinedAssuranceSignals().catch(() => null),
             ]);
             setUnits(data?.items || (Array.isArray(data) ? data : []));
             setStaffList(staffData?.items || (Array.isArray(staffData) ? staffData : []));
-            if (assuranceData) setCombinedAssurance(assuranceData);
         } catch (error) {
             console.error('Birim listesi yükleme hatası:', error);
             setUnits([]);
@@ -840,7 +835,6 @@ function AuditUniversePageContent() {
                 <StatCard
                     title="Toplam Birim"
                     value={statsCounts.total}
-                    tone="total"
                     icon={<Building size={20} />}
                     subtext="Toplam Envanter"
                     infoTooltip="Denetim evrenindeki (denetlenebilir süreç, şube veya departman) toplam kayıt sayısıdır."
@@ -850,7 +844,7 @@ function AuditUniversePageContent() {
                 <StatCard
                     title="Kritik Risk"
                     value={statsCounts.kritik}
-                    color="rose"
+                    risk="Kritik"
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.kritik / statsCounts.total) * 100)}` : "Evren Payı: %0"}
                     infoTooltip="Yıllık risk değerlendirmesinde 'Kritik' derecesi almış ve öncelikli denetlenmesi gereken birimlerdir."
@@ -860,7 +854,7 @@ function AuditUniversePageContent() {
                 <StatCard
                     title="Yüksek Risk"
                     value={statsCounts.yuksek}
-                    color="red"
+                    risk="Yüksek"
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.yuksek / statsCounts.total) * 100)}` : "Evren Payı: %0"}
                     infoTooltip="Risk değerlendirmesinde 'Yüksek' seviyede çıkan denetlenebilir birimlerdir."
@@ -870,7 +864,7 @@ function AuditUniversePageContent() {
                 <StatCard
                     title="Orta Risk"
                     value={statsCounts.orta}
-                    color="orange"
+                    risk="Orta"
                     icon={<AlertTriangle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.orta / statsCounts.total) * 100)}` : "Evren Payı: %0"}
                     infoTooltip="Kabul edilebilir ancak izlenmesi gereken risk seviyesine (Orta) sahip birimlerdir."
@@ -880,7 +874,7 @@ function AuditUniversePageContent() {
                 <StatCard
                     title="Düşük Risk"
                     value={statsCounts.dusuk}
-                    color="yellow"
+                    risk="Düşük"
                     icon={<CheckCircle size={20} />}
                     subtext={statsCounts.total > 0 ? `Evren Payı: %${Math.round((statsCounts.dusuk / statsCounts.total) * 100)}` : "Evren Payı: %0"}
                     infoTooltip="Risk seviyesi düşük olan birimler"
@@ -890,7 +884,7 @@ function AuditUniversePageContent() {
                 <StatCard
                     title="Açık Bulgu"
                     value={statsCounts.openFindings}
-                    tone="planned"
+                    tone="warning"
                     icon={<FileText size={20} />}
                     subtext="Çözüm Bekleyen"
                     infoTooltip="Geçmiş denetimlerinden kaynaklı, halen giderilmemiş açık bulgusu bulunan birimlerin sayısıdır."
@@ -910,7 +904,6 @@ function AuditUniversePageContent() {
                 <StatCard
                     title="Zorunlu Denetim"
                     value={statsCounts.mandatoryCount}
-                    color="indigo"
                     icon={<Shield size={20} />}
                     subtext="Yasal Zorunluluk"
                     infoTooltip="Yasal mevzuat ve düzenleyici otoriteler tarafından belirli periyotlarla zorunlu olarak denetlenmesi gereken birim ve süreçlerin sayısıdır."
@@ -918,14 +911,6 @@ function AuditUniversePageContent() {
                     onClick={toggleMandatoryFilter}
                 />
             </div>
-
-            {/* IIA 2024 Standart 9.5 — Birleşik Güvence (2. Hat Salt-Okunur Sinyalleri) */}
-            {combinedAssurance && (
-                <ThreeLinesSignalsPanel
-                    combinedAssurance={combinedAssurance}
-                    onImported={() => loadData(false)}
-                />
-            )}
 
             {/* Standart Araç Çubuğu */}
             <PageToolbar
@@ -1030,7 +1015,7 @@ function AuditUniversePageContent() {
                     />
                 </div>
             ) : viewMode === 'matrix' ? (
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-[700px]">
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden min-h-[700px]">
                     <RiskMatrix
                         items={filteredUnits.map(u => ({
                             id: u.id,
@@ -1068,7 +1053,7 @@ function AuditUniversePageContent() {
                                 <div className="flex flex-col items-center">
                                     <div className="cell-title">{unit.name}</div>
                                     {unit.mandatoryAudit && (
-                                        <Badge variant="primary" size="sm" className="mt-0.5 gap-1">
+                                        <Badge variant="info" size="sm" className="mt-0.5 gap-1">
                                             <Shield size={10} /> Zorunlu
                                         </Badge>
                                     )}
@@ -1099,7 +1084,7 @@ function AuditUniversePageContent() {
                                 <div className="flex flex-col items-center gap-0.5 justify-center">
                                     <StatusBadge value={unit.riskLevel} type="risk" size="sm" />
                                     {unit.residualRiskScore !== undefined && (
-                                        <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-medium ${getRiskScoreColor(unit.residualRiskScore || 0)} opacity-70`}>
+                                        <span className={`inline-block px-1.5 py-0.5 rounded text-2xs font-medium ${getRiskScoreColor(unit.residualRiskScore || 0)} opacity-70`}>
                                             Artık: {unit.residualRiskScore}
                                         </span>
                                     )}
@@ -1113,7 +1098,7 @@ function AuditUniversePageContent() {
                             width: '120px',
                             align: 'center',
                             render: (unit: AuditableUnit) => (
-                                <StatusBadge value={unit.controlEffectiveness} type="control" />
+                                <StatusBadge value={unit.controlEffectiveness} type="status" />
                             )
                         },
                         {
@@ -1125,11 +1110,10 @@ function AuditUniversePageContent() {
                             render: (unit: AuditableUnit) => (
                                 <div className="flex flex-col items-center justify-center gap-1">
                                     <div className="cell-date">
-                                        <Calendar size={14} className="text-gray-400" />
                                         {formatDate(unit.lastAuditDate)}
                                     </div>
                                     {unit.lastAuditResult && (
-                                        <StatusBadge type="result" value={unit.lastAuditResult} size="sm" />
+                                        <StatusBadge type="status" value={unit.lastAuditResult} size="sm" />
                                     )}
                                 </div>
                             )
@@ -1145,7 +1129,7 @@ function AuditUniversePageContent() {
                                         {unit.openFindingsCount}
                                     </Badge>
                                 ) : (
-                                    <span className="text-gray-300">-</span>
+                                    <span className="text-slate-300">-</span>
                                 )
                             )
                         },
@@ -1190,7 +1174,7 @@ function AuditUniversePageContent() {
                     sortColumn={sortColumn}
                     sortDirection={sortDir}
                     onSort={handleSort}
-                    className="shadow-sm border border-gray-100"
+                    className="shadow-sm border border-slate-100"
                 />
             ) : viewMode === 'coverage' ? (
                 /* Kapsam Analizi Görünümü */
@@ -1206,16 +1190,16 @@ function AuditUniversePageContent() {
                         return (
                             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6">
                                 <div className="flex items-center justify-between mb-3">
-                                    <h3 className="font-semibold text-gray-800">Denetim Kapsama Özeti</h3>
+                                    <h3 className="font-semibold text-slate-800">Denetim Kapsama Özeti</h3>
                                     <span className="text-2xl font-bold text-primary">%{coveragePercent}</span>
                                 </div>
-                                <div className="w-full h-4 bg-gray-200 rounded-full overflow-hidden mb-2">
+                                <div className="w-full h-4 bg-slate-200 rounded-full overflow-hidden mb-2">
                                     <div className="h-full bg-emerald-500 transition-all duration-500 rounded-full" style={{ width: `${coveragePercent}%` }} />
                                 </div>
-                                <div className="flex gap-6 text-sm text-gray-600">
+                                <div className="flex gap-6 text-sm text-slate-600">
                                     <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" /> Denetlenen: <strong>{audited}</strong></span>
                                     <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-red-500 inline-block" /> Gecikmiş/Hiç: <strong>{overdue}</strong></span>
-                                    <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-gray-300 inline-block" /> Toplam: <strong>{filteredUnits.length}</strong></span>
+                                    <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-slate-300 inline-block" /> Toplam: <strong>{filteredUnits.length}</strong></span>
                                 </div>
                             </div>
                         );
@@ -1228,8 +1212,8 @@ function AuditUniversePageContent() {
                                 sortable: true,
                                 render: (unit: AuditableUnit) => (
                                     <div className="flex flex-col">
-                                        <div className="font-medium text-gray-900">{unit.name}</div>
-                                        <div className="text-xs text-gray-500">{unit.type}{unit.code ? ` • ${unit.code}` : ''}</div>
+                                        <div className="font-medium text-slate-900">{unit.name}</div>
+                                        <div className="text-xs text-slate-500">{unit.type}{unit.code ? ` • ${unit.code}` : ''}</div>
                                     </div>
                                 )
                             },
@@ -1260,7 +1244,7 @@ function AuditUniversePageContent() {
                                 sortable: true,
                                 width: '100px',
                                 render: (unit: AuditableUnit) => (
-                                    <span className="text-sm font-medium text-gray-700">{unit.auditCycle ? `${unit.auditCycle} Yıl` : '—'}</span>
+                                    <span className="text-sm font-medium text-slate-700">{unit.auditCycle ? `${unit.auditCycle} Yıl` : '—'}</span>
                                 )
                             },
                             {
@@ -1313,7 +1297,7 @@ function AuditUniversePageContent() {
                         data={coverageSortedUnits}
                         loading={loading}
                         rowKey="id"
-                        className="shadow-sm border border-gray-100"
+                        className="shadow-sm border border-slate-100"
                     />
                 </div>
             ) : viewMode === 'tree' ? (
@@ -1349,14 +1333,14 @@ function AuditUniversePageContent() {
                                     <div className="flex items-start justify-between">
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2">
-                                                <h3 className="font-semibold text-gray-900 truncate">{item.name}</h3>
+                                                <h3 className="font-semibold text-slate-900 truncate">{item.name}</h3>
                                                 {item.mandatoryAudit && (
-                                                    <Shield size={14} className="text-purple-600 flex-shrink-0" />
+                                                    <Shield size={14} className="text-blue-600 flex-shrink-0" />
                                                 )}
                                             </div>
                                             <div className="flex items-center gap-2 mt-1">
-                                                {item.code && <span className="text-xs text-gray-500">{item.code}</span>}
-                                                <span className="text-xs bg-white/80 px-1.5 py-0.5 rounded text-gray-600">{item.type}</span>
+                                                {item.code && <span className="text-xs text-slate-500">{item.code}</span>}
+                                                <span className="text-xs bg-white/80 px-1.5 py-0.5 rounded text-slate-600">{item.type}</span>
                                             </div>
                                         </div>
                                         <div className="flex flex-col items-end gap-1">
@@ -1372,38 +1356,37 @@ function AuditUniversePageContent() {
                                 <div className="p-4 space-y-3">
                                     {/* Hızlı Göstergeler */}
                                     <div className="grid grid-cols-3 gap-2 text-center">
-                                        <div className="bg-gray-50 rounded p-2 flex flex-col items-center justify-center">
-                                            <StatusBadge type="control" value={item.controlEffectiveness} size="sm" />
-                                            <div className="text-xs text-gray-500">Kontrol</div>
+                                        <div className="bg-slate-50 rounded p-2 flex flex-col items-center justify-center">
+                                            <StatusBadge type="status" value={item.controlEffectiveness} size="sm" />
+                                            <div className="text-xs text-slate-500">Kontrol</div>
                                         </div>
-                                        <div className="bg-gray-50 rounded p-2">
-                                            <div className="text-sm font-bold text-gray-700">{item.auditCycle || '-'} Yıl</div>
-                                            <div className="text-xs text-gray-500">Döngü</div>
+                                        <div className="bg-slate-50 rounded p-2">
+                                            <div className="text-sm font-bold text-slate-700">{item.auditCycle || '-'} Yıl</div>
+                                            <div className="text-xs text-slate-500">Döngü</div>
                                         </div>
-                                        <div className="bg-gray-50 rounded p-2">
-                                            <div className={`text-sm font-bold ${(item.openFindingsCount || 0) > 0 ? 'text-red-600' : 'text-gray-400'}`}>
+                                        <div className="bg-slate-50 rounded p-2">
+                                            <div className={`text-sm font-bold ${(item.openFindingsCount || 0) > 0 ? 'text-red-600' : 'text-slate-400'}`}>
                                                 {item.openFindingsCount || 0}
                                             </div>
-                                            <div className="text-xs text-gray-500">Açık Bulgu</div>
+                                            <div className="text-xs text-slate-500">Açık Bulgu</div>
                                         </div>
                                     </div>
 
                                     {/* Son Denetim Bilgisi */}
                                     <div className="flex items-center justify-between text-sm border-t pt-3">
-                                        <div className="flex items-center gap-2 text-gray-600">
+                                        <div className="flex items-center gap-2 text-slate-600">
                                             <DateDisplay
                                                 date={item.lastAuditDate}
-                                                showIcon
                                                 format={{ day: '2-digit', month: '2-digit', year: 'numeric' }}
                                             />
-                                            {!item.lastAuditDate && <span className="text-gray-400 text-sm">Henüz denetlenmedi</span>}
+                                            {!item.lastAuditDate && <span className="text-slate-400 text-sm">Henüz denetlenmedi</span>}
                                         </div>
-                                        {item.lastAuditResult && <StatusBadge value={item.lastAuditResult} type="result" />}
+                                        {item.lastAuditResult && <StatusBadge value={item.lastAuditResult} type="status" />}
                                     </div>
 
                                     {/* Lokasyon ve Sorumlu */}
                                     {(item.location || item.manager) && (
-                                        <div className="flex flex-wrap gap-3 text-xs text-gray-500 border-t pt-3">
+                                        <div className="flex flex-wrap gap-3 text-xs text-slate-500 border-t pt-3">
                                             {item.location && (
                                                 <span className="flex items-center gap-1"><MapPin size={12} />{item.location}</span>
                                             )}
@@ -1424,8 +1407,8 @@ function AuditUniversePageContent() {
                                 </div>
 
                                 {/* Kart Alt Bilgi */}
-                                <div className="px-4 py-3 bg-gray-50 border-t flex justify-between items-center">
-                                    <div className="flex items-center gap-1 text-xs text-gray-500">
+                                <div className="px-4 py-3 bg-slate-50 border-t flex justify-between items-center">
+                                    <div className="flex items-center gap-1 text-xs text-slate-500">
                                         <Activity size={12} />
                                         {item.estimatedDays ? `${item.estimatedDays} gün` : '-'}
                                     </div>
@@ -1660,58 +1643,46 @@ function AuditUniversePageContent() {
                                             />
                                         </div>
                                         {/* Risk Score Display — Doğal ve Artık */}
-                                        <div className="p-4 bg-gray-50 rounded-lg space-y-3">
+                                        <div className="p-4 bg-slate-50 rounded-lg space-y-3">
                                             {/* Doğal (Inherent) Risk */}
                                             <div>
                                                 <div className="flex items-center justify-between mb-1">
-                                                    <span className="text-sm font-medium text-gray-700">Doğal Risk Skoru</span>
-                                                    <span className={`text-lg font-bold ${(newUnit.riskScore || 0) >= 85 ? 'text-rose-900' :
-                                                        (newUnit.riskScore || 0) >= 65 ? 'text-red-500' :
-                                                            (newUnit.riskScore || 0) >= 40 ? 'text-orange-500' : 'text-yellow-600'
-                                                        }`}>{newUnit.riskScore || 0}/100</span>
+                                                    <span className="text-sm font-medium text-slate-700">Doğal Risk Skoru</span>
+                                                    <span className={`text-lg font-bold ${getRiskTextColor(getRiskLevelFromScore(newUnit.riskScore || 0))}`}>{newUnit.riskScore || 0}/100</span>
                                                 </div>
-                                                <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
-                                                    <div className={`h-full transition-all duration-300 ${(newUnit.riskScore || 0) >= 85 ? 'bg-rose-900' :
-                                                        (newUnit.riskScore || 0) >= 65 ? 'bg-red-500' :
-                                                            (newUnit.riskScore || 0) >= 40 ? 'bg-orange-500' : 'bg-yellow-400'
-                                                        }`} style={{ width: `${newUnit.riskScore || 0}%` }} />
+                                                <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+                                                    <div className={`h-full transition-all duration-300 ${getRiskDotColor(getRiskLevelFromScore(newUnit.riskScore || 0))}`} style={{ width: `${newUnit.riskScore || 0}%` }} />
                                                 </div>
                                             </div>
                                             {/* Artık (Residual) Risk */}
                                             <div>
                                                 <div className="flex items-center justify-between mb-1">
-                                                    <span className="text-sm font-medium text-gray-700">Artık Risk Skoru</span>
+                                                    <span className="text-sm font-medium text-slate-700">Artık Risk Skoru</span>
                                                     {(() => {
                                                         const residual = calculateResidualRisk(newUnit);
                                                         return (
-                                                            <span className={`text-lg font-bold ${residual >= 85 ? 'text-rose-900' :
-                                                                residual >= 65 ? 'text-red-500' :
-                                                                    residual >= 40 ? 'text-orange-500' : 'text-emerald-600'
-                                                                }`}>{residual}/100</span>
+                                                            <span className={`text-lg font-bold ${getRiskTextColor(getRiskLevelFromScore(residual))}`}>{residual}/100</span>
                                                         );
                                                     })()}
                                                 </div>
-                                                <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
+                                                <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
                                                     {(() => {
                                                         const residual = calculateResidualRisk(newUnit);
                                                         return (
-                                                            <div className={`h-full transition-all duration-300 ${residual >= 85 ? 'bg-rose-900' :
-                                                                residual >= 65 ? 'bg-red-500' :
-                                                                    residual >= 40 ? 'bg-orange-500' : 'bg-emerald-400'
-                                                                }`} style={{ width: `${residual}%` }} />
+                                                            <div className={`h-full transition-all duration-300 ${getRiskDotColor(getRiskLevelFromScore(residual))}`} style={{ width: `${residual}%` }} />
                                                         );
                                                     })()}
                                                 </div>
                                             </div>
-                                            <div className="flex justify-between mt-1 text-xs text-gray-500">
+                                            <div className="flex justify-between mt-1 text-xs text-slate-500">
                                                 <span>Önerilen denetim döngüsü: <strong>{newUnit.auditCycle || 3} yıl</strong></span>
                                                 <span>Risk: <strong>{newUnit.riskLevel}</strong></span>
                                             </div>
                                         </div>
 
                                         {/* Güncel Risk Özeti */}
-                                        <div className="p-4 bg-white border border-gray-100 rounded-xl shadow-sm mt-4 space-y-3">
-                                            <div className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                                        <div className="p-4 bg-white border border-slate-100 rounded-xl shadow-sm mt-4 space-y-3">
+                                            <div className="text-sm font-semibold text-slate-700 flex items-center gap-2">
                                                 <TrendingUp size={16} className="text-primary" /> Risk ve Denetim Döngüsü Özeti
                                             </div>
                                             <div className="grid grid-cols-3 gap-3">
@@ -1720,12 +1691,12 @@ function AuditUniversePageContent() {
                                                     { label: 'Artık Risk', score: Math.max(0, Math.min(100, Math.round(calculateResidualRisk(newUnit)))), color: 'bg-amber-500' },
                                                     { label: 'Kontrol Etkisi', score: Math.max(0, Math.min(100, Math.round((newUnit.riskScore || 0) - calculateResidualRisk(newUnit)))), color: 'bg-emerald-500' }
                                                 ].map((item, idx) => (
-                                                    <div key={idx} className="bg-gray-50/50 p-3 rounded-lg border border-gray-100 flex flex-col items-center">
-                                                        <span className="text-xs text-gray-500 font-bold">{item.label}</span>
-                                                        <div className="w-full bg-gray-200 h-2 rounded-full my-2 overflow-hidden">
+                                                    <div key={idx} className="bg-slate-50/50 p-3 rounded-lg border border-slate-100 flex flex-col items-center">
+                                                        <span className="text-xs text-slate-500 font-bold">{item.label}</span>
+                                                        <div className="w-full bg-slate-200 h-2 rounded-full my-2 overflow-hidden">
                                                             <div className={`h-full ${item.color}`} style={{ width: `${item.score}%` }} />
                                                         </div>
-                                                        <span className="text-sm font-black text-gray-700">{item.score}/100</span>
+                                                        <span className="text-sm font-black text-slate-700">{item.score}/100</span>
                                                     </div>
                                                 ))}
                                             </div>
@@ -1809,7 +1780,7 @@ function AuditUniversePageContent() {
                                                 <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-blue-600">
                                                     <FileText size={18} />
                                                 </div>
-                                                <h4 className="font-semibold text-gray-800">Çalışma Notları</h4>
+                                                <h4 className="font-semibold text-slate-800">Çalışma Notları</h4>
                                             </div>
                                             <div className="pl-10">
                                                 <FormTextarea
@@ -1818,13 +1789,13 @@ function AuditUniversePageContent() {
                                                     onChange={e => setNewUnit({ ...newUnit, notes: e.target.value })}
                                                     placeholder="Birim hakkındaki özel gözlemleriniz, denetim stratejisi önerileri veya genel notları buraya girebilirsiniz..."
                                                 />
-                                                <p className="text-xs text-gray-500 mt-2">Bu notlar denetim planlaması aşamasında müfettişlere referans olarak sunulur.</p>
+                                                <p className="text-xs text-slate-500 mt-2">Bu notlar denetim planlaması aşamasında müfettişlere referans olarak sunulur.</p>
                                             </div>
                                         </div>
 
                                         {/* Ek Dokümanlar ve Dosya Yönetimi */}
-                                        <div className="p-5 rounded-xl border border-gray-200 bg-white shadow-sm space-y-4">
-                                            <div className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                                        <div className="p-5 rounded-xl border border-slate-200 bg-white shadow-sm space-y-4">
+                                            <div className="text-sm font-semibold text-slate-700 flex items-center gap-2">
                                                 <Upload size={16} className="text-primary" /> Ek Dokümanlar ve Referans Dosyalar
                                             </div>
                                             <FileUpload
@@ -1832,7 +1803,7 @@ function AuditUniversePageContent() {
                                                 description="Birimle ilgili organizasyon şeması, süreç haritaları veya diğer destekleyici evrakları buraya sürükleyin."
                                             />
                                             {uploadedFiles.length > 0 && (
-                                                <div className="mt-4 border border-gray-100 rounded-lg overflow-hidden">
+                                                <div className="mt-4 border border-slate-100 rounded-lg overflow-hidden">
                                                     <DataTable
                                                         rowKey="id"
                                                         data={uploadedFiles}
@@ -1850,12 +1821,12 @@ function AuditUniversePageContent() {
                                                             {
                                                                 key: 'size',
                                                                 header: 'Boyut',
-                                                                render: (file: any) => <span className="text-xs text-gray-500">{file.size}</span>
+                                                                render: (file: any) => <span className="text-xs text-slate-500">{file.size}</span>
                                                             },
                                                             {
                                                                 key: 'uploadedBy',
                                                                 header: 'Yükleyen',
-                                                                render: (file: any) => <span className="text-xs text-gray-500">{file.uploadedBy} ({file.uploadedAt})</span>
+                                                                render: (file: any) => <span className="text-xs text-slate-500">{file.uploadedBy} ({file.uploadedAt})</span>
                                                             },
                                                             {
                                                                 key: 'actions',
@@ -1920,7 +1891,7 @@ function AuditUniversePageContent() {
                                                     render: (row: any) => (
                                                         <Tooltip content={row.riskName || row.risk || '-'}>
                                                             <div className="flex items-center gap-1.5 max-w-[200px]">
-                                                                <AlertTriangle size={14} className="text-orange-500 flex-shrink-0" />
+                                                                <AlertTriangle size={14} className="text-amber-500 flex-shrink-0" />
                                                                 <span className="truncate">{row.riskName || row.risk || '-'}</span>
                                                             </div>
                                                         </Tooltip>
@@ -1954,7 +1925,7 @@ function AuditUniversePageContent() {
                                                     key: 'controlType',
                                                     header: 'Kontrol Türü',
                                                     sortable: true,
-                                                    render: (row: any) => <span className="text-gray-600 text-xs">{row.controlType || row.type || '-'}</span>
+                                                    render: (row: any) => <span className="text-slate-600 text-xs">{row.controlType || row.type || '-'}</span>
                                                 },
                                                 {
                                                     key: 'effectiveness',
@@ -1963,7 +1934,7 @@ function AuditUniversePageContent() {
                                                     sortable: true,
                                                     render: (row: any) => (
                                                         <div className="flex justify-center">
-                                                            <StatusBadge value={row.effectiveness || '-'} type="control" size="sm" />
+                                                            <StatusBadge value={row.effectiveness || '-'} type="status" size="sm" />
                                                         </div>
                                                     )
                                                 },
@@ -1977,7 +1948,7 @@ function AuditUniversePageContent() {
                                                             {row.testResult ? (
                                                                 <StatusBadge value={row.testResult} size="sm" />
                                                             ) : (
-                                                                <span className="text-gray-400 text-[10px] italic">Test Edilmedi</span>
+                                                                <span className="text-slate-400 text-2xs italic">Test Edilmedi</span>
                                                             )}
                                                         </div>
                                                     )
@@ -1990,8 +1961,8 @@ function AuditUniversePageContent() {
                                                     render: (row: any) => (
                                                         row.testDate ? (
                                                             <div className="flex flex-col">
-                                                                <span className="text-[10px] font-medium text-primary">{row.testAuditCode}</span>
-                                                                <span className="text-[9px] text-gray-500">{formatDate(row.testDate)}</span>
+                                                                <span className="text-2xs font-medium text-primary">{row.testAuditCode}</span>
+                                                                <span className="text-2xs text-slate-500">{formatDate(row.testDate)}</span>
                                                             </div>
                                                         ) : '-'
                                                     )
@@ -2023,7 +1994,7 @@ function AuditUniversePageContent() {
                                             emptyIcon={Shield}
                                             emptyTitle="Henüz kontrol tanımlanmamış"
                                             emptyDescription="Bu birim için üst panelden yeni kontrol ekleyebilirsiniz."
-                                            className="border border-gray-200 rounded-lg shadow-sm"
+                                            className="border border-slate-200 rounded-lg shadow-sm"
                                         />
                                     </div>
                                 )}

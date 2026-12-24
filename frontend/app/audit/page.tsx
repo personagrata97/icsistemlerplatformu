@@ -168,7 +168,7 @@ function AuditDashboardContent() {
                 onRefresh={handleRefresh}
                 leftActions={
                     <div>
-                        <p className="text-sm text-gray-500 font-medium">Son güncelleme: {lastUpdate}</p>
+                        <p className="text-sm text-slate-500 font-medium">Son güncelleme: {lastUpdate}</p>
                     </div>
                 }
                 filters={
@@ -200,25 +200,22 @@ function AuditDashboardContent() {
                         <StatCard
                             title="Denetim Tamamlama Oranı"
                             value={`%${stats?.totalAudits > 0 ? Math.round((stats.completedAudits / stats.totalAudits) * 100) : 0}`}
-                            color="blue"
                             infoTooltip="Tamamlanan denetimlerin toplam denetimlere oranını ifade eder. Hedef: %90"
                         />
                         <StatCard
                             title="Bulgu Kapatma Oranı"
                             value={`%${stats?.totalFindings > 0 ? Math.round(((stats.totalFindings - stats.openFindings) / stats.totalFindings) * 100) : 0}`}
-                            color="green"
                             infoTooltip="Kapatılan veya tamamlanan bulguların tüm açık/kapalı bulgulara oranını gösterir. Hedef: %85"
                         />
                         <StatCard
                             title="Ort. Denetim Süresi (İş Günü)"
                             value={(stats?.avgDuration || '-').toString()}
-                            color="orange"
                             infoTooltip="Sadece 'Tamamlandı' statüsündeki denetimlerin başlangıç ve bitiş tarihleri arasındaki net iş günü sayısının ortalamasıdır. (Hafta sonları hariç) Hedef: Maks 20 iş günü"
                         />
                         <StatCard
                             title="Yüksek Öncelikli Bulgu"
                             value={((stats?.criticalFindings || 0) + (stats?.highFindings || 0)).toString()}
-                            color="purple"
+                            tone="danger"
                             infoTooltip="Sistemdeki durumu henüz kapanmamış olan Kritik ve Yüksek riskli bulguların toplam sayısıdır."
                         />
                     </div>
@@ -239,14 +236,14 @@ function AuditDashboardContent() {
                         ].map((item) => (
                             <div 
                                 key={item.label} 
-                                className="cursor-pointer hover:bg-gray-50/50 p-1 -mx-1 rounded transition-colors"
+                                className="cursor-pointer hover:bg-slate-50/50 p-1 -mx-1 rounded transition-colors"
                                 onClick={() => router.push(`/audit/findings?risk=${item.label}`)}
                             >
                                 <div className="flex justify-between text-sm mb-1">
-                                    <span className="text-gray-600 group-hover:text-gray-900">{item.label}</span>
+                                    <span className="text-slate-600 group-hover:text-slate-900">{item.label}</span>
                                     <span className="font-semibold">{item.count}</span>
                                 </div>
-                                <div className="w-full bg-gray-100 rounded-full h-2">
+                                <div className="w-full bg-slate-100 rounded-full h-2">
                                     <div
                                         className={`h-2 rounded-full transition-all duration-500 ${item.colorClass}`}
                                         style={{ width: `${item.percent}%` }}
@@ -258,7 +255,7 @@ function AuditDashboardContent() {
 
                     <div className="mt-6 pt-4 border-t">
                         <div className="flex justify-between text-sm">
-                            <span className="text-gray-500">Toplam Bulgu</span>
+                            <span className="text-slate-500">Toplam Bulgu</span>
                             <span className="font-bold text-lg">{stats?.totalFindings || 0}</span>
                         </div>
                     </div>
@@ -325,7 +322,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-slate-200 hover:border-primary/40 transition-colors text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">{a.title}</div>
-                                                    <div className="text-[11px] text-slate-500 flex justify-between mt-0.5">
+                                                    <div className="text-2xs text-slate-500 flex justify-between mt-0.5">
                                                         <span>{getAuditCode(a)}</span>
                                                         <span>{a.status}</span>
                                                     </div>
@@ -347,7 +344,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-red-200 hover:border-red-400 text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">Bulgu: {f.code} - {f.title}</div>
-                                                    <div className="text-[11px] text-red-600">Revizyon Gerekli</div>
+                                                    <div className="text-2xs text-red-600">Revizyon Gerekli</div>
                                                 </button>
                                             ))}
                                             {(q.myRevisionPrograms || []).map((p: any) => (
@@ -357,7 +354,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-red-200 hover:border-red-400 text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">Program: {p.baslik}</div>
-                                                    <div className="text-[11px] text-red-600">{p.revisionNote || 'Revizyon Gerekli'}</div>
+                                                    <div className="text-2xs text-red-600">{p.revisionNote || 'Revizyon Gerekli'}</div>
                                                 </button>
                                             ))}
                                             {(q.myRevisionWorkpapers || []).map((w: any) => (
@@ -367,7 +364,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-red-200 hover:border-red-400 text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">Çalışma Kağıdı: {w.fileName}</div>
-                                                    <div className="text-[11px] text-red-600">Revizyon Bekliyor</div>
+                                                    <div className="text-2xs text-red-600">Revizyon Bekliyor</div>
                                                 </button>
                                             ))}
                                         </div>
@@ -386,7 +383,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-amber-200 hover:border-amber-400 text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">Bulgu: {f.code} - {f.title}</div>
-                                                    <div className="text-[11px] text-amber-700">{f.status}</div>
+                                                    <div className="text-2xs text-amber-700">{f.status}</div>
                                                 </button>
                                             ))}
                                             {(q.awaitingControlPrograms || []).map((p: any) => (
@@ -396,7 +393,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-amber-200 hover:border-amber-400 text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">Program: {p.baslik}</div>
-                                                    <div className="text-[11px] text-amber-700">Kontrol Bekliyor</div>
+                                                    <div className="text-2xs text-amber-700">Kontrol Bekliyor</div>
                                                 </button>
                                             ))}
                                             {(q.awaitingReviewWorkpapers || []).map((w: any) => (
@@ -406,7 +403,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-amber-200 hover:border-amber-400 text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">Kağıt: {w.fileName}</div>
-                                                    <div className="text-[11px] text-amber-700">İnceleme Bekliyor</div>
+                                                    <div className="text-2xs text-amber-700">İnceleme Bekliyor</div>
                                                 </button>
                                             ))}
                                         </div>
@@ -425,7 +422,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-blue-200 hover:border-blue-400 text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">Bulgu: {f.code} - {f.title}</div>
-                                                    <div className="text-[11px] text-blue-700">{f.status}</div>
+                                                    <div className="text-2xs text-blue-700">{f.status}</div>
                                                 </button>
                                             ))}
                                             {(q.awaitingManagerPrograms || []).map((p: any) => (
@@ -435,7 +432,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-blue-200 hover:border-blue-400 text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">Program: {p.baslik}</div>
-                                                    <div className="text-[11px] text-blue-700">Müdür Onayında</div>
+                                                    <div className="text-2xs text-blue-700">Müdür Onayında</div>
                                                 </button>
                                             ))}
                                             {(q.awaitingCaeAudits || []).map((a: any) => (
@@ -445,7 +442,7 @@ function AuditDashboardContent() {
                                                     className="w-full text-left p-2 rounded-lg bg-white border border-blue-200 hover:border-blue-400 text-xs"
                                                 >
                                                     <div className="font-semibold text-slate-800 truncate">Denetim: {a.title}</div>
-                                                    <div className="text-[11px] text-blue-700">Müdür Onayı Bekliyor</div>
+                                                    <div className="text-2xs text-blue-700">Müdür Onayı Bekliyor</div>
                                                 </button>
                                             ))}
                                         </div>
@@ -487,7 +484,7 @@ function AuditDashboardContent() {
                             </ResponsiveContainer>
                         </div>
                     ) : (
-                        <div className="flex-1 flex items-center justify-center min-h-[200px] bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                        <div className="flex-1 flex items-center justify-center min-h-[200px] bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                             <EmptyState 
                                 variant="minimal" 
                                 icon={TrendingUp} 
@@ -508,7 +505,7 @@ function AuditDashboardContent() {
                 >
 
                     {!stats?.recentFindings || stats.recentFindings.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center min-h-[200px] bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                        <div className="flex-1 flex items-center justify-center min-h-[200px] bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                             <EmptyState 
                                 variant="minimal" 
                                 icon={FolderOpen} 
@@ -528,10 +525,10 @@ function AuditDashboardContent() {
                                         code={finding.code || (typeof finding.id === 'string' ? `#${finding.id.substring(0, 7)}` : `#${finding.id}`)}
                                         title={finding.title || finding.headline}
                                         subtitle={
-                                            <div className="flex items-center text-[11px] text-gray-400">
+                                            <div className="flex items-center text-2xs text-slate-400">
                                                 {finding.department || 'Birim Belirtilmedi'}
                                                 <span className="mx-1.5">•</span>
-                                                Vade:&nbsp;<span className={!finding.dueDate ? (isClosed ? 'text-gray-500' : 'italic text-amber-600') : ''}>{
+                                                Vade:&nbsp;<span className={!finding.dueDate ? (isClosed ? 'text-slate-500' : 'italic text-amber-600') : ''}>{
                                                     finding.dueDate ? formatDate(finding.dueDate) : (isClosed ? 'Kapatıldı' : 'Bekleniyor')
                                                 }</span>
                                             </div>
@@ -555,7 +552,7 @@ function AuditDashboardContent() {
                 >
 
                         {activities.length === 0 ? (
-                            <div className="flex-1 flex items-center justify-center min-h-[200px] bg-gray-50/30 rounded-lg border border-dashed border-gray-200">
+                            <div className="flex-1 flex items-center justify-center min-h-[200px] bg-slate-50/30 rounded-lg border border-dashed border-slate-200">
                                 <EmptyState 
                                     variant="minimal" 
                                     icon={ActivityIcon} 
@@ -581,14 +578,14 @@ function AuditDashboardContent() {
                                             }
                                             title={activity.action}
                                             subtitle={
-                                                <div className="flex items-center text-[11px] text-gray-400">
-                                                    <span className="font-semibold text-gray-600">{activity.user}</span>
+                                                <div className="flex items-center text-2xs text-slate-400">
+                                                    <span className="font-semibold text-slate-600">{activity.user}</span>
                                                     <span className="mx-1.5">•</span>
                                                     {activity.details || 'Sistem kaydı oluşturuldu'}
                                                 </div>
                                             }
                                             rightContent={
-                                                <div className="text-[11px] font-bold text-gray-400 whitespace-nowrap">
+                                                <div className="text-2xs font-bold text-slate-400 whitespace-nowrap">
                                                     {activity.date}
                                                 </div>
                                             }
@@ -609,20 +606,20 @@ function AuditDashboardContent() {
                 footer={<ModalFooter onCancel={() => setHeatmapModal({ ...heatmapModal, isOpen: false })} />}
             >
                 <div className="mb-4">
-                    <p className="text-sm text-gray-500 mb-2 font-medium">Seçilen Risk Seviyesi:</p>
+                    <p className="text-sm text-slate-500 mb-2 font-medium">Seçilen Risk Seviyesi:</p>
                     <div className="flex gap-2 items-center">
                         <Badge variant="danger" size="md">Doğal Risk: {heatmapModal.inherent}</Badge>
                         <Badge variant="gray" size="md">Kontrol Etkinliği: {heatmapModal.control}</Badge>
                     </div>
                 </div>
                 
-                <h4 className="font-bold text-gray-800 mb-3 border-b pb-2">Bu Kategorideki Birimler ({heatmapModal.list.length})</h4>
+                <h4 className="font-bold text-slate-800 mb-3 border-b pb-2">Bu Kategorideki Birimler ({heatmapModal.list.length})</h4>
                 <div className="space-y-2 max-h-[300px] overflow-y-auto px-1.5 py-1 -mx-1.5">
                     {heatmapModal.list.map(unit => (
-                        <div key={unit.id} className="p-3 bg-gray-50 rounded-lg border border-gray-100 flex justify-between items-center hover:border-primary/30 transition-colors group">
+                        <div key={unit.id} className="p-3 bg-slate-50 rounded-lg border border-slate-100 flex justify-between items-center hover:border-primary/30 transition-colors group">
                             <div>
-                                <div className="font-bold text-sm text-gray-800 group-hover:text-primary transition-colors">{unit.name}</div>
-                                {unit.department && <div className="text-xs text-gray-500 mt-0.5"><UnitBadge name={unit.department} /></div>}
+                                <div className="font-bold text-sm text-slate-800 group-hover:text-primary transition-colors">{unit.name}</div>
+                                {unit.department && <div className="text-xs text-slate-500 mt-0.5"><UnitBadge name={unit.department} /></div>}
                             </div>
                             <ActionLink href={`/audit/universe/${unit.id}`} variant="primary">Detay</ActionLink>
                         </div>

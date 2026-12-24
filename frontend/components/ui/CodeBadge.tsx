@@ -1,49 +1,20 @@
-import React from 'react';
 import OverflowTooltip from '@/components/ui/OverflowTooltip';
 
 interface CodeBadgeProps {
     code: string | undefined | null;
-    size?: 'sm' | 'md' | 'lg';
-    variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
+    size?: 'sm' | 'md';
     className?: string;
 }
 
-const CodeBadge: React.FC<CodeBadgeProps> = ({
-    code,
-    size = 'md',
-    variant = 'primary',
-    className = ''
-}) => {
-    if (!code || code.trim() === '' || code.trim() === '-') return <span className="text-gray-300 italic text-xs">-</span>;
-
-    const baseStyles = "font-medium rounded inline-flex items-center justify-center whitespace-nowrap";
-
-    // Size variants
-    const sizeStyles = {
-        sm: "text-[10px] px-1.5 py-0.5",
-        md: "text-xs px-2 py-1",
-        lg: "text-sm px-2.5 py-1.5"
-    }[size];
-
-    // Color/Style variants
-    const variantStyles = {
-        primary: "text-emerald-700 bg-emerald-50 border border-emerald-100",
-        secondary: "bg-gray-100 text-gray-700 border border-gray-200",
-        outline: "bg-transparent text-primary border border-primary/20",
-        ghost: "bg-transparent text-gray-500 hover:text-gray-900"
-    }[variant];
-
-    const isFullWidth = /\bw-full\b/.test(className);
-
+/** Kayıt numarası ve kodların (denetim no, bulgu no, kontrol kodu, takip kodu...) tek görünümü. */
+export default function CodeBadge({ code, size = 'md', className = '' }: CodeBadgeProps) {
+    const metin = code?.trim();
+    if (!metin || metin === '-') return <span className="text-slate-400">-</span>;
     return (
-        <OverflowTooltip content={code} className={isFullWidth ? 'w-full' : 'inline-flex !w-fit max-w-full'}>
-            <span
-                className={`${baseStyles} ${sizeStyles} ${variantStyles} ${isFullWidth ? 'w-full block text-center' : 'w-fit'} max-w-full overflow-hidden tabular-nums ${className}`}
-            >
-                <span className="truncate block max-w-full">{code}</span>
+        <OverflowTooltip content={metin} className="inline-flex !w-fit max-w-full">
+            <span className={`inline-block w-fit max-w-full truncate whitespace-nowrap rounded border border-slate-200 bg-slate-100 font-semibold tabular-nums text-slate-700 ${size === 'sm' ? 'px-1.5 py-0.5 text-2xs' : 'px-2 py-1 text-xs'} ${className}`}>
+                {metin}
             </span>
         </OverflowTooltip>
     );
-};
-
-export default CodeBadge;
+}

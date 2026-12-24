@@ -112,8 +112,8 @@ function SanctionSettingsPageContent() {
                         sortable: true,
                         render: (item: any) => (
                             <div>
-                                <div className="font-bold text-gray-900">{item.ad}</div>
-                                <div className="text-[11px] text-gray-500 mt-0.5">{item.aciklama}</div>
+                                <div className="font-bold text-slate-900">{item.ad}</div>
+                                <div className="text-2xs text-slate-500 mt-0.5">{item.aciklama}</div>
                             </div>
                         )
                     },
@@ -132,9 +132,9 @@ function SanctionSettingsPageContent() {
                         header: 'Son Güncelleme',
                         width: '150px',
                         render: (item: any) => (
-                            <div className="text-xs text-gray-600 tabular-nums">
+                            <div className="text-xs text-slate-600 tabular-nums">
                                 <DateDisplay date={item.updated_at || item.created_at}/>
-                                <div className="text-[10px] text-gray-400">{item.guncelleyen}</div>
+                                <div className="text-2xs text-slate-400">{item.guncelleyen}</div>
                             </div>
                         )
                     },
@@ -167,9 +167,9 @@ function SanctionSettingsPageContent() {
                     size="md"
                     footer={<ModalFooter onCancel={() => setSelectedParam(null)} onSubmit={() => setIsConfirmOpen(true)} submitText="Kaydet" />}
                 >
-                    <div className="space-y-4 text-xs text-gray-700">
+                    <div className="space-y-4 text-xs text-slate-700">
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-                            <div className="font-bold text-gray-900 text-sm">{selectedParam.ad}</div>
+                            <div className="font-bold text-slate-900 text-sm">{selectedParam.ad}</div>
                             <div>{selectedParam.aciklama}</div>
                         </div>
 

@@ -135,7 +135,6 @@ export default function ControlTestingSection() {
                     title="Toplam Saha Testi"
                     value={testsList.length}
                     icon={ShieldCheck}
-                    color="blue"
                     active={resultFilter === 'ALL'}
                     onClick={() => setResultFilter('ALL')}
                 />
@@ -143,7 +142,7 @@ export default function ControlTestingSection() {
                     title="Etkin Test Sonuçları"
                     value={effectiveCount}
                     icon={CheckCircle2}
-                    color="emerald"
+                    tone="success"
                     active={resultFilter === 'ETKIN'}
                     onClick={() => setResultFilter(resultFilter === 'ETKIN' ? 'ALL' : 'ETKIN')}
                 />
@@ -151,7 +150,7 @@ export default function ControlTestingSection() {
                     title="Kısmen Etkin"
                     value={partialCount}
                     icon={Clock}
-                    color="amber"
+                    tone="warning"
                     active={resultFilter === 'KISMEN'}
                     onClick={() => setResultFilter(resultFilter === 'KISMEN' ? 'ALL' : 'KISMEN')}
                 />
@@ -159,7 +158,7 @@ export default function ControlTestingSection() {
                     title="Etkin Değil (Eksiklik Üreten)"
                     value={ineffectiveCount}
                     icon={ShieldCheck}
-                    color="purple"
+                    tone="danger"
                     active={resultFilter === 'ETKIN_DEGIL'}
                     onClick={() => setResultFilter(resultFilter === 'ETKIN_DEGIL' ? 'ALL' : 'ETKIN_DEGIL')}
                 />
@@ -191,7 +190,7 @@ export default function ControlTestingSection() {
                         { key: 'control', header: 'Kontrol Tanımı & Birim', sortable: true, render: (item: any) => (
                             <div>
                                 <div className="font-bold text-slate-900 text-xs">{item.control?.title || 'Kontrol Testi'}</div>
-                                <div className="text-[11px] text-slate-500 font-medium">Birim: {item.control?.department || '-'} • Dönem: {item.period} • Yöntem: {item.testMethod}</div>
+                                <div className="text-2xs text-slate-500 font-medium">Birim: {item.control?.department || '-'} • Dönem: {item.period} • Yöntem: {item.testMethod}</div>
                             </div>
                         ) },
                         { key: 'testerName', header: 'Yürüten Kontrolör', width: '160px', render: (item: any) => <span className="text-xs font-semibold text-slate-700">{item.testerName || '-'}</span> },
@@ -200,7 +199,7 @@ export default function ControlTestingSection() {
                             header: 'Test Kapsamı',
                             width: '130px',
                             render: (item: any) => (
-                                <Badge variant={item.testType === 'ToD' ? 'info' : 'primary'} size="sm">
+                                <Badge variant={item.testType === 'ToD' ? 'info' : 'info'} size="sm">
                                     {item.testType === 'ToD' ? 'ToD (Tasarım)' : 'ToE (İşleyiş)'}
                                 </Badge>
                             )

@@ -320,7 +320,7 @@ function FastTrackPageContent() {
                             </Button>
                         </form>
 
-                        <div className="mt-8 text-center text-[10px] text-slate-600 flex items-center gap-1.5 justify-center">
+                        <div className="mt-8 text-center text-2xs text-slate-600 flex items-center gap-1.5 justify-center">
                             <ShieldCheck className="w-3.5 h-3.5 text-[#c9a84c]" />
                             <span>SHA-256 Dijital Mühür Güvenceli Platform</span>
                         </div>
@@ -513,7 +513,7 @@ function FastTrackPageContent() {
                                                         disabled={actions.length === 1}
                                                         onClick={() => removeActionRow(index)}
                                                         aria-label="Satırı Sil"
-                                                        leftIcon={<Trash2 className="w-4 h-4 text-rose-500" />}
+                                                        leftIcon={<Trash2 className="w-4 h-4 text-red-500" />}
                                                     />
                                                 </Tooltip>
                                             </div>
@@ -530,7 +530,7 @@ function FastTrackPageContent() {
                             <div className="bg-[#faf8f4] border border-[#c9a84c] rounded-2xl p-6 text-slate-900 shadow-md">
                                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
                                     <div className="space-y-3 max-w-xl">
-                                        <div className="inline-block bg-emerald-100 border border-emerald-200 text-emerald-800 text-[10px] font-extrabold px-3 py-1 rounded-full">
+                                        <div className="inline-block bg-emerald-100 border border-emerald-200 text-emerald-800 text-2xs font-extrabold px-3 py-1 rounded-full">
                                             ✔ Kripto Kilit Aktif
                                         </div>
                                         
@@ -543,7 +543,7 @@ function FastTrackPageContent() {
                                         </p>
 
                                         {/* Seal details in small table */}
-                                        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-3 border-t border-slate-200 text-[11px] font-semibold text-slate-700">
+                                        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-3 border-t border-slate-200 text-2xs font-semibold text-slate-700">
                                             <div>Yetkili İmzalayan: <span className="font-bold text-[#0A7A4B]">{managerProfile.displayName}</span></div>
                                             <div>AD Sicil ID: <span className="font-bold text-[#0A7A4B]">{adUsername}</span></div>
                                             <div>Damga Zamanı: <span className="font-bold text-[#0A7A4B]">{new Date(timestamp).toLocaleString('tr-TR')}</span></div>
@@ -555,8 +555,8 @@ function FastTrackPageContent() {
                                     <div className="shrink-0 flex items-center justify-center">
                                         <div className="w-32 h-32 rounded-full border-4 border-dashed border-[#c9a84c] flex flex-col items-center justify-center bg-white shadow-lg p-2 text-center animate-spin-slow">
                                             <ShieldCheck className="w-8 h-8 text-emerald-600 mb-1" />
-                                            <span className="text-[8px] font-extrabold text-[#0A7A4B]">TASARRUF FİNANSMAN</span>
-                                            <span className="text-[9px] font-extrabold text-emerald-600">{isAgreed ? 'MUTABIK' : 'RED'}</span>
+                                            <span className="text-2xs font-extrabold text-[#0A7A4B]">TASARRUF FİNANSMAN</span>
+                                            <span className="text-2xs font-extrabold text-emerald-600">{isAgreed ? 'MUTABIK' : 'RED'}</span>
                                             <span className="text-[6px] font-bold text-slate-400 mt-1">AMS INTEGRITY</span>
                                         </div>
                                     </div>
@@ -565,8 +565,8 @@ function FastTrackPageContent() {
                                 {/* Active live hash */}
                                 <div className="mt-6 bg-slate-50 p-4 rounded-xl border border-[#c9a84c]/20">
                                     <div className="flex items-center justify-between mb-2">
-                                        <span className="text-[9px] font-extrabold text-[#c9a84c]">SHA-256 DİJİTAL GÜVENLİK MÜHRÜ (REAL-TIME)</span>
-                                        <span className="inline-flex items-center gap-1 text-[8px] text-emerald-400 font-semibold">
+                                        <span className="text-2xs font-extrabold text-[#c9a84c]">SHA-256 DİJİTAL GÜVENLİK MÜHRÜ (REAL-TIME)</span>
+                                        <span className="inline-flex items-center gap-1 text-2xs text-emerald-400 font-semibold">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
                                             Korumalı
                                         </span>
@@ -586,7 +586,7 @@ function FastTrackPageContent() {
                                 isLoading={isSealing}
                                 onClick={handleSignAndSubmit}
                                 leftIcon={!isSealing ? <ShieldCheck className="w-5 h-5" /> : undefined}
-                                className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white font-extrabold text-base rounded-2xl shadow-xl mx-auto"
+                                className="px-10 py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-extrabold text-base rounded-2xl shadow-xl mx-auto"
                             >
                                 {isSealing ? 'Güvenlik Mührü İmzalanıyor...' : 'Dijital Olarak Mühürle ve Gönder'}
                             </Button>
@@ -618,8 +618,8 @@ function FastTrackPageContent() {
                             <div className="flex justify-between text-xs"><span className="text-slate-500">Ağ Doğrulaması:</span><span className="font-bold text-slate-300">Kurumsal İç Ağ (Doğrulanmış)</span></div>
                             <div className="flex justify-between text-xs"><span className="text-slate-500">Durum / Beyan:</span><span className="font-bold text-emerald-400">{isAgreed ? 'MUTABIK KALINDI' : 'BULGU RED'}</span></div>
                             <div className="border-t border-slate-200 pt-2.5 mt-2.5">
-                                <span className="block text-[9px] font-extrabold text-[#c9a84c] mb-1">DİJİTAL SHA-256 SERTİFİKA İMZASI</span>
-                                <span className="tabular-nums text-[10px] text-slate-500 break-all select-all">{currentSeal}</span>
+                                <span className="block text-2xs font-extrabold text-[#c9a84c] mb-1">DİJİTAL SHA-256 SERTİFİKA İMZASI</span>
+                                <span className="tabular-nums text-2xs text-slate-500 break-all select-all">{currentSeal}</span>
                             </div>
                         </div>
 
@@ -628,14 +628,14 @@ function FastTrackPageContent() {
                             <a 
                                 href={`${API_BASE_URL}/audit/findings/${findingId}/fast-track-download/${pdfDownloadPath.split('/').pop()}?token=${token}`}
                                 download
-                                className="px-8 py-3.5 bg-gradient-to-r from-[#c9a84c] to-amber-600 hover:from-yellow-500 hover:to-amber-500 text-slate-950 font-extrabold text-sm rounded-xl transition-all duration-300 shadow-xl shadow-[#c9a84c]/10 flex items-center justify-center gap-2 border border-[#b8953f]"
+                                className="px-8 py-3.5 bg-gradient-to-r from-[#c9a84c] to-amber-600 hover:from-amber-500 hover:to-amber-500 text-slate-950 font-extrabold text-sm rounded-xl transition-all duration-300 shadow-xl shadow-[#c9a84c]/10 flex items-center justify-center gap-2 border border-[#b8953f]"
                             >
                                 <Download className="w-4.5 h-4.5" />
                                 <span>Resmi Mutabakat Zaptını İndir (PDF)</span>
                             </a>
                         )}
 
-                        <p className="text-[10px] text-slate-600 mt-6">
+                        <p className="text-2xs text-slate-600 mt-6">
                             Mutabakat belgesi aynı zamanda bulgunun kanıt ekleri arasına resmi olarak eklenmiştir.
                         </p>
                     </div>
@@ -643,7 +643,7 @@ function FastTrackPageContent() {
             </div>
 
             {/* Platform branding info */}
-            <div className="mt-8 text-center text-[10px] text-slate-600 max-w-md leading-relaxed">
+            <div className="mt-8 text-center text-2xs text-slate-600 max-w-md leading-relaxed">
                 İç Sistemler Platformu - Teftiş Kurulu Müdürlüğü Aksiyon Takip, Doğrulama ve Mevzuat Uyum Esasları kapsamında kayıt altına alınmaktadır.
             </div>
         </div>

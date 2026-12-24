@@ -34,7 +34,7 @@ export default function DetailMetaGrid({
                     key={`${item.label}-${idx}`}
                     className={clsx('flex flex-col gap-1 min-w-0', item.colSpan === 2 && 'sm:col-span-2')}
                 >
-                    <span className="text-[11px] font-semibold text-slate-500">{item.label}</span>
+                    <span className="text-2xs font-semibold text-slate-500">{item.label}</span>
                     <div className="text-xs font-medium text-slate-800 flex items-center gap-1.5 flex-wrap">
                         {item.value !== undefined && item.value !== null && item.value !== '' ? (
                             item.value

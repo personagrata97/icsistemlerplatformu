@@ -66,14 +66,14 @@ export default function FindingDetailModal({ isOpen, onClose, finding, onDegisti
                         {finding.linkedEthicsReportId && (
                             <Link
                                 href={`/audit/ethics?id=${finding.linkedEthicsReportId}`}
-                                className="flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded border border-blue-200 hover:bg-blue-100 transition-colors tracking-tight"
+                                className="flex items-center gap-1 text-2xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded border border-blue-200 hover:bg-blue-100 transition-colors tracking-tight"
                             >
                                 <Search size={12} /> Etik Raporu Bağlantılı
                             </Link>
                         )}
                         <StatusBadge value={finding.status} size="sm" />
                     </div>
-                    <h2 className="text-xl font-bold text-gray-900 leading-tight">
+                    <h2 className="text-xl font-bold text-slate-900 leading-tight">
                         {finding.title}
                     </h2>
                 </div>
@@ -97,39 +97,38 @@ export default function FindingDetailModal({ isOpen, onClose, finding, onDegisti
                     <div className="space-y-6">
 
                         {/* Summary Card */}
-                        <div className="bg-white rounded-2xl p-6 border border-gray-200/60 shadow-sm flex flex-col md:flex-row gap-6 items-center justify-between">
+                        <div className="bg-white rounded-2xl p-6 border border-slate-200/60 shadow-sm flex flex-col md:flex-row gap-6 items-center justify-between">
                             <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-4 w-full">
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 mb-1">Denetim</label>
-                                    <div className="font-medium text-gray-900 text-sm flex items-center gap-2">
-                                        <Shield size={14} className="text-gray-400" />
+                                    <label className="text-xs font-semibold text-slate-400 mb-1">Denetim</label>
+                                    <div className="font-medium text-slate-900 text-sm flex items-center gap-2">
+                                        <Shield size={14} className="text-slate-400" />
                                         {finding.audit?.title || '-'}
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 mb-1">Müfettiş</label>
-                                    <div className="font-medium text-gray-900 text-sm flex items-center gap-2">
-                                        <User size={14} className="text-gray-400" />
+                                    <label className="text-xs font-semibold text-slate-400 mb-1">Müfettiş</label>
+                                    <div className="font-medium text-slate-900 text-sm flex items-center gap-2">
+                                        <User size={14} className="text-slate-400" />
                                         {(finding.assignedUser as any)?.displayName || 'Atanmamış'}
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 mb-1">Termin Tarihi</label>
-                                    <div className="font-medium text-gray-900 text-sm flex items-center gap-2">
-                                        <Calendar size={14} className="text-gray-400" />
+                                    <label className="text-xs font-semibold text-slate-400 mb-1">Termin Tarihi</label>
+                                    <div className="font-medium text-slate-900 text-sm flex items-center gap-2">
                                         {formatDate(finding.dueDate)}
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 mb-1">Kategori</label>
-                                    <div className="font-medium text-gray-900 text-sm flex items-center gap-2">
-                                        <Tag size={14} className="text-gray-400" />
+                                    <label className="text-xs font-semibold text-slate-400 mb-1">Kategori</label>
+                                    <div className="font-medium text-slate-900 text-sm flex items-center gap-2">
+                                        <Tag size={14} className="text-slate-400" />
                                         {Array.isArray(finding.category) ? finding.category.join(', ') : finding.category || '-'}
                                     </div>
                                 </div>
                             </div>
-                            <div className="pl-6 border-l border-gray-100 hidden md:block text-center min-w-[120px]">
-                                <label className="text-xs font-semibold text-gray-400 mb-2 block">Risk Seviyesi</label>
+                            <div className="pl-6 border-l border-slate-100 hidden md:block text-center min-w-[120px]">
+                                <label className="text-xs font-semibold text-slate-400 mb-2 block">Risk Seviyesi</label>
                                 <StatusBadge type="risk" value={finding.riskLevel} className="px-4 py-1.5 text-sm w-full" />
                             </div>
                         </div>
@@ -140,12 +139,12 @@ export default function FindingDetailModal({ isOpen, onClose, finding, onDegisti
 
                         {/* Additional Sections: Action Plan & Evidence */}
                         {finding.actionPlan && (
-                            <div className="space-y-4 pt-6 border-t border-gray-200">
+                            <div className="space-y-4 pt-6 border-t border-slate-200">
                                 <SectionHeader variant="plain" title="Yanıt ve Aksiyonlar" icon={CheckCircle} />
 
-                                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                                <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
                                     <h4 className="text-sm font-bold text-emerald-700 mb-2">Birim Aksiyon Planı</h4>
-                                    <p className="text-sm text-gray-700 whitespace-pre-line">{finding.actionPlan}</p>
+                                    <p className="text-sm text-slate-700 whitespace-pre-line">{finding.actionPlan}</p>
                                 </div>
                             </div>
                         )}

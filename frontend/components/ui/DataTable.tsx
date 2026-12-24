@@ -144,7 +144,6 @@ interface DataTableProps<T> {
     rowKey: keyof T | ((item: T) => string);
     className?: string;
     stickyHeader?: boolean;
-    striped?: boolean;
     hoverable?: boolean;
     // Pagination
     paginated?: boolean;
@@ -186,7 +185,6 @@ export default function DataTable<T>({
     rowKey,
     className = '',
     stickyHeader = false,
-    striped = false,
     hoverable = true,
     paginated = false,
     itemsPerPage = 10,
@@ -234,6 +232,17 @@ export default function DataTable<T>({
             setInternalSortDir('asc');
         }
     };
+
+    // Tablo kabına sığmıyorsa sabit İşlemler sütunu çizgiyle ayrılır
+    const [tasiyor, setTasiyor] = React.useState(false);
+    const gozlemci = React.useRef<ResizeObserver>();
+    const kaydirma = React.useCallback((kap: HTMLDivElement | null) => {
+        gozlemci.current?.disconnect();
+        if (!kap) return;
+        gozlemci.current = new ResizeObserver(() => setTasiyor(kap.scrollWidth > kap.clientWidth + 1));
+        gozlemci.current.observe(kap);
+        if (kap.firstElementChild) gozlemci.current.observe(kap.firstElementChild);
+    }, []);
 
     const safeData = React.useMemo(() => (Array.isArray(data) ? data : []), [data]);
 
@@ -323,7 +332,7 @@ export default function DataTable<T>({
         return (
             <>
                 {before}
-                <mark className="bg-yellow-200 text-inherit rounded-sm px-0.5">{match}</mark>
+                <mark className="bg-amber-200 text-inherit rounded-sm px-0.5">{match}</mark>
                 {typeof after === 'string' && after.length > 0 ? highlightText(after) : null}
             </>
         );
@@ -334,33 +343,23 @@ export default function DataTable<T>({
 
         if (col.type === 'code') {
             if (val === null || val === undefined || String(val).trim() === '' || String(val).trim() === '-') {
-                return <span className="text-gray-300">-</span>;
+                return <span className="text-slate-300">-</span>;
             }
             const alignClass = col.align === 'left' ? 'mr-auto' : col.align === 'right' ? 'ml-auto' : 'mx-auto';
             return <CodeBadge code={String(val)} className={alignClass} />;
         }
 
-        if (val === null || val === undefined || val === '') return <span className="text-gray-300">-</span>;
+        if (val === null || val === undefined || val === '') return <span className="text-slate-300">-</span>;
 
         const alignClass = col.align === 'left' ? '!justify-start' : col.align === 'right' ? '!justify-end' : '!justify-center';
 
         switch (col.type) {
             case 'date':
-                const dateVal = val !== undefined && val !== null ? val : ((item as any).uploadDate || (item as any).createdAt || (item as any).date);
-                return (
-                    <div className={`cell-date ${alignClass}`}>
-                        <DateDisplay date={dateVal} showIcon={true} />
-                    </div>
-                );
+                return <DateDisplay date={val} />;
             case 'datetime':
-                const dateTimeVal = val !== undefined && val !== null ? val : ((item as any).uploadDate || (item as any).createdAt || (item as any).date);
-                return (
-                    <div className={`cell-date ${alignClass}`}>
-                        <DateDisplay date={dateTimeVal} format="datetime" showIcon={true} />
-                    </div>
-                );
+                return <DateDisplay date={val} format="datetime" />;
             case 'currency':
-                return <span className="tabular-nums font-medium">{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(Number(val))}</span>;
+                return <span className="whitespace-nowrap tabular-nums">{new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(Number(val))}</span>;
             case 'number':
                 return <span className="tabular-nums">{Number(val).toLocaleString('tr-TR')}</span>;
             case 'percentage':
@@ -371,15 +370,15 @@ export default function DataTable<T>({
                 return <StatusBadge type="risk" value={String(val)} />;
             case 'email':
                 return (
-                    <div className={`flex items-center gap-1.5 text-gray-500 ${alignClass}`}>
-                        <Mail size={14} className="shrink-0 text-gray-400" />
+                    <div className={`flex items-center gap-1.5 text-slate-500 ${alignClass}`}>
+                        <Mail size={14} className="shrink-0 text-slate-400" />
                         <span className="text-sm">{String(val)}</span>
                     </div>
                 );
             case 'phone':
                 return (
-                    <div className={`flex items-center gap-1.5 text-gray-500 ${alignClass}`}>
-                        <Phone size={14} className="shrink-0 text-gray-400" />
+                    <div className={`flex items-center gap-1.5 text-slate-500 ${alignClass}`}>
+                        <Phone size={14} className="shrink-0 text-slate-400" />
                         <span className="text-sm">{String(val)}</span>
                     </div>
                 );
@@ -391,14 +390,12 @@ export default function DataTable<T>({
                     if (isNaN(bytes)) return String(v);
                     if (bytes === 0) return '0 KB';
                     const k = 1024;
-                    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                    const sizes = ['bayt', 'KB', 'MB', 'GB'];
                     const i = Math.floor(Math.log(bytes) / Math.log(k));
                     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
                 };
                 return (
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs tabular-nums font-semibold bg-slate-100/80 text-slate-700 border border-slate-200/60 shadow-xs">
-                        {formatSize(sizeVal)}
-                    </span>
+                    <span className="whitespace-nowrap tabular-nums">{formatSize(sizeVal)}</span>
                 );
             case 'user':
                 const userObj = val && typeof val === 'object' ? val : item as any;
@@ -414,7 +411,7 @@ export default function DataTable<T>({
             default:
                 const textVal = String(val);
                 return (
-                    <OverflowTooltip content={textVal} className={`${col.key === baslikSutunu ? 'cell-title hover:text-primary transition-colors' : ''} max-w-[200px] text-left inline-block`}>
+                    <OverflowTooltip content={textVal} className={`${col.key === baslikSutunu ? 'cell-title' : ''} max-w-[200px] text-left inline-block`}>
                         {highlightText(textVal)}
                     </OverflowTooltip>
                 );
@@ -502,12 +499,12 @@ export default function DataTable<T>({
     return (
         <div className={`card !p-0 overflow-hidden ${className}`}>
             {renderTableHeader()}
-            <div className="overflow-x-auto">
+            <div ref={kaydirma} className={`overflow-x-auto ${tasiyor ? 'tasan' : ''}`}>
                 <table className="data-table">
                     <thead className={`${stickyHeader ? 'sticky top-0 z-10' : ''}`}>
                         <tr>
                             {selectable && (
-                                <th className="tbl-header w-12 !p-0">
+                                <th className="tbl-header w-12">
                                     <div className="flex items-center justify-center">
                                         <Checkbox
                                             checked={allSelected}
@@ -523,18 +520,18 @@ export default function DataTable<T>({
                                     <th
                                         key={col.key}
                                         style={col.grow ? { width: '100%', minWidth: 220 } : { width: col.width }}
-                                        className={`tbl-header ${col.align === 'right' ? '!text-right' : col.align === 'left' ? '!text-left' : '!text-center'} ${col.wrapHeader ? '!whitespace-normal leading-tight' : ''} ${canSort ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
+                                        className={`tbl-header ${col.key === ISLEM_SUTUNU ? 'tbl-islem' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'left' ? 'text-left' : 'text-center'} ${col.wrapHeader ? 'whitespace-normal leading-tight' : ''} ${canSort ? 'cursor-pointer select-none hover:brightness-95 transition-all' : ''}`}
                                         onClick={() => canSort && handleSort(col.key)}
                                     >
                                         <div className={`flex items-center gap-1 ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>
                                             {col.header}
                                             {col.infoTooltip && (
                                                 <Tooltip content={col.infoTooltip}>
-                                                    <Info size={14} className="text-gray-400 cursor-help" />
+                                                    <Info size={14} className="text-slate-400 cursor-help" />
                                                 </Tooltip>
                                             )}
                                             {canSort && (
-                                                <span className={`text-[10px] leading-none ${activeSortCol === col.key ? 'text-primary opacity-100 font-bold' : 'text-gray-400 opacity-50'}`}>
+                                                <span className={`text-2xs leading-none ${activeSortCol === col.key ? 'text-primary opacity-100 font-bold' : 'text-slate-400 opacity-50'}`}>
                                                     {activeSortCol === col.key ? (activeSortDir === 'asc' ? '▲' : '▼') : '⇅'}
                                                 </span>
                                             )}
@@ -544,7 +541,7 @@ export default function DataTable<T>({
                             })}
                         </tr>
                     </thead>
-                    <tbody className={striped ? 'divide-y divide-gray-100' : ''}>
+                    <tbody>
                         {displayData.map((item, index) => {
                             const key = getRowKey(item);
                             const isSelected = selectedKeys.has(key);
@@ -555,15 +552,14 @@ export default function DataTable<T>({
                                     onClick={() => onRowClick?.(item)}
                                     className={`
                                         tbl-row
-                                        ${striped && index % 2 === 1 ? 'bg-gray-50/30' : ''}
                                         ${onRowClick ? 'cursor-pointer' : ''}
-                                        ${isSelected ? 'bg-primary/5' : ''}
+                                        ${isSelected ? 'secili' : ''}
                                         ${rowClassName ? rowClassName(item) : ''}
                                         group
                                     `}
                                 >
                                     {selectable && (
-                                        <td className="!py-0">
+                                        <td>
                                             <div className="flex items-center justify-center">
                                                 <Checkbox
                                                     checked={isSelected}
@@ -581,7 +577,7 @@ export default function DataTable<T>({
                                         return (
                                             <td
                                                 key={col.key}
-                                                className={`${col.grow ? 'max-w-0' : ''} ${col.align === 'right' ? '!text-right' : col.align === 'left' ? '!text-left' : '!text-center'}`}
+                                                className={`${isActionCol ? 'tbl-islem' : ''} ${col.grow ? 'max-w-0' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'left' ? 'text-left' : 'text-center'}`}
                                             >
                                                 {isActionCol ? (
                                                     <div className={`w-full flex items-center ${col.align === 'right' ? 'justify-end' : col.align === 'left' ? 'justify-start' : 'justify-center'}`}>
