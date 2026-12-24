@@ -37,10 +37,14 @@ export interface BilancoGirisi {
 }
 export interface Bilanco extends BilancoGirisi { id: string; ozKaynak: number; kaydeden: string | null; updated_at: string }
 
-export interface VeriSeti { tur: string; ad: string; aciklama: string; sutunlar: { ad: string; zorunlu: boolean; aciklama: string }[] }
+export interface VeriSeti { tur: string; ad: string; aciklama: string; sutunlar: { alan: string; ad: string; zorunlu: boolean; aciklama: string }[] }
+/** KAYITLI: önceki yüklemede seçildi, SECILEN: bu pencerede seçildi, ONERI: adı benziyor, onay bekler */
+export interface SutunEslesmesi { baslik: string; alan: string | null; nasil: 'KESIN' | 'KAYITLI' | 'SECILEN' | 'ONERI' | null; ornek: string }
+/** Dosyadaki sütun adı → alan; boş alan sütunun okunmayacağını belirtir */
+export interface DosyaSecimi { tur?: string; sutunlar?: Record<string, string> }
 export interface DosyaRaporu {
     tur: string | null; ad: string; toplam: number; kabul: number; ret: number; hatalar: { satir: number; neden: string }[];
-    eksikSutunlar: string[]; kullanilmayanSutunlar: string[]; yuklenebilir: boolean;
+    eksikSutunlar: string[]; kullanilmayanSutunlar: string[]; sutunlar: SutunEslesmesi[]; yuklenebilir: boolean;
 }
 export interface YuklemeSonucu extends DosyaRaporu { yuklenen: number; ileti: string; tarama?: { musteri: number; eslesme: number }; uyarilar: string[] }
 

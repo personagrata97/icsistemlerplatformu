@@ -161,7 +161,6 @@ model Sozlesme {
   organizasyon_ucreti       Decimal?
   tahsisat_hakedis_tarihi   DateTime?
   konu_degisikligi_sayisi   Int?
-  tasarrufta_teminat_alindi Boolean?
   teminat_tesis_tarihi      DateTime?
   created_at                DateTime        @default(now())
   odeme_hareketleri         OdemeHareketi[]
@@ -2387,6 +2386,18 @@ model OrgUnit {
   auditableUnits AuditableUnit[]
 
   @@map("org_unit")
+}
+
+/// Kullanıcının yükleme sırasında yaptığı sütun seçimi; aynı ad yeniden geldiğinde sorulmaz.
+model SutunSecimi {
+  tur       String
+  baslik    String
+  alan      String
+  userId    String   @map("user_id")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@id([tur, baslik])
+  @@map("sutun_secimi")
 }
 
 model JobTitle {

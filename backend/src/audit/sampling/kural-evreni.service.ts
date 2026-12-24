@@ -34,7 +34,7 @@ const sozlesmeSecimi = {
     iptal_durumu: true, fesihTalepTarihi: true, teslim_tarihi_gerceklesen: true, finansman_konusu: true, plan_turu: true,
     cekiliste_adi_okundu: true, grup_no: true, grup_tasarruf_ay_sayisi: true, finansman_vadesi: true, en_dusuk_taksit: true,
     en_yuksek_taksit: true, organizasyon_ucreti: true, tahsisat_hakedis_tarihi: true, konu_degisikligi_sayisi: true,
-    tasarrufta_teminat_alindi: true, teminat_tesis_tarihi: true,
+    teminat_tesis_tarihi: true,
     musteri: { select: { musteriTuru: true, risk_grubu_kodu: true } },
     teslimatlar: { select: { teslimat_id: true, teslim_tarihi: true, teslim_tutar: true, teslim_tipi: true }, orderBy: { teslim_tarihi: 'asc' as const } },
 } satisfies Prisma.SozlesmeSelect;
@@ -68,7 +68,6 @@ function kayda(s: SozlesmeSatiri): SozlesmeKaydi {
         organizasyonUcreti: sayi(s.organizasyon_ucreti),
         tahsisatHakedisTarihi: s.tahsisat_hakedis_tarihi,
         konuDegisikligiSayisi: s.konu_degisikligi_sayisi,
-        tasarruftaTeminatAlindi: s.tasarrufta_teminat_alindi,
         teminatTesisTarihi: s.teminat_tesis_tarihi,
         odemeler: [],
     };

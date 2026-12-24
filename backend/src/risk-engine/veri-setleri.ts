@@ -1,10 +1,11 @@
 import { gunAnahtari } from '../common/is-gunu';
 import { satirNo, sayiCoz, TabloSatiri, tarihCoz } from '../common/spreadsheet.util';
+import { benzerlik, kanonik, kesinAlan, sade, SutunEslesmesi, sutunlariEslestir } from '../common/sutun-tanima';
 import { bilancoHatasi, pozisyonHatasi } from './finansal-veri.service';
 
 /**
  * Dosyadan yüklenen veri kümeleri. Şablon, sütun eşleştirme, denetim ve ekrandaki sütun rehberi bu tanımlardan üretilir.
- * Sütun yalnızca adıyla tanınır; değerine bakılarak tahmin yürütülmez, eksik bilgi yerine varsayılan yazılmaz.
+ * Sütun yalnızca adıyla tanınır (sutun-tanima.ts); değerine bakılarak tahmin yürütülmez, eksik bilgi yerine varsayılan yazılmaz.
  */
 type SutunTuru = 'metin' | 'kimlik' | 'tutar' | 'isaretliTutar' | 'tam' | 'tarih' | 'evetHayir' | 'secenek' | 'iban';
 
@@ -19,6 +20,8 @@ export interface Sutun {
     esAdlar?: string[];
     /** Dosyadaki yazım → saklanan değer */
     secenekler?: Record<string, string>;
+    /** Kaynak sistemlerdeki diğer yazımlar → saklanan değer; ekranda seçenek olarak gösterilmez */
+    secenekEsleri?: Record<string, string>;
     enCok?: number;
 }
 export type Satir = Record<string, any>;
@@ -45,9 +48,9 @@ const SOZLESME: VeriSeti = {
         { alan: 'adSoyad', ad: 'Müşteri Adı / Ünvanı', tur: 'metin', zorunlu, enCok: 200, ornek: 'Örnek Müşteri', aciklama: '', esAdlar: ['Ad Soyad / Unvan', 'Ad Soyad / Ünvan', 'Müşteri Adı / Unvanı', 'Ad Soyad', 'Müşteri Adı', 'Müşteri', 'Unvan', 'Ünvan'] },
         { alan: 'kimlikNo', ad: 'TCKN / VKN', tur: 'kimlik', zorunlu, ornek: '10000000146', aciklama: 'Sıfırla başlayan numaralar için hücreyi metin yapın', esAdlar: ['TC Kimlik / VKN', 'TCKN', 'VKN', 'TC Kimlik No', 'Kimlik No', 'Vergi No'] },
         tutar('tutar', 'Sözleşme Tutarı (TL)', 2500000, 'Organizasyon ücreti hariç', { zorunlu, esAdlar: ['Toplam Tutar', 'Sözleşme Bedeli'] }),
-        { alan: 'vade', ad: 'Vade (Ay)', tur: 'tam', zorunlu, enCok: 600, ornek: 120, aciklama: 'Tasarruf ve finansman dönemi toplamı', esAdlar: ['Toplam Vade'] },
+        { alan: 'vade', ad: 'Vade (Ay)', tur: 'tam', zorunlu, enCok: 600, ornek: 120, aciklama: 'Tasarruf ve finansman dönemi toplamı', esAdlar: ['Toplam Vade', 'Vade Süresi'] },
         tarih('baslangic', 'Başlangıç Tarihi', '15.01.2026', '', { zorunlu, esAdlar: ['Sözleşme Tarihi'] }),
-        { alan: 'durum', ad: 'Durum', tur: 'secenek', zorunlu, ornek: 'Aktif', aciklama: 'Aktif, Takipte, Tamamlandı, İptal', esAdlar: ['Sözleşme Durumu'], secenekler: { Aktif: 'AKTIF', Takipte: 'TAKIPTE', Tamamlandı: 'TAMAMLANDI', İptal: 'IPTAL' } },
+        { alan: 'durum', ad: 'Durum', tur: 'secenek', zorunlu, ornek: 'Aktif', aciklama: 'Aktif, Takipte, Tamamlandı, İptal', esAdlar: ['Sözleşme Durumu', 'Statü', 'Sözleşme Statüsü'], secenekEsleri: { 'Devam Ediyor': 'AKTIF', Yürürlükte: 'AKTIF', 'Takipteki Alacak': 'TAKIPTE', Tamamlanan: 'TAMAMLANDI', 'İptal Edildi': 'IPTAL', 'İptal Edilen': 'IPTAL' }, secenekler: { Aktif: 'AKTIF', Takipte: 'TAKIPTE', Tamamlandı: 'TAMAMLANDI', İptal: 'IPTAL' } },
         { alan: 'gecikmeGun', ad: 'Gecikme Günü', tur: 'tam', enCok: 20000, ornek: 0, aciklama: 'En eski ödenmemiş taksit, gecikme yoksa 0', esAdlar: ['Gecikme Gün Sayısı', 'Gecikme (Gün)'] },
         tutar('gecikenTutar', 'Geciken Tutar (TL)', 0, ''),
         tutar('taksit', 'Taksit Tutarı (TL)', 20833.33, 'Boşsa tutar vadeye bölünür', { esAdlar: ['Aylık Taksit'] }),
@@ -69,8 +72,7 @@ const SOZLESME: VeriSeti = {
         tutar('organizasyonUcreti', 'Organizasyon Ücreti (TL)', 175000, ''),
         tarih('hakedisTarihi', 'Tahsisat Hakediş Tarihi', '', ''),
         { alan: 'konuDegisikligi', ad: 'Konu Değişikliği Sayısı', tur: 'tam', enCok: 100, ornek: 0, aciklama: '' },
-        { alan: 'tasarruftaTeminat', ad: 'Tasarrufta Teminat Alındı', tur: 'evetHayir', ornek: 'Hayır', aciklama: 'Evet, Hayır' },
-        tarih('teminatTarihi', 'Teminat Tesis Tarihi', '', ''),
+        tarih('teminatTarihi', 'Teminat Tesis Tarihi', '', 'Teminat alınmadıysa boş'),
     ],
     denetle(s) {
         if (s.tutar <= 0) return 'Sözleşme tutarı sıfır olamaz.';
@@ -146,16 +148,17 @@ export const VERI_SETLERI: VeriSeti[] = [SOZLESME, ODEME, LIKIDITE, BILANCO];
 
 // ---------------------------------------------------------------- Çözümleme
 
-/** Başlık karşılaştırması: harf büyüklüğü, Türkçe karakter, noktalama ve parantez içindeki birim fark yaratmaz. */
-export const sade = (metin: string) => metin.toLocaleLowerCase('tr-TR').replace(/\((tl|ay|gün|%)\)/g, '').replace(/ı/g, 'i').normalize('NFD').replace(/[^a-z0-9]/g, '');
-
-const adlar = (s: Sutun) => [s.ad, ...(s.esAdlar ?? [])].map(sade);
 const taninan = (set: VeriSeti, basliklar: string[]) => {
-    const sadeler = new Set(basliklar.map(sade));
-    return set.sutunlar.filter(s => adlar(s).some(a => sadeler.has(a)));
+    const alanlar = new Set(basliklar.map(b => kesinAlan(set.sutunlar, b)));
+    return set.sutunlar.filter(s => alanlar.has(s.alan));
 };
 const enUygun = (basliklar: string[]) => VERI_SETLERI
-    .map(set => { const t = taninan(set, basliklar); return { set, puan: t.filter(s => s.zorunlu).length / set.sutunlar.filter(s => s.zorunlu).length + t.length / 1000 }; })
+    .map(set => {
+        const t = taninan(set, basliklar), kalan = basliklar.filter(b => !kesinAlan(set.sutunlar, b)).map(kanonik);
+        // Yazımı bozuk ad dosyanın türünü bulmaya yarar, ama kesin adın yarısı kadar sayılır.
+        const benzeyen = set.sutunlar.filter(s => s.zorunlu && !t.includes(s) && kalan.some(b => benzerlik(b, kanonik(s.ad)) >= 0.8)).length;
+        return { set, puan: (t.filter(s => s.zorunlu).length + benzeyen / 2) / set.sutunlar.filter(s => s.zorunlu).length + t.length / 1000 };
+    })
     .sort((a, b) => b.puan - a.puan)[0];
 export const baslikPuani = (hucreler: string[]) => enUygun(hucreler.filter(Boolean)).puan;
 
@@ -200,16 +203,16 @@ function hucre(s: Sutun, ham: unknown): { deger?: any; hata?: string } {
             return ibanGecerli(iban) ? { deger: iban } : { hata: `${s.ad} geçerli bir IBAN değil.` };
         }
         case 'tarih': {
-            const iso = metin.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-            const d = tarihCoz(iso ? `${iso[3]}.${iso[2]}.${iso[1]}` : metin);
+            const d = tarihCoz(metin);
             return d && d.getFullYear() >= 1990 && d.getFullYear() <= 2100 ? { deger: gunMetni(d) } : { hata: `${s.ad} tarih değil; GG.AA.YYYY biçiminde yazın.` };
         }
         case 'evetHayir': {
             const v = sade(metin);
-            return v === 'evet' ? { deger: true } : v === 'hayir' ? { deger: false } : { hata: `${s.ad} için Evet ya da Hayır yazın.` };
+            return ['evet', 'e', 'var', 'true', '1', 'yes'].includes(v) ? { deger: true } : ['hayir', 'h', 'yok', 'false', '0', 'no'].includes(v) ? { deger: false } : { hata: `${s.ad} için Evet ya da Hayır yazın.` };
         }
         case 'secenek': {
-            const bulunan = Object.entries(s.secenekler!).find(([ad, kod]) => [sade(ad), sade(kod)].includes(sade(metin)));
+            const aranan = sade(metin);
+            const bulunan = Object.entries({ ...s.secenekler!, ...s.secenekEsleri }).find(([ad, kod]) => [sade(ad), sade(kod)].includes(aranan));
             return bulunan ? { deger: bulunan[1] } : { hata: `${s.ad} "${metin.slice(0, 40)}" olamaz. Seçenekler: ${Object.keys(s.secenekler!).join(', ')}` };
         }
         default: {
@@ -232,6 +235,8 @@ export interface DosyaRaporu {
     hatalar: { satir: number; neden: string }[];
     eksikSutunlar: string[];
     kullanilmayanSutunlar: string[];
+    /** Dosyadaki her sütunun sistemdeki karşılığı ve nasıl bulunduğu */
+    sutunlar: SutunEslesmesi[];
     yuklenebilir: boolean;
 }
 export const AZAMI_HATA = 200;
@@ -252,22 +257,28 @@ export function satirlariEle({ rapor, kayitlar, satirNolari }: Cozum, neden: (k:
 
 /** satirNolari: kayıtların dosyadaki satırları, aynı sırayla */
 export interface Cozum { rapor: DosyaRaporu; kayitlar: Satir[]; satirNolari: number[] }
-export function dosyayiCozumle(satirlar: TabloSatiri[]): Cozum {
+/** Kullanıcının ön incelemede yaptığı seçimler ve önceki yüklemelerden hatırlananlar */
+export interface EslesmeBilgisi { tur?: string; secilen?: Record<string, string>; kayitli?: { tur: string; baslik: string; alan: string }[] }
+
+export function dosyayiCozumle(satirlar: TabloSatiri[], { tur, secilen, kayitli = [] }: EslesmeBilgisi = {}): Cozum {
     const dolu = satirlar.filter(s => Object.values(s).some(h => String(h ?? '').trim() !== ''));
     const basliklar = Object.keys(satirlar[0] ?? {}).filter(b => !/^__EMPTY/.test(b));
-    const { set, puan } = enUygun(basliklar);
-    const rapor: DosyaRaporu = { tur: null, ad: 'Tanınmayan dosya', toplam: dolu.length, kabul: 0, ret: 0, hatalar: [], eksikSutunlar: [], kullanilmayanSutunlar: [], yuklenebilir: false };
+    const secilenSet = VERI_SETLERI.find(s => s.tur === tur);
+    const hatirlanan = (set: VeriSeti) => Object.fromEntries(kayitli.filter(k => k.tur === set.tur).map(k => [k.baslik, k.alan]));
+    const { set, puan } = secilenSet ? { set: secilenSet, puan: 1 } : enUygun(basliklar);
+    const rapor: DosyaRaporu = { tur: null, ad: 'Tanınmayan dosya', toplam: dolu.length, kabul: 0, ret: 0, hatalar: [], eksikSutunlar: [], kullanilmayanSutunlar: [], sutunlar: [], yuklenebilir: false };
     if (puan < 0.3) return { rapor, kayitlar: [], satirNolari: [] };
 
-    const eslesme = new Map<Sutun, string>();
-    for (const s of set.sutunlar) {
-        // Asıl ad, eş addan önce gelir: "Planlanan Teslim Tarihi" varken "Teslim Tarihi" karışmaz.
-        const b = adlar(s).map(a => basliklar.find(x => sade(x) === a)).find(Boolean);
-        if (b) eslesme.set(s, b);
-    }
-    const kullanilan = new Set(eslesme.values());
+    const sutunlar = sutunlariEslestir(
+        set.sutunlar, basliklar.map(baslik => ({ baslik, ornekler: dolu.slice(0, 200).map(s => String(s[baslik] ?? '').trim()).filter(Boolean).slice(0, 20) })), {
+            secilen, kayitli: hatirlanan(set),
+            uyuyor: (alan, ornekler) => { const s = set.sutunlar.find(x => x.alan === alan)!; return ornekler.filter(o => hucre(s, o).hata).length <= ornekler.length / 5; },
+        },
+    );
+    const eslesme = new Map(sutunlar.flatMap(e => (e.alan ? [[set.sutunlar.find(s => s.alan === e.alan)!, e.baslik] as const] : [])));
     Object.assign(rapor, {
-        tur: set.tur, ad: set.ad, eksikSutunlar: set.sutunlar.filter(s => s.zorunlu && !eslesme.has(s)).map(s => s.ad), kullanilmayanSutunlar: basliklar.filter(b => !kullanilan.has(b)),
+        tur: set.tur, ad: set.ad, sutunlar,
+        eksikSutunlar: set.sutunlar.filter(s => s.zorunlu && !eslesme.has(s)).map(s => s.ad), kullanilmayanSutunlar: sutunlar.filter(e => !e.alan).map(e => e.baslik),
     });
     if (rapor.eksikSutunlar.length) return { rapor, kayitlar: [], satirNolari: [] };
 
@@ -283,7 +294,7 @@ export function dosyayiCozumle(satirlar: TabloSatiri[]): Cozum {
             if (hata) nedenler.push(hata);
             else kayit[s.alan] = deger;
         }
-        const anahtar = String(kayit[set.anahtar] ?? '');
+        const anahtar = String(kayit[set.anahtar] ?? '').toLocaleUpperCase('tr-TR');
         if (!nedenler.length) {
             const hata = gorulen.has(anahtar) ? `${set.sutunlar.find(s => s.alan === set.anahtar)!.ad} ${gorulen.get(anahtar)}. satırda da var.` : set.denetle(kayit);
             if (hata) nedenler.push(hata);

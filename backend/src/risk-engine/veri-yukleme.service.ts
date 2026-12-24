@@ -9,7 +9,9 @@ import { sablonYaz, tabloSatirlariniOku } from '../common/spreadsheet.util';
 import { yuklenenDosyaAdi } from '../common/yuklenen-dosya';
 import { MasakService } from '../sanction/masak.service';
 import { YaptirimTaramaService } from '../sanction/yaptirim-tarama.service';
+import { kesinAlan, sade } from '../common/sutun-tanima';
 import { FinansalVeriService, gunBasi } from './finansal-veri.service';
+import { DosyaEslesmesiDto } from './gosterge.dto';
 import { GostergeService } from './gosterge.service';
 import { baslikPuani, CIKIS_TURLERI, Cozum, DosyaRaporu, dosyayiCozumle, Satir, satirlariEle, VERI_SETLERI } from './veri-setleri';
 
@@ -20,6 +22,21 @@ const kimlikOzeti = (no: string) => anahtarliOzet('musteri-kimlik', no);
 /** Boş gelen alanlar kayıtlı bilgiyi silmesin diye yazılacak veriden çıkarılır. */
 const dolular = <T extends object>(veri: T): Partial<T> => Object.fromEntries(Object.entries(veri).filter(([, d]) => d !== null && d !== undefined)) as Partial<T>;
 const gun = (d: string | null | undefined) => (d ? gunBasi(d) : null);
+
+const elleSecilen = ({ tur, sutunlar }: DosyaRaporu) => {
+    const ad = (alan: string | null) => VERI_SETLERI.find(s => s.tur === tur)?.sutunlar.find(s => s.alan === alan)?.ad ?? 'okunmadı';
+    const liste = sutunlar.filter(s => s.nasil === 'SECILEN').map(s => `${s.baslik} (${ad(s.alan)})`);
+    return liste.length ? ` Elle eşleştirilen sütunlar: ${liste.join(', ')}.` : '';
+};
+
+/** Dosyadaki sütun adı → alan; boş alan "okunmasın" demektir. */
+function secimleriCoz(metin?: string | null): Record<string, string> | undefined {
+    if (!metin) return undefined;
+    let secimler: unknown;
+    try { secimler = JSON.parse(metin); } catch { secimler = null; }
+    if (!secimler || typeof secimler !== 'object' || Array.isArray(secimler) || Object.values(secimler).some(d => typeof d !== 'string')) throw new BadRequestException('Sütun seçimleri geçersiz.');
+    return Object.assign(Object.create(null), secimler);
+}
 
 interface Kullanici { id: string; displayName: string }
 export interface YuklemeSonucu extends DosyaRaporu {
@@ -55,7 +72,7 @@ export class VeriYuklemeService implements OnModuleInit {
     // ------------------------------------------------------------ Şablon ve ön inceleme
 
     setler() {
-        return VERI_SETLERI.map(({ tur, ad, aciklama, sutunlar }) => ({ tur, ad, aciklama, sutunlar: sutunlar.map(s => ({ ad: s.ad, zorunlu: !!s.zorunlu, aciklama: s.aciklama })) }));
+        return VERI_SETLERI.map(({ tur, ad, aciklama, sutunlar }) => ({ tur, ad, aciklama, sutunlar: sutunlar.map(s => ({ alan: s.alan, ad: s.ad, zorunlu: !!s.zorunlu, aciklama: s.aciklama })) }));
     }
 
     sablon(tur: string): { ad: string; icerik: Buffer } {
@@ -64,11 +81,13 @@ export class VeriYuklemeService implements OnModuleInit {
         return { ad: `${set.ad} Şablonu.xlsx`, icerik: sablonYaz(set.ad, set.sutunlar.map(s => ({ ad: s.ad, ornek: s.ornek, aciklama: `${s.zorunlu ? 'Zorunlu. ' : ''}${s.aciklama}` }))) };
     }
 
-    private async oku(file: Express.Multer.File | undefined) {
+    private async oku(file: Express.Multer.File | undefined, secim: DosyaEslesmesiDto) {
         if (!file) throw new BadRequestException('Dosya yüklenmedi.');
         validateUploadedFileSecurity(file, VERI_UZANTILARI);
         const ad = yuklenenDosyaAdi(file);
-        const cozum = dosyayiCozumle(tabloSatirlariniOku(file.buffer, ad, baslikPuani));
+        const cozum = dosyayiCozumle(tabloSatirlariniOku(file.buffer, ad, baslikPuani), {
+            tur: secim.tur ?? undefined, secilen: secimleriCoz(secim.sutunlar), kayitli: await this.prisma.sutunSecimi.findMany({ select: { tur: true, baslik: true, alan: true } }),
+        });
         return { ad, ...(cozum.rapor.tur === 'ODEME' ? await this.odemeleriEle(cozum) : cozum) };
     }
 
@@ -92,27 +111,30 @@ export class VeriYuklemeService implements OnModuleInit {
         });
     }
 
-    async incele(file: Express.Multer.File | undefined): Promise<DosyaRaporu> {
-        return (await this.oku(file)).rapor;
+    async incele(file: Express.Multer.File | undefined, secim: DosyaEslesmesiDto): Promise<DosyaRaporu> {
+        return (await this.oku(file, secim)).rapor;
     }
 
     // ------------------------------------------------------------ Yükleme
 
-    async yukle(file: Express.Multer.File | undefined, kullanici: Kullanici, isNo?: string): Promise<YuklemeSonucu> {
+    async yukle(file: Express.Multer.File | undefined, secim: DosyaEslesmesiDto, kullanici: Kullanici, isNo?: string): Promise<YuklemeSonucu> {
         if (this.suren) throw new ConflictException('Başka bir veri yüklemesi sürüyor; bitince yeniden deneyin.');
         this.suren = true;
-        const { ad, rapor, kayitlar } = await this.oku(file).catch(e => { this.suren = false; throw e; });
+        const { ad, rapor, kayitlar } = await this.oku(file, secim).catch(e => { this.suren = false; throw e; });
         const adim = (percent: number, stage: string, processedItems?: number) => this.isler.update(isNo, { percent, stage, processedItems });
         try {
             if (!rapor.yuklenebilir) throw new BadRequestException('Dosyada yüklenebilecek satır yok.');
+            const onerilen = rapor.sutunlar.filter(s => s.nasil === 'ONERI');
+            if (onerilen.length) throw new BadRequestException(`Adı kesin tanınmayan sütunları onaylayın: ${onerilen.map(s => s.baslik).join(', ')}.`);
             const oncekiHareket = rapor.tur === 'ODEME' ? (await this.prisma.odemeHareketi.aggregate({ _max: { tarih: true } }))._max.tarih : null;
             if (isNo) this.isler.start(isNo, kullanici.id, 'Veri yükleme', 'Kayıtlar yazılıyor', kayitlar.length);
             const musteriler = await this.yaz(rapor, kayitlar, kullanici.id, n => adim(10 + (n / kayitlar.length) * 55, 'Kayıtlar yazılıyor', n));
             await this.kayitlar.createLog({
                 action: 'Veri yüklendi', targetType: 'DataImport',
-                details: `"${ad}" dosyasından ${kayitlar.length.toLocaleString('tr-TR')} ${rapor.ad.toLocaleLowerCase('tr-TR')} kaydı yüklendi${rapor.ret ? `, ${rapor.ret.toLocaleString('tr-TR')} satır reddedildi` : ''}.`,
+                details: `"${ad}" dosyasından ${kayitlar.length.toLocaleString('tr-TR')} ${rapor.ad.toLocaleLowerCase('tr-TR')} kaydı yüklendi${rapor.ret ? `, ${rapor.ret.toLocaleString('tr-TR')} satır reddedildi` : ''}.${elleSecilen(rapor)}`,
             });
 
+            await this.secimleriKaydet(rapor, kullanici.id);
             const uyarilar: string[] = [];
             let tarama: YuklemeSonucu['tarama'];
             if (musteriler.length) {
@@ -147,6 +169,19 @@ export class VeriYuklemeService implements OnModuleInit {
         } finally {
             this.suren = false;
         }
+    }
+
+    /** Sistemin kendi tanıyamadığı sütunlar için yapılan seçimi sonraki yüklemelerde kullanmak üzere saklar. */
+    private async secimleriKaydet({ tur, sutunlar }: DosyaRaporu, userId: string) {
+        const set = VERI_SETLERI.find(s => s.tur === tur)!;
+        const secilenler = sutunlar.filter(s => s.nasil === 'SECILEN' && sade(s.baslik));
+        await this.prisma.$transaction(secilenler.map(s => {
+            const anahtar = { tur: set.tur, baslik: sade(s.baslik) };
+            // Kesin adla aynı seçim hatırlanacak bir şey değildir; varsa eski seçim de kalkar.
+            return kesinAlan(set.sutunlar, s.baslik) === s.alan
+                ? this.prisma.sutunSecimi.deleteMany({ where: anahtar })
+                : this.prisma.sutunSecimi.upsert({ where: { tur_baslik: anahtar }, create: { ...anahtar, alan: s.alan ?? '', userId }, update: { alan: s.alan ?? '', userId } });
+        }));
     }
 
     /** Kayıtları parça parça yazar; dosya yeniden yüklendiğinde aynı kayıtlar güncellenir. Taranacak müşterileri döner. */
@@ -208,7 +243,7 @@ export class VeriYuklemeService implements OnModuleInit {
                 taksit_tutari: k.taksit, gecikme_gun: k.gecikmeGun, geciken_tutar: k.gecikenTutar, teslim_tarihi_planlanan: gun(k.planlananTeslim), teslim_tarihi_gerceklesen: gun(k.gerceklesenTeslim), fesihTalepTarihi: gun(k.fesihTalepTarihi),
                 finansman_konusu: k.finansmanKonusu, plan_turu: k.planTuru, grup_no: k.grupNo, grup_tasarruf_ay_sayisi: k.grupAy, cekiliste_adi_okundu: k.cekilisteAdiOkundu,
                 finansman_vadesi: k.finansmanVadesi, en_dusuk_taksit: k.enDusukTaksit, en_yuksek_taksit: k.enYuksekTaksit, organizasyon_ucreti: k.organizasyonUcreti,
-                tahsisat_hakedis_tarihi: gun(k.hakedisTarihi), konu_degisikligi_sayisi: k.konuDegisikligi, tasarrufta_teminat_alindi: k.tasarruftaTeminat, teminat_tesis_tarihi: gun(k.teminatTarihi),
+                tahsisat_hakedis_tarihi: gun(k.hakedisTarihi), konu_degisikligi_sayisi: k.konuDegisikligi, teminat_tesis_tarihi: gun(k.teminatTarihi),
             }),
             // İptalden dönen sözleşmede eski iptal tarihi kalmaz.
             ...(iptal ? dolular({ iptal_tarihi: gun(k.iptalTarihi) }) : { iptal_tarihi: null }),

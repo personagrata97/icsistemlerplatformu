@@ -27,6 +27,8 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     const [dragActive, setDragActive] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+    /** Tek dosya alan yerde dosya seçilince bırakma alanı kalkar; dosya çıkarılınca geri gelir. */
+    const secildi = !multiple && !hideList && selectedFiles.length > 0;
     const inputRef = useRef<HTMLInputElement>(null);
 
     const handleDrag = (e: React.DragEvent) => {
@@ -118,7 +120,15 @@ export const FileUpload: React.FC<FileUploadProps> = ({
         <div className="w-full">
             {label && <FieldLabel label={label} />}
 
-            <div
+            <FormInput
+                ref={inputRef}
+                type="file"
+                className="hidden"
+                multiple={multiple}
+                accept={accept}
+                onChange={handleChange}
+            />
+            {!secildi && <div
                 className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl transition-all cursor-pointer bg-white
                     ${dragActive ? 'border-primary bg-blue-50/50 scale-[1.01]' : 'border-slate-200 hover:border-primary hover:bg-slate-50'}
                     ${error ? 'border-red-300 bg-red-50' : ''}
@@ -129,15 +139,6 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                 onDrop={handleDrop}
                 onClick={() => inputRef.current?.click()}
             >
-                <FormInput
-                    ref={inputRef}
-                    type="file"
-                    className="hidden"
-                    multiple={multiple}
-                    accept={accept}
-                    onChange={handleChange}
-                />
-
                 <div className="flex flex-col items-center text-center space-y-3 pointer-events-none">
                     <div className={`p-3 rounded-full ${dragActive ? 'bg-blue-100 text-primary' : 'bg-slate-100 text-slate-400'}`}>
                         <FileUp size={24} />
@@ -153,7 +154,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                         )}
                     </div>
                 </div>
-            </div>
+            </div>}
 
             {error && (
                 <div className="mt-2 flex items-center gap-2 text-sm text-red-500 font-medium animate-in slide-in-from-top-1">
@@ -163,7 +164,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
             )}
 
             {!hideList && selectedFiles.length > 0 && (
-                <div className="mt-4 space-y-2">
+                <div className={`space-y-2 ${secildi ? '' : 'mt-4'}`}>
                     {selectedFiles.map((file, i) => (
                         <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100 group hover:border-slate-200 transition-all">
                             <div className="flex items-center gap-3 overflow-hidden">

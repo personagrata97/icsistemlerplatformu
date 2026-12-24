@@ -1,4 +1,10 @@
-import { Kimlik, Liste, Metin, Sayi, Tarih } from '../common/alanlar';
+import { Kimlik, Liste, Metin, Sayi, Secenek, Tarih } from '../common/alanlar';
+
+/** Ön incelemede yapılan seçimler dosyayla aynı formda metin olarak gelir. */
+export class DosyaEslesmesiDto {
+    @Secenek('Veri türü', ['SOZLESME', 'ODEME', 'LIKIDITE', 'BILANCO']) tur?: string;
+    @Metin('Sütun seçimleri', { enFazla: 50000 }) sutunlar?: string;
+}
 
 const PARA = { enCok: 1e13 };
 const zorunluPara = { zorunlu: true, ...PARA };

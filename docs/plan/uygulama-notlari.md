@@ -284,3 +284,11 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - `IndependenceGuard`, adreste ya da gövdede geçen denetim, bulgu ve çalışma kâğıdını kullanıcının görüp göremediğine bakar; göremiyorsa 404 döner.
 - Geri düğmesi yalnızca üst çubuktadır (`ustSayfa`, `lib/gezinti.ts`). Listeye dönüldüğünde arama, süzgeç, sıra ve sayfa korunur.
 - Gözetim sorumluluğu denetim bazındadır (`gozetimindeki`). Rolü Müfettiş olan kişi gözetim sorumlusu olarak atandığı denetimin kanıt, aksiyon ve kapatma kararlarını verir.
+
+## Dosyadaki sütunların tanınması (24.12.2026)
+
+- Tek yer: `backend/src/common/sutun-tanima.ts`. Yazım farkı ve eş anlamlı sözcük (numarası, no, nu, ID; kontrat, akit; bedel, tutar) kendiliğinden eşleşir. Yazım hatası ya da kısaltma yalnızca önerilir, kullanıcı onaylamadan yüklenmez. İki alana eşit uzaklıktaki ad için öneri yapılmaz.
+- Kullanıcı her sütunu elle eşleştirebilir. Seçim `sutun_secimi` tablosunda saklanır ve sonraki dosyada kullanılır; yüklemenin işlem kaydına yazılır.
+- Yeni eş ad `veri-setleri.ts` içindeki `esAdlar` alanına, yeni eş anlamlı sözcük `ES_SOZCUKLER` listesine eklenir.
+- Dosya birden çok sayfa içerirse başlıkları en iyi uyan sayfa okunur. CSV'de UTF-8, UTF-16 ve Windows-1254 tanınır.
+- Teminat kuralı tarihlerden çalışır; şablonda "Tasarrufta Teminat Alındı" sütunu yoktur.

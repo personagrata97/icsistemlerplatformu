@@ -5,7 +5,7 @@ import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import { buildContentDisposition } from '../common/file-disposition.util';
 import { BddkExportService } from './bddk-export.service';
 import { FinansalVeriService } from './finansal-veri.service';
-import { BilancoDto, LimitlerDto, PozisyonDto, SenaryoDto } from './gosterge.dto';
+import { BilancoDto, DosyaEslesmesiDto, LimitlerDto, PozisyonDto, SenaryoDto } from './gosterge.dto';
 import { GostergeService } from './gosterge.service';
 import { VeriYuklemeService } from './veri-yukleme.service';
 
@@ -93,12 +93,14 @@ export class GostergeController {
     @Post('import/check')
     @RequirePermissions('RISK:DATA_UPLOAD')
     @DOSYA()
-    incele(@UploadedFile() file: Express.Multer.File) { return this.yukleme.incele(file); }
+    incele(@UploadedFile() file: Express.Multer.File, @Body() secim: DosyaEslesmesiDto) { return this.yukleme.incele(file, secim); }
 
     @Post('import')
     @RequirePermissions('RISK:DATA_UPLOAD')
     @DOSYA()
-    yukle(@UploadedFile() file: Express.Multer.File, @Request() req: any, @Query('jobId') jobId?: string) { return this.yukleme.yukle(file, req.user, jobId); }
+    yukle(@UploadedFile() file: Express.Multer.File, @Body() secim: DosyaEslesmesiDto, @Request() req: any, @Query('jobId') jobId?: string) {
+        return this.yukleme.yukle(file, secim, req.user, jobId);
+    }
 
     @Get('reports/lyo')
     @RequirePermissions('RISK:EXPORT')

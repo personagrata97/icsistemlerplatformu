@@ -50,7 +50,6 @@ export interface SozlesmeKaydi {
     organizasyonUcreti: number | null;
     tahsisatHakedisTarihi: Date | null;
     konuDegisikligiSayisi: number | null;
-    tasarruftaTeminatAlindi: boolean | null;
     teminatTesisTarihi: Date | null;
     odemeler: OdemeKaydi[];
 }
@@ -280,15 +279,13 @@ const k11: KuralFonksiyonu = (s, b) => {
         : UYGUN;
 };
 
+/** Tasarruf dönemi tahsisat hakedişiyle biter; öncesinde kurulan teminat aykırıdır. */
 const k12: KuralFonksiyonu = (s) => {
-    if (s.tasarruftaTeminatAlindi === true) return aykiri('Tasarruf döneminde müşteriden teminat alınmış.');
-    if (s.teslimTarihi) {
-        if (!s.teminatTesisTarihi) return eksik('Teminat tesis tarihi');
-        if (gunAnahtari(s.teminatTesisTarihi) > gunAnahtari(s.teslimTarihi)) {
-            return aykiri('Teminat, teslimat ödemesinden sonra tesis edilmiş.');
-        }
-    }
-    return s.tasarruftaTeminatAlindi === null ? eksik('Tasarruf döneminde teminat bilgisi') : UYGUN;
+    const teminat = s.teminatTesisTarihi && gunAnahtari(s.teminatTesisTarihi);
+    if (!teminat) return s.teslimTarihi ? eksik('Teminat tesis tarihi') : UYGUN;
+    if (s.tahsisatHakedisTarihi ? teminat < gunAnahtari(s.tahsisatHakedisTarihi) : !s.teslimTarihi) return aykiri('Tasarruf döneminde müşteriden teminat alınmış.');
+    if (s.teslimTarihi && teminat > gunAnahtari(s.teslimTarihi)) return aykiri('Teminat, teslimat ödemesinden sonra tesis edilmiş.');
+    return s.tahsisatHakedisTarihi ? UYGUN : eksik('Tahsisat hakediş tarihi');
 };
 
 const k13: KuralFonksiyonu = (s, b) => {

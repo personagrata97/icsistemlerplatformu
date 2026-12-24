@@ -10,11 +10,21 @@ function tarihMetni(d: Date): string {
     return `${iki(t.getDate())}.${iki(t.getMonth() + 1)}.${t.getFullYear()}`;
 }
 
+/** Excel'in Türkçe Windows'ta kaydettiği CSV UTF-8 değildir; öyle okunursa Türkçe karakterler bozulur. */
+function metniCoz(buffer: Buffer): string {
+    if (buffer[0] === 0xff && buffer[1] === 0xfe) return new TextDecoder('utf-16le').decode(buffer);
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    } catch {
+        return new TextDecoder('windows-1254').decode(buffer);
+    }
+}
+
 /**
- * İlk sayfayı satır dizisine çevirir. Sayılar sayı olarak kalır (biçimlenmiş metne çevrilmez),
+ * Çalışma sayfasını satır dizisine çevirir. Sayılar sayı olarak kalır (biçimlenmiş metne çevrilmez),
  * tarihler GG.AA.YYYY metnine çevrilir. CSV hücreleri metin olarak okunur; böylece "1.234,56"
  * gibi Türkçe yazımlar İngilizce sayı sanılmaz.
- * Başlık ilk satırda olmayabilir: baslikPuani verilirse ilk 20 satırdan puanı en yüksek olan başlık sayılır.
+ * Başlık ilk satırda, veri ilk sayfada olmayabilir: baslikPuani verilirse bütün sayfaların ilk 20 satırından puanı en yüksek olan başlık sayılır.
  */
 export function tabloSatirlariniOku(buffer: Buffer, dosyaAdi = '', baslikPuani?: (hucreler: string[]) => number): TabloSatiri[] {
     if (!buffer || buffer.length === 0) {
@@ -22,16 +32,22 @@ export function tabloSatirlariniOku(buffer: Buffer, dosyaAdi = '', baslikPuani?:
     }
     const csv = /\.(csv|txt)$/i.test(dosyaAdi);
     const kitap = csv
-        ? XLSX.read(buffer.toString('utf8').replace(/^\uFEFF/, ''), { type: 'string', raw: true })
+        ? XLSX.read(metniCoz(buffer), { type: 'string', raw: true })
         : XLSX.read(buffer, { type: 'buffer', cellDates: true });
-    const sayfa = kitap.SheetNames[0] ? kitap.Sheets[kitap.SheetNames[0]] : undefined;
+    let sayfa = kitap.SheetNames[0] ? kitap.Sheets[kitap.SheetNames[0]] : undefined;
     if (!sayfa) throw new BadRequestException('Dosyada sayfa bulunamadı.');
 
     let baslik = 0;
-    if (baslikPuani && sayfa['!ref']) {
-        const ilkler = XLSX.utils.sheet_to_json<unknown[]>(sayfa, { header: 1, defval: '', blankrows: true }).slice(0, 20);
-        const puanlar = ilkler.map(h => baslikPuani(h.map(x => String(x ?? ''))));
-        baslik = XLSX.utils.decode_range(sayfa['!ref']).s.r + Math.max(0, puanlar.indexOf(Math.max(...puanlar)));
+    let enYuksek = -1;
+    for (const ad of baslikPuani ? kitap.SheetNames : []) {
+        const aday = kitap.Sheets[ad];
+        if (!aday?.['!ref']) continue;
+        const alan = XLSX.utils.decode_range(aday['!ref']);
+        const ilkler = XLSX.utils.sheet_to_json<unknown[]>(aday, { header: 1, defval: '', blankrows: true, range: { s: alan.s, e: { c: alan.e.c, r: Math.min(alan.e.r, alan.s.r + 19) } } });
+        ilkler.forEach((h, i) => {
+            const puan = baslikPuani!(h.map(x => String(x ?? '')));
+            if (puan > enYuksek) [enYuksek, sayfa, baslik] = [puan, aday, alan.s.r + i];
+        });
     }
     const satirlar = XLSX.utils.sheet_to_json<TabloSatiri>(sayfa, { defval: '', raw: true, ...(baslik ? { range: baslik } : {}) });
     if (satirlar.length === 0) throw new BadRequestException('Dosyada veri satırı bulunamadı.');
@@ -83,11 +99,13 @@ export function sablonYaz(sayfaAdi: string, sutunlar: SablonSutunu[]): Buffer {
     return XLSX.write(kitap, { type: 'buffer', bookType: 'xlsx' });
 }
 
-/** GG.AA.YYYY metnini gün başına çevirir; geçersizse null. */
+/** Gün, ay, yıl sırasıyla ya da yıl başta yazılmış tarihi (sonunda saat olabilir) gün başına çevirir; geçersizse null. İki haneli yıl kabul edilmez. */
 export function tarihCoz(ham: unknown): Date | null {
-    const m = String(ham ?? '').trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-    if (!m) return null;
-    const [g, a, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const metin = String(ham ?? '').trim().replace(/[T ]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?Z?$/, '');
+    const m = metin.match(/^(\d{1,2})([./-])(\d{1,2})\2(\d{4})$/);
+    const iso = metin.match(/^(\d{4})([./-])(\d{1,2})\2(\d{1,2})$/) ?? metin.match(/^((?:19|20)\d{2})()(\d{2})(\d{2})$/);
+    if (!m && !iso) return null;
+    const [g, a, y] = m ? [Number(m[1]), Number(m[3]), Number(m[4])] : [Number(iso![4]), Number(iso![3]), Number(iso![1])];
     const d = new Date(y, a - 1, g);
     return d.getFullYear() === y && d.getMonth() === a - 1 && d.getDate() === g ? d : null;
 }

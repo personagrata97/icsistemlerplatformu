@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { sablonYaz, tabloSatirlariniOku } from '../common/spreadsheet.util';
-import { baslikPuani, dosyayiCozumle, ibanGecerli, kimlikGecerli, sade, satirlariEle, VERI_SETLERI } from './veri-setleri';
+import { kanonik } from '../common/sutun-tanima';
+import { baslikPuani, dosyayiCozumle, ibanGecerli, kimlikGecerli, satirlariEle, VERI_SETLERI } from './veri-setleri';
 
 const oku = (satirlar: unknown[][]) => {
     const kitap = XLSX.utils.book_new();
@@ -22,7 +23,7 @@ describe('Veri kümeleri', () => {
 
     it('bir başlık aynı kümede iki alana karşılık gelmez', () => {
         for (const set of VERI_SETLERI) {
-            const adlar = set.sutunlar.flatMap(s => [...new Set([s.ad, ...(s.esAdlar ?? [])].map(sade))]);
+            const adlar = set.sutunlar.flatMap(s => [...new Set([s.ad, ...(s.esAdlar ?? [])].map(kanonik))]);
             expect(adlar.filter((a, i) => adlar.indexOf(a) !== i)).toEqual([]);
         }
     });

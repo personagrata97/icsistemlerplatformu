@@ -11,7 +11,7 @@ function sozlesme(degisen: Partial<SozlesmeKaydi> = {}): SozlesmeKaydi {
         baslangic: gun('2025-07-01'), durum: 'AKTIF', iptal: false, fesihTalepTarihi: null, teslimTarihi: null,
         finansmanKonusu: null, planTuru: null, cekilisteAdiOkundu: null, grupNo: null, grupTasarrufAySayisi: null,
         finansmanVadesi: null, enDusukTaksit: null, enYuksekTaksit: null, organizasyonUcreti: null, tahsisatHakedisTarihi: null,
-        konuDegisikligiSayisi: null, tasarruftaTeminatAlindi: null, teminatTesisTarihi: null, odemeler: [], ...degisen,
+        konuDegisikligiSayisi: null, teminatTesisTarihi: null, odemeler: [], ...degisen,
     };
 }
 
@@ -116,5 +116,18 @@ describe('Mevzuat kural motoru', () => {
     it('geçersiz sözleşme tarihinde güncel dönem uygulanır', () => {
         expect(resolveContractPeriodParameters('bozuk', 'AUTO').periodCode).toBe('DONEM_3_2025_GUNCEL');
         expect(resolveContractPeriodParameters('5.7.2024', 'AUTO').periodCode).not.toBe('DONEM_3_2025_GUNCEL');
+    });
+
+    it.each([
+        [{}, 'UYGUN'],
+        [{ teminatTesisTarihi: '2026-03-01' }, 'AYKIRI'],
+        [{ teminatTesisTarihi: '2026-03-01', tahsisatHakedisTarihi: '2026-04-01', teslimTarihi: '2026-05-01' }, 'AYKIRI'],
+        [{ teminatTesisTarihi: '2026-04-20', tahsisatHakedisTarihi: '2026-04-01', teslimTarihi: '2026-05-01' }, 'UYGUN'],
+        [{ teminatTesisTarihi: '2026-05-02', tahsisatHakedisTarihi: '2026-04-01', teslimTarihi: '2026-05-01' }, 'AYKIRI'],
+        [{ teslimTarihi: '2026-05-01' }, 'VERI_EKSIK'],
+        [{ teminatTesisTarihi: '2026-04-20', teslimTarihi: '2026-05-01' }, 'VERI_EKSIK'],
+    ])('teminat kuralı tarihlerden çalışır: %p → %s', (tarihler, beklenen) => {
+        const ek = Object.fromEntries(Object.entries(tarihler).map(([k, v]) => [k, gun(v)]));
+        expect(denetle('12', sozlesme(ek)).durum).toBe(beklenen);
     });
 });

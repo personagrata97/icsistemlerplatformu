@@ -7,10 +7,17 @@ import type { AksiyonSuzgeci } from './aksiyon';
 import { kanitFormu, type KanitBilgisi } from './kanit-api';
 import type { LyoRaporu, TakipRaporu } from './risk-rapor';
 import type {
-    Bilanco, BilancoGirisi, DosyaRaporu, GostergeDetayi, GostergeListesi, HesapSonucu, LikiditeVerisi, PozisyonGirisi, SenaryoKarsilastirmasi, SozlesmeDetayi, SozlesmeListesi, Varsayim, VeriDurumu, VeriSeti,
+    Bilanco, BilancoGirisi, DosyaRaporu, DosyaSecimi, GostergeDetayi, GostergeListesi, HesapSonucu, LikiditeVerisi, PozisyonGirisi, SenaryoKarsilastirmasi, SozlesmeDetayi, SozlesmeListesi, Varsayim, VeriDurumu, VeriSeti,
     YuklemeSonucu,
 } from './risk-gosterge';
 import type { RiskAksiyonListesi, RiskUyarisiDetayi, UyariIslemi, UyariListesi, YanitBirimi } from './risk-uyari';
+
+const secimliForm = (dosya: File, { tur, sutunlar }: DosyaSecimi) => {
+    const form = dosyaFormu(dosya);
+    if (tur) form.append('tur', tur);
+    if (sutunlar && Object.keys(sutunlar).length) form.append('sutunlar', JSON.stringify(sutunlar));
+    return form;
+};
 
 export const riskApi = {
     // Uyarılar
@@ -54,8 +61,8 @@ export const riskApi = {
         if (!res.ok) throw await parseApiError(res, 'Şablon indirilemedi.');
         await yanitiIndir(res, 'Şablon.xlsx');
     },
-    checkImport: (dosya: File) => cagir<DosyaRaporu>('risk/import/check', 'Dosya incelenemedi.', 'POST', dosyaFormu(dosya), UZUN_ISLEM),
-    runImport: (dosya: File, jobId: string) => cagir<YuklemeSonucu>(`risk/import?${sorguMetni({ jobId })}`, 'Dosya yüklenemedi.', 'POST', dosyaFormu(dosya), UZUN_ISLEM),
+    checkImport: (dosya: File, secim: DosyaSecimi) => cagir<DosyaRaporu>('risk/import/check', 'Dosya incelenemedi.', 'POST', secimliForm(dosya, secim), UZUN_ISLEM),
+    runImport: (dosya: File, secim: DosyaSecimi, jobId: string) => cagir<YuklemeSonucu>(`risk/import?${sorguMetni({ jobId })}`, 'Dosya yüklenemedi.', 'POST', secimliForm(dosya, secim), UZUN_ISLEM),
 
     // Raporlar
     getLyoReport: () => cagir<LyoRaporu>('risk/reports/lyo', 'Likidite raporu hazırlanamadı.'),
