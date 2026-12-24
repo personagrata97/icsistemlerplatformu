@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ZamanlanmisGorev } from '../common/request-context';
+import { MasakService } from './masak.service';
 import { SanctionService } from './sanction.service';
 import { NotificationService } from '../common/notification/notification.service';
 
@@ -10,7 +11,8 @@ export class SanctionCronService {
 
     constructor(
         private readonly sanctionService: SanctionService,
-        private readonly notificationService: NotificationService
+        private readonly notificationService: NotificationService,
+        private readonly masak: MasakService,
     ) {}
 
     @ZamanlanmisGorev('0 6 * * *', 'Günlük yaptırım taraması')
@@ -30,6 +32,14 @@ export class SanctionCronService {
                     module: 'sanction',
                     link: '/sanction/lists',
                 });
+            }
+
+            // Yaptırım taraması yapılamasa da şüpheli işlem taraması çalışır.
+            try {
+                await this.masak.scanForSuspiciousTransactions({ persist: true });
+            } catch (e) {
+                this.logger.error('Günlük şüpheli işlem taraması tamamlanamadı', e as Error);
+                await this.masak.taramaHatasiniBildir();
             }
 
             const scanResult = await this.sanctionService.screenAllPortfolios('Zamanlanmış görev');

@@ -42,7 +42,7 @@ export interface DosyaRaporu {
     tur: string | null; ad: string; toplam: number; kabul: number; ret: number; hatalar: { satir: number; neden: string }[];
     eksikSutunlar: string[]; kullanilmayanSutunlar: string[]; yuklenebilir: boolean;
 }
-export interface YuklemeSonucu extends DosyaRaporu { yuklenen: number; ileti: string; tarama?: { musteri: number; eslesme: number; supheliIslem: number }; uyarilar: string[] }
+export interface YuklemeSonucu extends DosyaRaporu { yuklenen: number; ileti: string; tarama?: { musteri: number; eslesme: number }; uyarilar: string[] }
 
 export interface SozlesmeSatiri {
     no: string; musteri: string; bolge: string | null; sube: string | null; tutar: number; vade: number; baslangic: string; planlananTeslim: string | null; gerceklesenTeslim: string | null; durum: string; gecikme: number | null;
@@ -57,6 +57,10 @@ export interface SozlesmeDetayi {
 }
 
 export const SOZLESME_DURUMU: Record<string, string> = { AKTIF: 'Aktif', TAKIPTE: 'Takipte', TAMAMLANDI: 'Tamamlandı', IPTAL: 'İptal' };
+export const HAREKET_TURU: Record<string, string> = {
+    TAKSIT_ODEMESI: 'Taksit Ödemesi', TAKSIT: 'Taksit Ödemesi', ODEME: 'Ödeme', PESINAT: 'Peşinat', ORGANIZASYON_UCRETI: 'Organizasyon Ücreti',
+    TAHSISAT_ODEMESI: 'Tahsisat Ödemesi', CAYMA_IADESI: 'Cayma İadesi', FESIH_IADESI: 'Fesih İadesi', IADE: 'İade',
+};
 export const GECIKME_ARALIKLARI = [
     { value: 'YOK', label: 'Gecikme yok' }, { value: '1-30', label: '1–30 gün' }, { value: '31-90', label: '31–90 gün' }, { value: '90+', label: '90 günden fazla' }, { value: 'BILINMIYOR', label: 'Bilgi yok' },
 ];

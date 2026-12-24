@@ -10,7 +10,8 @@ describe('Günlük yaptırım taraması', () => {
             screenAllPortfolios: jest.fn().mockResolvedValue({ tarananKayitSayisi: 5, eslesmeSayisi: 0 }),
         };
         const bildirim = { notifyByPermission: jest.fn() };
-        return { yaptirim, bildirim, gorev: new SanctionCronService(yaptirim as any, bildirim as any) };
+        const masak = { scanForSuspiciousTransactions: jest.fn().mockRejectedValue(new Error('x')), taramaHatasiniBildir: jest.fn() };
+        return { yaptirim, bildirim, masak, gorev: new SanctionCronService(yaptirim as any, bildirim as any, masak as any) };
     };
 
     it('boş resmî liste varsa adıyla uyarır', async () => {
@@ -20,9 +21,10 @@ describe('Günlük yaptırım taraması', () => {
     });
 
     it('resmî listeler doluysa uyarmaz ve taramayı yapar', async () => {
-        const { yaptirim, bildirim, gorev } = kur(10);
+        const { yaptirim, bildirim, masak, gorev } = kur(10);
         await gorev.handleDailySanctionCron();
         expect(bildirim.notifyByPermission).not.toHaveBeenCalled();
         expect(yaptirim.screenAllPortfolios).toHaveBeenCalledTimes(1);
+        expect(masak.taramaHatasiniBildir).toHaveBeenCalledTimes(1);
     });
 });

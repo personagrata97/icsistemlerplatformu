@@ -21,13 +21,12 @@ import useSunucuListesi from '@/hooks/useSunucuListesi';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { formatDate } from '@/lib/format-utils';
 import { riskApi } from '@/lib/risk-api';
-import { GECIKME_ARALIKLARI, SOZLESME_DURUMU, type SozlesmeDetayi, type SozlesmeSatiri } from '@/lib/risk-gosterge';
+import { GECIKME_ARALIKLARI, HAREKET_TURU, SOZLESME_DURUMU, type SozlesmeDetayi, type SozlesmeSatiri } from '@/lib/risk-gosterge';
 import { takipRaporuIndir } from '@/lib/risk-rapor';
 
 const DURUMLAR = Object.entries(SOZLESME_DURUMU).map(([value, label]) => ({ value, label }));
 const FINANSMAN_KONUSU: Record<string, string> = { KONUT: 'Konut', CATILI_IS_YERI: 'Çatılı İş Yeri', TASIT: 'Taşıt' };
 const PLAN_TURU: Record<string, string> = { CEKILISLI: 'Çekilişli', MUSTERI_BAZLI: 'Müşteri Bazlı' };
-const HAREKET_TURU: Record<string, string> = { ODEME: 'Taksit Ödemesi', PESINAT: 'Peşinat', IADE: 'İade', TAHSISAT_ODEMESI: 'Tahsisat Ödemesi' };
 
 function Gecikme({ gun }: { gun: number | null }) {
     if (gun === null) return <span className="text-sm text-slate-400">Bilgi yok</span>;

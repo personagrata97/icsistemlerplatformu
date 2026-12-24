@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { auditApi, SavingsFinanceRule } from '@/lib/audit-api';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { ORNEKLEME_YONTEMLERI, sayiCoz, yontemBul } from '@/lib/sampling';
+import { HAREKET_TURU } from '@/lib/risk-gosterge';
 import SampleSizeFields, { VARSAYILAN_PARAMETRELER } from './SampleSizeFields';
 
 type Kaynak = 'SOZLESME' | 'TESLIMAT' | 'ODEME';
@@ -21,10 +22,7 @@ const KAYNAKLAR: { value: Kaynak; label: string; gruplar: string[]; filtreAdi?: 
     { value: 'TESLIMAT', label: 'Teslimatlar', gruplar: ['Finansman Konusu', 'Plan Türü', 'Müşteri Türü', 'Dönem Kural Seti'] },
     {
         value: 'ODEME', label: 'Ödeme Hareketleri', gruplar: ['Ödeme Türü', 'Alacaklı Türü', 'Dönem Kural Seti'], filtreAdi: 'Ödeme Türü',
-        filtreler: [
-            { value: 'TAKSIT_ODEMESI', label: 'Taksit Ödemesi' }, { value: 'ORGANIZASYON_UCRETI', label: 'Organizasyon Ücreti' },
-            { value: 'TAHSISAT_ODEMESI', label: 'Tahsisat Ödemesi' }, { value: 'CAYMA_IADESI', label: 'Cayma İadesi' }, { value: 'FESIH_IADESI', label: 'Fesih İadesi' },
-        ],
+        filtreler: ['TAKSIT_ODEMESI', 'PESINAT', 'ORGANIZASYON_UCRETI', 'TAHSISAT_ODEMESI', 'CAYMA_IADESI', 'FESIH_IADESI'].map(value => ({ value, label: HAREKET_TURU[value] })),
     },
 ];
 

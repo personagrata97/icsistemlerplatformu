@@ -107,3 +107,22 @@ Soldaki ifade arayüz ve çıktı metinlerinde görüldüğü her yerde sağdaki
 - Bölüm 2'deki denetimler hatasız bitmiş olmalı.
 - Değiştirilen her ekran tarayıcıda açılmış, konsolda kırmızı hata olmadığı görülmüş olmalı.
 - `01-envanter.md` dosyasında maddenin bağlı olduğu dosyaların "Durum" sütunu güncellenmiş olmalı.
+
+## Teslim öncesi uzman denetimi (kullanıcı kararı, 24.12.2026)
+
+Bütün fazlar bittikten sonra sistem aşağıdaki her gözle baştan ayrı ayrı denetlenir. Her denetimin sonucu dosyaya yazılır: neye bakıldı, ne bulundu, ne düzeltildi, ne kaldı. Bulgu düzeltilince aynı hata bütün sistemde aranır ve o denetim yeniden yapılır.
+
+| Göz | Neye bakar |
+|---|---|
+| Siber güvenlik uzmanı | Yetki atlama, başka birimin kaydına erişim, dosya yükleme, oturum, gizli bilgi, bağımlılık açıkları, sunucu ayarları |
+| Yazılımcı | Ölü ve mükerrer kod, eş zamanlı işlem, yarım kalan kayıt, büyük veri, kurulum ve geri dönüş |
+| Arayüz uzmanı | Tek tasarım, klavye ve ekran okuyucu, 1280-1440-1920 genişlik, mobil, koyu görünüm, boş ve hatalı durum |
+| Eğitimci | Sistemi ilk kez gören kişi yardım almadan işini bitirebiliyor mu, metinler anlaşılıyor mu |
+| TFŞ sektör uzmanı | Tasarruf planı, tahsisat, cayma, fesih, organizasyon ücreti ve gösterge hesapları |
+| Bankacılık uzmanı | Aynı yapının bankaya uyarlanması; eksik kalan süreç ve oranlar |
+| İç denetçi | Plan, program, çalışma kâğıdı, bulgu, rapor, izleme, kalite; bağımsızlık |
+| İç kontrolcü | Kontrol tanımı, test, eksiklik, öz değerlendirme, görev ayrılığı |
+| Uyum görevlisi | Liste tarama, müşteri incelemesi, ŞİB, gizlilik, süreler |
+| Risk yöneticisi | Veri doğruluğu, limit, uyarı, senaryo, rapor; elle hesapla karşılaştırma |
+
+Kalan her risk nedeni ve önlemiyle teslim belgesine yazılır; gizlenen eksik kalmaz.

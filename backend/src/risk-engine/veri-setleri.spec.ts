@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { sablonYaz, tabloSatirlariniOku } from '../common/spreadsheet.util';
-import { baslikPuani, dosyayiCozumle, kimlikGecerli, sade, VERI_SETLERI } from './veri-setleri';
+import { baslikPuani, dosyayiCozumle, ibanGecerli, kimlikGecerli, sade, satirlariEle, VERI_SETLERI } from './veri-setleri';
 
 const oku = (satirlar: unknown[][]) => {
     const kitap = XLSX.utils.book_new();
@@ -54,5 +54,30 @@ describe('Veri kümeleri', () => {
 
     it('kimlik ve vergi numarasının denetim hanesine bakılır', () => {
         expect(['10000000146', '1234567890', '10000000145', '0123456780', '1234567891', '12345'].map(kimlikGecerli)).toEqual([true, true, false, false, false, false]);
+    });
+
+    describe('Ödeme hareketleri', () => {
+        const B = ['Hareket No', 'Sözleşme No', 'İşlem Tarihi', 'İşlem Tutarı (TL)', 'Hareket Türü', 'Alacaklı Türü', 'Alacaklı Adı', 'IBAN', 'IBAN Sahipliği Doğrulandı'];
+        const odeme = (...ek: unknown[]) => ['H-1', 'S-1', '01.02.2026', 1000, 'Taksit Ödemesi', '', '', '', ''].map((v, i) => ek[i] ?? v);
+
+        it('sütunlarından tanınır', () => {
+            expect(oku([B, odeme()]).kayitlar[0]).toMatchObject({ hareketNo: 'H-1', tip: 'TAKSIT_ODEMESI', alacakliTuru: null });
+        });
+        it.each([
+            [[undefined, undefined, undefined, undefined, 'Fesih İadesi'], 'alacaklı türü boş'],
+            [[undefined, undefined, undefined, undefined, 'Tahsisat Ödemesi', 'Satıcı'], 'adı boş olamaz'],
+            [[undefined, undefined, undefined, undefined, 'Fesih İadesi', 'Müşteri', '', 'TR330006100519786457841326'], 'IBAN sahipliğinin'],
+            [[undefined, undefined, undefined, undefined, 'Fesih İadesi', 'Müşteri', '', 'TR330006100519786457841327', 'Evet'], 'geçerli bir IBAN değil'],
+            [[undefined, undefined, '01.02.2099'], 'ileri bir gün'], [[undefined, undefined, undefined, 0], 'sıfır olamaz'],
+        ])('%p reddedilir', (ek, neden) => { expect(oku([B, odeme(...ek)]).rapor.hatalar[0].neden).toContain(neden); });
+
+        it('sistemde karşılığı olmayan satır dosyadaki numarasıyla reddedilir', () => {
+            const s = satirlariEle(oku([B, odeme(), odeme('H-2', 'YOK')]), k => (k.sozlesmeNo === 'YOK' ? 'sözleşme yok' : null));
+            expect(s.rapor).toMatchObject({ kabul: 1, ret: 1, hatalar: [{ satir: 3, neden: 'sözleşme yok' }] });
+            expect(s.kayitlar.map(k => k.hareketNo)).toEqual(['H-1']);
+        });
+        it('IBAN denetim hanesine bakılır', () => {
+            expect(['TR330006100519786457841326', 'TR330006100519786457841325', 'DE89370400440532013000', 'TR33'].map(ibanGecerli)).toEqual([true, false, true, false]);
+        });
     });
 });

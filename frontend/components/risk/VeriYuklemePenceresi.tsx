@@ -78,8 +78,8 @@ export default function VeriYuklemePenceresi({ tur = 'SOZLESME', onClose, onYukl
                     <Alert variant="success" title={sonuc.ileti} description="Göstergeler ve limit uyarıları yeni verilere göre güncellendi." />
                     {sonuc.tarama && (
                         <Alert
-                            variant={sonuc.tarama.eslesme || sonuc.tarama.supheliIslem ? 'warning' : 'info'} title="Uyum taraması yapıldı"
-                            description={`${adet(sonuc.tarama.musteri)} müşteri tarandı; ${adet(sonuc.tarama.eslesme)} yaptırım listesi eşleşmesi ve ${adet(sonuc.tarama.supheliIslem)} yeni şüpheli işlem kaydı bulundu.${sonuc.tarama.eslesme || sonuc.tarama.supheliIslem ? ' Kayıtlar MASAK Uyum ekibine iletildi.' : ''}`}
+                            variant={sonuc.tarama.eslesme ? 'warning' : 'info'} title="Yaptırım taraması yapıldı"
+                            description={`${adet(sonuc.tarama.musteri)} müşteri tarandı, ${sonuc.tarama.eslesme ? `${adet(sonuc.tarama.eslesme)} eşleşme MASAK Uyum ekibine iletildi` : 'eşleşme bulunmadı'}.`}
                         />
                     )}
                     {sonuc.uyarilar.map(u => <Alert key={u} variant="warning" title={u} />)}

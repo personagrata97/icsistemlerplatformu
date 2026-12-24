@@ -6,7 +6,7 @@ import { bilancoHatasi, pozisyonHatasi } from './finansal-veri.service';
  * Dosyadan yüklenen veri kümeleri. Şablon, sütun eşleştirme, denetim ve ekrandaki sütun rehberi bu tanımlardan üretilir.
  * Sütun yalnızca adıyla tanınır; değerine bakılarak tahmin yürütülmez, eksik bilgi yerine varsayılan yazılmaz.
  */
-type SutunTuru = 'metin' | 'kimlik' | 'tutar' | 'isaretliTutar' | 'tam' | 'tarih' | 'evetHayir' | 'secenek';
+type SutunTuru = 'metin' | 'kimlik' | 'tutar' | 'isaretliTutar' | 'tam' | 'tarih' | 'evetHayir' | 'secenek' | 'iban';
 
 export interface Sutun {
     alan: string;
@@ -22,7 +22,7 @@ export interface Sutun {
     enCok?: number;
 }
 export type Satir = Record<string, any>;
-export type VeriTuru = 'SOZLESME' | 'LIKIDITE' | 'BILANCO';
+export type VeriTuru = 'SOZLESME' | 'ODEME' | 'LIKIDITE' | 'BILANCO';
 export interface VeriSeti {
     tur: VeriTuru;
     ad: string;
@@ -84,6 +84,34 @@ const SOZLESME: VeriSeti = {
     },
 };
 
+/** Kurumdan çıkan paranın türleri; kalanlar müşteriden gelir. */
+export const CIKIS_TURLERI = ['TAHSISAT_ODEMESI', 'CAYMA_IADESI', 'FESIH_IADESI'];
+const ODEME: VeriSeti = {
+    tur: 'ODEME', ad: 'Ödeme Hareketleri', anahtar: 'hareketNo',
+    aciklama: 'Önce sözleşme portföyünü yükleyin. Aynı hareket numarası yeniden yüklenirse eski kaydın yerine geçer.',
+    sutunlar: [
+        { alan: 'hareketNo', ad: 'Hareket No', tur: 'metin', zorunlu, enCok: 60, ornek: 'HRK-2026-000001', aciklama: '', esAdlar: ['İşlem No', 'Fiş No', 'Dekont No'] },
+        { alan: 'sozlesmeNo', ad: 'Sözleşme No', tur: 'metin', zorunlu, enCok: 60, ornek: 'SZ-2026-0001', aciklama: '', esAdlar: ['Sözleşme Numarası'] },
+        tarih('tarih', 'İşlem Tarihi', '15.02.2026', '', { zorunlu, esAdlar: ['Hareket Tarihi', 'Ödeme Tarihi'] }),
+        tutar('tutar', 'İşlem Tutarı (TL)', 20833.33, 'İadeler de artı yazılır', { zorunlu, esAdlar: ['Hareket Tutarı', 'Ödeme Tutarı'] }),
+        { alan: 'tip', ad: 'Hareket Türü', tur: 'secenek', zorunlu, ornek: 'Taksit Ödemesi', aciklama: 'Taksit Ödemesi, Peşinat, Organizasyon Ücreti, Tahsisat Ödemesi, Cayma İadesi, Fesih İadesi', esAdlar: ['Ödeme Türü', 'İşlem Türü'], secenekler: { 'Taksit Ödemesi': 'TAKSIT_ODEMESI', Peşinat: 'PESINAT', 'Organizasyon Ücreti': 'ORGANIZASYON_UCRETI', 'Tahsisat Ödemesi': 'TAHSISAT_ODEMESI', 'Cayma İadesi': 'CAYMA_IADESI', 'Fesih İadesi': 'FESIH_IADESI' } },
+        { alan: 'alacakliTuru', ad: 'Alacaklı Türü', tur: 'secenek', ornek: '', aciklama: 'Tahsisat ve iadede zorunlu: Müşteri, Satıcı, Gerçek Kişi, Üçüncü Taraf', secenekler: { Müşteri: 'MUSTERI', Satıcı: 'SATICI', 'Gerçek Kişi': 'GERCEK_KISI', 'Üçüncü Taraf': 'UCUNCU_TARAF' } },
+        { alan: 'alacakliAd', ad: 'Alacaklı Adı / Ünvanı', tur: 'metin', enCok: 200, ornek: '', aciklama: 'Alacaklı müşteri değilse zorunlu', esAdlar: ['Alacaklı', 'Alacaklı Adı'] },
+        { alan: 'alacakliKimlik', ad: 'Alacaklı TCKN / VKN', tur: 'kimlik', ornek: '', aciklama: '' },
+        { alan: 'iban', ad: 'Alacaklı IBAN', tur: 'iban', ornek: '', aciklama: '', esAdlar: ['IBAN'] },
+        { alan: 'ibanDogrulandi', ad: 'IBAN Sahipliği Doğrulandı', tur: 'evetHayir', ornek: '', aciklama: 'IBAN doluysa zorunlu: Evet, Hayır' },
+        { alan: 'gerekce', ad: 'Yönlendirme Gerekçesi', tur: 'metin', enCok: 500, ornek: '', aciklama: 'Ödeme müşteri dışında birine yapıldıysa' },
+    ],
+    denetle(s) {
+        if (s.tutar <= 0) return 'İşlem tutarı sıfır olamaz.';
+        if (s.tarih > gunAnahtari(new Date())) return 'İşlem tarihi ileri bir gün olamaz.';
+        if (CIKIS_TURLERI.includes(s.tip) && !s.alacakliTuru) return 'Tahsisat ve iadede alacaklı türü boş olamaz.';
+        if (s.alacakliTuru && s.alacakliTuru !== 'MUSTERI' && !s.alacakliAd) return 'Alacaklı müşteri değilse adı boş olamaz.';
+        if (s.iban && s.ibanDogrulandi == null) return 'IBAN sahipliğinin doğrulanıp doğrulanmadığını yazın.';
+        return null;
+    },
+};
+
 const LIKIDITE: VeriSeti = {
     tur: 'LIKIDITE', ad: 'Günlük Likidite Pozisyonu', anahtar: 'tarih',
     aciklama: 'Aynı gün yeniden yüklenirse eski kaydın yerine geçer.',
@@ -114,7 +142,7 @@ const BILANCO: VeriSeti = {
     denetle: s => bilancoHatasi(s as any),
 };
 
-export const VERI_SETLERI: VeriSeti[] = [SOZLESME, LIKIDITE, BILANCO];
+export const VERI_SETLERI: VeriSeti[] = [SOZLESME, ODEME, LIKIDITE, BILANCO];
 
 // ---------------------------------------------------------------- Çözümleme
 
@@ -147,6 +175,13 @@ export function kimlikGecerli(no: string): boolean {
     return (10 - (toplam % 10)) % 10 === h[9];
 }
 
+/** IBAN denetim hanesi: ilk dört karakter sona alınır, harfler sayıya çevrilir, 97'ye bölümden kalan 1 olur. */
+export function ibanGecerli(iban: string): boolean {
+    if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban) || (iban.startsWith('TR') && !/^TR\d{24}$/.test(iban))) return false;
+    const sayi = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, h => String(h.charCodeAt(0) - 55));
+    return [...sayi].reduce((kalan, h) => (kalan * 10 + Number(h)) % 97, 0) === 1;
+}
+
 const gunMetni = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Hücreyi sütunun türüne çevirir; çevrilemezse nedenini döner. */
@@ -159,6 +194,10 @@ function hucre(s: Sutun, ham: unknown): { deger?: any; hata?: string } {
             const no = metin.replace(/\s/g, '');
             if (!/^\d{10,11}$/.test(no)) return { hata: `${s.ad} 10 ya da 11 haneli değil; baştaki sıfır silinmiş olabilir.` };
             return kimlikGecerli(no) ? { deger: no } : { hata: `${s.ad} geçerli bir numara değil.` };
+        }
+        case 'iban': {
+            const iban = metin.replace(/\s/g, '').toUpperCase();
+            return ibanGecerli(iban) ? { deger: iban } : { hata: `${s.ad} geçerli bir IBAN değil.` };
         }
         case 'tarih': {
             const iso = metin.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -197,12 +236,28 @@ export interface DosyaRaporu {
 }
 export const AZAMI_HATA = 200;
 
-export function dosyayiCozumle(satirlar: TabloSatiri[]): { rapor: DosyaRaporu; kayitlar: Satir[] } {
+/** Sütunlar uygun olsa da sistemdeki kayıtlarla uyuşmayan satırları yüklenecekler arasından çıkarır. */
+export function satirlariEle({ rapor, kayitlar, satirNolari }: Cozum, neden: (k: Satir) => string | null): Cozum {
+    const kalan = kayitlar.map((k, i) => ({ k, no: satirNolari[i], neden: neden(k) }));
+    const elenen = kalan.filter(x => x.neden);
+    const uygun = kalan.filter(x => !x.neden);
+    return {
+        kayitlar: uygun.map(x => x.k), satirNolari: uygun.map(x => x.no),
+        rapor: {
+            ...rapor, kabul: uygun.length, ret: rapor.ret + elenen.length, yuklenebilir: uygun.length > 0,
+            hatalar: [...rapor.hatalar, ...elenen.map(x => ({ satir: x.no, neden: x.neden! }))].sort((a, b) => a.satir - b.satir).slice(0, AZAMI_HATA),
+        },
+    };
+}
+
+/** satirNolari: kayıtların dosyadaki satırları, aynı sırayla */
+export interface Cozum { rapor: DosyaRaporu; kayitlar: Satir[]; satirNolari: number[] }
+export function dosyayiCozumle(satirlar: TabloSatiri[]): Cozum {
     const dolu = satirlar.filter(s => Object.values(s).some(h => String(h ?? '').trim() !== ''));
     const basliklar = Object.keys(satirlar[0] ?? {}).filter(b => !/^__EMPTY/.test(b));
     const { set, puan } = enUygun(basliklar);
     const rapor: DosyaRaporu = { tur: null, ad: 'Tanınmayan dosya', toplam: dolu.length, kabul: 0, ret: 0, hatalar: [], eksikSutunlar: [], kullanilmayanSutunlar: [], yuklenebilir: false };
-    if (puan < 0.3) return { rapor, kayitlar: [] };
+    if (puan < 0.3) return { rapor, kayitlar: [], satirNolari: [] };
 
     const eslesme = new Map<Sutun, string>();
     for (const s of set.sutunlar) {
@@ -214,9 +269,10 @@ export function dosyayiCozumle(satirlar: TabloSatiri[]): { rapor: DosyaRaporu; k
     Object.assign(rapor, {
         tur: set.tur, ad: set.ad, eksikSutunlar: set.sutunlar.filter(s => s.zorunlu && !eslesme.has(s)).map(s => s.ad), kullanilmayanSutunlar: basliklar.filter(b => !kullanilan.has(b)),
     });
-    if (rapor.eksikSutunlar.length) return { rapor, kayitlar: [] };
+    if (rapor.eksikSutunlar.length) return { rapor, kayitlar: [], satirNolari: [] };
 
     const kayitlar: Satir[] = [];
+    const satirNolari: number[] = [];
     const gorulen = new Map<string, number>();
     for (const ham of dolu) {
         const no = satirNo(ham);
@@ -238,9 +294,10 @@ export function dosyayiCozumle(satirlar: TabloSatiri[]): { rapor: DosyaRaporu; k
         } else {
             gorulen.set(anahtar, no);
             kayitlar.push(kayit);
+            satirNolari.push(no);
         }
     }
     rapor.kabul = kayitlar.length;
     rapor.yuklenebilir = kayitlar.length > 0;
-    return { rapor, kayitlar };
+    return { rapor, kayitlar, satirNolari };
 }

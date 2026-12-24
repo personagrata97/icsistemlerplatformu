@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { MasakService } from './masak.service';
+import { NotificationService } from '../common/notification/notification.service';
 import { AuditLogService } from '../common/logs/audit-log.service';
 import { PrismaService } from '../common/prisma.service';
 
@@ -12,6 +13,8 @@ describe('MasakService Suspicious Transactions', () => {
         },
     };
 
+    const bildirimler = { notifyByPermission: jest.fn() };
+
     beforeEach(async () => {
         delete mockPrisma.sozlesme;
         delete mockPrisma.musteri;
@@ -22,6 +25,7 @@ describe('MasakService Suspicious Transactions', () => {
             providers: [
                 MasakService,
                 { provide: PrismaService, useValue: mockPrisma },
+                { provide: NotificationService, useValue: bildirimler },
                 { provide: AuditLogService, useValue: { createLog: jest.fn() } },
             ],
         }).compile();
@@ -155,6 +159,15 @@ describe('MasakService Suspicious Transactions', () => {
             await service.scanForSuspiciousTransactions({ persist: true });
             expect(yazilan.join(' ')).not.toContain('Gizli Kişi');
             expect(mockPrisma.odemeHareketi.findMany.mock.calls[0][0].take).toBeUndefined();
+            expect(bildirimler.notifyByPermission).toHaveBeenCalledTimes(1);
+            expect(JSON.stringify(bildirimler.notifyByPermission.mock.calls)).not.toMatch(/Gizli Kişi|üpheli|600/);
+        });
+
+        it('geç gelen dosyada tarama önceki son ödemeden başlar', async () => {
+            kur([]);
+            mockPrisma.odemeHareketi.findMany.mockResolvedValue([]);
+            await service.scanForSuspiciousTransactions({ persist: true, oncekiHareket: new Date('2026-01-10') });
+            expect(mockPrisma.odemeHareketi.findMany.mock.calls[0][0].where.tarih.gte).toEqual(new Date('2026-01-03'));
         });
 
         it('karara bağlanmış vaka değiştirilemez', async () => {

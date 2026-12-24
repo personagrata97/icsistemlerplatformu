@@ -11,7 +11,7 @@ import { MasakService } from '../sanction/masak.service';
 import { SanctionService } from '../sanction/sanction.service';
 import { FinansalVeriService, gunBasi } from './finansal-veri.service';
 import { GostergeService } from './gosterge.service';
-import { baslikPuani, DosyaRaporu, dosyayiCozumle, Satir, VERI_SETLERI } from './veri-setleri';
+import { baslikPuani, CIKIS_TURLERI, Cozum, DosyaRaporu, dosyayiCozumle, Satir, satirlariEle, VERI_SETLERI } from './veri-setleri';
 
 export const VERI_UZANTILARI = ['.xlsx', '.xls', '.csv'];
 const PARCA = 200;
@@ -25,11 +25,12 @@ interface Kullanici { id: string; displayName: string }
 export interface YuklemeSonucu extends DosyaRaporu {
     yuklenen: number;
     ileti: string;
-    tarama?: { musteri: number; eslesme: number; supheliIslem: number };
+    /** Şüpheli işlem taramasının sonucu bilerek yer almaz; yalnızca uyum ekibi görür. */
+    tarama?: { musteri: number; eslesme: number };
     uyarilar: string[];
 }
 
-/** Sözleşme, likidite ve bilanço verisinin dosyadan yüklenmesi */
+/** Sözleşme, ödeme, likidite ve bilanço verisinin dosyadan yüklenmesi */
 @Injectable()
 export class VeriYuklemeService implements OnModuleInit {
     private readonly logger = new Logger(VeriYuklemeService.name);
@@ -63,26 +64,48 @@ export class VeriYuklemeService implements OnModuleInit {
         return { ad: `${set.ad} Şablonu.xlsx`, icerik: sablonYaz(set.ad, set.sutunlar.map(s => ({ ad: s.ad, ornek: s.ornek, aciklama: `${s.zorunlu ? 'Zorunlu. ' : ''}${s.aciklama}` }))) };
     }
 
-    private oku(file: Express.Multer.File | undefined) {
+    private async oku(file: Express.Multer.File | undefined) {
         if (!file) throw new BadRequestException('Dosya yüklenmedi.');
         validateUploadedFileSecurity(file, VERI_UZANTILARI);
         const ad = yuklenenDosyaAdi(file);
-        return { ad, ...dosyayiCozumle(tabloSatirlariniOku(file.buffer, ad, baslikPuani)) };
+        const cozum = dosyayiCozumle(tabloSatirlariniOku(file.buffer, ad, baslikPuani));
+        return { ad, ...(cozum.rapor.tur === 'ODEME' ? await this.odemeleriEle(cozum) : cozum) };
     }
 
-    incele(file: Express.Multer.File | undefined): DosyaRaporu {
-        return this.oku(file).rapor;
+    /** Sözleşmesi bulunmayan ya da başka sözleşmede kayıtlı hareket yüklenmez. */
+    private async odemeleriEle(cozum: Cozum): Promise<Cozum> {
+        const bulunanlar = new Set<string>();
+        const kayitli = new Map<string, string>();
+        for (let i = 0; i < cozum.kayitlar.length; i += PARCA) {
+            const parca = cozum.kayitlar.slice(i, i + PARCA);
+            const [sozlesmeler, hareketler] = await Promise.all([
+                this.prisma.sozlesme.findMany({ where: { sozlesme_id: { in: [...new Set(parca.map(k => k.sozlesmeNo))] } }, select: { sozlesme_id: true } }),
+                this.prisma.odemeHareketi.findMany({ where: { hareket_id: { in: parca.map(k => k.hareketNo) } }, select: { hareket_id: true, sozlesme_id: true } }),
+            ]);
+            sozlesmeler.forEach(s => bulunanlar.add(s.sozlesme_id));
+            hareketler.forEach(h => kayitli.set(h.hareket_id, h.sozlesme_id));
+        }
+        return satirlariEle(cozum, k => {
+            if (!bulunanlar.has(k.sozlesmeNo)) return `${k.sozlesmeNo} numaralı sözleşme sistemde yok.`;
+            const eski = kayitli.get(k.hareketNo);
+            return eski && eski !== k.sozlesmeNo ? `${k.hareketNo} numaralı hareket ${eski} sözleşmesinde kayıtlı.` : null;
+        });
+    }
+
+    async incele(file: Express.Multer.File | undefined): Promise<DosyaRaporu> {
+        return (await this.oku(file)).rapor;
     }
 
     // ------------------------------------------------------------ Yükleme
 
     async yukle(file: Express.Multer.File | undefined, kullanici: Kullanici, isNo?: string): Promise<YuklemeSonucu> {
-        const { ad, rapor, kayitlar } = this.oku(file);
-        if (!rapor.yuklenebilir) throw new BadRequestException('Dosyada yüklenebilecek satır yok.');
         if (this.suren) throw new ConflictException('Başka bir veri yüklemesi sürüyor; bitince yeniden deneyin.');
         this.suren = true;
+        const { ad, rapor, kayitlar } = await this.oku(file).catch(e => { this.suren = false; throw e; });
         const adim = (percent: number, stage: string, processedItems?: number) => this.isler.update(isNo, { percent, stage, processedItems });
         try {
+            if (!rapor.yuklenebilir) throw new BadRequestException('Dosyada yüklenebilecek satır yok.');
+            const oncekiHareket = rapor.tur === 'ODEME' ? (await this.prisma.odemeHareketi.aggregate({ _max: { tarih: true } }))._max.tarih : null;
             if (isNo) this.isler.start(isNo, kullanici.id, 'Veri yükleme', 'Kayıtlar yazılıyor', kayitlar.length);
             const musteriler = await this.yaz(rapor, kayitlar, kullanici.id, n => adim(10 + (n / kayitlar.length) * 55, 'Kayıtlar yazılıyor', n));
             await this.kayitlar.createLog({
@@ -97,18 +120,19 @@ export class VeriYuklemeService implements OnModuleInit {
                 // İki tarama birbirinden bağımsızdır; biri yapılamazsa öteki yine çalışır.
                 try {
                     const t = await this.yaptirim.screenCustomersBatch(musteriler, kullanici.displayName, 'VERI_YUKLEME_OTOMATIK');
-                    tarama = { musteri: t.tarananKayitSayisi, eslesme: t.eslesmeSayisi, supheliIslem: 0 };
+                    tarama = { musteri: t.tarananKayitSayisi, eslesme: t.eslesmeSayisi };
                 } catch (e) {
                     this.logger.error('Yükleme sonrası yaptırım taraması tamamlanamadı', e as Error);
                     uyarilar.push(e instanceof BadRequestException ? e.message : 'Yaptırım taraması tamamlanamadı; MASAK Uyum ekranından yeniden başlatın.');
                 }
-                adim(80, 'Şüpheli işlem taraması yapılıyor');
+            }
+            if (rapor.tur === 'SOZLESME' || rapor.tur === 'ODEME') {
+                adim(80, 'Uyum kontrolleri yapılıyor');
                 try {
-                    const m = await this.masak.scanForSuspiciousTransactions({ persist: true, actor: kullanici.displayName });
-                    if (tarama) tarama.supheliIslem = m.yeni_vaka_sayisi;
+                    await this.masak.scanForSuspiciousTransactions({ persist: true, actor: kullanici.displayName, oncekiHareket });
                 } catch (e) {
                     this.logger.error('Yükleme sonrası şüpheli işlem taraması tamamlanamadı', e as Error);
-                    uyarilar.push('Şüpheli işlem taraması tamamlanamadı; MASAK Uyum ekranından yeniden başlatın.');
+                    await this.masak.taramaHatasiniBildir();
                 }
             }
             adim(90, 'Göstergeler hesaplanıyor');
@@ -127,7 +151,7 @@ export class VeriYuklemeService implements OnModuleInit {
 
     /** Kayıtları parça parça yazar; dosya yeniden yüklendiğinde aynı kayıtlar güncellenir. Taranacak müşterileri döner. */
     private async yaz(rapor: DosyaRaporu, kayitlar: Satir[], kullaniciId: string, ilerleme: (n: number) => void): Promise<string[]> {
-        if (rapor.tur !== 'SOZLESME') {
+        if (rapor.tur === 'LIKIDITE' || rapor.tur === 'BILANCO') {
             for (const [i, k] of kayitlar.entries()) {
                 if (rapor.tur === 'LIKIDITE') await this.finansal.pozisyonYaz(k as any);
                 else await this.finansal.bilancoYaz(k as any, kullaniciId);
@@ -139,14 +163,28 @@ export class VeriYuklemeService implements OnModuleInit {
         for (let i = 0; i < kayitlar.length; i += PARCA) {
             const parca = kayitlar.slice(i, i + PARCA);
             try {
-                await this.prisma.$transaction(async tx => { for (const k of parca) musteriler.add(await this.sozlesmeYaz(tx, k)); }, { timeout: 60000, maxWait: 10000 });
+                await this.prisma.$transaction(async tx => {
+                    if (rapor.tur === 'ODEME') await this.odemeleriYaz(tx, parca);
+                    else for (const k of parca) musteriler.add(await this.sozlesmeYaz(tx, k));
+                }, { timeout: 60000, maxWait: 10000 });
             } catch (e) {
-                this.logger.error('Sözleşme verisi yazılamadı', e as Error);
+                this.logger.error(`${rapor.ad} verisi yazılamadı`, e as Error);
                 throw new BadRequestException(`İlk ${i.toLocaleString('tr-TR')} kayıt yazıldı, sonrası yazılamadı. Dosyayı yeniden yükleyebilirsiniz; yazılan kayıtlar yinelenmez.`);
             }
             ilerleme(i + parca.length);
         }
         return [...musteriler];
+    }
+
+    private async odemeleriYaz(tx: Prisma.TransactionClient, parca: Satir[]) {
+        const veri = parca.map(k => ({
+            hareket_id: k.hareketNo as string, sozlesme_id: k.sozlesmeNo as string, tarih: gunBasi(k.tarih), tutar: k.tutar as number, tip: k.tip as string,
+            odemeYonu: CIKIS_TURLERI.includes(k.tip) ? 'CIKIS' : 'GIRIS', alacakliTuru: (k.alacakliTuru as string) ?? 'MUSTERI',
+            alacakliAdSoyad: k.alacakliAd ?? null, alacakliVknTckn: sifrele(k.alacakliKimlik), alacakliIban: sifrele(k.iban), ibanSahipligiDogrulandi: k.ibanDogrulandi === true, yonlendirmeGerekcesi: k.gerekce ?? null,
+        }));
+        const eskiler = new Set((await tx.odemeHareketi.findMany({ where: { hareket_id: { in: veri.map(v => v.hareket_id) } }, select: { hareket_id: true } })).map(h => h.hareket_id));
+        await tx.odemeHareketi.createMany({ data: veri.filter(v => !eskiler.has(v.hareket_id)) });
+        for (const v of veri.filter(x => eskiler.has(x.hareket_id))) await tx.odemeHareketi.update({ where: { hareket_id: v.hareket_id }, data: v });
     }
 
     private async sozlesmeYaz(tx: Prisma.TransactionClient, k: Satir): Promise<string> {

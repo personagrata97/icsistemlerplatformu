@@ -3,6 +3,7 @@ import { Injectable, Logger, BadRequestException, NotFoundException } from '@nes
 import * as crypto from 'crypto';
 import { PrismaService } from '../common/prisma.service';
 import { parsePaginationParams, buildPaginatedResponse, PaginationParams } from '../common/pagination.util';
+import { NotificationService } from '../common/notification/notification.service';
 import { isGunuEkle, isGunuFarki } from '../common/is-gunu';
 
 const HIGH_RISK_COUNTRIES = new Set([
@@ -20,7 +21,7 @@ const ALLOWED_CASE_SORT_FIELDS = ['created_at', 'updated_at', 'status', 'amount'
 export class MasakService {
     private readonly logger = new Logger(MasakService.name);
 
-    constructor(private prisma: PrismaService, private auditLogService: AuditLogService) { }
+    constructor(private prisma: PrismaService, private auditLogService: AuditLogService, private bildirimler: NotificationService) { }
 
     private async getHighAmountThreshold(): Promise<number> {
         if (typeof this.prisma.sanctionParameter?.findUnique === 'function') {
@@ -37,10 +38,17 @@ export class MasakService {
         return 500_000;
     }
 
-    async scanForSuspiciousTransactions(options?: { persist?: boolean; actor?: string }) {
+    /** Bildirimde müşteri, tutar ve kaydın niteliği yazılmaz. */
+    taramaHatasiniBildir() {
+        return this.bildirimler.notifyByPermission('SANCTION:SCREEN', { title: 'Uyum taraması tamamlanamadı', description: 'Taramayı MASAK Uyum ekranından yeniden başlatın.', type: 'error', module: 'sanction', link: '/sanction/results' });
+    }
+
+    /** oncekiHareket: yeni yüklemeden önceki son ödemenin tarihi. Arada boşluk kalmasın diye tarama en geç o günden başlar. */
+    async scanForSuspiciousTransactions(options?: { persist?: boolean; actor?: string; oncekiHareket?: Date | null }) {
         const bugun = new Date();
-        const otuzGunOnce = new Date(bugun.getTime());
-        otuzGunOnce.setDate(bugun.getDate() - 30);
+        const GUN = 24 * 60 * 60 * 1000;
+        // Parçalı ödeme yedi gün geriye bakar; o yüzden bir hafta öncesinden başlanır.
+        const baslangic = new Date(Math.min(bugun.getTime() - 30 * GUN, options?.oncekiHareket ? options.oncekiHareket.getTime() - 7 * GUN : Infinity));
 
         const threshold = await this.getHighAmountThreshold();
         const findings: Array<{
@@ -57,11 +65,11 @@ export class MasakService {
             risk_skoru: 'YUKSEK' | 'ORTA';
         }> = [];
 
-        // 1–3. Ödeme Hareketleri (Son 30 gün)
+        // 1–3. Ödeme Hareketleri 
         const hareketler = await this.prisma.odemeHareketi.findMany({
             where: {
                 tarih: {
-                    gte: otuzGunOnce,
+                    gte: baslangic,
                     lte: bugun,
                 },
             },
@@ -299,6 +307,10 @@ export class MasakService {
                 islenenKaynaklar.add(f.hareket_id);
                 yeniVakaSayisi++;
             }
+        }
+
+        if (yeniVakaSayisi > 0) {
+            await this.bildirimler.notifyByPermission('SANCTION:MATCH_DECIDE', { title: 'İnceleme bekleyen yeni kayıt', description: `${yeniVakaSayisi} yeni kayıt incelemenizi bekliyor.`, type: 'warning', module: 'sanction', link: '/sanction/results' });
         }
 
         const senaryoOzeti: Record<string, number> = {};
