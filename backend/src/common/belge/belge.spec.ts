@@ -41,6 +41,14 @@ describe('Belge motoru', () => {
         expect(await sayfaSayisi(5)).toBe(0);
         expect(await sayfaSayisi(700)).toBe(1);
     });
+    it('tablodaki bulgu ve içindekiler satırı tıklanınca ayrıntıya gider', async () => {
+        const b = belgeKur({ ad: 'Rapor' });
+        b.tablo({ kolonlar: ['Bulgu No'], satirlar: [['KAD-1'], ['KAD-2']], baglar: ['a', 'yok'] });
+        b.bulgu({ anahtar: 'a', baslik: 'KAD-1', etiketler: [], kunye: [], alanlar: [['Tespit', 'Metin']] });
+        const pdf = (await b.bitir()).toString('latin1');
+        expect(pdf.match(/\/S \/GoTo/g)).toHaveLength(1);
+        expect(pdf).toContain('(kayit-a)');
+    });
     it('uzun metin sayfalara bölünür, kısa alan tek satır tutar', async () => {
         const b = belgeKur({ ad: 'Rapor' }), once = b.y;
         b.alanlar([['Tespit', 'Kısa']]);

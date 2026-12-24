@@ -113,10 +113,11 @@ export class DenetimBelgeleriService {
             // Bütün bulgular aynı birimdeyse birim kapakta yazar, her satırda yinelenmez.
             const cokBirimli = new Set(bulgular.map(f => f.department).filter(Boolean)).size > 1;
             b.baslik('Bulgular');
-            b.tablo({ kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'], satirlar: bulgular.map(f => [f.code, [f.title, cokBirimli ? f.department : null], f.risk, f.status, tarih(f.dueDate)]) });
+            b.tablo({ kolonlar: ['Bulgu No', { ad: 'Bulgu', hiza: 'left' }, RISK, DURUM, 'Termin'], satirlar: bulgular.map(f => [f.code, [f.title, cokBirimli ? f.department : null], f.risk, f.status, tarih(f.dueDate)]), baglar: bulgular.map(f => f.id) });
             b.baslik('Bulguların Ayrıntısı');
             for (const f of bulgular) {
                 b.bulgu({
+                    anahtar: f.id,
                     baslik: [f.code, f.title].filter(Boolean).join(' · '), etiketler: [[f.risk, riskRengi(f.risk)], [f.status, durumRengi(f.status)]],
                     kunye: [['Birim', cokBirimli ? f.department : null], ['Termin', tarih(f.dueDate)], ['Finansal Etki', f.financialImpact ? tutar(f.financialImpact) : null]],
                     alanlar: [['Tespit', f.description], ['Kriter', f.criteria], ['Kök Neden', f.rootCause], ['Etki', f.effect], ['Öneri', f.recommendation], ['Birim Yanıtı', f.conciliation?.response || f.departmentResponse],

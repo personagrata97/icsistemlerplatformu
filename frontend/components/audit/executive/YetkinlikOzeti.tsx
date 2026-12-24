@@ -27,7 +27,7 @@ export default function YetkinlikOzeti() {
             {!alanlar.length ? <EmptyState variant="minimal" icon={Target} title="Değerlendirme yok" description="Ekip değerlendirildiğinde ortalamalar burada görünür." /> : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
                     {alanlar.map((a, i) => (
-                        <StatCard key={a.ad} title={a.ad} value={`${puanYaz(a.puan)} / 4`} subtext={farkli && i === 0 ? 'Geliştirilecek alan' : farkli && i === alanlar.length - 1 ? 'En güçlü alan' : `${a.kisi} kişi değerlendirildi`} tone={farkli && i === 0 ? 'warning' : farkli && i === alanlar.length - 1 ? 'success' : 'info'} />
+                        <StatCard key={a.ad} title={a.ad} value={`${puanYaz(a.puan)} / 4`} subtext={farkli && i === 0 ? 'Geliştirilecek alan' : farkli && i === alanlar.length - 1 ? 'En güçlü alan' : `${a.kisi} kişi değerlendirildi`} tone="info" />
                     ))}
                 </div>
             )}

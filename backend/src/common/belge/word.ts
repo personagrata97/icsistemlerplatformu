@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import {
-    AlignmentType, BorderStyle, Document, Footer, Header, ImageRun, Packer, PageBreak, PageNumber, PageOrientation, Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow,
+    AlignmentType, Bookmark, BorderStyle, Document, Footer, Header, ImageRun, InternalHyperlink, Packer, PageBreak, PageNumber, PageOrientation, Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow,
     TextRun, VerticalAlign, WidthType,
 } from 'docx';
 import { BRAND_COLORS } from '../brand-colors';
@@ -33,7 +33,7 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
     const boy = (punto: number) => Math.round(punto * 2 * (punto > 12 ? 1 : bicim.punto / 10));
     const yazi = (s: Hucre, { punto = 10, kalin = false, renk = '1E293B', zemin = '' } = {}) =>
         metin(s).split('\n').map((p, i) => new TextRun({ text: p, break: i ? 1 : 0, size: boy(punto), bold: kalin, color: renk, font: bicim.yazi, ...(zemin && { shading: { type: ShadingType.CLEAR, color: 'auto', fill: zemin } }) }));
-    const p = (icerik: TextRun[], { hiza = 'left' as keyof typeof HIZA, once = 0, sonra = 0, bagli = false, stil = undefined as string | undefined } = {}) =>
+    const p = (icerik: (TextRun | Bookmark | InternalHyperlink)[], { hiza = 'left' as keyof typeof HIZA, once = 0, sonra = 0, bagli = false, stil = undefined as string | undefined } = {}) =>
         new Paragraph({ children: icerik, alignment: HIZA[hiza], spacing: { before: once, after: sonra }, keepNext: bagli, style: stil });
     const hucre = (children: Paragraph[], { zemin = '', kenar = KENARSIZ as object, dikey = 80, ustte = false, sutun = 1 } = {}) => new TableCell({
         children, columnSpan: sutun, verticalAlign: ustte ? VerticalAlign.TOP : VerticalAlign.CENTER, borders: kenar, margins: { top: dikey, bottom: dikey, left: 110, right: 110 },
@@ -87,11 +87,11 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
             for (const parca of metin(s).split(/\n{2,}/)) govde.push(new Paragraph({ children: yazi(parca), spacing: { after: 160, line: 300 }, alignment: bicim.ikiYana ? AlignmentType.JUSTIFIED : AlignmentType.LEFT }));
         },
         alanlar(ham) { const satirlar = alanSatirlari(ham); if (satirlar.length) govde.push(tamEn(satirlar, [19, 81]), p([], { sonra: 60 })); },
-        bulgu({ baslik, etiketler, kunye, alanlar }) {
+        bulgu({ anahtar, baslik, etiketler, kunye, alanlar }) {
             const k = kunye.filter(([, d]) => d).map(([a, d]) => `${a}: ${d}`).join('   ·   ');
             // Başlık tablonun başlık satırıdır: metninden ayrılmaz, bulgu bölünürse yeni sayfada yinelenir.
             const serit = new TableRow({ cantSplit: true, tableHeader: true, children: [hucre([
-                p([...yazi(baslik, { punto: 10.5, kalin: true }), ...etiketler.flatMap(([s, r]) => [...yazi('   '), ...etiket(s, r, 8)])], { bagli: true }),
+                p([...(anahtar ? [new Bookmark({ id: `kayit_${anahtar}`, children: yazi(baslik, { punto: 10.5, kalin: true }) })] : yazi(baslik, { punto: 10.5, kalin: true })), ...etiketler.flatMap(([s, r]) => [...yazi('   '), ...etiket(s, r, 8)])], { bagli: true }),
                 ...(k ? [p(yazi(k, { punto: 8.5, renk: '64748B' }), { bagli: true })] : []),
             ], { zemin: 'F8FAFC', dikey: 110, sutun: 2 })] });
             govde.push(tamEn([serit, ...alanSatirlari(alanlar)], [19, 81]), p([], { sonra: 60 }));
@@ -119,7 +119,7 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
                 zemin: onaltilik(ETIKET[renk].zemin), dikey: 120, kenar: { top: YOK, bottom: YOK, right: YOK, left: { style: BorderStyle.SINGLE, size: 24, color: onaltilik(ETIKET[renk].dolu) } },
             })] })], [1]), p([], { sonra: 120 }));
         },
-        tablo({ kolonlar, satirlar, satirYuksekligi, bos }: Tablo) {
+        tablo({ kolonlar, satirlar, baglar, satirYuksekligi, bos }: Tablo) {
             if (!satirlar.length) { this.paragraf(bos ?? 'Kayıt yok.'); return; }
             const tanim: Kolon[] = kolonlar.map(k => (typeof k === 'string' ? { ad: k } : k));
             const ana = (h: Tablo['satirlar'][number][number]) => (Array.isArray(h) ? h[0] : h);
@@ -135,11 +135,12 @@ export function wordKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, h
             const paylar = enAz.map((n, i) => n + (istek ? (kalan * ister[i]) / istek : kalan / enAz.length));
             govde.push(tamEn([
                 new TableRow({ tableHeader: true, children: tanim.map((k, i) => hucre([p(yazi(k.ad, { punto, kalin: true, renk: '475569' }), { hiza: hizalar[i] })], { zemin: 'F1F5F9' })) }),
-                ...satirlar.map(s => new TableRow({
+                ...satirlar.map((s, n) => new TableRow({
                     cantSplit: true, ...(satirYuksekligi && { height: { value: satirYuksekligi * 20, rule: 'atLeast' as const } }),
                     children: tanim.map((k, i) => {
                         const h = s[i], d = ana(h), alt = Array.isArray(h) ? h[1] : null;
-                        return hucre([p(k.etiket && d ? etiket(d, k.etiket(String(d)), punto - 0.5) : yazi(satirYuksekligi && d === '' ? ' ' : d, { punto }), { hiza: hizalar[i] }), ...(alt ? [p(yazi(alt, { punto: punto - 1, renk: '64748B' }), { hiza: hizalar[i] })] : [])], { kenar: { top: YOK, left: YOK, right: YOK, bottom: INCE } });
+                        const bag = i < 2 && baglar?.[n];
+                        return hucre([p(bag ? [new InternalHyperlink({ anchor: `kayit_${bag}`, children: yazi(d, { punto, renk: i ? undefined : '1D4ED8' }) })] : k.etiket && d ? etiket(d, k.etiket(String(d)), punto - 0.5) : yazi(satirYuksekligi && d === '' ? ' ' : d, { punto }), { hiza: hizalar[i] }), ...(alt ? [p(yazi(alt, { punto: punto - 1, renk: '64748B' }), { hiza: hizalar[i] })] : [])], { kenar: { top: YOK, left: YOK, right: YOK, bottom: INCE } });
                     }),
                 })),
             ], paylar), p([], { sonra: 120 }));

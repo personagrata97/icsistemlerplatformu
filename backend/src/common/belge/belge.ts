@@ -28,6 +28,8 @@ export interface Kolon {
 export interface Tablo {
     kolonlar: (string | Kolon)[];
     satirlar: TabloHucresi[][];
+    /** Satıra tıklanınca gidilecek kaydın anahtarı; kayıt aynı belgede bulgu() ile yazılır */
+    baglar?: (string | null | undefined)[];
     /** Tablo bölünürse her parçada yinelenen baştaki sütun sayısı */
     sabit?: number;
     /** İmza alanı gibi elle doldurulacak satırların yüksekliği */
@@ -115,7 +117,7 @@ export const logoYolu = (): string => {
     return fs.existsSync(ozel) ? ozel : path.join(VARLIKLAR, 'logo.png');
 };
 
-export interface BulguYazimi { baslik: string; etiketler: [string, Renk][]; kunye: [string, string | null | undefined][]; alanlar: [string, Hucre][] }
+export interface BulguYazimi { anahtar?: string; baslik: string; etiketler: [string, Renk][]; kunye: [string, string | null | undefined][]; alanlar: [string, Hucre][] }
 
 export type Belge = ReturnType<typeof belgeKur>;
 
@@ -143,7 +145,17 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
     const logo = logoYolu();
     let y = UST;
     let bolum = 0;
-    const icindekiler: { baslik: string; sayfa: number; alt?: boolean }[] = [];
+    const icindekiler: { baslik: string; sayfa: number; hedef: string; alt?: boolean }[] = [];
+    /** Tıklanınca belge içinde bir kayda götüren alanlar; hedefi belgede olmayan bağlantı yazılmaz. */
+    const baglantilar: { sayfa: number; x: number; y: number; g: number; h: number; hedef: string }[] = [];
+    const hedefler = new Set<string>();
+    const hedefKoy = (baslik: string, hedef: string, alt = false) => {
+        doc.addNamedDestination(hedef, 'XYZ', 0, y - 14, null);
+        hedefler.add(hedef);
+        icindekiler.push({ baslik, sayfa: doc.bufferedPageRange().count, hedef, alt });
+        if (alt && sonBolum) sonBolum.addItem(baslik); else sonBolum = doc.outline.addItem(baslik);
+    };
+    let sonBolum: PDFKit.PDFOutline | null = null;
 
     const yaz = (s: string, x: number, yy: number, g: number, { yazi = 'N' as Yazi, punto = 9.5, renk = R.metin, hiza = 'left' as Hiza, tek = false, aralik = 2.5 } = {}) => {
         doc.font(yazi).fontSize(P(punto)).fillColor(renk);
@@ -260,9 +272,9 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
             if (y > UST) y += 10;
             yer(pay);
             const h = boy(s, alan - 14, 'Y', 13, 0);
+            hedefKoy(s, `bolum-${icindekiler.length + 1}`);
             doc.roundedRect(KENAR, y + 1, 4, h - 2, 2).fill(R.marka);
             yaz(s, KENAR + 14, y, alan - 14, { yazi: 'Y', punto: 13, aralik: 0 });
-            icindekiler.push({ baslik: s, sayfa: doc.bufferedPageRange().count });
             y += h + 12;
         },
         altBaslik(ham: string, pay = 60) {
@@ -293,14 +305,14 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
             y += 8;
         },
         /** Raporda tek bulgu: başlığın yanında riski ve durumu, altında künyesi ve metinleri. Kısa bulgu sayfanın dörtte birini geçmez. */
-        bulgu({ baslik, etiketler, kunye, alanlar }: BulguYazimi) {
+        bulgu({ anahtar, baslik, etiketler, kunye, alanlar }: BulguYazimi) {
             const pay = etiketler.reduce((t, [s]) => t + en(s, 'O', 8) + 18, 0), g = alan - pay - 24;
             const h = boy(temizle(baslik), g, 'Y', 10.5, 0);
             const k = kunye.filter(([, d]) => d).map(([a, d]) => `${a}: ${d}`).join('   ·   ');
             const kh = k ? boy(temizle(k), alan - 20, 'N', 8.5, 0) + 4 : 0, serit = h + kh + 18;
             if (y > UST) y += 8;
             yer(serit + 60);
-            icindekiler.push({ baslik: temizle(baslik), sayfa: doc.bufferedPageRange().count, alt: true });
+            hedefKoy(temizle(baslik), anahtar ? `kayit-${anahtar}` : `bolum-${icindekiler.length + 1}`, true);
             doc.roundedRect(KENAR, y, alan, serit, 6).fillAndStroke(R.zemin, R.cizgi);
             const alt = y + serit + 9;
             y += 9;
@@ -407,7 +419,7 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
             yaz(s, KENAR + 18, y + 11 + hb, g);
             y += h + 12;
         },
-        tablo({ kolonlar, satirlar, sabit = 1, satirYuksekligi, bos }: Tablo) {
+        tablo({ kolonlar, satirlar, baglar, sabit = 1, satirYuksekligi, bos }: Tablo) {
             if (!satirlar.length) return belge.paragraf(bos ?? 'Kayıt yok.', { renk: R.soluk });
             const tanim = kolonlar.map(k => (typeof k === 'string' ? { ad: k } as Kolon : k));
             const basliklar = tanim.map(k => metin(k.ad));
@@ -465,7 +477,8 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
                 };
                 yer(basBoyu + satirBoyu(govde[0]));
                 basCiz();
-                for (const st of govde) {
+                for (const [n, st] of govde.entries()) {
+                    const bag = baglar?.[n];
                     let h = satirBoyu(st);
                     if (h > dip - UST - basBoyu) { // Tek başına sayfayı aşan satır, uzun hücreleri bölünerek yazılır.
                         belge.uzunSatir(sutunlar.map(i => [basliklar[i], st[i]] as [string, string]));
@@ -478,8 +491,9 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
                         if (etiket && !bosMu(deger)) { etiketCiz(deger, xler[s] + PAY, y + (h - P(punto) - 6) / 2, ic, etiket(deger), punto - 0.4, hizalar[i]); return; }
                         const hh = hucreBoyu(st, i, ic), alt = altYazi(st, i);
                         if (alt) yaz(alt, xler[s] + PAY, y + (h + hh) / 2 + 0.6 - boy(alt, ic, 'N', altPunto, 1), ic, { punto: altPunto, hiza: hizalar[i], aralik: 1, renk: R.soluk });
-                        yaz(deger, xler[s] + PAY, y + (h - hh) / 2 + 0.6, ic, { yazi: kalin(st, i), punto, hiza: hizalar[i], aralik: 1.5, renk: bosMu(deger) ? R.soluk : R.metin });
+                        yaz(deger, xler[s] + PAY, y + (h - hh) / 2 + 0.6, ic, { yazi: kalin(st, i), punto, hiza: hizalar[i], aralik: 1.5, renk: bag && s === 0 ? ETIKET.mavi.yazi : bosMu(deger) ? R.soluk : R.metin });
                     });
+                    if (bag) baglantilar.push({ sayfa: doc.bufferedPageRange().count - 1, x: KENAR, y, g: alan, h, hedef: `kayit-${bag}` });
                     y += h;
                     cizgi(KENAR, y, KENAR + alan);
                 }
@@ -515,6 +529,7 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
         async bitir(): Promise<Buffer> {
             let { count } = doc.bufferedPageRange();
             const ilk = kapak ? 1 : 0;
+            for (const b of baglantilar) if (hedefler.has(b.hedef)) { doc.switchToPage(b.sayfa); doc.goTo(b.x, b.y, b.g, b.h, b.hedef); }
             // Kapaklı ve uzun raporda kapağın arkasına içindekiler girer; kısa raporda sayfa israfıdır.
             if (kapak && count - ilk >= 6 && icindekiler.length > 5) {
                 doc.addPage();
@@ -530,6 +545,7 @@ export function belgeKur({ ad, kayit, birim = ORG.departmentName, yatay, kapak, 
                     const [girinti, punto, renk, yazi] = b.alt ? [14, 9, R.ikincil, 'N' as Yazi] : [0, 10, R.metin, 'O' as Yazi];
                     yaz(b.baslik, KENAR + girinti, iy, alan - 60 - girinti, { yazi, punto, renk, tek: true, aralik: 0 });
                     yaz(String(b.sayfa + 1), G - KENAR - 40, iy, 40, { yazi, punto, renk: R.soluk, hiza: 'right', aralik: 0 });
+                    doc.goTo(KENAR, iy - 2, alan, b.alt ? 16 : 20, b.hedef);
                     iy += b.alt ? 16 : 21;
                     if (!b.alt && !liste[n + 1]?.alt) { cizgi(KENAR, iy, G - KENAR); iy += 9; }
                     if (b.alt && !liste[n + 1]?.alt) iy += 9;
