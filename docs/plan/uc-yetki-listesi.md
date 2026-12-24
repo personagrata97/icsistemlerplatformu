@@ -182,6 +182,7 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | GET /portal/items/:kaynak/:id | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /portal/items/:kaynak/:id/evidence/:kanitId | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | GET /profile/me | Oturum yeterli | Evet |
+| GET /profile/me/kutlamalar | Oturum yeterli | Evet |
 | GET /profile/me/workspace/:modul | Oturum yeterli | Evet |
 | GET /risk/balance-sheets | RISK:VIEW |  |
 | GET /risk/data-status | RISK:VIEW |  |
@@ -357,6 +358,8 @@ Bu liste koddan üretilir, elle düzenlenmez. Yetkilerin adları ve hazır rolle
 | POST /portal/items/:kaynak/:id/evidence | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /portal/items/:kaynak/:id/response | AUDIT:UNIT_RESPOND veya CONTROL:UNIT_RESPOND veya RISK:UNIT_RESPOND | Evet |
 | POST /profile/me/independence | Oturum yeterli | Evet |
+| POST /profile/me/kutlamalar/goruldu | Oturum yeterli | Evet |
+| POST /profile/me/kutlamalar/tebrik | Oturum yeterli | Evet |
 | POST /risk/balance-sheets | RISK:DATA_UPLOAD |  |
 | POST /risk/import | RISK:DATA_UPLOAD |  |
 | POST /risk/import/check | RISK:DATA_UPLOAD |  |

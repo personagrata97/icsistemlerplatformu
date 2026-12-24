@@ -292,3 +292,9 @@ Sıra: arama ve filtreler, renkler, başlık ve etiketler, kalanlar. Sayılar `b
 - Yeni eş ad `veri-setleri.ts` içindeki `esAdlar` alanına, yeni eş anlamlı sözcük `ES_SOZCUKLER` listesine eklenir.
 - Dosya birden çok sayfa içerirse başlıkları en iyi uyan sayfa okunur. CSV'de UTF-8, UTF-16 ve Windows-1254 tanınır.
 - Teminat kuralı tarihlerden çalışır; şablonda "Tasarrufta Teminat Alındı" sütunu yoktur.
+
+## Kutlamalar (24.12.2026)
+
+- Doğum günü, kıdem yılı ve terfi (`backend/src/profile/kutlama.ts`). Kişiye oturum açınca bir kez pencere açılır; aynı birimdekiler modülün ilk ekranında ve Çalışma Alanım'da görür, "Tebrik Et" ile bildirim gönderir.
+- Doğum gününü kişi kendisi girer; yalnızca ay ve gün tutulur, yaş hesaplanmaz, işlem kaydında değeri görünmez. Kişi kutlamalarını ekibine kapatabilir.
+- Doğum günü ve kıdem yılı o gün ve izleyen üç gün, terfi bir hafta gösterilir. Kurum Parametreleri'nden tamamen kapatılabilir.

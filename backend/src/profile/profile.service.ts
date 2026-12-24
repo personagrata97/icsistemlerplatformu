@@ -1,6 +1,6 @@
 import { kidem } from '../ekip/kidem';
 import { metinListesi } from '../ekip/ozgecmis.service';
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { BeyanOlusturDto } from '../audit/dto/independence.dto';
 import { IndependenceService } from '../audit/independence.service';
 import type { YetkiKodu } from '../auth/permission-catalog';
@@ -9,6 +9,7 @@ import { isGunuSayisi } from '../common/is-gunu';
 import { PrismaService } from '../common/prisma.service';
 import { BEKLEYEN_IZIN, IZIN } from '../ekip/izin.dto';
 import { IslerimService, type IsModulu } from './islerim.service';
+import { ayGunGecerli } from './kutlama';
 import type { ProfilimDto } from './profile.dto';
 
 const MODULLER: IsModulu[] = ['audit', 'control', 'risk', 'sanction'];
@@ -22,7 +23,7 @@ export class ProfileService {
         const kisi = await this.prisma.user.findUnique({
             where: { id: user.id },
             select: {
-                id: true, displayName: true, email: true, department: true, title: true, registerNumber: true, phoneNumber: true, jobStartDate: true, departureDate: true, experiences: { where: { isDeleted: false }, select: { startDate: true, endDate: true } }, photoUrl: true, summary: true, skills: true, languages: true,
+                id: true, displayName: true, email: true, department: true, title: true, registerNumber: true, phoneNumber: true, jobStartDate: true, departureDate: true, experiences: { where: { isDeleted: false }, select: { startDate: true, endDate: true } }, photoUrl: true, summary: true, skills: true, languages: true, birthDay: true, celebrationsHidden: true,
                 roles: { where: { role: { isDeleted: false } }, select: { role: { select: { name: true } } } },
             },
         });
@@ -47,9 +48,10 @@ export class ProfileService {
         return { profil, ...is, izin: { ...izin, vekiller }, beyanlar };
     }
 
-    async guncelle(user: any, { skills, languages, ...dto }: ProfilimDto) {
+    async guncelle(user: any, { skills, languages, birthDay, ...dto }: ProfilimDto) {
+        if (birthDay && !ayGunGecerli(birthDay)) throw new BadRequestException('Doğum gününüzün gün ve ayını seçin.');
         const liste = (l: string[]) => JSON.stringify([...new Set(l.map(s => s.trim()).filter(Boolean))]);
-        await this.prisma.user.update({ where: { id: user.id }, data: { ...dto, ...(skills && { skills: liste(skills) }), ...(languages && { languages: liste(languages) }) }, select: { id: true } });
+        await this.prisma.user.update({ where: { id: user.id }, data: { ...dto, ...(birthDay !== undefined && { birthDay: birthDay || null }), ...(skills && { skills: liste(skills) }), ...(languages && { languages: liste(languages) }) }, select: { id: true } });
         return { success: true };
     }
 

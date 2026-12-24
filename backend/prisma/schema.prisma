@@ -1176,6 +1176,8 @@ model User {
   summary             String?
   skills              String? // Kişinin kendi profiline yazdığı beceriler (JSON dizi)
   languages           String? // Yabancı diller (JSON dizi)
+  birthDay            String? // Kişinin kendisi yazar, yalnızca ay ve gün: "12-24"
+  celebrationsHidden  Boolean   @default(false) // Kutlamalarını ekip arkadaşlarına göstermek istemiyor
 
   yetkinlikPuanlari     YetkinlikPuani[] @relation("YetkinlikSahibi")
   verilenYetkinlikPuani YetkinlikPuani[] @relation("YetkinlikDegerlendiren")
@@ -2386,6 +2388,16 @@ model OrgUnit {
   auditableUnits AuditableUnit[]
 
   @@map("org_unit")
+}
+
+/// Görülen kendi kutlaması ya da arkadaşa iletilen tebrik; ikisi de bir kez olur.
+model KutlamaKaydi {
+  userId    String   @map("user_id")
+  anahtar   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([userId, anahtar])
+  @@map("kutlama_kaydi")
 }
 
 /// Kullanıcının yükleme sırasında yaptığı sütun seçimi; aynı ad yeniden geldiğinde sorulmaz.

@@ -18,6 +18,8 @@ export interface GovernanceIdentityConfig {
     bodyFontSizePt: number;
     textAlign: 'justify' | 'left';
     logoFilePath?: string;
+    /** Doğum günü, kıdem yılı ve terfi kutlamaları */
+    celebrationsEnabled: boolean;
 }
 
 export interface ReportTypeRule {
@@ -94,6 +96,7 @@ export const DEFAULT_GOVERNANCE_CONFIG: GovernanceConfig = {
         bodyFontSizePt: 10,
         textAlign: 'justify',
         logoFilePath: '/uploads/assets/logo.png',
+        celebrationsEnabled: true,
     },
     reportTypes: [
         { key: 'SUBE_DENETIM', prefix: 'ŞUB', label: 'Şube Denetim Raporu', shortLabel: 'Şube Denetimi', numberFormat: '{PREFIX}-{YEAR}-{SEQ:2}' },

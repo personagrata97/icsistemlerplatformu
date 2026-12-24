@@ -440,6 +440,8 @@ export const ALAN_ADLARI: Record<string, string> = {
     departureDate: 'Ayrılış tarihi',
     separationReason: 'Ayrılış nedeni',
     phoneNumber: 'Telefon',
+    birthDay: 'Doğum günü',
+    celebrationsHidden: 'Kutlamaları gizli',
     registerNumber: 'Sicil no',
     skills: 'Yetkinlikler',
     languages: 'Yabancı diller',

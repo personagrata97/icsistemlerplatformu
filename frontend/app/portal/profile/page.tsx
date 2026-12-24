@@ -19,7 +19,7 @@ export default function BilgilerimSayfasi() {
     return (
         <div className="space-y-6">
             <KisiKarti kisi={kisi} />
-            <BilgilerimFormu key={kisi.phoneNumber} kisi={kisi} onKaydedildi={yukle} yalnizIletisim />
+            <BilgilerimFormu kisi={kisi} onKaydedildi={yukle} yalnizIletisim />
         </div>
     );
 }

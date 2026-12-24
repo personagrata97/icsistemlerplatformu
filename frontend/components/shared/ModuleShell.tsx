@@ -6,6 +6,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useAcikKayit } from '@/context/PageTitleContext';
 import { gorunenMenu, ModulKodu, MODULLER, sayfaBul, sayfaYetkisi } from '@/lib/navigation';
 import { AccessDeniedState } from '@/components/ui/EmptyState';
+import KutlamaPenceresi from '@/components/shared/kutlama/KutlamaPenceresi';
+import KutlamaSeridi from '@/components/shared/kutlama/KutlamaSeridi';
 import LoadingState from '@/components/ui/LoadingState';
 import ModuleHeader from './ModuleHeader';
 import ModuleSidebar from './ModuleSidebar';
@@ -31,7 +33,8 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
     const icerik = () => {
         if (isLoading || !user || yonlen) return <LoadingState message="Yükleniyor..." />;
         if (menu.length === 0 || !yetkili(...sayfaYetkisi(modul, pathname))) return <AccessDeniedState onBack={() => router.push('/')} />;
-        return children;
+        // Ekip kutlamaları modülün ilk ekranında ve Çalışma Alanım'da görünür.
+        return <>{(pathname === kok || pathname === `${kok}/profile`) && <KutlamaSeridi modul={modul} />}{children}</>;
     };
 
     useEffect(() => {
@@ -67,6 +70,7 @@ export default function ModuleShell({ modul, children }: { modul: ModulKodu; chi
                     <div className="content-area">{icerik()}</div>
                 </main>
             </div>
+            <KutlamaPenceresi />
         </div>
     );
 }

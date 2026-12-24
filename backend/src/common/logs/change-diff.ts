@@ -6,7 +6,7 @@ const TEKNIK_ALANLAR = new Set([
 ]);
 const GIZLI_ALANLAR = new Set([
     'token', 'refreshtoken', 'accesstoken', 'fasttracktoken', 'apikey', 'pin', 'tcno', 'vkn', 'tc_kimlik', 'kimlikno', 'pasaportno',
-    'vergino', 'phone', 'phonenumber', 'telefon', 'telefonno', 'salary',
+    'vergino', 'phone', 'phonenumber', 'telefon', 'telefonno', 'birthday', 'salary',
 ]);
 const GIZLI_PARCALAR = ['password', 'secret', 'tckn', 'vkntckn', 'iban'];
 const BUYUK_ALANLAR = new Set(['selectedItems', 'content', 'buffer', 'fileBuffer', 'embedding', 'rawPayload', 'configJson']);

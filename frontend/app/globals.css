@@ -489,6 +489,24 @@ body {
 }
 
 
+/* Kutlama penceresindeki parçacıklar; hareket istemeyen kullanıcıda görünmez */
+@keyframes konfeti {
+    0% { transform: translateY(-24px) rotate(0deg); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translateY(300px) rotate(420deg); opacity: 0; }
+}
+
+.konfeti {
+    position: absolute;
+    top: 0;
+    opacity: 0;
+    animation: konfeti 2.4s ease-in 2 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .konfeti { display: none; }
+}
+
 /* KURUMSAL YAZDIRMA STANDARDI (Sistemin Poppins tasarım dili ile uyumlu) */
 @media print {
     @page {

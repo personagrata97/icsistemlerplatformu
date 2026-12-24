@@ -377,6 +377,11 @@ function KurumParametreleri() {
                         </div>
                         <p className="text-xs text-slate-500">Bütün PDF ve Word belgeleri bu biçimde hazırlanır. Örnek Belge, seçiminizi kaydetmeden gösterir.</p>
 
+                        <Switch
+                            checked={identity.celebrationsEnabled !== false} label="Doğum günü, kıdem yılı ve terfi kutlansın"
+                            onChange={acik => setConfig({ ...config, identity: { ...identity, celebrationsEnabled: acik } })}
+                        />
+
                         <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100">
                             <div className="text-xs text-slate-600">
                                 <strong>Aktif Logo Dosyası:</strong>{' '}

@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import Button from '@/components/ui/Button';
 import Tooltip from '@/components/ui/Tooltip';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import KutlamaPenceresi from '@/components/shared/kutlama/KutlamaPenceresi';
 import EmptyState from '@/components/ui/EmptyState';
 import { TERMS } from '@/lib/terminology';
 import { gorunenMenu, ModulKodu, MODULLER } from '@/lib/navigation';
@@ -80,6 +81,7 @@ export default function Home() {
                     </Tooltip>
                 </div>
             </header>
+            <KutlamaPenceresi />
 
             <div className="max-w-6xl mx-auto pt-6 px-4 pb-6">
                 <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-1.5">

@@ -11,6 +11,8 @@ export interface Kidem { kurumda: string | null; toplam: string | null }
 export interface Bilgilerim {
     id: string; displayName: string; email: string | null; department: string | null; title: string | null; registerNumber: string | null; phoneNumber: string | null;
     jobStartDate: string | null; photoUrl: string | null; summary: string | null; skills: string[]; languages: string[]; roller: string[]; kidem: Kidem;
+    /** Yalnızca ay ve gün: "12-24" */
+    birthDay: string | null; celebrationsHidden: boolean;
 }
 /** Kişinin sorumlu olduğu ya da işlem yaptığı kayıt */
 export interface Kaydim { id: string; tur: string; kod: string | null; baslik: string; birim: string | null; risk: string | null; durum: string; termin: string | null; bitti: boolean; yol: string }
@@ -42,7 +44,7 @@ async function cagir<T>(yol: string, hata: string, method = 'GET', govde?: objec
 export const profileApi = {
     bilgilerim: () => cagir<Bilgilerim>('', 'Bilgileriniz okunamadı.'),
     calismaAlani: (modul: CalismaModulu) => cagir<CalismaAlani>(`/workspace/${modul}`, 'Çalışma alanınız okunamadı.'),
-    guncelle: (bilgi: { phoneNumber: string; summary?: string; skills?: string[]; languages?: string[] }) => cagir('', 'Bilgileriniz kaydedilemedi.', 'PATCH', bilgi),
+    guncelle: (bilgi: { phoneNumber: string; summary?: string; skills?: string[]; languages?: string[]; birthDay: string; celebrationsHidden: boolean }) => cagir('', 'Bilgileriniz kaydedilemedi.', 'PATCH', bilgi),
     /** Yürürlükteki beyandan sonra ortaya çıkan çıkar çatışması */
     degisiklikBildir: async (beyanId: string, bildirim: { conflictDetails: string }) => {
         const res = await istek(`${API_BASE_URL}/audit/independence/${beyanId}`, { method: 'PUT', body: JSON.stringify({ ...bildirim, hasConflict: true }) });

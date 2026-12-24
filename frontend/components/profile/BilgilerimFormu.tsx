@@ -2,28 +2,37 @@ import { useState } from 'react';
 import { User } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import Button from '@/components/ui/Button';
+import CustomSelect from '@/components/ui/CustomSelect';
 import FormInput from '@/components/ui/FormInput';
 import FormTextarea from '@/components/ui/FormTextarea';
 import SectionCard from '@/components/ui/SectionCard';
+import Switch from '@/components/ui/Switch';
 import { getUserErrorMessage } from '@/lib/error-utils';
 import { profileApi, type Bilgilerim } from '@/lib/profile-api';
 
-interface BilgilerimFormuProps { kisi: Bilgilerim; onKaydedildi: () => Promise<void>; /** Birim portalında yalnızca telefon girilir */ yalnizIletisim?: boolean; actions?: React.ReactNode }
+interface BilgilerimFormuProps { kisi: Bilgilerim; onKaydedildi: () => Promise<void>; /** Birim portalında mesleki bilgiler sorulmaz */ yalnizIletisim?: boolean; actions?: React.ReactNode }
 
+const YOK = { value: '', label: 'Seçilmedi' };
+const iki = (n: number) => String(n).padStart(2, '0');
+const sayilar = (son: number) => Array.from({ length: son }, (_, i) => ({ value: iki(i + 1), label: String(i + 1) }));
+const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'].map((label, i) => ({ value: iki(i + 1), label }));
 const liste = (metin: string) => metin.split(',').map(s => s.trim()).filter(Boolean);
 
 /** Kişinin kendi değiştirebildiği bilgiler */
 export default function BilgilerimFormu({ kisi, onKaydedildi, yalnizIletisim, actions }: BilgilerimFormuProps) {
     const { showToast } = useToast();
-    const ilk = { telefon: kisi.phoneNumber ?? '', uzmanlik: kisi.skills.join(', '), diller: kisi.languages.join(', '), ozet: kisi.summary ?? '' };
+    const ilk = { telefon: kisi.phoneNumber ?? '', uzmanlik: kisi.skills.join(', '), diller: kisi.languages.join(', '), ozet: kisi.summary ?? '', ay: kisi.birthDay?.slice(0, 2) ?? '', gun: kisi.birthDay?.slice(3) ?? '', gorunsun: !kisi.celebrationsHidden };
     const [form, setForm] = useState(ilk);
     const [mesgul, setMesgul] = useState(false);
     const degisti = (Object.keys(ilk) as (keyof typeof ilk)[]).some(a => form[a] !== ilk[a]);
 
+    const yarimTarih = !form.ay !== !form.gun;
+    const aydakiGun = form.ay ? new Date(2024, Number(form.ay), 0).getDate() : 31;
+
     const kaydet = async () => {
         setMesgul(true);
         try {
-            await profileApi.guncelle({ phoneNumber: form.telefon, ...(!yalnizIletisim && { summary: form.ozet, skills: liste(form.uzmanlik), languages: liste(form.diller) }) });
+            await profileApi.guncelle({ phoneNumber: form.telefon, birthDay: form.ay && form.gun ? `${form.ay}-${form.gun}` : '', celebrationsHidden: !form.gorunsun, ...(!yalnizIletisim && { summary: form.ozet, skills: liste(form.uzmanlik), languages: liste(form.diller) }) });
             showToast('Bilgileriniz kaydedildi.', 'success');
             await onKaydedildi();
         } catch (e) {
@@ -34,7 +43,7 @@ export default function BilgilerimFormu({ kisi, onKaydedildi, yalnizIletisim, ac
     };
 
     return (
-        <SectionCard title={yalnizIletisim ? 'İletişim Bilgileri' : 'Kişisel Bilgiler'} icon={<User />} actions={actions}>
+        <SectionCard title="Kişisel Bilgiler" icon={<User />} actions={actions}>
             <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <FormInput label="Telefon" type="tel" maxLength={30} value={form.telefon} onChange={e => setForm({ ...form, telefon: e.target.value })} />
@@ -42,7 +51,12 @@ export default function BilgilerimFormu({ kisi, onKaydedildi, yalnizIletisim, ac
                     {!yalnizIletisim && <FormInput label="Uzmanlık Alanları" helperText="Virgülle ayırın" value={form.uzmanlik} onChange={e => setForm({ ...form, uzmanlik: e.target.value })} />}
                 </div>
                 {!yalnizIletisim && <FormTextarea label="Mesleki Özet" rows={3} maxLength={2000} value={form.ozet} onChange={e => setForm({ ...form, ozet: e.target.value })} />}
-                <div className="flex justify-end"><Button size="sm" disabled={!degisti} isLoading={mesgul} onClick={kaydet}>Kaydet</Button></div>
+                <div className="flex flex-wrap items-end gap-4">
+                    <div className="w-28"><CustomSelect label="Doğum Günü" placeholder="Gün" value={form.gun} options={[YOK, ...sayilar(aydakiGun)]} onChange={v => setForm({ ...form, gun: String(v) })} /></div>
+                    <div className="w-40"><CustomSelect placeholder="Ay" value={form.ay} options={[YOK, ...AYLAR]} onChange={v => setForm(f => ({ ...f, ay: String(v), gun: v && Number(f.gun) > new Date(2024, Number(v), 0).getDate() ? '' : f.gun }))} /></div>
+                    <Switch className="pb-2" checked={form.gorunsun} onChange={gorunsun => setForm({ ...form, gorunsun })} label="Doğum günümü, kıdem yılımı ve terfimi ekip arkadaşlarım görsün" />
+                </div>
+                <div className="flex justify-end"><Button size="sm" disabled={!degisti || yarimTarih} isLoading={mesgul} onClick={kaydet}>Kaydet</Button></div>
             </div>
         </SectionCard>
     );
